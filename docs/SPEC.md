@@ -1,0 +1,452 @@
+# Margin spec
+
+Margin is a Markdown notebook that lives in the macOS menu bar. Click its icon or press a hotkey, and a panel drops down from the menu bar. Type to find a note or create one, write in any Markdown flavor, see it rendered, and close the panel. Every note is a plain `.md` file in a folder you choose, so Obsidian, git, iCloud Drive and any other editor keep working on the same files.
+
+This document is the source of truth for what Margin does and how it is built. `docs/PLAN.md` turns it into ordered, checkable work. When the two disagree, fix the plan to match this spec, or change this spec on purpose and log the decision in `docs/trail.tsv`.
+
+## The one problem
+
+Getting a thought into a Markdown file, or finding one again, takes too many steps. You switch apps, find the folder, open an editor, and wait for a window. Margin cuts that to one click or one hotkey, one field, and zero save buttons. Everything it does serves that loop. A feature that does not make finding, writing or reading a note faster does not ship.
+
+The model is Notational Velocity and nvALT. One field both searches and creates. If the note exists you land in it. If it does not, Enter creates it.
+
+## What the user can do
+
+### Open and close the panel
+
+- Left-click the status item to toggle the panel. It drops down directly under the icon, on the display whose menu bar was clicked.
+- Press the global hotkey to toggle the panel from any app. The default is ⌃⌥N. Settings can change it.
+- The panel opens with the search field focused and the last open note visible. The first frame appears within the budget in "Performance budgets".
+- Esc closes the panel, with two exceptions. If the search field has text, Esc clears it first. If the in-note find bar is open, Esc closes the find bar first.
+- Clicking outside the panel closes it, unless the panel is pinned. ⌘⇧P or the pin glyph toggles pinning. A pinned panel stays open until Esc, ⌘W, the hotkey or the icon closes it.
+- The panel appears over full-screen apps and on every Space.
+- Drag the panel's bottom corners to resize it. Margin remembers the size. Minimum 480 by 360 points. Default 760 by 540.
+- Right-click the status item for a menu with New Note, Open Notes Folder in Finder, Settings…, Launch at Login, and Quit Margin.
+
+### Find or create a note
+
+- Typing in the search field filters the note list on every keystroke. Search covers file names, folder paths and full note text.
+- Matching is case-insensitive and diacritic-insensitive. Multiple words must all match, in any order. A quoted phrase must match exactly. A single word matches as a prefix, so `gro` finds "Groceries".
+- Ranking order is an exact title match, then a title prefix match, then all terms in the title, then terms in a heading, then terms in the body. Ties go to the most recently modified note.
+- Each list row shows the title, the folder path if the note is in a subfolder, the relative modified time, and a one-line snippet around the first body match with the matched terms highlighted.
+- ↑ and ↓ in the search field move the list selection, and the editor shows the selected note as the selection moves.
+- Enter moves focus into the editor of the selected note.
+- If no note's title equals the search text, the list ends with a row `Create "<text>"`. Selecting that row and pressing Enter creates the note. ⌘Enter creates a note titled with the search text even when other notes match.
+- Opening a note from a search highlights the search terms in the editor and scrolls to the first match.
+- An empty search lists every note, most recently modified first.
+
+### Write
+
+The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac text view.
+
+- Typing, selection, undo and redo behave like a native text view. That includes ⌘A, ⌘C, ⌘X, ⌘V, ⌘Z, ⇧⌘Z, option-arrow word moves, ⌃A and ⌃E, spell check, dictation, the emoji picker, IME composition, and Writing Tools.
+- Syntax highlighting understands every flavor Margin renders (see "Markdown flavors"). Headings render larger, emphasis renders emphasized, and syntax marks stay visible but dimmed. Fenced code blocks get language highlighting.
+- Margin saves automatically. There is no save button. The rules are in "File safety".
+- Undo history survives switching between notes for the session.
+- Enter continues a list, a task list, a numbered list or a block quote. Enter on an empty item ends the list. Tab and ⇧Tab indent and outdent list items.
+- Formatting shortcuts wrap the selection or insert markers. See the keyboard map.
+- ⌘K on a selection makes a link and selects the URL slot. Pasting a URL onto a selection makes a link with the selection as its text.
+- Typing `[[` opens a completion list of note titles. Choosing one inserts a wikilink.
+- ⌘-click on a link opens it. A web URL opens in the default browser. A wikilink or relative `.md` link opens that note in Margin. A wikilink to a missing note creates it.
+- Pasting or dropping an image saves it into the attachments folder (default `attachments/` at the notes root) with a timestamped name and inserts a relative image link.
+- Pasting rich text from a web page or another app inserts Markdown converted from the HTML. ⌥⇧⌘V pastes plain text.
+- ⌘F opens find in the note. ⌥⌘F opens find and replace. ⌘G and ⇧⌘G move between matches. ⌘E puts the selection in the find field.
+- ⌘⇧O opens an outline of the note's headings. Typing filters it and Enter jumps.
+- A footer shows word count, character count and reading time for the note, or for the selection when there is one.
+- ⌘+ and ⌘- change the editor and preview font size. ⌘0 resets it.
+
+### Read the preview
+
+- ⌘1 shows the editor only. ⌘2 shows editor and preview side by side. ⌘3 shows the preview only. Below 900 points of panel width, split mode stacks the preview under the editor.
+- The preview updates on every change within the budget. Scroll position, images and rendered diagrams stay in place while you type.
+- Editor and preview scroll together in split mode, matched by source line.
+- Clicking a task checkbox in the preview toggles that task in the source.
+- Clicking a link in the preview behaves like ⌘-click in the editor. The preview never navigates away from itself.
+- The preview follows the system light or dark appearance.
+- ⌘P prints the preview. ⌥⌘C copies the rendered note as HTML. Export… writes HTML or PDF through a save panel.
+
+### Manage notes
+
+- Create through the search field, ⌘N (focuses the search field with the placeholder "Title for new note"), the status item menu, or a wikilink to a missing note.
+- The file name is the title. "Groceries" is `Groceries.md`. Characters macOS forbids in file names (`/` and `:`) become `-`. A name collision gets a number, "Groceries 2.md". A new note starts empty with the cursor in the editor.
+- Rename with ⌘R or by double-clicking the title in the list. Renaming renames the file. If other notes link to the old title, Margin offers to update those links and shows the count before it changes anything.
+- Delete with ⌘⌫ when the list or search field has focus. The file goes to the Trash, not oblivion. A toast says `Moved "<title>" to Trash` with an Undo button for 8 seconds, and ⌘Z in the list also restores it. ⌘⌫ inside the editor keeps its text meaning, delete to line start.
+- Notes in subfolders appear in the list with their folder path. A folder menu above the list scopes the list and search to one folder. New notes go into the scoped folder, or the root when nothing is scoped.
+- ⌘⇧R reveals the current note in Finder.
+
+### Settings
+
+A small native Settings window, opened with ⌘, or from the status item menu.
+
+- Notes folder, chosen with an open panel. First run asks for it inside the panel and suggests `~/Documents/Margin`, created on confirm.
+- Global hotkey, with a recorder.
+- Default Markdown flavor profile.
+- Editor font family (System, Monospaced, Serif) and size.
+- Maximum line width in characters (default 72, or off).
+- Show line numbers (off by default).
+- Spell check (on by default).
+- Load remote images in the preview (on by default).
+- Attachments folder name.
+- Extra file extensions to index (`.mdx`, `.rmd`, `.qmd`, `.txt`).
+- Launch at login.
+
+### Keyboard map
+
+Every shortcut below gets an automated test. A shortcut that collides with a macOS text-system binding loses to the text system inside the editor.
+
+| Keys | Action | Where |
+| --- | --- | --- |
+| ⌃⌥N | Toggle the panel (configurable) | Global |
+| ⌘L | Focus the search field | Panel |
+| ⌘N | New note | Panel |
+| ↑ ↓ | Move list selection | Search field |
+| Enter | Open the selected note, or create from the Create row | Search field |
+| ⌘Enter | Create a note from the search text | Search field |
+| ⌘R | Rename the current note | Panel |
+| ⌘⌫ | Move the selected note to the Trash | List or search field |
+| ⌘⇧R | Reveal the note in Finder | Panel |
+| ⌘\ | Show or hide the note list | Panel |
+| ⌘1 ⌘2 ⌘3 | Editor, split, preview | Panel |
+| ⌘⇧P | Pin or unpin the panel | Panel |
+| ⌘W, Esc | Close the panel (Esc rules above) | Panel |
+| ⌘, | Settings | Panel |
+| ⌘Q | Quit after saving | Panel |
+| ⌘B ⌘I | Bold, italic | Editor |
+| ⌘⇧X | Strikethrough | Editor |
+| ⌘⇧C | Inline code | Editor |
+| ⌘⇧K | Fenced code block | Editor |
+| ⌘K | Link | Editor |
+| ⌥⌘1 to ⌥⌘6, ⌥⌘0 | Heading level, paragraph | Editor |
+| ⌘⇧8 ⌘⇧7 ⌘⇧T | Bullet list, numbered list, task item | Editor |
+| ⌘⇧L | Toggle the task checkbox on the current line | Editor |
+| ⌘F ⌥⌘F ⌘G ⇧⌘G ⌘E | Find, replace, next, previous, use selection | Editor |
+| ⌘⇧O | Outline | Editor |
+| ⌘+ ⌘- ⌘0 | Font size | Panel |
+| ⌘P ⌥⌘C | Print, copy as HTML | Panel |
+| ⌥⇧⌘V | Paste as plain text | Editor |
+| ⌘/ | Show the shortcut list | Panel |
+
+### Out of scope for v1
+
+Accounts, a sync service, collaboration, an iPhone app, plugins, AI features, encryption, a tag database, WYSIWYG editing that hides syntax, and a detached document window. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
+
+## Markdown flavors
+
+Margin renders any common flavor of Markdown. A flavor is a profile, which is a named set of extensions. The profile table is code (`web/src/flavors/profiles.ts`), and `docs/flavors.md` is generated from it by `make flavors-doc`, never written by hand.
+
+The default profile is **All**. A note can pick a profile in its front matter with `flavor: github` (or `commonmark`, `obsidian`, `pandoc`, `multimarkdown`, `all`). Settings sets the default for notes without one.
+
+The editor's parser uses the same profile as the renderer, so highlighting and rendering agree. A test enforces that every extension a profile enables in the renderer has a matching editor parser extension.
+
+### Extension matrix
+
+| Extension | Syntax | Source | CommonMark | GitHub | Obsidian | Pandoc | MultiMarkdown | All |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| CommonMark 0.31.2 core | headings, lists, code, links, HTML blocks | markdown-it core | yes | yes | yes | yes | yes | yes |
+| Tables | pipe tables | markdown-it core | | yes | yes | yes | | |
+| Tables with colspan, rowspan, multiline, captions | MMD tables | markdown-it-multimd-table | | | | | yes | yes |
+| Strikethrough | `~~x~~` | markdown-it core | | yes | yes | yes | yes | yes |
+| Single-tilde strikethrough | `~x~` | Margin rule | | yes | | | | yes |
+| Task lists | `- [ ]`, `- [x]` | Margin rule or markdown-it-task-lists | | yes | yes | yes | | yes |
+| Extended autolinks | bare `www.` and URLs, emails | linkify-it | | yes | yes | | | yes |
+| Raw HTML, sanitized | inline and block HTML | DOMPurify, GFM tag filter | yes | yes | yes | yes | yes | yes |
+| Footnotes | `[^1]`, inline `^[x]` | markdown-it-footnote | | yes | yes | yes | yes | yes |
+| Front matter | YAML `---`, TOML `+++` | markdown-it-front-matter, js-yaml | | yes | yes | yes | yes | yes |
+| Math | `$x$`, `$$x$$`, `\(x\)`, `\[x\]`, ` ```math ` | @vscode/markdown-it-katex, KaTeX | | yes | yes | yes | yes | yes |
+| Mermaid diagrams | ` ```mermaid ` | mermaid, loaded on first use | | yes | yes | | | yes |
+| Code highlighting | fenced code with a language | Shiki, languages loaded on first use | yes | yes | yes | yes | yes | yes |
+| GitHub alerts | `> [!NOTE]` | markdown-it-github-alerts | | yes | | | | yes |
+| Callouts, foldable | `> [!tip]- Title` | markdown-it-obsidian-callouts | | | yes | | | yes |
+| Admonitions | `!!! note "Title"`, `??? note`, `:::note` | Margin rule, markdown-it-container | | | | | | yes |
+| Wikilinks and embeds | `[[Note]]`, `[[Note\|alias]]`, `[[Note#Heading]]`, `![[image.png]]` | Margin rule | | | yes | | | yes |
+| Tags | `#tag` | Margin rule | | | yes | | | yes |
+| Comments | `%%hidden%%` | Margin rule | | | yes | | | yes |
+| Highlight | `==x==` | markdown-it-mark | | | yes | | yes | yes |
+| Superscript | `^x^` | markdown-it-sup | | | | yes | yes | yes |
+| Subscript | `~x~` | markdown-it-sub | | | | yes | yes | |
+| Definition lists | `Term` then `: Definition` | markdown-it-deflist | | | | yes | yes | yes |
+| Abbreviations | `*[HTML]: Hyper Text` | markdown-it-abbr | | | | | yes | yes |
+| Inserted text | `++x++` | markdown-it-ins | | | | | | yes |
+| Emoji shortcodes | `:tada:` | markdown-it-emoji | | yes | | | | yes |
+| Attributes | `{#id .class}` | markdown-it-attrs, limited to id, class, width, height | | | | yes | | yes |
+| Heading anchors | automatic ids | markdown-it-anchor | | yes | yes | yes | yes | yes |
+| Table of contents | `[TOC]`, `[[_TOC_]]`, `{{TOC}}` | Margin rule | | | | | yes | yes |
+| Hard line breaks on single newline | | markdown-it `breaks` | | | yes | | | |
+| Smart quotes and dashes | | markdown-it `typographer` | | | | yes | | |
+| CriticMarkup | `{++ ++}`, `{-- --}`, `{~~ ~> ~~}`, `{== ==}`, `{>> <<}` | Margin rule | | | | | yes | yes |
+
+Not supported, rendered as plain code blocks or text, and listed in `docs/flavors.md` with the reason: Pandoc citations and cross-references, MDX JSX (the Markdown renders, the JSX shows as code), R Markdown and Quarto code execution, PlantUML and Graphviz (they need external tools).
+
+### Conflicts and how they resolve
+
+- `~x~` is strikethrough in GitHub and subscript in Pandoc and MultiMarkdown. **All** follows GitHub, because GitHub-style notes are the common case. Choose the Pandoc or MultiMarkdown profile for subscript.
+- `$` is math only when it follows the KaTeX plugin's rules, so `$5 and $10` stays text. A fixture proves it.
+- A single newline is a hard break only in the Obsidian profile.
+- Smart typography is on only in Pandoc, because it rewrites quotes and dashes the user typed.
+
+### File types
+
+`.md` and `.markdown` are indexed by default. Settings can add `.mdx`, `.rmd`, `.qmd` and `.txt`. Margin skips hidden folders, `.git`, `.obsidian`, `.trash`, `node_modules`, and the attachments folder.
+
+## Architecture
+
+### Stack
+
+- **Swift 6 and AppKit** for the app. It owns the status item, the panel, the note list, the search field, file IO, the folder watcher, the search index, the hotkey and settings. SwiftUI only for the Settings window.
+- **CodeMirror 6** for the editor and **markdown-it 15** with plugins for the preview. Both run in one `WKWebView`, written in TypeScript, bundled with Vite into `App/Resources/Web/` and loaded from a custom URL scheme, so nothing loads from the network.
+- **XcodeGen** generates the Xcode project from `project.yml`. Agents edit YAML, never `project.pbxproj`.
+- Swift packages are limited to **KeyboardShortcuts** (sindresorhus, MIT) for the hotkey and recorder. Launch at login uses `SMAppService` directly.
+- Minimum macOS 26. The panel uses the system glass material.
+
+Why this split. Native AppKit gives the panel, focus, list, menus and file handling the exact macOS behavior a menu bar app needs, and SwiftUI's `MenuBarExtra` cannot resize or open its window programmatically. CodeMirror 6 handles a 10 MB file and keeps native text features inside WebKit, which MarkEdit (MIT, 5,900 stars) ships today with force-touch lookup, inline predictions and Writing Tools working. markdown-it has a maintained plugin for nearly every flavor, KaTeX and Mermaid are JavaScript anyway, and Playwright's WebKit runs the same engine as `WKWebView`, so the agent can test the whole editor and renderer headless. Rust would add a third toolchain and a bridge without fixing a problem this design has.
+
+### Runtime layout
+
+```
+Margin.app (one process, LSUIElement)
+├─ AppDelegate            hidden main menu, lifecycle, quit flush
+├─ StatusItemController   NSStatusItem, left click toggle, right click menu
+├─ PanelController        NSPanel subclass, positioning, pin, resize, outside-click close
+│  ├─ SearchField         NSSearchField, keyboard routing into the list
+│  ├─ NoteListController  NSTableView, diffable data source, rename, delete
+│  └─ EditorHost          the single warm WKWebView, Bridge, scheme handlers
+├─ AppModel (@MainActor, @Observable)  query, results, selection, open note, save state
+├─ NoteStore (actor)      scan, read, write, create, rename, trash, snapshots
+├─ FolderWatcher          FSEvents stream on the notes root
+├─ NoteIndex (actor)      folded text, query, rank, snippets
+└─ Settings               UserDefaults-backed, KeyboardShortcuts, SMAppService
+
+WebContent process (WKWebView)
+└─ web/src
+   ├─ bridge/   typed messages to and from Swift
+   ├─ editor/   CodeMirror setup, keymaps, smart lists, paste, completions, state cache
+   ├─ preview/  render pipeline, DOM morphing, scroll sync, task toggles
+   └─ flavors/  profiles.ts, markdown-it plugin setup, lezer extensions, Margin rules
+```
+
+The web view is created and loaded at app launch and never torn down. Opening the panel only orders it front. A cold web view load measured 159 to 221 ms in the spike, which is why.
+
+### Data model
+
+Swift, in `App/Notes/`:
+
+```swift
+/// Path relative to the notes root, POSIX separators, NFC normalized. The identity of a note.
+struct NoteID: Hashable, Codable, Sendable { let relativePath: String }
+
+enum LineEnding: String, Codable, Sendable { case lf, crlf, cr }
+
+/// How the file looked on disk, so a save writes the same shape back.
+struct TextShape: Codable, Equatable, Sendable {
+    var hasBOM: Bool
+    var lineEnding: LineEnding      // the majority style when a file mixes them
+    var endsWithNewline: Bool
+}
+
+struct NoteMeta: Identifiable, Hashable, Sendable {
+    let id: NoteID
+    var title: String               // file name without extension
+    var folder: String              // relative folder path, "" for root
+    var modified: Date
+    var size: Int
+}
+
+struct LoadedNote: Sendable {
+    let meta: NoteMeta
+    let text: String                // LF-normalized for the editor
+    let shape: TextShape
+    let diskDigest: Digest          // SHA-256 of the exact bytes read
+}
+
+enum SaveState: Equatable, Sendable {
+    case clean(version: Int)
+    case dirty(version: Int, since: ContinuousClock.Instant)
+    case saving(version: Int)
+    case failed(version: Int, message: String)
+}
+
+enum EditorMode: String, Codable, Sendable { case edit, split, preview }
+```
+
+TypeScript, in `web/src/bridge/protocol.ts`, mirrors every message type. Shared JSON fixtures in `bridge/fixtures/` decode in both a Swift test and a Vitest test, so drift on either side fails a test.
+
+### The bridge
+
+One `WKWebView`. Native calls into JavaScript with `callAsyncJavaScript` on a single `window.margin` object. JavaScript calls native through one `WKScriptMessageHandlerWithReply` named `margin`. Every message is a tagged union with a `type` field.
+
+Native to web:
+
+- `openDocument {id, text, profile, selection?, scrollTop?, highlightTerms?}`
+- `applyExternalText {id, text}` applies a disk change as a minimal diff that keeps the cursor
+- `flush {} -> {id, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
+- `setMode {mode}`, `setSettings {...}`, `runCommand {name}` for menu-driven editor commands
+
+Web to native:
+
+- `ready {bundleHash}` once the page loaded. The app logs the hash. The e2e suite checks it equals the hash of the current web build, so a stale bundle fails the run.
+- `save {id, version, text}` after 400 ms without typing, and at most every 3 s while typing continues
+- `openLink {href}`, `openWikiLink {target, create}`
+- `pasteImage {mime, base64} -> {relativePath}`
+- `perf {name, ms}` for the perf harness, compiled out of Release
+
+Native writes only when `version` is newer than the last written version for that note.
+
+### File safety
+
+These invariants hold for every build. Each has a named test in `AppTests/FileSafetyTests.swift` or the e2e suite.
+
+1. **Never write a file the user did not change.** Opening, viewing, scrolling and switching notes never write.
+2. **Round trip is byte-exact.** Open then save with no edit writes nothing. Open, type a character, delete it, and save writes bytes identical to the original, including BOM, line endings, trailing newline and Unicode normalization. A property test runs this over generated files.
+3. **Typing reaches disk.** Text is on disk within 3 s of the last keystroke, and before panel close, note switch, system sleep and quit finish. Quit uses `applicationShouldTerminate` returning `.terminateLater` until the flush completes.
+4. **Writes are atomic and keep metadata.** Write to a temporary file in the same folder, then `FileManager.replaceItemAt`, which keeps creation date, Finder tags and extended attributes. All reads and writes go through `NSFileCoordinator` so iCloud Drive sees them.
+5. **No edit is lost on an external change.** See "External changes".
+6. **Delete is recoverable.** Delete uses `FileManager.trashItem` and keeps the Trash URL for in-app undo during the session.
+7. **Snapshots.** On save, if the newest snapshot of that note is older than 10 minutes, copy the previous disk version to `~/Library/Application Support/Margin/Snapshots/<relative path>/<timestamp>.md`. Keep 7 days. The status item menu has Browse Snapshots… which opens the folder in Finder. This is the safety net while Margin is young.
+8. **Encoding.** UTF-8 with or without BOM and UTF-16 with BOM open and save in their original encoding. Anything else opens read-only with a banner saying so.
+
+### External changes
+
+`FolderWatcher` runs an FSEvents stream on the notes root with file-level events and 100 ms latency. Events update `NoteIndex` and the list. For the open note:
+
+- If the disk digest equals the digest of Margin's own last write, ignore the event.
+- If the editor has no unsaved changes, apply the disk text with `applyExternalText`, which keeps the cursor and scroll.
+- If the editor has unsaved changes, save the editor text to the note and write the disk version to `<title> (conflict <yyyy-MM-dd HHmm>).md` next to it, then show a toast naming the conflict file.
+- If the file was deleted while open, keep the text in the editor, show "Deleted on disk", and recreate the file on the next edit.
+- If the file was renamed outside Margin, follow it when FSEvents reports the rename pair, otherwise treat it as delete plus create.
+
+A storm test creates, edits and deletes 1,000 files outside the app and checks that the index matches the disk afterwards.
+
+### Search
+
+`NoteIndex` is an actor that keeps, for each note, the title, folder and body folded for case and diacritics with `String.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)`, plus heading line ranges. Queries scan in memory. The index builds at launch with a task group reading files concurrently. The list shows titles from the directory scan before the bodies finish indexing.
+
+If the in-memory scan misses the search budget on the 5,000-note corpus, switch to SQLite FTS5 with the trigram tokenizer through the system `libsqlite3`, and log the measurement that forced it.
+
+Ranking is a pure function `rank(query:note:) -> Score?` with table-driven tests that assert exact orderings.
+
+### Rendering pipeline
+
+1. markdown-it parses the text with the active profile's plugins. Every block token carries `data-source-line` from `token.map`.
+2. DOMPurify sanitizes the HTML with an allow-list. Script, event handlers, `iframe`, `object`, `embed`, `form`, `style` elements and `javascript:` URLs never survive.
+3. idiomorph morphs the live preview DOM to the new HTML, so unchanged nodes, images and diagrams stay put.
+4. Post-render passes run only on changed nodes. KaTeX renders math, Shiki highlights code, Mermaid renders diagrams. Each caches output by a hash of its source, so retyping elsewhere in the note does not redo them. Mermaid and Shiki languages load on first use.
+5. Scroll sync maps editor lines to preview elements through `data-source-line`.
+
+Rendering runs on the next animation frame after a change, never on every keystroke when keystrokes arrive faster than frames.
+
+### Security
+
+- The page loads from `margin-app://` with a CSP of `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; font-src 'self'; connect-src 'none'`. When remote images are off, `https:` leaves `img-src`.
+- `margin-file://` serves images and attachments from the notes root only. The handler resolves symlinks and `..`, and refuses any path outside the root. Tests cover traversal, symlinks pointing out of the root, and percent-encoded paths.
+- `WKNavigationDelegate` cancels every navigation except the initial page load and hands links to `NSWorkspace` or to Margin's note opener.
+- Note content never runs script, because DOMPurify strips it before it reaches the DOM and the CSP blocks inline script.
+
+### Panel behavior
+
+- `NSPanel` subclass with `canBecomeKey` true, style `.nonactivatingPanel` plus resizable borders, `collectionBehavior` `[.canJoinAllSpaces, .fullScreenAuxiliary]`, level above normal windows.
+- Position is a pure function of the status item button's screen frame, the screen's visible frame and the panel size. The panel's top edge sits 4 points under the menu bar, centered on the icon, clamped 8 points inside the screen edges. Table tests cover a notched MacBook display, an external display, a display arranged above the main one, and an icon near the right edge.
+- The hotkey opens the panel on the screen that holds the mouse pointer.
+- `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this.
+- Open and close animate with a short fade and 4-point slide, skipped when Reduce Motion is on.
+- Closing the panel flushes the open note before it orders out.
+
+## Visual design rules
+
+These come from the owner's standing rules and override any framework default.
+
+- An accent color never touches a border, outline, ring or stroke, in any state, including selected, active, focused and hovered.
+- Every border is one neutral hairline on a neutral surface.
+- Show selection with a brighter neutral surface and heavier type, never an outline.
+- No stacks of identical rounded cards. The note list is rows separated by hairline dividers, and type weight and size carry the hierarchy.
+- Never tint a fill and border it in the same color. Alerts, callouts and toasts differ by glyph and word, not by a colored box. They must still read in greyscale.
+- No per-item color cycling. No accent-to-accent gradients.
+- Saturated color only marks live state, such as the pin glyph while pinned or a save failure.
+- The keyboard focus ring is the one exception, and it stays the system's.
+- No em dashes in any user-facing string.
+
+`tools/lint-design.mjs` fails the build on CSS that sets `border`, `outline`, `box-shadow` or `stroke` from an accent token, and on any em dash in Swift string literals or web UI strings.
+
+## Performance budgets
+
+Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which writes `docs/perf.md`. A budget is never loosened to pass. If one cannot be met, the box stays open with the measurements.
+
+| Metric | Budget | How it is measured |
+| --- | --- | --- |
+| Panel open, click to first frame with focus, warm | ≤ 50 ms p95 | signposts from status item action to `windowDidBecomeKey` plus next display, 50 runs |
+| Cold launch to panel-ready | ≤ 600 ms | signpost from `main` to web view `ready` |
+| Keystroke handling in the editor, 1 MB note | ≤ 8 ms p95 | Playwright WebKit, 2,000 keystrokes, input event to next frame |
+| Long tasks while typing for 60 s | none over 50 ms | `PerformanceObserver` long-task entries |
+| Search per keystroke, 5,000-note corpus, 50 MB | ≤ 10 ms p95 | XCTest `measure` over a fixed query list |
+| Preview update, 2,000-line mixed note | ≤ 16 ms p95 after first render | Playwright WebKit, edit-to-morph-complete |
+| Index build, 5,000 notes | ≤ 1.5 s, UI usable throughout | signposts |
+| Open a 10 MB note | ≤ 300 ms to editable | signposts |
+| Idle CPU, panel hidden | ≤ 0.1% average over 60 s | `ps` sampling |
+| Memory, app plus WebContent, corpus indexed, 1 MB note open | ≤ 200 MB physical footprint | `footprint` |
+
+`make corpus` generates the deterministic 5,000-note corpus with a fixed seed, mixing every flavor.
+
+## Verification
+
+Tests alone are not proof that a feature works. A plan box closes only with the evidence it names.
+
+- **Swift unit tests** (`AppTests`). File safety, line endings, encodings, NoteIndex ranking, panel positioning math, bridge fixture decoding, scheme handler path guards.
+- **Web unit tests** (Vitest). The CommonMark 0.31.2 spec examples pass 100% in the CommonMark profile. The cmark-gfm extension spec examples pass in the GitHub profile. One fixture pair per extension per profile in `web/fixtures/flavors/`, plus every conflict case. Sanitizer cases.
+- **Web behavior tests** (Playwright WebKit). The built editor page loads with a fake bridge. Keyboard scenarios assert document text and DOM: smart lists, every editor shortcut, paste handling, find and replace, wikilink completion, preview checkbox toggles, scroll sync.
+- **End-to-end tests** (XCUITest). The real app, real status item, a temporary notes folder passed with `-MarginNotesRoot <path>` (Debug only). Create, search, edit, rename, delete, undo delete, quit-flush, Esc rules, outside-click close, pin, ⌘A and friends in both the search field and the editor, ⌘⌫ meaning in the editor versus the list.
+- **Accessibility audit**. `XCUIApplication.performAccessibilityAudit()` on the panel in every mode. VoiceOver labels on every control.
+- **Soak**. A seeded random-action run for 30 minutes through the e2e harness. Zero crashes, `leaks` reports zero leaks, the notes folder matches the model's expectation at the end.
+- **Watch it fail**. Every new test or harness fails once on purpose before it counts, with the failure output quoted in `docs/trail.tsv`. A harness that can only pass is not a test.
+- **Screenshots** capture the panel window only, never the full screen, because the full screen shows the owner's other work.
+
+## Repository layout
+
+```
+margin/
+├─ AGENTS.md              rules for agents, CLAUDE.md links to it
+├─ Makefile               every command the loop runs
+├─ project.yml            XcodeGen
+├─ App/                   Swift sources and Resources (Web/ is build output, gitignored)
+├─ AppTests/              XCTest
+├─ AppUITests/            XCUITest
+├─ bridge/fixtures/       shared message fixtures
+├─ web/                   TypeScript, Vite, Vitest, Playwright
+│  ├─ src/{bridge,editor,preview,flavors}/
+│  ├─ fixtures/flavors/
+│  ├─ spec/               vendored CommonMark and cmark-gfm spec files
+│  └─ e2e/
+├─ tools/                 corpus generator, perf report, design lint, dependency age check, screenshot helper
+├─ spikes/                throwaway evidence, never imported
+└─ docs/                  SPEC.md, PLAN.md, LOOP-PROMPT.md, trail.tsv, perf.md, flavors.md
+```
+
+## Appendix A. Research and evidence
+
+Gathered 2026-10-24.
+
+- **sbarex/QLMarkdown** (GPL-3.0, 3,679 stars). A Quick Look extension built on cmark-gfm with added emoji, highlight, math (MathJax), Mermaid, MkDocs admonitions, sub and superscript, syntax highlighting (Andre Simon's Highlight) and YAML header extensions. Margin uses its extension list and file types (`.rmd`, `.qmd`, `.mdx`, `.mdc`) as a checklist. Its README confirms the `~` conflict between subscript and strikethrough. Margin copies none of its code, because GPL-3.0 would bind the whole app.
+- **MarkEdit-app/MarkEdit** (MIT, 5,886 stars, pushed 2026-10-22). A native Mac Markdown editor on CodeMirror 6 in WebKit. Its README reports a 4 MB app that handles 10 MB files, with force-touch lookup, inline predictions and Writing Tools working. It is the precedent for Margin's editor choice. Its preview extension (MarkEdit-preview, MIT) uses markdown-it 15, KaTeX, Mermaid, DOMPurify, markdown-it-github-alerts and markdown-it-footnote, which matches Margin's renderer.
+- **glushchenko/fsnotes** (MIT, 7,547 stars). A native notes app over plain files. Useful to read for folder and iCloud edge cases.
+- **krzyzanowskim/STTextView**. TextKit 2 text view. Dual GPL and commercial license, so it is out.
+- **slsrepo/Neon** (BSD-3). Incremental tree-sitter styling for TextKit. Only relevant if the editor moved native.
+- **sindresorhus/KeyboardShortcuts** (MIT). Global hotkeys with a recorder view. Margin uses it.
+- npm versions checked the same day. markdown-it 15.0.3, katex 0.19.1, mermaid 12.2.0, shiki 4.5.0, dompurify 3.4.17, idiomorph 0.8.0, @codemirror/lang-markdown 6.5.2, @lezer/markdown 1.8.1, @vscode/markdown-it-katex 1.1.2, markdown-it-github-alerts 1.0.1, markdown-it-obsidian-callouts 0.3.5 (Apache-2.0), markdown-it-multimd-table 4.2.3, markdown-it-attrs 5.0.1, vitest 5.0.5, vite 8.3.5, @playwright/test 1.64.1. All MIT or similarly permissive. Pin exact versions that are at least 14 days old on install day.
+- Spike results are in `spikes/menubar-xcuitest/README.md`. XCUITest drives the menu bar app unattended, the hidden Edit menu is required, `WKWebView` typing works in the panel, and a cold web view load takes 159 to 221 ms.
+- Machine. macOS 26.5.1, Xcode 26.6, Swift 6.3.3, XcodeGen, Node 24, Apple M5 Pro. A Developer ID Application identity is in the keychain, so Release builds can be signed.
+
+## Appendix B. Alternatives rejected
+
+- **Native NSTextView or TextKit 2 editor.** Best native text feel on paper. TextKit 2 has known scroll-height jumps on long documents, styling large files by hand is slow work, and the highlighter would be a second Markdown parser that drifts from the renderer. MarkEdit's numbers show CodeMirror in WebKit keeps the native text features anyway.
+- **Tauri or another Rust shell.** Also renders through `WKWebView` on macOS, and the panel, focus and menu behavior would need Objective-C bindings written by hand. Swift gives AppKit directly.
+- **Electron.** Over 100 MB for a menu bar utility. No.
+- **cmark-gfm or comrak as the renderer.** Fast and correct for GFM, but every flavor beyond GFM would be C or Rust written by us, and math and diagrams still need JavaScript in a web view.
+- **SwiftUI `MenuBarExtra`.** Cannot be resized, and opening or closing it from code needs private workarounds.
+- **SQLite FTS5 from day one.** Kept as the fallback if the in-memory scan misses its budget, because the scan has fewer moving parts.
+- **App Sandbox.** Margin is for the owner's own Mac. Hardened Runtime plus Developer ID signing, without the sandbox, keeps folder access and testing simple. Revisit for the Mac App Store.
+
+## Appendix C. Risks
+
+- **Key equivalents in the web view.** Menu shortcuts and CodeMirror keymaps can both claim a key. The e2e suite tests every shortcut in the editor and in the list.
+- **⌘⌫ in the editor.** The Move to Trash menu item must not take ⌘⌫ while the editor has focus. Tested both ways.
+- **iCloud Drive placeholders.** Files not yet downloaded appear as `.icloud` placeholders. Margin starts the download when the user opens one and shows the note as loading. Tested with a fake placeholder file, since real iCloud is not available to the test.
+- **Mermaid size.** About 3 MB of JavaScript. It loads only when a note contains a Mermaid block.
+- **XCUITest takes over the mouse and keyboard.** E2E runs disturb anyone using the Mac at the same time. The loop batches them at the end of a plan box.
