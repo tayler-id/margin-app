@@ -1,5 +1,11 @@
 # Every command the loop runs. Logic longer than a line lives in tools/.
 
+# /usr/local/bin/node here is the Automic Vault launcher, which cannot load native addons.
+NODE_DIR ?= $(HOME)/.local/node/bin
+export PATH := $(NODE_DIR):$(PATH)
+export npm_config_cache := $(CURDIR)/web/.cache/npm
+export PLAYWRIGHT_BROWSERS_PATH := $(CURDIR)/web/.cache/ms-playwright
+
 MARGIN_GIT_SHA := $(shell tools/git-sha.sh)
 XCODEBUILD = xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' -derivedDataPath build/DerivedData MARGIN_GIT_SHA=$(MARGIN_GIT_SHA)
 
@@ -11,7 +17,9 @@ help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 bootstrap: ## npm ci --ignore-scripts in web/, Playwright WebKit install, xcodegen generate
-	$(call pending,M0.3)
+	cd web && npm ci --ignore-scripts --no-audit --no-fund
+	cd web && npx playwright install webkit
+	xcodegen generate --quiet
 
 web: ## Vite build into App/Resources/Web/ with bundle-hash.txt
 	$(call pending,M0.4)
@@ -20,8 +28,11 @@ build: ## xcodegen generate plus a Debug build
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug build
 
-check: ## Tool tests and Swift unit tests now; deps, typecheck, design lint, flavors doc, Vitest and Playwright as they land
+check: ## Tool tests, deps, typecheck, Vitest and Swift unit tests now; design lint, flavors doc and Playwright as they land
 	node --test 'tools/*.test.mjs'
+	node tools/check-deps.mjs
+	cd web && npx tsc --noEmit -p .
+	cd web && npx vitest run
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests
 
