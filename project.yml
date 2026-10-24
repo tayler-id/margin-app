@@ -1,0 +1,75 @@
+name: Margin
+options:
+  bundleIdPrefix: com.tayler
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    MARGIN_GIT_SHA: unknown
+targets:
+  Margin:
+    type: application
+    platform: macOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Margin
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        MarginGitSHA: $(MARGIN_GIT_SHA)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin
+        PRODUCT_NAME: Margin
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Manual
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+        Release:
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          DEVELOPMENT_TEAM: 2F5R44A29W
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+  AppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppTests]
+    dependencies:
+      - target: Margin
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Margin.app/Contents/MacOS/Margin"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  AppUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: AppUITests
+        optional: true
+    dependencies:
+      - target: Margin
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Margin
+schemes:
+  Margin:
+    build:
+      targets:
+        Margin: all
+        AppTests: [test]
+        AppUITests: [test]
+    test:
+      config: Debug
+      targets: [AppTests, AppUITests]

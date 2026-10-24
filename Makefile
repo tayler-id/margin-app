@@ -1,5 +1,8 @@
 # Every command the loop runs. Logic longer than a line lives in tools/.
 
+MARGIN_GIT_SHA := $(shell tools/git-sha.sh)
+XCODEBUILD = xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' -derivedDataPath build/DerivedData MARGIN_GIT_SHA=$(MARGIN_GIT_SHA)
+
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
 .PHONY: help bootstrap web build check e2e perf perf-panel corpus run shot flavors-doc install
@@ -14,10 +17,13 @@ web: ## Vite build into App/Resources/Web/ with bundle-hash.txt
 	$(call pending,M0.4)
 
 build: ## xcodegen generate plus a Debug build
-	$(call pending,M0.2)
+	xcodegen generate --quiet
+	$(XCODEBUILD) -configuration Debug build
 
-check: ## Tool tests now; deps, typecheck, design lint, flavors doc, Vitest, Playwright and Swift tests as they land
+check: ## Tool tests and Swift unit tests now; deps, typecheck, design lint, flavors doc, Vitest and Playwright as they land
 	node --test 'tools/*.test.mjs'
+	xcodegen generate --quiet
+	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests
 
 e2e: ## XCUITests, with ONLY=<testName> to run one
 	$(call pending,M0.6)
