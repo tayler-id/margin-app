@@ -1,0 +1,24 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+function documentedTargets() {
+  const agents = readFileSync(join(root, "AGENTS.md"), "utf8");
+  const section = agents.split("## Commands")[1]?.split("\n## ")[0];
+  if (!section) throw new Error("AGENTS.md has no Commands section");
+  const targets = [...section.matchAll(/^\| `make ([a-z0-9-]+)[^`]*` \|/gm)].map((m) => m[1]);
+  if (targets.length === 0) throw new Error("AGENTS.md Commands table lists no make targets");
+  return targets;
+}
+
+test("make help lists every target in the AGENTS.md command table, and nothing else", () => {
+  const result = spawnSync("make", ["--no-print-directory", "help"], { cwd: root, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const listed = result.stdout.split("\n").filter(Boolean).map((line) => line.trim().split(/\s+/)[0]);
+  assert.deepEqual(listed.toSorted(), documentedTargets().toSorted());
+});
