@@ -7,6 +7,8 @@ export interface Result {
   value: number;
   unit: "ms" | "s" | "%" | "MB";
   stat: string;
+  /** A second reading shown next to the value in docs/perf.md. */
+  note?: string;
   detail: Record<string, number>;
 }
 

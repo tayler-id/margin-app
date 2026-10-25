@@ -62,7 +62,8 @@ export function evaluate(rows, results) {
     if (!result) return { ...row, status: "not measured", shown: "" };
     const { limit, unit } = limitOf(row.budget);
     const value = convert(result.value, result.unit, unit);
-    return { ...row, status: value <= limit ? "pass" : "fail", shown: `${number(value)} ${unit} ${result.stat}` };
+    const note = result.note ? `; ${result.note}` : "";
+    return { ...row, status: value <= limit ? "pass" : "fail", shown: `${number(value)} ${unit} ${result.stat}${note}` };
   });
 }
 

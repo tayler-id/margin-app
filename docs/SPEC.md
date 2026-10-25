@@ -376,9 +376,9 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 
 | Metric | Budget | How it is measured |
 | --- | --- | --- |
-| Panel open, click to first frame with focus, warm | ≤ 50 ms p95 | signposts from status item action to `windowDidBecomeKey` plus next display, 50 runs |
+| Panel open, click to first frame with focus, warm | ≤ 50 ms p95 | signposts from the status item button's `performClick(nil)`, called in process, to the first display link frame after the panel is key with the search field focused, 5 warm-up and 50 measured runs. It leaves out event delivery from the window server and the web view's own paint |
 | Cold launch to panel-ready | ≤ 600 ms | signpost from `main` to web view `ready` |
-| Keystroke handling in the editor, 1 MB note | ≤ 8 ms p95 | Playwright WebKit, 2,000 keystrokes, input event to next frame |
+| Keystroke handling in the editor, 1 MB note | ≤ 8 ms p95 | Playwright WebKit, 2,000 keystrokes 20 ms apart. Busy time from keydown to the microtask after `input`, plus the work in the next animation frame callback. It leaves out the idle wait for that frame and any work CodeMirror defers to a later task. `docs/perf.md` also shows elapsed keydown to next frame, idle wait included |
 | Long tasks while typing for 60 s | none over 50 ms | longest main-thread gap in a 4 ms timer heartbeat, Playwright WebKit, because WebKit has no long-task entries |
 | Search per keystroke, 5,000-note corpus, 50 MB | ≤ 10 ms p95 | XCTest `measure` over a fixed query list |
 | Preview update, 2,000-line mixed note | ≤ 16 ms p95 after first render | Playwright WebKit, edit-to-morph-complete |

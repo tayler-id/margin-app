@@ -21,8 +21,10 @@ test("keystroke handling in a 1 MB note", async ({ page }) => {
   await page.evaluate(() => {
     // Busy time per keystroke: from keydown until CodeMirror's DOM, style and layout are
     // updated, plus the frame work in the next animation frame. Idle time waiting for that
-    // frame is left out, since the budget is about work the keystroke causes.
+    // frame is left out, since the budget is about work the keystroke causes. `elapsed` keeps
+    // keydown to the end of that frame callback, idle wait included, for comparison.
     const samples: number[] = [];
+    const elapsed: number[] = [];
     let start = 0;
     let frameStart = 0;
     addEventListener("keydown", () => {
@@ -32,27 +34,44 @@ test("keystroke handling in a 1 MB note", async ({ page }) => {
     addEventListener("input", () => {
       queueMicrotask(() => {
         void document.body.offsetHeight;
-        const inputWork = performance.now() - start;
+        const keydown = start;
+        const inputWork = performance.now() - keydown;
         requestAnimationFrame(() => {
           void document.body.offsetHeight;
-          samples.push(inputWork + (performance.now() - frameStart));
+          const now = performance.now();
+          samples.push(inputWork + (now - frameStart));
+          elapsed.push(now - keydown);
         });
       });
     });
-    Object.assign(window, { __keystrokes: samples });
+    Object.assign(window, { __keystrokes: samples, __elapsed: elapsed });
   });
   const text = "the quick brown fox jumps over the lazy dog ".repeat(46).slice(0, 2000);
   await page.keyboard.type(text, { delay: 20 });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __keystrokes: number[] }).__keystrokes.length)).toBe(2000);
   await expect(page.locator(".cm-content")).toContainText("jumps over the lazy dog the quick brown fox");
-  const samples = await page.evaluate(() => (window as unknown as { __keystrokes: number[] }).__keystrokes);
+  const { samples, elapsed } = await page.evaluate(() => {
+    const w = window as unknown as { __keystrokes: number[]; __elapsed: number[] };
+    return { samples: w.__keystrokes, elapsed: w.__elapsed };
+  });
+  expect(elapsed.length).toBe(samples.length);
   record("keystroke", {
     metric: "Keystroke handling in the editor, 1 MB note",
     value: percentile(samples, 95),
     unit: "ms",
     stat: "p95",
+    note: `elapsed keydown to next frame ${percentile(elapsed, 95)} ms p95`,
     // WebKit rounds performance.now() to 1 ms, so each sample carries up to 1 ms of rounding.
-    detail: { samples: samples.length, p50: percentile(samples, 50), max: Math.max(...samples), noteBytes: new TextEncoder().encode(megabyte).length, timerResolutionMs: 1 },
+    detail: {
+      samples: samples.length,
+      p50: percentile(samples, 50),
+      max: Math.max(...samples),
+      elapsedP50: percentile(elapsed, 50),
+      elapsedP95: percentile(elapsed, 95),
+      elapsedMax: Math.max(...elapsed),
+      noteBytes: new TextEncoder().encode(megabyte).length,
+      timerResolutionMs: 1,
+    },
   });
 });
 

@@ -113,3 +113,11 @@ test("with --require-all a result for a metric missing from required fails, so e
   assert.equal(result.status, 1);
   assert.match(result.stdout, /^perf: Cold launch to panel-ready has a result but is not in required in tools\/perf-report.mjs$/m);
 });
+
+test("shows a result's note after the measured value, so a second reading sits next to the budgeted one", () => {
+  const rows = evaluate(budgetsFrom(spec), [
+    { metric: "Panel open, click to first frame with focus, warm", value: 5, unit: "ms", stat: "p95", note: "elapsed to next frame 12 ms p95" },
+    { metric: "Index build, 5,000 notes", value: 1200, unit: "ms", stat: "total" },
+  ]);
+  assert.deepEqual(rows.map((row) => row.shown), ["5 ms p95; elapsed to next frame 12 ms p95", "", "1.2 s total"]);
+});
