@@ -35,6 +35,24 @@ enum TextCodec {
         return Decoded(text: text, shape: shape, readOnlyReason: strict == nil ? undecodable : nil)
     }
 
+    /// Writes LF editor text back in the note's shape: its encoding, BOM and line ending.
+    static func encode(_ text: String, as shape: TextShape) -> Data {
+        let body: String
+        switch shape.lineEnding {
+        case .lf: body = text
+        case .crlf: body = text.replacingOccurrences(of: "\n", with: "\r\n")
+        case .cr: body = text.replacingOccurrences(of: "\n", with: "\r")
+        }
+        switch shape.encoding {
+        case .utf8:
+            return Data((shape.hasBOM ? [0xEF, 0xBB, 0xBF] : []) + Array(body.utf8))
+        case .utf16LittleEndian:
+            return Data([0xFF, 0xFE] + body.utf16.flatMap { (unit: UInt16) -> [UInt8] in [UInt8(unit & 0xFF), UInt8(unit >> 8)] })
+        case .utf16BigEndian:
+            return Data([0xFE, 0xFF] + body.utf16.flatMap { (unit: UInt16) -> [UInt8] in [UInt8(unit >> 8), UInt8(unit & 0xFF)] })
+        }
+    }
+
     static func digest(_ data: Data) -> Digest {
         Digest(hex: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined())
     }

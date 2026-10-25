@@ -6,6 +6,17 @@ actor NoteStore {
     let extensions: Set<String>
     let attachmentsFolder: String
 
+    /// What Margin last read or wrote for each note, so a save can skip unchanged text, refuse
+    /// stale versions and write the note back in its own shape.
+    private struct Known {
+        var text: String?
+        var shape: TextShape
+        var version: Int
+        var readOnly: Bool
+    }
+
+    private var known: [NoteID: Known] = [:]
+
     init(root: URL, extensions: Set<String> = ["md", "markdown"], attachmentsFolder: String = "attachments") {
         self.root = root
         self.extensions = extensions
@@ -51,7 +62,54 @@ actor NoteStore {
         let data = try read.get()
         let decoded = TextCodec.decode(data)
         let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        known[id] = Known(text: decoded.text, shape: decoded.shape, version: known[id]?.version ?? 0, readOnly: decoded.readOnlyReason != nil)
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
+    }
+
+    enum SaveOutcome: Equatable, Sendable {
+        case written(Digest)
+        /// The text matches what Margin last read or wrote, so nothing touched the disk.
+        case unchanged
+        /// A newer version of this note was already written.
+        case stale
+        case readOnly
+    }
+
+    func write(_ id: NoteID, text: String, version: Int) throws -> SaveOutcome {
+        let current = known[id] ?? Known(text: nil, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true), version: 0, readOnly: false)
+        if current.readOnly { return .readOnly }
+        if version <= current.version { return .stale }
+        if text == current.text {
+            known[id]?.version = version
+            return .unchanged
+        }
+        let data = TextCodec.encode(text, as: current.shape)
+        try replace(root.appendingPathComponent(id.relativePath), with: data)
+        known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false)
+        return .written(TextCodec.digest(data))
+    }
+
+    /// Writes a temporary file in the same folder, then swaps it in with replaceItemAt, which
+    /// keeps the original's creation date, Finder tags and extended attributes.
+    private func replace(_ url: URL, with data: Data) throws {
+        let folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var coordination: NSError?
+        var outcome: Result<Void, any Error> = .success(())
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forReplacing, error: &coordination) { url in
+            outcome = Result {
+                let temporary = folder.appendingPathComponent(".\(url.lastPathComponent).margin-\(UUID().uuidString)")
+                defer { try? FileManager.default.removeItem(at: temporary) }
+                try data.write(to: temporary)
+                if FileManager.default.fileExists(atPath: url.path) {
+                    _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+                } else {
+                    try FileManager.default.moveItem(at: temporary, to: url)
+                }
+            }
+        }
+        if let coordination { throw coordination }
+        try outcome.get()
     }
 
     private static func meta(_ id: NoteID, _ values: URLResourceValues) -> NoteMeta {
