@@ -11,7 +11,11 @@ final class MarginPanel: NSPanel {
     let panel: MarginPanel
     let searchField = NSSearchField()
 
+    private let editor: NSView
+    private var firstRun: NSView?
+
     init(editor: NSView) {
+        self.editor = editor
         panel = MarginPanel(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
@@ -52,6 +56,28 @@ final class MarginPanel: NSPanel {
     }
 
     var isOpen: Bool { panel.isVisible }
+
+    /// Shows `view` where the editor sits until showEditor() is called.
+    func showFirstRun(_ view: NSView) {
+        guard let content = panel.contentView else { return }
+        firstRun?.removeFromSuperview()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: editor.topAnchor),
+            view.bottomAnchor.constraint(equalTo: editor.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: editor.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: editor.trailingAnchor),
+        ])
+        editor.isHidden = true
+        firstRun = view
+    }
+
+    func showEditor() {
+        firstRun?.removeFromSuperview()
+        firstRun = nil
+        editor.isHidden = false
+    }
 
     func toggle(below anchor: NSRect?) {
         if isOpen { close() } else { open(below: anchor) }

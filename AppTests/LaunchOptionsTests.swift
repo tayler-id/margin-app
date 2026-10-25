@@ -18,6 +18,11 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginPanelProbe"]).panelProbeOutput)
     }
 
+    func testFirstRunFlag() {
+        XCTAssertTrue(LaunchOptions(arguments: ["Margin", "-MarginFirstRun"]).firstRun)
+        XCTAssertFalse(LaunchOptions(arguments: ["Margin"]).firstRun)
+    }
+
     func testToggleURLParsesAndOtherURLsDoNot() throws {
         XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://toggle"))), .toggle)
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://quit"))))

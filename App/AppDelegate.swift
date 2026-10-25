@@ -4,6 +4,7 @@ import OSLog
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private let editor: EditorHost
     private let panel: PanelController
+    private let model: AppModel
     private var statusItem: StatusItemController?
     #if DEBUG || PERF_PROBES
     private let launchOptions = LaunchOptions(arguments: CommandLine.arguments)
@@ -15,11 +16,13 @@ import OSLog
     override init() {
         editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
         panel = PanelController(editor: editor.container)
+        model = AppModel(editor: editor, settings: AppSettings())
         super.init()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
+        startModel()
         #if PERF_PROBES
         statusItem = StatusItemController { [panel, panelProbe] anchor in
             panelProbe.begin()
@@ -81,24 +84,49 @@ import OSLog
             case .toggle:
                 panel.toggle(below: statusItem?.anchor)
             case .open(let path):
-                openForTesting(path)
+                Task { [model] in await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) }
             }
         }
         #endif
     }
 
-    #if DEBUG
-    /// Reads a note straight from the notes root until NoteStore exists in M2.1.
-    private func openForTesting(_ path: String) {
-        let log = Logger(subsystem: "com.tayler.margin", category: "debug")
-        guard let root = launchOptions.notesRoot, let text = try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8) else {
-            log.error("margin://open could not read \(path, privacy: .public) under -MarginNotesRoot")
-            return
-        }
-        let message = NativeToWeb.openDocument(OpenDocument(id: NoteID(relativePath: path), text: text, profile: .all))
-        Task { [editor] in
-            do { try await editor.send(message) } catch { log.error("openDocument failed: \(String(describing: error), privacy: .public)") }
+    private func startModel() {
+        model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
+        model.onFolderReady = { [panel] in panel.showEditor() }
+        #if DEBUG
+        model.start(override: launchOptions.notesRoot, askEvenIfSaved: launchOptions.firstRun)
+        #else
+        model.start(override: nil, askEvenIfSaved: false)
+        #endif
+    }
+
+    private func askForFolder(suggesting suggested: URL) {
+        #if DEBUG
+        let remember = !launchOptions.firstRun
+        #else
+        let remember = true
+        #endif
+        let view = FirstRunView(
+            suggested: suggested,
+            onUseSuggested: { [weak self] in self?.choose(suggested, remember: remember) },
+            onChoose: { [weak self] in
+                let open = NSOpenPanel()
+                open.canChooseDirectories = true
+                open.canChooseFiles = false
+                open.canCreateDirectories = true
+                open.prompt = "Use Folder"
+                NSApp.activate()
+                if open.runModal() == .OK, let folder = open.url { self?.choose(folder, remember: remember) }
+            }
+        )
+        panel.showFirstRun(view)
+    }
+
+    private func choose(_ folder: URL, remember: Bool) {
+        do {
+            try model.choose(folder, remember: remember)
+        } catch {
+            Logger(subsystem: "com.tayler.margin", category: "model").error("could not use \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
         }
     }
-    #endif
 }

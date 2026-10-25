@@ -17,3 +17,11 @@ extension NoteID: Codable {
 }
 
 enum EditorMode: String, Codable, Sendable { case edit, split, preview }
+
+struct NoteMeta: Identifiable, Hashable, Sendable {
+    let id: NoteID
+    var title: String               // file name without extension
+    var folder: String              // relative folder path, "" for root
+    var modified: Date
+    var size: Int
+}

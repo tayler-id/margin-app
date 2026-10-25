@@ -5,6 +5,8 @@ struct LaunchOptions: Equatable, Sendable {
     var notesRoot: URL?
     /// Where the panel open probe writes its result. Perf and Debug builds only.
     var panelProbeOutput: URL?
+    /// Shows the first-run folder question even when a folder is saved, and saves no answer.
+    var firstRun = false
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -13,6 +15,7 @@ struct LaunchOptions: Equatable, Sendable {
         if let flag = arguments.firstIndex(of: "-MarginPanelProbe"), arguments.indices.contains(flag + 1) {
             panelProbeOutput = URL(fileURLWithPath: arguments[flag + 1])
         }
+        firstRun = arguments.contains("-MarginFirstRun")
     }
 }
 

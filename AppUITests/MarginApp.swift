@@ -6,7 +6,7 @@ extension XCTestCase {
     /// e2e test relies on: the status item exists, and the editor page reported the same bundle
     /// hash as App/Resources/Web/bundle-hash.txt. A stale web bundle fails every test here.
     @MainActor
-    func launchMargin(file: StaticString = #filePath, line: UInt = #line) throws -> XCUIApplication {
+    func launchMargin(notes: [(path: String, text: String, modified: Date)] = [], file: StaticString = #filePath, line: UInt = #line) throws -> XCUIApplication {
         let saved = NSPasteboard.general.string(forType: .string)
         addTeardownBlock { @MainActor in
             NSPasteboard.general.clearContents()
@@ -14,6 +14,12 @@ extension XCTestCase {
         }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("MarginUITests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        for note in notes {
+            let url = root.appendingPathComponent(note.path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(note.text.utf8).write(to: url)
+            try FileManager.default.setAttributes([.modificationDate: note.modified], ofItemAtPath: url.path)
+        }
         let app = XCUIApplication()
         app.launchArguments = ["-MarginNotesRoot", root.path]
         app.launch()
