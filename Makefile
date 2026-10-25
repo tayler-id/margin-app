@@ -29,9 +29,10 @@ build: ## xcodegen generate plus a Debug build
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug build
 
-check: ## Tool tests, deps, typecheck, Vitest and Swift unit tests now; design lint, flavors doc and Playwright as they land
+check: ## Tool tests, deps, typecheck, design lint, Vitest and Swift unit tests now; flavors doc and Playwright as they land
 	node --test 'tools/*.test.mjs'
 	node tools/check-deps.mjs
+	node tools/lint-design.mjs
 	cd web && npx tsc --noEmit -p .
 	cd web && npx vitest run
 	xcodegen generate --quiet
