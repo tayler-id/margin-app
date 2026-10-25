@@ -12,6 +12,12 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginNotesRoot"]).notesRoot)
     }
 
+    func testPanelProbeOutputComesFromTheArgumentAfterTheFlag() {
+        let options = LaunchOptions(arguments: ["Margin", "-MarginPanelProbe", "/tmp/perf/panel-open.json"])
+        XCTAssertEqual(options.panelProbeOutput, URL(fileURLWithPath: "/tmp/perf/panel-open.json"))
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginPanelProbe"]).panelProbeOutput)
+    }
+
     func testToggleURLParsesAndOtherURLsDoNot() throws {
         XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://toggle"))), .toggle)
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://quit"))))

@@ -20,6 +20,11 @@ import AppKit
         return window.convertToScreen(button.convert(button.bounds, to: nil))
     }
 
+    /// Clicks the button the way a mouse click does, sending its action.
+    func performClick() {
+        item.button?.performClick(nil)
+    }
+
     @objc private func clicked() {
         onClick(anchor)
     }

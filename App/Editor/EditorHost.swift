@@ -87,11 +87,15 @@ final class EditorContainerView: NSView {
     }
 
     /// Sends one message to window.margin.receive once the page is ready, and returns its reply.
-    @discardableResult
-    func send(_ message: NativeToWeb) async throws -> Any? {
+    func waitUntilReady() async {
         if loadedBundleHash == nil {
             await withCheckedContinuation { readyWaiters.append($0) }
         }
+    }
+
+    @discardableResult
+    func send(_ message: NativeToWeb) async throws -> Any? {
+        await waitUntilReady()
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(message))
         return try await webView.callAsyncJavaScript("return await window.margin.receive(message)", arguments: ["message": json], contentWorld: .page)
     }

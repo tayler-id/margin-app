@@ -48,10 +48,12 @@ perf: ## Release build, every perf probe, rewrites docs/perf.md
 	rm -rf build/perf
 	$(MAKE) --no-print-directory web
 	cd web && npx playwright test -c playwright.perf.config.ts
+	tools/perf-panel.sh
 	node tools/perf-report.mjs
 
 perf-panel: ## Panel open probe only
-	$(call pending,M1.5)
+	tools/perf-panel.sh
+	node tools/perf-report.mjs
 
 corpus: ## Seeded 5,000-note corpus in a temp folder, path printed
 	$(call pending,M3.2)

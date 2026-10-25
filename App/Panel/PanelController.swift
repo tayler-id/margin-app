@@ -24,6 +24,7 @@ final class MarginPanel: NSPanel {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none
         panel.isReleasedWhenClosed = false
         panel.contentMinSize = Self.minimumSize
         panel.setAccessibilityIdentifier("MarginPanel")
@@ -69,7 +70,11 @@ final class MarginPanel: NSPanel {
         }
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(searchField)
+        onOpened?(panel, searchField.currentEditor() != nil)
     }
+
+    /// Called after every open with the panel and whether the search field holds focus.
+    var onOpened: ((NSWindow, Bool) -> Void)?
 
     func close() {
         panel.orderOut(nil)

@@ -4,7 +4,16 @@ options:
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
+configs:
+  Debug: debug
+  Release: release
+  Perf: release
 settings:
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG PERF_PROBES
+    Perf:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: PERF_PROBES
   base:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
@@ -52,6 +61,8 @@ targets:
           CODE_SIGN_IDENTITY: "Developer ID Application"
           DEVELOPMENT_TEAM: 2F5R44A29W
           OTHER_CODE_SIGN_FLAGS: "--timestamp"
+        Perf:
+          CODE_SIGN_IDENTITY: "-"
   AppTests:
     type: bundle.unit-test
     platform: macOS
