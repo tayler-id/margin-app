@@ -11,7 +11,7 @@ final class AutosaveUITests: XCTestCase {
     func testQuitFlushesUnsavedText() throws {
         let app = try launchMargin(notes: [(path: "Quit.md", text: "start\n", modified: Date())])
         let root = try XCTUnwrap(app.launchArguments.last)
-        app.open(try XCTUnwrap(URL(string: "margin://toggle")))
+        app.send("margin://toggle")
         let editor = app.webViews.firstMatch.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "editor exists")
         let opened = NSPredicate(format: "value CONTAINS 'start'")
