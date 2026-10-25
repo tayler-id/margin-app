@@ -1,16 +1,27 @@
 #!/bin/bash
 # Runs the XCUITests, or one test when ONLY names it. Each test class lives in a file of the same name.
+# --resolve prints the -only-testing filter and exits without building or running anything.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+tests_dir="${E2E_TESTS_DIR:-AppUITests}"
 filter="-only-testing:AppUITests"
 if [[ -n "${ONLY:-}" ]]; then
-  file=$(grep -l "func ${ONLY}(" AppUITests/*.swift || true)
-  if [[ -z "$file" ]]; then
-    echo "e2e: no test named ${ONLY} in AppUITests/" >&2
+  files=()
+  while IFS= read -r file; do files+=("$file"); done < <(grep -lF "func ${ONLY}(" "$tests_dir"/*.swift || true)
+  if (( ${#files[@]} == 0 )); then
+    echo "e2e: no test named ${ONLY}" >&2
     exit 2
   fi
-  filter="-only-testing:AppUITests/$(basename "$file" .swift)/${ONLY}"
+  if (( ${#files[@]} > 1 )); then
+    echo "e2e: ${ONLY} is defined in ${#files[@]} files" >&2
+    exit 2
+  fi
+  filter="-only-testing:AppUITests/$(basename "${files[0]}" .swift)/${ONLY}"
+fi
+if [[ "${1:-}" == "--resolve" ]]; then
+  echo "$filter"
+  exit 0
 fi
 
 rm -rf build/e2e.xcresult

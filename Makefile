@@ -40,6 +40,7 @@ check: ## Tool tests, deps, typecheck, design lint, Vitest, Playwright WebKit an
 	cd web && npx playwright test
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests
+	tools/stale-bundle-test.sh
 
 e2e: ## XCUITests, with ONLY=<testName> to run one
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
