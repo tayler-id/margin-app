@@ -9,14 +9,14 @@ final class PanelUITests: XCTestCase {
     @MainActor
     private func openPanel(_ app: XCUIApplication) {
         app.statusItems["MarginStatusItem"].click()
-        XCTAssertTrue(app.windows["MarginPanel"].waitForExistence(timeout: 2), "panel opened")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 2), "panel opened")
     }
 
     @MainActor
     func testStatusItemTogglesPanel() throws {
         let app = try launchMargin()
         let statusItem = app.statusItems["MarginStatusItem"]
-        let panel = app.windows["MarginPanel"]
+        let panel = app.panel
         XCTAssertFalse(panel.exists, "panel starts hidden")
         openPanel(app)
         app.typeText("focus")
@@ -30,11 +30,10 @@ final class PanelUITests: XCTestCase {
     @MainActor
     func testToggleURLTogglesPanel() throws {
         let app = try launchMargin()
-        let panel = app.windows["MarginPanel"]
-        let toggle = try XCTUnwrap(URL(string: "margin://toggle"))
-        app.open(toggle)
+        let panel = app.panel
+        app.send("margin://toggle")
         XCTAssertTrue(panel.waitForExistence(timeout: 2), "margin://toggle opens the panel")
-        app.open(toggle)
+        app.send("margin://toggle")
         XCTAssertTrue(panel.waitForNonExistence(timeout: 2), "margin://toggle closes the panel")
     }
 
