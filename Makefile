@@ -22,7 +22,8 @@ bootstrap: ## npm ci --ignore-scripts in web/, Playwright WebKit install, xcodeg
 	xcodegen generate --quiet
 
 web: ## Vite build into App/Resources/Web/ with bundle-hash.txt
-	$(call pending,M0.4)
+	cd web && npx vite build --logLevel warn
+	@echo "make web: bundle $$(cat App/Resources/Web/bundle-hash.txt)"
 
 build: ## xcodegen generate plus a Debug build
 	xcodegen generate --quiet
