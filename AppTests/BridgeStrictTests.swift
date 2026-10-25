@@ -74,7 +74,8 @@ final class BridgeStrictTests: XCTestCase {
 
     func testMessagesNativeDoesNotHandleAreLoggedAtErrorLevel() throws {
         let host = host()
-        let start = Date()
+        let marker = "log test start \(UUID().uuidString)"
+        Logger(subsystem: "com.tayler.margin", category: "editor").error("\(marker, privacy: .public)")
         let bodies: [[String: Any]] = [
             ["type": "openLink", "href": "https://commonmark.org/help/"],
             ["type": "openWikiLink", "target": "Groceries", "create": false],
@@ -85,12 +86,12 @@ final class BridgeStrictTests: XCTestCase {
         ]
         for body in bodies { _ = host.receive(body) }
         let store = try OSLogStore(scope: .currentProcessIdentifier)
-        let errors = try store.getEntries(at: store.position(date: start.addingTimeInterval(-1)))
+        let messages = try store.getEntries(at: store.position(date: Date().addingTimeInterval(-60)))
             .compactMap { $0 as? OSLogEntryLog }
-            .filter { $0.subsystem == "com.tayler.margin" && $0.category == "editor" && $0.level == .error && $0.date >= start }
+            .filter { $0.subsystem == "com.tayler.margin" && $0.category == "editor" && $0.level == .error }
             .map(\.composedMessage)
-            .filter { $0.hasPrefix("unhandled") || $0.hasPrefix("ignored") }
-        XCTAssertEqual(errors, [
+        let errors = messages.drop { $0 != marker }.dropFirst().filter { $0.hasPrefix("unhandled") || $0.hasPrefix("ignored") }
+        XCTAssertEqual(Array(errors), [
             "unhandled page message openLink",
             "unhandled page message openWikiLink",
             "unhandled page message pasteImage",

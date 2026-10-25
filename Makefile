@@ -43,9 +43,9 @@ check: ## Tool tests, deps, typecheck, design lint, Vitest, Playwright WebKit an
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests
 	tools/stale-bundle-test.sh
 
-unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them
+unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them and REPEAT=<n> to run them n times
 	xcodegen generate --quiet
-	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))
+	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))$(if $(REPEAT), -test-iterations $(REPEAT))
 
 e2e: ## XCUITests, with ONLY=<testName> to run one
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
