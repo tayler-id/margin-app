@@ -54,7 +54,7 @@ run: build ## Debug build launched against a temp notes folder
 	open -n build/DerivedData/Build/Products/Debug/Margin.app --args -MarginNotesRoot "$$(mktemp -d -t margin-notes)"
 
 shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name>
-	$(call pending,M0.7)
+	tools/shot.sh "$(NAME)"
 
 flavors-doc: ## Regenerates docs/flavors.md from profiles.ts
 	$(call pending,M5.9)
