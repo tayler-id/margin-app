@@ -102,7 +102,17 @@ final class MarginPanel: NSPanel {
     /// Called after every open with the panel and whether the search field holds focus.
     var onOpened: ((NSWindow, Bool) -> Void)?
 
+    /// Runs before the panel orders out, so the open note is flushed first.
+    var beforeClose: (() async -> Void)?
+
     func close() {
-        panel.orderOut(nil)
+        guard let beforeClose else {
+            panel.orderOut(nil)
+            return
+        }
+        Task { [panel] in
+            await beforeClose()
+            panel.orderOut(nil)
+        }
     }
 }

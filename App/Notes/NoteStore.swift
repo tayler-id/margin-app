@@ -62,7 +62,7 @@ actor NoteStore {
         let data = try read.get()
         let decoded = TextCodec.decode(data)
         let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-        known[id] = Known(text: decoded.text, shape: decoded.shape, version: known[id]?.version ?? 0, readOnly: decoded.readOnlyReason != nil)
+        known[id] = Known(text: decoded.text, shape: decoded.shape, version: 0, readOnly: decoded.readOnlyReason != nil)
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
     }
 

@@ -5,7 +5,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
 /// Holds the notes folder, its notes, and the open note, and asks the editor to show it.
 @MainActor final class AppModel {
-    private let editor: EditorHost
+    private let editor: any EditorChannel
     private let settings: AppSettings
     private(set) var store: NoteStore?
     private(set) var notes: [NoteMeta] = []
@@ -14,7 +14,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var onNeedsFolder: ((URL) -> Void)?
     var onFolderReady: (() -> Void)?
 
-    init(editor: EditorHost, settings: AppSettings) {
+    init(editor: any EditorChannel, settings: AppSettings) {
         self.editor = editor
         self.settings = settings
     }
@@ -22,20 +22,21 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func start(override: URL?, askEvenIfSaved: Bool) {
         let saved = askEvenIfSaved ? nil : settings.notesRootPath
         switch NotesLocation.resolve(override: override, saved: saved, home: FileManager.default.homeDirectoryForCurrentUser) {
-        case .folder(let folder): use(folder)
+        case .folder(let folder): Task { await use(folder) }
         case .ask(let suggested): onNeedsFolder?(suggested)
         }
     }
 
     /// Creates the folder if it is missing, remembers it unless `remember` is false, and opens it.
-    func choose(_ folder: URL, remember: Bool) throws {
+    func choose(_ folder: URL, remember: Bool) async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         if remember { settings.notesRootPath = folder.path }
-        use(folder)
+        await use(folder)
     }
 
     func open(_ id: NoteID) async {
         guard let store else { return }
+        if openNote != nil { await flush() }
         do {
             let note = try await store.read(id)
             try await editor.send(.openDocument(OpenDocument(id: id, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
@@ -46,17 +47,68 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
-    private func use(_ folder: URL) {
+    /// Writes a save the editor posted.
+    func save(_ save: Save) async {
+        guard let store else { return }
+        do {
+            if case .written = try await store.write(save.id, text: save.text, version: save.version) {
+                log.notice("saved \(save.id.relativePath, privacy: .public) version \(save.version)")
+            }
+        } catch {
+            log.error("could not save \(save.id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Asks the editor for unsaved text and writes it. Gives up after `timeout`, so quit and
+    /// panel close never hang on a stuck web view.
+    func flush(timeout: Duration = .seconds(2)) async {
+        guard openNote != nil, let result = await requestFlush(within: timeout) else { return }
+        await save(Save(id: result.id, version: result.version, text: result.text))
+    }
+
+    @MainActor private final class Once {
+        var done = false
+    }
+
+    private func requestFlush(within timeout: Duration) async -> FlushResult? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<FlushResult?, Never>) in
+            let once = Once()
+            let finish = { @MainActor (result: FlushResult?) in
+                guard !once.done else { return }
+                once.done = true
+                continuation.resume(returning: result)
+            }
+            Task { @MainActor in
+                do {
+                    finish(try await self.requestFlush())
+                } catch {
+                    log.error("flush failed: \(String(describing: error), privacy: .public)")
+                    finish(nil)
+                }
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: timeout)
+                if !once.done { log.error("flush timed out after \(timeout)") }
+                finish(nil)
+            }
+        }
+    }
+
+    private func requestFlush() async throws -> FlushResult? {
+        guard let reply = try await editor.send(.flush), !(reply is NSNull) else { return nil }
+        return try JSONDecoder().decode(FlushResult.self, from: JSONSerialization.data(withJSONObject: reply))
+    }
+
+    private func use(_ folder: URL) async {
         let store = NoteStore(root: folder)
         self.store = store
+        openNote = nil
         onFolderReady?()
-        Task {
-            do {
-                notes = try await store.scan()
-                if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
-            } catch {
-                log.error("could not scan \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
-            }
+        do {
+            notes = try await store.scan()
+            if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
+        } catch {
+            log.error("could not scan \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
         }
     }
 }

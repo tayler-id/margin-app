@@ -28,6 +28,12 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
 }
 
+/// How AppModel talks to the editor page, so tests can stand in for the web view.
+@MainActor protocol EditorChannel: AnyObject {
+    @discardableResult
+    func send(_ message: NativeToWeb) async throws -> Any?
+}
+
 /// Accessibility exposes the loaded bundle hash here, so the e2e suite can compare it with
 /// App/Resources/Web/bundle-hash.txt and fail on a stale bundle.
 final class EditorContainerView: NSView {
@@ -37,11 +43,13 @@ final class EditorContainerView: NSView {
 
 /// Owns the one WKWebView, created and loaded at launch and never torn down, because a cold
 /// load takes 160 to 220 ms on this Mac.
-@MainActor final class EditorHost: NSObject, WKScriptMessageHandlerWithReply {
+@MainActor final class EditorHost: NSObject, WKScriptMessageHandlerWithReply, EditorChannel {
     let container = EditorContainerView()
     let webView: WKWebView
     private(set) var loadedBundleHash: String?
     private var readyWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Called for every save message the page posts.
+    var onSave: ((Save) -> Void)?
 
     init(webRoot: URL) {
         let configuration = WKWebViewConfiguration()
@@ -76,6 +84,8 @@ final class EditorContainerView: NSView {
                 log.notice("ready bundleHash=\(ready.bundleHash, privacy: .public)")
                 readyWaiters.forEach { $0.resume() }
                 readyWaiters.removeAll()
+            case .save(let save):
+                onSave?(save)
             default:
                 break
             }

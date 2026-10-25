@@ -91,6 +91,11 @@ import OSLog
     }
 
     private func startModel() {
+        editor.onSave = { [model] save in Task { await model.save(save) } }
+        panel.beforeClose = { [model] in await model.flush() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [model] _ in
+            Task { await model.flush() }
+        }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
         model.onFolderReady = { [panel] in panel.showEditor() }
         #if DEBUG
@@ -123,10 +128,21 @@ import OSLog
     }
 
     private func choose(_ folder: URL, remember: Bool) {
-        do {
-            try model.choose(folder, remember: remember)
-        } catch {
-            Logger(subsystem: "com.tayler.margin", category: "model").error("could not use \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
+        Task { [model] in
+            do {
+                try await model.choose(folder, remember: remember)
+            } catch {
+                Logger(subsystem: "com.tayler.margin", category: "model").error("could not use \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
         }
+    }
+
+    /// Flushes the open note before quitting, so text typed just before ⌘Q reaches disk.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        Task { [model] in
+            await model.flush()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 }
