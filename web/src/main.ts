@@ -5,6 +5,7 @@ import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
 import type { NativeToWeb } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
+import { StateCache } from "./editor/state-cache";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
 
@@ -18,6 +19,9 @@ function saveNow(): void {
 }
 
 const scheduler = new SaveScheduler(saveNow);
+
+/** Editor states of recently open notes, so undo history survives switching notes. */
+const states = new StateCache<EditorState>(20);
 
 const countEdits = EditorView.updateListener.of((update) => {
   if (!update.docChanged) return;
@@ -62,13 +66,22 @@ function showBanner(reason: string | undefined): void {
 
 connect((message: NativeToWeb) => {
   switch (message.type) {
-    case "openDocument":
+    case "openDocument": {
       scheduler.cancel();
+      if (current.id !== "") states.set(current.id, view.state);
       current = { id: message.id, version: 0, savedVersion: 0 };
-      view.setState(stateFor(message.text, message.selection, message.readOnly !== undefined));
+      const readOnly = message.readOnly !== undefined;
+      const cached = states.get(message.id);
+      if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
+        view.setState(cached);
+        if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
+      } else {
+        view.setState(stateFor(message.text, message.selection, readOnly));
+      }
       showBanner(message.readOnly);
       view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
       return null;
+    }
     case "flush": {
       scheduler.cancel();
       if (current.id === "" || current.version === current.savedVersion) return null;
