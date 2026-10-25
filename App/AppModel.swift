@@ -10,6 +10,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var store: NoteStore?
     private(set) var notes: [NoteMeta] = []
     private(set) var openNote: NoteID?
+    private(set) var snapshotsRoot = SnapshotStore.standardRoot
     /// Called when there is no notes folder yet, with the folder to suggest.
     var onNeedsFolder: ((URL) -> Void)?
     var onFolderReady: (() -> Void)?
@@ -21,6 +22,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     func start(override: URL?, askEvenIfSaved: Bool) {
         let saved = askEvenIfSaved ? nil : settings.notesRootPath
+        if let override { snapshotsRoot = override.appendingPathComponent(".margin-snapshots", isDirectory: true) }
         switch NotesLocation.resolve(override: override, saved: saved, home: FileManager.default.homeDirectoryForCurrentUser) {
         case .folder(let folder): Task { await use(folder) }
         case .ask(let suggested): onNeedsFolder?(suggested)
@@ -100,10 +102,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     private func use(_ folder: URL) async {
-        let store = NoteStore(root: folder)
+        let store = NoteStore(root: folder, snapshots: SnapshotStore(root: snapshotsRoot))
         self.store = store
         openNote = nil
         onFolderReady?()
+        do {
+            try await store.pruneSnapshots()
+        } catch {
+            log.error("could not prune snapshots: \(String(describing: error), privacy: .public)")
+        }
         do {
             notes = try await store.scan()
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }

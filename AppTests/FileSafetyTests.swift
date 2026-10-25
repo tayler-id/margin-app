@@ -112,6 +112,28 @@ final class FileSafetyTests: XCTestCase {
         XCTAssertEqual(try bytes("Fresh.md"), Array("new\n".utf8))
     }
 
+    // MARK: 7. Snapshots
+
+    func testInvariant7_AWriteSnapshotsThePreviousDiskVersionAndAnUnchangedSaveDoesNot() async throws {
+        let id = try put("Snap.md", Array("first\n".utf8))
+        let snapshots = SnapshotStore(root: root.appendingPathComponent(".snapshots"))
+        let store = NoteStore(root: root, snapshots: snapshots)
+        let note = try await store.read(id)
+        _ = try await store.write(id, text: note.text, version: 1)
+        XCTAssertEqual(try snapshots.snapshots(of: id).count, 0, "an unchanged save keeps no snapshot")
+        _ = try await store.write(id, text: "second\n", version: 2)
+        let kept = try snapshots.snapshots(of: id)
+        XCTAssertEqual(kept.count, 1)
+        XCTAssertEqual(try Data(contentsOf: try XCTUnwrap(kept.first)), Data("first\n".utf8))
+        XCTAssertEqual(try bytes("Snap.md"), Array("second\n".utf8))
+    }
+
+    func testInvariant7_ANewNoteHasNothingToSnapshot() async throws {
+        let snapshots = SnapshotStore(root: root.appendingPathComponent(".snapshots"))
+        _ = try await NoteStore(root: root, snapshots: snapshots).write(NoteID(relativePath: "New.md"), text: "hi\n", version: 1)
+        XCTAssertEqual(try snapshots.snapshots(of: NoteID(relativePath: "New.md")).count, 0)
+    }
+
     // MARK: Versions and encodings on save
 
     func testAnOlderVersionIsRefusedAfterANewerOneWasWritten() async throws {

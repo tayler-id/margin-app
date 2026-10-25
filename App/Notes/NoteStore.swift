@@ -1,10 +1,12 @@
 import Foundation
+import OSLog
 
 /// Reads and writes the notes under one root folder. Every path it hands out is a NoteID.
 actor NoteStore {
     let root: URL
     let extensions: Set<String>
     let attachmentsFolder: String
+    let snapshots: SnapshotStore?
 
     /// What Margin last read or wrote for each note, so a save can skip unchanged text, refuse
     /// stale versions and write the note back in its own shape.
@@ -17,10 +19,11 @@ actor NoteStore {
 
     private var known: [NoteID: Known] = [:]
 
-    init(root: URL, extensions: Set<String> = ["md", "markdown"], attachmentsFolder: String = "attachments") {
+    init(root: URL, extensions: Set<String> = ["md", "markdown"], attachmentsFolder: String = "attachments", snapshots: SnapshotStore? = nil) {
         self.root = root
         self.extensions = extensions
         self.attachmentsFolder = attachmentsFolder
+        self.snapshots = snapshots
     }
 
     /// Lists every note under the root. Skips hidden files and folders (which covers .git,
@@ -84,7 +87,15 @@ actor NoteStore {
             return .unchanged
         }
         let data = TextCodec.encode(text, as: current.shape)
-        try replace(root.appendingPathComponent(id.relativePath), with: data)
+        let url = root.appendingPathComponent(id.relativePath)
+        if let snapshots, FileManager.default.fileExists(atPath: url.path) {
+            do {
+                try snapshots.snapshotIfDue(id, previous: Data(contentsOf: url))
+            } catch {
+                Logger(subsystem: "com.tayler.margin", category: "snapshots").error("no snapshot of \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+        }
+        try replace(url, with: data)
         known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false)
         return .written(TextCodec.digest(data))
     }
@@ -110,6 +121,10 @@ actor NoteStore {
         }
         if let coordination { throw coordination }
         try outcome.get()
+    }
+
+    func pruneSnapshots() throws {
+        try snapshots?.prune()
     }
 
     private static func meta(_ id: NoteID, _ values: URLResourceValues) -> NoteMeta {

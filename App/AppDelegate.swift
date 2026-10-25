@@ -24,7 +24,7 @@ import OSLog
         NSApp.mainMenu = MainMenu.make()
         startModel()
         #if PERF_PROBES
-        statusItem = StatusItemController { [panel, panelProbe] anchor in
+        statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [panel, panelProbe] anchor in
             panelProbe.begin()
             panel.toggle(below: anchor)
         }
@@ -33,7 +33,7 @@ import OSLog
             Task { await runPanelProbe(writingTo: output) }
         }
         #else
-        statusItem = StatusItemController { [panel] anchor in panel.toggle(below: anchor) }
+        statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [panel] anchor in panel.toggle(below: anchor) }
         #endif
     }
 
@@ -135,6 +135,12 @@ import OSLog
                 Logger(subsystem: "com.tayler.margin", category: "model").error("could not use \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
             }
         }
+    }
+
+    @objc func browseSnapshots(_ sender: Any?) {
+        let folder = model.snapshotsRoot
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
     }
 
     /// Flushes the open note before quitting, so text typed just before ⌘Q reaches disk.

@@ -24,6 +24,19 @@ import AppKit
     }
 }
 
+/// The status item's right-click menu.
+@MainActor enum StatusMenu {
+    static func make(target: AnyObject?) -> NSMenu {
+        let menu = NSMenu()
+        let browse = NSMenuItem(title: "Browse Snapshots…", action: #selector(AppDelegate.browseSnapshots(_:)), keyEquivalent: "")
+        browse.target = target
+        menu.addItem(browse)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        return menu
+    }
+}
+
 private extension NSMenu {
     func addItem(submenu: NSMenu) {
         let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
