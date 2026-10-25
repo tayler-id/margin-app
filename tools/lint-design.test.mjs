@@ -72,3 +72,34 @@ test("flags an em dash in Swift and web sources, and escaped em dashes outside t
     "web/index.html:1: escaped em dash; use a period or a comma",
   ]);
 });
+
+test("flags accent edges in CSS written inside TypeScript strings and template literals", () => {
+  const ts = [
+    "const css = `.a {",
+    "  border: 1px solid var(--accent);",
+    "}`;",
+    "el.style.cssText = `outline: 2px solid AccentColor`;",
+    "el.innerHTML = '<div style=\"box-shadow: 0 0 0 1px var(--accent-strong)\">x</div>';",
+    "const fine = `color: var(--accent); border: 1px solid var(--hairline)`;",
+  ].join("\n");
+  assert.deepEqual(lint([{ path: "web/src/preview/inline.ts", text: ts }]), [
+    `web/src/preview/inline.ts:2: border takes an accent color (var(--accent)); ${neutral}`,
+    `web/src/preview/inline.ts:4: outline takes an accent color (AccentColor); ${neutral}`,
+    `web/src/preview/inline.ts:5: box-shadow takes an accent color (var(--accent-strong)); ${neutral}`,
+  ]);
+});
+
+test("flags Swift edges whose accent sits on a continuation line or in a local", () => {
+  const swift = [
+    "layer?.borderColor =",
+    "    NSColor.controlAccentColor.cgColor",
+    "let ring = NSColor.keyboardFocusIndicatorColor",
+    "view.layer?.borderColor = ring.cgColor",
+    "let label = NSColor.labelColor",
+    "view.layer?.borderColor = label.cgColor",
+  ].join("\n");
+  assert.deepEqual(lint([{ path: "App/Panel/Row.swift", text: swift }]), [
+    `App/Panel/Row.swift:1: borderColor takes an accent color (controlAccentColor); ${neutral}`,
+    `App/Panel/Row.swift:4: borderColor takes an accent color (keyboardFocusIndicatorColor); ${neutral}`,
+  ]);
+});

@@ -43,6 +43,13 @@ function declarations({ path, text }) {
     for (const m of text.matchAll(new RegExp(String.raw`setProperty\(\s*["']([-\w]+)["']\s*,\s*${quoted}`, "g"))) {
       found.push({ index: m.index, prop: m[1].toLowerCase(), value: m[3] });
     }
+    // CSS inside string and template literals: style sheets, cssText and style="..." attributes.
+    for (const literal of text.matchAll(/(["'\x60])((?:\\[\s\S]|(?!\1)[^\\])*)\1/g)) {
+      const start = literal.index + 1;
+      for (const m of literal[2].matchAll(/([-\w]+)\s*:\s*([^;{}"'\x60]+)/g)) {
+        found.push({ index: start + m.index, prop: m[1].toLowerCase(), value: m[2] });
+      }
+    }
   }
   return found;
 }
@@ -69,14 +76,37 @@ function accentVariablesIn(files) {
   return accent;
 }
 
-function swiftViolations(text) {
-  const found = [];
+/** Joins a statement wrapped over several lines, keeping the line it starts on. */
+function swiftStatements(text) {
+  const statements = [];
   text.split("\n").forEach((raw, i) => {
     const line = raw.replace(/\/\/.*$/, "");
-    const edge = line.match(swiftEdge);
-    const accent = line.match(swiftAccent);
-    if (edge && accent) found.push({ line: i + 1, message: `${edge[1] ?? edge[2]} takes an accent color (${accent[1] ?? ".tint"}); ${neutral}` });
+    const previous = statements.at(-1);
+    if (previous && (/[=(,]\s*$/.test(previous.text) || /^\s*\./.test(line))) previous.text += ` ${line.trim()}`;
+    else statements.push({ line: i + 1, text: line });
   });
+  return statements;
+}
+
+function swiftViolations(text) {
+  const statements = swiftStatements(text);
+  const accentLocals = new Map();
+  for (const { text: statement } of statements) {
+    const binding = statement.match(/\b(?:let|var)\s+(\w+)\b[^=]*=\s*(.*)$/);
+    const accent = binding?.[2].match(swiftAccent);
+    if (binding && accent) accentLocals.set(binding[1], accent[1] ?? ".tint");
+  }
+  const found = [];
+  for (const { line, text: statement } of statements) {
+    const edge = statement.match(swiftEdge);
+    if (!edge) continue;
+    const direct = statement.match(swiftAccent);
+    let token = direct ? (direct[1] ?? ".tint") : undefined;
+    for (const [name, color] of accentLocals) {
+      if (!token && new RegExp(String.raw`\b${name}\b`).test(statement.slice(edge.index))) token = color;
+    }
+    if (token) found.push({ line, message: `${edge[1] ?? edge[2]} takes an accent color (${token}); ${neutral}` });
+  }
   return found;
 }
 
@@ -100,7 +130,7 @@ export function lint(files) {
       const token = accentIn(value, accentVariables);
       if (token) found.push({ line: lineAt(file.text, index), message: `${prop} takes an accent color (${token}); ${neutral}` });
     }
-    return found.sort((a, b) => a.line - b.line).map(({ line, message }) => `${file.path}:${line}: ${message}`);
+    return [...new Set(found.sort((a, b) => a.line - b.line).map(({ line, message }) => `${file.path}:${line}: ${message}`))];
   });
 }
 
