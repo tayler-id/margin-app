@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Rewrites docs/perf.md from the budget table in docs/SPEC.md and the probe results in
 // build/perf/*.json. The budgets are read from the spec on every run, so no copy of them can
-// drift or be loosened. Exits 1 when any measured metric misses its budget.
+// drift or be loosened. Exits 1 when any measured metric misses its budget, and with
+// --require-all, which make perf passes, also when a metric in \`required\` has no result.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -32,6 +33,24 @@ function convert(value, from, to) {
   throw new Error(`cannot convert ${from} to ${to}`);
 }
 
+/** Metrics make perf must measure. Each probe box adds its row; dropping one is a visible edit here. */
+export const required = [
+  "Panel open, click to first frame with focus, warm",
+  "Keystroke handling in the editor, 1 MB note",
+  "Long tasks while typing for 60 s",
+  "Search per keystroke, 5,000-note corpus, 50 MB",
+  "Index build, 5,000 notes",
+];
+
+/** The names in \`names\` whose row has no result. */
+export function unmeasured(rows, names) {
+  return names.filter((name) => {
+    const row = rows.find((r) => r.metric === name);
+    if (!row) throw new Error(`required metric "${name}" matches no budget in docs/SPEC.md`);
+    return row.status === "not measured";
+  });
+}
+
 const number = (value) => String(Number(value.toFixed(2)));
 
 export function evaluate(rows, results) {
@@ -60,18 +79,29 @@ export function render(rows, { commit, date }) {
   ].join("\n");
 }
 
-function main() {
+function option(args, name, fallback) {
+  const at = args.indexOf(name);
+  return at === -1 ? fallback : args[at + 1];
+}
+
+function main(args) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const resultsDir = join(root, "build", "perf");
+  const resultsDir = option(args, "--results", join(root, "build", "perf"));
+  const out = option(args, "--out", join(root, "docs", "perf.md"));
   const results = existsSync(resultsDir)
     ? readdirSync(resultsDir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(resultsDir, f), "utf8")))
     : [];
   const rows = evaluate(budgetsFrom(readFileSync(join(root, "docs", "SPEC.md"), "utf8")), results);
   const commit = execFileSync(join(root, "tools", "git-sha.sh"), { encoding: "utf8" }).trim();
   const date = new Date().toLocaleDateString("en-CA");
-  writeFileSync(join(root, "docs", "perf.md"), render(rows, { commit, date }));
+  writeFileSync(out, render(rows, { commit, date }));
   for (const row of rows.filter((r) => r.status !== "not measured")) console.log(`perf: ${row.status} ${row.metric}: ${row.shown} (budget ${row.budget})`);
-  if (rows.some((row) => row.status === "fail")) process.exit(1);
+  const strict = args.includes("--require-all");
+  const missing = strict ? unmeasured(rows, required) : [];
+  const unlisted = strict ? results.map((r) => r.metric).filter((metric) => !required.includes(metric)) : [];
+  for (const name of missing) console.log(`perf: missing ${name}`);
+  for (const name of unlisted) console.log(`perf: ${name} has a result but is not in required in tools/perf-report.mjs`);
+  if (missing.length > 0 || unlisted.length > 0 || rows.some((row) => row.status === "fail")) process.exit(1);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

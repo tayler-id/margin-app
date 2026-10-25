@@ -28,3 +28,14 @@ test("make check refuses to start while a plant is still in a file", () => {
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout.split("\n")[0], "node tools/plant.mjs --check-clean");
 });
+
+test("make perf requires every listed metric, and the single-probe targets do not", () => {
+  const reportLines = (target) => {
+    const result = spawnSync("make", ["--no-print-directory", "-n", target], { cwd: root, encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.split("\n").filter((line) => line.includes("perf-report"));
+  };
+  assert.deepEqual(reportLines("perf"), ["node tools/perf-report.mjs --require-all"]);
+  assert.deepEqual(reportLines("perf-search"), ["node tools/perf-report.mjs"]);
+  assert.deepEqual(reportLines("perf-panel"), ["node tools/perf-report.mjs"]);
+});

@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgetsFrom, limitOf, evaluate, render } from "./perf-report.mjs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { budgetsFrom, limitOf, evaluate, render, required, unmeasured } from "./perf-report.mjs";
 
 const spec = `# Spec
 
@@ -73,4 +78,38 @@ test("renders a table with the commit and a fixed header", () => {
       "",
     ].join("\n"),
   );
+});
+
+test("names each required metric that has no result, and refuses a name the spec does not list", () => {
+  const rows = evaluate(budgetsFrom(spec), [{ metric: "Index build, 5,000 notes", value: 1200, unit: "ms", stat: "total" }]);
+  assert.deepEqual(unmeasured(rows, ["Index build, 5,000 notes", "Long tasks while typing for 60 s"]), ["Long tasks while typing for 60 s"]);
+  assert.throws(() => unmeasured(rows, ["Panel open"]), /required metric "Panel open" matches no budget in docs\/SPEC.md/);
+});
+
+test("with --require-all the report exits 1 once a required result is deleted, and without it still exits 0", () => {
+  const script = join(dirname(fileURLToPath(import.meta.url)), "perf-report.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "margin-perf-"));
+  const files = required.map((metric, i) => {
+    const file = join(dir, `result-${i}.json`);
+    writeFileSync(file, JSON.stringify({ metric, value: 1, unit: "ms", stat: "p95" }));
+    return file;
+  });
+  const run = (...flags) => spawnSync("node", [script, ...flags, "--results", dir, "--out", join(dir, "perf.md")], { encoding: "utf8" });
+  assert.equal(run("--require-all").status, 0);
+  rmSync(files[required.indexOf("Long tasks while typing for 60 s")]);
+  const missing = run("--require-all");
+  assert.equal(missing.status, 1);
+  assert.match(missing.stdout, /^perf: missing Long tasks while typing for 60 s$/m);
+  assert.equal(run().status, 0);
+});
+
+test("with --require-all a result for a metric missing from required fails, so each new probe must list its metric", () => {
+  const script = join(dirname(fileURLToPath(import.meta.url)), "perf-report.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "margin-perf-"));
+  for (const [i, metric] of [...required, "Cold launch to panel-ready"].entries()) {
+    writeFileSync(join(dir, `result-${i}.json`), JSON.stringify({ metric, value: 1, unit: "ms", stat: "p95" }));
+  }
+  const result = spawnSync("node", [script, "--require-all", "--results", dir, "--out", join(dir, "perf.md")], { encoding: "utf8" });
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /^perf: Cold launch to panel-ready has a result but is not in required in tools\/perf-report.mjs$/m);
 });

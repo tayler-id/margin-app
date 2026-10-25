@@ -56,7 +56,7 @@ perf: ## Release build, every perf probe, rewrites docs/perf.md
 	cd web && npx playwright test -c playwright.perf.config.ts
 	tools/perf-panel.sh
 	tools/perf-search.sh
-	node tools/perf-report.mjs
+	node tools/perf-report.mjs --require-all
 
 perf-panel: ## Panel open probe only
 	tools/perf-panel.sh
