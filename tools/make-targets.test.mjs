@@ -22,3 +22,9 @@ test("make help lists every target in the AGENTS.md command table, and nothing e
   const listed = result.stdout.split("\n").filter(Boolean).map((line) => line.trim().split(/\s+/)[0]);
   assert.deepEqual(listed.toSorted(), documentedTargets().toSorted());
 });
+
+test("make check refuses to start while a plant is still in a file", () => {
+  const result = spawnSync("make", ["--no-print-directory", "-n", "check"], { cwd: root, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.split("\n")[0], "node tools/plant.mjs --check-clean");
+});

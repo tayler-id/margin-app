@@ -11,7 +11,7 @@ XCODEBUILD = xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'p
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check e2e perf perf-panel perf-search corpus run shot flavors-doc install
+.PHONY: help bootstrap web build check unit e2e perf perf-panel perf-search corpus run shot flavors-doc install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -30,6 +30,7 @@ build: ## xcodegen generate plus a Debug build
 	$(XCODEBUILD) -configuration Debug build
 
 check: ## Tool tests, deps, typecheck, design lint, Vitest, Playwright WebKit and Swift unit tests; flavors doc when it lands
+	node tools/plant.mjs --check-clean
 	node --test 'tools/*.test.mjs'
 	node tools/check-deps.mjs
 	node tools/lint-design.mjs
@@ -41,6 +42,10 @@ check: ## Tool tests, deps, typecheck, design lint, Vitest, Playwright WebKit an
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests
 	tools/stale-bundle-test.sh
+
+unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them
+	xcodegen generate --quiet
+	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))
 
 e2e: ## XCUITests, with ONLY=<testName> to run one
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
