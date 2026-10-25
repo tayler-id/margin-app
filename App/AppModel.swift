@@ -20,7 +20,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         self.settings = settings
     }
 
+    /// `askEvenIfSaved` always shows the folder question, suggesting `override` when there is
+    /// one, so a first-run test never points at the real ~/Documents/Margin.
     func start(override: URL?, askEvenIfSaved: Bool) {
+        if let override, askEvenIfSaved {
+            snapshotsRoot = override.appendingPathComponent(".margin-snapshots", isDirectory: true)
+            onNeedsFolder?(override)
+            return
+        }
         let saved = askEvenIfSaved ? nil : settings.notesRootPath
         if let override { snapshotsRoot = override.appendingPathComponent(".margin-snapshots", isDirectory: true) }
         switch NotesLocation.resolve(override: override, saved: saved, home: FileManager.default.homeDirectoryForCurrentUser) {

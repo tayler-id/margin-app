@@ -87,6 +87,15 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try text("A.md"), "alpha\n")
     }
 
+    func testFirstRunAsksEvenWithAFolderOverrideAndSuggestsTheOverride() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "AppModelTests-\(UUID().uuidString)"))
+        let fresh = AppModel(editor: FakeEditor(), settings: AppSettings(defaults: defaults))
+        var suggested: URL?
+        fresh.onNeedsFolder = { suggested = $0 }
+        fresh.start(override: root, askEvenIfSaved: true)
+        XCTAssertEqual(suggested, root)
+    }
+
     private static func kind(_ message: NativeToWeb) -> String {
         switch message {
         case .openDocument(let open): "openDocument \(open.id.relativePath)"
