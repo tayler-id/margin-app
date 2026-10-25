@@ -30,7 +30,8 @@ final class BridgeFixtureTests: XCTestCase {
         let expected: [String: NativeToWeb] = [
             "openDocument": .openDocument(OpenDocument(
                 id: cafe, text: "# Café\n\nShip the panel.\n", profile: .github,
-                selection: TextSelection(anchor: 2, head: 6), scrollTop: 120, highlightTerms: ["cafe", "panel"]
+                selection: TextSelection(anchor: 2, head: 6), scrollTop: 120, highlightTerms: ["cafe", "panel"],
+                readOnly: "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only."
             )),
             "applyExternalText": .applyExternalText(ApplyExternalText(id: cafe, text: "Edited in vim\n")),
             "flush": .flush,

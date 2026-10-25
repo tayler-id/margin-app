@@ -236,8 +236,11 @@ struct NoteID: Hashable, Codable, Sendable { let relativePath: String }
 
 enum LineEnding: String, Codable, Sendable { case lf, crlf, cr }
 
+enum TextEncoding: String, Codable, Sendable { case utf8, utf16LittleEndian, utf16BigEndian }
+
 /// How the file looked on disk, so a save writes the same shape back.
 struct TextShape: Codable, Equatable, Sendable {
+    var encoding: TextEncoding      // UTF-16 always has a BOM; anything else opens read-only
     var hasBOM: Bool
     var lineEnding: LineEnding      // the majority style when a file mixes them
     var endsWithNewline: Bool
@@ -256,6 +259,7 @@ struct LoadedNote: Sendable {
     let text: String                // LF-normalized for the editor
     let shape: TextShape
     let diskDigest: Digest          // SHA-256 of the exact bytes read
+    let readOnlyReason: String?     // set when the bytes are not UTF-8 or UTF-16 with a BOM
 }
 
 enum SaveState: Equatable, Sendable {
@@ -276,7 +280,7 @@ One `WKWebView`. Native calls into JavaScript with `callAsyncJavaScript` on a si
 
 Native to web:
 
-- `openDocument {id, text, profile, selection?, scrollTop?, highlightTerms?}`
+- `openDocument {id, text, profile, selection?, scrollTop?, highlightTerms?, readOnly?}`, where `readOnly` is the banner text for a note Margin cannot edit
 - `applyExternalText {id, text}` applies a disk change as a minimal diff that keeps the cursor
 - `flush {} -> {id, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
 - `setMode {mode}`, `setSettings {...}`, `runCommand {name}` for menu-driven editor commands

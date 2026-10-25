@@ -37,8 +37,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func open(_ id: NoteID) async {
         guard let store else { return }
         do {
-            let text = try await store.read(id)
-            try await editor.send(.openDocument(OpenDocument(id: id, text: text, profile: .all)))
+            let note = try await store.read(id)
+            try await editor.send(.openDocument(OpenDocument(id: id, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
             openNote = id
             log.notice("opened \(id.relativePath, privacy: .public)")
         } catch {

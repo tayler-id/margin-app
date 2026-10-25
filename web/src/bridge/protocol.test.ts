@@ -33,6 +33,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
     selection: { anchor: 2, head: 6 },
     scrollTop: 120,
     highlightTerms: ["cafe", "panel"],
+    readOnly: "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only.",
   },
   applyExternalText: { type: "applyExternalText", id: "Journal/Café.md", text: "Edited in vim\n" },
   flush: { type: "flush" },

@@ -33,20 +33,36 @@ actor NoteStore {
                 continue
             }
             guard values.isRegularFile == true, !name.hasPrefix("."), extensions.contains(url.pathExtension.lowercased()) else { continue }
-            let file = (relative as NSString)
-            notes.append(NoteMeta(
-                id: NoteID(relativePath: relative),
-                title: (file.lastPathComponent as NSString).deletingPathExtension,
-                folder: file.deletingLastPathComponent,
-                modified: values.contentModificationDate ?? .distantPast,
-                size: values.fileSize ?? 0
-            ))
+            notes.append(Self.meta(NoteID(relativePath: relative), values))
         }
         return notes
     }
 
-    func read(_ id: NoteID) throws -> String {
-        try String(contentsOf: root.appendingPathComponent(id.relativePath), encoding: .utf8)
+    /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see
+    /// the read, and decodes them with TextCodec.
+    func read(_ id: NoteID) throws -> LoadedNote {
+        let url = root.appendingPathComponent(id.relativePath)
+        var coordination: NSError?
+        var read: Result<Data, any Error> = .failure(CocoaError(.fileReadUnknown))
+        NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordination) { url in
+            read = Result { try Data(contentsOf: url) }
+        }
+        if let coordination { throw coordination }
+        let data = try read.get()
+        let decoded = TextCodec.decode(data)
+        let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
+    }
+
+    private static func meta(_ id: NoteID, _ values: URLResourceValues) -> NoteMeta {
+        let file = id.relativePath as NSString
+        return NoteMeta(
+            id: id,
+            title: (file.lastPathComponent as NSString).deletingPathExtension,
+            folder: file.deletingLastPathComponent,
+            modified: values.contentModificationDate ?? .distantPast,
+            size: values.fileSize ?? 0
+        )
     }
 }
 

@@ -61,9 +61,22 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(notes.first { $0.id.relativePath == "Groceries.md" }?.modified, Date(timeIntervalSince1970: 1_000))
     }
 
-    func testReadReturnsTheNoteText() async throws {
-        let text = try await NoteStore(root: root).read(NoteID(relativePath: "Projects/Margin plan.md"))
-        XCTAssertEqual(text, "# Projects/Margin plan.md\n")
+    func testReadReturnsTheTextShapeDigestAndMeta() async throws {
+        try setModified("Projects/Margin plan.md", 5_000)
+        let note = try await NoteStore(root: root).read(NoteID(relativePath: "Projects/Margin plan.md"))
+        XCTAssertEqual(note.text, "# Projects/Margin plan.md\n")
+        XCTAssertEqual(note.shape, TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true))
+        XCTAssertEqual(note.diskDigest.hex, "82a1e294e93dbcd74124bf9cb8f2a78af7cbdde0c6efe9d6c0b0ceafc13510b7")
+        XCTAssertEqual(note.meta.title, "Margin plan")
+        XCTAssertEqual(note.meta.folder, "Projects")
+        XCTAssertEqual(note.meta.modified, Date(timeIntervalSince1970: 5_000))
+        XCTAssertNil(note.readOnlyReason)
+    }
+
+    func testReadOfALatin1FileIsReadOnly() async throws {
+        try Data([0x63, 0x61, 0x66, 0xE9]).write(to: root.appendingPathComponent("Latin1.md"))
+        let note = try await NoteStore(root: root).read(NoteID(relativePath: "Latin1.md"))
+        XCTAssertEqual(note.readOnlyReason, TextCodec.undecodable)
     }
 
     func testNotesLocationPrefersTheOverrideThenTheSavedFolderThenAsks() {

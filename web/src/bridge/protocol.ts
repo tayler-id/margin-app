@@ -31,6 +31,8 @@ export type NativeToWeb =
       selection?: TextSelection;
       scrollTop?: number;
       highlightTerms?: string[];
+      /** Why the note is read-only, shown as a banner. Absent when it can be edited. */
+      readOnly?: string;
     }
   | { type: "applyExternalText"; id: NoteId; text: string }
   | { type: "flush" }
@@ -162,6 +164,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       }
       if (r.has("scrollTop")) decoded.scrollTop = r.number("scrollTop");
       if (r.has("highlightTerms")) decoded.highlightTerms = r.strings("highlightTerms");
+      if (r.has("readOnly")) decoded.readOnly = r.string("readOnly");
       return r.done(decoded);
     }
     case "applyExternalText":

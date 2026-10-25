@@ -7,7 +7,7 @@ import type { NativeToWeb } from "./bridge/protocol";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
 
-function stateFor(text: string, selection?: { anchor: number; head: number }): EditorState {
+function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false): EditorState {
   const clamp = (n: number) => Math.min(Math.max(n, 0), text.length);
   return EditorState.create({
     doc: text,
@@ -21,16 +21,31 @@ function stateFor(text: string, selection?: { anchor: number; head: number }): E
       EditorView.contentAttributes.of({ spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
       theme,
       highlighting,
+      EditorState.readOnly.of(readOnly),
+      EditorView.editable.of(!readOnly),
     ],
   });
 }
 
 const view = new EditorView({ state: stateFor(""), parent: document.body });
+const banner = document.createElement("div");
+banner.className = "banner";
+banner.setAttribute("role", "status");
+
+function showBanner(reason: string | undefined): void {
+  if (reason === undefined) {
+    banner.remove();
+    return;
+  }
+  banner.textContent = reason;
+  document.body.prepend(banner);
+}
 
 connect((message: NativeToWeb) => {
   switch (message.type) {
     case "openDocument":
-      view.setState(stateFor(message.text, message.selection));
+      view.setState(stateFor(message.text, message.selection, message.readOnly !== undefined));
+      showBanner(message.readOnly);
       view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
       return null;
     default:

@@ -25,3 +25,28 @@ struct NoteMeta: Identifiable, Hashable, Sendable {
     var modified: Date
     var size: Int
 }
+
+enum LineEnding: String, Codable, Sendable { case lf, crlf, cr }
+
+enum TextEncoding: String, Codable, Sendable { case utf8, utf16LittleEndian, utf16BigEndian }
+
+/// How the file looked on disk, so a save writes the same shape back.
+struct TextShape: Codable, Equatable, Sendable {
+    var encoding: TextEncoding
+    var hasBOM: Bool
+    var lineEnding: LineEnding      // the majority style when a file mixes them
+    var endsWithNewline: Bool
+}
+
+struct Digest: Hashable, Sendable {
+    let hex: String
+}
+
+struct LoadedNote: Sendable {
+    let meta: NoteMeta
+    let text: String                // LF-normalized for the editor
+    let shape: TextShape
+    let diskDigest: Digest          // SHA-256 of the exact bytes read
+    /// Why the note opened read-only, shown as a banner. Nil when it can be edited.
+    let readOnlyReason: String?
+}

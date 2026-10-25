@@ -29,6 +29,8 @@ struct OpenDocument: Codable, Equatable, Sendable {
     var selection: TextSelection?
     var scrollTop: Double?
     var highlightTerms: [String]?
+    /// Why the note is read-only, shown as a banner. Nil when it can be edited.
+    var readOnly: String?
 }
 
 struct ApplyExternalText: Codable, Equatable, Sendable {

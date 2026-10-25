@@ -6,7 +6,7 @@ const label = "var(--label)";
 const dimmed = "var(--tertiary-label)";
 
 export const theme = EditorView.theme({
-  "&": { height: "100%", color: label, backgroundColor: "transparent", font: "-apple-system-body", fontSize: "14px" },
+  "&": { flex: "1", minHeight: "0", color: label, backgroundColor: "transparent", font: "-apple-system-body", fontSize: "14px" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.55", padding: "12px 0" },
   ".cm-content": { padding: "0 20px", caretColor: label },

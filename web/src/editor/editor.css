@@ -4,6 +4,7 @@
   --secondary-label: rgba(0, 0, 0, 0.5);
   --tertiary-label: rgba(0, 0, 0, 0.26);
   --selection: rgba(0, 0, 0, 0.12);
+  --hairline: rgba(0, 0, 0, 0.1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -12,6 +13,7 @@
     --secondary-label: rgba(255, 255, 255, 0.55);
     --tertiary-label: rgba(255, 255, 255, 0.3);
     --selection: rgba(255, 255, 255, 0.16);
+    --hairline: rgba(255, 255, 255, 0.12);
   }
 }
 
@@ -20,4 +22,27 @@ body {
   height: 100%;
   margin: 0;
   background: transparent;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.banner {
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--secondary-label);
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.banner::before {
+  content: "Read-only";
+  margin-right: 8px;
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }

@@ -11,5 +11,6 @@
   "highlightTerms": [
     "cafe",
     "panel"
-  ]
+  ],
+  "readOnly": "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only."
 }

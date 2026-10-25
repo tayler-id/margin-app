@@ -59,3 +59,15 @@ test("openDocument puts the caret at the selection it carries and scrolls it int
   await page.keyboard.type("row");
   await expect(page.locator(".cm-line", { hasText: /^row 300$/ })).toBeVisible();
 });
+
+test("a read-only note shows its reason as a banner and refuses typing", async ({ page }) => {
+  await openEditorPage(page);
+  const reason = "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only.";
+  await receive(page, { type: "openDocument", id: "Latin1.md", text: "caf\uFFFD\n", profile: "github", readOnly: reason });
+  await expect(page.getByRole("status")).toHaveText(reason);
+  await page.locator(".cm-content").click();
+  await page.keyboard.type("xyz");
+  await expect(page.locator(".cm-content")).toHaveText("caf\uFFFD");
+  await receive(page, { type: "openDocument", id: "Plain.md", text: "plain\n", profile: "github" });
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
