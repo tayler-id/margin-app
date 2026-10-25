@@ -14,6 +14,7 @@ import QuartzCore
     private var interval: (state: OSSignpostIntervalState, start: ContinuousClock.Instant)?
     private var link: CADisplayLink?
     private var waiter: CheckedContinuation<Double, any Error>?
+    private var timeout: Task<Void, Never>?
 
     func begin() {
         interval = (signposter.beginInterval("panel open"), .now)
@@ -23,8 +24,7 @@ import QuartzCore
         guard interval != nil else { return }
         guard window.isKeyWindow, focused, let view = window.contentView else {
             interval = nil
-            waiter?.resume(throwing: NotFocused())
-            waiter = nil
+            finish(.failure(NotFocused()))
             return
         }
         link = view.displayLink(target: self, selector: #selector(frame(_:)))
@@ -37,7 +37,15 @@ import QuartzCore
         guard let (state, start) = interval else { return }
         signposter.endInterval("panel open", state)
         interval = nil
-        waiter?.resume(returning: (ContinuousClock.now - start) / .milliseconds(1))
+        finish(.success((ContinuousClock.now - start) / .milliseconds(1)))
+    }
+
+    /// Resumes the one waiting measurement and cancels its timeout, so a timeout left over from
+    /// an earlier run can never fail a later one.
+    private func finish(_ result: Result<Double, any Error>) {
+        timeout?.cancel()
+        timeout = nil
+        waiter?.resume(with: result)
         waiter = nil
     }
 
@@ -45,15 +53,13 @@ import QuartzCore
     func measure(_ click: () -> Void) async throws -> Double {
         try await withCheckedThrowingContinuation { continuation in
             waiter = continuation
-            click()
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(2))
-                guard let self, let waiter = self.waiter else { return }
-                self.waiter = nil
+            timeout = Task { @MainActor [weak self] in
+                guard (try? await Task.sleep(for: .seconds(2))) != nil, let self else { return }
                 self.interval = nil
                 self.link?.invalidate()
-                waiter.resume(throwing: TimedOut())
+                self.finish(.failure(TimedOut()))
             }
+            click()
         }
     }
 }
