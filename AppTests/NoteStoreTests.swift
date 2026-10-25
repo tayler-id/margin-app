@@ -79,6 +79,55 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(note.readOnlyReason, TextCodec.undecodable)
     }
 
+    private func refused(_ paths: [String], by action: (NoteID) async throws -> Void) async -> [String] {
+        var refused: [String] = []
+        for path in paths {
+            do {
+                try await action(NoteID(relativePath: path))
+            } catch let error as UnsafeNoteID {
+                refused.append(error.relativePath)
+            } catch {
+                XCTFail("\(path) threw \(error) instead of UnsafeNoteID")
+            }
+        }
+        return refused
+    }
+
+    func testWriteAndReadRefuseIdsThatAreNotPlainPathsInsideTheRoot() async throws {
+        let outside = root.deletingLastPathComponent().appendingPathComponent("outside-\(UUID().uuidString).md")
+        try Data("outside\n".utf8).write(to: outside)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let store = NoteStore(root: root)
+        let paths = ["../\(outside.lastPathComponent)", "Projects/../../\(outside.lastPathComponent)", "/etc/x.md", "./Groceries.md", "Projects//Margin plan.md", ""]
+        let refusedWrites = await refused(paths) { _ = try await store.write($0, text: "pwned\n", version: 1) }
+        XCTAssertEqual(refusedWrites, paths)
+        let refusedReads = await refused(paths) { _ = try await store.read($0) }
+        XCTAssertEqual(refusedReads, paths)
+        XCTAssertEqual(try String(contentsOf: outside, encoding: .utf8), "outside\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("etc").path))
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Groceries.md"), encoding: .utf8), "# Groceries.md\n")
+    }
+
+    func testWriteRefusesPathsThroughSymlinksThatLeaveTheRoot() async throws {
+        let elsewhere = root.deletingLastPathComponent().appendingPathComponent("elsewhere-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: elsewhere) }
+        try Data("target\n".utf8).write(to: elsewhere.appendingPathComponent("target.md"))
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("Linked"), withDestinationURL: elsewhere)
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("Escape.md"), withDestinationURL: elsewhere.appendingPathComponent("target.md"))
+        let store = NoteStore(root: root)
+        let refusedWrites = await refused(["Linked/new.md", "Escape.md"]) { _ = try await store.write($0, text: "pwned\n", version: 1) }
+        XCTAssertEqual(refusedWrites, ["Linked/new.md", "Escape.md"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: elsewhere.path), ["target.md"])
+        XCTAssertEqual(try String(contentsOf: elsewhere.appendingPathComponent("target.md"), encoding: .utf8), "target\n")
+    }
+
+    func testWriteCreatesANewNoteInANewFolderInsideTheRoot() async throws {
+        let outcome = try await NoteStore(root: root).write(NoteID(relativePath: "New folder/Fresh.md"), text: "fresh\n", version: 1)
+        XCTAssertEqual(outcome, .written(TextCodec.digest(Data("fresh\n".utf8))))
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("New folder/Fresh.md"), encoding: .utf8), "fresh\n")
+    }
+
     func testNotesLocationPrefersTheOverrideThenTheSavedFolderThenAsks() {
         let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
         let override = URL(fileURLWithPath: "/tmp/notes", isDirectory: true)

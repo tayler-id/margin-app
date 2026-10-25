@@ -9,9 +9,15 @@ final class FakeEditor: EditorChannel {
     var flushReply: FlushResult?
     /// Makes flush never answer, like a stuck web view.
     var hangOnFlush = false
+    /// Runs while openDocument is in flight, like a page that saves the moment it shows a note.
+    var whileOpening: (@MainActor () async -> Void)?
 
     func send(_ message: NativeToWeb) async throws -> Any? {
         sent.append(message)
+        if case .openDocument = message, let whileOpening {
+            self.whileOpening = nil
+            await whileOpening()
+        }
         if message == .flush && hangOnFlush { try await Task.sleep(for: .seconds(30)) }
         guard message == .flush, let reply = flushReply else { return nil }
         flushReply = nil
@@ -83,6 +89,20 @@ final class AppModelTests: XCTestCase {
         await model.open(NoteID(relativePath: "A.md"))
         await model.save(Save(id: NoteID(relativePath: "A.md"), version: 1, text: "alpha after reopen\n"))
         XCTAssertEqual(try text("A.md"), "alpha after reopen\n")
+    }
+
+    func testASaveForANoteThatIsNotOpenIsDropped() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.save(Save(id: NoteID(relativePath: "B.md"), version: 1, text: "beta from a stale page\n"))
+        XCTAssertEqual(try text("B.md"), "beta\n")
+    }
+
+    func testASaveForTheNoteBeingOpenedIsWrittenBeforeTheOpenReturns() async throws {
+        editor.whileOpening = { [model] in
+            await model?.save(Save(id: NoteID(relativePath: "A.md"), version: 1, text: "alpha typed at once\n"))
+        }
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(try text("A.md"), "alpha typed at once\n")
     }
 
     func testFlushGivesUpOnAStuckEditorSoQuitCannotHang() async throws {

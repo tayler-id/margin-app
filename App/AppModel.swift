@@ -49,17 +49,22 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if openNote != nil { await flush() }
         do {
             let note = try await store.read(id)
-            try await editor.send(.openDocument(OpenDocument(id: id, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
             openNote = id
+            try await editor.send(.openDocument(OpenDocument(id: id, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
             log.notice("opened \(id.relativePath, privacy: .public)")
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
     }
 
-    /// Writes a save the editor posted.
+    /// Writes a save the editor posted, only for the open note, so a page that names another
+    /// file cannot write it.
     func save(_ save: Save) async {
         guard let store else { return }
+        guard save.id == openNote else {
+            log.error("dropped a save for \(save.id.relativePath, privacy: .public), which is not the open note")
+            return
+        }
         do {
             if case .written = try await store.write(save.id, text: save.text, version: save.version) {
                 log.notice("saved \(save.id.relativePath, privacy: .public) version \(save.version)")

@@ -1,6 +1,12 @@
 import Foundation
 import OSLog
 
+/// A note id that is empty, absolute, has a `.`, `..` or empty component, or resolves outside
+/// the notes root.
+struct UnsafeNoteID: Error, Equatable {
+    let relativePath: String
+}
+
 /// Reads and writes the notes under one root folder. Every path it hands out is a NoteID.
 actor NoteStore {
     let root: URL
@@ -55,7 +61,7 @@ actor NoteStore {
     /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see
     /// the read, and decodes them with TextCodec.
     func read(_ id: NoteID) throws -> LoadedNote {
-        let url = root.appendingPathComponent(id.relativePath)
+        let url = try url(for: id)
         var coordination: NSError?
         var read: Result<Data, any Error> = .failure(CocoaError(.fileReadUnknown))
         NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordination) { url in
@@ -79,6 +85,7 @@ actor NoteStore {
     }
 
     func write(_ id: NoteID, text: String, version: Int) throws -> SaveOutcome {
+        let url = try url(for: id)
         let current = known[id] ?? Known(text: nil, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true), version: 0, readOnly: false)
         if current.readOnly { return .readOnly }
         if version <= current.version { return .stale }
@@ -87,7 +94,6 @@ actor NoteStore {
             return .unchanged
         }
         let data = TextCodec.encode(text, as: current.shape)
-        let url = root.appendingPathComponent(id.relativePath)
         if let snapshots, FileManager.default.fileExists(atPath: url.path) {
             do {
                 try snapshots.snapshotIfDue(id, previous: Data(contentsOf: url))
@@ -98,6 +104,24 @@ actor NoteStore {
         try replace(url, with: data)
         known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false)
         return .written(TextCodec.digest(data))
+    }
+
+    /// The file for `id`. Ids arrive from the page, and an empty one names the root itself, which
+    /// replaceItemAt would swap for a file. So every name must be plain and the deepest existing
+    /// part of the path must resolve, through symlinks, to a place inside the root.
+    private func url(for id: NoteID) throws -> URL {
+        let path = id.relativePath
+        let names = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard !path.isEmpty, names.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw UnsafeNoteID(relativePath: path) }
+        let url = root.appendingPathComponent(path)
+        var existing = url
+        while (try? FileManager.default.attributesOfItem(atPath: existing.path)) == nil, existing.path != "/" {
+            existing.deleteLastPathComponent()
+        }
+        let base = root.standardizedFileURL.resolvingSymlinksInPath().path
+        let resolved = existing.resolvingSymlinksInPath().path
+        guard resolved == base || resolved.hasPrefix(base + "/") else { throw UnsafeNoteID(relativePath: path) }
+        return url
     }
 
     /// Writes a temporary file in the same folder, then swaps it in with replaceItemAt, which
