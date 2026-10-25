@@ -44,6 +44,13 @@ final class AppModelTests: XCTestCase {
         try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
 
+    func testChoosingAFolderBuildsTheSearchIndex() async {
+        let count = await model.index.count
+        XCTAssertEqual(count, 2)
+        let found = await model.index.search("beta")
+        XCTAssertEqual(found.map(\.id.relativePath), ["B.md"])
+    }
+
     func testASaveMessageWritesTheNote() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         await model.save(Save(id: NoteID(relativePath: "A.md"), version: 1, text: "alpha edited\n"))

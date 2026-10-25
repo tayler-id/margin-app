@@ -1,14 +1,31 @@
 import Foundation
+import OSLog
 
-/// Text folded for case and diacritics, with its sorted unique words for prefix lookups.
+/// Text folded for case and diacritics, kept as UTF-8 bytes, with its unique words sorted
+/// byte-wise in one buffer so a prefix lookup is a binary search over memcmp.
 struct FoldedText: Sendable {
-    let text: String
-    let words: [String]
+    let bytes: [UInt8]
+    /// Each unique word followed by a zero byte, in byte order.
+    private let wordBuffer: [UInt8]
+    private let wordStarts: [Int32]
 
     init(_ raw: String) {
-        text = Self.fold(raw)
-        words = Array(Set(Self.words(in: text))).sorted()
+        let folded = Self.fold(raw)
+        bytes = Array(folded.utf8)
+        let words = Set(Self.words(in: folded)).map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) }
+        var buffer: [UInt8] = []
+        var starts: [Int32] = []
+        starts.reserveCapacity(words.count)
+        for word in words {
+            starts.append(Int32(buffer.count))
+            buffer += word
+            buffer.append(0)
+        }
+        wordBuffer = buffer
+        wordStarts = starts
     }
+
+    var text: String { String(decoding: bytes, as: UTF8.self) }
 
     static func fold(_ raw: String) -> String {
         raw.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
@@ -19,19 +36,52 @@ struct FoldedText: Sendable {
     }
 
     /// Binary search for the first word at or after `prefix`, then a prefix check.
-    func containsWord(withPrefix prefix: String) -> Bool {
-        var low = 0, high = words.count
-        while low < high {
-            let mid = (low + high) / 2
-            if words[mid] < prefix { low = mid + 1 } else { high = mid }
+    func containsWord(withPrefix prefix: [UInt8]) -> Bool {
+        wordBuffer.withUnsafeBufferPointer { buffer in
+            prefix.withUnsafeBufferPointer { wanted in
+                guard let base = buffer.baseAddress, let key = wanted.baseAddress else { return wanted.isEmpty }
+                func compare(_ index: Int) -> Int32 {
+                    let start = Int(wordStarts[index])
+                    let end = index + 1 < wordStarts.count ? Int(wordStarts[index + 1]) - 1 : buffer.count - 1
+                    let length = end - start
+                    let shared = memcmp(base + start, key, min(length, wanted.count))
+                    if shared != 0 { return shared }
+                    return length < wanted.count ? -1 : 0
+                }
+                var low = 0, high = wordStarts.count
+                while low < high {
+                    let mid = (low + high) / 2
+                    if compare(mid) < 0 { low = mid + 1 } else { high = mid }
+                }
+                return low < wordStarts.count && compare(low) == 0
+            }
         }
-        return low < words.count && words[low].hasPrefix(prefix)
+    }
+
+    func contains(_ phrase: [UInt8]) -> Bool {
+        guard !phrase.isEmpty else { return true }
+        return bytes.withUnsafeBytes { haystack in
+            phrase.withUnsafeBytes { needle in
+                memmem(haystack.baseAddress, haystack.count, needle.baseAddress, needle.count) != nil
+            }
+        }
+    }
+
+    func hasPrefix(_ prefix: [UInt8]) -> Bool {
+        bytes.starts(with: prefix)
     }
 
     func matches(_ term: Query.Term) -> Bool {
         switch term {
-        case .word(let word): containsWord(withPrefix: word)
-        case .phrase(let phrase): text.contains(phrase)
+        case .word(let word): containsWord(withPrefix: Array(word.utf8))
+        case .phrase(let phrase): contains(Array(phrase.utf8))
+        }
+    }
+
+    fileprivate func matches(_ term: Query.Term, bytes termBytes: [UInt8]) -> Bool {
+        switch term {
+        case .word: containsWord(withPrefix: termBytes)
+        case .phrase: contains(termBytes)
         }
     }
 }
@@ -53,6 +103,8 @@ struct Query: Sendable {
     let terms: [Term]
     /// The terms joined by single spaces, compared with titles for the two title tiers.
     let normalized: String
+    fileprivate let termBytes: [[UInt8]]
+    fileprivate let normalizedBytes: [UInt8]
 
     init(_ raw: String) {
         var terms: [Term] = []
@@ -81,6 +133,8 @@ struct Query: Sendable {
         flush()
         self.terms = terms
         normalized = terms.map(\.text).joined(separator: " ")
+        termBytes = terms.map { Array($0.text.utf8) }
+        normalizedBytes = Array(normalized.utf8)
     }
 }
 
@@ -132,38 +186,112 @@ enum Tier: Int, Comparable, Sendable {
 /// Where a note ranks for a query, or nil when some term matches nowhere in its title, folder
 /// or text.
 func rank(query: Query, note: IndexedNote) -> Tier? {
-    let searched = [note.title, note.folder, note.body]
-    guard query.terms.allSatisfy({ term in searched.contains { $0.matches(term) } }) else { return nil }
-    if note.title.text == query.normalized { return .exactTitle }
-    if note.title.text.hasPrefix(query.normalized) { return .titlePrefix }
-    if query.terms.allSatisfy(note.title.matches) { return .allInTitle }
-    if query.terms.allSatisfy(note.headings.matches) { return .inHeading }
+    let pairs = zip(query.terms, query.termBytes)
+    for (term, bytes) in pairs where !(note.title.matches(term, bytes: bytes) || note.folder.matches(term, bytes: bytes) || note.body.matches(term, bytes: bytes)) {
+        return nil
+    }
+    if note.title.bytes == query.normalizedBytes { return .exactTitle }
+    if note.title.hasPrefix(query.normalizedBytes) { return .titlePrefix }
+    if pairs.allSatisfy({ note.title.matches($0, bytes: $1) }) { return .allInTitle }
+    if pairs.allSatisfy({ note.headings.matches($0, bytes: $1) }) { return .inHeading }
     return .anywhere
 }
 
-/// Holds every note's folded text in memory and answers queries by scanning it.
-actor NoteIndex {
-    private var notes: [NoteID: IndexedNote] = [:]
+/// The notes, kept in recency order, and the last query's matches. A query that extends the
+/// previous one, as each typed key does, can only match a subset of its notes, so only those
+/// are checked again.
+struct SearchCore: Sendable {
+    private(set) var notes: [NoteID: IndexedNote] = [:]
+    private var generation = 0
+    /// Most recently modified first, then by path. Rebuilt on the first search after a change.
+    private var ordered: [IndexedNote] = []
+    private var orderedGeneration = -1
+    /// Indices into `ordered` of the last query's matches.
+    private var last: (raw: String, generation: Int, matches: [Int])?
 
-    func update(_ meta: NoteMeta, text: String) {
-        notes[meta.id] = IndexedNote(meta: meta, text: text)
+    init(notes: [IndexedNote] = []) {
+        for note in notes { self.notes[note.meta.id] = note }
     }
 
-    func remove(_ id: NoteID) {
+    mutating func update(_ note: IndexedNote) {
+        notes[note.meta.id] = note
+        generation += 1
+    }
+
+    mutating func remove(_ id: NoteID) {
         notes[id] = nil
+        generation += 1
     }
 
     /// Matching notes, best tier first, most recently modified first within a tier. An empty
     /// query lists every note, most recently modified first.
-    func search(_ raw: String) -> [NoteMeta] {
+    mutating func search(_ raw: String) -> [NoteMeta] {
+        if orderedGeneration != generation {
+            ordered = notes.values.sorted { a, b in
+                if a.meta.modified != b.meta.modified { return a.meta.modified > b.meta.modified }
+                return a.meta.id.relativePath < b.meta.id.relativePath
+            }
+            orderedGeneration = generation
+        }
         let query = Query(raw)
-        let ranked: [(meta: NoteMeta, tier: Tier)] = query.terms.isEmpty
-            ? notes.values.map { ($0.meta, .anywhere) }
-            : notes.values.compactMap { note in rank(query: query, note: note).map { (note.meta, $0) } }
-        return ranked.sorted { a, b in
-            if a.tier != b.tier { return a.tier < b.tier }
-            if a.meta.modified != b.meta.modified { return a.meta.modified > b.meta.modified }
-            return a.meta.id.relativePath < b.meta.id.relativePath
-        }.map(\.meta)
+        let candidates: [Int]
+        if let last, last.generation == generation, !last.raw.isEmpty, raw.hasPrefix(last.raw) {
+            candidates = last.matches
+        } else {
+            candidates = Array(ordered.indices)
+        }
+        var tiers = [[Int]](repeating: [], count: 5)
+        if query.terms.isEmpty {
+            tiers[Tier.anywhere.rawValue] = candidates
+        } else {
+            for index in candidates {
+                if let tier = rank(query: query, note: ordered[index]) { tiers[tier.rawValue].append(index) }
+            }
+        }
+        let matches = tiers.flatMap { $0 }.sorted()
+        last = (raw, generation, matches)
+        return tiers.flatMap { $0.map { ordered[$0].meta } }
+    }
+}
+
+/// Holds every note's folded text in memory and answers queries by scanning it.
+actor NoteIndex {
+    private var core = SearchCore()
+
+    func update(_ meta: NoteMeta, text: String) {
+        core.update(IndexedNote(meta: meta, text: text))
+    }
+
+    func remove(_ id: NoteID) {
+        core.remove(id)
+    }
+
+    /// Reads and folds every note in a task group, off this actor, then stores the results.
+    func build(root: URL, notes metas: [NoteMeta]) async {
+        let signposter = OSSignposter(subsystem: "com.tayler.margin", category: "index")
+        let interval = signposter.beginInterval("index build", "\(metas.count) notes")
+        defer { signposter.endInterval("index build", interval) }
+        let built = await withTaskGroup(of: IndexedNote?.self, returning: [IndexedNote].self) { group in
+            for meta in metas {
+                group.addTask {
+                    guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.id.relativePath)) else { return nil }
+                    return IndexedNote(meta: meta, text: TextCodec.decode(data).text)
+                }
+            }
+            var built: [IndexedNote] = []
+            built.reserveCapacity(metas.count)
+            for await note in group { if let note { built.append(note) } }
+            return built
+        }
+        for note in built { core.update(note) }
+    }
+
+    var count: Int { core.notes.count }
+
+    /// The indexed notes, so the perf test can drive a SearchCore without the actor hop.
+    var snapshot: [IndexedNote] { Array(core.notes.values) }
+
+    func search(_ raw: String) -> [NoteMeta] {
+        core.search(raw)
     }
 }

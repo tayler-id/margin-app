@@ -1,0 +1,106 @@
+import Foundation
+import XCTest
+@testable import Margin
+
+/// Search and index build budgets on the seeded 5,000-note corpus. tools/perf-search.sh builds
+/// this target in the Perf configuration and passes MARGIN_CORPUS and MARGIN_PERF_OUT.
+final class SearchPerfTests: XCTestCase {
+    struct MissingEnvironment: Error, CustomStringConvertible {
+        var description: String { "MARGIN_CORPUS and MARGIN_PERF_OUT must be set; run make perf-search" }
+    }
+
+    /// Typing six searches a key at a time, plus one that matches nothing.
+    static let queries: [String] = ["groceries list", "margin plan", "café", "\"oat milk\"", "release roadmap 2", "journal weekend", "xyzzy"]
+        .flatMap { query in (1...query.count).map { String(query.prefix($0)) } }
+        .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private func environment() throws -> (corpus: URL, output: URL) {
+        let env = ProcessInfo.processInfo.environment
+        guard let corpus = env["MARGIN_CORPUS"], let output = env["MARGIN_PERF_OUT"] else { throw MissingEnvironment() }
+        return (URL(fileURLWithPath: corpus, isDirectory: true), URL(fileURLWithPath: output, isDirectory: true))
+    }
+
+    private func write(_ result: [String: Any], to name: String, in output: URL) throws {
+        try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]).write(to: output.appendingPathComponent(name))
+    }
+
+    /// From the start of the scan until every note is read, folded and stored. A 10 ms timer on
+    /// the main queue runs meanwhile, and its longest gap shows whether the UI stays usable.
+    @MainActor
+    func testIndexBuild() async throws {
+        let (corpus, output) = try environment()
+        let gaps = MainQueueGaps()
+        let start = ContinuousClock.now
+        let metas = try await NoteStore(root: corpus).scan()
+        let index = NoteIndex()
+        await index.build(root: corpus, notes: metas)
+        let elapsed = (ContinuousClock.now - start) / .milliseconds(1)
+        let longestGap = gaps.stop()
+        let count = await index.count
+        XCTAssertEqual(count, 5000)
+        try write([
+            "metric": "Index build, 5,000 notes",
+            "value": elapsed,
+            "unit": "ms",
+            "stat": "total",
+            "detail": ["notes": count, "longestMainQueueGapMs": longestGap],
+        ], to: "index-build.json", in: output)
+    }
+
+    @MainActor
+    func testSearchPerKeystroke() throws {
+        let (corpus, output) = try environment()
+        var notes: [IndexedNote] = []
+        let built = expectation(description: "index built")
+        Task { @MainActor in
+            let metas = try await NoteStore(root: corpus).scan()
+            let index = NoteIndex()
+            await index.build(root: corpus, notes: metas)
+            notes = await index.snapshot
+            built.fulfill()
+        }
+        wait(for: [built], timeout: 120)
+        XCTAssertEqual(notes.count, 5000)
+
+        var samples: [Double] = []
+        measure(metrics: [XCTClockMetric()]) {
+            var core = SearchCore(notes: notes)
+            for query in Self.queries {
+                let start = ContinuousClock.now
+                _ = core.search(query)
+                samples.append((ContinuousClock.now - start) / .milliseconds(1))
+            }
+        }
+        try write([
+            "metric": "Search per keystroke, 5,000-note corpus, 50 MB",
+            "value": PerfStats.percentile(samples, 95) ?? -1,
+            "unit": "ms",
+            "stat": "p95",
+            "detail": ["queries": Self.queries.count, "samples": samples.count, "p50": PerfStats.percentile(samples, 50) ?? -1, "max": samples.max() ?? -1],
+        ], to: "search.json", in: output)
+    }
+}
+
+/// Records the longest gap between ticks of a 10 ms timer on the main queue.
+@MainActor final class MainQueueGaps {
+    private let timer = DispatchSource.makeTimerSource(queue: .main)
+    private var last = ContinuousClock.now
+    private var longest = 0.0
+
+    init() {
+        timer.schedule(deadline: .now(), repeating: .milliseconds(10))
+        timer.setEventHandler { [unowned self] in
+            MainActor.assumeIsolated {
+                let now = ContinuousClock.now
+                longest = max(longest, (now - last) / .milliseconds(1))
+                last = now
+            }
+        }
+        timer.resume()
+    }
+
+    func stop() -> Double {
+        timer.cancel()
+        return longest
+    }
+}

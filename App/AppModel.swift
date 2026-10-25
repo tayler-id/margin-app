@@ -11,6 +11,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var notes: [NoteMeta] = []
     private(set) var openNote: NoteID?
     private(set) var snapshotsRoot = SnapshotStore.standardRoot
+    let index = NoteIndex()
     /// Called when there is no notes folder yet, with the folder to suggest.
     var onNeedsFolder: ((URL) -> Void)?
     var onFolderReady: (() -> Void)?
@@ -121,6 +122,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         do {
             notes = try await store.scan()
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
+            await index.build(root: folder, notes: notes)
         } catch {
             log.error("could not scan \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
         }

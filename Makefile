@@ -11,7 +11,7 @@ XCODEBUILD = xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'p
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check e2e perf perf-panel corpus run shot flavors-doc install
+.PHONY: help bootstrap web build check e2e perf perf-panel perf-search corpus run shot flavors-doc install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -49,14 +49,19 @@ perf: ## Release build, every perf probe, rewrites docs/perf.md
 	$(MAKE) --no-print-directory web
 	cd web && npx playwright test -c playwright.perf.config.ts
 	tools/perf-panel.sh
+	tools/perf-search.sh
 	node tools/perf-report.mjs
 
 perf-panel: ## Panel open probe only
 	tools/perf-panel.sh
 	node tools/perf-report.mjs
 
+perf-search: ## Search and index build probes on the 5,000-note corpus, no screen
+	tools/perf-search.sh
+	node tools/perf-report.mjs
+
 corpus: ## Seeded 5,000-note corpus in a temp folder, path printed
-	$(call pending,M3.2)
+	@node tools/corpus.mjs
 
 run: build ## Debug build launched against a temp notes folder
 	open -n build/DerivedData/Build/Products/Debug/Margin.app --args -MarginNotesRoot "$$(mktemp -d -t margin-notes)"

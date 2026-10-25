@@ -14,6 +14,7 @@ settings:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG PERF_PROBES
     Perf:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: PERF_PROBES
+      ENABLE_TESTABILITY: YES
   base:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
@@ -63,10 +64,24 @@ targets:
           OTHER_CODE_SIGN_FLAGS: "--timestamp"
         Perf:
           CODE_SIGN_IDENTITY: "-"
+          ENABLE_HARDENED_RUNTIME: NO
   AppTests:
     type: bundle.unit-test
     platform: macOS
     sources: [AppTests]
+    dependencies:
+      - target: Margin
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Margin.app/Contents/MacOS/Margin"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  AppPerfTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppPerfTests]
     dependencies:
       - target: Margin
     settings:
@@ -96,7 +111,8 @@ schemes:
       targets:
         Margin: all
         AppTests: [test]
+        AppPerfTests: [test]
         AppUITests: [test]
     test:
       config: Debug
-      targets: [AppTests, AppUITests]
+      targets: [AppTests, AppPerfTests, AppUITests]

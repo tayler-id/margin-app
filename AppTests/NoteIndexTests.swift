@@ -101,6 +101,45 @@ final class NoteIndexTests: XCTestCase {
         XCTAssertEqual(results, ["Setup.md", "Script.md"])
     }
 
+    func testBuildReadsEveryScannedNoteFromDisk() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NoteIndexBuild-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Projects"), withIntermediateDirectories: true)
+        try Data("# Plan\n\noat milk\n".utf8).write(to: root.appendingPathComponent("Projects/Plan.md"))
+        try Data([0xEF, 0xBB, 0xBF] + Array("caf\u{E9} list\r\n".utf8)).write(to: root.appendingPathComponent("Shopping.md"))
+        let metas = try await NoteStore(root: root).scan()
+        let index = NoteIndex()
+        await index.build(root: root, notes: metas)
+        let count = await index.count
+        XCTAssertEqual(count, 2)
+        let milk = await search(index, "oat milk")
+        XCTAssertEqual(milk, ["Projects/Plan.md"])
+        let cafe = await search(index, "cafe")
+        XCTAssertEqual(cafe, ["Shopping.md"])
+    }
+
+    func testTypingAQueryKeyByKeyGivesTheSameResultsAsAFreshSearch() async {
+        let typed = await index(groceryNotes + [("Café menu.md", "oat milk and \"quoted\" text\n", 5)])
+        let fresh = await index(groceryNotes + [("Café menu.md", "oat milk and \"quoted\" text\n", 5)])
+        for query in ["groceries list", "\"oat milk\"", "café menu", "saturday run"] {
+            for end in 1...query.count {
+                let prefix = String(query.prefix(end))
+                let keyByKey = await typed.search(prefix)
+                let once = await fresh.search(prefix)
+                XCTAssertEqual(keyByKey.map(\.id.relativePath), once.map(\.id.relativePath), "after typing \(prefix)")
+            }
+        }
+    }
+
+    func testAnUpdateBetweenKeystrokesIsSeen() async {
+        let index = await index([("A.md", "alpha\n", 2)])
+        let before = await search(index, "zeb")
+        XCTAssertEqual(before, [])
+        let meta = NoteMeta(id: NoteID(relativePath: "B.md"), title: "B", folder: "", modified: Date(timeIntervalSince1970: 2_000_000_000), size: 6)
+        await index.update(meta, text: "zebra\n")
+        let after = await search(index, "zebr")
+        XCTAssertEqual(after, ["B.md"])
+    }
+
     func testQueryParsing() {
         XCTAssertEqual(Query("  Oat  \"Milk Bar\" café ").terms, [.word("oat"), .phrase("milk bar"), .word("cafe")])
         XCTAssertEqual(Query("\"unclosed phrase").terms, [.phrase("unclosed phrase")])
