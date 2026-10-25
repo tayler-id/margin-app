@@ -11,7 +11,7 @@ final class MarginPanel: NSPanel {
     let panel: MarginPanel
     let searchField = NSSearchField()
 
-    init() {
+    init(editor: NSView) {
         panel = MarginPanel(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
@@ -34,12 +34,18 @@ final class MarginPanel: NSPanel {
         searchField.placeholderString = "Search or create"
         searchField.setAccessibilityIdentifier("SearchField")
         searchField.translatesAutoresizingMaskIntoConstraints = false
+        editor.translatesAutoresizingMaskIntoConstraints = false
         let content = NSView()
         content.addSubview(searchField)
+        content.addSubview(editor)
         NSLayoutConstraint.activate([
             searchField.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
             searchField.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             searchField.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            editor.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
+            editor.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            editor.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            editor.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         panel.contentView = content
     }

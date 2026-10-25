@@ -17,4 +17,10 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://quit"))))
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "https://toggle"))))
     }
+
+    func testOpenURLCarriesAPercentDecodedRelativePath() throws {
+        XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open?path=Journal/Caf%C3%A9%20notes.md"))), .open(path: "Journal/Café notes.md"))
+        XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open"))))
+        XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open?path="))))
+    }
 }

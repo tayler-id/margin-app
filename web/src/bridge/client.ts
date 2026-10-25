@@ -1,0 +1,24 @@
+import { decodeNativeToWeb, type FlushResult, type NativeToWeb, type WebToNative } from "./protocol";
+
+declare global {
+  interface Window {
+    /** Set by bundle-hash.js, which the build writes next to index.html. */
+    __MARGIN_BUNDLE_HASH__?: string;
+    margin?: { receive(json: unknown): Promise<FlushResult | null> };
+    webkit?: { messageHandlers: { margin: { postMessage(message: WebToNative): Promise<unknown> } } };
+  }
+}
+
+export function post(message: WebToNative): Promise<unknown> {
+  const handler = window.webkit?.messageHandlers.margin;
+  if (!handler) throw new Error("the margin message handler is missing; the page runs only inside Margin or a test bridge");
+  return handler.postMessage(message);
+}
+
+/** Installs window.margin, the one object native calls into, and tells native the page is ready. */
+export function connect(handle: (message: NativeToWeb) => FlushResult | null): void {
+  window.margin = { receive: async (json) => handle(decodeNativeToWeb(json)) };
+  const bundleHash = window.__MARGIN_BUNDLE_HASH__;
+  if (!bundleHash) throw new Error("bundle-hash.js did not set window.__MARGIN_BUNDLE_HASH__");
+  void post({ type: "ready", bundleHash });
+}

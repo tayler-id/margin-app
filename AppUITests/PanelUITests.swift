@@ -7,23 +7,6 @@ final class PanelUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch() throws -> XCUIApplication {
-        let saved = NSPasteboard.general.string(forType: .string)
-        addTeardownBlock { @MainActor in
-            NSPasteboard.general.clearContents()
-            if let saved { NSPasteboard.general.setString(saved, forType: .string) }
-        }
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("MarginUITests-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        let app = XCUIApplication()
-        app.launchArguments = ["-MarginNotesRoot", root.path]
-        app.launch()
-        addTeardownBlock { @MainActor in app.terminate() }
-        XCTAssertTrue(app.statusItems["MarginStatusItem"].waitForExistence(timeout: 5), "status item exists")
-        return app
-    }
-
-    @MainActor
     private func openPanel(_ app: XCUIApplication) {
         app.statusItems["MarginStatusItem"].click()
         XCTAssertTrue(app.windows["MarginPanel"].waitForExistence(timeout: 2), "panel opened")
@@ -31,7 +14,7 @@ final class PanelUITests: XCTestCase {
 
     @MainActor
     func testStatusItemTogglesPanel() throws {
-        let app = try launch()
+        let app = try launchMargin()
         let statusItem = app.statusItems["MarginStatusItem"]
         let panel = app.windows["MarginPanel"]
         XCTAssertFalse(panel.exists, "panel starts hidden")
@@ -46,7 +29,7 @@ final class PanelUITests: XCTestCase {
 
     @MainActor
     func testToggleURLTogglesPanel() throws {
-        let app = try launch()
+        let app = try launchMargin()
         let panel = app.windows["MarginPanel"]
         let toggle = try XCTUnwrap(URL(string: "margin://toggle"))
         app.open(toggle)
@@ -57,7 +40,7 @@ final class PanelUITests: XCTestCase {
 
     @MainActor
     func testEditShortcutsInSearchField() throws {
-        let app = try launch()
+        let app = try launchMargin()
         openPanel(app)
         let field = app.searchFields["SearchField"]
         field.typeText("alpha")

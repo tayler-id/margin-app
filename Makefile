@@ -29,12 +29,15 @@ build: ## xcodegen generate plus a Debug build
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug build
 
-check: ## Tool tests, deps, typecheck, design lint, Vitest and Swift unit tests now; flavors doc and Playwright as they land
+check: ## Tool tests, deps, typecheck, design lint, Vitest, Playwright WebKit and Swift unit tests; flavors doc when it lands
 	node --test 'tools/*.test.mjs'
 	node tools/check-deps.mjs
 	node tools/lint-design.mjs
 	cd web && npx tsc --noEmit -p .
+	cd web && npx tsc --noEmit -p e2e
 	cd web && npx vitest run
+	$(MAKE) --no-print-directory web
+	cd web && npx playwright test
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests
 

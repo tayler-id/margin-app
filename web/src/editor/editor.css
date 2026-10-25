@@ -1,0 +1,23 @@
+:root {
+  color-scheme: light dark;
+  --label: rgba(0, 0, 0, 0.85);
+  --secondary-label: rgba(0, 0, 0, 0.5);
+  --tertiary-label: rgba(0, 0, 0, 0.26);
+  --selection: rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --label: rgba(255, 255, 255, 0.85);
+    --secondary-label: rgba(255, 255, 255, 0.55);
+    --tertiary-label: rgba(255, 255, 255, 0.3);
+    --selection: rgba(255, 255, 255, 0.16);
+  }
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: transparent;
+}

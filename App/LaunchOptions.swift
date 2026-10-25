@@ -14,12 +14,20 @@ struct LaunchOptions: Equatable, Sendable {
 /// URLs that Debug builds accept so tests and tools can drive the panel without a click.
 enum DebugCommand: Equatable, Sendable {
     case toggle
+    /// Opens a note by its path relative to the notes root.
+    case open(path: String)
 
     init?(url: URL) {
         guard url.scheme == "margin" else { return nil }
         switch url.host() {
-        case "toggle": self = .toggle
-        default: return nil
+        case "toggle":
+            self = .toggle
+        case "open":
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            guard let path = query?.first(where: { $0.name == "path" })?.value, !path.isEmpty else { return nil }
+            self = .open(path: path)
+        default:
+            return nil
         }
     }
 }
