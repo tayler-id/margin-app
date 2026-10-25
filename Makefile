@@ -45,7 +45,10 @@ e2e: ## XCUITests, with ONLY=<testName> to run one
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
 
 perf: ## Release build, every perf probe, rewrites docs/perf.md
-	$(call pending,M1.4)
+	rm -rf build/perf
+	$(MAKE) --no-print-directory web
+	cd web && npx playwright test -c playwright.perf.config.ts
+	node tools/perf-report.mjs
 
 perf-panel: ## Panel open probe only
 	$(call pending,M1.5)

@@ -375,7 +375,7 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 | Panel open, click to first frame with focus, warm | ≤ 50 ms p95 | signposts from status item action to `windowDidBecomeKey` plus next display, 50 runs |
 | Cold launch to panel-ready | ≤ 600 ms | signpost from `main` to web view `ready` |
 | Keystroke handling in the editor, 1 MB note | ≤ 8 ms p95 | Playwright WebKit, 2,000 keystrokes, input event to next frame |
-| Long tasks while typing for 60 s | none over 50 ms | `PerformanceObserver` long-task entries |
+| Long tasks while typing for 60 s | none over 50 ms | longest main-thread gap in a 4 ms timer heartbeat, Playwright WebKit, because WebKit has no long-task entries |
 | Search per keystroke, 5,000-note corpus, 50 MB | ≤ 10 ms p95 | XCTest `measure` over a fixed query list |
 | Preview update, 2,000-line mixed note | ≤ 16 ms p95 after first render | Playwright WebKit, edit-to-morph-complete |
 | Index build, 5,000 notes | ≤ 1.5 s, UI usable throughout | signposts |

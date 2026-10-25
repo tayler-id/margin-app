@@ -48,3 +48,14 @@ test("text follows the light and dark appearance", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await luminance()).toBe(1);
 });
+
+test("openDocument puts the caret at the selection it carries and scrolls it into view", async ({ page }) => {
+  await openEditorPage(page);
+  const lines = Array.from({ length: 400 }, (_, i) => `line ${i + 1}`).join("\n");
+  const at = lines.indexOf("line 300");
+  await receive(page, { type: "openDocument", id: "Long.md", text: lines, profile: "github", selection: { anchor: at, head: at + 4 } });
+  await expect(page.locator(".cm-line", { hasText: /^line 300$/ })).toBeInViewport();
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type("row");
+  await expect(page.locator(".cm-line", { hasText: /^row 300$/ })).toBeVisible();
+});
