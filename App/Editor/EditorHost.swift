@@ -75,10 +75,19 @@ final class EditorContainerView: NSView {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        receive(message.body)
+    }
+
+    /// Applies one message the page posted and returns the reply and error for the page.
+    func receive(_ body: Any) -> (Any?, String?) {
         do {
-            let data = try JSONSerialization.data(withJSONObject: message.body)
-            switch try JSONDecoder().decode(WebToNative.self, from: data) {
+            let message = try decodeWebToNative(body)
+            switch message {
             case .ready(let ready):
+                guard loadedBundleHash == nil else {
+                    log.error("ignored a second ready, bundleHash=\(ready.bundleHash, privacy: .public)")
+                    return (nil, nil)
+                }
                 loadedBundleHash = ready.bundleHash
                 container.setAccessibilityValue(ready.bundleHash)
                 log.notice("ready bundleHash=\(ready.bundleHash, privacy: .public)")
@@ -86,13 +95,13 @@ final class EditorContainerView: NSView {
                 readyWaiters.removeAll()
             case .save(let save):
                 onSave?(save)
-            default:
-                break
+            case .openLink, .openWikiLink, .pasteImage, .perf:
+                log.error("unhandled page message \(message.type, privacy: .public)")
             }
             return (nil, nil)
         } catch {
-            log.error("bad message from the page: \(String(describing: error), privacy: .public)")
-            return (nil, String(describing: error))
+            log.error("refused a page message: \(refusalReason(error), privacy: .public)")
+            return (nil, refusalReason(error))
         }
     }
 

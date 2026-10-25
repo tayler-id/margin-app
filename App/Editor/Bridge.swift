@@ -97,6 +97,60 @@ struct PasteImageResult: Codable, Equatable, Sendable { var relativePath: String
 
 private enum TypeKey: String, CodingKey { case type }
 
+private struct AnyKey: CodingKey {
+    let stringValue: String
+    var intValue: Int? { nil }
+    init(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { nil }
+}
+
+/// A message whose version counts edits, so a negative one is refused.
+protocol Versioned { var version: Int { get } }
+extension Save: Versioned {}
+extension FlushResult: Versioned {}
+
+private func refused(_ decoder: Decoder, _ reason: String) -> DecodingError {
+    DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: reason))
+}
+
+/// Decodes a flat payload from the page and refuses fields it does not model and negative
+/// versions, as the Reader in protocol.ts does. `envelope` names keys the wrapper owns.
+private func decodeStrict<T: Decodable>(_ type: T.Type, from decoder: Decoder, envelope: Set<String> = []) throws -> T {
+    let value = try T(from: decoder)
+    let fields = Set(Mirror(reflecting: value).children.compactMap(\.label)).union(envelope)
+    if let unknown = try decoder.container(keyedBy: AnyKey.self).allKeys.map(\.stringValue).filter({ !fields.contains($0) }).sorted().first {
+        throw refused(decoder, "unknown field \(unknown)")
+    }
+    if let versioned = value as? Versioned, versioned.version < 0 { throw refused(decoder, "version must not be negative") }
+    return value
+}
+
+private struct StrictReply<T: Decodable>: Decodable {
+    let value: T
+    init(from decoder: Decoder) throws { value = try decodeStrict(T.self, from: decoder) }
+}
+
+/// Decodes a message the page posted, as WKScriptMessage hands it over.
+func decodeWebToNative(_ body: Any) throws -> WebToNative {
+    try JSONDecoder().decode(WebToNative.self, from: JSONSerialization.data(withJSONObject: body))
+}
+
+/// Decodes the page's reply to a native call.
+func decodeReply<T: Decodable>(_ type: T.Type, from body: Any) throws -> T {
+    try JSONDecoder().decode(StrictReply<T>.self, from: JSONSerialization.data(withJSONObject: body)).value
+}
+
+/// Why a page message or reply was refused, in the words protocol.ts uses.
+func refusalReason(_ error: any Error) -> String {
+    switch error {
+    case DecodingError.keyNotFound(let key, _): "missing field \(key.stringValue)"
+    case DecodingError.dataCorrupted(let context): context.debugDescription
+    case DecodingError.typeMismatch(_, let context), DecodingError.valueNotFound(_, let context):
+        "wrong or missing value for \(context.codingPath.map(\.stringValue).joined(separator: "."))"
+    default: String(describing: error)
+    }
+}
+
 private func unknownType(_ type: String, in decoder: Decoder) -> DecodingError {
     DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "unknown message type \(type)"))
 }
@@ -143,37 +197,37 @@ extension WebToNative: Codable {
     init(from decoder: Decoder) throws {
         let type = try decoder.container(keyedBy: TypeKey.self).decode(String.self, forKey: .type)
         switch type {
-        case "ready": self = .ready(try Ready(from: decoder))
-        case "save": self = .save(try Save(from: decoder))
-        case "openLink": self = .openLink(try OpenLink(from: decoder))
-        case "openWikiLink": self = .openWikiLink(try OpenWikiLink(from: decoder))
-        case "pasteImage": self = .pasteImage(try PasteImage(from: decoder))
-        case "perf": self = .perf(try Perf(from: decoder))
+        case "ready": self = .ready(try decodeStrict(Ready.self, from: decoder, envelope: ["type"]))
+        case "save": self = .save(try decodeStrict(Save.self, from: decoder, envelope: ["type"]))
+        case "openLink": self = .openLink(try decodeStrict(OpenLink.self, from: decoder, envelope: ["type"]))
+        case "openWikiLink": self = .openWikiLink(try decodeStrict(OpenWikiLink.self, from: decoder, envelope: ["type"]))
+        case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
+        case "perf": self = .perf(try decodeStrict(Perf.self, from: decoder, envelope: ["type"]))
         default: throw unknownType(type, in: decoder)
+        }
+    }
+
+    var type: String {
+        switch self {
+        case .ready: "ready"
+        case .save: "save"
+        case .openLink: "openLink"
+        case .openWikiLink: "openWikiLink"
+        case .pasteImage: "pasteImage"
+        case .perf: "perf"
         }
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: TypeKey.self)
+        try container.encode(type, forKey: .type)
         switch self {
-        case .ready(let payload):
-            try container.encode("ready", forKey: .type)
-            try payload.encode(to: encoder)
-        case .save(let payload):
-            try container.encode("save", forKey: .type)
-            try payload.encode(to: encoder)
-        case .openLink(let payload):
-            try container.encode("openLink", forKey: .type)
-            try payload.encode(to: encoder)
-        case .openWikiLink(let payload):
-            try container.encode("openWikiLink", forKey: .type)
-            try payload.encode(to: encoder)
-        case .pasteImage(let payload):
-            try container.encode("pasteImage", forKey: .type)
-            try payload.encode(to: encoder)
-        case .perf(let payload):
-            try container.encode("perf", forKey: .type)
-            try payload.encode(to: encoder)
+        case .ready(let payload): try payload.encode(to: encoder)
+        case .save(let payload): try payload.encode(to: encoder)
+        case .openLink(let payload): try payload.encode(to: encoder)
+        case .openWikiLink(let payload): try payload.encode(to: encoder)
+        case .pasteImage(let payload): try payload.encode(to: encoder)
+        case .perf(let payload): try payload.encode(to: encoder)
         }
     }
 }

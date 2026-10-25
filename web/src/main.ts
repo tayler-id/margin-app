@@ -14,8 +14,12 @@ let current = { id: "", version: 0, savedVersion: 0 };
 
 function saveNow(): void {
   if (current.id === "" || current.version === current.savedVersion) return;
-  void post({ type: "save", id: current.id, version: current.version, text: view.state.doc.toString() });
-  current.savedVersion = current.version;
+  const note = current;
+  const { version, savedVersion } = note;
+  note.savedVersion = version;
+  post({ type: "save", id: note.id, version, text: view.state.doc.toString() }).catch(() => {
+    if (note.savedVersion === version) note.savedVersion = savedVersion;
+  });
 }
 
 const scheduler = new SaveScheduler(saveNow);

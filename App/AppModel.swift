@@ -111,7 +111,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     private func requestFlush() async throws -> FlushResult? {
         guard let reply = try await editor.send(.flush), !(reply is NSNull) else { return nil }
-        return try JSONDecoder().decode(FlushResult.self, from: JSONSerialization.data(withJSONObject: reply))
+        return try decodeReply(FlushResult.self, from: reply)
     }
 
     private func use(_ folder: URL) async {

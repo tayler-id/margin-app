@@ -38,6 +38,16 @@ test("flush returns the unsaved text once, cancels the pending save, then return
   expect(await saves(page)).toEqual([]);
 });
 
+test("a save native refuses stays unsaved, so the next flush still returns the text", async ({ page }) => {
+  await openEditorPage(page, { rejectSaves: true });
+  await receive(page, { type: "openDocument", id: "Note.md", text: "start", profile: "github" });
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("!");
+  await expect.poll(() => saves(page), { timeout: 2000 }).toEqual([{ type: "save", id: "Note.md", version: 1, text: "start!" }]);
+  expect(await receive(page, { type: "flush" })).toEqual({ id: "Note.md", version: 1, text: "start!" });
+});
+
 test("opening a note posts no save", async ({ page }) => {
   await openEditorPage(page);
   await receive(page, { type: "openDocument", id: "Note.md", text: "start", profile: "github" });

@@ -1,0 +1,101 @@
+import OSLog
+import XCTest
+@testable import Margin
+
+@MainActor
+final class BridgeStrictTests: XCTestCase {
+    /// The decoder's verdict on one body: "accepted", or the reason it refused.
+    private func verdict(_ decode: () throws -> Any) -> String {
+        do {
+            _ = try decode()
+            return "accepted"
+        } catch DecodingError.keyNotFound(let key, _) {
+            return "missing \(key.stringValue)"
+        } catch DecodingError.dataCorrupted(let context) {
+            return context.debugDescription
+        } catch {
+            return "other: \(error)"
+        }
+    }
+
+    private let save: [String: Any] = ["type": "save", "id": "A.md", "version": 3, "text": "x"]
+
+    private func host() -> EditorHost {
+        EditorHost(webRoot: FileManager.default.temporaryDirectory.appendingPathComponent("no-web-\(UUID().uuidString)"))
+    }
+
+    func testPageMessagesWithUnknownOrMissingFieldsOrANegativeVersionAreRefused() {
+        var extra = save
+        extra["notes"] = "drift"
+        var missing = save
+        missing["text"] = nil
+        var negative = save
+        negative["version"] = -3
+        let bodies: [[String: Any]] = [
+            save, extra, missing, negative,
+            ["type": "ready", "bundleHash": "abc", "debug": true],
+            ["type": "perf", "name": "keystroke", "ms": 3.5, "unit": "ms"],
+        ]
+        XCTAssertEqual(bodies.map { body in verdict { try decodeWebToNative(body) } }, [
+            "accepted", "unknown field notes", "missing text", "version must not be negative", "unknown field debug", "unknown field unit",
+        ])
+    }
+
+    func testFlushRepliesWithUnknownFieldsOrANegativeVersionAreRefused() {
+        let replies: [[String: Any]] = [
+            ["id": "A.md", "version": 2, "text": "x"],
+            ["id": "A.md", "version": 2, "text": "x", "dirty": true],
+            ["id": "A.md", "version": -1, "text": "x"],
+            ["id": "A.md", "text": "x"],
+        ]
+        XCTAssertEqual(replies.map { reply in verdict { try decodeReply(FlushResult.self, from: reply) } }, [
+            "accepted", "unknown field dirty", "version must not be negative", "missing version",
+        ])
+    }
+
+    func testARefusedSaveNeverReachesTheModelAndThePageHearsWhy() {
+        let host = host()
+        var saves: [Save] = []
+        host.onSave = { saves.append($0) }
+        var extra = save
+        extra["notes"] = "drift"
+        let (_, refusal) = host.receive(extra)
+        XCTAssertEqual(saves, [])
+        XCTAssertEqual(refusal, "unknown field notes")
+    }
+
+    func testOnlyTheFirstReadyCounts() {
+        let host = host()
+        _ = host.receive(["type": "ready", "bundleHash": "first"])
+        _ = host.receive(["type": "ready", "bundleHash": "second"])
+        XCTAssertEqual(host.loadedBundleHash, "first")
+        XCTAssertEqual(host.container.accessibilityValue() as? String, "first")
+    }
+
+    func testMessagesNativeDoesNotHandleAreLoggedAtErrorLevel() throws {
+        let host = host()
+        let start = Date()
+        let bodies: [[String: Any]] = [
+            ["type": "openLink", "href": "https://commonmark.org/help/"],
+            ["type": "openWikiLink", "target": "Groceries", "create": false],
+            ["type": "pasteImage", "mime": "image/png", "base64": "iVBORw0KGgo="],
+            ["type": "perf", "name": "keystroke", "ms": 1.5],
+            ["type": "ready", "bundleHash": "first"],
+            ["type": "ready", "bundleHash": "second"],
+        ]
+        for body in bodies { _ = host.receive(body) }
+        let store = try OSLogStore(scope: .currentProcessIdentifier)
+        let errors = try store.getEntries(at: store.position(date: start.addingTimeInterval(-1)))
+            .compactMap { $0 as? OSLogEntryLog }
+            .filter { $0.subsystem == "com.tayler.margin" && $0.category == "editor" && $0.level == .error && $0.date >= start }
+            .map(\.composedMessage)
+            .filter { $0.hasPrefix("unhandled") || $0.hasPrefix("ignored") }
+        XCTAssertEqual(errors, [
+            "unhandled page message openLink",
+            "unhandled page message openWikiLink",
+            "unhandled page message pasteImage",
+            "unhandled page message perf",
+            "ignored a second ready, bundleHash=second",
+        ])
+    }
+}

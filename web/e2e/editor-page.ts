@@ -19,14 +19,15 @@ const types: Record<string, string> = {
  * Loads the built editor page from App/Resources/Web, the same files the app ships, with a
  * fake window.webkit bridge that records every message the page posts to native.
  */
-export async function openEditorPage(page: Page): Promise<void> {
-  await page.addInitScript(() => {
+export async function openEditorPage(page: Page, options: { rejectSaves?: boolean } = {}): Promise<void> {
+  await page.addInitScript((rejectSaves) => {
     const sent: unknown[] = [];
-    Object.assign(window, {
-      __sent: sent,
-      webkit: { messageHandlers: { margin: { postMessage: (message: unknown) => (sent.push(message), Promise.resolve(null)) } } },
-    });
-  });
+    const postMessage = (message: { type: string }) => {
+      sent.push(message);
+      return rejectSaves && message.type === "save" ? Promise.reject(new Error("unknown field notes")) : Promise.resolve(null);
+    };
+    Object.assign(window, { __sent: sent, webkit: { messageHandlers: { margin: { postMessage } } } });
+  }, options.rejectSaves ?? false);
   await page.route(`${origin}/**`, async (route) => {
     const path = normalize(decodeURIComponent(new URL(route.request().url()).pathname)).replace(/^\/+/, "");
     if (path.startsWith("..")) return route.fulfill({ status: 403 });
