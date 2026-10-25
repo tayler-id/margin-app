@@ -1,0 +1,101 @@
+import { describe, expect, test } from "vitest";
+import {
+  decodeFlushResult,
+  decodeNativeToWeb,
+  decodePasteImageResult,
+  decodeWebToNative,
+  type NativeToWeb,
+  type WebToNative,
+} from "./protocol";
+
+const fixtures = import.meta.glob<unknown>("../../../bridge/fixtures/*/*.json", { eager: true, import: "default" });
+const prefix = "../../../bridge/fixtures/";
+
+function fixture(path: string): unknown {
+  const key = `${prefix}${path}`;
+  if (!(key in fixtures)) throw new Error(`missing fixture bridge/fixtures/${path}`);
+  return fixtures[key];
+}
+
+function fixtureNames(dir: string): string[] {
+  return Object.keys(fixtures)
+    .filter((key) => key.startsWith(`${prefix}${dir}/`))
+    .map((key) => key.slice(`${prefix}${dir}/`.length, -".json".length))
+    .sort();
+}
+
+const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T }> } = {
+  openDocument: {
+    type: "openDocument",
+    id: "Journal/Café.md",
+    text: "# Café\n\nShip the panel.\n",
+    profile: "github",
+    selection: { anchor: 2, head: 6 },
+    scrollTop: 120,
+    highlightTerms: ["cafe", "panel"],
+  },
+  applyExternalText: { type: "applyExternalText", id: "Journal/Café.md", text: "Edited in vim\n" },
+  flush: { type: "flush" },
+  setMode: { type: "setMode", mode: "split" },
+  setSettings: {
+    type: "setSettings",
+    settings: { fontFamily: "monospaced", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true },
+  },
+  runCommand: { type: "runCommand", name: "toggleBold" },
+};
+
+const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T }> } = {
+  ready: { type: "ready", bundleHash: "a9b6ca1120bb76954ad5bcf7a1d78f6aec728a807dfcfbe656a728b728faafb1" },
+  save: { type: "save", id: "Journal/Café.md", version: 7, text: "Edited in Margin 📝\n" },
+  openLink: { type: "openLink", href: "https://commonmark.org/help/" },
+  openWikiLink: { type: "openWikiLink", target: "Groceries", create: true },
+  pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
+  perf: { type: "perf", name: "keystroke", ms: 3.25 },
+};
+
+describe("bridge fixtures", () => {
+  test("every native-to-web message type has exactly one fixture", () => {
+    expect(fixtureNames("native-to-web")).toEqual(Object.keys(nativeToWeb).sort());
+  });
+
+  test.each(Object.entries(nativeToWeb))("native-to-web/%s.json decodes to its literal value", (name, expected) => {
+    expect(decodeNativeToWeb(fixture(`native-to-web/${name}.json`))).toEqual(expected);
+  });
+
+  test("every web-to-native message type has exactly one fixture", () => {
+    expect(fixtureNames("web-to-native")).toEqual(Object.keys(webToNative).sort());
+  });
+
+  test.each(Object.entries(webToNative))("web-to-native/%s.json decodes to its literal value", (name, expected) => {
+    expect(decodeWebToNative(fixture(`web-to-native/${name}.json`))).toEqual(expected);
+  });
+
+  test("replies decode to their literal values", () => {
+    expect(decodeFlushResult(fixture("replies/flush.json"))).toEqual({ id: "Journal/Café.md", version: 7, text: "Edited in Margin 📝\n" });
+    expect(decodeFlushResult(fixture("replies/flush-empty.json"))).toBeNull();
+    expect(decodePasteImageResult(fixture("replies/pasteImage.json"))).toEqual({ relativePath: "attachments/2026-10-25 14.20.03.png" });
+    expect(fixtureNames("replies")).toEqual(["flush", "flush-empty", "pasteImage"]);
+  });
+});
+
+describe("decoders reject drift", () => {
+  test("an unknown type", () => {
+    expect(() => decodeWebToNative({ type: "launch" })).toThrow("unknown web-to-native message type launch");
+  });
+
+  test("a missing field", () => {
+    expect(() => decodeWebToNative({ type: "ready", bundle_hash: "abc" })).toThrow("ready: bundleHash must be a string");
+  });
+
+  test("an extra field", () => {
+    expect(() => decodeNativeToWeb({ type: "setMode", mode: "edit", animated: true })).toThrow("setMode: unknown field animated");
+  });
+
+  test("a value outside an enum", () => {
+    expect(() => decodeNativeToWeb({ type: "setMode", mode: "wysiwyg" })).toThrow("setMode: mode must be one of edit, split, preview");
+  });
+
+  test("a version that is not a whole number", () => {
+    expect(() => decodeWebToNative({ type: "save", id: "a.md", version: 1.5, text: "" })).toThrow("save: version must be a whole number");
+  });
+});

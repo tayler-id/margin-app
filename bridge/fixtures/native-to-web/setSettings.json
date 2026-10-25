@@ -1,0 +1,11 @@
+{
+  "type": "setSettings",
+  "settings": {
+    "fontFamily": "monospaced",
+    "fontSize": 15,
+    "maxLineWidth": 72,
+    "lineNumbers": false,
+    "spellCheck": true,
+    "remoteImages": true
+  }
+}

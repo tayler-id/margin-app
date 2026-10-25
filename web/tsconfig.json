@@ -16,7 +16,9 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": [],
+    "types": [
+      "vite/client"
+    ],
     "allowJs": true
   },
   "include": [

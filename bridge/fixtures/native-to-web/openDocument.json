@@ -1,0 +1,15 @@
+{
+  "type": "openDocument",
+  "id": "Journal/Café.md",
+  "text": "# Café\n\nShip the panel.\n",
+  "profile": "github",
+  "selection": {
+    "anchor": 2,
+    "head": 6
+  },
+  "scrollTop": 120,
+  "highlightTerms": [
+    "cafe",
+    "panel"
+  ]
+}

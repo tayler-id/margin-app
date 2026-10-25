@@ -1,0 +1,76 @@
+import Foundation
+import XCTest
+@testable import Margin
+
+final class BridgeFixtureTests: XCTestCase {
+    private let fixtures = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("bridge/fixtures")
+
+    private let cafe = NoteID(relativePath: "Journal/Café.md")
+
+    private func names(in directory: String) throws -> Set<String> {
+        let files = try FileManager.default.contentsOfDirectory(atPath: fixtures.appendingPathComponent(directory).path)
+        return Set(files.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(".json".count)) })
+    }
+
+    /// Decodes the fixture, compares it with the literal, and re-encodes it to the same JSON,
+    /// so a field Swift does not model fails here instead of being dropped.
+    private func assertFixture<T: Codable & Equatable>(_ path: String, decodesTo expected: T, file: StaticString = #filePath, line: UInt = #line) throws {
+        let raw = try Data(contentsOf: fixtures.appendingPathComponent(path))
+        let decoded = try JSONDecoder().decode(T.self, from: raw)
+        XCTAssertEqual(decoded, expected, path, file: file, line: line)
+        let original = try JSONSerialization.jsonObject(with: raw) as? NSDictionary
+        let reencoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? NSDictionary
+        XCTAssertNotNil(original, path, file: file, line: line)
+        XCTAssertEqual(reencoded, original, "\(path) round trip", file: file, line: line)
+    }
+
+    func testNativeToWebFixtures() throws {
+        let expected: [String: NativeToWeb] = [
+            "openDocument": .openDocument(OpenDocument(
+                id: cafe, text: "# Café\n\nShip the panel.\n", profile: .github,
+                selection: TextSelection(anchor: 2, head: 6), scrollTop: 120, highlightTerms: ["cafe", "panel"]
+            )),
+            "applyExternalText": .applyExternalText(ApplyExternalText(id: cafe, text: "Edited in vim\n")),
+            "flush": .flush,
+            "setMode": .setMode(SetMode(mode: .split)),
+            "setSettings": .setSettings(SetSettings(settings: EditorSettings(
+                fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true
+            ))),
+            "runCommand": .runCommand(RunCommand(name: "toggleBold")),
+        ]
+        XCTAssertEqual(try names(in: "native-to-web"), Set(expected.keys))
+        for (name, message) in expected.sorted(by: { $0.key < $1.key }) {
+            try assertFixture("native-to-web/\(name).json", decodesTo: message)
+        }
+    }
+
+    func testWebToNativeFixtures() throws {
+        let expected: [String: WebToNative] = [
+            "ready": .ready(Ready(bundleHash: "a9b6ca1120bb76954ad5bcf7a1d78f6aec728a807dfcfbe656a728b728faafb1")),
+            "save": .save(Save(id: cafe, version: 7, text: "Edited in Margin 📝\n")),
+            "openLink": .openLink(OpenLink(href: "https://commonmark.org/help/")),
+            "openWikiLink": .openWikiLink(OpenWikiLink(target: "Groceries", create: true)),
+            "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
+            "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
+        ]
+        XCTAssertEqual(try names(in: "web-to-native"), Set(expected.keys))
+        for (name, message) in expected.sorted(by: { $0.key < $1.key }) {
+            try assertFixture("web-to-native/\(name).json", decodesTo: message)
+        }
+    }
+
+    func testReplyFixtures() throws {
+        XCTAssertEqual(try names(in: "replies"), ["flush", "flush-empty", "pasteImage"])
+        try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, version: 7, text: "Edited in Margin 📝\n"))
+        try assertFixture("replies/pasteImage.json", decodesTo: PasteImageResult(relativePath: "attachments/2026-10-25 14.20.03.png"))
+        let empty = try Data(contentsOf: fixtures.appendingPathComponent("replies/flush-empty.json"))
+        XCTAssertNil(try JSONDecoder().decode(FlushResult?.self, from: empty))
+    }
+
+    func testUnknownTypeIsRejected() {
+        let json = Data(#"{"type":"launch"}"#.utf8)
+        XCTAssertThrowsError(try JSONDecoder().decode(WebToNative.self, from: json))
+    }
+}

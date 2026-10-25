@@ -1,0 +1,213 @@
+export type NoteId = string;
+
+export const profiles = ["commonmark", "github", "obsidian", "pandoc", "multimarkdown", "all"] as const;
+export type Profile = (typeof profiles)[number];
+export const editorModes = ["edit", "split", "preview"] as const;
+export type EditorMode = (typeof editorModes)[number];
+export const fontFamilies = ["system", "monospaced", "serif"] as const;
+export type FontFamily = (typeof fontFamilies)[number];
+
+export interface TextSelection {
+  anchor: number;
+  head: number;
+}
+
+export interface EditorSettings {
+  fontFamily: FontFamily;
+  fontSize: number;
+  /** Characters per line; absent means no limit. */
+  maxLineWidth?: number;
+  lineNumbers: boolean;
+  spellCheck: boolean;
+  remoteImages: boolean;
+}
+
+export type NativeToWeb =
+  | {
+      type: "openDocument";
+      id: NoteId;
+      text: string;
+      profile: Profile;
+      selection?: TextSelection;
+      scrollTop?: number;
+      highlightTerms?: string[];
+    }
+  | { type: "applyExternalText"; id: NoteId; text: string }
+  | { type: "flush" }
+  | { type: "setMode"; mode: EditorMode }
+  | { type: "setSettings"; settings: EditorSettings }
+  | { type: "runCommand"; name: string };
+
+export type WebToNative =
+  | { type: "ready"; bundleHash: string }
+  | { type: "save"; id: NoteId; version: number; text: string }
+  | { type: "openLink"; href: string }
+  | { type: "openWikiLink"; target: string; create: boolean }
+  | { type: "pasteImage"; mime: string; base64: string }
+  | { type: "perf"; name: string; ms: number };
+
+/** The reply to flush. Null when nothing is open. */
+export interface FlushResult {
+  id: NoteId;
+  version: number;
+  text: string;
+}
+
+/** The reply to pasteImage. */
+export interface PasteImageResult {
+  relativePath: string;
+}
+
+export class BridgeError extends Error {}
+
+type Fields = Record<string, unknown>;
+
+/** Reads one message object field by field and refuses missing, mistyped and unknown fields. */
+class Reader {
+  private readonly read = new Set<string>(["type"]);
+
+  constructor(
+    private readonly fields: Fields,
+    private readonly name: string,
+  ) {}
+
+  private take(key: string): unknown {
+    this.read.add(key);
+    return this.fields[key];
+  }
+
+  private fail(message: string): never {
+    throw new BridgeError(`${this.name}: ${message}`);
+  }
+
+  string(key: string): string {
+    const value = this.take(key);
+    return typeof value === "string" ? value : this.fail(`${key} must be a string`);
+  }
+
+  number(key: string): number {
+    const value = this.take(key);
+    return typeof value === "number" && Number.isFinite(value) ? value : this.fail(`${key} must be a finite number`);
+  }
+
+  wholeNumber(key: string): number {
+    const value = this.take(key);
+    return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : this.fail(`${key} must be a whole number`);
+  }
+
+  boolean(key: string): boolean {
+    const value = this.take(key);
+    return typeof value === "boolean" ? value : this.fail(`${key} must be true or false`);
+  }
+
+  oneOf<T extends string>(key: string, allowed: readonly T[]): T {
+    const value = this.take(key);
+    return allowed.find((option) => option === value) ?? this.fail(`${key} must be one of ${allowed.join(", ")}`);
+  }
+
+  strings(key: string): string[] {
+    const value = this.take(key);
+    return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : this.fail(`${key} must be a list of strings`);
+  }
+
+  object(key: string): Reader {
+    const value = this.take(key);
+    return isFields(value) ? new Reader(value, `${this.name}.${key}`) : this.fail(`${key} must be an object`);
+  }
+
+  has(key: string): boolean {
+    return key in this.fields;
+  }
+
+  done<T>(value: T): T {
+    const extra = Object.keys(this.fields).find((key) => !this.read.has(key));
+    return extra === undefined ? value : this.fail(`unknown field ${extra}`);
+  }
+}
+
+function isFields(value: unknown): value is Fields {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function message(json: unknown, direction: string): { type: string; reader: Reader } {
+  if (!isFields(json) || typeof json.type !== "string") throw new BridgeError(`${direction} message must be an object with a string type`);
+  return { type: json.type, reader: new Reader(json, json.type) };
+}
+
+function settings(r: Reader): EditorSettings {
+  const decoded: EditorSettings = {
+    fontFamily: r.oneOf("fontFamily", fontFamilies),
+    fontSize: r.number("fontSize"),
+    lineNumbers: r.boolean("lineNumbers"),
+    spellCheck: r.boolean("spellCheck"),
+    remoteImages: r.boolean("remoteImages"),
+  };
+  if (r.has("maxLineWidth")) decoded.maxLineWidth = r.wholeNumber("maxLineWidth");
+  return r.done(decoded);
+}
+
+export function decodeNativeToWeb(json: unknown): NativeToWeb {
+  const { type, reader: r } = message(json, "native-to-web");
+  switch (type) {
+    case "openDocument": {
+      const decoded: Extract<NativeToWeb, { type: "openDocument" }> = {
+        type,
+        id: r.string("id"),
+        text: r.string("text"),
+        profile: r.oneOf("profile", profiles),
+      };
+      if (r.has("selection")) {
+        const s = r.object("selection");
+        decoded.selection = s.done({ anchor: s.wholeNumber("anchor"), head: s.wholeNumber("head") });
+      }
+      if (r.has("scrollTop")) decoded.scrollTop = r.number("scrollTop");
+      if (r.has("highlightTerms")) decoded.highlightTerms = r.strings("highlightTerms");
+      return r.done(decoded);
+    }
+    case "applyExternalText":
+      return r.done({ type, id: r.string("id"), text: r.string("text") });
+    case "flush":
+      return r.done({ type });
+    case "setMode":
+      return r.done({ type, mode: r.oneOf("mode", editorModes) });
+    case "setSettings":
+      return r.done({ type, settings: settings(r.object("settings")) });
+    case "runCommand":
+      return r.done({ type, name: r.string("name") });
+    default:
+      throw new BridgeError(`unknown native-to-web message type ${type}`);
+  }
+}
+
+export function decodeWebToNative(json: unknown): WebToNative {
+  const { type, reader: r } = message(json, "web-to-native");
+  switch (type) {
+    case "ready":
+      return r.done({ type, bundleHash: r.string("bundleHash") });
+    case "save":
+      return r.done({ type, id: r.string("id"), version: r.wholeNumber("version"), text: r.string("text") });
+    case "openLink":
+      return r.done({ type, href: r.string("href") });
+    case "openWikiLink":
+      return r.done({ type, target: r.string("target"), create: r.boolean("create") });
+    case "pasteImage":
+      return r.done({ type, mime: r.string("mime"), base64: r.string("base64") });
+    case "perf":
+      return r.done({ type, name: r.string("name"), ms: r.number("ms") });
+    default:
+      throw new BridgeError(`unknown web-to-native message type ${type}`);
+  }
+}
+
+export function decodeFlushResult(json: unknown): FlushResult | null {
+  if (json === null) return null;
+  if (!isFields(json)) throw new BridgeError("flush reply must be an object or null");
+  const r = new Reader(json, "flush reply");
+  return r.done({ id: r.string("id"), version: r.wholeNumber("version"), text: r.string("text") });
+}
+
+export function decodePasteImageResult(json: unknown): PasteImageResult {
+  if (!isFields(json)) throw new BridgeError("pasteImage reply must be an object");
+  const r = new Reader(json, "pasteImage reply");
+  return r.done({ relativePath: r.string("relativePath") });
+}
