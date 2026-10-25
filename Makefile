@@ -39,7 +39,7 @@ check: ## Tool tests, deps, typecheck, design lint, Vitest and Swift unit tests 
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests
 
 e2e: ## XCUITests, with ONLY=<testName> to run one
-	$(call pending,M0.6)
+	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
 
 perf: ## Release build, every perf probe, rewrites docs/perf.md
 	$(call pending,M1.4)
@@ -50,8 +50,8 @@ perf-panel: ## Panel open probe only
 corpus: ## Seeded 5,000-note corpus in a temp folder, path printed
 	$(call pending,M3.2)
 
-run: ## Debug build launched against a temp notes folder
-	$(call pending,M0.6)
+run: build ## Debug build launched against a temp notes folder
+	open -n build/DerivedData/Build/Products/Debug/Margin.app --args -MarginNotesRoot "$$(mktemp -d -t margin-notes)"
 
 shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name>
 	$(call pending,M0.7)

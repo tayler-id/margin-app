@@ -1,0 +1,71 @@
+import AppKit
+
+final class MarginPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+@MainActor final class PanelController {
+    static let defaultSize = NSSize(width: 760, height: 540)
+    static let minimumSize = NSSize(width: 480, height: 360)
+
+    let panel: MarginPanel
+    let searchField = NSSearchField()
+
+    init() {
+        panel = MarginPanel(
+            contentRect: NSRect(origin: .zero, size: Self.defaultSize),
+            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isMovable = false
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.contentMinSize = Self.minimumSize
+        panel.setAccessibilityIdentifier("MarginPanel")
+        panel.standardWindowButton(.closeButton)?.isHidden = true
+        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        panel.standardWindowButton(.zoomButton)?.isHidden = true
+
+        searchField.placeholderString = "Search or create"
+        searchField.setAccessibilityIdentifier("SearchField")
+        searchField.translatesAutoresizingMaskIntoConstraints = false
+        let content = NSView()
+        content.addSubview(searchField)
+        NSLayoutConstraint.activate([
+            searchField.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
+            searchField.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
+            searchField.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+        ])
+        panel.contentView = content
+    }
+
+    var isOpen: Bool { panel.isVisible }
+
+    func toggle(below anchor: NSRect?) {
+        if isOpen { close() } else { open(below: anchor) }
+    }
+
+    func open(below anchor: NSRect?) {
+        if let anchor, let screen = NSScreen.screens.first(where: { $0.frame.intersects(anchor) }) ?? NSScreen.main {
+            let size = panel.frame.size
+            let visible = screen.visibleFrame
+            var x = anchor.midX - size.width / 2
+            x = min(max(x, visible.minX + 8), visible.maxX - size.width - 8)
+            let y = visible.maxY - 4 - size.height
+            panel.setFrameOrigin(NSPoint(x: x, y: y))
+        } else {
+            panel.center()
+        }
+        panel.makeKeyAndOrderFront(nil)
+        panel.makeFirstResponder(searchField)
+    }
+
+    func close() {
+        panel.orderOut(nil)
+    }
+}
