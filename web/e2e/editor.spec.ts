@@ -71,3 +71,11 @@ test("a read-only note shows its reason as a banner and refuses typing", async (
   await receive(page, { type: "openDocument", id: "Plain.md", text: "plain\n", profile: "github" });
   await expect(page.getByRole("status")).toHaveCount(0);
 });
+
+test("spell check, autocorrect and sentence capitalization are on in the editor", async ({ page }) => {
+  await openEditorPage(page);
+  const content = page.locator(".cm-content");
+  await expect(content).toHaveAttribute("spellcheck", "true");
+  await expect(content).toHaveAttribute("autocorrect", "on");
+  await expect(content).toHaveAttribute("autocapitalize", "sentences");
+});
