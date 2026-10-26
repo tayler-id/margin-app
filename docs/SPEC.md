@@ -301,13 +301,13 @@ Native writes only when `epoch` is the open note's current opening and `version`
 These invariants hold for every build. Each has a named test in `AppTests/FileSafetyTests.swift` or the e2e suite.
 
 1. **Never write a file the user did not change.** Opening, viewing, scrolling and switching notes never write.
-2. **Round trip is byte-exact.** Open then save with no edit writes nothing. Open, type a character, delete it, and save writes bytes identical to the original, including BOM, line endings, trailing newline and Unicode normalization. A property test runs this over generated files.
+2. **Round trip is byte-exact.** Open then save with no edit writes nothing. Open, type a character, delete it, and save writes bytes identical to the original, including BOM, line endings, trailing newline and Unicode normalization. A property test runs this over generated files. Margin compares text by its UTF-8 bytes, so an edit that only changes normalization is saved. A file with mixed line endings takes its majority ending, LF on a tie, on the first real edit.
 3. **Typing reaches disk.** Text is on disk within 3 s of the last keystroke, and before panel close, note switch, system sleep and quit finish. Quit uses `applicationShouldTerminate` returning `.terminateLater` until the flush completes. Sleep is held through `IORegisterForSystemPower` until the flush completes or about 2 s pass, then `IOAllowPowerChange` lets it go ahead. A note switch flushes before and after reading the next note, so text typed during a slow read is written too.
 4. **Writes are atomic and keep metadata.** Write to a temporary file in the same folder, then `FileManager.replaceItemAt`, which keeps creation date, Finder tags and extended attributes. All reads and writes go through `NSFileCoordinator` so iCloud Drive sees them.
 5. **No edit is lost on an external change.** See "External changes".
 6. **Delete is recoverable.** Delete uses `FileManager.trashItem` and keeps the Trash URL for in-app undo during the session.
 7. **Snapshots.** On save, if the newest snapshot of that note is older than 10 minutes, copy the previous disk version to `~/Library/Application Support/Margin/Snapshots/<relative path>/<timestamp>.md`. Keep 7 days. The status item menu has Browse Snapshots… which opens the folder in Finder. This is the safety net while Margin is young.
-8. **Encoding.** UTF-8 with or without BOM and UTF-16 with BOM open and save in their original encoding. Anything else opens read-only with a banner saying so.
+8. **Encoding.** UTF-8 with or without BOM and UTF-16 with BOM open and save in their original encoding. Anything else opens read-only with a banner saying so. Text with a U+0000 in it counts as anything else, because UTF-16 without a BOM decodes as UTF-8 full of NULs.
 
 ### External changes
 

@@ -89,7 +89,8 @@ actor NoteStore {
         let current = known[id] ?? Known(text: nil, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true), version: 0, readOnly: false)
         if current.readOnly { return .readOnly }
         if version <= current.version { return .stale }
-        if text == current.text {
+        // Bytes, not String ==, which calls "e" plus U+0301 equal to "é" and would drop that edit.
+        if let last = current.text, text.utf8.elementsEqual(last.utf8) {
             known[id]?.version = version
             return .unchanged
         }

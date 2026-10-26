@@ -56,6 +56,13 @@ final class TextCodecTests: XCTestCase {
         XCTAssertEqual(decode([0xFF, 0xFE, 0x61, 0x00, 0x62]).readOnlyReason, TextCodec.undecodable)
     }
 
+    /// UTF-16 without a BOM is ASCII bytes and NULs, which is valid UTF-8, so a NUL is the tell.
+    /// Saving such a file as UTF-8 would break it.
+    func testTextWithANulOpensReadOnly() {
+        let files: [[UInt8]] = [[0x61, 0x00, 0x62, 0x00], [0x00, 0x61, 0x00, 0x62], Array("caf\u{0}e\n".utf8)]
+        XCTAssertEqual(files.map { decode($0).readOnlyReason }, [TextCodec.undecodable, TextCodec.undecodable, TextCodec.undecodable])
+    }
+
     func testDigestIsTheSHA256OfTheExactBytes() {
         XCTAssertEqual(TextCodec.digest(Data("a\nb\n".utf8)).hex, "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2")
     }

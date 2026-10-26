@@ -15,19 +15,21 @@ enum TextCodec {
         let bytes = [UInt8](data)
         var encoding = TextEncoding.utf8
         var hasBOM = false
-        let strict: String?
+        let decoded: String?
         if bytes.starts(with: [0xEF, 0xBB, 0xBF]) {
             hasBOM = true
-            strict = String(validating: bytes.dropFirst(3), as: UTF8.self)
+            decoded = String(validating: bytes.dropFirst(3), as: UTF8.self)
         } else if bytes.starts(with: [0xFF, 0xFE]) {
             (encoding, hasBOM) = (.utf16LittleEndian, true)
-            strict = utf16(bytes.dropFirst(2), bigEndian: false)
+            decoded = utf16(bytes.dropFirst(2), bigEndian: false)
         } else if bytes.starts(with: [0xFE, 0xFF]) {
             (encoding, hasBOM) = (.utf16BigEndian, true)
-            strict = utf16(bytes.dropFirst(2), bigEndian: true)
+            decoded = utf16(bytes.dropFirst(2), bigEndian: true)
         } else {
-            strict = String(validating: bytes, as: UTF8.self)
+            decoded = String(validating: bytes, as: UTF8.self)
         }
+        // UTF-16 without a BOM is valid UTF-8 full of NULs, and saving it as UTF-8 would break it.
+        let strict = decoded?.unicodeScalars.contains("\u{0}") == true ? nil : decoded
         let raw = strict ?? String(decoding: bytes, as: UTF8.self)
         let last = raw.unicodeScalars.last
         let shape = TextShape(encoding: encoding, hasBOM: hasBOM, lineEnding: majorityEnding(raw), endsWithNewline: last == "\n" || last == "\r")

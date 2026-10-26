@@ -47,6 +47,16 @@ final class FileSafetyTests: XCTestCase {
         XCTAssertEqual(try bytes("Round.md"), original)
     }
 
+    /// Swift's == treats "e" plus U+0301 and "é" as equal. The user still changed the bytes.
+    func testInvariant2_AnEditThatOnlyChangesNormalizationIsWritten() async throws {
+        let id = try put("Cafe.md", Array("cafe\u{301}\n".utf8))
+        let store = NoteStore(root: root)
+        _ = try await store.read(id)
+        let outcome = try await store.write(id, text: "caf\u{E9}\n", version: 1)
+        XCTAssertEqual(try bytes("Cafe.md"), Array("caf\u{E9}\n".utf8))
+        XCTAssertEqual(outcome, .written(TextCodec.digest(Data("caf\u{E9}\n".utf8))))
+    }
+
     func testInvariant2_EncodeWritesEachShapeBack() {
         XCTAssertEqual([UInt8](TextCodec.encode("a\nb\n", as: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true))), Array("a\nb\n".utf8))
         XCTAssertEqual([UInt8](TextCodec.encode("a\nb", as: TextShape(encoding: .utf8, hasBOM: true, lineEnding: .crlf, endsWithNewline: false))), [0xEF, 0xBB, 0xBF, 0x61, 0x0D, 0x0A, 0x62])
