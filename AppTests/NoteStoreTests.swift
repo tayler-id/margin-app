@@ -36,6 +36,57 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(first.relativePath)), Data("one\r\n".utf8), "the copy keeps the exact bytes")
     }
 
+    /// Writes an iCloud Drive placeholder the way the old iCloud Drive did: a hidden
+    /// ".<name>.icloud" property list next to where the file will land.
+    private func placeholder(_ path: String, size: Int) throws {
+        let url = root.appendingPathComponent(path)
+        let name = url.lastPathComponent
+        let plist: [String: Any] = ["NSURLNameKey": name, "NSURLFileSizeKey": size, "NSURLFileResourceTypeKey": "NSURLFileResourceTypeRegular"]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url.deletingLastPathComponent().appendingPathComponent(".\(name).icloud"))
+    }
+
+    func testAnICloudPlaceholderIsListedUnderItsRealName() async throws {
+        try placeholder("Plan.md", size: 1234)
+        try placeholder("Work/Draft.markdown", size: 99)
+        try placeholder("photo.png", size: 5000)
+        try placeholder("Both.md", size: 7)
+        try Data("arrived\n".utf8).write(to: root.appendingPathComponent("Both.md"))
+        let notes = try await NoteStore(root: root).scan()
+        XCTAssertEqual(notes.filter { $0.id.relativePath == "Both.md" }.map(\.isPlaceholder), [false], "a downloaded note is listed once")
+        let placeholders = notes.filter(\.isPlaceholder).map { "\($0.id.relativePath) \($0.title) \($0.folder) \($0.size)" }.sorted()
+        XCTAssertEqual(placeholders, ["Plan.md Plan  1234", "Work/Draft.markdown Draft Work 99"])
+    }
+
+    func testAPlaceholderIsFoundByItsTitleFromLaunch() async throws {
+        try placeholder("Itinerary.md", size: 10)
+        let index = NoteIndex()
+        await index.build(root: root, notes: try await NoteStore(root: root).scan())
+        let found = await index.search("itinerary").map(\.id.relativePath)
+        XCTAssertEqual(found, ["Itinerary.md"])
+    }
+
+    func testReadingAPlaceholderStartsTheDownloadAndSaysSo() async throws {
+        try placeholder("Plan.md", size: 10)
+        let asked = LockedList<URL>()
+        let store = NoteStore(root: root, startDownload: { asked.append($0) })
+        do {
+            _ = try await store.read(NoteID(relativePath: "Plan.md"))
+            XCTFail("a placeholder has no text to read yet")
+        } catch let error as NotDownloaded {
+            XCTAssertEqual(error, NotDownloaded(id: NoteID(relativePath: "Plan.md")))
+        }
+        XCTAssertEqual(asked.items, [root.appendingPathComponent("Plan.md")])
+    }
+
+    func testAChangedPlaceholderIsTheNoteItStandsFor() async throws {
+        try placeholder("Plan.md", size: 10)
+        let base = root.resolvingSymlinksInPath()
+        let changes = await NoteStore(root: root).changes(at: [base.appendingPathComponent(".Plan.md.icloud").path])
+        XCTAssertEqual(changes.updated.map { "\($0.meta.id.relativePath) \($0.meta.isPlaceholder) [\($0.text)]" }, ["Plan.md true []"])
+    }
+
     func testChangedPathsBecomeNotesWithTextAndGonePaths() async throws {
         try FileManager.default.createDirectory(at: root.appendingPathComponent("Moved"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: root.appendingPathComponent(".hidden"), withIntermediateDirectories: true)
@@ -179,4 +230,12 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(NotesLocation.resolve(override: nil, saved: nil, home: home), .ask(suggested: URL(fileURLWithPath: "/Users/someone/Documents/Margin", isDirectory: true)))
         XCTAssertEqual(NotesLocation.resolve(override: nil, saved: "", home: home), .ask(suggested: URL(fileURLWithPath: "/Users/someone/Documents/Margin", isDirectory: true)))
     }
+}
+
+/// A list that a @Sendable closure can append to.
+final class LockedList<Item: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [Item] = []
+    func append(_ item: Item) { lock.withLock { stored.append(item) } }
+    var items: [Item] { lock.withLock { stored } }
 }

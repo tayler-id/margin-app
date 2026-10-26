@@ -318,6 +318,7 @@ These invariants hold for every build. Each has a named test in `AppTests/FileSa
 - If the editor has unsaved changes, write the disk version, byte for byte, to `<title> (conflict <yyyy-MM-dd HHmm>).md` next to it first, numbered from 2 if that name is taken, then save the editor text to the note and show a toast naming the conflict file.
 - If the file was deleted while open, or a folder above it was, keep the text in the editor, show "Deleted on disk", and recreate the file on the next edit.
 - If the file was renamed outside Margin, follow it when a new path has the inode Margin last read or wrote, even when the two halves arrive in separate deliveries, otherwise treat it as delete plus create.
+- A note still in iCloud Drive shows through its hidden `.<name>.icloud` placeholder. The list and the title search show it under its real name. Opening it asks iCloud to download it and shows it read-only with "Margin is downloading this note from iCloud." until the file arrives, then opens it with its text.
 
 A storm test creates, edits and deletes 1,000 files outside the app and checks that the index matches the disk afterwards.
 

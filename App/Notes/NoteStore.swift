@@ -7,6 +7,11 @@ struct UnsafeNoteID: Error, Equatable {
     let relativePath: String
 }
 
+/// The note is an iCloud Drive placeholder. Margin asked iCloud for it; it opens once it arrives.
+struct NotDownloaded: Error, Equatable {
+    let id: NoteID
+}
+
 /// Reads and writes the notes under one root folder. Every path it hands out is a NoteID.
 actor NoteStore {
     let root: URL
@@ -97,7 +102,14 @@ actor NoteStore {
 
     private var known: [NoteID: Known] = [:]
 
-    init(root: URL, extensions: Set<String> = ["md", "markdown"], attachmentsFolder: String = "attachments", snapshots: SnapshotStore? = nil) {
+    /// Asks iCloud Drive to download a file. Tests replace it, since real iCloud is not there.
+    private let startDownload: @Sendable (URL) throws -> Void
+
+    init(
+        root: URL, extensions: Set<String> = ["md", "markdown"], attachmentsFolder: String = "attachments", snapshots: SnapshotStore? = nil,
+        startDownload: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) }
+    ) {
+        self.startDownload = startDownload
         self.root = root
         self.extensions = extensions
         self.attachmentsFolder = attachmentsFolder
@@ -120,16 +132,52 @@ actor NoteStore {
             throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: folder.path])
         }
         var notes: [NoteMeta] = []
+        var placeholders: [NoteMeta] = []
         for case let url as URL in enumerator {
             guard let values = try? url.resourceValues(forKeys: Self.scanKeys), let relative = relativePath(of: url.path) else { continue }
             if values.isDirectory == true {
                 if isSkippedFolder(relative) { enumerator.skipDescendants() }
                 continue
             }
-            guard values.isRegularFile == true, isNotePath(relative) else { continue }
-            notes.append(Self.meta(NoteID(relativePath: relative), values))
+            guard values.isRegularFile == true else { continue }
+            if isNotePath(relative) {
+                notes.append(Self.meta(NoteID(relativePath: relative), values))
+            } else if let target = placeholderTarget(relative), let meta = placeholderMeta(target) {
+                placeholders.append(meta)
+            }
         }
-        return notes
+        let real = Set(notes.map(\.id))
+        return notes + placeholders.filter { !real.contains($0.id) }
+    }
+
+    /// The note an iCloud Drive placeholder stands for: ".Plan.md.icloud" stands for "Plan.md" in
+    /// the same folder. Nil for any other file, or a placeholder for something that is not a note.
+    private func placeholderTarget(_ relative: String) -> String? {
+        let file = relative as NSString
+        let name = file.lastPathComponent
+        guard name.hasPrefix("."), name.hasSuffix(".icloud"), name.count > ".icloud".count + 1 else { return nil }
+        let inner = String(name.dropFirst().dropLast(".icloud".count))
+        let folder = file.deletingLastPathComponent
+        let target = folder.isEmpty ? inner : folder + "/" + inner
+        return isNotePath(target) ? target : nil
+    }
+
+    private func placeholderURL(for target: String) -> URL {
+        let file = target as NSString
+        let folder = file.deletingLastPathComponent
+        let name = ".\(file.lastPathComponent).icloud"
+        return root.appendingPathComponent(folder.isEmpty ? name : folder + "/" + name)
+    }
+
+    /// The list entry for a note that is still in iCloud, sized from its placeholder.
+    private func placeholderMeta(_ target: String) -> NoteMeta? {
+        let url = placeholderURL(for: target)
+        guard let values = try? url.resourceValues(forKeys: Self.scanKeys), values.isRegularFile == true else { return nil }
+        let plist = (try? Data(contentsOf: url)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+        var meta = Self.meta(NoteID(relativePath: target), values)
+        meta.size = plist?["NSURLFileSizeKey"] as? Int ?? 0
+        meta.isPlaceholder = true
+        return meta
     }
 
     /// The NFC path relative to the root for an absolute path inside it, nil for one outside.
@@ -166,6 +214,14 @@ actor NoteStore {
     /// the read, and decodes them with TextCodec.
     func read(_ id: NoteID) throws -> LoadedNote {
         let url = try url(for: id)
+        if !FileManager.default.fileExists(atPath: url.path), placeholderMeta(id.relativePath) != nil {
+            do {
+                try startDownload(url)
+            } catch {
+                Logger(subsystem: "com.tayler.margin", category: "store").error("could not start downloading \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+            throw NotDownloaded(id: id)
+        }
         let data = try coordinatedRead(url)
         let decoded = TextCodec.decode(data)
         let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
@@ -260,11 +316,15 @@ actor NoteStore {
 
     func changes(at paths: [String]) -> FolderChanges {
         var changes = FolderChanges()
-        for relative in Set(paths.compactMap(relativePath(of:))) {
+        for relative in Set(paths.compactMap(relativePath(of:)).map { placeholderTarget($0) ?? $0 }) {
             let url = root.appendingPathComponent(relative)
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
-                changes.gone.insert(relative)
+                if let meta = placeholderMeta(relative) {
+                    changes.updated.append(IndexableNote(meta: meta, text: ""))
+                } else {
+                    changes.gone.insert(relative)
+                }
                 continue
             }
             let metas: [NoteMeta]

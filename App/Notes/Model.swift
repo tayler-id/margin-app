@@ -24,6 +24,8 @@ struct NoteMeta: Identifiable, Hashable, Sendable {
     var folder: String              // relative folder path, "" for root
     var modified: Date
     var size: Int
+    /// An iCloud Drive file that is not downloaded yet, seen through its ".<name>.icloud" placeholder.
+    var isPlaceholder = false
 }
 
 enum LineEnding: String, Codable, Sendable { case lf, crlf, cr }

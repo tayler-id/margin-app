@@ -226,6 +226,25 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Renamed.md"))
     }
 
+    /// A note still in iCloud shows as loading, read-only, and opens with its text once the file lands.
+    func testAnICloudNoteOpensAsLoadingThenWithItsTextOnceItArrives() async throws {
+        await model.stopWatching()
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["NSURLNameKey": "Plan.md", "NSURLFileSizeKey": 10], format: .binary, options: 0)
+        try plist.write(to: root.appendingPathComponent(".Plan.md.icloud"))
+        await changed(".Plan.md.icloud")
+        XCTAssertTrue(model.results.contains { $0.id == NoteID(relativePath: "Plan.md") && $0.isPlaceholder })
+        editor.sent = []
+        await model.open(NoteID(relativePath: "Plan.md"))
+        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "Margin is downloading this note from iCloud.")))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Plan.md"))
+
+        try Data("plan text\n".utf8).write(to: root.appendingPathComponent("Plan.md"))
+        try FileManager.default.removeItem(at: root.appendingPathComponent(".Plan.md.icloud"))
+        await model.apply(FolderEvents(paths: [".Plan.md.icloud", "Plan.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "plan text\n", profile: .all)))
+        XCTAssertFalse(model.results.contains { $0.isPlaceholder })
+    }
+
     func testASaveMessageWritesTheNote() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))

@@ -12,6 +12,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var openNote: NoteID?
     /// The open note's file is gone from disk. The page keeps the text until the next save.
     private var openNoteDeleted = false
+    /// The open note is still in iCloud. It opens with its text once the file arrives.
+    private var downloading: NoteID?
     /// The clock conflict copies are named by, so tests can fix it.
     var now: () -> Date = Date.init
     /// Counts openings. A save carries the epoch of the opening it came from.
@@ -90,9 +92,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             openNote = id
             openNoteDeleted = false
             epoch += 1
+            downloading = nil
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
             log.notice("opened \(id.relativePath, privacy: .public)")
             onOpened?(id)
+        } catch let missing as NotDownloaded {
+            openNote = missing.id
+            openNoteDeleted = false
+            epoch += 1
+            downloading = missing.id
+            log.notice("waiting for \(missing.id.relativePath, privacy: .public) to download")
+            _ = try? await editor.send(.openDocument(OpenDocument(id: missing.id, epoch: epoch, text: "", profile: .all, readOnly: "Margin is downloading this note from iCloud.")))
+            onOpened?(missing.id)
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
@@ -274,6 +285,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 openNoteDeleted = false
                 await reloadOpenNote()
             }
+        }
+        if let pending = downloading, openNote == pending, notes.contains(where: { $0.id == pending && !$0.isPlaceholder }) {
+            await open(pending)
         }
         await search(query)
     }

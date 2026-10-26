@@ -274,7 +274,9 @@ actor NoteIndex {
         let built = await withTaskGroup(of: IndexedNote?.self, returning: [IndexedNote].self) { group in
             for meta in metas {
                 group.addTask {
-                    guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.id.relativePath)) else { return nil }
+                    guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.id.relativePath)) else {
+                        return meta.isPlaceholder ? IndexedNote(meta: meta, text: "") : nil
+                    }
                     return IndexedNote(meta: meta, text: TextCodec.decode(data).text)
                 }
             }
