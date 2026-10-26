@@ -148,6 +148,14 @@ actor NoteStore {
         try outcome.get()
     }
 
+    /// The list row snippet for a note, about as many characters as a 248-point row shows.
+    /// Reads the file as it is now, so it can run before the note was ever opened. Nil when the
+    /// file cannot be read or has no body.
+    func snippet(_ id: NoteID, query: String) -> Snippet? {
+        guard let url = try? url(for: id), let data = try? Data(contentsOf: url) else { return nil }
+        return Snippet.make(body: TextCodec.decode(data).text, query: query, width: 40)
+    }
+
     func pruneSnapshots() throws {
         try snapshots?.prune()
     }

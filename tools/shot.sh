@@ -1,13 +1,20 @@
 #!/bin/bash
 # Captures the Margin panel window, and nothing else, into docs/evidence/shots/<name>.png.
-# Launches the Debug app against a temp notes folder and opens the panel when needed. Fails
-# unless the PNG is exactly the panel's size, so a full-screen capture cannot pass.
+# Starts its own Debug instance against a copy of tools/shot-notes/ with fixed relative ages,
+# opens the panel at launch, and quits that instance afterwards, so it never captures or leaves
+# behind another Margin. Fails unless the PNG is exactly the panel's size, so a full-screen
+# capture cannot pass. APPEARANCE=dark captures the dark appearance.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 name="${1:-}"
 if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
-  echo "usage: make shot NAME=<name>   (letters, digits, dot, dash, underscore)" >&2
+  echo "usage: make shot NAME=<name> [APPEARANCE=light|dark]   (letters, digits, dot, dash, underscore)" >&2
+  exit 2
+fi
+appearance="${APPEARANCE:-light}"
+if [[ "$appearance" != light && "$appearance" != dark ]]; then
+  echo "shot: APPEARANCE must be light or dark, not $appearance" >&2
   exit 2
 fi
 app="$PWD/build/DerivedData/Build/Products/Debug/Margin.app"
@@ -25,16 +32,22 @@ wait_for() {
   done
 }
 
-pid=$(pgrep -f "$app/Contents/MacOS/Margin" | head -1 || true)
-if [[ -z "$pid" ]]; then
-  open -n "$app" --args -MarginNotesRoot "$(mktemp -d -t margin-notes)"
-  wait_for pgrep -f "$app/Contents/MacOS/Margin" || { echo "shot: Margin did not start" >&2; exit 1; }
-  pid=$(pgrep -f "$app/Contents/MacOS/Margin" | head -1)
-fi
-if ! swift tools/window-id.swift "$pid" > /dev/null 2>&1; then
-  open -a "$app" "margin://toggle"
-  wait_for swift tools/window-id.swift "$pid" || { echo "shot: the panel did not open" >&2; exit 1; }
-fi
+notes="$(mktemp -d -t margin-notes)"
+cp -R tools/shot-notes/. "$notes/"
+stamp() { touch -t "$(date -v-"$2"M +%Y%m%d%H%M.%S)" "$notes/$1"; }
+stamp "Groceries.md" 4
+stamp "Journal/2026-10-26.md" 95
+stamp "Projects/Margin/Launch plan.md" 300
+stamp "Ideas.md" 1500
+stamp "Reading list.md" 4400
+stamp "Recipes/Café au lait.md" 12000
+
+"$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" > /dev/null 2>&1 &
+pid=$!
+trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT
+wait_for swift tools/window-id.swift "$pid" || { echo "shot: the panel did not open" >&2; exit 1; }
+# The list's snippets and the editor's first paint land a few frames after the window appears.
+sleep 1
 
 read -r id width height scale < <(swift tools/window-id.swift "$pid")
 out="docs/evidence/shots/$name.png"
@@ -48,4 +61,4 @@ if [[ "$png_width" != $((width * scale)) || "$png_height" != $((height * scale))
   rm -f "$out"
   exit 1
 fi
-echo "shot: $out ${png_width}x${png_height} px, panel window $id at ${scale}x"
+echo "shot: $out ${png_width}x${png_height} px, panel window $id at ${scale}x, $appearance"

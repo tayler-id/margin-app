@@ -79,4 +79,10 @@ final class FlushTriggerTests: XCTestCase {
         XCTAssertNotNil(app.panel.beforeClose)
         XCTAssertNotNil(app.sleepGate.onWillSleep)
     }
+
+    func testTheRunningAppSearchesFromItsFieldIntoItsList() throws {
+        let app = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        XCTAssertTrue(app.panel.searchField.target === app.list)
+        XCTAssertEqual(app.panel.searchField.action, #selector(NoteListController.searchChanged(_:)))
+    }
 }

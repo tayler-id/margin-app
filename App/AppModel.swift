@@ -14,6 +14,29 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var epoch = 0
     private(set) var snapshotsRoot = SnapshotStore.standardRoot
     let index = NoteIndex()
+    /// What the search field holds, and the notes the list shows for it.
+    private(set) var query = ""
+    private(set) var results: [NoteMeta] = []
+    /// Called whenever `results` changes.
+    var onResultsChanged: (() -> Void)?
+    /// Called after the editor shows a note.
+    var onOpened: ((NoteID) -> Void)?
+
+    /// Filters the list. An empty query lists every note from the folder scan, most recently
+    /// modified first, so the list fills before the index finishes. A search that a newer one
+    /// overtook does not touch the results.
+    func search(_ text: String) async {
+        query = text
+        let found = text.isEmpty ? Self.newestFirst(notes) : await index.search(text)
+        guard query == text else { return }
+        results = found
+        onResultsChanged?()
+    }
+
+    private static func newestFirst(_ notes: [NoteMeta]) -> [NoteMeta] {
+        notes.sorted { a, b in a.modified != b.modified ? a.modified > b.modified : a.id.relativePath < b.id.relativePath }
+    }
+
     /// Called when there is no notes folder yet, with the folder to suggest.
     var onNeedsFolder: ((URL) -> Void)?
     var onFolderReady: (() -> Void)?
@@ -62,6 +85,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             epoch += 1
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
             log.notice("opened \(id.relativePath, privacy: .public)")
+            onOpened?(id)
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
@@ -150,8 +174,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         do {
             notes = try await store.scan()
+            await search(query)
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
             await index.build(root: folder, notes: notes)
+            if !query.isEmpty { await search(query) }
         } catch {
             log.error("could not scan \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
         }

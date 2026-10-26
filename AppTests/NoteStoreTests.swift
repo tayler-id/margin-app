@@ -25,6 +25,13 @@ final class NoteStoreTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: seconds)], ofItemAtPath: root.appendingPathComponent(path).path)
     }
 
+    /// A list row is about 40 characters wide, so the snippet window keeps the match in view.
+    func testTheListSnippetIsCutToTheRowAroundTheMatch() async throws {
+        try Data("# Monday\n\nThe panel opened faster than the coffee machine.\n".utf8).write(to: root.appendingPathComponent("Monday.md"))
+        let snippet = await NoteStore(root: root).snippet(NoteID(relativePath: "Monday.md"), query: "coffee")
+        XCTAssertEqual(snippet, Snippet(text: "…ter than the coffee machine.", highlights: [NSRange(location: 14, length: 6)]))
+    }
+
     func testScanListsMarkdownFilesAndSkipsHiddenToolAndAttachmentFolders() async throws {
         let notes = try await NoteStore(root: root).scan()
         XCTAssertEqual(notes.map(\.id.relativePath).sorted(), [

@@ -23,6 +23,15 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertFalse(LaunchOptions(arguments: ["Margin"]).firstRun)
     }
 
+    func testShowPanelAndAppearanceFlagsForScreenshots() {
+        let options = LaunchOptions(arguments: ["Margin", "-MarginShowPanel", "-MarginAppearance", "dark"])
+        XCTAssertTrue(options.showPanel)
+        XCTAssertEqual(options.appearance, .darkAqua)
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginAppearance", "light"]).appearance, .aqua)
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginAppearance", "sepia"]).appearance)
+        XCTAssertFalse(LaunchOptions(arguments: ["Margin"]).showPanel)
+    }
+
     func testToggleURLParsesAndOtherURLsDoNot() throws {
         XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://toggle"))), .toggle)
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://quit"))))

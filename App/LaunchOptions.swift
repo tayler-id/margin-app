@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Launch arguments that Debug builds accept so tests can point Margin at a temporary notes folder.
 struct LaunchOptions: Equatable, Sendable {
@@ -7,6 +7,10 @@ struct LaunchOptions: Equatable, Sendable {
     var panelProbeOutput: URL?
     /// Shows the first-run folder question even when a folder is saved, and saves no answer.
     var firstRun = false
+    /// Opens the panel once the editor is ready, for make shot.
+    var showPanel = false
+    /// Forces light or dark, for make shot.
+    var appearance: NSAppearance.Name?
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -16,6 +20,10 @@ struct LaunchOptions: Equatable, Sendable {
             panelProbeOutput = URL(fileURLWithPath: arguments[flag + 1])
         }
         firstRun = arguments.contains("-MarginFirstRun")
+        showPanel = arguments.contains("-MarginShowPanel")
+        if let flag = arguments.firstIndex(of: "-MarginAppearance"), arguments.indices.contains(flag + 1) {
+            appearance = ["light": .aqua, "dark": .darkAqua][arguments[flag + 1]]
+        }
     }
 }
 

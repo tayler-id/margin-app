@@ -4,6 +4,7 @@ import OSLog
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private let editor: EditorHost
     let panel: PanelController
+    let list = NoteListController()
     private let model: AppModel
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
@@ -16,7 +17,7 @@ import OSLog
 
     override init() {
         editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
-        panel = PanelController(editor: editor.container)
+        panel = PanelController(editor: editor.container, list: list.scrollView)
         model = AppModel(editor: editor, settings: AppSettings())
         super.init()
     }
@@ -35,6 +36,15 @@ import OSLog
         }
         #else
         statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [panel] anchor in panel.toggle(below: anchor) }
+        #endif
+        #if DEBUG
+        if let appearance = launchOptions.appearance { NSApp.appearance = NSAppearance(named: appearance) }
+        if launchOptions.showPanel {
+            Task { [weak self] in
+                await self?.editor.waitUntilReady()
+                self?.panel.open(below: self?.statusItem?.anchor)
+            }
+        }
         #endif
     }
 
@@ -94,6 +104,7 @@ import OSLog
     private func startModel() {
         editor.onSave = { [model] save in await model.save(save) }
         flushBeforeCloseAndSleep(model: model, panel: panel, sleep: sleepGate)
+        connectSearch(model: model, field: panel.searchField, list: list)
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
         model.onFolderReady = { [panel] in panel.showEditor() }

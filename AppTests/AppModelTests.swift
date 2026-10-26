@@ -70,6 +70,28 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(found.map(\.id.relativePath), ["B.md"])
     }
 
+    func testSearchFiltersTheResultsAndAnEmptySearchListsEveryNoteNewestFirst() async {
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["B.md", "A.md"], "the scan fills the list before any search")
+        await model.search("alph")
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["A.md"])
+        XCTAssertEqual(model.query, "alph")
+        await model.search("")
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["B.md", "A.md"])
+    }
+
+    func testTheSearchFieldFiltersTheListAndSelectingARowOpensItsNote() async throws {
+        let field = NSSearchField()
+        let list = NoteListController()
+        connectSearch(model: model, field: field, list: list)
+        XCTAssertEqual(list.rows.map(\.relativePath), ["B.md", "A.md"])
+        XCTAssertEqual(list.tableView.selectedRow, 0, "the list shows the open note")
+        field.stringValue = "alph"
+        field.sendAction(field.action, to: field.target)
+        await waitUntil { list.rows.map(\.relativePath) == ["A.md"] }
+        list.tableView.selectRowIndexes([0], byExtendingSelection: false)
+        await waitUntil { model.openNote == NoteID(relativePath: "A.md") }
+    }
+
     func testASaveMessageWritesTheNote() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))

@@ -72,8 +72,8 @@ corpus: ## Seeded 5,000-note corpus in a temp folder, path printed
 run: build ## Debug build launched against a temp notes folder
 	open -n build/DerivedData/Build/Products/Debug/Margin.app --args -MarginNotesRoot "$$(mktemp -d -t margin-notes)"
 
-shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name>
-	tools/shot.sh "$(NAME)"
+shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name> APPEARANCE=light|dark
+	APPEARANCE="$(APPEARANCE)" tools/shot.sh "$(NAME)"
 
 flavors-doc: ## Regenerates docs/flavors.md from profiles.ts
 	$(call pending,M5.9)
