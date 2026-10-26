@@ -119,7 +119,7 @@ final class FolderWatchTests: XCTestCase {
     }
 
     func testARescanAfterDroppedEventsMatchesTheDisk() async throws {
-        model.stopWatching()
+        await model.stopWatching()
         try FileManager.default.removeItem(at: root.appendingPathComponent("B.md"))
         try write("C.md", "gamma\n")
         await model.apply(FolderEvents(paths: [], rescan: true))

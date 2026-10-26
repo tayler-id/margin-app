@@ -315,9 +315,9 @@ These invariants hold for every build. Each has a named test in `AppTests/FileSa
 
 - If the disk digest equals the digest of the bytes Margin last read or wrote, ignore the event. This covers the event Margin's own write causes.
 - If the editor has no unsaved changes, apply the disk text with `applyExternalText`, which keeps the cursor and scroll.
-- If the editor has unsaved changes, save the editor text to the note and write the disk version to `<title> (conflict <yyyy-MM-dd HHmm>).md` next to it, then show a toast naming the conflict file.
-- If the file was deleted while open, keep the text in the editor, show "Deleted on disk", and recreate the file on the next edit.
-- If the file was renamed outside Margin, follow it when FSEvents reports the rename pair, otherwise treat it as delete plus create.
+- If the editor has unsaved changes, write the disk version, byte for byte, to `<title> (conflict <yyyy-MM-dd HHmm>).md` next to it first, numbered from 2 if that name is taken, then save the editor text to the note and show a toast naming the conflict file.
+- If the file was deleted while open, or a folder above it was, keep the text in the editor, show "Deleted on disk", and recreate the file on the next edit.
+- If the file was renamed outside Margin, follow it when a new path has the inode Margin last read or wrote, even when the two halves arrive in separate deliveries, otherwise treat it as delete plus create.
 
 A storm test creates, edits and deletes 1,000 files outside the app and checks that the index matches the disk afterwards.
 

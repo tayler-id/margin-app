@@ -42,6 +42,12 @@ export type NativeToWeb =
   | { type: "flush" }
   /** What happened to the text a flush returned, sent once native has written it. */
   | { type: "saveReport"; epoch: number; version: number; outcome: SaveOutcome; reason?: string }
+  /** A short message the page shows for a few seconds. */
+  | { type: "notice"; text: string }
+  /** The open note's file is gone. The page keeps the text and says so until the next save writes it. */
+  | { type: "markDeleted"; id: NoteId }
+  /** The open note was renamed outside Margin, so its saves go to the new path. */
+  | { type: "noteMoved"; from: NoteId; to: NoteId }
   | { type: "setMode"; mode: EditorMode }
   | { type: "setSettings"; settings: EditorSettings }
   | { type: "runCommand"; name: string };
@@ -200,6 +206,12 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       if (r.has("reason")) decoded.reason = r.string("reason");
       return r.done(decoded);
     }
+    case "notice":
+      return r.done({ type, text: r.string("text") });
+    case "markDeleted":
+      return r.done({ type, id: r.string("id") });
+    case "noteMoved":
+      return r.done({ type, from: r.string("from"), to: r.string("to") });
     case "setMode":
       return r.done({ type, mode: r.oneOf("mode", editorModes) });
     case "setSettings":

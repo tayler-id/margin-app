@@ -101,7 +101,7 @@ final class AppModelTests: XCTestCase {
 
     func testAnOutsideEditReloadsTheOpenNoteInPlace() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        model.stopWatching()
+        await model.stopWatching()
         editor.sent = []
         try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
         await changed("A.md")
@@ -110,7 +110,7 @@ final class AppModelTests: XCTestCase {
 
     func testMarginsOwnWriteIsNotReloaded() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        model.stopWatching()
+        await model.stopWatching()
         await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))
         editor.sent = []
         await changed("A.md")
@@ -119,7 +119,7 @@ final class AppModelTests: XCTestCase {
 
     func testAnOutsideEditToAnotherNoteLeavesTheEditorAlone() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        model.stopWatching()
+        await model.stopWatching()
         editor.sent = []
         try Data("beta from vim\n".utf8).write(to: root.appendingPathComponent("B.md"))
         await changed("B.md")
@@ -129,11 +129,101 @@ final class AppModelTests: XCTestCase {
     /// After a reload, a save starts from the outside text and writes it back in its shape.
     func testANoteReloadedWithNewLineEndingsSavesInThem() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        model.stopWatching()
+        await model.stopWatching()
         try Data("x\r\ny\r\n".utf8).write(to: root.appendingPathComponent("A.md"))
         await changed("A.md")
         await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "x\ny\nz\n"))
         XCTAssertEqual(try text("A.md"), "x\r\ny\r\nz\r\n")
+    }
+
+    private var conflictTime: Date {
+        Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 26, hour: 17, minute: 16)) ?? Date()
+    }
+
+    func testAnOutsideEditOverUnsavedTextKeepsBothVersions() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        let time = conflictTime
+        model.now = { time }
+        editor.applies = false
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha typed here\n")
+        editor.sent = []
+        try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        XCTAssertEqual(try text("A.md"), "alpha typed here\n", "the editor's text is saved to the note")
+        XCTAssertEqual(try text("A (conflict 2026-10-26 1716).md"), "alpha from vim\n", "the disk version is kept next to it")
+        XCTAssertEqual(editor.sent.last, .notice(Notice(text: "Kept the disk version as A (conflict 2026-10-26 1716).md")))
+    }
+
+    func testANoteDeletedWhileOpenKeepsItsTextAndComesBackOnTheNextEdit() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        editor.sent = []
+        try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "A.md")))])
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"))
+        let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha kept\n"))
+        XCTAssertEqual(result, SaveResult(outcome: .written))
+        XCTAssertEqual(try text("A.md"), "alpha kept\n")
+    }
+
+    func testAFolderDeletedUnderTheOpenNoteMarksItDeleted() async throws {
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Sub"), withIntermediateDirectories: true)
+        try Data("gamma\n".utf8).write(to: root.appendingPathComponent("Sub/C.md"))
+        await model.open(NoteID(relativePath: "Sub/C.md"))
+        await model.stopWatching()
+        editor.sent = []
+        try FileManager.default.removeItem(at: root.appendingPathComponent("Sub"))
+        await changed("Sub")
+        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "Sub/C.md")))])
+    }
+
+    func testANoteRenamedOutsideIsFollowed() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        editor.sent = []
+        try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Renamed.md"))
+        await model.apply(FolderEvents(paths: ["A.md", "Renamed.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        XCTAssertEqual(editor.sent, [.noteMoved(NoteMoved(from: NoteID(relativePath: "A.md"), to: NoteID(relativePath: "Renamed.md")))])
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Renamed.md"))
+        await model.save(Save(id: NoteID(relativePath: "Renamed.md"), epoch: model.epoch, version: 1, text: "alpha renamed\n"))
+        XCTAssertEqual(try text("Renamed.md"), "alpha renamed\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A.md").path))
+    }
+
+    /// A save replaces the file, which gives it a new inode, so the store must track that one.
+    func testARenameAfterASaveIsFollowed() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha saved\n"))
+        editor.sent = []
+        try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Renamed.md"))
+        await model.apply(FolderEvents(paths: ["A.md", "Renamed.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Renamed.md"))
+    }
+
+    func testARescanNoticesTheOpenNoteIsGone() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        editor.sent = []
+        try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "A.md")))])
+    }
+
+    func testARenameSplitAcrossDeliveriesIsFollowed() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        editor.sent = []
+        try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Renamed.md"))
+        await changed("A.md")
+        await changed("Renamed.md")
+        XCTAssertEqual(editor.sent, [
+            .markDeleted(MarkDeleted(id: NoteID(relativePath: "A.md"))),
+            .noteMoved(NoteMoved(from: NoteID(relativePath: "A.md"), to: NoteID(relativePath: "Renamed.md"))),
+        ])
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Renamed.md"))
     }
 
     func testASaveMessageWritesTheNote() async throws {

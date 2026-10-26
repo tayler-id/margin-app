@@ -6,6 +6,7 @@
   --selection: rgba(0, 0, 0, 0.12);
   --hairline: rgba(0, 0, 0, 0.1);
   --failure: rgb(255, 56, 60);
+  --toast-surface: rgba(255, 255, 255, 0.96);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -16,6 +17,7 @@
     --selection: rgba(255, 255, 255, 0.16);
     --hairline: rgba(255, 255, 255, 0.12);
     --failure: rgb(255, 66, 69);
+    --toast-surface: rgba(44, 44, 46, 0.96);
   }
 }
 
@@ -52,4 +54,23 @@ body {
 .banner.failed::before {
   content: "Could not save";
   color: var(--failure);
+}
+
+.banner.deleted::before {
+  content: "Deleted on disk";
+}
+
+.toast {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 48px);
+  padding: 8px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--toast-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: 12px;
 }

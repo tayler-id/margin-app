@@ -32,6 +32,7 @@ let flushed: { note: Opening; version: number; before: number } | undefined;
  * retries it, and the banner says why. A later save in flight carries the same text and settles it.
  */
 function settle(note: Opening, version: number, before: number, result: SaveResult): void {
+  if (result.outcome === "written" && note === current) deleted.remove();
   if (result.outcome === "written" || result.outcome === "unchanged" || result.outcome === "stale") {
     if (note === current && failedVersion !== undefined && version >= failedVersion) {
       failedVersion = undefined;
@@ -107,6 +108,23 @@ const failure = document.createElement("div");
 failure.className = "banner failed";
 failure.setAttribute("role", "alert");
 
+const deleted = document.createElement("div");
+deleted.className = "banner deleted";
+deleted.setAttribute("role", "status");
+deleted.textContent = "Margin writes the note again on your next edit.";
+
+const toast = document.createElement("div");
+toast.className = "toast";
+toast.setAttribute("role", "status");
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+function showToast(text: string): void {
+  toast.textContent = text;
+  document.body.append(toast);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.remove(), 6000);
+}
+
 function showFailure(reason: string | undefined): void {
   if (reason === undefined) {
     failure.remove();
@@ -124,6 +142,7 @@ connect((message: NativeToWeb) => {
       current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0 };
       failedVersion = undefined;
       showFailure(undefined);
+      deleted.remove();
       const readOnly = message.readOnly !== undefined;
       const cached = states.get(message.id);
       if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
@@ -143,9 +162,19 @@ connect((message: NativeToWeb) => {
       current.savedVersion = current.version;
       return { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString() };
     }
+    case "notice":
+      showToast(message.text);
+      return null;
+    case "markDeleted":
+      if (message.id === current.id) document.body.prepend(deleted);
+      return null;
+    case "noteMoved":
+      if (message.from === current.id) current.id = message.to;
+      return null;
     case "applyExternalText": {
       if (message.id !== current.id || current.version !== current.savedVersion) return { applied: false };
       const change = minimalChange(view.state.doc.toString(), message.text);
+      deleted.remove();
       if (change) {
         view.dispatch({ changes: change });
         current.savedVersion = current.version;

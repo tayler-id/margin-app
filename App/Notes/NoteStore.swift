@@ -23,12 +23,54 @@ actor NoteStore {
         var readOnly: Bool
         /// The digest of the bytes Margin last read or wrote, so its own write is not news.
         var digest: Digest?
+        /// The file's inode after that read or write, so a rename outside Margin can be followed.
+        var inode: Int?
     }
 
     /// The disk text of a note that changed outside Margin since it last read or wrote it.
     struct ExternalText: Equatable, Sendable {
         let text: String
         let readOnlyReason: String?
+        /// The bytes as they are on disk, for a conflict copy.
+        let data: Data
+    }
+
+    /// Copies `data`, the disk version of `id`, to "<title> (conflict yyyy-MM-dd HHmm).md" next
+    /// to it, numbered from 2 when that name is taken, and returns the copy's id.
+    func writeConflictCopy(of id: NoteID, data: Data, at date: Date) throws -> NoteID {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HHmm"
+        let stamp = formatter.string(from: date)
+        let file = id.relativePath as NSString
+        let folder = file.deletingLastPathComponent
+        let title = (file.lastPathComponent as NSString).deletingPathExtension
+        let ext = file.pathExtension.isEmpty ? "md" : file.pathExtension
+        for number in 1...999 {
+            let name = "\(title) (conflict \(stamp)\(number == 1 ? "" : " \(number)")).\(ext)"
+            let copy = NoteID(relativePath: folder.isEmpty ? name : folder + "/" + name)
+            let url = try url(for: copy)
+            guard !FileManager.default.fileExists(atPath: url.path) else { continue }
+            try replace(url, with: data)
+            return copy
+        }
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: id.relativePath])
+    }
+
+    /// Which of `candidates` is the file `id` was, by inode, after `id`'s path went away.
+    func movedNote(_ id: NoteID, among candidates: [NoteID]) -> NoteID? {
+        guard let wanted = known[id]?.inode else { return nil }
+        return candidates.first { candidate in (try? url(for: candidate)).flatMap(inode(of:)) == wanted }
+    }
+
+    /// Carries what Margin knows about `from` over to `to`, after a rename outside Margin.
+    func move(_ from: NoteID, to: NoteID) {
+        known[to] = known[from]
+        known[from] = nil
+    }
+
+    private func inode(of url: URL) -> Int? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? Int
     }
 
     /// Reads the note again after an outside change. Nil when the bytes are the ones Margin
@@ -38,8 +80,8 @@ actor NoteStore {
         let digest = TextCodec.digest(data)
         guard let current = known[id], current.digest != digest else { return nil }
         let decoded = TextCodec.decode(data)
-        known[id] = Known(text: decoded.text, shape: decoded.shape, version: current.version, readOnly: decoded.readOnlyReason != nil, digest: digest)
-        return ExternalText(text: decoded.text, readOnlyReason: decoded.readOnlyReason)
+        known[id] = Known(text: decoded.text, shape: decoded.shape, version: current.version, readOnly: decoded.readOnlyReason != nil, digest: digest, inode: inode(of: try url(for: id)))
+        return ExternalText(text: decoded.text, readOnlyReason: decoded.readOnlyReason, data: data)
     }
 
     /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see it.
@@ -127,7 +169,7 @@ actor NoteStore {
         let data = try coordinatedRead(url)
         let decoded = TextCodec.decode(data)
         let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-        known[id] = Known(text: decoded.text, shape: decoded.shape, version: 0, readOnly: decoded.readOnlyReason != nil, digest: TextCodec.digest(data))
+        known[id] = Known(text: decoded.text, shape: decoded.shape, version: 0, readOnly: decoded.readOnlyReason != nil, digest: TextCodec.digest(data), inode: inode(of: url))
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
     }
 
@@ -159,7 +201,7 @@ actor NoteStore {
             }
         }
         try replace(url, with: data)
-        known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false, digest: TextCodec.digest(data))
+        known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false, digest: TextCodec.digest(data), inode: inode(of: url))
         return .written(TextCodec.digest(data))
     }
 

@@ -41,6 +41,9 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   applyExternalText: { type: "applyExternalText", id: "Journal/Café.md", text: "Edited in vim\n" },
   flush: { type: "flush" },
   saveReport: { type: "saveReport", epoch: 3, version: 7, outcome: "failed", reason: "The disk is full." },
+  notice: { type: "notice", text: "Kept the disk version as Groceries (conflict 2026-10-26 1716).md" },
+  markDeleted: { type: "markDeleted", id: "Journal/Café.md" },
+  noteMoved: { type: "noteMoved", from: "Journal/Café.md", to: "Archive/Café.md" },
   setMode: { type: "setMode", mode: "split" },
   setSettings: {
     type: "setSettings",

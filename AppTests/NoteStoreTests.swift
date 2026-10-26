@@ -25,6 +25,17 @@ final class NoteStoreTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: seconds)], ofItemAtPath: root.appendingPathComponent(path).path)
     }
 
+    func testAConflictCopySitsNextToTheNoteAndNumbersAroundATakenName() async throws {
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Journal"), withIntermediateDirectories: true)
+        let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 9, minute: 7)))
+        let store = NoteStore(root: root)
+        let note = NoteID(relativePath: "Journal/Day.md")
+        let first = try await store.writeConflictCopy(of: note, data: Data("one\r\n".utf8), at: date)
+        let second = try await store.writeConflictCopy(of: note, data: Data("two\n".utf8), at: date)
+        XCTAssertEqual([first.relativePath, second.relativePath], ["Journal/Day (conflict 2026-01-05 0907).md", "Journal/Day (conflict 2026-01-05 0907 2).md"])
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(first.relativePath)), Data("one\r\n".utf8), "the copy keeps the exact bytes")
+    }
+
     func testChangedPathsBecomeNotesWithTextAndGonePaths() async throws {
         try FileManager.default.createDirectory(at: root.appendingPathComponent("Moved"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: root.appendingPathComponent(".hidden"), withIntermediateDirectories: true)

@@ -40,6 +40,16 @@ struct ApplyExternalText: Codable, Equatable, Sendable {
     var text: String
 }
 
+/// A short message the page shows for a few seconds.
+struct Notice: Codable, Equatable, Sendable { var text: String }
+/// The open note's file is gone. The page keeps the text and says so until the next save writes it.
+struct MarkDeleted: Codable, Equatable, Sendable { var id: NoteID }
+/// The open note was renamed outside Margin, so its saves go to the new path.
+struct NoteMoved: Codable, Equatable, Sendable {
+    var from: NoteID
+    var to: NoteID
+}
+
 struct SetMode: Codable, Equatable, Sendable { var mode: EditorMode }
 struct SetSettings: Codable, Equatable, Sendable { var settings: EditorSettings }
 struct RunCommand: Codable, Equatable, Sendable { var name: String }
@@ -64,6 +74,9 @@ enum NativeToWeb: Equatable, Sendable {
     case applyExternalText(ApplyExternalText)
     case flush
     case saveReport(SaveReport)
+    case notice(Notice)
+    case markDeleted(MarkDeleted)
+    case noteMoved(NoteMoved)
     case setMode(SetMode)
     case setSettings(SetSettings)
     case runCommand(RunCommand)
@@ -192,6 +205,9 @@ extension NativeToWeb: Codable {
         case "applyExternalText": self = .applyExternalText(try ApplyExternalText(from: decoder))
         case "flush": self = .flush
         case "saveReport": self = .saveReport(try SaveReport(from: decoder))
+        case "notice": self = .notice(try Notice(from: decoder))
+        case "markDeleted": self = .markDeleted(try MarkDeleted(from: decoder))
+        case "noteMoved": self = .noteMoved(try NoteMoved(from: decoder))
         case "setMode": self = .setMode(try SetMode(from: decoder))
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
@@ -212,6 +228,15 @@ extension NativeToWeb: Codable {
             try container.encode("flush", forKey: .type)
         case .saveReport(let payload):
             try container.encode("saveReport", forKey: .type)
+            try payload.encode(to: encoder)
+        case .notice(let payload):
+            try container.encode("notice", forKey: .type)
+            try payload.encode(to: encoder)
+        case .markDeleted(let payload):
+            try container.encode("markDeleted", forKey: .type)
+            try payload.encode(to: encoder)
+        case .noteMoved(let payload):
+            try container.encode("noteMoved", forKey: .type)
             try payload.encode(to: encoder)
         case .setMode(let payload):
             try container.encode("setMode", forKey: .type)

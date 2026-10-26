@@ -36,6 +36,9 @@ final class BridgeFixtureTests: XCTestCase {
             "applyExternalText": .applyExternalText(ApplyExternalText(id: cafe, text: "Edited in vim\n")),
             "flush": .flush,
             "saveReport": .saveReport(SaveReport(epoch: 3, version: 7, outcome: .failed, reason: "The disk is full.")),
+            "notice": .notice(Notice(text: "Kept the disk version as Groceries (conflict 2026-10-26 1716).md")),
+            "markDeleted": .markDeleted(MarkDeleted(id: cafe)),
+            "noteMoved": .noteMoved(NoteMoved(from: cafe, to: NoteID(relativePath: "Archive/Café.md"))),
             "setMode": .setMode(SetMode(mode: .split)),
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
                 fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true
