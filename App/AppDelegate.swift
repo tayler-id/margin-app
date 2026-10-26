@@ -91,7 +91,7 @@ import OSLog
     }
 
     private func startModel() {
-        editor.onSave = { [model] save in Task { await model.save(save) } }
+        editor.onSave = { [model] save in await model.save(save) }
         panel.beforeClose = { [model] in await model.flush() }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [model] _ in
             Task { await model.flush() }

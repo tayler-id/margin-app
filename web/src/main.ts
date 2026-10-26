@@ -3,23 +3,57 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import type { NativeToWeb } from "./bridge/protocol";
+import { decodeSaveResult, type NativeToWeb, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { StateCache } from "./editor/state-cache";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
 
-/** The open note. Versions count edits since it opened; native refuses a version it already wrote. */
-let current = { id: "", version: 0, savedVersion: 0 };
+/** An opening of a note. Versions count edits since it opened; native refuses a version it already wrote. */
+interface Opening {
+  id: string;
+  epoch: number;
+  version: number;
+  savedVersion: number;
+}
+
+let current: Opening = { id: "", epoch: 0, version: 0, savedVersion: 0 };
+
+/** The version whose save failed, so the banner stays until a save at least that new works. */
+let failedVersion: number | undefined;
+
+/** The text the last flush handed native, until native reports what happened to it. */
+let flushed: { note: Opening; version: number; before: number } | undefined;
+
+/**
+ * Settles a save the page counted as saved when it sent it. The text stays saved when native
+ * wrote it or did not need to. Otherwise it is unsaved again, so the next autosave or flush
+ * retries it, and the banner says why. A later save in flight carries the same text and settles it.
+ */
+function settle(note: Opening, version: number, before: number, result: SaveResult): void {
+  if (result.outcome === "written" || result.outcome === "unchanged" || result.outcome === "stale") {
+    if (note === current && failedVersion !== undefined && version >= failedVersion) {
+      failedVersion = undefined;
+      showFailure(undefined);
+    }
+    return;
+  }
+  if (note.savedVersion !== version) return;
+  note.savedVersion = before;
+  if (note === current) {
+    failedVersion = version;
+    showFailure(result.reason ?? "Margin could not write this note.");
+  }
+}
 
 function saveNow(): void {
   if (current.id === "" || current.version === current.savedVersion) return;
   const note = current;
-  const { version, savedVersion } = note;
+  const { version, savedVersion: before } = note;
   note.savedVersion = version;
-  post({ type: "save", id: note.id, version, text: view.state.doc.toString() }).catch(() => {
-    if (note.savedVersion === version) note.savedVersion = savedVersion;
-  });
+  post({ type: "save", id: note.id, epoch: note.epoch, version, text: view.state.doc.toString() })
+    .then((reply) => settle(note, version, before, decodeSaveResult(reply)))
+    .catch((error: unknown) => settle(note, version, before, { outcome: "failed", reason: error instanceof Error ? error.message : String(error) }));
 }
 
 const scheduler = new SaveScheduler(saveNow);
@@ -68,12 +102,27 @@ function showBanner(reason: string | undefined): void {
   document.body.prepend(banner);
 }
 
+const failure = document.createElement("div");
+failure.className = "banner failed";
+failure.setAttribute("role", "alert");
+
+function showFailure(reason: string | undefined): void {
+  if (reason === undefined) {
+    failure.remove();
+    return;
+  }
+  failure.textContent = reason;
+  document.body.prepend(failure);
+}
+
 connect((message: NativeToWeb) => {
   switch (message.type) {
     case "openDocument": {
       scheduler.cancel();
       if (current.id !== "") states.set(current.id, view.state);
-      current = { id: message.id, version: 0, savedVersion: 0 };
+      current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0 };
+      failedVersion = undefined;
+      showFailure(undefined);
       const readOnly = message.readOnly !== undefined;
       const cached = states.get(message.id);
       if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
@@ -89,9 +138,16 @@ connect((message: NativeToWeb) => {
     case "flush": {
       scheduler.cancel();
       if (current.id === "" || current.version === current.savedVersion) return null;
+      flushed = { note: current, version: current.version, before: current.savedVersion };
       current.savedVersion = current.version;
-      return { id: current.id, version: current.version, text: view.state.doc.toString() };
+      return { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString() };
     }
+    case "saveReport":
+      if (flushed?.note.epoch === message.epoch && flushed.version === message.version) {
+        settle(flushed.note, flushed.version, flushed.before, message);
+        flushed = undefined;
+      }
+      return null;
     default:
       throw new Error(`${message.type} is not handled yet`);
   }

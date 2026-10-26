@@ -280,20 +280,21 @@ One `WKWebView`. Native calls into JavaScript with `callAsyncJavaScript` on a si
 
 Native to web:
 
-- `openDocument {id, text, profile, selection?, scrollTop?, highlightTerms?, readOnly?}`, where `readOnly` is the banner text for a note Margin cannot edit
+- `openDocument {id, epoch, text, profile, selection?, scrollTop?, highlightTerms?, readOnly?}`, where `epoch` counts openings and `readOnly` is the banner text for a note Margin cannot edit
 - `applyExternalText {id, text}` applies a disk change as a minimal diff that keeps the cursor
-- `flush {} -> {id, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
+- `flush {} -> {id, epoch, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
+- `saveReport {epoch, version, outcome, reason?}` tells the page what happened to the text a flush returned, once native has written it
 - `setMode {mode}`, `setSettings {...}`, `runCommand {name}` for menu-driven editor commands
 
 Web to native:
 
 - `ready {bundleHash}` once the page loaded. The app logs the hash. The e2e suite checks it equals the hash of the current web build, so a stale bundle fails the run.
-- `save {id, version, text}` after 400 ms without typing, and at most every 3 s while typing continues
+- `save {id, epoch, version, text} -> {outcome, reason?}` after 400 ms without typing, and at most every 3 s while typing continues. Native answers after the write, with `written`, `unchanged`, `stale`, `readOnly` or `failed`
 - `openLink {href}`, `openWikiLink {target, create}`
 - `pasteImage {mime, base64} -> {relativePath}`
 - `perf {name, ms}` for the perf harness, compiled out of Release
 
-Native writes only when `version` is newer than the last written version for that note.
+Native writes only when `epoch` is the open note's current opening and `version` is newer than the last written version for that note. The page counts text as saved only on `written`, `unchanged` or `stale`. On `failed` or `readOnly` the text stays unsaved, so the next autosave or flush retries it, and a banner reads "Could not save" with the reason until a save works. A note switch whose flush fails keeps the note open.
 
 ### File safety
 

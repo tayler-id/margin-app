@@ -1,8 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openEditorPage, receive } from "./editor-page";
 
+let openings = 0;
+
 async function open(page: Page, id: string, text: string): Promise<void> {
-  await receive(page, { type: "openDocument", id, text, profile: "github" });
+  openings += 1;
+  await receive(page, { type: "openDocument", id, epoch: openings, text, profile: "github" });
 }
 
 async function typeAtEnd(page: Page, text: string): Promise<void> {

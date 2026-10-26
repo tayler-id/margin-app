@@ -3,6 +3,7 @@ import {
   decodeFlushResult,
   decodeNativeToWeb,
   decodePasteImageResult,
+  decodeSaveResult,
   decodeWebToNative,
   type NativeToWeb,
   type WebToNative,
@@ -28,6 +29,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   openDocument: {
     type: "openDocument",
     id: "Journal/Café.md",
+    epoch: 3,
     text: "# Café\n\nShip the panel.\n",
     profile: "github",
     selection: { anchor: 2, head: 6 },
@@ -37,6 +39,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   },
   applyExternalText: { type: "applyExternalText", id: "Journal/Café.md", text: "Edited in vim\n" },
   flush: { type: "flush" },
+  saveReport: { type: "saveReport", epoch: 3, version: 7, outcome: "failed", reason: "The disk is full." },
   setMode: { type: "setMode", mode: "split" },
   setSettings: {
     type: "setSettings",
@@ -47,7 +50,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
 
 const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T }> } = {
   ready: { type: "ready", bundleHash: "a9b6ca1120bb76954ad5bcf7a1d78f6aec728a807dfcfbe656a728b728faafb1" },
-  save: { type: "save", id: "Journal/Café.md", version: 7, text: "Edited in Margin 📝\n" },
+  save: { type: "save", id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n" },
   openLink: { type: "openLink", href: "https://commonmark.org/help/" },
   openWikiLink: { type: "openWikiLink", target: "Groceries", create: true },
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
@@ -72,10 +75,12 @@ describe("bridge fixtures", () => {
   });
 
   test("replies decode to their literal values", () => {
-    expect(decodeFlushResult(fixture("replies/flush.json"))).toEqual({ id: "Journal/Café.md", version: 7, text: "Edited in Margin 📝\n" });
+    expect(decodeFlushResult(fixture("replies/flush.json"))).toEqual({ id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n" });
     expect(decodeFlushResult(fixture("replies/flush-empty.json"))).toBeNull();
     expect(decodePasteImageResult(fixture("replies/pasteImage.json"))).toEqual({ relativePath: "attachments/2026-10-25 14.20.03.png" });
-    expect(fixtureNames("replies")).toEqual(["flush", "flush-empty", "pasteImage"]);
+    expect(decodeSaveResult(fixture("replies/save.json"))).toEqual({ outcome: "written" });
+    expect(decodeSaveResult(fixture("replies/save-failed.json"))).toEqual({ outcome: "failed", reason: "The disk is full." });
+    expect(fixtureNames("replies")).toEqual(["flush", "flush-empty", "pasteImage", "save", "save-failed"]);
   });
 });
 
@@ -97,6 +102,14 @@ describe("decoders reject drift", () => {
   });
 
   test("a version that is not a whole number", () => {
-    expect(() => decodeWebToNative({ type: "save", id: "a.md", version: 1.5, text: "" })).toThrow("save: version must be a whole number");
+    expect(() => decodeWebToNative({ type: "save", id: "a.md", epoch: 1, version: 1.5, text: "" })).toThrow("save: version must be a whole number");
+  });
+
+  test("a save reply outside the outcomes", () => {
+    expect(() => decodeSaveResult({ outcome: "saved" })).toThrow("save reply: outcome must be one of written, unchanged, stale, readOnly, failed");
+  });
+
+  test("a null save reply", () => {
+    expect(() => decodeSaveResult(null)).toThrow("save reply must be an object");
   });
 });

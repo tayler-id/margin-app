@@ -6,6 +6,8 @@ export const editorModes = ["edit", "split", "preview"] as const;
 export type EditorMode = (typeof editorModes)[number];
 export const fontFamilies = ["system", "monospaced", "serif"] as const;
 export type FontFamily = (typeof fontFamilies)[number];
+export const saveOutcomes = ["written", "unchanged", "stale", "readOnly", "failed"] as const;
+export type SaveOutcome = (typeof saveOutcomes)[number];
 
 export interface TextSelection {
   anchor: number;
@@ -26,6 +28,8 @@ export type NativeToWeb =
   | {
       type: "openDocument";
       id: NoteId;
+      /** Counts openings, so native can drop a save from an earlier opening of the same note. */
+      epoch: number;
       text: string;
       profile: Profile;
       selection?: TextSelection;
@@ -36,13 +40,15 @@ export type NativeToWeb =
     }
   | { type: "applyExternalText"; id: NoteId; text: string }
   | { type: "flush" }
+  /** What happened to the text a flush returned, sent once native has written it. */
+  | { type: "saveReport"; epoch: number; version: number; outcome: SaveOutcome; reason?: string }
   | { type: "setMode"; mode: EditorMode }
   | { type: "setSettings"; settings: EditorSettings }
   | { type: "runCommand"; name: string };
 
 export type WebToNative =
   | { type: "ready"; bundleHash: string }
-  | { type: "save"; id: NoteId; version: number; text: string }
+  | { type: "save"; id: NoteId; epoch: number; version: number; text: string }
   | { type: "openLink"; href: string }
   | { type: "openWikiLink"; target: string; create: boolean }
   | { type: "pasteImage"; mime: string; base64: string }
@@ -51,8 +57,15 @@ export type WebToNative =
 /** The reply to flush. Null when nothing is open. */
 export interface FlushResult {
   id: NoteId;
+  epoch: number;
   version: number;
   text: string;
+}
+
+/** The reply to save. `reason` says why a save failed or was refused. */
+export interface SaveResult {
+  outcome: SaveOutcome;
+  reason?: string;
 }
 
 /** The reply to pasteImage. */
@@ -155,6 +168,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       const decoded: Extract<NativeToWeb, { type: "openDocument" }> = {
         type,
         id: r.string("id"),
+        epoch: r.wholeNumber("epoch"),
         text: r.string("text"),
         profile: r.oneOf("profile", profiles),
       };
@@ -171,6 +185,16 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, id: r.string("id"), text: r.string("text") });
     case "flush":
       return r.done({ type });
+    case "saveReport": {
+      const decoded: Extract<NativeToWeb, { type: "saveReport" }> = {
+        type,
+        epoch: r.wholeNumber("epoch"),
+        version: r.wholeNumber("version"),
+        outcome: r.oneOf("outcome", saveOutcomes),
+      };
+      if (r.has("reason")) decoded.reason = r.string("reason");
+      return r.done(decoded);
+    }
     case "setMode":
       return r.done({ type, mode: r.oneOf("mode", editorModes) });
     case "setSettings":
@@ -188,7 +212,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "ready":
       return r.done({ type, bundleHash: r.string("bundleHash") });
     case "save":
-      return r.done({ type, id: r.string("id"), version: r.wholeNumber("version"), text: r.string("text") });
+      return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), version: r.wholeNumber("version"), text: r.string("text") });
     case "openLink":
       return r.done({ type, href: r.string("href") });
     case "openWikiLink":
@@ -206,7 +230,15 @@ export function decodeFlushResult(json: unknown): FlushResult | null {
   if (json === null) return null;
   if (!isFields(json)) throw new BridgeError("flush reply must be an object or null");
   const r = new Reader(json, "flush reply");
-  return r.done({ id: r.string("id"), version: r.wholeNumber("version"), text: r.string("text") });
+  return r.done({ id: r.string("id"), epoch: r.wholeNumber("epoch"), version: r.wholeNumber("version"), text: r.string("text") });
+}
+
+export function decodeSaveResult(json: unknown): SaveResult {
+  if (!isFields(json)) throw new BridgeError("save reply must be an object");
+  const r = new Reader(json, "save reply");
+  const decoded: SaveResult = { outcome: r.oneOf("outcome", saveOutcomes) };
+  if (r.has("reason")) decoded.reason = r.string("reason");
+  return r.done(decoded);
 }
 
 export function decodePasteImageResult(json: unknown): PasteImageResult {

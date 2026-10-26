@@ -24,6 +24,8 @@ struct EditorSettings: Codable, Equatable, Sendable {
 
 struct OpenDocument: Codable, Equatable, Sendable {
     var id: NoteID
+    /// Counts openings, so native can drop a save from an earlier opening of the same note.
+    var epoch: Int
     var text: String
     var profile: Profile
     var selection: TextSelection?
@@ -42,10 +44,26 @@ struct SetMode: Codable, Equatable, Sendable { var mode: EditorMode }
 struct SetSettings: Codable, Equatable, Sendable { var settings: EditorSettings }
 struct RunCommand: Codable, Equatable, Sendable { var name: String }
 
+/// The reply to save. `reason` says why a save failed or was refused.
+struct SaveResult: Codable, Equatable, Sendable {
+    enum Outcome: String, Codable, Sendable { case written, unchanged, stale, readOnly, failed }
+    var outcome: Outcome
+    var reason: String?
+}
+
+/// What happened to the text a flush returned, sent once native has written it.
+struct SaveReport: Codable, Equatable, Sendable {
+    var epoch: Int
+    var version: Int
+    var outcome: SaveResult.Outcome
+    var reason: String?
+}
+
 enum NativeToWeb: Equatable, Sendable {
     case openDocument(OpenDocument)
     case applyExternalText(ApplyExternalText)
     case flush
+    case saveReport(SaveReport)
     case setMode(SetMode)
     case setSettings(SetSettings)
     case runCommand(RunCommand)
@@ -55,6 +73,7 @@ struct Ready: Codable, Equatable, Sendable { var bundleHash: String }
 
 struct Save: Codable, Equatable, Sendable {
     var id: NoteID
+    var epoch: Int
     var version: Int
     var text: String
 }
@@ -88,6 +107,7 @@ enum WebToNative: Equatable, Sendable {
 /// The reply to flush. The page answers null when nothing is open.
 struct FlushResult: Codable, Equatable, Sendable {
     var id: NoteID
+    var epoch: Int
     var version: Int
     var text: String
 }
@@ -104,8 +124,11 @@ private struct AnyKey: CodingKey {
     init?(intValue: Int) { nil }
 }
 
-/// A message whose version counts edits, so a negative one is refused.
-protocol Versioned { var version: Int { get } }
+/// A message whose epoch counts openings and whose version counts edits, so a negative one is refused.
+protocol Versioned {
+    var epoch: Int { get }
+    var version: Int { get }
+}
 extension Save: Versioned {}
 extension FlushResult: Versioned {}
 
@@ -121,7 +144,10 @@ private func decodeStrict<T: Decodable>(_ type: T.Type, from decoder: Decoder, e
     if let unknown = try decoder.container(keyedBy: AnyKey.self).allKeys.map(\.stringValue).filter({ !fields.contains($0) }).sorted().first {
         throw refused(decoder, "unknown field \(unknown)")
     }
-    if let versioned = value as? Versioned, versioned.version < 0 { throw refused(decoder, "version must not be negative") }
+    if let versioned = value as? Versioned {
+        if versioned.version < 0 { throw refused(decoder, "version must not be negative") }
+        if versioned.epoch < 0 { throw refused(decoder, "epoch must not be negative") }
+    }
     return value
 }
 
@@ -162,6 +188,7 @@ extension NativeToWeb: Codable {
         case "openDocument": self = .openDocument(try OpenDocument(from: decoder))
         case "applyExternalText": self = .applyExternalText(try ApplyExternalText(from: decoder))
         case "flush": self = .flush
+        case "saveReport": self = .saveReport(try SaveReport(from: decoder))
         case "setMode": self = .setMode(try SetMode(from: decoder))
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
@@ -180,6 +207,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .flush:
             try container.encode("flush", forKey: .type)
+        case .saveReport(let payload):
+            try container.encode("saveReport", forKey: .type)
+            try payload.encode(to: encoder)
         case .setMode(let payload):
             try container.encode("setMode", forKey: .type)
             try payload.encode(to: encoder)

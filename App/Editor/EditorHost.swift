@@ -48,8 +48,8 @@ final class EditorContainerView: NSView {
     let webView: WKWebView
     private(set) var loadedBundleHash: String?
     private var readyWaiters: [CheckedContinuation<Void, Never>] = []
-    /// Called for every save message the page posts.
-    var onSave: ((Save) -> Void)?
+    /// Called for every save message the page posts. What it returns is the page's reply.
+    var onSave: ((Save) async -> SaveResult)?
 
     init(webRoot: URL) {
         let configuration = WKWebViewConfiguration()
@@ -75,11 +75,11 @@ final class EditorContainerView: NSView {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        receive(message.body)
+        await receive(message.body)
     }
 
     /// Applies one message the page posted and returns the reply and error for the page.
-    func receive(_ body: Any) -> (Any?, String?) {
+    func receive(_ body: Any) async -> (Any?, String?) {
         do {
             let message = try decodeWebToNative(body)
             switch message {
@@ -94,7 +94,8 @@ final class EditorContainerView: NSView {
                 readyWaiters.forEach { $0.resume() }
                 readyWaiters.removeAll()
             case .save(let save):
-                onSave?(save)
+                let result = await onSave?(save) ?? SaveResult(outcome: .failed, reason: "Margin is not ready to save yet.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(result)), nil)
             case .openLink, .openWikiLink, .pasteImage, .perf:
                 log.error("unhandled page message \(message.type, privacy: .public)")
             }

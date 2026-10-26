@@ -1,0 +1,7 @@
+{
+  "type": "saveReport",
+  "epoch": 3,
+  "version": 7,
+  "outcome": "failed",
+  "reason": "The disk is full."
+}

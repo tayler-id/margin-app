@@ -13,7 +13,7 @@ test("the page tells native it is ready, with the hash of the bundle it loaded",
 
 test("openDocument shows the note with headings larger, marks dimmed and GFM strikethrough", async ({ page }) => {
   await openEditorPage(page);
-  await receive(page, { type: "openDocument", id: "Groceries.md", text: sample, profile: "github" });
+  await receive(page, { type: "openDocument", epoch: 1, id: "Groceries.md", text: sample, profile: "github" });
   await expect(page.locator(".cm-content")).toHaveText("# GroceriesBuy **oat milk** and ~~bread~~.");
 
   const style = await page.evaluate(() => {
@@ -43,7 +43,7 @@ test("text follows the light and dark appearance", async ({ page }) => {
     });
   await page.emulateMedia({ colorScheme: "light" });
   await openEditorPage(page);
-  await receive(page, { type: "openDocument", id: "Groceries.md", text: sample, profile: "github" });
+  await receive(page, { type: "openDocument", epoch: 1, id: "Groceries.md", text: sample, profile: "github" });
   expect(await luminance()).toBe(0);
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await luminance()).toBe(1);
@@ -53,7 +53,7 @@ test("openDocument puts the caret at the selection it carries and scrolls it int
   await openEditorPage(page);
   const lines = Array.from({ length: 400 }, (_, i) => `line ${i + 1}`).join("\n");
   const at = lines.indexOf("line 300");
-  await receive(page, { type: "openDocument", id: "Long.md", text: lines, profile: "github", selection: { anchor: at, head: at + 4 } });
+  await receive(page, { type: "openDocument", epoch: 1, id: "Long.md", text: lines, profile: "github", selection: { anchor: at, head: at + 4 } });
   await expect(page.locator(".cm-line", { hasText: /^line 300$/ })).toBeInViewport();
   await page.locator(".cm-content").focus();
   await page.keyboard.type("row");
@@ -63,12 +63,12 @@ test("openDocument puts the caret at the selection it carries and scrolls it int
 test("a read-only note shows its reason as a banner and refuses typing", async ({ page }) => {
   await openEditorPage(page);
   const reason = "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only.";
-  await receive(page, { type: "openDocument", id: "Latin1.md", text: "caf\uFFFD\n", profile: "github", readOnly: reason });
+  await receive(page, { type: "openDocument", epoch: 1, id: "Latin1.md", text: "caf\uFFFD\n", profile: "github", readOnly: reason });
   await expect(page.getByRole("status")).toHaveText(reason);
   await page.locator(".cm-content").click();
   await page.keyboard.type("xyz");
   await expect(page.locator(".cm-content")).toHaveText("caf\uFFFD");
-  await receive(page, { type: "openDocument", id: "Plain.md", text: "plain\n", profile: "github" });
+  await receive(page, { type: "openDocument", epoch: 1, id: "Plain.md", text: "plain\n", profile: "github" });
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 

@@ -5,6 +5,7 @@
   --tertiary-label: rgba(0, 0, 0, 0.26);
   --selection: rgba(0, 0, 0, 0.12);
   --hairline: rgba(0, 0, 0, 0.1);
+  --failure: rgb(255, 56, 60);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -14,6 +15,7 @@
     --tertiary-label: rgba(255, 255, 255, 0.3);
     --selection: rgba(255, 255, 255, 0.16);
     --hairline: rgba(255, 255, 255, 0.12);
+    --failure: rgb(255, 66, 69);
   }
 }
 
@@ -45,4 +47,9 @@ body {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.banner.failed::before {
+  content: "Could not save";
+  color: var(--failure);
 }

@@ -46,6 +46,15 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
     }
 
+    override func tearDown() async throws {
+        try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+    }
+
+    /// Makes the notes folder unwritable, so the temporary file for the next write cannot be made.
+    private func lockFolder() throws {
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+    }
+
     private func text(_ name: String) throws -> String {
         try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)
     }
@@ -59,23 +68,72 @@ final class AppModelTests: XCTestCase {
 
     func testASaveMessageWritesTheNote() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        await model.save(Save(id: NoteID(relativePath: "A.md"), version: 1, text: "alpha edited\n"))
+        let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))
+        XCTAssertEqual(result, SaveResult(outcome: .written))
         XCTAssertEqual(try text("A.md"), "alpha edited\n")
+    }
+
+    func testAWriteThatFailsIsReportedAndLeavesTheFileAlone() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        try lockFolder()
+        let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha into a locked folder\n"))
+        XCTAssertEqual(result.outcome, .failed)
+        XCTAssertEqual(result.reason?.isEmpty, false, "the page shows the reason")
+        XCTAssertEqual(try text("A.md"), "alpha\n")
+    }
+
+    func testAFlushWhoseWriteFailsIsReportedToThePage() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha at close\n")
+        try lockFolder()
+        await model.flush()
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "openDocument A.md", "flush", "saveReport 1 failed"])
+        guard case .saveReport(let report) = editor.sent.last else { return XCTFail("no saveReport") }
+        XCTAssertEqual(report.epoch, model.epoch)
+        XCTAssertEqual(report.reason?.isEmpty, false, "the page shows the reason")
+        XCTAssertEqual(try text("A.md"), "alpha\n")
+    }
+
+    func testANoteWhoseUnsavedTextCannotBeWrittenStaysOpen() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha typed\n")
+        try lockFolder()
+        await model.open(NoteID(relativePath: "B.md"))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"))
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "openDocument A.md", "flush", "saveReport 1 failed"])
+    }
+
+    func testASaveForAReadOnlyNoteIsAnsweredReadOnly() async throws {
+        try Data([0x63, 0x61, 0x66, 0xE9, 0x0A]).write(to: root.appendingPathComponent("Latin1.md"))
+        await model.open(NoteID(relativePath: "Latin1.md"))
+        let result = await model.save(Save(id: NoteID(relativePath: "Latin1.md"), epoch: model.epoch, version: 1, text: "café\n"))
+        XCTAssertEqual(result, SaveResult(outcome: .readOnly, reason: "This note is open read-only, so Margin did not save it."))
+    }
+
+    func testASaveFromAnEarlierOpeningOfTheNoteIsDropped() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        let first = model.epoch
+        await model.open(NoteID(relativePath: "B.md"))
+        await model.open(NoteID(relativePath: "A.md"))
+        let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: first, version: 3, text: "alpha from the first opening\n"))
+        XCTAssertEqual(result, SaveResult(outcome: .stale))
+        XCTAssertEqual(try text("A.md"), "alpha\n")
     }
 
     func testSwitchingNotesFlushesTheOpenNoteBeforeOpeningTheNext() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), version: 2, text: "alpha unsaved\n")
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 2, text: "alpha unsaved\n")
         await model.open(NoteID(relativePath: "B.md"))
         XCTAssertEqual(try text("A.md"), "alpha unsaved\n")
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "openDocument A.md", "flush", "openDocument B.md"])
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "openDocument A.md", "flush", "saveReport 2 written", "openDocument B.md"])
     }
 
     func testFlushWritesUnsavedTextAndWritesNothingWhenThereIsNone() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), version: 1, text: "alpha at quit\n")
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha at quit\n")
         await model.flush()
         XCTAssertEqual(try text("A.md"), "alpha at quit\n")
+        XCTAssertEqual(editor.sent.map(Self.kind).last, "saveReport 1 written")
         let before = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("A.md").path)[.modificationDate] as? Date
         await model.flush()
         let after = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("A.md").path)[.modificationDate] as? Date
@@ -84,22 +142,23 @@ final class AppModelTests: XCTestCase {
 
     func testReopeningANoteStartsItsVersionsOver() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        await model.save(Save(id: NoteID(relativePath: "A.md"), version: 5, text: "alpha v5\n"))
+        await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 5, text: "alpha v5\n"))
         await model.open(NoteID(relativePath: "B.md"))
         await model.open(NoteID(relativePath: "A.md"))
-        await model.save(Save(id: NoteID(relativePath: "A.md"), version: 1, text: "alpha after reopen\n"))
+        await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha after reopen\n"))
         XCTAssertEqual(try text("A.md"), "alpha after reopen\n")
     }
 
     func testASaveForANoteThatIsNotOpenIsDropped() async throws {
         await model.open(NoteID(relativePath: "A.md"))
-        await model.save(Save(id: NoteID(relativePath: "B.md"), version: 1, text: "beta from a stale page\n"))
+        let result = await model.save(Save(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta from a stale page\n"))
+        XCTAssertEqual(result, SaveResult(outcome: .stale))
         XCTAssertEqual(try text("B.md"), "beta\n")
     }
 
     func testASaveForTheNoteBeingOpenedIsWrittenBeforeTheOpenReturns() async throws {
         editor.whileOpening = { [model] in
-            await model?.save(Save(id: NoteID(relativePath: "A.md"), version: 1, text: "alpha typed at once\n"))
+            await model?.save(Save(id: NoteID(relativePath: "A.md"), epoch: model?.epoch ?? -1, version: 1, text: "alpha typed at once\n"))
         }
         await model.open(NoteID(relativePath: "A.md"))
         XCTAssertEqual(try text("A.md"), "alpha typed at once\n")
@@ -127,6 +186,7 @@ final class AppModelTests: XCTestCase {
         switch message {
         case .openDocument(let open): "openDocument \(open.id.relativePath)"
         case .flush: "flush"
+        case .saveReport(let report): "saveReport \(report.version) \(report.outcome.rawValue)"
         default: "other"
         }
     }

@@ -29,12 +29,13 @@ final class BridgeFixtureTests: XCTestCase {
     func testNativeToWebFixtures() throws {
         let expected: [String: NativeToWeb] = [
             "openDocument": .openDocument(OpenDocument(
-                id: cafe, text: "# Café\n\nShip the panel.\n", profile: .github,
+                id: cafe, epoch: 3, text: "# Café\n\nShip the panel.\n", profile: .github,
                 selection: TextSelection(anchor: 2, head: 6), scrollTop: 120, highlightTerms: ["cafe", "panel"],
                 readOnly: "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only."
             )),
             "applyExternalText": .applyExternalText(ApplyExternalText(id: cafe, text: "Edited in vim\n")),
             "flush": .flush,
+            "saveReport": .saveReport(SaveReport(epoch: 3, version: 7, outcome: .failed, reason: "The disk is full.")),
             "setMode": .setMode(SetMode(mode: .split)),
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
                 fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true
@@ -50,7 +51,7 @@ final class BridgeFixtureTests: XCTestCase {
     func testWebToNativeFixtures() throws {
         let expected: [String: WebToNative] = [
             "ready": .ready(Ready(bundleHash: "a9b6ca1120bb76954ad5bcf7a1d78f6aec728a807dfcfbe656a728b728faafb1")),
-            "save": .save(Save(id: cafe, version: 7, text: "Edited in Margin 📝\n")),
+            "save": .save(Save(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n")),
             "openLink": .openLink(OpenLink(href: "https://commonmark.org/help/")),
             "openWikiLink": .openWikiLink(OpenWikiLink(target: "Groceries", create: true)),
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
@@ -63,9 +64,11 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["flush", "flush-empty", "pasteImage"])
-        try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, version: 7, text: "Edited in Margin 📝\n"))
+        XCTAssertEqual(try names(in: "replies"), ["flush", "flush-empty", "pasteImage", "save", "save-failed"])
+        try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n"))
         try assertFixture("replies/pasteImage.json", decodesTo: PasteImageResult(relativePath: "attachments/2026-10-25 14.20.03.png"))
+        try assertFixture("replies/save.json", decodesTo: SaveResult(outcome: .written))
+        try assertFixture("replies/save-failed.json", decodesTo: SaveResult(outcome: .failed, reason: "The disk is full."))
         let empty = try Data(contentsOf: fixtures.appendingPathComponent("replies/flush-empty.json"))
         XCTAssertNil(try JSONDecoder().decode(FlushResult?.self, from: empty))
     }

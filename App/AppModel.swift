@@ -10,6 +10,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var store: NoteStore?
     private(set) var notes: [NoteMeta] = []
     private(set) var openNote: NoteID?
+    /// Counts openings. A save carries the epoch of the opening it came from.
+    private(set) var epoch = 0
     private(set) var snapshotsRoot = SnapshotStore.standardRoot
     let index = NoteIndex()
     /// Called when there is no notes folder yet, with the folder to suggest.
@@ -46,64 +48,82 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     func open(_ id: NoteID) async {
         guard let store else { return }
-        if openNote != nil { await flush() }
+        if openNote != nil, await flush()?.outcome == .failed {
+            log.error("kept \(self.openNote?.relativePath ?? "", privacy: .public) open, because its unsaved text could not be written")
+            return
+        }
         do {
             let note = try await store.read(id)
             openNote = id
-            try await editor.send(.openDocument(OpenDocument(id: id, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
+            epoch += 1
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
             log.notice("opened \(id.relativePath, privacy: .public)")
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
     }
 
-    /// Writes a save the editor posted, only for the open note, so a page that names another
-    /// file cannot write it.
-    func save(_ save: Save) async {
-        guard let store else { return }
-        guard save.id == openNote else {
-            log.error("dropped a save for \(save.id.relativePath, privacy: .public), which is not the open note")
-            return
+    /// Writes a save the editor posted, only for the open note and the opening it came from, so a
+    /// page that names another file, or a late save from an earlier opening, cannot write.
+    /// The result is the page's answer, so it marks text saved only when it is on disk.
+    @discardableResult
+    func save(_ save: Save) async -> SaveResult {
+        guard let store else { return SaveResult(outcome: .failed, reason: "Margin has no notes folder yet.") }
+        guard save.id == openNote, save.epoch == epoch else {
+            log.error("dropped a save for \(save.id.relativePath, privacy: .public) from epoch \(save.epoch), which is not the open note's epoch \(self.epoch)")
+            return SaveResult(outcome: .stale)
         }
         do {
-            if case .written = try await store.write(save.id, text: save.text, version: save.version) {
+            switch try await store.write(save.id, text: save.text, version: save.version) {
+            case .written:
                 log.notice("saved \(save.id.relativePath, privacy: .public) version \(save.version)")
+                return SaveResult(outcome: .written)
+            case .unchanged: return SaveResult(outcome: .unchanged)
+            case .stale: return SaveResult(outcome: .stale)
+            case .readOnly: return SaveResult(outcome: .readOnly, reason: "This note is open read-only, so Margin did not save it.")
             }
         } catch {
             log.error("could not save \(save.id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            return SaveResult(outcome: .failed, reason: error.localizedDescription)
         }
     }
 
-    /// Asks the editor for unsaved text and writes it. Gives up after `timeout`, so quit and
-    /// panel close never hang on a stuck web view.
-    func flush(timeout: Duration = .seconds(2)) async {
-        guard openNote != nil, let result = await requestFlush(within: timeout) else { return }
-        await save(Save(id: result.id, version: result.version, text: result.text))
+    /// Asks the editor for unsaved text, writes it, and tells the page what happened. Returns nil
+    /// when there was nothing to write. Gives up after `timeout` at each step, so quit and panel
+    /// close never hang on a stuck web view.
+    @discardableResult
+    func flush(timeout: Duration = .seconds(2)) async -> SaveResult? {
+        guard openNote != nil, let result = await within(timeout, "flush", { try await self.requestFlush() }) ?? nil else { return nil }
+        let saved = await save(Save(id: result.id, epoch: result.epoch, version: result.version, text: result.text))
+        let report = SaveReport(epoch: result.epoch, version: result.version, outcome: saved.outcome, reason: saved.reason)
+        _ = await within(timeout, "saveReport") { _ = try await self.editor.send(.saveReport(report)) }
+        return saved
     }
 
     @MainActor private final class Once {
         var done = false
     }
 
-    private func requestFlush(within timeout: Duration) async -> FlushResult? {
-        await withCheckedContinuation { (continuation: CheckedContinuation<FlushResult?, Never>) in
+    /// Runs `work` and returns nil if it throws or takes longer than `timeout`.
+    private func within<T: Sendable>(_ timeout: Duration, _ name: String, _ work: @escaping @MainActor () async throws -> T) async -> T? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
             let once = Once()
-            let finish = { @MainActor (result: FlushResult?) in
+            let finish = { @MainActor (result: T?) in
                 guard !once.done else { return }
                 once.done = true
                 continuation.resume(returning: result)
             }
             Task { @MainActor in
                 do {
-                    finish(try await self.requestFlush())
+                    finish(try await work())
                 } catch {
-                    log.error("flush failed: \(String(describing: error), privacy: .public)")
+                    log.error("\(name, privacy: .public) failed: \(String(describing: error), privacy: .public)")
                     finish(nil)
                 }
             }
             Task { @MainActor in
                 try? await Task.sleep(for: timeout)
-                if !once.done { log.error("flush timed out after \(timeout)") }
+                if !once.done { log.error("\(name, privacy: .public) timed out after \(timeout)") }
                 finish(nil)
             }
         }

@@ -8,7 +8,7 @@ const megabyte = markdownNote(1024 * 1024);
 async function openMegabyteNoteWithCaretInTheMiddle(page: Page): Promise<void> {
   await openEditorPage(page);
   const middle = Math.floor(megabyte.length / 2);
-  await receive(page, { type: "openDocument", id: "Big.md", text: megabyte, profile: "github", selection: { anchor: middle, head: middle } });
+  await receive(page, { type: "openDocument", epoch: 1, id: "Big.md", text: megabyte, profile: "github", selection: { anchor: middle, head: middle } });
   await page.locator(".cm-cursorLayer, .cm-content").first().waitFor();
   const box = await page.locator(".cm-scroller").boundingBox();
   if (!box) throw new Error("no editor scroller");

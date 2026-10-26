@@ -18,7 +18,7 @@ final class BridgeStrictTests: XCTestCase {
         }
     }
 
-    private let save: [String: Any] = ["type": "save", "id": "A.md", "version": 3, "text": "x"]
+    private let save: [String: Any] = ["type": "save", "id": "A.md", "epoch": 2, "version": 3, "text": "x"]
 
     private func host() -> EditorHost {
         EditorHost(webRoot: FileManager.default.temporaryDirectory.appendingPathComponent("no-web-\(UUID().uuidString)"))
@@ -31,48 +31,60 @@ final class BridgeStrictTests: XCTestCase {
         missing["text"] = nil
         var negative = save
         negative["version"] = -3
+        var negativeEpoch = save
+        negativeEpoch["epoch"] = -1
         let bodies: [[String: Any]] = [
-            save, extra, missing, negative,
+            save, extra, missing, negative, negativeEpoch,
             ["type": "ready", "bundleHash": "abc", "debug": true],
             ["type": "perf", "name": "keystroke", "ms": 3.5, "unit": "ms"],
         ]
         XCTAssertEqual(bodies.map { body in verdict { try decodeWebToNative(body) } }, [
-            "accepted", "unknown field notes", "missing text", "version must not be negative", "unknown field debug", "unknown field unit",
+            "accepted", "unknown field notes", "missing text", "version must not be negative", "epoch must not be negative",
+            "unknown field debug", "unknown field unit",
         ])
     }
 
     func testFlushRepliesWithUnknownFieldsOrANegativeVersionAreRefused() {
         let replies: [[String: Any]] = [
-            ["id": "A.md", "version": 2, "text": "x"],
-            ["id": "A.md", "version": 2, "text": "x", "dirty": true],
-            ["id": "A.md", "version": -1, "text": "x"],
-            ["id": "A.md", "text": "x"],
+            ["id": "A.md", "epoch": 1, "version": 2, "text": "x"],
+            ["id": "A.md", "epoch": 1, "version": 2, "text": "x", "dirty": true],
+            ["id": "A.md", "epoch": 1, "version": -1, "text": "x"],
+            ["id": "A.md", "epoch": -1, "version": 2, "text": "x"],
+            ["id": "A.md", "epoch": 1, "text": "x"],
         ]
         XCTAssertEqual(replies.map { reply in verdict { try decodeReply(FlushResult.self, from: reply) } }, [
-            "accepted", "unknown field dirty", "version must not be negative", "missing version",
+            "accepted", "unknown field dirty", "version must not be negative", "epoch must not be negative", "missing version",
         ])
     }
 
-    func testARefusedSaveNeverReachesTheModelAndThePageHearsWhy() {
+    func testARefusedSaveNeverReachesTheModelAndThePageHearsWhy() async {
         let host = host()
         var saves: [Save] = []
-        host.onSave = { saves.append($0) }
+        host.onSave = { saves.append($0); return SaveResult(outcome: .written) }
         var extra = save
         extra["notes"] = "drift"
-        let (_, refusal) = host.receive(extra)
+        let (_, refusal) = await host.receive(extra)
         XCTAssertEqual(saves, [])
         XCTAssertEqual(refusal, "unknown field notes")
     }
 
-    func testOnlyTheFirstReadyCounts() {
+    func testThePageHearsWhatHappenedToItsSave() async throws {
         let host = host()
-        _ = host.receive(["type": "ready", "bundleHash": "first"])
-        _ = host.receive(["type": "ready", "bundleHash": "second"])
+        host.onSave = { _ in SaveResult(outcome: .failed, reason: "The disk is full.") }
+        let (reply, error) = await host.receive(save)
+        XCTAssertNil(error)
+        XCTAssertEqual(reply as? NSDictionary, ["outcome": "failed", "reason": "The disk is full."])
+    }
+
+    func testOnlyTheFirstReadyCounts() async {
+        let host = host()
+        _ = await host.receive(["type": "ready", "bundleHash": "first"])
+        _ = await host.receive(["type": "ready", "bundleHash": "second"])
         XCTAssertEqual(host.loadedBundleHash, "first")
         XCTAssertEqual(host.container.accessibilityValue() as? String, "first")
     }
 
-    func testMessagesNativeDoesNotHandleAreLoggedAtErrorLevel() throws {
+    func testMessagesNativeDoesNotHandleAreLoggedAtErrorLevel() async throws {
         let host = host()
         let marker = "log test start \(UUID().uuidString)"
         Logger(subsystem: "com.tayler.margin", category: "editor").error("\(marker, privacy: .public)")
@@ -84,7 +96,7 @@ final class BridgeStrictTests: XCTestCase {
             ["type": "ready", "bundleHash": "first"],
             ["type": "ready", "bundleHash": "second"],
         ]
-        for body in bodies { _ = host.receive(body) }
+        for body in bodies { _ = await host.receive(body) }
         let store = try OSLogStore(scope: .currentProcessIdentifier)
         let messages = try store.getEntries(at: store.position(date: Date().addingTimeInterval(-60)))
             .compactMap { $0 as? OSLogEntryLog }
