@@ -130,6 +130,46 @@ final class FolderWatchTests: XCTestCase {
         XCTAssertEqual(beta, [])
     }
 
+    /// The notes on disk now, by the same rules as the scan, read straight from the file system.
+    private func notesOnDisk() throws -> Set<String> {
+        let base = root.resolvingSymlinksInPath().path + "/"
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])?
+            .compactMap { ($0 as? URL)?.resolvingSymlinksInPath().path } ?? []
+        return Set(files.filter { $0.hasSuffix(".md") }.map { String($0.dropFirst(base.count)) })
+    }
+
+    /// 1,000 creates across ten folders. Once the index holds them, an edit to every third note, a
+    /// delete of every fifth, and a move of one folder of 100, as fast as the file system takes
+    /// them, so the deletes and the move land on notes the index already has. Tokens are fixed
+    /// width, so a prefix search for one matches only that note.
+    func testAStormOfOutsideChangesLeavesTheIndexAndListMatchingTheDisk() async throws {
+        let token = { (kind: String, n: Int) in kind + String(format: "%04d", n) }
+        let created = { (n: Int) in "Storm/F\(n % 10)/N\(n).md" }
+        let final = { (n: Int) in n % 10 == 9 ? "Storm/G9/N\(n).md" : created(n) }
+        let indexMatchesDisk = { [self] () async -> Bool in
+            guard let disk = try? notesOnDisk() else { return false }
+            return await model.index.ids == Set(disk.map(NoteID.init(relativePath:)))
+        }
+        for n in 0..<1000 { try write(created(n), "storm \(token("c", n))\n") }
+        await waitUntilAsync(timeout: .seconds(60)) { await indexMatchesDisk() }
+        let afterCreates = await model.index.count
+        XCTAssertEqual(afterCreates, 1002)
+
+        for n in stride(from: 0, to: 1000, by: 3) { try write(created(n), "storm \(token("c", n)) \(token("e", n))\n") }
+        for n in stride(from: 0, to: 1000, by: 5) { try FileManager.default.removeItem(at: root.appendingPathComponent(created(n))) }
+        try FileManager.default.moveItem(at: root.appendingPathComponent("Storm/F9"), to: root.appendingPathComponent("Storm/G9"))
+        let expected = try notesOnDisk()
+        XCTAssertEqual(expected.count, 2 + 800)
+        await waitUntilAsync(timeout: .seconds(60)) { await indexMatchesDisk() }
+        await waitUntil(timeout: .seconds(5)) { Set(listed) == expected }
+        var wrong: [String] = []
+        for n in stride(from: 0, to: 1000, by: 3) {
+            let hits = await found(token("e", n))
+            if hits != (n % 5 == 0 ? [] : [final(n)]) { wrong.append("\(token("e", n)) -> \(hits)") }
+        }
+        XCTAssertEqual(wrong, [], "every edit is in the index under the note's final path, and no deleted note is")
+    }
+
     func testHiddenAttachmentsAndNodeModulesFoldersStayOut() async throws {
         try write(".git/x.md", "git\n")
         try write("attachments/a.md", "attached\n")

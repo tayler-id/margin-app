@@ -288,6 +288,9 @@ actor NoteIndex {
 
     var count: Int { core.notes.count }
 
+    /// Every note the index holds, so a test can compare it with the disk.
+    var ids: Set<NoteID> { Set(core.notes.keys) }
+
     /// The indexed notes, so the perf test can drive a SearchCore without the actor hop.
     var snapshot: [IndexedNote] { Array(core.notes.values) }
 
