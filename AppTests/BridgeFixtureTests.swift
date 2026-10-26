@@ -64,7 +64,8 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["flush", "flush-empty", "pasteImage", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "flush", "flush-empty", "pasteImage", "save", "save-failed"])
+        try assertFixture("replies/applyExternalText.json", decodesTo: ApplyResult(applied: true))
         try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n"))
         try assertFixture("replies/pasteImage.json", decodesTo: PasteImageResult(relativePath: "attachments/2026-10-25 14.20.03.png"))
         try assertFixture("replies/save.json", decodesTo: SaveResult(outcome: .written))

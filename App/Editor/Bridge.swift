@@ -112,6 +112,9 @@ struct FlushResult: Codable, Equatable, Sendable {
     var text: String
 }
 
+/// The reply to applyExternalText. False when the page kept unsaved text or shows another note.
+struct ApplyResult: Codable, Equatable, Sendable { var applied: Bool }
+
 /// The reply to pasteImage.
 struct PasteImageResult: Codable, Equatable, Sendable { var relativePath: String }
 

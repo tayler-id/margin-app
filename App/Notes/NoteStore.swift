@@ -21,6 +21,36 @@ actor NoteStore {
         var shape: TextShape
         var version: Int
         var readOnly: Bool
+        /// The digest of the bytes Margin last read or wrote, so its own write is not news.
+        var digest: Digest?
+    }
+
+    /// The disk text of a note that changed outside Margin since it last read or wrote it.
+    struct ExternalText: Equatable, Sendable {
+        let text: String
+        let readOnlyReason: String?
+    }
+
+    /// Reads the note again after an outside change. Nil when the bytes are the ones Margin
+    /// last read or wrote, which covers the event its own write causes.
+    func reload(_ id: NoteID) throws -> ExternalText? {
+        let data = try coordinatedRead(url(for: id))
+        let digest = TextCodec.digest(data)
+        guard let current = known[id], current.digest != digest else { return nil }
+        let decoded = TextCodec.decode(data)
+        known[id] = Known(text: decoded.text, shape: decoded.shape, version: current.version, readOnly: decoded.readOnlyReason != nil, digest: digest)
+        return ExternalText(text: decoded.text, readOnlyReason: decoded.readOnlyReason)
+    }
+
+    /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see it.
+    private func coordinatedRead(_ url: URL) throws -> Data {
+        var coordination: NSError?
+        var read: Result<Data, any Error> = .failure(CocoaError(.fileReadUnknown))
+        NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordination) { url in
+            read = Result { try Data(contentsOf: url) }
+        }
+        if let coordination { throw coordination }
+        return try read.get()
     }
 
     private var known: [NoteID: Known] = [:]
@@ -94,16 +124,10 @@ actor NoteStore {
     /// the read, and decodes them with TextCodec.
     func read(_ id: NoteID) throws -> LoadedNote {
         let url = try url(for: id)
-        var coordination: NSError?
-        var read: Result<Data, any Error> = .failure(CocoaError(.fileReadUnknown))
-        NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordination) { url in
-            read = Result { try Data(contentsOf: url) }
-        }
-        if let coordination { throw coordination }
-        let data = try read.get()
+        let data = try coordinatedRead(url)
         let decoded = TextCodec.decode(data)
         let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-        known[id] = Known(text: decoded.text, shape: decoded.shape, version: 0, readOnly: decoded.readOnlyReason != nil)
+        known[id] = Known(text: decoded.text, shape: decoded.shape, version: 0, readOnly: decoded.readOnlyReason != nil, digest: TextCodec.digest(data))
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
     }
 
@@ -135,7 +159,7 @@ actor NoteStore {
             }
         }
         try replace(url, with: data)
-        known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false)
+        known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false, digest: TextCodec.digest(data))
         return .written(TextCodec.digest(data))
     }
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  decodeApplyResult,
   decodeFlushResult,
   decodeNativeToWeb,
   decodePasteImageResult,
@@ -80,7 +81,8 @@ describe("bridge fixtures", () => {
     expect(decodePasteImageResult(fixture("replies/pasteImage.json"))).toEqual({ relativePath: "attachments/2026-10-25 14.20.03.png" });
     expect(decodeSaveResult(fixture("replies/save.json"))).toEqual({ outcome: "written" });
     expect(decodeSaveResult(fixture("replies/save-failed.json"))).toEqual({ outcome: "failed", reason: "The disk is full." });
-    expect(fixtureNames("replies")).toEqual(["flush", "flush-empty", "pasteImage", "save", "save-failed"]);
+    expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
+    expect(fixtureNames("replies")).toEqual(["applyExternalText", "flush", "flush-empty", "pasteImage", "save", "save-failed"]);
   });
 });
 

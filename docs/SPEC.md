@@ -281,7 +281,7 @@ One `WKWebView`. Native calls into JavaScript with `callAsyncJavaScript` on a si
 Native to web:
 
 - `openDocument {id, epoch, text, profile, selection?, scrollTop?, highlightTerms?, readOnly?}`, where `epoch` counts openings and `readOnly` is the banner text for a note Margin cannot edit
-- `applyExternalText {id, text}` applies a disk change as a minimal diff that keeps the cursor
+- `applyExternalText {id, text} -> {applied}` applies a disk change as one replacement between the common prefix and suffix, so the cursor and scroll stay. The page refuses it while it holds unsaved text or shows another note
 - `flush {} -> {id, epoch, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
 - `saveReport {epoch, version, outcome, reason?}` tells the page what happened to the text a flush returned, once native has written it
 - `setMode {mode}`, `setSettings {...}`, `runCommand {name}` for menu-driven editor commands
@@ -313,7 +313,7 @@ These invariants hold for every build. Each has a named test in `AppTests/FileSa
 
 `FolderWatcher` runs an FSEvents stream on the notes root with file-level events and 100 ms latency. Events update `NoteIndex` and the list: a changed note is read again, a changed folder is scanned, and a path that is gone removes the note or every note under that folder. When FSEvents reports dropped events or a changed root, Margin rescans the whole folder. For the open note:
 
-- If the disk digest equals the digest of Margin's own last write, ignore the event.
+- If the disk digest equals the digest of the bytes Margin last read or wrote, ignore the event. This covers the event Margin's own write causes.
 - If the editor has no unsaved changes, apply the disk text with `applyExternalText`, which keeps the cursor and scroll.
 - If the editor has unsaved changes, save the editor text to the note and write the disk version to `<title> (conflict <yyyy-MM-dd HHmm>).md` next to it, then show a toast naming the conflict file.
 - If the file was deleted while open, keep the text in the editor, show "Deleted on disk", and recreate the file on the next edit.

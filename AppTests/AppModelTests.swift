@@ -14,6 +14,8 @@ final class FakeEditor: EditorChannel {
     }
     /// Makes flush never answer, like a stuck web view.
     var hangOnFlush = false
+    /// What the page answers to applyExternalText.
+    var applies = true
     /// Runs while openDocument is in flight, like a page that saves the moment it shows a note.
     var whileOpening: (@MainActor () async -> Void)?
 
@@ -23,6 +25,7 @@ final class FakeEditor: EditorChannel {
             self.whileOpening = nil
             await whileOpening()
         }
+        if case .applyExternalText = message { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(ApplyResult(applied: applies))) }
         if message == .flush && hangOnFlush { try await Task.sleep(for: .seconds(30)) }
         guard message == .flush, !flushReplies.isEmpty, let reply = flushReplies.removeFirst() else { return nil }
         return try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply))
@@ -90,6 +93,47 @@ final class AppModelTests: XCTestCase {
         await waitUntil { list.rows.map(\.relativePath) == ["A.md"] }
         list.tableView.selectRowIndexes([0], byExtendingSelection: false)
         await waitUntil { model.openNote == NoteID(relativePath: "A.md") }
+    }
+
+    private func changed(_ name: String) async {
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent(name).path], rescan: false))
+    }
+
+    func testAnOutsideEditReloadsTheOpenNoteInPlace() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        model.stopWatching()
+        editor.sent = []
+        try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        XCTAssertEqual(editor.sent, [.applyExternalText(ApplyExternalText(id: NoteID(relativePath: "A.md"), text: "alpha from vim\n"))])
+    }
+
+    func testMarginsOwnWriteIsNotReloaded() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        model.stopWatching()
+        await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))
+        editor.sent = []
+        await changed("A.md")
+        XCTAssertEqual(editor.sent, [])
+    }
+
+    func testAnOutsideEditToAnotherNoteLeavesTheEditorAlone() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        model.stopWatching()
+        editor.sent = []
+        try Data("beta from vim\n".utf8).write(to: root.appendingPathComponent("B.md"))
+        await changed("B.md")
+        XCTAssertEqual(editor.sent, [])
+    }
+
+    /// After a reload, a save starts from the outside text and writes it back in its shape.
+    func testANoteReloadedWithNewLineEndingsSavesInThem() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        model.stopWatching()
+        try Data("x\r\ny\r\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "x\ny\nz\n"))
+        XCTAssertEqual(try text("A.md"), "x\r\ny\r\nz\r\n")
     }
 
     func testASaveMessageWritesTheNote() async throws {

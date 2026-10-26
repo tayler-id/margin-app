@@ -68,6 +68,11 @@ export interface SaveResult {
   reason?: string;
 }
 
+/** The reply to applyExternalText. False when the page kept unsaved text or shows another note. */
+export interface ApplyResult {
+  applied: boolean;
+}
+
 /** The reply to pasteImage. */
 export interface PasteImageResult {
   relativePath: string;
@@ -239,6 +244,12 @@ export function decodeSaveResult(json: unknown): SaveResult {
   const decoded: SaveResult = { outcome: r.oneOf("outcome", saveOutcomes) };
   if (r.has("reason")) decoded.reason = r.string("reason");
   return r.done(decoded);
+}
+
+export function decodeApplyResult(json: unknown): ApplyResult {
+  if (!isFields(json)) throw new BridgeError("applyExternalText reply must be an object");
+  const r = new Reader(json, "applyExternalText reply");
+  return r.done({ applied: r.boolean("applied") });
 }
 
 export function decodePasteImageResult(json: unknown): PasteImageResult {

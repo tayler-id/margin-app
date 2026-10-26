@@ -5,6 +5,7 @@ import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
 import { decodeSaveResult, type NativeToWeb, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
+import { minimalChange } from "./editor/external";
 import { StateCache } from "./editor/state-cache";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
@@ -141,6 +142,16 @@ connect((message: NativeToWeb) => {
       flushed = { note: current, version: current.version, before: current.savedVersion };
       current.savedVersion = current.version;
       return { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString() };
+    }
+    case "applyExternalText": {
+      if (message.id !== current.id || current.version !== current.savedVersion) return { applied: false };
+      const change = minimalChange(view.state.doc.toString(), message.text);
+      if (change) {
+        view.dispatch({ changes: change });
+        current.savedVersion = current.version;
+        scheduler.cancel();
+      }
+      return { applied: true };
     }
     case "saveReport":
       if (flushed?.note.epoch === message.epoch && flushed.version === message.version) {

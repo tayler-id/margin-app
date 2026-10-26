@@ -179,6 +179,21 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// Shows an outside change to the open note in place. The page applies it only when it holds
+    /// no unsaved text.
+    private func reloadOpenNote() async {
+        guard let store, let id = openNote else { return }
+        do {
+            guard let external = try await store.reload(id), openNote == id else { return }
+            let reply = try await editor.send(.applyExternalText(ApplyExternalText(id: id, text: external.text)))
+            if try !decodeReply(ApplyResult.self, from: reply ?? NSNull()).applied {
+                log.notice("kept unsaved text in \(id.relativePath, privacy: .public) over an outside edit")
+            }
+        } catch {
+            log.error("could not show the outside edit to \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
+    }
+
     func stopWatching() {
         watching?.cancel()
         watcher?.stop()
@@ -215,6 +230,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 await index.update(note.meta, text: note.text)
             }
             notes = Array(byID.values)
+            if let open = openNote, changes.updated.contains(where: { $0.meta.id == open }) { await reloadOpenNote() }
         }
         await search(query)
     }
