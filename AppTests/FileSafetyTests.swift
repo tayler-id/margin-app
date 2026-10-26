@@ -106,6 +106,27 @@ final class FileSafetyTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), ["Meta.md"], "no temporary file is left behind")
     }
 
+    /// A write that truncates the note and rewrites it in place keeps the inode, creation date,
+    /// tags and xattrs too, so the test above cannot tell it apart. A replace puts a new file at
+    /// the path, and goes through a coordinator that asks presenters to step aside first.
+    func testInvariant4_AWriteSwapsInANewFileThroughTheCoordinator() async throws {
+        let id = try put("Swap.md", Array("before\n".utf8))
+        let url = root.appendingPathComponent("Swap.md")
+        let inode = { try FileManager.default.attributesOfItem(atPath: url.path)[.systemFileNumber] as? Int }
+        let before = try inode()
+        let presenter = NotePresenter(url: url.resolvingSymlinksInPath())
+        NSFileCoordinator.addFilePresenter(presenter)
+        defer { NSFileCoordinator.removeFilePresenter(presenter) }
+
+        let store = NoteStore(root: root)
+        _ = try await store.read(id)
+        _ = try await store.write(id, text: "after\n", version: 1)
+
+        XCTAssertEqual(try bytes("Swap.md"), Array("after\n".utf8))
+        XCTAssertNotEqual(try inode(), before, "the path holds a new file, not the old one rewritten")
+        XCTAssertEqual(presenter.relinquishedToWriter, 1, "the write was coordinated")
+    }
+
     func testInvariant4_ANewNoteIsWrittenEvenWithNoFileYet() async throws {
         let outcome = try await NoteStore(root: root).write(NoteID(relativePath: "Fresh.md"), text: "new\n", version: 1)
         XCTAssertEqual(outcome, .written(TextCodec.digest(Data("new\n".utf8))))
@@ -182,5 +203,24 @@ struct SeededRandom {
         z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
         z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
         return z ^ (z >> 31)
+    }
+}
+
+/// Watches one note the way another app would, and counts the times a writer asked it to step aside.
+final class NotePresenter: NSObject, NSFilePresenter, @unchecked Sendable {
+    let presentedItemURL: URL?
+    let presentedItemOperationQueue = OperationQueue()
+    private let lock = NSLock()
+    private var count = 0
+
+    init(url: URL) {
+        presentedItemURL = url
+    }
+
+    var relinquishedToWriter: Int { lock.withLock { count } }
+
+    func relinquishPresentedItem(toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void) {
+        lock.withLock { count += 1 }
+        writer(nil)
     }
 }
