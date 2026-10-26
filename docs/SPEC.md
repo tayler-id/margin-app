@@ -311,7 +311,7 @@ These invariants hold for every build. Each has a named test in `AppTests/FileSa
 
 ### External changes
 
-`FolderWatcher` runs an FSEvents stream on the notes root with file-level events and 100 ms latency. Events update `NoteIndex` and the list. For the open note:
+`FolderWatcher` runs an FSEvents stream on the notes root with file-level events and 100 ms latency. Events update `NoteIndex` and the list: a changed note is read again, a changed folder is scanned, and a path that is gone removes the note or every note under that folder. When FSEvents reports dropped events or a changed root, Margin rescans the whole folder. For the open note:
 
 - If the disk digest equals the digest of Margin's own last write, ignore the event.
 - If the editor has no unsaved changes, apply the disk text with `applyExternalText`, which keeps the cursor and scroll.

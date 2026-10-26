@@ -25,6 +25,31 @@ final class NoteStoreTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: seconds)], ofItemAtPath: root.appendingPathComponent(path).path)
     }
 
+    func testChangedPathsBecomeNotesWithTextAndGonePaths() async throws {
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Moved"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".hidden"), withIntermediateDirectories: true)
+        try Data("gamma\n".utf8).write(to: root.appendingPathComponent("Gamma.md"))
+        try Data("gee\n".utf8).write(to: root.appendingPathComponent("Moved/G.md"))
+        try Data("hidden\n".utf8).write(to: root.appendingPathComponent(".hidden/H.md"))
+        try Data("text\n".utf8).write(to: root.appendingPathComponent("plain.txt"))
+        let base = root.resolvingSymlinksInPath()
+        let paths = ["Gamma.md", "Moved", ".hidden", ".hidden/H.md", "plain.txt", "Gone.md", "Gone folder"].map { base.appendingPathComponent($0).path } + ["/elsewhere/x.md"]
+        let changes = await NoteStore(root: root).changes(at: paths)
+        XCTAssertEqual(changes.updated.map { "\($0.meta.id.relativePath)=\($0.text)" }.sorted(), ["Gamma.md=gamma\n", "Moved/G.md=gee\n"])
+        XCTAssertEqual(changes.gone, ["Gone.md", "Gone folder"])
+    }
+
+    func testScanSkipsAFolderItCannotReadAndListsTheRest() async throws {
+        let locked = root.appendingPathComponent("Locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        try Data("secret\n".utf8).write(to: locked.appendingPathComponent("Secret.md"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+        let notes = try await NoteStore(root: root).scan().map(\.id.relativePath)
+        XCTAssertFalse(notes.contains("Locked/Secret.md"))
+        XCTAssertTrue(notes.contains("Groceries.md"))
+    }
+
     /// A list row is about 40 characters wide, so the snippet window keeps the match in view.
     func testTheListSnippetIsCutToTheRowAroundTheMatch() async throws {
         try Data("# Monday\n\nThe panel opened faster than the coffee machine.\n".utf8).write(to: root.appendingPathComponent("Monday.md"))

@@ -14,6 +14,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var epoch = 0
     private(set) var snapshotsRoot = SnapshotStore.standardRoot
     let index = NoteIndex()
+    private var watcher: FolderWatcher?
+    private var watching: Task<Void, Never>?
     /// What the search field holds, and the notes the list shows for it.
     private(set) var query = ""
     private(set) var results: [NoteMeta] = []
@@ -162,6 +164,61 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return try decodeReply(FlushResult.self, from: reply)
     }
 
+    /// Starts the folder watcher before the scan, so a change made during the scan still arrives.
+    private func watch(_ folder: URL, store: NoteStore) {
+        stopWatching()
+        guard let watcher = FolderWatcher(root: folder) else {
+            log.error("could not watch \(folder.path, privacy: .public)")
+            return
+        }
+        self.watcher = watcher
+        watching = Task { [weak self] in
+            for await events in watcher.events {
+                await self?.apply(events, from: store)
+            }
+        }
+    }
+
+    func stopWatching() {
+        watching?.cancel()
+        watcher?.stop()
+        watcher = nil
+    }
+
+    /// Applies one delivery to the current folder. Tests call it to deliver a rescan, which
+    /// FSEvents sends only after it drops events.
+    func apply(_ events: FolderEvents) async {
+        guard let store else { return }
+        await apply(events, from: store)
+    }
+
+    /// Brings the notes and the index in line with what changed on disk, then refreshes the list.
+    /// Dropped events mean a full rescan, which also drops notes that are gone.
+    private func apply(_ events: FolderEvents, from store: NoteStore) async {
+        guard self.store === store else { return }
+        if events.rescan {
+            guard let scanned = try? await store.scan(), self.store === store else { return }
+            let kept = Set(scanned.map(\.id))
+            for meta in notes where !kept.contains(meta.id) { await index.remove(meta.id) }
+            notes = scanned
+            await index.build(root: store.root, notes: scanned)
+        } else {
+            let changes = await store.changes(at: events.paths)
+            guard self.store === store else { return }
+            let gone = Set(notes.filter { note in
+                changes.gone.contains { note.id.relativePath == $0 || note.id.relativePath.hasPrefix($0 + "/") }
+            }.map(\.id))
+            for id in gone { await index.remove(id) }
+            var byID = Dictionary(notes.filter { !gone.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for note in changes.updated {
+                byID[note.meta.id] = note.meta
+                await index.update(note.meta, text: note.text)
+            }
+            notes = Array(byID.values)
+        }
+        await search(query)
+    }
+
     private func use(_ folder: URL) async {
         let store = NoteStore(root: folder, snapshots: SnapshotStore(root: snapshotsRoot))
         self.store = store
@@ -172,6 +229,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         } catch {
             log.error("could not prune snapshots: \(String(describing: error), privacy: .public)")
         }
+        watch(folder, store: store)
         do {
             notes = try await store.scan()
             await search(query)

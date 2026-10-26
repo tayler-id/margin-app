@@ -36,26 +36,58 @@ actor NoteStore {
     /// .obsidian and .trash), node_modules, the attachments folder at the root, packages and
     /// symlinks.
     func scan() throws -> [NoteMeta] {
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
-        guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: Array(keys), options: [.skipsPackageDescendants]) else {
-            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: root.path])
+        try scan(from: root)
+    }
+
+    private static let scanKeys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
+
+    /// The notes under `folder`, which is the root or a folder inside it. An entry whose values
+    /// cannot be read, such as one deleted mid-scan, is skipped rather than failing the scan.
+    private func scan(from folder: URL) throws -> [NoteMeta] {
+        guard let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(Self.scanKeys), options: [.skipsPackageDescendants]) else {
+            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: folder.path])
         }
-        let base = root.standardizedFileURL.resolvingSymlinksInPath().path + "/"
         var notes: [NoteMeta] = []
         for case let url as URL in enumerator {
-            let name = url.lastPathComponent
-            let values = try url.resourceValues(forKeys: keys)
-            let path = url.standardizedFileURL.resolvingSymlinksInPath().path
-            guard path.hasPrefix(base) else { continue }
-            let relative = String(path.dropFirst(base.count)).precomposedStringWithCanonicalMapping
+            guard let values = try? url.resourceValues(forKeys: Self.scanKeys), let relative = relativePath(of: url.path) else { continue }
             if values.isDirectory == true {
-                if name.hasPrefix(".") || name == "node_modules" || relative == attachmentsFolder { enumerator.skipDescendants() }
+                if isSkippedFolder(relative) { enumerator.skipDescendants() }
                 continue
             }
-            guard values.isRegularFile == true, !name.hasPrefix("."), extensions.contains(url.pathExtension.lowercased()) else { continue }
+            guard values.isRegularFile == true, isNotePath(relative) else { continue }
             notes.append(Self.meta(NoteID(relativePath: relative), values))
         }
         return notes
+    }
+
+    /// The NFC path relative to the root for an absolute path inside it, nil for one outside.
+    /// A path that no longer exists cannot resolve its symlinks, and FSEvents reports
+    /// /private/var where the root resolves to /var, so the deepest part that exists is
+    /// resolved and the rest appended. The walk takes at most one step per path component.
+    private func relativePath(of path: String) -> String? {
+        let base = root.standardizedFileURL.resolvingSymlinksInPath().path + "/"
+        let components = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
+        guard let split = (1...max(components.count, 1)).reversed().first(where: {
+            FileManager.default.fileExists(atPath: NSString.path(withComponents: Array(components.prefix($0))))
+        }) else { return nil }
+        let head = URL(fileURLWithPath: NSString.path(withComponents: Array(components.prefix(split)))).resolvingSymlinksInPath()
+        let resolved = components.dropFirst(split).reduce(head) { $0.appendingPathComponent($1) }.path
+        guard resolved.hasPrefix(base) else { return nil }
+        return String(resolved.dropFirst(base.count)).precomposedStringWithCanonicalMapping
+    }
+
+    /// Hidden folders (which covers .git, .obsidian and .trash), node_modules, and the
+    /// attachments folder at the root.
+    private func isSkippedFolder(_ relative: String) -> Bool {
+        let name = (relative as NSString).lastPathComponent
+        return name.hasPrefix(".") || name == "node_modules" || relative == attachmentsFolder
+    }
+
+    /// A note's relative path: a visible file with a note extension, under no skipped folder.
+    private func isNotePath(_ relative: String) -> Bool {
+        let parts = relative.split(separator: "/").map(String.init)
+        guard let name = parts.last, !name.hasPrefix("."), extensions.contains((name as NSString).pathExtension.lowercased()) else { return false }
+        return !parts.dropLast().indices.contains { isSkippedFolder(parts[0...$0].joined(separator: "/")) }
     }
 
     /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see
@@ -146,6 +178,43 @@ actor NoteStore {
         }
         if let coordination { throw coordination }
         try outcome.get()
+    }
+
+    /// What a batch of changed paths means for the notes: the notes now on disk there, with
+    /// their text for the index, and the relative paths that are gone, each a note or a folder.
+    struct FolderChanges: Sendable {
+        var updated: [IndexableNote] = []
+        var gone: Set<String> = []
+    }
+
+    struct IndexableNote: Sendable {
+        let meta: NoteMeta
+        let text: String
+    }
+
+    func changes(at paths: [String]) -> FolderChanges {
+        var changes = FolderChanges()
+        for relative in Set(paths.compactMap(relativePath(of:))) {
+            let url = root.appendingPathComponent(relative)
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
+                changes.gone.insert(relative)
+                continue
+            }
+            let metas: [NoteMeta]
+            if isDirectory.boolValue {
+                metas = (try? scan(from: url)) ?? []
+            } else if isNotePath(relative), let values = try? url.resourceValues(forKeys: Self.scanKeys), values.isRegularFile == true {
+                metas = [Self.meta(NoteID(relativePath: relative), values)]
+            } else {
+                metas = []
+            }
+            for meta in metas {
+                guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.id.relativePath)) else { continue }
+                changes.updated.append(IndexableNote(meta: meta, text: TextCodec.decode(data).text))
+            }
+        }
+        return changes
     }
 
     /// The list row snippet for a note, about as many characters as a 248-point row shows.
