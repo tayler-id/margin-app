@@ -5,8 +5,13 @@ import XCTest
 @MainActor
 final class FakeEditor: EditorChannel {
     var sent: [NativeToWeb] = []
+    /// What the page answers to the next flushes, in order. Nil once the list runs out.
+    var flushReplies: [FlushResult?] = []
     /// What the page answers to the next flush.
-    var flushReply: FlushResult?
+    var flushReply: FlushResult? {
+        get { flushReplies.first ?? nil }
+        set { flushReplies = [newValue] }
+    }
     /// Makes flush never answer, like a stuck web view.
     var hangOnFlush = false
     /// Runs while openDocument is in flight, like a page that saves the moment it shows a note.
@@ -19,8 +24,7 @@ final class FakeEditor: EditorChannel {
             await whileOpening()
         }
         if message == .flush && hangOnFlush { try await Task.sleep(for: .seconds(30)) }
-        guard message == .flush, let reply = flushReply else { return nil }
-        flushReply = nil
+        guard message == .flush, !flushReplies.isEmpty, let reply = flushReplies.removeFirst() else { return nil }
         return try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply))
     }
 }
@@ -87,7 +91,7 @@ final class AppModelTests: XCTestCase {
         editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha at close\n")
         try lockFolder()
         await model.flush()
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "openDocument A.md", "flush", "saveReport 1 failed"])
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md", "flush", "saveReport 1 failed"])
         guard case .saveReport(let report) = editor.sent.last else { return XCTFail("no saveReport") }
         XCTAssertEqual(report.epoch, model.epoch)
         XCTAssertEqual(report.reason?.isEmpty, false, "the page shows the reason")
@@ -100,7 +104,7 @@ final class AppModelTests: XCTestCase {
         try lockFolder()
         await model.open(NoteID(relativePath: "B.md"))
         XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"))
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "openDocument A.md", "flush", "saveReport 1 failed"])
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md", "flush", "saveReport 1 failed"])
     }
 
     func testASaveForAReadOnlyNoteIsAnsweredReadOnly() async throws {
@@ -125,7 +129,15 @@ final class AppModelTests: XCTestCase {
         editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 2, text: "alpha unsaved\n")
         await model.open(NoteID(relativePath: "B.md"))
         XCTAssertEqual(try text("A.md"), "alpha unsaved\n")
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "openDocument A.md", "flush", "saveReport 2 written", "openDocument B.md"])
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md", "flush", "saveReport 2 written", "flush", "openDocument B.md"])
+    }
+
+    func testTextTypedWhileTheNextNoteIsReadIsWrittenBeforeTheSwitch() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.flushReplies = [nil, FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha typed during the read\n")]
+        await model.open(NoteID(relativePath: "B.md"))
+        XCTAssertEqual(try text("A.md"), "alpha typed during the read\n")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
     }
 
     func testFlushWritesUnsavedTextAndWritesNothingWhenThereIsNone() async throws {

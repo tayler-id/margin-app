@@ -105,13 +105,11 @@ final class MarginPanel: NSPanel {
     /// Runs before the panel orders out, so the open note is flushed first.
     var beforeClose: (() async -> Void)?
 
-    func close() {
-        guard let beforeClose else {
-            panel.orderOut(nil)
-            return
-        }
-        Task { [panel] in
-            await beforeClose()
+    /// Orders the panel out after `beforeClose` finishes. Tests await the returned task.
+    @discardableResult
+    func close() -> Task<Void, Never> {
+        Task { [panel, beforeClose] in
+            await beforeClose?()
             panel.orderOut(nil)
         }
     }

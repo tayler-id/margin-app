@@ -54,6 +54,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         do {
             let note = try await store.read(id)
+            if openNote != nil, await flush()?.outcome == .failed {
+                log.error("kept \(self.openNote?.relativePath ?? "", privacy: .public) open, because text typed during the read could not be written")
+                return
+            }
             openNote = id
             epoch += 1
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))

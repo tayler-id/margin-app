@@ -3,8 +3,9 @@ import OSLog
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private let editor: EditorHost
-    private let panel: PanelController
+    let panel: PanelController
     private let model: AppModel
+    let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
     #if DEBUG || PERF_PROBES
     private let launchOptions = LaunchOptions(arguments: CommandLine.arguments)
@@ -92,10 +93,8 @@ import OSLog
 
     private func startModel() {
         editor.onSave = { [model] save in await model.save(save) }
-        panel.beforeClose = { [model] in await model.flush() }
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [model] _ in
-            Task { await model.flush() }
-        }
+        flushBeforeCloseAndSleep(model: model, panel: panel, sleep: sleepGate)
+        if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
         model.onFolderReady = { [panel] in panel.showEditor() }
         #if DEBUG

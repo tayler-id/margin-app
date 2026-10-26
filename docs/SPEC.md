@@ -302,7 +302,7 @@ These invariants hold for every build. Each has a named test in `AppTests/FileSa
 
 1. **Never write a file the user did not change.** Opening, viewing, scrolling and switching notes never write.
 2. **Round trip is byte-exact.** Open then save with no edit writes nothing. Open, type a character, delete it, and save writes bytes identical to the original, including BOM, line endings, trailing newline and Unicode normalization. A property test runs this over generated files.
-3. **Typing reaches disk.** Text is on disk within 3 s of the last keystroke, and before panel close, note switch, system sleep and quit finish. Quit uses `applicationShouldTerminate` returning `.terminateLater` until the flush completes.
+3. **Typing reaches disk.** Text is on disk within 3 s of the last keystroke, and before panel close, note switch, system sleep and quit finish. Quit uses `applicationShouldTerminate` returning `.terminateLater` until the flush completes. Sleep is held through `IORegisterForSystemPower` until the flush completes or about 2 s pass, then `IOAllowPowerChange` lets it go ahead. A note switch flushes before and after reading the next note, so text typed during a slow read is written too.
 4. **Writes are atomic and keep metadata.** Write to a temporary file in the same folder, then `FileManager.replaceItemAt`, which keeps creation date, Finder tags and extended attributes. All reads and writes go through `NSFileCoordinator` so iCloud Drive sees them.
 5. **No edit is lost on an external change.** See "External changes".
 6. **Delete is recoverable.** Delete uses `FileManager.trashItem` and keeps the Trash URL for in-app undo during the session.
