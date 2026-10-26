@@ -114,12 +114,12 @@ actor NoteStore {
         let names = path.split(separator: "/", omittingEmptySubsequences: false)
         guard !path.isEmpty, names.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw UnsafeNoteID(relativePath: path) }
         let url = root.appendingPathComponent(path)
-        var existing = url
-        while (try? FileManager.default.attributesOfItem(atPath: existing.path)) == nil, existing.path != "/" {
-            existing.deleteLastPathComponent()
-        }
+        let deepest = (0...names.count).reversed()
+            .map { depth in names.prefix(depth).reduce(root) { $0.appendingPathComponent(String($1)) } }
+            .first { (try? FileManager.default.attributesOfItem(atPath: $0.path)) != nil }
+        guard let deepest else { throw UnsafeNoteID(relativePath: path) }
         let base = root.standardizedFileURL.resolvingSymlinksInPath().path
-        let resolved = existing.resolvingSymlinksInPath().path
+        let resolved = deepest.resolvingSymlinksInPath().path
         guard resolved == base || resolved.hasPrefix(base + "/") else { throw UnsafeNoteID(relativePath: path) }
         return url
     }
