@@ -12,6 +12,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var openNote: NoteID?
     /// The open note's file is gone from disk. The page keeps the text until the next save.
     private var openNoteDeleted = false
+    /// The open note's name before a rename Margin followed, for a save the page posted under it.
+    private var movedFrom: NoteID?
     /// The open note is still in iCloud. It opens with its text once the file arrives.
     private var downloading: NoteID?
     /// The clock conflict copies are named by, so tests can fix it.
@@ -29,6 +31,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var onResultsChanged: (() -> Void)?
     /// Called after the editor shows a note.
     var onOpened: ((NoteID) -> Void)?
+
+    /// The awaits in a delivery where the user can open another note or switch folders.
+    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit }
+    /// Runs at each DeliveryStep, so a test can act as the user there.
+    var whileDelivering: (@MainActor (DeliveryStep) async -> Void)?
+
+    private func reached(_ step: DeliveryStep) async {
+        await whileDelivering?(step)
+    }
 
     /// Filters the list. An empty query lists every note from the folder scan, most recently
     /// modified first, so the list fills before the index finishes. A search that a newer one
@@ -91,6 +102,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
             openNote = id
             openNoteDeleted = false
+            movedFrom = nil
             epoch += 1
             downloading = nil
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
@@ -99,6 +111,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         } catch let missing as NotDownloaded {
             openNote = missing.id
             openNoteDeleted = false
+            movedFrom = nil
             epoch += 1
             downloading = missing.id
             log.notice("waiting for \(missing.id.relativePath, privacy: .public) to download")
@@ -110,27 +123,28 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     /// Writes a save the editor posted, only for the open note and the opening it came from, so a
-    /// page that names another file, or a late save from an earlier opening, cannot write.
+    /// page that names another file, or a late save from an earlier opening, cannot write. A save
+    /// under the name the open note had before a followed rename goes to the new name.
     /// The result is the page's answer, so it marks text saved only when it is on disk.
     @discardableResult
     func save(_ save: Save) async -> SaveResult {
         guard let store else { return SaveResult(outcome: .failed, reason: "Margin has no notes folder yet.") }
-        guard save.id == openNote, save.epoch == epoch else {
+        guard let id = openNote, save.id == id || save.id == movedFrom, save.epoch == epoch else {
             log.error("dropped a save for \(save.id.relativePath, privacy: .public) from epoch \(save.epoch), which is not the open note's epoch \(self.epoch)")
             return SaveResult(outcome: .stale)
         }
         do {
-            switch try await store.write(save.id, text: save.text, version: save.version, at: now()) {
+            switch try await store.write(id, text: save.text, version: save.version, at: now()) {
             case .written(_, let copy):
-                log.notice("saved \(save.id.relativePath, privacy: .public) version \(save.version)")
-                if let copy { await keptDiskVersion(of: save.id, as: copy) }
+                log.notice("saved \(id.relativePath, privacy: .public) version \(save.version)")
+                if let copy { await keptDiskVersion(of: id, as: copy) }
                 return SaveResult(outcome: .written)
             case .unchanged: return SaveResult(outcome: .unchanged)
             case .stale: return SaveResult(outcome: .stale)
             case .readOnly: return SaveResult(outcome: .readOnly, reason: "This note is open read-only, so Margin did not save it.")
             }
         } catch {
-            log.error("could not save \(save.id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            log.error("could not save \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
             return SaveResult(outcome: .failed, reason: error.localizedDescription)
         }
     }
@@ -198,12 +212,16 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Follows the open note to its new path when its file turns up there, by inode, and marks it
     /// deleted when its path is gone and no rename explains it. A rename that arrives in two
-    /// deliveries is followed on the second.
+    /// deliveries is followed on the second. If the user opened another note meanwhile, it stops.
     private func openNoteLeft(_ open: NoteID, gone: Bool, candidates: [NoteID]) async {
         guard let store, gone || openNoteDeleted else { return }
-        if let moved = await store.movedNote(open, among: candidates), moved != open {
-            await store.move(open, to: moved)
+        let opening = epoch
+        let found = await store.follow(open, among: candidates)
+        await reached(.lookedForRename)
+        guard openNote == open, epoch == opening else { return }
+        if let moved = found {
             openNote = moved
+            movedFrom = open
             openNoteDeleted = false
             log.notice("followed \(open.relativePath, privacy: .public) to \(moved.relativePath, privacy: .public)")
             _ = try? await editor.send(.noteMoved(NoteMoved(from: open, to: moved)))
@@ -220,21 +238,41 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.notice(Notice(text: "Kept the disk version as \(name)")))
     }
 
+    /// The open note's path has a file again. A note that was deleted and came back with the
+    /// bytes Margin already holds has nothing to apply, so the page only drops its banner.
+    private func openNoteBack() async {
+        let restored = openNoteDeleted
+        openNoteDeleted = false
+        await reloadOpenNote(restored: restored)
+    }
+
     /// Shows an outside change to the open note in place. When the page holds unsaved text, the
     /// disk version goes to a conflict copy first, then the page's text is saved to the note.
     /// The store takes the outside edit as the note's base only once the page or a copy holds it.
-    private func reloadOpenNote() async {
+    /// If the user opened another note meanwhile, it stops; a save from the old note checks the
+    /// disk itself.
+    private func reloadOpenNote(restored: Bool = false) async {
         guard let store, let id = openNote else { return }
+        let opening = epoch
         do {
-            guard let external = try await store.readOutsideEdit(id), openNote == id else { return }
+            let read = try await store.readOutsideEdit(id)
+            await reached(.readOutsideEdit)
+            guard openNote == id, epoch == opening else { return }
+            guard let external = read else {
+                if restored { _ = try? await editor.send(.markRestored(MarkRestored(id: id))) }
+                return
+            }
             let reply = try await editor.send(.applyExternalText(ApplyExternalText(id: id, text: external.text)))
-            if try decodeReply(ApplyResult.self, from: reply ?? NSNull()).applied {
+            guard openNote == id, epoch == opening else { return }
+            let result = try decodeReply(ApplyResult.self, from: reply ?? NSNull())
+            if result.applied {
                 await store.adopt(external, for: id)
-            } else {
-                let copy = try await store.writeConflictCopy(of: id, data: external.data, at: now())
-                await store.adopt(external, for: id)
+            } else if result.reason == .unsaved {
+                let copy = try await store.keep(external, of: id, at: now())
                 await flush()
                 await keptDiskVersion(of: id, as: copy)
+            } else {
+                log.notice("the page did not take the outside edit to \(id.relativePath, privacy: .public): \(result.reason?.rawValue ?? "no reason", privacy: .public)")
             }
         } catch {
             log.error("could not show the outside edit to \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
@@ -266,12 +304,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let kept = Set(scanned.map(\.id))
             let before = Set(notes.map(\.id))
             for meta in notes where !kept.contains(meta.id) { await index.remove(meta.id) }
-            notes = scanned
             await index.build(root: store.root, notes: scanned)
+            await reached(.indexed)
+            guard self.store === store else { return }
+            notes = scanned
             if let open = openNote {
                 await openNoteLeft(open, gone: !kept.contains(open), candidates: scanned.map(\.id).filter { !before.contains($0) })
             }
-            if let open = openNote, kept.contains(open) { await reloadOpenNote() }
+            if let open = openNote, kept.contains(open) { await openNoteBack() }
         } else {
             let changes = await store.changes(at: events.paths)
             guard self.store === store else { return }
@@ -284,16 +324,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 byID[note.meta.id] = note.meta
                 await index.update(note.meta, text: note.text)
             }
+            await reached(.indexed)
+            guard self.store === store else { return }
             notes = Array(byID.values)
             let updated = changes.updated.map(\.meta.id)
             if let open = openNote {
                 let isGone = changes.gone.contains { open.relativePath == $0 || open.relativePath.hasPrefix($0 + "/") }
                 await openNoteLeft(open, gone: isGone, candidates: updated)
             }
-            if let open = openNote, updated.contains(open) {
-                openNoteDeleted = false
-                await reloadOpenNote()
-            }
+            if let open = openNote, updated.contains(open) { await openNoteBack() }
         }
         if let pending = downloading, openNote == pending, notes.contains(where: { $0.id == pending && !$0.isPlaceholder }) {
             await open(pending)

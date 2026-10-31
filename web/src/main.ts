@@ -180,11 +180,15 @@ connect((message: NativeToWeb) => {
     case "markDeleted":
       if (message.id === current.id) document.body.prepend(deleted);
       return null;
+    case "markRestored":
+      if (message.id === current.id) deleted.remove();
+      return null;
     case "noteMoved":
       if (message.from === current.id) current.id = message.to;
       return null;
     case "applyExternalText": {
-      if (message.id !== current.id || current.version !== current.savedVersion || current.inFlight > 0) return { applied: false };
+      if (message.id !== current.id) return { applied: false, reason: "otherNote" };
+      if (current.version !== current.savedVersion || current.inFlight > 0) return { applied: false, reason: "unsaved" };
       const change = minimalChange(view.state.doc.toString(), message.text);
       deleted.remove();
       if (change) {

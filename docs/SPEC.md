@@ -281,9 +281,10 @@ One `WKWebView`. Native calls into JavaScript with `callAsyncJavaScript` on a si
 Native to web:
 
 - `openDocument {id, epoch, text, profile, selection?, scrollTop?, highlightTerms?, readOnly?}`, where `epoch` counts openings and `readOnly` is the banner text for a note Margin cannot edit
-- `applyExternalText {id, text} -> {applied}` applies a disk change as one replacement between the common prefix and suffix, so the cursor and scroll stay. The page refuses it while it holds unsaved text, while a save or flushed text has no answer from native, or while it shows another note. An applied change stays out of the undo history, so ⌘Z cannot bring back the old text and save it over the outside edit
+- `applyExternalText {id, text} -> {applied, reason?}` applies a disk change as one replacement between the common prefix and suffix, so the cursor and scroll stay. The page refuses it with `unsaved` while it holds unsaved text or while a save or flushed text has no answer from native, and with `otherNote` while it shows another note. An applied change stays out of the undo history, so ⌘Z cannot bring back the old text and save it over the outside edit
 - `flush {} -> {id, epoch, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
 - `saveReport {epoch, version, outcome, reason?}` tells the page what happened to the text a flush returned, once native has written it
+- `notice {text}` shows a toast for 6 s. `markDeleted {id}` shows "Deleted on disk" until the next save writes the note, and `markRestored {id}` takes it away when the file comes back with the bytes Margin holds. `noteMoved {from, to}` points the page's saves at the new name
 - `setMode {mode}`, `setSettings {...}`, `runCommand {name}` for menu-driven editor commands
 
 Web to native:
@@ -315,11 +316,12 @@ These invariants hold for every build. Each has a named test in `AppTests/FileSa
 
 - If the disk digest equals the digest of the bytes Margin last read or wrote, ignore the event. This covers the event Margin's own write causes.
 - If the editor has no unsaved changes, apply the disk text with `applyExternalText`, which keeps the cursor and scroll.
-- If the editor has unsaved changes, write the disk version, byte for byte, to `<title> (conflict <yyyy-MM-dd HHmm>).md` next to it first, numbered from 2 if that name is taken, then save the editor text to the note and show a toast naming the conflict file.
+- If the editor has unsaved changes, write the disk version, byte for byte, to `<title> (conflict <yyyy-MM-dd HHmm>).md` next to it first, numbered from 2 if that name is taken, then save the editor text to the note and show a toast naming the conflict file. A page that refuses because it shows another note gets no copy.
 - Margin takes the disk version as the note's base only after the page applied it or the conflict copy exists. If either fails, the outside edit is still news to the next save.
 - Every save reads the file first. FSEvents holds an event for 100 ms, so a save can reach the disk before Margin hears of an outside edit. When the bytes on disk are not the ones Margin last read or wrote, the save writes them to a conflict copy first and the toast names it.
-- If the file was deleted while open, or a folder above it was, keep the text in the editor, show "Deleted on disk", and recreate the file on the next edit.
-- If the file was renamed outside Margin, follow it when a new path has the inode Margin last read or wrote, even when the two halves arrive in separate deliveries, otherwise treat it as delete plus create.
+- If the file was deleted while open, or a folder above it was, keep the text in the editor, show "Deleted on disk", and recreate the file on the next edit. When a delivery or a rescan finds the file again, the banner goes, through `applyExternalText` for new bytes or `markRestored` for the same ones.
+- If the file was renamed outside Margin, follow it when a new path has the inode Margin last read or wrote, even when the two halves arrive in separate deliveries, otherwise treat it as delete plus create. A save the page posted under the old name before it heard `noteMoved` is written under the new one.
+- The user can open another note or folder while a delivery waits on the store, the index or the page. After each of those awaits Margin checks that the open note, its opening and the folder are the ones it started with, and stops if any changed.
 - A note still in iCloud Drive shows through its hidden `.<name>.icloud` placeholder. The list and the title search show it under its real name. Opening it asks iCloud to download it and shows it read-only with "Margin is downloading this note from iCloud." until the file arrives, then opens it with its text. Until then a save to it is refused as read-only.
 
 A storm test creates, edits and deletes 1,000 files outside the app and checks that the index matches the disk afterwards.

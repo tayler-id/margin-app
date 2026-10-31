@@ -14,8 +14,11 @@ final class FakeEditor: EditorChannel {
     }
     /// Makes flush never answer, like a stuck web view.
     var hangOnFlush = false
-    /// What the page answers to applyExternalText.
+    /// What the page answers to applyExternalText, and why when it refuses.
     var applies = true
+    var refusal = ApplyResult.Refusal.unsaved
+    /// Runs while applyExternalText is in flight, like a user who opens another note just then.
+    var whileApplying: (@MainActor () async -> Void)?
     /// Runs while openDocument is in flight, like a page that saves the moment it shows a note.
     var whileOpening: (@MainActor () async -> Void)?
 
@@ -25,7 +28,13 @@ final class FakeEditor: EditorChannel {
             self.whileOpening = nil
             await whileOpening()
         }
-        if case .applyExternalText = message { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(ApplyResult(applied: applies))) }
+        if case .applyExternalText = message {
+            if let whileApplying {
+                self.whileApplying = nil
+                await whileApplying()
+            }
+            return try JSONSerialization.jsonObject(with: JSONEncoder().encode(ApplyResult(applied: applies, reason: applies ? nil : refusal)))
+        }
         if message == .flush && hangOnFlush { try await Task.sleep(for: .seconds(30)) }
         guard message == .flush, !flushReplies.isEmpty, let reply = flushReplies.removeFirst() else { return nil }
         return try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply))
@@ -261,6 +270,167 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Renamed.md"))
     }
 
+    /// M4-P0-2: the user can open another note while a delivery waits on the store.
+    func testOpeningAnotherNoteWhileARenameIsFollowedKeepsThatNote() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Renamed.md"))
+        model.whileDelivering = { step in
+            guard step == .lookedForRename else { return }
+            self.model.whileDelivering = nil
+            await self.model.open(NoteID(relativePath: "B.md"))
+        }
+        await model.apply(FolderEvents(paths: ["A.md", "Renamed.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"), "the note the user opened stays open")
+        let result = await model.save(Save(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n"))
+        XCTAssertEqual(result, SaveResult(outcome: .written))
+        XCTAssertEqual(try text("B.md"), "beta typed\n")
+    }
+
+    func testOpeningAnotherNoteWhileADeleteIsHandledLeavesThatNoteUnmarked() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
+        model.whileDelivering = { step in
+            guard step == .lookedForRename else { return }
+            self.model.whileDelivering = nil
+            await self.model.open(NoteID(relativePath: "B.md"))
+        }
+        editor.sent = []
+        await changed("A.md")
+        XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md", "nothing marks B deleted after it opened")
+    }
+
+    func testOpeningAnotherNoteWhileAnOutsideEditIsReadLeavesTheEditorOnIt() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        model.whileDelivering = { step in
+            guard step == .readOutsideEdit else { return }
+            self.model.whileDelivering = nil
+            await self.model.open(NoteID(relativePath: "B.md"))
+        }
+        editor.sent = []
+        await changed("A.md")
+        XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md", "A's outside edit is not sent over B")
+    }
+
+    /// Putting a note back from the Trash keeps its inode, so the old path is not a rename target.
+    func testANoteMovedAwayAndBackKeepsItsNameAndBase() async throws {
+        let time = conflictTime
+        model.now = { time }
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        editor.sent = []
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".Trash"), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent(".Trash/A.md"))
+        await changed("A.md")
+        try FileManager.default.moveItem(at: root.appendingPathComponent(".Trash/A.md"), to: root.appendingPathComponent("A.md"))
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        let a = NoteID(relativePath: "A.md")
+        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a))])
+        await model.save(Save(id: a, epoch: model.epoch, version: 1, text: "alpha typed\n"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A (conflict 2026-10-26 1716).md").path), "the base survived, so the save makes no copy")
+    }
+
+    /// M4-P1-3: a page that shows another note gets no copy of a note it never held.
+    func testAnOutsideEditRefusedForAnotherNoteMakesNoCopy() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        let time = conflictTime
+        model.now = { time }
+        editor.applies = false
+        editor.refusal = .otherNote
+        editor.sent = []
+        try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A (conflict 2026-10-26 1716).md").path), "no copy")
+        XCTAssertEqual(editor.sent, [.applyExternalText(ApplyExternalText(id: NoteID(relativePath: "A.md"), text: "alpha from vim\n"))])
+    }
+
+    func testOpeningAnotherNoteWhileAnOutsideEditIsSentMakesOneCopy() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        let time = conflictTime
+        model.now = { time }
+        editor.applies = false
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha typed here\n")
+        editor.whileApplying = { await self.model.open(NoteID(relativePath: "B.md")) }
+        try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A (conflict 2026-10-26 1716 2).md").path), "the save that left A already kept the outside edit")
+        XCTAssertEqual(try text("A (conflict 2026-10-26 1716).md"), "alpha from vim\n")
+        XCTAssertEqual(try text("A.md"), "alpha typed here\n")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
+        XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md")
+    }
+
+    /// M4-P2-3: the page posts a save under the old name just before it hears of the rename.
+    func testASaveUnderTheOldNameAfterAFollowedRenameIsWrittenUnderTheNewName() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Renamed.md"))
+        await model.apply(FolderEvents(paths: ["A.md", "Renamed.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha typed\n"))
+        XCTAssertEqual(result, SaveResult(outcome: .written))
+        XCTAssertEqual(try text("Renamed.md"), "alpha typed\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A.md").path), "the old name stays gone")
+    }
+
+    /// M4-P2-1: a rescan that finds the deleted note again clears the deleted state.
+    func testARescanThatFindsTheDeletedNoteClearsDeletedOnDisk() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        editor.sent = []
+        try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        try Data("alpha\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        let a = NoteID(relativePath: "A.md")
+        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a)), .markDeleted(MarkDeleted(id: a))])
+    }
+
+    func testANoteThatComesBackWithTheSameBytesClearsDeletedOnDisk() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        editor.sent = []
+        try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        try Data("alpha\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        let a = NoteID(relativePath: "A.md")
+        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a))])
+    }
+
+    /// M4-P3-2: a delivery that finishes after a folder switch leaves the new folder alone.
+    private func deliverWhileSwitchingFolders(rescan: Bool) async throws {
+        await model.stopWatching()
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent("AppModelTests-other-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data("other\n".utf8).write(to: other.appendingPathComponent("Other.md"))
+        try Data("gamma\n".utf8).write(to: root.appendingPathComponent("C.md"))
+        model.whileDelivering = { step in
+            guard step == .indexed else { return }
+            self.model.whileDelivering = nil
+            try? await self.model.choose(other, remember: false)
+            await self.model.stopWatching()
+            self.editor.sent = []
+        }
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("C.md").path], rescan: rescan))
+        XCTAssertEqual(model.notes.map(\.id.relativePath), ["Other.md"], "the list holds the new folder's notes")
+        XCTAssertEqual(editor.sent.map(Self.kind).filter { $0.hasPrefix("markDeleted") }, [], "the new folder's open note is not marked deleted")
+    }
+
+    func testADeltaThatFinishesAfterAFolderSwitchLeavesTheNewFolderAlone() async throws {
+        try await deliverWhileSwitchingFolders(rescan: false)
+    }
+
+    func testARescanThatFinishesAfterAFolderSwitchLeavesTheNewFolderAlone() async throws {
+        try await deliverWhileSwitchingFolders(rescan: true)
+    }
+
     /// A note still in iCloud shows as loading, read-only, and opens with its text once the file lands.
     func testAnICloudNoteOpensAsLoadingThenWithItsTextOnceItArrives() async throws {
         await model.stopWatching()
@@ -409,6 +579,8 @@ final class AppModelTests: XCTestCase {
         case .openDocument(let open): "openDocument \(open.id.relativePath)"
         case .flush: "flush"
         case .saveReport(let report): "saveReport \(report.version) \(report.outcome.rawValue)"
+        case .markDeleted(let mark): "markDeleted \(mark.id.relativePath)"
+        case .notice: "notice"
         default: "other"
         }
     }

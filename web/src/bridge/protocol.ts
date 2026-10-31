@@ -46,6 +46,8 @@ export type NativeToWeb =
   | { type: "notice"; text: string }
   /** The open note's file is gone. The page keeps the text and says so until the next save writes it. */
   | { type: "markDeleted"; id: NoteId }
+  /** The open note's file is back with the bytes Margin last read or wrote, so "Deleted on disk" goes. */
+  | { type: "markRestored"; id: NoteId }
   /** The open note was renamed outside Margin, so its saves go to the new path. */
   | { type: "noteMoved"; from: NoteId; to: NoteId }
   | { type: "setMode"; mode: EditorMode }
@@ -74,9 +76,17 @@ export interface SaveResult {
   reason?: string;
 }
 
-/** The reply to applyExternalText. False when the page kept unsaved text or shows another note. */
+/**
+ * Why the page refused applyExternalText. `unsaved` covers text native has not written and a save
+ * native has not answered.
+ */
+export type ApplyRefusal = "unsaved" | "otherNote";
+export const applyRefusals: readonly ApplyRefusal[] = ["unsaved", "otherNote"];
+
+/** The reply to applyExternalText, with the reason when the page refused it. */
 export interface ApplyResult {
   applied: boolean;
+  reason?: ApplyRefusal;
 }
 
 /** The reply to pasteImage. */
@@ -210,6 +220,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, text: r.string("text") });
     case "markDeleted":
       return r.done({ type, id: r.string("id") });
+    case "markRestored":
+      return r.done({ type, id: r.string("id") });
     case "noteMoved":
       return r.done({ type, from: r.string("from"), to: r.string("to") });
     case "setMode":
@@ -261,7 +273,9 @@ export function decodeSaveResult(json: unknown): SaveResult {
 export function decodeApplyResult(json: unknown): ApplyResult {
   if (!isFields(json)) throw new BridgeError("applyExternalText reply must be an object");
   const r = new Reader(json, "applyExternalText reply");
-  return r.done({ applied: r.boolean("applied") });
+  const decoded: ApplyResult = { applied: r.boolean("applied") };
+  if (r.has("reason")) decoded.reason = r.oneOf("reason", applyRefusals);
+  return r.done(decoded);
 }
 
 export function decodePasteImageResult(json: unknown): PasteImageResult {

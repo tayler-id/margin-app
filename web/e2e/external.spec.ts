@@ -27,7 +27,7 @@ test("an outside edit applies in place, keeps the cursor and posts no save", asy
 test("an outside edit waits while the editor holds unsaved text", async ({ page }) => {
   await openWithCursorAfterOne(page);
   await page.keyboard.type("!");
-  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none\ntwo\n" })).toEqual({ applied: false });
+  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none\ntwo\n" })).toEqual({ applied: false, reason: "unsaved" });
   await expect(page.locator(".cm-content")).toHaveText("one!two");
 });
 
@@ -35,7 +35,7 @@ test("an outside edit waits while a save is in flight", async ({ page }) => {
   await openWithCursorAfterOne(page, { holdSaves: true });
   await page.keyboard.type("!");
   await expect.poll(async () => (await saves(page)).length, { timeout: 2000 }).toBe(1);
-  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none\ntwo\n" })).toEqual({ applied: false });
+  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none\ntwo\n" })).toEqual({ applied: false, reason: "unsaved" });
   await expect(page.locator(".cm-content")).toHaveText("one!two");
 });
 
@@ -50,7 +50,7 @@ test("an outside edit waits while a flushed save has no report", async ({ page }
   await openWithCursorAfterOne(page);
   await page.keyboard.type("!");
   expect(await receive(page, { type: "flush" })).toEqual({ id: "Note.md", epoch: 1, version: 1, text: "one!\ntwo\n" });
-  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none!\ntwo\n" })).toEqual({ applied: false });
+  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none!\ntwo\n" })).toEqual({ applied: false, reason: "unsaved" });
   await receive(page, { type: "saveReport", epoch: 1, version: 1, outcome: "written" });
   expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none!\ntwo\n" })).toEqual({ applied: true });
 });
@@ -66,7 +66,7 @@ test("undo after an applied outside edit leaves the outside text alone", async (
 
 test("an outside edit to a note that is not open is refused", async ({ page }) => {
   await openWithCursorAfterOne(page);
-  expect(await receive(page, { type: "applyExternalText", id: "Other.md", text: "other\n" })).toEqual({ applied: false });
+  expect(await receive(page, { type: "applyExternalText", id: "Other.md", text: "other\n" })).toEqual({ applied: false, reason: "otherNote" });
   await expect(page.locator(".cm-content")).toHaveText("onetwo");
 });
 
@@ -76,6 +76,16 @@ test("a note deleted on disk says so until the next edit writes it again", async
   await expect(page.locator(".banner.deleted")).toHaveText("Margin writes the note again on your next edit.");
   await page.keyboard.type("!");
   await expect.poll(() => saves(page), { timeout: 2000 }).toEqual([{ type: "save", id: "Note.md", epoch: 1, version: 1, text: "one!\ntwo\n" }]);
+  await expect(page.locator(".banner.deleted")).toHaveCount(0);
+});
+
+test("a note back on disk with the same bytes drops the deleted banner", async ({ page }) => {
+  await openWithCursorAfterOne(page);
+  await receive(page, { type: "markDeleted", id: "Note.md" });
+  await expect(page.locator(".banner.deleted")).toHaveCount(1);
+  await receive(page, { type: "markRestored", id: "Other.md" });
+  await expect(page.locator(".banner.deleted")).toHaveCount(1);
+  await receive(page, { type: "markRestored", id: "Note.md" });
   await expect(page.locator(".banner.deleted")).toHaveCount(0);
 });
 

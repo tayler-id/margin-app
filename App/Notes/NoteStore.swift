@@ -65,16 +65,15 @@ actor NoteStore {
         throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: id.relativePath])
     }
 
-    /// Which of `candidates` is the file `id` was, by inode, after `id`'s path went away.
-    func movedNote(_ id: NoteID, among candidates: [NoteID]) -> NoteID? {
-        guard let wanted = known[id]?.inode else { return nil }
-        return candidates.first { candidate in (try? url(for: candidate)).flatMap(inode(of:)) == wanted }
-    }
-
-    /// Carries what Margin knows about `from` over to `to`, after a rename outside Margin.
-    func move(_ from: NoteID, to: NoteID) {
-        known[to] = known[from]
-        known[from] = nil
+    /// Finds which of `candidates` is the file `id` was, by inode, after `id`'s path went away,
+    /// and carries what Margin knows about `id` over to it in the same step.
+    func follow(_ id: NoteID, among candidates: [NoteID]) -> NoteID? {
+        guard let wanted = known[id]?.inode,
+              let moved = candidates.first(where: { $0 != id && (try? url(for: $0)).flatMap(inode(of:)) == wanted })
+        else { return nil }
+        known[moved] = known[id]
+        known[id] = nil
+        return moved
     }
 
     private func inode(of url: URL) -> Int? {
@@ -97,6 +96,14 @@ actor NoteStore {
     func adopt(_ external: ExternalText, for id: NoteID) {
         guard let current = known[id] else { return }
         known[id] = Known(text: external.text, shape: external.shape, version: current.version, readOnly: external.readOnlyReason != nil, digest: external.digest, inode: external.inode)
+    }
+
+    /// Writes an outside edit to a conflict copy and adopts it in one step, so no save can land
+    /// between the two and copy the same bytes again.
+    func keep(_ external: ExternalText, of id: NoteID, at date: Date) throws -> NoteID {
+        let copy = try writeConflictCopy(of: id, data: external.data, at: date)
+        adopt(external, for: id)
+        return copy
     }
 
     /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see it.

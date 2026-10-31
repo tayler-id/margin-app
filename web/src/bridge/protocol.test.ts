@@ -43,6 +43,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   saveReport: { type: "saveReport", epoch: 3, version: 7, outcome: "failed", reason: "The disk is full." },
   notice: { type: "notice", text: "Kept the disk version as Groceries (conflict 2026-10-26 1716).md" },
   markDeleted: { type: "markDeleted", id: "Journal/Café.md" },
+  markRestored: { type: "markRestored", id: "Journal/Café.md" },
   noteMoved: { type: "noteMoved", from: "Journal/Café.md", to: "Archive/Café.md" },
   setMode: { type: "setMode", mode: "split" },
   setSettings: {
@@ -85,7 +86,8 @@ describe("bridge fixtures", () => {
     expect(decodeSaveResult(fixture("replies/save.json"))).toEqual({ outcome: "written" });
     expect(decodeSaveResult(fixture("replies/save-failed.json"))).toEqual({ outcome: "failed", reason: "The disk is full." });
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
-    expect(fixtureNames("replies")).toEqual(["applyExternalText", "flush", "flush-empty", "pasteImage", "save", "save-failed"]);
+    expect(decodeApplyResult(fixture("replies/applyExternalText-refused.json"))).toEqual({ applied: false, reason: "unsaved" });
+    expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "pasteImage", "save", "save-failed"]);
   });
 });
 

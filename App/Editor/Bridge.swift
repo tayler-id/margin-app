@@ -44,6 +44,8 @@ struct ApplyExternalText: Codable, Equatable, Sendable {
 struct Notice: Codable, Equatable, Sendable { var text: String }
 /// The open note's file is gone. The page keeps the text and says so until the next save writes it.
 struct MarkDeleted: Codable, Equatable, Sendable { var id: NoteID }
+/// The open note's file is back with the bytes Margin last read or wrote, so "Deleted on disk" goes.
+struct MarkRestored: Codable, Equatable, Sendable { var id: NoteID }
 /// The open note was renamed outside Margin, so its saves go to the new path.
 struct NoteMoved: Codable, Equatable, Sendable {
     var from: NoteID
@@ -76,6 +78,7 @@ enum NativeToWeb: Equatable, Sendable {
     case saveReport(SaveReport)
     case notice(Notice)
     case markDeleted(MarkDeleted)
+    case markRestored(MarkRestored)
     case noteMoved(NoteMoved)
     case setMode(SetMode)
     case setSettings(SetSettings)
@@ -125,8 +128,16 @@ struct FlushResult: Codable, Equatable, Sendable {
     var text: String
 }
 
-/// The reply to applyExternalText. False when the page kept unsaved text or shows another note.
-struct ApplyResult: Codable, Equatable, Sendable { var applied: Bool }
+/// The reply to applyExternalText, with the reason when the page refused it.
+struct ApplyResult: Codable, Equatable, Sendable {
+    enum Refusal: String, Codable, Sendable {
+        /// The page holds text native has not written, or a save native has not answered.
+        case unsaved
+        case otherNote
+    }
+    var applied: Bool
+    var reason: Refusal?
+}
 
 /// The reply to pasteImage.
 struct PasteImageResult: Codable, Equatable, Sendable { var relativePath: String }
@@ -207,6 +218,7 @@ extension NativeToWeb: Codable {
         case "saveReport": self = .saveReport(try SaveReport(from: decoder))
         case "notice": self = .notice(try Notice(from: decoder))
         case "markDeleted": self = .markDeleted(try MarkDeleted(from: decoder))
+        case "markRestored": self = .markRestored(try MarkRestored(from: decoder))
         case "noteMoved": self = .noteMoved(try NoteMoved(from: decoder))
         case "setMode": self = .setMode(try SetMode(from: decoder))
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
@@ -234,6 +246,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .markDeleted(let payload):
             try container.encode("markDeleted", forKey: .type)
+            try payload.encode(to: encoder)
+        case .markRestored(let payload):
+            try container.encode("markRestored", forKey: .type)
             try payload.encode(to: encoder)
         case .noteMoved(let payload):
             try container.encode("noteMoved", forKey: .type)

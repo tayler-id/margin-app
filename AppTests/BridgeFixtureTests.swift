@@ -38,6 +38,7 @@ final class BridgeFixtureTests: XCTestCase {
             "saveReport": .saveReport(SaveReport(epoch: 3, version: 7, outcome: .failed, reason: "The disk is full.")),
             "notice": .notice(Notice(text: "Kept the disk version as Groceries (conflict 2026-10-26 1716).md")),
             "markDeleted": .markDeleted(MarkDeleted(id: cafe)),
+            "markRestored": .markRestored(MarkRestored(id: cafe)),
             "noteMoved": .noteMoved(NoteMoved(from: cafe, to: NoteID(relativePath: "Archive/Café.md"))),
             "setMode": .setMode(SetMode(mode: .split)),
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
@@ -67,8 +68,9 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "flush", "flush-empty", "pasteImage", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "pasteImage", "save", "save-failed"])
         try assertFixture("replies/applyExternalText.json", decodesTo: ApplyResult(applied: true))
+        try assertFixture("replies/applyExternalText-refused.json", decodesTo: ApplyResult(applied: false, reason: .unsaved))
         try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n"))
         try assertFixture("replies/pasteImage.json", decodesTo: PasteImageResult(relativePath: "attachments/2026-10-25 14.20.03.png"))
         try assertFixture("replies/save.json", decodesTo: SaveResult(outcome: .written))
