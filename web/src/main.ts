@@ -1,5 +1,5 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
-import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
 import { decodeSaveResult, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
@@ -8,6 +8,7 @@ import { minimalChange } from "./editor/external";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
 import { editorLanguage } from "./editor/syntax";
+import { profileOf } from "./flavors/front-matter";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
 
@@ -90,6 +91,26 @@ function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
   return language;
 }
 
+/** The profile native sent for the open note, and the one its front matter picks, which wins. */
+let fallbackProfile: Profile = "all";
+let activeProfile: Profile = "all";
+const languageSlot = new Compartment();
+
+/** Front matter sits at the top, so only an edit there can change the note's flavor. */
+const followFlavor = EditorView.updateListener.of((update) => {
+  if (!update.docChanged) return;
+  let nearTop = false;
+  update.changes.iterChangedRanges((from) => {
+    if (from < 4096) nearTop = true;
+  });
+  if (!nearTop) return;
+  const next = profileOf(update.state.doc.sliceString(0, 65536), fallbackProfile);
+  if (next === activeProfile) return;
+  activeProfile = next;
+  // A listener may not dispatch while its update runs, so the swap waits for the next task.
+  setTimeout(() => update.view.dispatch({ effects: languageSlot.reconfigure(languageFor(next)) }), 0);
+});
+
 function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false, profile: Profile = "all"): EditorState {
   const clamp = (n: number) => Math.min(Math.max(n, 0), text.length);
   return EditorState.create({
@@ -99,7 +120,8 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       history(),
       drawSelection(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
-      languageFor(profile),
+      languageSlot.of(languageFor(profile)),
+      followFlavor,
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
       theme,
@@ -162,6 +184,8 @@ connect((message: NativeToWeb) => {
       scheduler.cancel();
       if (current.id !== "") states.set(current.id, view.state);
       current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0, inFlight: 0 };
+      fallbackProfile = message.profile;
+      activeProfile = profileOf(message.text, message.profile);
       failedVersion = undefined;
       showFailure(undefined);
       deleted.remove();
@@ -171,7 +195,7 @@ connect((message: NativeToWeb) => {
         view.setState(cached);
         if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
       } else {
-        view.setState(stateFor(message.text, message.selection, readOnly, message.profile));
+        view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
       }
       showBanner(message.readOnly);
       const terms = findTerms(view.state.doc.toString(), message.highlightTerms ?? []);

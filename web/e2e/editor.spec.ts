@@ -97,3 +97,24 @@ test("runCommand focus puts the caret in the editor", async ({ page }) => {
   await receive(page, { type: "runCommand", name: "focus" });
   expect(await page.evaluate(() => document.activeElement?.classList.contains("cm-content"))).toBe(true);
 });
+
+/** Whether the editor paints `mark` in ==mark== with a highlight surface. */
+function highlighted(page: import("@playwright/test").Page): Promise<boolean> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll(".cm-line span")].some((span) => span.textContent === "mark" && getComputedStyle(span).backgroundColor !== "rgba(0, 0, 0, 0)"),
+  );
+}
+
+test("the editor highlights by the note's flavor: when it opens and when the front matter changes", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "---\nflavor: github\n---\n==mark==\n", profile: "all" });
+  await page.waitForTimeout(100);
+  expect(await highlighted(page), "GitHub has no ==highlight==").toBe(false);
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowUp");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Alt+Shift+ArrowLeft");
+  await page.keyboard.type("obsidian");
+  await expect.poll(() => highlighted(page), { message: "Obsidian has ==highlight==", timeout: 2000 }).toBe(true);
+});
