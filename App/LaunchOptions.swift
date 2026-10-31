@@ -1,5 +1,9 @@
 import AppKit
 
+// Release compiles neither type, so it never reads a -Margin flag or acts on a margin:// URL.
+// tools/debug-surface.test.mjs holds that.
+
+#if DEBUG || PERF_PROBES
 /// Launch arguments that Debug builds accept so tests can point Margin at a temporary notes folder.
 struct LaunchOptions: Equatable, Sendable {
     var notesRoot: URL?
@@ -27,6 +31,9 @@ struct LaunchOptions: Equatable, Sendable {
     }
 }
 
+#endif
+
+#if DEBUG
 /// URLs that Debug builds accept so tests and tools can drive the panel without a click.
 enum DebugCommand: Equatable, Sendable {
     case toggle
@@ -40,10 +47,13 @@ enum DebugCommand: Equatable, Sendable {
             self = .toggle
         case "open":
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-            guard let path = query?.first(where: { $0.name == "path" })?.value, !path.isEmpty else { return nil }
+            guard let path = query?.first(where: { $0.name == "path" })?.value, !path.isEmpty, !path.hasPrefix("/"),
+                  !path.split(separator: "/").contains(where: { $0 == ".." || $0 == "." })
+            else { return nil }
             self = .open(path: path)
         default:
             return nil
         }
     }
 }
+#endif

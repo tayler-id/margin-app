@@ -103,6 +103,8 @@ import OSLog
 
     private func startModel() {
         editor.onSave = { [model] save in await model.save(save) }
+        editor.onReloaded = { [model] in Task { await model.reopen() } }
+        editor.onOpenNote = { [model] path in Task { await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) } }
         flushBeforeCloseAndSleep(model: model, panel: panel, sleep: sleepGate)
         connectSearch(model: model, field: panel.searchField, list: list, focusEditor: { [panel, editor] in
             panel.panel.makeFirstResponder(editor.webView)
@@ -110,7 +112,10 @@ import OSLog
         }, closePanel: { [panel] in panel.close() })
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
-        model.onFolderReady = { [panel] in panel.showEditor() }
+        model.onFolderReady = { [panel, editor, model] in
+            editor.notesRoot = model.store?.root
+            panel.showEditor()
+        }
         #if DEBUG
         model.start(override: launchOptions.notesRoot, askEvenIfSaved: launchOptions.firstRun)
         #else

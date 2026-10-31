@@ -1,0 +1,72 @@
+// M0-P2-3: Release builds must not read -Margin launch flags or act on margin:// URLs. Release
+// defines neither DEBUG nor PERF_PROBES, so every line that names those types or flags has to
+// sit in a branch that Release does not compile.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, dirname, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const watched = /\bLaunchOptions\b|\bDebugCommand\b|"-Margin[A-Za-z]+"/;
+
+function swiftFiles(dir) {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? swiftFiles(join(dir, entry.name)) : entry.name.endsWith(".swift") ? [join(dir, entry.name)] : [],
+  );
+}
+
+/** Evaluates a compilation condition such as `DEBUG || PERF_PROBES` with the given flags set. */
+export function evaluate(condition, flags) {
+  const expression = condition.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (name) => (name === "true" || name === "false" ? name : flags.has(name) ? "true" : "false"));
+  if (!/^[\strufalse|&!()]*$/.test(expression)) throw new Error(`cannot read the condition ${condition}`);
+  return Function(`return (${expression});`)();
+}
+
+/** The lines of a Swift file that a build with `flags` compiles, by #if, #elseif, #else and #endif. */
+export function compiledLines(source, flags) {
+  const stack = [];
+  const lines = [];
+  source.split("\n").forEach((line, index) => {
+    const directive = /^\s*#(if|elseif|else|endif)\b\s*(.*)$/.exec(line);
+    if (directive) {
+      const [, kind, condition] = directive;
+      if (kind === "if") stack.push({ taken: evaluate(condition, flags), active: evaluate(condition, flags) });
+      else if (kind === "elseif") {
+        const top = stack.at(-1);
+        top.active = !top.taken && evaluate(condition, flags);
+        top.taken ||= top.active;
+      } else if (kind === "else") {
+        const top = stack.at(-1);
+        top.active = !top.taken;
+        top.taken = true;
+      } else stack.pop();
+      return;
+    }
+    if (stack.every((frame) => frame.active)) lines.push({ number: index + 1, text: line });
+  });
+  if (stack.length !== 0) throw new Error("unbalanced #if");
+  return lines;
+}
+
+test("the condition reader follows #if, #elseif and #else", () => {
+  const source = ["a", "#if DEBUG || PERF_PROBES", "b", "#elseif X", "c", "#else", "d", "#endif", "e"].join("\n");
+  assert.deepEqual(compiledLines(source, new Set()).map((l) => l.text), ["a", "d", "e"]);
+  assert.deepEqual(compiledLines(source, new Set(["PERF_PROBES"])).map((l) => l.text), ["a", "b", "e"]);
+  assert.deepEqual(compiledLines("#if DEBUG || true\nx\n#endif", new Set()).map((l) => l.text), ["x"], "Swift's true stays true");
+});
+
+test("Release defines neither DEBUG nor PERF_PROBES", () => {
+  const project = readFileSync(join(root, "project.yml"), "utf8");
+  const release = /^    Release:\n((?:      .*\n)*)/m.exec(project)?.[1] ?? "";
+  assert.doesNotMatch(release, /DEBUG|PERF_PROBES/);
+});
+
+test("no line Release compiles names LaunchOptions, DebugCommand or a -Margin flag", () => {
+  const offenders = swiftFiles(join(root, "App")).flatMap((file) =>
+    compiledLines(readFileSync(file, "utf8"), new Set())
+      .filter((line) => watched.test(line.text))
+      .map((line) => `${relative(root, file)}:${line.number}: ${line.text.trim()}`),
+  );
+  assert.deepEqual(offenders, []);
+});

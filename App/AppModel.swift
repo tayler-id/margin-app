@@ -126,6 +126,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// Shows the open note again under a new opening, read from disk, after the page reloaded.
+    func reopen() async {
+        guard let id = openNote, let store else { return }
+        do {
+            let note = try await store.read(id)
+            epoch += 1
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
+        } catch {
+            log.error("could not show \(id.relativePath, privacy: .public) again: \(String(describing: error), privacy: .public)")
+        }
+    }
+
     /// Writes an empty note titled `title` and opens it. A note with that name opens as it is.
     func create(title: String) async {
         guard let store else { return }

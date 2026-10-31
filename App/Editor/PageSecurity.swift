@@ -1,0 +1,52 @@
+import Foundation
+
+/// Maps margin-file:///<path> to a file under the notes root, so the preview can show images and
+/// attachments, and refuses anything that leaves the root: `..`, percent-encoded `..`, and
+/// symlinks that point outside.
+enum NoteFileResource {
+    static let scheme = "margin-file"
+
+    static func resolve(_ url: URL, in root: URL) -> URL? {
+        guard url.scheme == scheme, (url.host() ?? "").isEmpty else { return nil }
+        let names = url.path(percentEncoded: false).split(separator: "/", omittingEmptySubsequences: true)
+        guard !names.isEmpty, !names.contains(where: { $0 == ".." || $0 == "." }) else { return nil }
+        let base = root.standardizedFileURL.resolvingSymlinksInPath().path
+        let candidate = names.reduce(root) { $0.appendingPathComponent(String($1)) }.resolvingSymlinksInPath()
+        guard candidate.path.hasPrefix(base + "/") else { return nil }
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: candidate.path, isDirectory: &isDirectory), !isDirectory.boolValue else { return nil }
+        return candidate
+    }
+}
+
+/// The editor page's Content-Security-Policy. index.html carries the widest form as a meta tag;
+/// the header narrows it, and `https:` leaves img-src when remote images are off.
+enum ContentSecurityPolicy {
+    static func header(remoteImages: Bool) -> String {
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); font-src 'self'; connect-src 'none'"
+    }
+}
+
+/// What the editor page's web view does with a navigation: it stays on its page, anchors on it
+/// included, hands web and mail links to the system and note links to Margin, and refuses the rest.
+enum NavigationDecision: Equatable, Sendable {
+    case allow
+    case cancel
+    case openExternally(URL)
+    case openNote(String)
+
+    static func decide(_ url: URL?, isMainFrame: Bool, page: URL) -> NavigationDecision {
+        guard let url, isMainFrame else { return .cancel }
+        var withoutFragment = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        withoutFragment?.fragment = nil
+        if withoutFragment?.url == page { return .allow }
+        switch url.scheme?.lowercased() {
+        case "http", "https", "mailto": return .openExternally(url)
+        case WebResource.scheme where url.host() == WebResource.host:
+            let path = url.path(percentEncoded: false)
+            guard path.lowercased().hasSuffix(".md") else { return .cancel }
+            return .openNote(String(path.drop { $0 == "/" }))
+        default: return .cancel
+        }
+    }
+}

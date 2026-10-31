@@ -12,8 +12,39 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
         self.root = root
     }
 
+    /// The response headers for a bundled file. The page's HTML carries the CSP header.
+    static func headers(for file: URL, length: Int, remoteImages: Bool) -> [String: String] {
+        var headers = ["Content-Type": WebResource.mimeType(for: file), "Content-Length": String(length)]
+        if file.pathExtension == "html" { headers["Content-Security-Policy"] = ContentSecurityPolicy.header(remoteImages: remoteImages) }
+        return headers
+    }
+
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url, let file = WebResource.resolve(url, in: root), let data = try? Data(contentsOf: file) else {
+            task.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+        let headers = Self.headers(for: file, length: data.count, remoteImages: true)
+        if let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
+            task.didReceive(response)
+        }
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+}
+
+/// Serves images and attachments from the notes root at margin-file:///<path>, through NoteFileResource.
+final class NoteFileSchemeHandler: NSObject, WKURLSchemeHandler {
+    private let root: @MainActor () -> URL?
+
+    init(root: @escaping @MainActor () -> URL?) {
+        self.root = root
+    }
+
+    @MainActor func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+        guard let url = task.request.url, let root = root(), let file = NoteFileResource.resolve(url, in: root), let data = try? Data(contentsOf: file) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
@@ -43,19 +74,60 @@ final class EditorContainerView: NSView {
 
 /// Owns the one WKWebView, created and loaded at launch and never torn down, because a cold
 /// load takes 160 to 220 ms on this Mac.
-@MainActor final class EditorHost: NSObject, WKScriptMessageHandlerWithReply, EditorChannel {
+@MainActor final class EditorHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, EditorChannel {
     let container = EditorContainerView()
     let webView: WKWebView
     private(set) var loadedBundleHash: String?
     private var readyWaiters: [CheckedContinuation<Void, Never>] = []
     /// Called for every save message the page posts. What it returns is the page's reply.
     var onSave: ((Save) async -> SaveResult)?
+    /// Called when the page is ready again after its web content process died.
+    var onReloaded: (() -> Void)?
+    /// Called with a note's relative path when the page follows a link to it.
+    var onOpenNote: ((String) -> Void)?
+    /// The notes folder, which margin-file:// serves from.
+    var notesRoot: URL?
+    private var reloading = false
+    private let page: URL = {
+        var page = URLComponents()
+        page.scheme = WebResource.scheme
+        page.host = WebResource.host
+        page.path = "/index.html"
+        return page.url ?? URL(fileURLWithPath: "/")
+    }()
+
+    /// The page is gone with its process, so it is not ready until it loads again and says so.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        log.error("the editor's web content process died; reloading the page")
+        loadedBundleHash = nil
+        reloading = true
+        webView.load(URLRequest(url: page))
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        switch NavigationDecision.decide(action.request.url, isMainFrame: action.targetFrame?.isMainFrame ?? false, page: page) {
+        case .allow:
+            decisionHandler(.allow)
+        case .cancel:
+            decisionHandler(.cancel)
+        case .openExternally(let url):
+            decisionHandler(.cancel)
+            NSWorkspace.shared.open(url)
+        case .openNote(let path):
+            decisionHandler(.cancel)
+            onOpenNote?(path)
+        }
+    }
 
     init(webRoot: URL) {
         let configuration = WKWebViewConfiguration()
         configuration.setURLSchemeHandler(AppSchemeHandler(root: webRoot), forURLScheme: WebResource.scheme)
+        var notes: (() -> URL?)?
+        configuration.setURLSchemeHandler(NoteFileSchemeHandler(root: { notes?() }), forURLScheme: NoteFileResource.scheme)
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
+        notes = { [weak self] in self?.notesRoot }
+        webView.navigationDelegate = self
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "margin")
         webView.setValue(false, forKey: "drawsBackground")
         webView.translatesAutoresizingMaskIntoConstraints = false
@@ -67,11 +139,7 @@ final class EditorContainerView: NSView {
             webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
         ])
-        var page = URLComponents()
-        page.scheme = WebResource.scheme
-        page.host = WebResource.host
-        page.path = "/index.html"
-        if let url = page.url { webView.load(URLRequest(url: url)) }
+        webView.load(URLRequest(url: page))
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
@@ -93,6 +161,10 @@ final class EditorContainerView: NSView {
                 log.notice("ready bundleHash=\(ready.bundleHash, privacy: .public)")
                 readyWaiters.forEach { $0.resume() }
                 readyWaiters.removeAll()
+                if reloading {
+                    reloading = false
+                    onReloaded?()
+                }
             case .save(let save):
                 let result = await onSave?(save) ?? SaveResult(outcome: .failed, reason: "Margin is not ready to save yet.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(result)), nil)

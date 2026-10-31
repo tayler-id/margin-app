@@ -43,4 +43,13 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open"))))
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open?path="))))
     }
+
+    /// M0-P3-4: margin://open names a note under the root, never an absolute path or one with `..`.
+    func testOpenURLRefusesAbsolutePathsAndDotDot() throws {
+        for path in ["/etc/hosts", "../x.md", "a/../../x.md", "a/.."] {
+            let url = try XCTUnwrap(URL(string: "margin://open?path=\(path.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? path)"))
+            XCTAssertNil(DebugCommand(url: url), path)
+        }
+        XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open?path=a/b.md"))), .open(path: "a/b.md"))
+    }
 }

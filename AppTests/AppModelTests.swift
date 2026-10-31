@@ -480,6 +480,17 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plans.md"), epoch: model.epoch, text: "", profile: .all)))
     }
 
+    /// After the web content process dies, the reloaded page shows the open note again, from disk.
+    func testReopeningShowsTheOpenNoteAgainUnderANewOpening() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        let before = model.epoch
+        try Data("alpha on disk\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        editor.sent = []
+        await model.reopen()
+        XCTAssertEqual(model.epoch, before + 1)
+        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: before + 1, text: "alpha on disk\n", profile: .all)))
+    }
+
     func testASaveMessageWritesTheNote() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))

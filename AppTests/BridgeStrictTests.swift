@@ -111,4 +111,20 @@ final class BridgeStrictTests: XCTestCase {
             "ignored a second ready, bundleHash=second",
         ])
     }
+
+    /// M1-P2-1: a crashed web content process leaves a blank editor unless the page reloads.
+    func testAWebContentCrashWaitsForTheReloadedPageAndReportsIt() async {
+        let host = host()
+        var reloaded = 0
+        host.onReloaded = { reloaded += 1 }
+        _ = await host.receive(["type": "ready", "bundleHash": "abc"])
+        host.webViewWebContentProcessDidTerminate(host.webView)
+        XCTAssertNil(host.loadedBundleHash, "a crashed page is not ready")
+        XCTAssertEqual(reloaded, 0)
+        _ = await host.receive(["type": "ready", "bundleHash": "abc"])
+        XCTAssertEqual(host.loadedBundleHash, "abc")
+        XCTAssertEqual(reloaded, 1, "the reloaded page's ready is reported once")
+        _ = await host.receive(["type": "ready", "bundleHash": "abc"])
+        XCTAssertEqual(reloaded, 1, "a second ready without a crash is ignored")
+    }
 }

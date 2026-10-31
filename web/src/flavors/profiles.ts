@@ -1,3 +1,4 @@
+/// <reference path="./plugins.d.ts" />
 import Markdown, { type MarkdownIt, type StateCore } from "markdown-it";
 import abbr from "markdown-it-abbr";
 import attrs from "markdown-it-attrs";
