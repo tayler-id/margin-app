@@ -123,6 +123,24 @@ export const extensions: Record<ExtensionName, Extension> = {
   criticMarkup: { label: "CriticMarkup", syntax: "`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`, `{== ==}`, `{>> <<}`", source: "Margin rule", apply: criticMarkup },
 };
 
+/** Constructs Margin does not render, what it shows instead, and why. docs/flavors.md lists them. */
+export const unsupported = [
+  { construct: "Pandoc citations and cross-references", shown: "Plain text", reason: "They need a bibliography and a numbering pass over the whole document." },
+  { construct: "MDX JSX", shown: "The Markdown renders and the JSX shows as code", reason: "Margin runs no components." },
+  { construct: "R Markdown and Quarto code execution", shown: "Code blocks", reason: "Margin never runs code from a note." },
+  { construct: "PlantUML and Graphviz", shown: "Code blocks", reason: "They need external tools." },
+] as const;
+
+/** Each profile's name as people write it. */
+export const profileLabels: Record<ProfileName, string> = {
+  commonmark: "CommonMark",
+  github: "GitHub",
+  obsidian: "Obsidian",
+  pandoc: "Pandoc",
+  multimarkdown: "MultiMarkdown",
+  all: "All",
+};
+
 /** The extensions still to build, each with the box that builds it. */
 export function unbuilt(): string[] {
   return Object.entries(extensions).flatMap(([name, extension]: [string, Extension]) => (extension.lands ? [`${name} ${extension.lands}`] : []));

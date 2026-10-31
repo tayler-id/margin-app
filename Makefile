@@ -29,7 +29,7 @@ build: ## xcodegen generate plus a Debug build
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug build
 
-check: ## Tool tests, deps, typecheck, design lint, Vitest, Playwright WebKit and Swift unit tests; flavors doc when it lands
+check: ## Tool tests, deps, typecheck, design lint, flavors doc staleness, Vitest, Playwright WebKit and Swift unit tests
 	node tools/plant.mjs --check-clean
 	node --test 'tools/*.test.mjs'
 	node tools/check-deps.mjs
@@ -79,7 +79,7 @@ shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name> APPEARANCE
 	APPEARANCE="$(APPEARANCE)" tools/shot.sh "$(NAME)"
 
 flavors-doc: ## Regenerates docs/flavors.md from profiles.ts
-	$(call pending,M5.9)
+	cd web && MARGIN_WRITE_FLAVORS_DOC=1 npx vitest run src/flavors/flavors-doc.test.ts
 
 install: ## Release build to /Applications, launch, launch at login
 	$(call pending,M11.3)
