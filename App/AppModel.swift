@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import OSLog
 
@@ -145,6 +146,33 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             if mode != .edit { _ = try? await editor.send(.setMode(SetMode(mode: mode))) }
         } catch {
             log.error("could not show \(id.relativePath, privacy: .public) again: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Opens a web or mail link in its default app. Tests replace it.
+    var openExternally: @MainActor (URL) -> Void = { _ = NSWorkspace.shared.open($0) }
+
+    /// Follows a link clicked in the preview, as ⌘-click in the editor does. A note link opens only
+    /// a note the index knows.
+    func openLink(_ href: String) async {
+        switch LinkRoute.decide(href, from: openNote) {
+        case .external(let url):
+            openExternally(url)
+        case .note(let id) where notes.contains { $0.id == id }:
+            await open(id)
+        case .note(let id):
+            log.notice("no note at \(id.relativePath, privacy: .public) for a link")
+        case .none:
+            log.notice("a link went nowhere")
+        }
+    }
+
+    /// Follows a wikilink clicked in the preview, and creates its note when `create` is set and none matches.
+    func openWikiLink(_ target: String, create: Bool) async {
+        if let id = LinkRoute.wikilink(target, among: notes) {
+            await open(id)
+        } else if create, let title = LinkRoute.newNoteTitle(for: target) {
+            await self.create(title: title)
         }
     }
 

@@ -1,0 +1,67 @@
+import { blockLine, isBlockMark } from "./blocks";
+
+// Clicks in the preview: a task checkbox toggles its line in the source, and a link goes to
+// native the way ⌘-click in the editor does, so the preview never navigates away from itself.
+
+/** The 0-based source line of the block element around `element`, from its offset and its block's start line. */
+export function sourceLineOf(element: Element, root: Element): number | undefined {
+  const holder = element.closest("[data-source-line]");
+  let top: Node | null = element;
+  while (top && top.parentNode !== root) top = top.parentNode;
+  if (!holder || !top || !root.contains(holder)) return undefined;
+  for (let node: Node | null = top; node; node = node.previousSibling) {
+    if (!isBlockMark(node)) continue;
+    const line = blockLine(node);
+    return line === undefined ? undefined : line + Number(holder.getAttribute("data-source-line"));
+  }
+  return undefined;
+}
+
+const taskMarker = /^((?:[ \t]*>)*[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+\[)([ xX])\]/;
+
+/** Where the box character of a task item sits on `line`, and what it toggles to, if the line is a task item. */
+export function taskToggle(line: string): { at: number; insert: string } | undefined {
+  const match = taskMarker.exec(line);
+  if (!match?.[1] || match[2] === undefined) return undefined;
+  return { at: match[1].length, insert: match[2] === " " ? "x" : " " };
+}
+
+export interface ClickHandlers {
+  toggleTask(line: number): void;
+  openLink(href: string): void;
+  openWikiLink(target: string, create: boolean): void;
+}
+
+/**
+ * Routes clicks in `preview`. A task checkbox toggles its source line. A wikilink to a note opens
+ * it, and creates it when missing, while an embed of another file only opens it. A link to `#id`
+ * scrolls the preview to that element. Any other link goes to native as it is written.
+ */
+export function routePreviewClicks(preview: HTMLElement, handlers: ClickHandlers): void {
+  preview.addEventListener("click", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const box = target?.closest("input[type=checkbox]");
+    if (box && preview.contains(box)) {
+      event.preventDefault();
+      const line = sourceLineOf(box, preview);
+      if (line !== undefined) handlers.toggleTask(line);
+      return;
+    }
+    const link = target?.closest("a");
+    if (!link || !preview.contains(link)) return;
+    event.preventDefault();
+    const wikilink = link.getAttribute("data-target");
+    if (link.classList.contains("wikilink") && wikilink !== null) {
+      handlers.openWikiLink(wikilink, !link.classList.contains("embed"));
+      return;
+    }
+    const href = link.getAttribute("href") ?? "";
+    if (href.startsWith("#")) {
+      const id = decodeURIComponent(href.slice(1));
+      const element = id === "" ? null : preview.querySelector(`[id="${CSS.escape(id)}"]`);
+      element?.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (href !== "") handlers.openLink(href);
+  });
+}

@@ -60,8 +60,8 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - ⌘1 shows the editor only. ⌘2 shows editor and preview side by side. ⌘3 shows the preview only. Below 900 points of panel width, split mode stacks the preview under the editor. The page sees only its own width, so it stacks below a 651-point editor area, which is a 900-point panel less the 248-point note list and its hairline.
 - The preview updates on every change within the budget. Scroll position, images and rendered diagrams stay in place while you type.
 - Editor and preview scroll together in split mode, matched by source line.
-- Clicking a task checkbox in the preview toggles that task in the source.
-- Clicking a link in the preview behaves like ⌘-click in the editor. The preview never navigates away from itself.
+- Clicking a task checkbox in the preview toggles that task in the source, unless the note is read-only. The preview enables task checkboxes; exported HTML keeps them disabled.
+- Clicking a link in the preview behaves like ⌘-click in the editor. The preview never navigates away from itself. A relative `.md` link is read from the open note's folder and opens only a note inside the notes folder that the index knows. A wikilink finds its note by path, then by a path that ends with it, then by title, all ignoring case, and a shallower note wins a tie. A missing note is created at the top of the notes folder under the link's last name, but a missing embed is not. A `#id` link scrolls the preview to that element. Other schemes and other files do nothing.
 - The preview follows the system light or dark appearance.
 - ⌘P prints the preview. ⌥⌘C copies the rendered note as HTML. Export… writes HTML or PDF through a save panel.
 

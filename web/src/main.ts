@@ -12,6 +12,7 @@ import { profileOf } from "./flavors/front-matter";
 import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, reconcile } from "./preview/blocks";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
+import { routePreviewClicks, taskToggle } from "./preview/clicks";
 import { ScrollSync } from "./preview/scroll-sync";
 import { sanitize } from "./preview/sanitize";
 import "./editor/editor.css";
@@ -159,13 +160,32 @@ const scrollSync = new ScrollSync(view, preview, () => panes.dataset.mode === "s
 const renderers = new Map<Profile, BlockRenderer>();
 let previewFrame = 0;
 
-/** A changed preview block, sanitized, parsed, and filled with math, code and diagrams already drawn for the same source. */
+/**
+ * A changed preview block, sanitized, parsed, and filled with math, code and diagrams already
+ * drawn for the same source. Its task checkboxes are enabled, since clicking one toggles the task
+ * in the source. The renderer writes them disabled for exported HTML.
+ */
 function buildBlock(html: string): Node[] {
   const holder = document.createElement("div");
   holder.innerHTML = sanitize(html);
   fillFromCache(holder);
+  for (const box of holder.querySelectorAll("input[type=checkbox][disabled]")) box.removeAttribute("disabled");
   return [...holder.childNodes];
 }
+
+routePreviewClicks(preview, {
+  toggleTask(line) {
+    const { doc, readOnly } = view.state;
+    if (readOnly || line < 0 || line >= doc.lines) return;
+    const text = doc.line(line + 1);
+    const toggle = taskToggle(text.text);
+    if (!toggle) return;
+    const at = text.from + toggle.at;
+    view.dispatch({ changes: { from: at, to: at + 1, insert: toggle.insert }, userEvent: "input.toggle" });
+  },
+  openLink: (href) => void post({ type: "openLink", href }).catch((error: unknown) => console.error("openLink failed", error)),
+  openWikiLink: (target, create) => void post({ type: "openWikiLink", target, create }).catch((error: unknown) => console.error("openWikiLink failed", error)),
+});
 
 /**
  * Renders the note into the preview on the next animation frame, once a frame however many edits

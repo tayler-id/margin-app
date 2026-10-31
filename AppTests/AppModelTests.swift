@@ -627,6 +627,40 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(suggested, root)
     }
 
+    func testALinkToANoteBesideTheOpenOneOpensIt() async throws {
+        await model.openLink("A.md")
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md"], "B's text is flushed before A opens, as for any switch")
+    }
+
+    func testAWebLinkGoesToTheDefaultBrowserAndOpensNoNote() async throws {
+        var opened: [URL] = []
+        model.openExternally = { opened.append($0) }
+        await model.openLink("https://example.com/a")
+        XCTAssertEqual(opened, [try XCTUnwrap(URL(string: "https://example.com/a"))])
+        XCTAssertEqual(editor.sent.map(Self.kind), [])
+    }
+
+    func testALinkThatLeavesTheFolderOrNamesNoNoteOpensNothing() async throws {
+        var opened: [URL] = []
+        model.openExternally = { opened.append($0) }
+        for href in ["../A.md", "Missing.md", "file:///etc/hosts", "Doc.pdf"] { await model.openLink(href) }
+        XCTAssertEqual(editor.sent.map(Self.kind), [])
+        XCTAssertEqual(opened, [])
+    }
+
+    func testAWikilinkOpensTheNoteWithThatTitleIgnoringCase() async throws {
+        await model.openWikiLink("a#Section", create: true)
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md"])
+    }
+
+    func testAWikilinkToAMissingNoteCreatesAndOpensItButAnEmbedDoesNot() async throws {
+        await model.openWikiLink("Gone.pdf", create: false)
+        XCTAssertEqual(editor.sent.map(Self.kind), [])
+        await model.openWikiLink("New Idea#Part", create: true)
+        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument New Idea.md"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("New Idea.md").path))
+    }
+
     private static func kind(_ message: NativeToWeb) -> String {
         switch message {
         case .openDocument(let open): "openDocument \(open.id.relativePath)"

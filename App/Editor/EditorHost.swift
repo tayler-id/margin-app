@@ -85,6 +85,10 @@ final class EditorContainerView: NSView {
     var onReloaded: (() -> Void)?
     /// Called with a note's relative path when the page follows a link to it.
     var onOpenNote: ((String) -> Void)?
+    /// A link clicked in the preview, as written in the note.
+    var onOpenLink: ((String) -> Void)?
+    /// A wikilink clicked in the preview, and whether a missing note should be made for it.
+    var onOpenWikiLink: ((String, Bool) -> Void)?
     /// The notes folder, which margin-file:// serves from.
     var notesRoot: URL?
     private var reloading = false
@@ -168,7 +172,11 @@ final class EditorContainerView: NSView {
             case .save(let save):
                 let result = await onSave?(save) ?? SaveResult(outcome: .failed, reason: "Margin is not ready to save yet.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(result)), nil)
-            case .openLink, .openWikiLink, .pasteImage, .perf:
+            case .openLink(let link):
+                onOpenLink?(link.href)
+            case .openWikiLink(let link):
+                onOpenWikiLink?(link.target, link.create)
+            case .pasteImage, .perf:
                 log.error("unhandled page message \(message.type, privacy: .public)")
             }
             return (nil, nil)

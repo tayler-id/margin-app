@@ -104,12 +104,23 @@ final class BridgeStrictTests: XCTestCase {
             .map(\.composedMessage)
         let errors = messages.drop { $0 != marker }.dropFirst().filter { $0.hasPrefix("unhandled") || $0.hasPrefix("ignored") }
         XCTAssertEqual(Array(errors), [
-            "unhandled page message openLink",
-            "unhandled page message openWikiLink",
             "unhandled page message pasteImage",
             "unhandled page message perf",
             "ignored a second ready, bundleHash=second",
         ])
+    }
+
+    func testLinksThePageOpensReachTheirHandlers() async {
+        let host = host()
+        var links: [String] = []
+        var wikilinks: [String] = []
+        host.onOpenLink = { links.append($0) }
+        host.onOpenWikiLink = { wikilinks.append("\($0) \($1)") }
+        _ = await host.receive(["type": "openLink", "href": "../Other.md#part"])
+        _ = await host.receive(["type": "openWikiLink", "target": "Groceries", "create": true])
+        _ = await host.receive(["type": "openWikiLink", "target": "Scan.pdf", "create": false])
+        XCTAssertEqual(links, ["../Other.md#part"])
+        XCTAssertEqual(wikilinks, ["Groceries true", "Scan.pdf false"])
     }
 
     /// M1-P2-1: a crashed web content process leaves a blank editor unless the page reloads.

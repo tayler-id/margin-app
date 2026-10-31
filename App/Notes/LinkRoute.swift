@@ -1,0 +1,50 @@
+import Foundation
+
+/// Where a link clicked in the preview goes.
+enum LinkRoute: Equatable, Sendable {
+    case external(URL)
+    case note(NoteID)
+    case none
+
+    /// Web and mail links open in their default apps. A relative `.md` link opens that note, read
+    /// from the open note's folder, unless it climbs out of the notes folder. Anything else goes nowhere.
+    static func decide(_ href: String, from note: NoteID?) -> LinkRoute {
+        if let url = URL(string: href), let scheme = url.scheme?.lowercased() {
+            return ["http", "https", "mailto"].contains(scheme) ? .external(url) : .none
+        }
+        let path = String(href.prefix { $0 != "#" && $0 != "?" })
+        guard let decoded = path.removingPercentEncoding, !decoded.hasPrefix("/"), decoded.lowercased().hasSuffix(".md") else { return .none }
+        var names = note.map { $0.relativePath.split(separator: "/").dropLast().map(String.init) } ?? []
+        for name in decoded.split(separator: "/", omittingEmptySubsequences: true) {
+            switch name {
+            case ".": continue
+            case "..": if names.popLast() == nil { return .none }
+            default: names.append(String(name))
+            }
+        }
+        guard !names.isEmpty else { return .none }
+        return .note(NoteID(relativePath: names.joined(separator: "/").precomposedStringWithCanonicalMapping))
+    }
+
+    /// The note a wikilink names: its path from the notes folder, then a path that ends with it,
+    /// then its title, all ignoring case. A shallower note wins a tie.
+    static func wikilink(_ target: String, among notes: [NoteMeta]) -> NoteID? {
+        let name = target.prefix { $0 != "#" }.trimmingCharacters(in: .whitespaces).precomposedStringWithCanonicalMapping
+        guard !name.isEmpty else { return nil }
+        let path = (name.lowercased().hasSuffix(".md") ? name : name + ".md").lowercased()
+        let depth = { (note: NoteMeta) in note.id.relativePath.split(separator: "/").count }
+        let ordered = notes.sorted { depth($0) != depth($1) ? depth($0) < depth($1) : $0.id.relativePath < $1.id.relativePath }
+        if let exact = ordered.first(where: { $0.id.relativePath.lowercased() == path }) { return exact.id }
+        if name.contains("/"), let ending = ordered.first(where: { $0.id.relativePath.lowercased().hasSuffix("/" + path) }) { return ending.id }
+        let title = String(path.split(separator: "/").last ?? "").dropLast(3)
+        return ordered.first { $0.title.lowercased() == title }?.id
+    }
+
+    /// The title a missing wikilink's new note gets: its last name, without a heading. Nil for a
+    /// name that would make a hidden file or climb a folder.
+    static func newNoteTitle(for target: String) -> String? {
+        let last = target.prefix { $0 != "#" }.split(separator: "/").last.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        guard !last.isEmpty, !last.hasPrefix(".") else { return nil }
+        return last.precomposedStringWithCanonicalMapping
+    }
+}
