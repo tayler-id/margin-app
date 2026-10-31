@@ -5,6 +5,7 @@
   --tertiary-label: rgba(0, 0, 0, 0.26);
   --selection: rgba(0, 0, 0, 0.12);
   --search-term: rgba(0, 0, 0, 0.08);
+  --note-highlight: rgba(0, 0, 0, 0.045);
   --hairline: rgba(0, 0, 0, 0.1);
   --failure: rgb(255, 56, 60);
   --toast-surface: rgba(255, 255, 255, 0.96);
@@ -17,6 +18,7 @@
     --tertiary-label: rgba(255, 255, 255, 0.3);
     --selection: rgba(255, 255, 255, 0.16);
     --search-term: rgba(255, 255, 255, 0.12);
+    --note-highlight: rgba(255, 255, 255, 0.07);
     --hairline: rgba(255, 255, 255, 0.12);
     --failure: rgb(255, 66, 69);
     --toast-surface: rgba(44, 44, 46, 0.96);

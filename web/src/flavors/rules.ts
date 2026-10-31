@@ -76,7 +76,7 @@ function commentInline(state: StateInline): boolean {
   return true;
 }
 
-/** Lines from one starting with `%%` to the line holding the closing `%%` render nothing. Text after the close leaves it to the inline rule. */
+/** Lines from one starting with `%%` to the line holding the closing `%%` render nothing, and an unclosed `%%` hides the rest of its container. Text after a close on the opening line leaves it to the inline rule. */
 function commentBlock(state: StateBlock, start: number, end: number, silent: boolean): boolean {
   if (state.sCount[start]! - state.blkIndent >= 4) return false;
   const pos = state.bMarks[start]! + state.tShift[start]!;
@@ -90,7 +90,8 @@ function commentBlock(state: StateBlock, start: number, end: number, silent: boo
     if (!silent) state.line = line + 1;
     return true;
   }
-  return false;
+  if (!silent) state.line = end;
+  return true;
 }
 
 export function comments(md: MarkdownIt): void {

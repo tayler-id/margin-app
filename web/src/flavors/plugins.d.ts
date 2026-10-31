@@ -28,5 +28,5 @@ declare module "markdown-it-ins" {
   export default plugin;
 }
 declare module "markdown-it-emoji" {
-  export const full: (md: import("markdown-it").MarkdownIt) => void;
+  export const full: (md: import("markdown-it").MarkdownIt, options?: { shortcuts?: Record<string, string[]> }) => void;
 }

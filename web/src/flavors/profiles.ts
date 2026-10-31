@@ -88,7 +88,8 @@ export const extensions: Record<ExtensionName, Extension> = {
   definitionLists: { label: "Definition lists", syntax: "`Term` then `: Definition`", source: "markdown-it-deflist", apply: (md) => md.use(deflist) },
   abbreviations: { label: "Abbreviations", syntax: "`*[HTML]: Hyper Text`", source: "markdown-it-abbr", apply: (md) => md.use(abbr) },
   inserted: { label: "Inserted text", syntax: "`++x++`", source: "markdown-it-ins", apply: (md) => md.use(ins) },
-  emoji: { label: "Emoji shortcodes", syntax: "`:tada:`", source: "markdown-it-emoji", apply: (md) => md.use(emojiFull) },
+  // Shortcodes only: GitHub leaves text emoticons such as :) as they are.
+  emoji: { label: "Emoji shortcodes", syntax: "`:tada:`", source: "markdown-it-emoji", apply: (md) => md.use(emojiFull, { shortcuts: {} }) },
   attributes: {
     label: "Attributes",
     syntax: "`{#id .class}`",

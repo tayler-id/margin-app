@@ -1,3 +1,4 @@
+/// <reference path="./emoji-data.d.ts" />
 import { markdown } from "@codemirror/lang-markdown";
 import { commonmarkLanguage } from "@codemirror/lang-markdown";
 import type { LanguageSupport } from "@codemirror/language";
@@ -6,7 +7,6 @@ import {
   Autolink,
   type BlockContext,
   type DelimiterType,
-  Emoji,
   type InlineContext,
   type Line,
   type MarkdownConfig,
@@ -18,6 +18,7 @@ import {
   Table,
   TaskList,
 } from "@lezer/markdown";
+import shortcodes from "markdown-it-emoji/lib/data/full.mjs";
 import { type ExtensionName, type ProfileName, profiles } from "../flavors/names";
 
 // The editor's syntax for each renderer extension, so highlighting matches what the preview
@@ -99,7 +100,14 @@ const MathSyntax: MarkdownConfig = {
     {
       name: "InlineMathDollar",
       parse(cx, next, pos) {
-        if (next !== 36 || cx.char(pos + 1) === 36 || isBlank(cx.char(pos + 1))) return -1;
+        if (next !== 36) return -1;
+        if (cx.char(pos + 1) === 36) {
+          const close = cx.slice(pos + 2, cx.end).indexOf("$$");
+          if (close === -1 || cx.slice(pos + 2, pos + 2 + close).trim() === "") return -1;
+          const to = pos + close + 4;
+          return cx.addElement(cx.elt("InlineMath", pos, to, [cx.elt("InlineMathMark", pos, pos + 2), cx.elt("InlineMathMark", to - 2, to)]));
+        }
+        if (isBlank(cx.char(pos + 1))) return -1;
         for (let end = pos + 1; end < cx.end; end += 1) {
           const code = cx.char(end);
           if (code === 92) {
@@ -121,6 +129,9 @@ const MathSyntax: MarkdownConfig = {
       name: "BlockMath",
       parse(cx, line) {
         if (!line.text.startsWith("$$", line.pos)) return false;
+        const first = line.text.slice(line.pos + 2);
+        const closing = first.indexOf("$$");
+        if (closing !== -1 && first.slice(closing + 2).trim() !== "") return false;
         const from = cx.lineStart + line.pos;
         if (line.text.slice(line.pos + 2).trim().endsWith("$$")) return finish(cx, line, "BlockMath", from);
         while (cx.nextLine()) if (line.text.slice(line.pos).trimEnd().endsWith("$$")) return finish(cx, line, "BlockMath", from);
@@ -150,7 +161,8 @@ const WikiLinks: MarkdownConfig = {
         const open = next === 33 ? pos + 1 : pos;
         if (cx.char(open) !== 91 || cx.char(open + 1) !== 91) return -1;
         const end = cx.slice(open + 2, cx.end).indexOf("]]");
-        if (end <= 0 || /[\n[\]]/.test(cx.slice(open + 2, open + 2 + end))) return -1;
+        const inner = cx.slice(open + 2, open + 2 + end);
+        if (end <= 0 || /[\n[\]]/.test(inner) || inner.trim() === "") return -1;
         const to = open + end + 4;
         return cx.addElement(cx.elt("WikiLink", pos, to, [cx.elt("WikiLinkMark", pos, open + 2), cx.elt("WikiLinkMark", to - 2, to)]));
       },
@@ -198,7 +210,21 @@ const Footnotes: MarkdownConfig = {
   ],
 };
 
-/** YAML between `---` lines or TOML between `+++` lines, at the top of the note only. */
+/** Whether a line equal to `fence` follows the first line of the document. */
+function closes(cx: BlockContext, fence: string, from: number): boolean {
+  // The renderer takes front matter only when it closes, so the editor looks ahead before it
+  // consumes a line. BlockContext keeps its document in a field its types mark internal.
+  const input = (cx as unknown as { input?: { read(from: number, to: number): string; length: number } }).input;
+  if (!input) return false;
+  const rest = input.read(from, input.length);
+  for (let at = rest.indexOf(`\n${fence}`); at !== -1; at = rest.indexOf(`\n${fence}`, at + 1)) {
+    const end = rest.indexOf("\n", at + 1);
+    if (rest.slice(at + 1 + fence.length, end === -1 ? rest.length : end).trim() === "") return true;
+  }
+  return false;
+}
+
+/** YAML between `---` lines or TOML between `+++` lines, at the top of the note only, and only when it closes. */
 const FrontMatter: MarkdownConfig = {
   defineNodes: [{ name: "FrontMatter", block: true, style: t.meta }],
   parseBlock: [
@@ -206,10 +232,9 @@ const FrontMatter: MarkdownConfig = {
       name: "FrontMatter",
       parse(cx, line) {
         const fence = line.text.trimEnd();
-        if (cx.lineStart !== 0 || (fence !== "---" && fence !== "+++")) return false;
+        if (cx.lineStart !== 0 || (fence !== "---" && fence !== "+++") || !closes(cx, fence, line.text.length)) return false;
         while (cx.nextLine()) if (line.text.trimEnd() === fence) return finish(cx, line, "FrontMatter", 0);
-        cx.addElement(cx.elt("FrontMatter", 0, cx.prevLineEnd()));
-        return true;
+        return false;
       },
       before: "LinkReference",
     },
@@ -265,6 +290,7 @@ const CriticMarkup: MarkdownConfig = {
         const end = kind ? cx.slice(pos + 3, cx.end).indexOf(kind[1]) : -1;
         if (!kind || end === -1) return -1;
         const to = pos + end + 6;
+        if (kind[2] === "CriticSubstitute" && !cx.slice(pos + 3, to - 3).includes("~>")) return -1;
         return cx.addElement(cx.elt(kind[2], pos, to, [cx.elt("CriticMark", pos, pos + 3), cx.elt("CriticMark", to - 3, to)]));
       },
       before: "Emphasis",
@@ -273,7 +299,7 @@ const CriticMarkup: MarkdownConfig = {
 };
 
 const admonitionLine = (line: Line) =>
-  /^(?:(?:!!!|\?\?\?\+?)[ \t]+[A-Za-z][\w-]*(?:[ \t]+".*")?|:{3,}(?:[ \t]*[A-Za-z][\w-]*.*)?)$/.test(line.text.slice(line.pos).trimEnd());
+  /^(?:(?:!!!|\?\?\?\+?)[ \t]+[A-Za-z][\w-]*(?:[ \t]+".*")?|:{3,}(?:[ \t]*[A-Za-z][\w-]*(?:[ \t]+.*)?)?)$/.test(line.text.slice(line.pos).trimEnd());
 
 /** The marker lines of `!!!` and `???` admonitions and `:::` containers, which end a paragraph above them. */
 const Admonitions: MarkdownConfig = {
@@ -335,6 +361,21 @@ const Comments: MarkdownConfig = {
 };
 
 const definitionLine = (line: Line) => line.next === 58 && /^:[ \t]/.test(line.text.slice(line.pos));
+
+/** `:name:` for a shortcode markdown-it-emoji knows, which is what the renderer replaces. */
+const EmojiShortcodes: MarkdownConfig = {
+  defineNodes: [{ name: "Emoji", style: t.character }],
+  parseInline: [
+    {
+      name: "Emoji",
+      parse(cx, next, pos) {
+        if (next !== 58) return -1;
+        const name = /^:([\w+-]+):/.exec(cx.slice(pos, cx.end))?.[1];
+        return name && Object.hasOwn(shortcodes, name) ? cx.addElement(cx.elt("Emoji", pos, pos + name.length + 2)) : -1;
+      },
+    },
+  ],
+};
 
 /** `: Definition` lines, which end the term's paragraph. */
 const DefinitionLists: MarkdownConfig = {
@@ -431,7 +472,7 @@ export const editorSyntax: Record<ExtensionName, EditorSyntax> = {
   definitionLists: [DefinitionLists],
   abbreviations: [Abbreviations],
   inserted: [Inserted],
-  emoji: [Emoji],
+  emoji: [EmojiShortcodes],
   attributes: [Attributes],
   headingAnchors: "none",
   toc: [TableOfContents],

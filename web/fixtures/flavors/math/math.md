@@ -14,6 +14,10 @@ Prices: $5 and $10.
 
 An escaped \$x$ stays.
 
+Inline display a $$x^2$$ b.
+
+$$y$$ starts this line and text follows.
+
 Rates $5,$6 each.
 
 Escaped inside $a\$b$.

@@ -32,7 +32,7 @@ export const highlighting = syntaxHighlighting(
     { tag: [tags.comment, tags.meta], color: dimmed },
     { tag: tags.inserted, textDecoration: "underline" },
     { tag: tags.deleted, textDecoration: "line-through" },
-    { tag: tags.special(tags.content), backgroundColor: "var(--search-term)" },
+    { tag: tags.special(tags.content), backgroundColor: "var(--note-highlight)" },
     { tag: tags.special(tags.string), color: "var(--secondary-label)" },
   ]),
 );

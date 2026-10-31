@@ -17,9 +17,32 @@ function literal(state: StateInline, silent: boolean, text: string, pos: number)
   return true;
 }
 
-/** `$...$`. */
+/** `$$...$$` inside a paragraph, displayed. */
+function doubleDollars(state: StateInline, silent: boolean): boolean {
+  const start = state.pos + 2;
+  let close = start;
+  for (;;) {
+    close = state.src.indexOf("$$", close);
+    if (close === -1 || close >= state.posMax) return literal(state, silent, "$$", start);
+    let before = close - 1;
+    while (state.src[before] === "\\") before -= 1;
+    if ((close - before) % 2 === 1) break;
+    close += 1;
+  }
+  if (state.src.slice(start, close).trim() === "") return literal(state, silent, "$$", start);
+  if (!silent) {
+    const token = state.push("math_display", "math", 0);
+    token.markup = "$$";
+    token.content = state.src.slice(start, close);
+  }
+  state.pos = close + 2;
+  return true;
+}
+
+/** `$...$`, and `$$...$$` through doubleDollars. */
 function dollars(state: StateInline, silent: boolean): boolean {
   if (state.src[state.pos] !== "$") return false;
+  if (state.src[state.pos + 1] === "$") return doubleDollars(state, silent);
   const start = state.pos + 1;
   if (!delimiter(state.src, state.pos).open) return literal(state, silent, "$", start);
   let match = start;
@@ -31,7 +54,6 @@ function dollars(state: StateInline, silent: boolean): boolean {
     if ((match - before) % 2 === 1) break;
     match += 1;
   }
-  if (match === start) return literal(state, silent, "$$", start + 1);
   if (!delimiter(state.src, match).close) return literal(state, silent, "$", start);
   if (!silent) {
     const token = state.push("math_inline", "math", 0);
@@ -59,13 +81,16 @@ function backslashes(state: StateInline, silent: boolean): boolean {
   return true;
 }
 
-/** `$$` lines: on one line, or opening and closing lines with the TeX between. Unclosed is a paragraph. */
+/** `$$` lines: on one line, or opening and closing lines with the TeX between. An unclosed one runs to the end of its container, as an unclosed code fence does. */
 function block(state: StateBlock, start: number, end: number, silent: boolean): boolean {
   if (state.sCount[start]! - state.blkIndent >= 4) return false;
   const pos = state.bMarks[start]! + state.tShift[start]!;
   const max = state.eMarks[start]!;
   if (!state.src.startsWith("$$", pos)) return false;
   const first = state.src.slice(pos + 2, max);
+  // `$$x$$` followed by text on the same line is displayed math inside a paragraph, not a block.
+  const closing = first.indexOf("$$");
+  if (closing !== -1 && first.slice(closing + 2).trim() !== "") return false;
   let content: string;
   let next = start;
   if (first.trim().endsWith("$$")) {
@@ -84,8 +109,9 @@ function block(state: StateBlock, start: number, end: number, silent: boolean): 
         break;
       }
     }
-    if (!found) return false;
     content = `${first}\n${state.getLines(start + 1, next, state.blkIndent, true)}${last}`;
+    // Unclosed: the block ends where the scan stopped, at the container's end or a dedent.
+    if (!found) next -= 1;
   }
   if (silent) return true;
   state.line = next + 1;
