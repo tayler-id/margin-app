@@ -1,4 +1,5 @@
 import type { MarkdownIt, StateBlock, StateCore, StateInline, Token } from "markdown-it";
+import { findClose } from "./scan";
 
 // Margin's own rules: wikilinks and embeds, tags, %%comments%%, heading anchors, tables of
 // contents and CriticMarkup.
@@ -16,8 +17,8 @@ function wikilinkRule(state: StateInline, silent: boolean): boolean {
   const embed = src.charCodeAt(state.pos) === 0x21;
   const open = embed ? state.pos + 1 : state.pos;
   if (!src.startsWith("[[", open)) return false;
-  const close = src.indexOf("]]", open + 2);
-  if (close === -1 || close >= state.posMax) return false;
+  const close = findClose(state, "]]", open + 2);
+  if (close === -1) return false;
   const inner = src.slice(open + 2, close);
   if (inner.trim() === "" || /[\n[\]]/.test(inner)) return false;
   if (!silent) {
@@ -70,8 +71,8 @@ export function tags(md: MarkdownIt): void {
 /** `%%hidden%%` inside a paragraph renders nothing. */
 function commentInline(state: StateInline): boolean {
   if (!state.src.startsWith("%%", state.pos)) return false;
-  const close = state.src.indexOf("%%", state.pos + 2);
-  if (close === -1 || close >= state.posMax) return false;
+  const close = findClose(state, "%%", state.pos + 2);
+  if (close === -1) return false;
   state.pos = close + 2;
   return true;
 }
@@ -152,10 +153,13 @@ const tocMarkers = new Set(["[TOC]", "[[_TOC_]]", "{{TOC}}"]);
 /** A paragraph holding only `[TOC]`, `[[_TOC_]]` or `{{TOC}}` becomes a list of the note's headings. */
 export function tableOfContents(md: MarkdownIt): void {
   const escape = md.utils.escapeHtml;
+  // Only the first marker expands: every marker lists every heading, so thousands of them made a
+  // string longer than the engine allows.
   md.core.ruler.after("block", "toc_marker", (state: StateCore) => {
     for (let i = 0; i < state.tokens.length; i += 1) {
       const inline = state.tokens[i + 1];
       if (state.tokens[i]?.type !== "paragraph_open" || !inline || !tocMarkers.has(inline.content.trim())) continue;
+      if (state.tokens.some((token) => token.type === "toc")) break;
       const toc = new state.Token("toc", "nav", 0);
       toc.block = true;
       state.tokens.splice(i, 3, toc);
@@ -203,8 +207,8 @@ function criticRule(state: StateInline, silent: boolean): boolean {
   const kind = critic.find((k) => state.src.startsWith(k.open, state.pos));
   if (!kind) return false;
   const start = state.pos + 3;
-  const end = state.src.indexOf(kind.close, start);
-  if (end === -1 || end >= state.posMax) return false;
+  const end = findClose(state, kind.close, start);
+  if (end === -1) return false;
   const arrow = kind.tag === "" ? state.src.indexOf("~>", start) : -1;
   if (kind.tag === "" && (arrow === -1 || arrow > end)) return false;
   if (!silent) {

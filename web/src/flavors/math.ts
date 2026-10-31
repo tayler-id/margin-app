@@ -1,4 +1,5 @@
 import type { MarkdownIt, StateBlock, StateInline, Token } from "markdown-it";
+import { findClose } from "./scan";
 
 // Math, after @vscode/markdown-it-katex's delimiter rules. That package imports KaTeX when it
 // loads, so this rule only marks the TeX up and the preview's post-render pass loads KaTeX.
@@ -22,8 +23,8 @@ function doubleDollars(state: StateInline, silent: boolean): boolean {
   const start = state.pos + 2;
   let close = start;
   for (;;) {
-    close = state.src.indexOf("$$", close);
-    if (close === -1 || close >= state.posMax) return literal(state, silent, "$$", start);
+    close = findClose(state, "$$", close);
+    if (close === -1) return literal(state, silent, "$$", start);
     let before = close - 1;
     while (state.src[before] === "\\") before -= 1;
     if ((close - before) % 2 === 1) break;
@@ -70,8 +71,8 @@ function backslashes(state: StateInline, silent: boolean): boolean {
   if (src.charCodeAt(state.pos) !== 0x5c) return false;
   const kind = src[state.pos + 1];
   if (kind !== "(" && kind !== "[") return false;
-  const end = src.indexOf(kind === "(" ? "\\)" : "\\]", state.pos + 2);
-  if (end === -1 || end >= state.posMax) return false;
+  const end = findClose(state, kind === "(" ? "\\)" : "\\]", state.pos + 2);
+  if (end === -1) return false;
   if (!silent) {
     const token = state.push(kind === "(" ? "math_inline" : "math_display", "math", 0);
     token.markup = `\\${kind}`;
