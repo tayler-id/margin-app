@@ -155,6 +155,16 @@ const marginClasses = new Set([
   "footnote-backref", "footnotes-sep", "cm-search-term",
 ]);
 
+/** The spec's conflict rules, word for word; a test holds them to docs/SPEC.md. docs/flavors.md lists them. */
+export const conflicts = [
+  "`~x~` is strikethrough in GitHub and subscript in Pandoc and MultiMarkdown. **All** follows GitHub, because GitHub-style notes are the common case. Choose the Pandoc or MultiMarkdown profile for subscript.",
+  "`$` is math only when it follows the KaTeX plugin's rules, so `$5 and $10` stays text. A fixture proves it. `$$x$$` inside a paragraph is displayed math.",
+  "An unclosed `$$` block or `%%` comment runs to the end of its container, as an unclosed code fence does, in the editor and the preview alike. An unclosed `---` at the top of a note is a thematic break, not front matter.",
+  "`> [!type]` is a GitHub alert in GitHub and an Obsidian callout in Obsidian and All. Callouts take GitHub's five types too, and alerts, callouts, admonitions and `:::` containers all render the same markup, so a GitHub note reads the same in All.",
+  "A single newline is a hard break only in the Obsidian profile.",
+  "Smart typography is on only in Pandoc, because it rewrites quotes and dashes the user typed.",
+] as const;
+
 /** Constructs Margin does not render, what it shows instead, and why. docs/flavors.md lists them. */
 export const unsupported = [
   { construct: "Pandoc citations and cross-references", shown: "Plain text", reason: "They need a bibliography and a numbering pass over the whole document." },

@@ -26,4 +26,16 @@ test("the doc lists every profile, every extension row and what is not supported
   expect(doc).toContain("| Wikilinks and embeds | `[[Note]]`, `[[Note\\|alias]]`, `[[Note#Heading]]`, `![[image.png]]` | Margin rule |  |  | yes |  |  | yes |");
   expect(doc).toContain("| Pandoc citations and cross-references | Plain text | They need a bibliography and a numbering pass over the whole document. |");
   expect(doc.includes(String.fromCodePoint(0x2014)), "the doc holds no em dash").toBe(false);
+  expect(doc).toContain("`multimarkdown` or `all`, in any case.");
+  expect(doc).toContain("| CommonMark | `commonmark` | 2 |");
+  expect(doc).toContain("## Where flavors disagree");
+});
+
+test("every conflict rule in the doc is one the spec states", async () => {
+  const { conflicts } = await import("./profiles");
+  const spec = (await import("../../../docs/SPEC.md?raw")).default;
+  const section = spec.split("### Conflicts and how they resolve")[1]?.split("\n### ")[0] ?? "";
+  const bullets = section.split("\n").filter((line) => line.startsWith("- ")).map((line) => line.slice(2));
+  expect(bullets.length).toBeGreaterThan(0);
+  expect([...conflicts]).toEqual(bullets);
 });

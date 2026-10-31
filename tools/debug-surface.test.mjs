@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { load } from "../web/node_modules/js-yaml/dist/js-yaml.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const watched = /\bLaunchOptions\b|\bDebugCommand\b|"-Margin[A-Za-z]+"/;
@@ -56,10 +57,42 @@ test("the condition reader follows #if, #elseif and #else", () => {
   assert.deepEqual(compiledLines("#if DEBUG || true\nx\n#endif", new Set()).map((l) => l.text), ["x"], "Swift's true stays true");
 });
 
-test("Release defines neither DEBUG nor PERF_PROBES", () => {
-  const project = readFileSync(join(root, "project.yml"), "utf8");
-  const release = /^    Release:\n((?:      .*\n)*)/m.exec(project)?.[1] ?? "";
-  assert.doesNotMatch(release, /DEBUG|PERF_PROBES/);
+/** Where a Release build would set DEBUG or PERF_PROBES in an XcodeGen project: project or target settings, base or Release. */
+export function releaseConditions(projectYaml) {
+  const project = load(projectYaml) ?? {};
+  if (!project.settings?.base) throw new Error("project.yml has no settings.base, so there is nothing to check Release against");
+  const found = [];
+  const check = (where, settings) => {
+    for (const [name, entry] of [["base", settings?.base], ["configs.Release", settings?.configs?.Release]]) {
+      const flags = String(entry?.SWIFT_ACTIVE_COMPILATION_CONDITIONS ?? "").split(/\s+/).filter((flag) => flag === "DEBUG" || flag === "PERF_PROBES");
+      if (flags.length > 0) found.push(`${where}.${name}: ${flags.join(" ")}`);
+    }
+  };
+  check("settings", project.settings);
+  for (const [target, spec] of Object.entries(project.targets ?? {})) check(`targets.${target}.settings`, spec?.settings);
+  return found;
+}
+
+test("releaseConditions reads project and target settings, and refuses a project without settings.base", () => {
+  assert.throws(() => releaseConditions("name: X\n"), /settings\.base/);
+  const yaml = [
+    "settings:",
+    "  base:",
+    "    SWIFT_VERSION: '6.0'",
+    "  configs:",
+    "    Release:",
+    "      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG",
+    "targets:",
+    "  App:",
+    "    settings:",
+    "      base:",
+    "        SWIFT_ACTIVE_COMPILATION_CONDITIONS: PERF_PROBES",
+  ].join("\n");
+  assert.deepEqual(releaseConditions(yaml), ["settings.configs.Release: DEBUG", "targets.App.settings.base: PERF_PROBES"]);
+});
+
+test("Release defines neither DEBUG nor PERF_PROBES in project.yml", () => {
+  assert.deepEqual(releaseConditions(readFileSync(join(root, "project.yml"), "utf8")), []);
 });
 
 test("no line Release compiles names LaunchOptions, DebugCommand or a -Margin flag", () => {
