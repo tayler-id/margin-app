@@ -400,7 +400,7 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 Tests alone are not proof that a feature works. A plan box closes only with the evidence it names.
 
 - **Swift unit tests** (`AppTests`). File safety, line endings, encodings, NoteIndex ranking, panel positioning math, bridge fixture decoding, scheme handler path guards.
-- **Web unit tests** (Vitest). The CommonMark 0.31.2 spec examples pass 100% in the CommonMark profile. The cmark-gfm extension spec examples pass in the GitHub profile. One fixture pair per extension per profile in `web/fixtures/flavors/`, plus every conflict case. Sanitizer cases.
+- **Web unit tests** (Vitest). The CommonMark 0.31.2 spec examples pass 100% in the CommonMark profile, compared byte for byte with no HTML normalization. `make spec` prints the counts. The cmark-gfm extension spec examples pass in the GitHub profile. One fixture pair per extension per profile in `web/fixtures/flavors/`, plus every conflict case. Sanitizer cases.
 - **Web behavior tests** (Playwright WebKit). The built editor page loads with a fake bridge. Keyboard scenarios assert document text and DOM: smart lists, every editor shortcut, paste handling, find and replace, wikilink completion, preview checkbox toggles, scroll sync.
 - **End-to-end tests** (XCUITest). The real app, real status item, a temporary notes folder passed with `-MarginNotesRoot <path>` (Debug only). Create, search, edit, rename, delete, undo delete, quit-flush, Esc rules, outside-click close, pin, ⌘A and friends in both the search field and the editor, ⌘⌫ meaning in the editor versus the list.
 - **Accessibility audit**. `XCUIApplication.performAccessibilityAudit()` on the panel in every mode. VoiceOver labels on every control.

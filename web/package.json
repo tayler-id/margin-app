@@ -16,6 +16,10 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.43.14",
     "@lezer/highlight": "1.2.5",
-    "@lezer/markdown": "1.8.0"
+    "@lezer/markdown": "1.8.0",
+    "markdown-it": "15.0.3"
+  },
+  "overrides": {
+    "argparse": "3.0.3"
   }
 }

@@ -11,7 +11,7 @@ XCODEBUILD = xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'p
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check unit e2e perf perf-panel perf-search corpus run shot flavors-doc install
+.PHONY: help bootstrap web build check unit spec e2e perf perf-panel perf-search corpus run shot flavors-doc install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -46,6 +46,9 @@ check: ## Tool tests, deps, typecheck, design lint, Vitest, Playwright WebKit an
 unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them and REPEAT=<n> to run them n times
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))$(if $(REPEAT), -test-iterations $(REPEAT))
+
+spec: ## Runs the vendored CommonMark and cmark-gfm spec examples through the profiles and prints pass counts
+	cd web && npx vitest run src/flavors/spec.test.ts --silent=false
 
 e2e: ## XCUITests, with ONLY=<testName> to run one
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
