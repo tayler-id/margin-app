@@ -1,8 +1,14 @@
 import AppKit
 
 /// The note list: one row per search result, separated by hairlines, in an NSTableView fed by a
-/// diffable data source. Snippets load off the main thread for the rows that show.
+/// diffable data source, and a last row that offers to create a note from the search text.
+/// Snippets load off the main thread for the rows that show.
 @MainActor final class NoteListController: NSObject, NSTableViewDelegate {
+    enum Item: Hashable {
+        case note(NoteID)
+        case create(String)
+    }
+
     static let rowHeight: CGFloat = 54
 
     let scrollView = NSScrollView()
@@ -15,6 +21,14 @@ import AppKit
     var onSelect: ((NoteID) -> Void)?
     /// Called with the search field's text on every keystroke.
     var onSearch: ((String) -> Void)?
+    /// Called when Enter moves focus into the selected note's editor.
+    var onActivate: ((NoteID) -> Void)?
+    /// Called with a title when the user creates a note from the search.
+    var onCreate: ((String) -> Void)?
+    /// Called when Esc arrives with an empty search field.
+    var onClose: (() -> Void)?
+    /// The search text the Create row offers, nil when the list has no Create row.
+    private(set) var createTitle: String?
 
     private(set) var rows: [NoteID] = []
     private var metas: [NoteID: NoteMeta] = [:]
@@ -24,10 +38,13 @@ import AppKit
     private var loading: Set<NoteID> = []
     private var generation = 0
     private var following = false
-    private lazy var dataSource: NSTableViewDiffableDataSource<Int, NoteID> = {
-        let source = NSTableViewDiffableDataSource<Int, NoteID>(tableView: tableView) { [unowned self] table, _, _, id in
+    private lazy var dataSource: NSTableViewDiffableDataSource<Int, Item> = {
+        let source = NSTableViewDiffableDataSource<Int, Item>(tableView: tableView) { [unowned self] table, _, _, item in
             let cell = table.makeView(withIdentifier: NoteCellView.identifier, owner: nil) as? NoteCellView ?? NoteCellView()
-            configure(cell, id)
+            switch item {
+            case .note(let id): configure(cell, id)
+            case .create(let title): cell.showCreate(title)
+            }
             return cell
         }
         source.rowViewProvider = { _, _, _ in NoteRowView() }
@@ -63,9 +80,13 @@ import AppKit
         }
         metas = Dictionary(results.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         rows = results.map(\.id)
-        var snapshot = NSDiffableDataSourceSnapshot<Int, NoteID>()
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // APFS ignores case by default, so a title that differs only in case is already taken.
+        let taken = results.contains { $0.title.compare(typed, options: .caseInsensitive) == .orderedSame }
+        createTitle = typed.isEmpty || taken ? nil : typed
+        var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
-        snapshot.appendItems(rows)
+        snapshot.appendItems(rows.map(Item.note) + (createTitle.map { [Item.create($0)] } ?? []))
         dataSource.apply(snapshot, animatingDifferences: false)
         tableView.enumerateAvailableRowViews { rowView, row in
             if let cell = (rowView as? NoteRowView)?.cell, rows.indices.contains(row) { configure(cell, rows[row]) }
@@ -113,6 +134,53 @@ import AppKit
             if let row = rows.firstIndex(of: meta.id), let cell = tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? NoteCellView {
                 configure(cell, meta.id)
             }
+        }
+    }
+}
+
+/// The search field's keys: ↑ and ↓ move the list selection, Enter acts on the selected row,
+/// and Esc clears the search, or closes the panel when there is nothing to clear.
+extension NoteListController: NSSearchFieldDelegate {
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        switch selector {
+        case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
+        case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
+        case #selector(NSResponder.insertNewline(_:)): activateSelection()
+        case #selector(NSResponder.cancelOperation(_:)):
+            if let field = control as? NSTextField, !field.stringValue.isEmpty {
+                field.stringValue = ""
+                onSearch?("")
+            } else {
+                onClose?()
+            }
+        default: return false
+        }
+        return true
+    }
+
+    /// ⌘Enter: a note titled with the search text, even when other notes match.
+    func createFromSearch(_ text: String) {
+        let title = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !title.isEmpty { onCreate?(title) }
+    }
+
+    private func moveSelection(by step: Int) {
+        let count = tableView.numberOfRows
+        guard count > 0 else { return }
+        let current = tableView.selectedRow
+        let next = current < 0 ? 0 : min(max(current + step, 0), count - 1)
+        guard next != current else { return }
+        tableView.selectRowIndexes([next], byExtendingSelection: false)
+        tableView.scrollRowToVisible(next)
+    }
+
+    /// Enter with nothing selected acts on the first row.
+    private func activateSelection() {
+        let row = max(tableView.selectedRow, 0)
+        if rows.indices.contains(row) {
+            onActivate?(rows[row])
+        } else if row == rows.count, let createTitle {
+            onCreate?(createTitle)
         }
     }
 }
@@ -201,6 +269,12 @@ final class NoteCellView: NSTableCellView {
     required init?(coder: NSCoder) { nil }
 
     /// The folder in tertiary text, then the snippet with the matched words heavier.
+    func showCreate(_ title: String) {
+        self.title.stringValue = "Create \"\(title)\""
+        time.stringValue = ""
+        detail.attributedStringValue = NSAttributedString()
+    }
+
     func showDetail(folder: String, snippet: Snippet?) {
         let line = NSMutableAttributedString()
         if !folder.isEmpty {

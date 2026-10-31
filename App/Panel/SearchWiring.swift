@@ -1,11 +1,29 @@
 import AppKit
 
 /// Connects the search field and the note list to the model: typing searches, results fill the
-/// list, selecting a row opens that note, and the list follows the open note.
-@MainActor func connectSearch(model: AppModel, field: NSSearchField, list: NoteListController) {
+/// list, selecting a row opens that note, and the list follows the open note. Enter moves into
+/// the editor, the Create row and ⌘Enter create a note, and Esc on an empty field closes.
+@MainActor func connectSearch(
+    model: AppModel, field: NSSearchField, list: NoteListController,
+    focusEditor: @escaping @MainActor () async -> Void = {}, closePanel: @escaping @MainActor () -> Void = {}
+) {
     field.sendsSearchStringImmediately = true
     field.target = list
     field.action = #selector(NoteListController.searchChanged(_:))
+    field.delegate = list
+    list.onActivate = { [weak model] id in
+        Task {
+            if model?.openNote != id { await model?.open(id) }
+            await focusEditor()
+        }
+    }
+    list.onCreate = { [weak model] title in
+        Task {
+            await model?.create(title: title)
+            await focusEditor()
+        }
+    }
+    list.onClose = closePanel
     list.onSearch = { [weak model] text in
         Task { await model?.search(text) }
     }

@@ -261,6 +261,15 @@ actor NoteStore {
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
     }
 
+    /// Writes an empty note named `title` at the root and returns its id. A note that already has
+    /// that name is left as it is and returned.
+    func create(title: String) throws -> NoteID {
+        let id = NoteID(relativePath: title + ".md")
+        let url = try url(for: id)
+        if !FileManager.default.fileExists(atPath: url.path) { try replace(url, with: Data()) }
+        return id
+    }
+
     enum SaveOutcome: Equatable, Sendable {
         /// `conflictCopy` names the copy of an outside edit the save would have replaced.
         case written(Digest, conflictCopy: NoteID? = nil)

@@ -4,6 +4,7 @@
   --secondary-label: rgba(0, 0, 0, 0.5);
   --tertiary-label: rgba(0, 0, 0, 0.26);
   --selection: rgba(0, 0, 0, 0.12);
+  --search-term: rgba(0, 0, 0, 0.08);
   --hairline: rgba(0, 0, 0, 0.1);
   --failure: rgb(255, 56, 60);
   --toast-surface: rgba(255, 255, 255, 0.96);
@@ -15,6 +16,7 @@
     --secondary-label: rgba(255, 255, 255, 0.55);
     --tertiary-label: rgba(255, 255, 255, 0.3);
     --selection: rgba(255, 255, 255, 0.16);
+    --search-term: rgba(255, 255, 255, 0.12);
     --hairline: rgba(255, 255, 255, 0.12);
     --failure: rgb(255, 66, 69);
     --toast-surface: rgba(44, 44, 46, 0.96);
@@ -73,4 +75,11 @@ body {
   color: var(--label);
   font: -apple-system-body;
   font-size: 12px;
+}
+
+/* A term from the search that opened the note: heavier type on a neutral surface, as in the list. */
+.cm-search-term {
+  font-weight: 600;
+  background: var(--search-term);
+  border-radius: 2px;
 }

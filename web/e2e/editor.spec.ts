@@ -79,3 +79,21 @@ test("spell check, autocorrect and sentence capitalization are on in the editor"
   await expect(content).toHaveAttribute("autocorrect", "on");
   await expect(content).toHaveAttribute("autocapitalize", "sentences");
 });
+
+test("a note opened from a search highlights its terms and puts the cursor on the first", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Groceries.md", epoch: 1, text: "# Groceries\n\n- oat milk\n- Oats, rolled\n", profile: "github", highlightTerms: ["oat"] });
+  await expect(page.locator(".cm-search-term")).toHaveText(["oat", "Oat"]);
+  await receive(page, { type: "runCommand", name: "focus" });
+  await page.keyboard.type("X");
+  await expect.poll(async () => (await sent(page)).filter((m) => (m as { type: string }).type === "save"), { timeout: 2000 }).toEqual([
+    { type: "save", id: "Groceries.md", epoch: 1, version: 1, text: "# Groceries\n\n- Xoat milk\n- Oats, rolled\n" },
+  ]);
+});
+
+test("runCommand focus puts the caret in the editor", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "one\n", profile: "github" });
+  await receive(page, { type: "runCommand", name: "focus" });
+  expect(await page.evaluate(() => document.activeElement?.classList.contains("cm-content"))).toBe(true);
+});

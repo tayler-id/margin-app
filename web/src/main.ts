@@ -6,6 +6,7 @@ import { connect, post } from "./bridge/client";
 import { decodeSaveResult, type NativeToWeb, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
+import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
@@ -93,6 +94,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       theme,
       highlighting,
       countEdits,
+      searchTerms,
       EditorState.readOnly.of(readOnly),
       EditorView.editable.of(!readOnly),
     ],
@@ -161,7 +163,13 @@ connect((message: NativeToWeb) => {
         view.setState(stateFor(message.text, message.selection, readOnly));
       }
       showBanner(message.readOnly);
-      view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+      const terms = findTerms(view.state.doc.toString(), message.highlightTerms ?? []);
+      const first = terms[0];
+      const head = first && !message.selection ? first.from : view.state.selection.main.head;
+      view.dispatch({
+        effects: [setSearchTerms.of(terms), EditorView.scrollIntoView(head, { y: "center" })],
+        ...(first && !message.selection ? { selection: EditorSelection.cursor(head) } : {}),
+      });
       return null;
     }
     case "flush": {
@@ -199,6 +207,10 @@ connect((message: NativeToWeb) => {
       }
       return { applied: true };
     }
+    case "runCommand":
+      if (message.name !== "focus") throw new Error(`runCommand ${message.name} is not handled yet`);
+      view.focus();
+      return null;
     case "saveReport":
       if (flushed?.note.epoch === message.epoch && flushed.version === message.version) {
         flushed.note.inFlight -= 1;

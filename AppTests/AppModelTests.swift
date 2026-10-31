@@ -465,6 +465,21 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "iCloud would not download this note.")))
     }
 
+    func testOpeningANoteFromASearchHighlightsTheSearchTerms() async throws {
+        await model.search("alph \"Be ta\"")
+        editor.sent = []
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: model.epoch, text: "alpha\n", profile: .all, highlightTerms: ["alph", "be ta"])))
+    }
+
+    func testCreatingANoteWritesItEmptyAndOpensIt() async throws {
+        editor.sent = []
+        await model.create(title: "Plans")
+        XCTAssertEqual(try text("Plans.md"), "")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Plans.md"))
+        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plans.md"), epoch: model.epoch, text: "", profile: .all)))
+    }
+
     func testASaveMessageWritesTheNote() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))

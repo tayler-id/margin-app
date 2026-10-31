@@ -107,7 +107,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             movedFrom = nil
             epoch += 1
             downloading = nil
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
+            let terms = Query(query).terms.map(\.text)
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason)))
             log.notice("opened \(id.relativePath, privacy: .public)")
             onOpened?(id)
         } catch let missing as NotDownloaded {
@@ -122,6 +123,17 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             onOpened?(missing.id)
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Writes an empty note titled `title` and opens it. A note with that name opens as it is.
+    func create(title: String) async {
+        guard let store else { return }
+        do {
+            let id = try await store.create(title: title)
+            await open(id)
+        } catch {
+            log.error("could not create \(title, privacy: .public): \(String(describing: error), privacy: .public)")
         }
     }
 

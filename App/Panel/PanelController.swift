@@ -100,6 +100,12 @@ final class MarginPanel: NSPanel {
         list.isHidden = false
     }
 
+    /// ⌘L: the caret goes to the search field with its text selected, so typing replaces it.
+    func focusSearch() {
+        panel.makeFirstResponder(searchField)
+        searchField.currentEditor()?.selectAll(nil)
+    }
+
     func toggle(below anchor: NSRect?) {
         if isOpen { close() } else { open(below: anchor) }
     }

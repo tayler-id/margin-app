@@ -104,7 +104,10 @@ import OSLog
     private func startModel() {
         editor.onSave = { [model] save in await model.save(save) }
         flushBeforeCloseAndSleep(model: model, panel: panel, sleep: sleepGate)
-        connectSearch(model: model, field: panel.searchField, list: list)
+        connectSearch(model: model, field: panel.searchField, list: list, focusEditor: { [panel, editor] in
+            panel.panel.makeFirstResponder(editor.webView)
+            _ = try? await editor.send(.runCommand(RunCommand(name: "focus")))
+        }, closePanel: { [panel] in panel.close() })
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
         model.onFolderReady = { [panel] in panel.showEditor() }
@@ -145,6 +148,14 @@ import OSLog
                 Logger(subsystem: "com.tayler.margin", category: "model").error("could not use \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
             }
         }
+    }
+
+    @objc func focusSearch(_ sender: Any?) {
+        if panel.isOpen { panel.focusSearch() }
+    }
+
+    @objc func createFromSearch(_ sender: Any?) {
+        if panel.isOpen { list.createFromSearch(panel.searchField.stringValue) }
     }
 
     @objc func browseSnapshots(_ sender: Any?) {

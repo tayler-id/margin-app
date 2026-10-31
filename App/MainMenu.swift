@@ -20,6 +20,12 @@ import AppKit
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         main.addItem(submenu: edit)
 
+        // Menu keys reach the app before the search field's editor does, so ⌘Enter lands here.
+        let note = NSMenu(title: "Note")
+        note.addItem(withTitle: "Find Notes", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "l")
+        note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
+        main.addItem(submenu: note)
+
         return main
     }
 }

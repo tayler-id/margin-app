@@ -1,0 +1,111 @@
+import XCTest
+
+/// The search field's keys in the real app: ↑ ↓, Enter, ⌘Enter, the Create row, Esc and ⌘L.
+final class SearchKeysUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private let notes: [(path: String, text: String, modified: Date)] = [
+        (path: "Apple.md", text: "apple pie\n", modified: Date()),
+        (path: "Apricot.md", text: "apricot jam\n", modified: Date(timeIntervalSinceNow: -3600)),
+    ]
+
+    /// Opens the panel and waits for the most recent note, Apple, in the editor.
+    @MainActor
+    private func openPanel(_ app: XCUIApplication) -> XCUIElement {
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let editor = app.webViews.firstMatch.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "editor exists")
+        XCTAssertTrue(shows(editor, "apple pie"), "Apple.md opened")
+        return editor
+    }
+
+    @MainActor
+    private func shows(_ element: XCUIElement, _ text: String, timeout: TimeInterval = 5) -> Bool {
+        let predicate = NSPredicate(format: "value CONTAINS %@", text)
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout) == .completed
+    }
+
+    /// Polls the notes folder until `name` holds `text`.
+    @MainActor
+    private func file(_ app: XCUIApplication, _ name: String, holds text: String, timeout: TimeInterval = 5) throws -> Bool {
+        let url = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last)).appendingPathComponent(name)
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        while Date() < deadline {
+            if let data = try? Data(contentsOf: url), String(decoding: data, as: UTF8.self) == text { return true }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        return false
+    }
+
+    @MainActor
+    func testDownAndUpMoveTheListAndShowEachNote() throws {
+        let app = try launchMargin(notes: notes)
+        let editor = openPanel(app)
+        app.typeText("ap")
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertTrue(shows(editor, "apricot jam"), "↓ shows the next note")
+        app.typeKey(.upArrow, modifierFlags: [])
+        XCTAssertTrue(shows(editor, "apple pie"), "↑ shows the one before")
+    }
+
+    @MainActor
+    func testEnterMovesFocusIntoTheEditor() throws {
+        let app = try launchMargin(notes: notes)
+        let editor = openPanel(app)
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("X")
+        XCTAssertTrue(shows(editor, "Xapple pie"), "typing after Enter lands in the note")
+        XCTAssertTrue(try file(app, "Apple.md", holds: "Xapple pie\n"), "and is saved")
+    }
+
+    @MainActor
+    func testCommandEnterCreatesANoteFromTheSearchEvenWhenNotesMatch() throws {
+        let app = try launchMargin(notes: notes)
+        let editor = openPanel(app)
+        app.typeText("ap")
+        app.typeKey(.return, modifierFlags: .command)
+        XCTAssertTrue(try file(app, "ap.md", holds: ""), "ap.md exists, empty")
+        app.typeText("Z")
+        XCTAssertTrue(shows(editor, "Z"))
+        XCTAssertTrue(try file(app, "ap.md", holds: "Z"), "the new note has focus and saves")
+    }
+
+    @MainActor
+    func testEnterOnTheCreateRowCreatesTheNote() throws {
+        let app = try launchMargin(notes: notes)
+        _ = openPanel(app)
+        app.typeText("Brand new")
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(try file(app, "Brand new.md", holds: ""), "the Create row made Brand new.md")
+    }
+
+    @MainActor
+    func testEscClearsTheSearchThenClosesThePanel() throws {
+        let app = try launchMargin(notes: notes)
+        _ = openPanel(app)
+        let search = app.searchFields["SearchField"]
+        app.typeText("ap")
+        XCTAssertEqual(search.value as? String, "ap")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertNotEqual(search.value as? String, "ap", "the first Esc clears the search")
+        XCTAssertTrue(app.panel.exists, "and leaves the panel open")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "the second Esc closes the panel")
+    }
+
+    @MainActor
+    func testCommandLFocusesTheSearchField() throws {
+        let app = try launchMargin(notes: notes)
+        let editor = openPanel(app)
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("X")
+        XCTAssertTrue(shows(editor, "Xapple"), "focus is in the editor")
+        app.typeKey("l", modifierFlags: .command)
+        app.typeText("q")
+        XCTAssertEqual(app.searchFields["SearchField"].value as? String, "q", "⌘L moved the caret to the search field")
+    }
+}
