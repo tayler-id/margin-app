@@ -1,5 +1,6 @@
 import Markdown, { type MarkdownIt } from "markdown-it";
 import { autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
+import { admonitions, blockquoteCallouts } from "./callouts";
 import { math, mermaid } from "./math";
 
 export const profileNames = ["commonmark", "github", "obsidian", "pandoc", "multimarkdown", "all"] as const;
@@ -48,9 +49,17 @@ export const extensions = define({
   mermaid: { label: "Mermaid diagrams", syntax: "` ```mermaid `", source: "mermaid, loaded on first use", apply: mermaid },
   // markdown-it already writes `code.language-*`; Shiki highlights it in the post-render pass.
   codeHighlight: { label: "Code highlighting", syntax: "fenced code with a language", source: "Shiki, languages loaded on first use", apply: () => {} },
-  githubAlerts: { label: "GitHub alerts", syntax: "`> [!NOTE]`", source: "markdown-it-github-alerts", lands: "M5.4" },
-  callouts: { label: "Callouts, foldable", syntax: "`> [!tip]- Title`", source: "markdown-it-obsidian-callouts", lands: "M5.4" },
-  admonitions: { label: "Admonitions", syntax: '`!!! note "Title"`, `??? note`, `:::note`', source: "Margin rule, markdown-it-container", lands: "M5.4" },
+  githubAlerts: {
+    label: "GitHub alerts",
+    syntax: "`> [!NOTE]`",
+    source: "Margin rule",
+    // Obsidian callouts take GitHub's five types too, so a profile with both needs only that rule.
+    apply: (md, { enabled }) => {
+      if (!enabled.has("callouts")) blockquoteCallouts(md, { anyType: false });
+    },
+  },
+  callouts: { label: "Callouts, foldable", syntax: "`> [!tip]- Title`", source: "Margin rule", apply: (md) => blockquoteCallouts(md, { anyType: true }) },
+  admonitions: { label: "Admonitions", syntax: '`!!! note "Title"`, `??? note`, `:::note`', source: "Margin rule", apply: admonitions },
   wikilinks: { label: "Wikilinks and embeds", syntax: "`[[Note]]`, `[[Note|alias]]`, `[[Note#Heading]]`, `![[image.png]]`", source: "Margin rule", lands: "M5.5" },
   tags: { label: "Tags", syntax: "`#tag`", source: "Margin rule", lands: "M5.5" },
   comments: { label: "Comments", syntax: "`%%hidden%%`", source: "Margin rule", lands: "M5.5" },

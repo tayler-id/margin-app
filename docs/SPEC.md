@@ -155,9 +155,9 @@ The editor's parser uses the same profile as the renderer, so highlighting and r
 | Math | `$x$`, `$$x$$`, `\(x\)`, `\[x\]`, ` ```math ` | Margin rule after @vscode/markdown-it-katex, KaTeX | | yes | yes | yes | yes | yes |
 | Mermaid diagrams | ` ```mermaid ` | mermaid, loaded on first use | | yes | yes | | | yes |
 | Code highlighting | fenced code with a language | Shiki, languages loaded on first use | yes | yes | yes | yes | yes | yes |
-| GitHub alerts | `> [!NOTE]` | markdown-it-github-alerts | | yes | | | | yes |
-| Callouts, foldable | `> [!tip]- Title` | markdown-it-obsidian-callouts | | | yes | | | yes |
-| Admonitions | `!!! note "Title"`, `??? note`, `:::note` | Margin rule, markdown-it-container | | | | | | yes |
+| GitHub alerts | `> [!NOTE]` | Margin rule | | yes | | | | yes |
+| Callouts, foldable | `> [!tip]- Title` | Margin rule | | | yes | | | yes |
+| Admonitions | `!!! note "Title"`, `??? note`, `:::note` | Margin rule | | | | | | yes |
 | Wikilinks and embeds | `[[Note]]`, `[[Note\|alias]]`, `[[Note#Heading]]`, `![[image.png]]` | Margin rule | | | yes | | | yes |
 | Tags | `#tag` | Margin rule | | | yes | | | yes |
 | Comments | `%%hidden%%` | Margin rule | | | yes | | | yes |
@@ -181,6 +181,7 @@ Not supported, rendered as plain code blocks or text, and listed in `docs/flavor
 
 - `~x~` is strikethrough in GitHub and subscript in Pandoc and MultiMarkdown. **All** follows GitHub, because GitHub-style notes are the common case. Choose the Pandoc or MultiMarkdown profile for subscript.
 - `$` is math only when it follows the KaTeX plugin's rules, so `$5 and $10` stays text. A fixture proves it.
+- `> [!type]` is a GitHub alert in GitHub and an Obsidian callout in Obsidian and All. Callouts take GitHub's five types too, and alerts, callouts, admonitions and `:::` containers all render the same markup, so a GitHub note reads the same in All.
 - A single newline is a hard break only in the Obsidian profile.
 - Smart typography is on only in Pandoc, because it rewrites quotes and dashes the user typed.
 
