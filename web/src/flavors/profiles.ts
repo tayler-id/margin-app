@@ -11,12 +11,12 @@ import sub from "markdown-it-sub";
 import sup from "markdown-it-sup";
 import { frontMatter } from "./front-matter";
 import { autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
-import { profileNames, type ProfileName } from "./names";
+import { type ExtensionName, profileNames, type ProfileName, profiles } from "./names";
 import { admonitions, blockquoteCallouts } from "./callouts";
 import { math, mermaid } from "./math";
 import { comments, criticMarkup, headingAnchors, tableOfContents, tags, wikilinks } from "./rules";
 
-export { profileNames, type ProfileName };
+export { type ExtensionName, profileNames, type ProfileName, profiles };
 
 interface Extension {
   /** The row's name in the extension matrix in docs/SPEC.md. */
@@ -28,10 +28,8 @@ interface Extension {
   apply?: (md: MarkdownIt, context: { profile: ProfileName; enabled: ReadonlySet<string> }) => void;
 }
 
-const define = <T extends Record<string, Extension>>(table: T): T => table;
-
 /** Every extension in the spec's matrix, in its order. Built extensions apply in this order. */
-export const extensions = define({
+export const extensions: Record<ExtensionName, Extension> = {
   core: { label: "CommonMark 0.31.2 core", syntax: "headings, lists, code, links, HTML blocks", source: "markdown-it core" },
   tables: { label: "Tables", syntax: "pipe tables", source: "markdown-it core", apply: tableAlign },
   mmdTables: { label: "Tables with colspan, rowspan, multiline, captions", syntax: "MMD tables", source: "markdown-it-multimd-table",
@@ -122,34 +120,6 @@ export const extensions = define({
     },
   },
   criticMarkup: { label: "CriticMarkup", syntax: "`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`, `{== ==}`, `{>> <<}`", source: "Margin rule", apply: criticMarkup },
-});
-
-export type ExtensionName = keyof typeof extensions;
-
-/** Which extensions each profile turns on, as the matrix in docs/SPEC.md marks them. */
-export const profiles: Record<ProfileName, readonly ExtensionName[]> = {
-  commonmark: ["core", "rawHtml", "codeHighlight"],
-  github: [
-    "core", "tables", "strikethrough", "singleTildeStrikethrough", "taskLists", "autolinks", "rawHtml", "footnotes", "frontMatter",
-    "math", "mermaid", "codeHighlight", "githubAlerts", "emoji", "headingAnchors",
-  ],
-  obsidian: [
-    "core", "tables", "strikethrough", "taskLists", "autolinks", "rawHtml", "footnotes", "frontMatter", "math", "mermaid",
-    "codeHighlight", "callouts", "wikilinks", "tags", "comments", "highlight", "headingAnchors", "breaks",
-  ],
-  pandoc: [
-    "core", "tables", "strikethrough", "taskLists", "rawHtml", "footnotes", "frontMatter", "math", "codeHighlight", "superscript",
-    "subscript", "definitionLists", "attributes", "headingAnchors", "typographer",
-  ],
-  multimarkdown: [
-    "core", "mmdTables", "strikethrough", "rawHtml", "footnotes", "frontMatter", "math", "codeHighlight", "highlight", "superscript",
-    "subscript", "definitionLists", "abbreviations", "headingAnchors", "toc", "criticMarkup",
-  ],
-  all: [
-    "core", "mmdTables", "strikethrough", "singleTildeStrikethrough", "taskLists", "autolinks", "rawHtml", "footnotes", "frontMatter",
-    "math", "mermaid", "codeHighlight", "githubAlerts", "callouts", "admonitions", "wikilinks", "tags", "comments", "highlight",
-    "superscript", "definitionLists", "abbreviations", "inserted", "emoji", "attributes", "headingAnchors", "toc", "criticMarkup",
-  ],
 };
 
 /** The extensions still to build, each with the box that builds it. */

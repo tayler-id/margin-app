@@ -1,13 +1,13 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { decodeSaveResult, type NativeToWeb, type SaveResult } from "./bridge/protocol";
+import { decodeSaveResult, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
+import { editorLanguage } from "./editor/syntax";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
 
@@ -79,7 +79,18 @@ const countEdits = EditorView.updateListener.of((update) => {
   scheduler.change();
 });
 
-function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false): EditorState {
+/** One language per profile, built the first time a note in that profile opens. */
+const languages = new Map<Profile, ReturnType<typeof editorLanguage>>();
+function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
+  let language = languages.get(profile);
+  if (!language) {
+    language = editorLanguage(profile);
+    languages.set(profile, language);
+  }
+  return language;
+}
+
+function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false, profile: Profile = "all"): EditorState {
   const clamp = (n: number) => Math.min(Math.max(n, 0), text.length);
   return EditorState.create({
     doc: text,
@@ -88,7 +99,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       history(),
       drawSelection(),
       keymap.of([...defaultKeymap, ...historyKeymap]),
-      markdown({ base: markdownLanguage }),
+      languageFor(profile),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
       theme,
@@ -160,7 +171,7 @@ connect((message: NativeToWeb) => {
         view.setState(cached);
         if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
       } else {
-        view.setState(stateFor(message.text, message.selection, readOnly));
+        view.setState(stateFor(message.text, message.selection, readOnly, message.profile));
       }
       showBanner(message.readOnly);
       const terms = findTerms(view.state.doc.toString(), message.highlightTerms ?? []);
