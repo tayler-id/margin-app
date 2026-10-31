@@ -145,10 +145,10 @@ The editor's parser uses the same profile as the renderer, so highlighting and r
 | CommonMark 0.31.2 core | headings, lists, code, links, HTML blocks | markdown-it core | yes | yes | yes | yes | yes | yes |
 | Tables | pipe tables | markdown-it core | | yes | yes | yes | | |
 | Tables with colspan, rowspan, multiline, captions | MMD tables | markdown-it-multimd-table | | | | | yes | yes |
-| Strikethrough | `~~x~~` | markdown-it core | | yes | yes | yes | yes | yes |
+| Strikethrough | `~~x~~` | Margin rule after cmark-gfm | | yes | yes | yes | yes | yes |
 | Single-tilde strikethrough | `~x~` | Margin rule | | yes | | | | yes |
-| Task lists | `- [ ]`, `- [x]` | Margin rule or markdown-it-task-lists | | yes | yes | yes | | yes |
-| Extended autolinks | bare `www.` and URLs, emails | linkify-it | | yes | yes | | | yes |
+| Task lists | `- [ ]`, `- [x]` | Margin rule | | yes | yes | yes | | yes |
+| Extended autolinks | bare `www.` and URLs, emails | Margin rule after cmark-gfm's autolink.c | | yes | yes | | | yes |
 | Raw HTML, sanitized | inline and block HTML | DOMPurify, GFM tag filter | yes | yes | yes | yes | yes | yes |
 | Footnotes | `[^1]`, inline `^[x]` | markdown-it-footnote | | yes | yes | yes | yes | yes |
 | Front matter | YAML `---`, TOML `+++` | markdown-it-front-matter, js-yaml | | yes | yes | yes | yes | yes |

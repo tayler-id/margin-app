@@ -2,6 +2,8 @@
 export interface SpecExample {
   number: number;
   section: string;
+  /** The nearest heading of level 1 or 2, which groups a GFM extension with its subsections. */
+  chapter: string;
   markdown: string;
   html: string;
 }
@@ -18,6 +20,7 @@ const block = (lines: string[]) => lines.map((line) => `${line}\n`).join("").rep
 export function parseSpecExamples(text: string): SpecExample[] {
   const examples: SpecExample[] = [];
   let section = "";
+  let chapter = "";
   let part: "outside" | "markdown" | "html" = "outside";
   let markdown: string[] = [];
   let html: string[] = [];
@@ -28,11 +31,14 @@ export function parseSpecExamples(text: string): SpecExample[] {
         markdown = [];
         html = [];
       } else {
-        const heading = /^#{1,6} +(.*?)\s*$/.exec(line);
-        if (heading) section = heading[1] ?? "";
+        const heading = /^(#{1,6}) +(.*?)\s*$/.exec(line);
+        if (heading) {
+          section = heading[2] ?? "";
+          if ((heading[1] ?? "").length <= 2) chapter = section;
+        }
       }
     } else if (line === fence) {
-      examples.push({ number: examples.length + 1, section, markdown: block(markdown), html: block(html) });
+      examples.push({ number: examples.length + 1, section, chapter, markdown: block(markdown), html: block(html) });
       part = "outside";
     } else if (part === "markdown" && line === ".") {
       part = "html";
