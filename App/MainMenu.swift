@@ -26,6 +26,12 @@ import AppKit
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
         main.addItem(submenu: note)
 
+        let view = NSMenu(title: "View")
+        view.addItem(withTitle: "Editor", action: #selector(AppDelegate.showEditor(_:)), keyEquivalent: "1")
+        view.addItem(withTitle: "Editor and Preview", action: #selector(AppDelegate.showEditorAndPreview(_:)), keyEquivalent: "2")
+        view.addItem(withTitle: "Preview", action: #selector(AppDelegate.showPreview(_:)), keyEquivalent: "3")
+        main.addItem(submenu: view)
+
         return main
     }
 }

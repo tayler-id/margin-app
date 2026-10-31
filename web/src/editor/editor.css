@@ -85,3 +85,53 @@ body {
   background: var(--search-term);
   border-radius: 2px;
 }
+
+/* Editor and preview side by side, or stacked when the editor area is under 651 points: a
+   900-point panel less the 248-point note list and its hairline. */
+.panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.panes > .cm-editor,
+.panes > .preview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.preview {
+  display: none;
+  overflow: auto;
+  padding: 12px 20px;
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.panes[data-mode="split"] > .preview,
+.panes[data-mode="preview"] > .preview {
+  display: block;
+}
+
+/* CodeMirror's own theme sets display: flex !important on .cm-editor. */
+.panes[data-mode="preview"] > .cm-editor {
+  display: none !important;
+}
+
+.panes[data-mode="split"] > .preview {
+  border-left: 1px solid var(--hairline);
+}
+
+@media (max-width: 650.98px) {
+  .panes[data-mode="split"] {
+    flex-direction: column;
+  }
+
+  .panes[data-mode="split"] > .preview {
+    border-left: none;
+    border-top: 1px solid var(--hairline);
+  }
+}

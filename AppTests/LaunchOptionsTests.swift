@@ -52,4 +52,10 @@ final class LaunchOptionsTests: XCTestCase {
         }
         XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open?path=a/b.md"))), .open(path: "a/b.md"))
     }
+
+    func testModeFlagForScreenshots() {
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginMode", "split"]).mode, .split)
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginMode", "sideways"]).mode)
+        XCTAssertNil(LaunchOptions(arguments: ["Margin"]).mode)
+    }
 }

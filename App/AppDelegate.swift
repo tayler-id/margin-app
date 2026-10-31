@@ -42,6 +42,7 @@ import OSLog
         if launchOptions.showPanel {
             Task { [weak self] in
                 await self?.editor.waitUntilReady()
+                if let mode = self?.launchOptions.mode { await self?.model.setMode(mode) }
                 self?.panel.open(below: self?.statusItem?.anchor)
             }
         }
@@ -153,6 +154,18 @@ import OSLog
                 Logger(subsystem: "com.tayler.margin", category: "model").error("could not use \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
             }
         }
+    }
+
+    @objc func showEditor(_ sender: Any?) {
+        Task { await model.setMode(.edit) }
+    }
+
+    @objc func showEditorAndPreview(_ sender: Any?) {
+        Task { await model.setMode(.split) }
+    }
+
+    @objc func showPreview(_ sender: Any?) {
+        Task { await model.setMode(.preview) }
     }
 
     @objc func focusSearch(_ sender: Any?) {

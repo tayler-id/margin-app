@@ -57,7 +57,7 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 
 ### Read the preview
 
-- ⌘1 shows the editor only. ⌘2 shows editor and preview side by side. ⌘3 shows the preview only. Below 900 points of panel width, split mode stacks the preview under the editor.
+- ⌘1 shows the editor only. ⌘2 shows editor and preview side by side. ⌘3 shows the preview only. Below 900 points of panel width, split mode stacks the preview under the editor. The page sees only its own width, so it stacks below a 651-point editor area, which is a 900-point panel less the 248-point note list and its hairline.
 - The preview updates on every change within the budget. Scroll position, images and rendered diagrams stay in place while you type.
 - Editor and preview scroll together in split mode, matched by source line.
 - Clicking a task checkbox in the preview toggles that task in the source.

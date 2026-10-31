@@ -126,6 +126,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// Editor only, editor and preview, or preview only: ⌘1, ⌘2 and ⌘3. It outlives note switches.
+    private(set) var mode: EditorMode = .edit
+
+    func setMode(_ mode: EditorMode) async {
+        self.mode = mode
+        _ = try? await editor.send(.setMode(SetMode(mode: mode)))
+    }
+
     /// Shows the open note again under a new opening, read from disk, after the page reloaded.
     func reopen() async {
         guard let id = openNote, let store else { return }
@@ -133,6 +141,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let note = try await store.read(id)
             epoch += 1
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
+            // A reloaded page starts in edit mode.
+            if mode != .edit { _ = try? await editor.send(.setMode(SetMode(mode: mode))) }
         } catch {
             log.error("could not show \(id.relativePath, privacy: .public) again: \(String(describing: error), privacy: .public)")
         }

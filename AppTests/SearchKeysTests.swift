@@ -115,4 +115,12 @@ final class SearchKeysTests: XCTestCase {
         panel.focusSearch()
         XCTAssertEqual(panel.searchField.currentEditor()?.selectedRange, NSRange(location: 0, length: 3))
     }
+
+    func testCommandOneTwoAndThreePickTheEditorMode() throws {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        let keyed = { (key: String) in items.first { $0.keyEquivalent == key && $0.keyEquivalentModifierMask == .command }?.action }
+        XCTAssertEqual(keyed("1"), #selector(AppDelegate.showEditor(_:)))
+        XCTAssertEqual(keyed("2"), #selector(AppDelegate.showEditorAndPreview(_:)))
+        XCTAssertEqual(keyed("3"), #selector(AppDelegate.showPreview(_:)))
+    }
 }

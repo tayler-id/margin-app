@@ -15,6 +15,8 @@ struct LaunchOptions: Equatable, Sendable {
     var showPanel = false
     /// Forces light or dark, for make shot.
     var appearance: NSAppearance.Name?
+    /// The editor mode to show, for make shot.
+    var mode: EditorMode?
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -27,6 +29,9 @@ struct LaunchOptions: Equatable, Sendable {
         showPanel = arguments.contains("-MarginShowPanel")
         if let flag = arguments.firstIndex(of: "-MarginAppearance"), arguments.indices.contains(flag + 1) {
             appearance = ["light": .aqua, "dark": .darkAqua][arguments[flag + 1]]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginMode"), arguments.indices.contains(flag + 1) {
+            mode = EditorMode(rawValue: arguments[flag + 1])
         }
     }
 }

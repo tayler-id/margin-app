@@ -9,6 +9,9 @@ import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
 import { editorLanguage } from "./editor/syntax";
 import { profileOf } from "./flavors/front-matter";
+import { createMarkdown } from "./flavors/profiles";
+import { highlightCode, renderMath, renderMermaid } from "./preview/post-render";
+import { sanitize } from "./preview/sanitize";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
 
@@ -78,6 +81,7 @@ const countEdits = EditorView.updateListener.of((update) => {
   if (!update.docChanged) return;
   current.version += 1;
   scheduler.change();
+  schedulePreview();
 });
 
 /** One language per profile, built the first time a note in that profile opens. */
@@ -108,7 +112,10 @@ const followFlavor = EditorView.updateListener.of((update) => {
   if (next === activeProfile) return;
   activeProfile = next;
   // A listener may not dispatch while its update runs, so the swap waits for the next task.
-  setTimeout(() => update.view.dispatch({ effects: languageSlot.reconfigure(languageFor(next)) }), 0);
+  setTimeout(() => {
+    update.view.dispatch({ effects: languageSlot.reconfigure(languageFor(next)) });
+    schedulePreview();
+  }, 0);
 });
 
 function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false, profile: Profile = "all"): EditorState {
@@ -134,7 +141,35 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
   });
 }
 
-const view = new EditorView({ state: stateFor(""), parent: document.body });
+// The editor and the preview share one row, or one column when the editor area is narrow; the
+// mode that setMode sets decides which of the two show.
+const panes = document.createElement("div");
+panes.className = "panes";
+panes.dataset.mode = "edit";
+document.body.append(panes);
+const view = new EditorView({ state: stateFor(""), parent: panes });
+const preview = document.createElement("article");
+preview.className = "preview";
+preview.setAttribute("aria-label", "Preview");
+panes.append(preview);
+
+const renderers = new Map<Profile, ReturnType<typeof createMarkdown>>();
+let previewFrame = 0;
+
+/** Renders the note into the preview on the next animation frame, once a frame however many edits arrive, and never in edit mode. */
+function schedulePreview(): void {
+  if (panes.dataset.mode === "edit" || previewFrame !== 0) return;
+  previewFrame = requestAnimationFrame(() => {
+    previewFrame = 0;
+    let md = renderers.get(activeProfile);
+    if (!md) {
+      md = createMarkdown(activeProfile);
+      renderers.set(activeProfile, md);
+    }
+    preview.innerHTML = sanitize(md.render(view.state.doc.toString()));
+    Promise.all([renderMath(preview), highlightCode(preview), renderMermaid(preview)]).catch((error: unknown) => console.error("post-render failed", error));
+  });
+}
 const banner = document.createElement("div");
 banner.className = "banner";
 banner.setAttribute("role", "status");
@@ -205,6 +240,7 @@ connect((message: NativeToWeb) => {
         effects: [setSearchTerms.of(terms), EditorView.scrollIntoView(head, { y: "center" })],
         ...(first && !message.selection ? { selection: EditorSelection.cursor(head) } : {}),
       });
+      schedulePreview();
       return null;
     }
     case "flush": {
@@ -242,6 +278,10 @@ connect((message: NativeToWeb) => {
       }
       return { applied: true };
     }
+    case "setMode":
+      panes.dataset.mode = message.mode;
+      schedulePreview();
+      return null;
     case "runCommand":
       if (message.name !== "focus") throw new Error(`runCommand ${message.name} is not handled yet`);
       view.focus();

@@ -491,6 +491,18 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: before + 1, text: "alpha on disk\n", profile: .all)))
     }
 
+    func testSettingTheModeTellsThePageAndAReloadedPageGetsItBack() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.sent = []
+        await model.setMode(.split)
+        XCTAssertEqual(editor.sent, [.setMode(SetMode(mode: .split))])
+        XCTAssertEqual(model.mode, .split)
+        editor.sent = []
+        await model.reopen()
+        XCTAssertEqual(editor.sent.map(Self.kind), ["openDocument A.md", "other"])
+        XCTAssertEqual(editor.sent.last, .setMode(SetMode(mode: .split)), "a reloaded page starts in edit mode, so the model sends the mode again")
+    }
+
     func testASaveMessageWritesTheNote() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))

@@ -42,7 +42,12 @@ stamp "Ideas.md" 1500
 stamp "Reading list.md" 4400
 stamp "Recipes/Café au lait.md" 12000
 
-"$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" > /dev/null 2>&1 &
+mode="${MODE:-edit}"
+if [[ "$mode" != edit && "$mode" != split && "$mode" != preview ]]; then
+  echo "shot: MODE must be edit, split or preview, not $mode" >&2
+  exit 2
+fi
+"$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT
 wait_for swift tools/window-id.swift "$pid" || { echo "shot: the panel did not open" >&2; exit 1; }
