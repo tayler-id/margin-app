@@ -1,16 +1,25 @@
 import type { Delimiter, MarkdownIt, StateCore, StateInline, Token } from "markdown-it";
 
-/** GFM writes table alignment as an align attribute; markdown-it writes a style. */
-export function tableAlign(md: MarkdownIt): void {
-  md.enable("table");
-  md.core.ruler.push("gfm_table_align", (state) => {
+/**
+ * GFM writes table alignment as an align attribute, and markdown-it and multimd-table write a
+ * style, which the preview's sanitizer drops. This swaps the style for the attribute in place, so
+ * a MultiMarkdown cell keeps its colspan and rowspan.
+ */
+export function alignCells(md: MarkdownIt): void {
+  md.core.ruler.push("table_align", (state) => {
     for (const token of state.tokens) {
-      if (token.type !== "th_open" && token.type !== "td_open") continue;
-      const style = token.attrGet("style");
-      const align = typeof style === "string" ? /^text-align:(left|center|right)$/.exec(style)?.[1] : undefined;
-      if (align) token.attrs = [["align", align]];
+      if ((token.type !== "th_open" && token.type !== "td_open") || !token.attrs) continue;
+      token.attrs = token.attrs.map(([name, value]): [string, string] => {
+        const align = name === "style" ? /^text-align:(left|center|right)$/.exec(String(value))?.[1] : undefined;
+        return align ? ["align", align] : [name, String(value)];
+      });
     }
   });
+}
+
+export function tableAlign(md: MarkdownIt): void {
+  md.enable("table");
+  alignCells(md);
 }
 
 const tilde = 0x7e;

@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 name="${1:-}"
 if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
-  echo "usage: make shot NAME=<name> [APPEARANCE=light|dark]   (letters, digits, dot, dash, underscore)" >&2
+  echo "usage: make shot NAME=<name> [APPEARANCE=light|dark] [MODE=edit|split|preview] [NOTE=<path in tools/shot-notes>]" >&2
   exit 2
 fi
 appearance="${APPEARANCE:-light}"
@@ -41,6 +41,12 @@ stamp "Projects/Margin/Launch plan.md" 300
 stamp "Ideas.md" 1500
 stamp "Reading list.md" 4400
 stamp "Recipes/Café au lait.md" 12000
+stamp "Showcase.md" 20000
+# NOTE=<path> makes that note the newest, so the panel opens on it.
+if [[ -n "${NOTE:-}" ]]; then
+  [[ -f "$notes/$NOTE" ]] || { echo "shot: no note $NOTE in tools/shot-notes" >&2; exit 2; }
+  stamp "$NOTE" 1
+fi
 
 mode="${MODE:-edit}"
 if [[ "$mode" != edit && "$mode" != split && "$mode" != preview ]]; then

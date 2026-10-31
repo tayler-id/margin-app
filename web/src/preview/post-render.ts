@@ -1,4 +1,5 @@
 import type { BundledLanguage, Highlighter } from "shiki";
+import { marginDark, marginLight } from "./code-themes";
 
 // The preview's post-render passes. Each loads its library only when the preview holds
 // something for it, so a note without math, code or diagrams never loads KaTeX, Shiki or Mermaid.
@@ -160,7 +161,7 @@ export async function renderMath(root: Element, load: Load<typeof import("katex"
 const highlighters = new WeakMap<object, Promise<Highlighter>>();
 
 /**
- * Highlights fenced code whose language Shiki knows, for light and dark at once, with its
+ * Highlights fenced code whose language Shiki knows, in Margin's grey themes for light and dark at once, with its
  * JavaScript regex engine, since the page's CSP leaves no room for WebAssembly. Each language
  * loads the first time a note uses it. Other code stays as it is.
  */
@@ -174,7 +175,7 @@ export async function highlightCode(root: Element, load: Load<typeof import("shi
   const shiki = await load();
   let ready = highlighters.get(shiki);
   if (!ready) {
-    ready = shiki.createHighlighter({ themes: ["github-light", "github-dark"], langs: [], engine: shiki.createJavaScriptRegexEngine() });
+    ready = shiki.createHighlighter({ themes: [marginLight, marginDark], langs: [], engine: shiki.createJavaScriptRegexEngine() });
     highlighters.set(shiki, ready);
   }
   const highlighter = await ready;
@@ -182,7 +183,7 @@ export async function highlightCode(root: Element, load: Load<typeof import("shi
     if (!Object.hasOwn(shiki.bundledLanguages, language)) continue;
     const entry = await once(key, async () => {
       await highlighter.loadLanguage(language as BundledLanguage);
-      return { html: highlighter.codeToHtml(source, { lang: language, themes: { light: "github-light", dark: "github-dark" } }), failed: false };
+      return { html: highlighter.codeToHtml(source, { lang: language, themes: { light: "margin-light", dark: "margin-dark" } }), failed: false };
     });
     if (!entry || !root.contains(pre) || code.parentElement !== pre || languageOf(code) !== language || codeKey(language, code) !== key) continue;
     placeCode(pre, entry.html, key);

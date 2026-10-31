@@ -15,7 +15,9 @@ import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } fr
 import { routePreviewClicks, taskToggle } from "./preview/clicks";
 import { ScrollSync } from "./preview/scroll-sync";
 import { sanitize } from "./preview/sanitize";
+import "katex/dist/katex.min.css";
 import "./editor/editor.css";
+import "./preview/preview.css";
 import { highlighting, theme } from "./editor/theme";
 
 /**

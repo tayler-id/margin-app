@@ -24,3 +24,9 @@ No leading pipe:
 a | b
 --|--
 1 | 2
+
+Aligned:
+
+| L | C | R |
+|:--|:-:|--:|
+| 1 | 2 | 3 |

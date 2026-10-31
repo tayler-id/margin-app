@@ -11,7 +11,7 @@ import multimdTable from "markdown-it-multimd-table";
 import sub from "markdown-it-sub";
 import sup from "markdown-it-sup";
 import { frontMatter } from "./front-matter";
-import { autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
+import { alignCells, autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
 import { type ExtensionName, profileNames, type ProfileName, profiles } from "./names";
 import { admonitions, blockquoteCallouts } from "./callouts";
 import { math, mermaid } from "./math";
@@ -89,6 +89,7 @@ export const extensions: Record<ExtensionName, Extension> = {
       const block = { ruler: { at: (name: string, rule: BlockRule, options?: Parameters<typeof md.block.ruler.at>[2]) => md.block.ruler.at(name, prechecks ? fromATableLine(rule) : rule, options) } };
       const host = { utils: { ...md.utils, assign: Object.assign }, block } as unknown as MarkdownIt;
       multimdTable(host, { multiline: true, rowspan: true, headerless: true, multibody: true, autolabel: true });
+      alignCells(md);
     },
   },
   strikethrough: {
