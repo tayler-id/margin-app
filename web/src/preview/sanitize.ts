@@ -1,10 +1,13 @@
 import DOMPurify, { type Config } from "dompurify";
 
 // The preview's allow-list, applied to rendered Markdown before it reaches the DOM. DOMPurify
-// already drops script, event handlers and javascript: URLs; this adds the elements its defaults
-// keep that a note has no business placing, and lets Margin's own URL schemes through.
+// already drops script, event handlers and javascript: URLs. Like GitHub's, this one also drops
+// style attributes, which could lay a note's content over the whole preview, and every form
+// control but the task checkbox, which could pass for a password field. It lets Margin's own URL
+// schemes through.
 const config: Config = {
-  FORBID_TAGS: ["style", "form", "iframe", "object", "embed", "base", "meta", "link", "frame", "frameset"],
+  FORBID_TAGS: ["style", "form", "iframe", "object", "embed", "base", "meta", "link", "frame", "frameset", "textarea", "select", "option", "button", "use"],
+  FORBID_ATTR: ["style"],
   ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|xmpp|margin-file):|#|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
 };
 
@@ -17,6 +20,10 @@ DOMPurify.addHook("uponSanitizeAttribute", (node, data) => {
   if (data.attrName === "id" && !exposedAsDocumentProperties.has(node.nodeName.toLowerCase()) && /^[\p{L}\p{N}_-]+$/u.test(data.attrValue)) {
     data.forceKeepAttr = true;
   }
+});
+
+DOMPurify.addHook("uponSanitizeElement", (node, data) => {
+  if (data.tagName === "input" && (node as Element).getAttribute("type") !== "checkbox") node.parentNode?.removeChild(node);
 });
 
 export function sanitize(html: string): string {

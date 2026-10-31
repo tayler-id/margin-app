@@ -339,7 +339,7 @@ Ranking is a pure function `rank(query:note:) -> Score?` with table-driven tests
 ### Rendering pipeline
 
 1. markdown-it parses the text with the active profile's plugins. Every block token carries `data-source-line` from `token.map`.
-2. DOMPurify sanitizes the HTML with an allow-list. Script, event handlers, `iframe`, `object`, `embed`, `form`, `style` elements and `javascript:` URLs never survive.
+2. DOMPurify sanitizes the HTML with an allow-list. Script, event handlers, `iframe`, `object`, `embed`, `form`, `style` elements and `javascript:` URLs never survive. Like GitHub's sanitizer, it also drops `style` attributes, every form control except a task checkbox, and `svg use`. Remote images stay while the remote images setting is on.
 3. idiomorph morphs the live preview DOM to the new HTML, so unchanged nodes, images and diagrams stay put.
 4. Post-render passes run only on changed nodes. KaTeX renders math, Shiki highlights code, Mermaid renders diagrams. Each caches output by a hash of its source, so retyping elsewhere in the note does not redo them. Mermaid and Shiki languages load on first use.
 5. Scroll sync maps editor lines to preview elements through `data-source-line`.

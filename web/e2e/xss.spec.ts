@@ -120,3 +120,27 @@ test("heading ids survive the sanitizer even when they name a document property,
   expect(html).toContain('<a href="#links">Links</a>');
   expect(html).toContain('<img src="x.png">');
 });
+
+test("the allow-list follows GitHub's: no style attributes, no form controls but task checkboxes, no svg use", async ({ page }) => {
+  await openHarness(page);
+  const markdown = [
+    '<a href="data:text/html,<b>x</b>">data link</a>',
+    '<div style="position:fixed;inset:0">overlay</div>',
+    '<input type="text" value="secret"> <input type="password"> <textarea>t</textarea> <select><option>o</option></select> <button>b</button>',
+    '<img src="https://example.com/t.gif">',
+    '<svg><use href="#x"></use></svg>',
+    '<a href="//example.com/">protocol relative</a>',
+    "",
+    "- [x] done",
+  ].join("\n\n");
+  await page.evaluate((m) => (window as unknown as { renderNote(m: string): string }).renderNote(m), markdown);
+  const found = await page.evaluate(() => ({
+    dataHrefs: [...document.querySelectorAll("#preview a")].filter((a) => /^\s*data:/i.test(a.getAttribute("href") ?? "")).length,
+    styled: document.querySelectorAll("#preview [style]").length,
+    controls: [...document.querySelectorAll("#preview input, #preview textarea, #preview select, #preview button")].map((e) => `${e.tagName.toLowerCase()}:${e.getAttribute("type") ?? ""}`),
+    remoteImage: document.querySelector('#preview img[src="https://example.com/t.gif"]') !== null,
+    use: document.querySelectorAll("#preview use").length,
+    protocolRelative: document.querySelector('#preview a[href="//example.com/"]') !== null,
+  }));
+  expect(found).toEqual({ dataHrefs: 0, styled: 0, controls: ["input:checkbox"], remoteImage: true, use: 0, protocolRelative: true });
+});

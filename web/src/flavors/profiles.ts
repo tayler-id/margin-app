@@ -107,6 +107,30 @@ export const extensions: Record<ExtensionName, Extension> = {
       };
       md.core.ruler.before("curly_attributes", "hide_spans", swap("", "margin-span-"));
       md.core.ruler.after("curly_attributes", "show_spans", swap("margin-span-", ""));
+      // A note may size an image and add its own classes, but not borrow Margin's to look like its
+      // UI. Margin's own rules set some classes through attributes too, so only what the {...}
+      // syntax added is checked.
+      const everyToken = (state: StateCore) => state.tokens.flatMap((token) => [token, ...(token.children ?? [])]);
+      const ownClasses = new WeakMap<object, string[]>();
+      md.core.ruler.before("curly_attributes", "own_classes", (state) => {
+        for (const token of everyToken(state)) {
+          const value = token.attrGet("class");
+          if (value !== null) ownClasses.set(token, String(value).split(/\s+/));
+        }
+      });
+      md.core.ruler.after("show_spans", "limit_attributes", (state) => {
+        for (const token of everyToken(state)) {
+          if (!token.attrs) continue;
+          const own = ownClasses.get(token) ?? [];
+          token.attrs = token.attrs.flatMap(([name, raw]): [string, string][] => {
+            const value = String(raw);
+            if ((name === "width" || name === "height") && !/^\d+$/.test(value)) return [];
+            if (name !== "class") return [[name, value]];
+            const kept = value.split(/\s+/).filter((c) => c !== "" && (own.includes(c) || !marginClasses.has(c)));
+            return kept.length > 0 ? [[name, kept.join(" ")]] : [];
+          });
+        }
+      });
     },
   },
   headingAnchors: { label: "Heading anchors", syntax: "automatic ids", source: "Margin rule, GitHub's slugs", apply: headingAnchors },
@@ -123,6 +147,13 @@ export const extensions: Record<ExtensionName, Extension> = {
   },
   criticMarkup: { label: "CriticMarkup", syntax: "`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`, `{== ==}`, `{>> <<}`", source: "Margin rule", apply: criticMarkup },
 };
+
+/** Class names Margin's own markup uses, which a note's `{.class}` attributes may not add. */
+const marginClasses = new Set([
+  "callout", "callout-title", "wikilink", "embed", "tag", "toc", "critic-comment", "math-inline", "math-display", "mermaid",
+  "mermaid-diagram", "shiki", "katex", "katex-display", "footnote-ref", "footnotes", "footnotes-list", "footnote-item",
+  "footnote-backref", "footnotes-sep", "cm-search-term",
+]);
 
 /** Constructs Margin does not render, what it shows instead, and why. docs/flavors.md lists them. */
 export const unsupported = [
