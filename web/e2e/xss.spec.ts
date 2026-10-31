@@ -111,3 +111,12 @@ test("the editor page runs no inline script", async ({ page }) => {
     return (window as unknown as { __pwned?: number }).__pwned;
   })).toBeUndefined();
 });
+
+test("heading ids survive the sanitizer even when they name a document property, and img ids still do not", async ({ page }) => {
+  await openHarness(page);
+  const html = await page.evaluate(() => (window as unknown as { renderNote(m: string): string }).renderNote('# Links\n\n# Title\n\n[TOC]\n\n<img id="cookie" src="x.png">\n'));
+  expect(html).toContain('<h1 id="links">Links</h1>');
+  expect(html).toContain('<h1 id="title">Title</h1>');
+  expect(html).toContain('<a href="#links">Links</a>');
+  expect(html).toContain('<img src="x.png">');
+});

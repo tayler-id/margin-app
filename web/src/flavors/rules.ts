@@ -99,24 +99,50 @@ export function comments(md: MarkdownIt): void {
   md.block.ruler.before("paragraph", "comment", commentBlock);
 }
 
-/** Plain text of a heading's inline tokens. */
+/** A heading's text as the reader sees it: text, code, math, tag names and wikilink labels. */
 function textOf(children: Token[]): string {
-  return children.map((child) => (child.type === "text" || child.type === "code_inline" ? child.content : child.type === "softbreak" ? " " : "")).join("");
+  return children
+    .map((child) => {
+      switch (child.type) {
+        case "text":
+        case "code_inline":
+        case "math_inline":
+        case "math_display":
+          return child.content;
+        case "softbreak":
+        case "hardbreak":
+          return " ";
+        case "tag":
+          return `#${String(child.meta?.name ?? "")}`;
+        case "wikilink": {
+          const { target, alias } = child.meta as Wikilink;
+          return alias || target.replace("#", " ");
+        }
+        default:
+          return "";
+      }
+    })
+    .join("");
 }
 
-/** GitHub's heading slugs: lowercase, punctuation dropped, spaces to hyphens, repeats numbered from 1. */
+/**
+ * GitHub's heading slugs: lowercase, punctuation dropped, spaces to hyphens. A taken id, from an
+ * earlier heading or a `{#id}`, gets the next free number, and a heading with no slug gets no id.
+ */
 export function headingAnchors(md: MarkdownIt): void {
   md.core.ruler.push("heading_anchors", (state: StateCore) => {
-    const used = new Map<string, number>();
+    const used = new Set(state.tokens.flatMap((token) => (token.type === "heading_open" && token.attrGet("id") !== null ? [String(token.attrGet("id"))] : [])));
     state.tokens.forEach((token, index) => {
       if (token.type !== "heading_open" || token.attrGet("id") !== null) return;
       const base = textOf(state.tokens[index + 1]?.children ?? [])
         .toLowerCase()
         .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
         .replace(/ /g, "-");
-      const seen = used.get(base) ?? 0;
-      used.set(base, seen + 1);
-      token.attrSet("id", seen === 0 ? base : `${base}-${seen}`);
+      if (base === "") return;
+      let id = base;
+      for (let n = 1; used.has(id); n += 1) id = `${base}-${n}`;
+      used.add(id);
+      token.attrSet("id", id);
     });
   });
 }
@@ -143,7 +169,10 @@ export function tableOfContents(md: MarkdownIt): void {
   });
   md.renderer.rules.toc = (tokens, idx) => {
     const headings = (tokens[idx]?.meta?.headings ?? []) as { level: number; id: string; text: string }[];
-    const items = headings.map((h) => `<li class="toc-${h.level}"><a href="#${escape(h.id)}">${escape(h.text)}</a></li>\n`).join("");
+    const items = headings
+      .filter((h) => h.text.trim() !== "")
+      .map((h) => `<li class="toc-${h.level}">${h.id ? `<a href="#${escape(h.id)}">${escape(h.text)}</a>` : escape(h.text)}</li>\n`)
+      .join("");
     return `<nav class="toc">\n<ul>\n${items}</ul>\n</nav>\n`;
   };
 }
