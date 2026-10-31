@@ -338,11 +338,13 @@ Ranking is a pure function `rank(query:note:) -> Score?` with table-driven tests
 
 ### Rendering pipeline
 
-1. markdown-it parses the text with the active profile's plugins. Every block token carries `data-source-line` from `token.map`.
-2. DOMPurify sanitizes the HTML with an allow-list. Script, event handlers, `iframe`, `object`, `embed`, `form`, `style` elements and `javascript:` URLs never survive. Like GitHub's sanitizer, it also drops `style` attributes, every form control except a task checkbox, and `svg use`. Remote images stay while the remote images setting is on.
-3. idiomorph morphs the live preview DOM to the new HTML, so unchanged nodes, images and diagrams stay put.
-4. Post-render passes run only on changed nodes. KaTeX renders math, Shiki highlights code, Mermaid renders diagrams. Each caches output by a hash of its source, so retyping elsewhere in the note does not redo them. Mermaid and Shiki languages load on first use.
+1. markdown-it parses the text with the active profile's plugins into top-level blocks, whose HTML joins to exactly what it renders for the whole note. An edit re-parses only the blocks it touched plus one on each side, and keeps that window when both outer blocks render as they did. A note with link references, footnotes, abbreviations, a table of contents or front matter, an edit to a heading, or a window that fails the check takes a full parse. Raw HTML left open, such as `<details>` around Markdown, holds the blocks after it, so each block parses on its own as it does inside the whole note. Every block token carries `data-source-line` from `token.map`.
+2. DOMPurify sanitizes each changed block with an allow-list. Script, event handlers, `iframe`, `object`, `embed`, `form`, `style` elements and `javascript:` URLs never survive. Like GitHub's sanitizer, it also drops `style` attributes, every form control except a task checkbox, and `svg use`. Remote images stay while the remote images setting is on.
+3. A block whose HTML did not change keeps its nodes. idiomorph morphs a changed block into the old block at its place, so unchanged nodes, images and diagrams stay put.
+4. KaTeX renders math, Shiki highlights code and Mermaid renders diagrams. Each result is cached by its source, and a rebuilt block takes cached results before the morph, so retyping in or near them does not redo them. The cache drops what the preview no longer shows once it holds twice that plus 64 entries. Mermaid and Shiki languages load on first use.
 5. Scroll sync maps editor lines to preview elements through `data-source-line`.
+
+markdown-it-multimd-table builds a state machine on every line it tries, and markdown-it-attrs tries a dozen patterns on every token. Margin skips the first on lines with no `|` and no leading `[`, and the second on notes with no `{` it could read. A test holds both shortcuts to the plugins' own output on every spec example and fixture.
 
 Rendering runs on the next animation frame after a change, never on every keystroke when keystrokes arrive faster than frames.
 
@@ -389,7 +391,7 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 | Keystroke handling in the editor, 1 MB note | ≤ 8 ms p95 | Playwright WebKit, 2,000 keystrokes 20 ms apart. Busy time from keydown to the microtask after `input`, plus the work in the next animation frame callback. It leaves out the idle wait for that frame and any work CodeMirror defers to a later task. `docs/perf.md` also shows elapsed keydown to next frame, idle wait included |
 | Long tasks while typing for 60 s | none over 50 ms | longest main-thread gap in a 4 ms timer heartbeat, Playwright WebKit, because WebKit has no long-task entries |
 | Search per keystroke, 5,000-note corpus, 50 MB | ≤ 10 ms p95 | XCTest `measure` over a fixed query list |
-| Preview update, 2,000-line mixed note | ≤ 16 ms p95 after first render | Playwright WebKit, edit-to-morph-complete |
+| Preview update, 2,000-line mixed note | ≤ 16 ms p95 after first render | Playwright WebKit, edit-to-morph-complete. 300 keystrokes 50 ms apart into the middle of the note, in the default All profile. Busy time from keydown to the microtask after `input`, plus the next frame from its first callback until the morph is done and layout is flushed. It leaves out the idle wait for that frame. `docs/perf.md` also shows render to morph alone and elapsed keydown to morph, idle wait included |
 | Index build, 5,000 notes | ≤ 1.5 s, UI usable throughout | signposts |
 | Open a 10 MB note | ≤ 300 ms to editable | signposts |
 | Idle CPU, panel hidden | ≤ 0.1% average over 60 s | `ps` sampling |

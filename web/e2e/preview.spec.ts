@@ -54,3 +54,28 @@ test("typing in split mode updates the preview, and edit mode renders nothing", 
   await page.keyboard.type(" more");
   await expect(preview(page).locator("h2")).toHaveText("Typed more");
 });
+
+test("editing a paragraph keeps the rendered math and diagram nodes in place, in other blocks and in the paragraph being edited", async ({ page }) => {
+  await open(page, "Euler $e^{i\\pi}+1=0$.\n\n```mermaid\ngraph TD; A-->B\n```\n\nedit here\n");
+  await receive(page, { type: "setMode", mode: "split" });
+  await expect(preview(page).locator(".math-inline .katex")).toHaveCount(1, { timeout: 5000 });
+  await expect(preview(page).locator(".mermaid-diagram svg")).toHaveCount(1, { timeout: 10000 });
+  await page.evaluate(() => {
+    const keep = window as unknown as { keptMath?: Element | null; keptDiagram?: Element | null };
+    keep.keptMath = document.querySelector("article.preview .math-inline .katex");
+    keep.keptDiagram = document.querySelector("article.preview .mermaid-diagram svg");
+  });
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type(" and more");
+  await expect(preview(page).locator("p").last()).toHaveText("edit here and more");
+  expect(await page.evaluate(() => {
+    const keep = window as unknown as { keptMath?: Element | null; keptDiagram?: Element | null };
+    return [keep.keptMath?.isConnected, keep.keptDiagram?.isConnected];
+  })).toEqual([true, true]);
+  await page.keyboard.press("Meta+ArrowUp");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Yes.");
+  await expect(preview(page).locator("p").first()).toContainText("Yes.");
+  expect(await page.evaluate(() => (window as unknown as { keptMath?: Element | null }).keptMath?.isConnected)).toBe(true);
+});

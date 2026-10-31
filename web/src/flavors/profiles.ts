@@ -19,6 +19,13 @@ import { comments, criticMarkup, headingAnchors, tableOfContents, tags, wikilink
 
 export { type ExtensionName, profileNames, type ProfileName, profiles };
 
+interface Context {
+  profile: ProfileName;
+  enabled: ReadonlySet<string>;
+  /** False runs multimd-table and markdown-it-attrs without Margin's shortcuts, for tests that compare the two. */
+  prechecks: boolean;
+}
+
 interface Extension {
   /** The row's name in the extension matrix in docs/SPEC.md. */
   label: string;
@@ -26,7 +33,48 @@ interface Extension {
   source: string;
   /** The PLAN.md box that builds it, while it is not built. */
   lands?: string;
-  apply?: (md: MarkdownIt, context: { profile: ProfileName; enabled: ReadonlySet<string> }) => void;
+  apply?: (md: MarkdownIt, context: Context) => void;
+}
+
+type BlockRule = Parameters<MarkdownIt["block"]["ruler"]["at"]>[1];
+
+/**
+ * multimd-table builds a new state machine on every try, and markdown-it tries it on nearly every
+ * line, as a paragraph can end at a table. A table's first line holds a `|`, as a row or a
+ * separator does, or starts with `[`, as a caption does, so any other line returns false first.
+ * That took 5 ms off the All profile's parse of a 2,000-line note.
+ */
+function fromATableLine(rule: BlockRule): BlockRule {
+  return (state, startLine, endLine, silent) => {
+    const from = state.bMarks[startLine];
+    const to = state.eMarks[startLine];
+    const indent = state.sCount[startLine];
+    if (from === undefined || to === undefined || indent === undefined) return rule(state, startLine, endLine, silent);
+    if (from + indent < to && state.src.charCodeAt(from + indent) === 0x5b) return rule(state, startLine, endLine, silent);
+    for (let at = from; at < to; at += 1) if (state.src.charCodeAt(at) === 0x7c) return rule(state, startLine, endLine, silent);
+    return false;
+  };
+}
+
+type CoreRule = Parameters<MarkdownIt["core"]["ruler"]["before"]>[2];
+
+/**
+ * markdown-it-attrs tries a dozen patterns at every token. Each one needs a `{` in a token's
+ * info, in a text token, or opening a paragraph alone or after a rule, except the two that
+ * spread table spans, and those change nothing while hide_spans holds the spans out of sight. So
+ * a note with none of those skips the rule, which took 4 ms off the All profile's parse of a
+ * 2,000-line note full of math.
+ */
+function whenAttributesCouldApply(rule: CoreRule): CoreRule {
+  return (state) => {
+    const could = state.tokens.some(
+      (token) =>
+        token.info.includes("{") ||
+        (token.type === "inline" && /^(?: {0,3}[-*_]{3,} ?)?\{/.test(token.content)) ||
+        (token.children ?? []).some((child) => child.type === "text" && child.content.includes("{")),
+    );
+    return could ? rule(state) : false;
+  };
 }
 
 /** Every extension in the spec's matrix, in its order. Built extensions apply in this order. */
@@ -34,11 +82,12 @@ export const extensions: Record<ExtensionName, Extension> = {
   core: { label: "CommonMark 0.31.2 core", syntax: "headings, lists, code, links, HTML blocks", source: "markdown-it core" },
   tables: { label: "Tables", syntax: "pipe tables", source: "markdown-it core", apply: tableAlign },
   mmdTables: { label: "Tables with colspan, rowspan, multiline, captions", syntax: "MMD tables", source: "markdown-it-multimd-table",
-    apply: (md) => {
+    apply: (md, { prechecks }) => {
       md.enable("table");
       // multimd-table 4.2.3 merges its options with md.utils.assign, which markdown-it 15 dropped.
       // It touches md only there and for md.block.ruler; its rules reach markdown-it through state.md.
-      const host = { utils: { ...md.utils, assign: Object.assign }, block: md.block } as unknown as MarkdownIt;
+      const block = { ruler: { at: (name: string, rule: BlockRule, options?: Parameters<typeof md.block.ruler.at>[2]) => md.block.ruler.at(name, prechecks ? fromATableLine(rule) : rule, options) } };
+      const host = { utils: { ...md.utils, assign: Object.assign }, block } as unknown as MarkdownIt;
       multimdTable(host, { multiline: true, rowspan: true, headerless: true, multibody: true, autolabel: true });
     },
   },
@@ -94,8 +143,9 @@ export const extensions: Record<ExtensionName, Extension> = {
     label: "Attributes",
     syntax: "`{#id .class}`",
     source: "markdown-it-attrs, limited to id, class, width, height",
-    apply: (md) => {
-      md.use(attrs, { allowedAttributes: ["id", "class", "width", "height"] });
+    apply: (md, { prechecks }) => {
+      const core = { ruler: { before: (before: string, name: string, rule: CoreRule, options?: Parameters<typeof md.core.ruler.before>[3]) => md.core.ruler.before(before, name, prechecks ? whenAttributesCouldApply(rule) : rule, options) } };
+      attrs(new Proxy(md, { get: (target, key, receiver) => (key === "core" ? core : Reflect.get(target, key, receiver)) }), { allowedAttributes: ["id", "class", "width", "height"] });
       // markdown-it-attrs spreads a cell's colspan or rowspan by hiding the cells it covers.
       // MultiMarkdown tables already write one cell per span, so it would hide the spanning cell
       // itself. Spans cannot come from attributes here, so its rule runs with them out of sight.
@@ -189,7 +239,7 @@ export function unbuilt(): string[] {
 }
 
 /** The markdown-it instance for a profile: strict CommonMark plus the profile's built extensions. */
-export function createMarkdown(profile: ProfileName): MarkdownIt {
+export function createMarkdown(profile: ProfileName, { prechecks = true }: { prechecks?: boolean } = {}): MarkdownIt {
   const md = new Markdown("commonmark");
   // markdown-it writes an empty block quote as <blockquote></blockquote>; the spec has a newline inside.
   md.renderer.rules.blockquote_open = (tokens, idx, options, _env, self) => {
@@ -198,7 +248,7 @@ export function createMarkdown(profile: ProfileName): MarkdownIt {
   };
   const enabled: ReadonlySet<string> = new Set(profiles[profile]);
   for (const [name, extension] of Object.entries(extensions) as [string, Extension][]) {
-    if (enabled.has(name)) extension.apply?.(md, { profile, enabled });
+    if (enabled.has(name)) extension.apply?.(md, { profile, enabled, prechecks });
   }
   return md;
 }

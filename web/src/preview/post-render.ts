@@ -2,18 +2,150 @@ import type { BundledLanguage, Highlighter } from "shiki";
 
 // The preview's post-render passes. Each loads its library only when the preview holds
 // something for it, so a note without math, code or diagrams never loads KaTeX, Shiki or Mermaid.
+//
+// Every result is cached by its source, so a block built again fills unchanged math, code and
+// diagrams before the morph and the morph keeps their nodes. A pass awaits its library while
+// newer renders may morph the same elements, so it writes only into an element that still
+// holds the source it read.
 
 export type Load<T> = () => Promise<T>;
 
+type Entry = { html: string; failed: boolean };
+
+const cache = new Map<string, Entry>();
+/** The cache key of the output each element shows, so trimming keeps what is on screen. */
+const showing = new WeakMap<Element, string>();
+let shownLastTrim = 0;
+
+function remember(key: string, html: string, failed = false): void {
+  cache.set(key, { html, failed });
+}
+
+function recall(key: string): Entry | undefined {
+  return cache.get(key);
+}
+
+/**
+ * Drops cached output that no element under `root` shows, once the cache holds more than twice
+ * what `root` showed at the last trim plus `slack`. Typing inside math or code caches every
+ * intermediate source, and this keeps that from growing without bound.
+ */
+export function trimCache(root: ParentNode, slack = 64): void {
+  if (cache.size <= 2 * shownLastTrim + slack) return;
+  const shown = new Set<string>();
+  for (const element of root.querySelectorAll(".math-inline, .math-display, pre.shiki, .mermaid-diagram, pre.mermaid")) {
+    const key = showing.get(element);
+    if (key !== undefined) shown.add(key);
+  }
+  for (const key of cache.keys()) if (!shown.has(key)) cache.delete(key);
+  shownLastTrim = shown.size;
+}
+
+const rendering = new Map<string, Promise<void>>();
+
+/** The cached output for `key`, rendering it at most once however many passes ask while it renders. */
+async function once(key: string, render: () => Promise<{ html: string; failed: boolean }>): Promise<Entry | undefined> {
+  if (!cache.has(key)) {
+    let running = rendering.get(key);
+    if (!running) {
+      running = render()
+        .then(({ html, failed }) => remember(key, html, failed))
+        .finally(() => rendering.delete(key));
+      rendering.set(key, running);
+    }
+    await running;
+  }
+  return recall(key);
+}
+
+function fragment(html: string): Element | null {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return template.content.firstElementChild;
+}
+
+function mathKey(element: HTMLElement): string {
+  return `${element.classList.contains("math-display") ? "display" : "inline"}\n${element.textContent ?? ""}`;
+}
+
+function languageOf(code: Element): string | undefined {
+  return /(?:^|\s)language-(\S+)/.exec(code.className)?.[1];
+}
+
+function codeKey(language: string, code: Element): string {
+  return `code\n${language}\n${code.textContent ?? ""}`;
+}
+
+function theme(): "dark" | "neutral" {
+  return typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral";
+}
+
+function diagramKey(pre: Element, look: string): string {
+  return `mermaid\n${look}\n${pre.textContent ?? ""}`;
+}
+
+function unrenderedMath(root: ParentNode): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(".math-inline, .math-display")].filter((element) => element.dataset.rendered === undefined);
+}
+
+function placeDiagram(pre: HTMLElement, svg: string, key: string): void {
+  const diagram = document.createElement("div");
+  diagram.className = "mermaid-diagram";
+  diagram.innerHTML = svg;
+  showing.set(diagram, key);
+  pre.replaceWith(diagram);
+}
+
+function placeCode(pre: Element, html: string, key: string): void {
+  const highlighted = fragment(html);
+  if (!highlighted) return;
+  showing.set(highlighted, key);
+  pre.replaceWith(highlighted);
+}
+
+function placeMath(element: HTMLElement, html: string, key: string): void {
+  element.innerHTML = html;
+  element.dataset.rendered = "";
+  showing.set(element, key);
+}
+
+function placeFailure(pre: HTMLElement, reason: string, key: string): void {
+  pre.dataset.error = reason;
+  showing.set(pre, key);
+}
+
+/** Fills math, code and diagrams whose source an earlier render already turned into output. */
+export function fillFromCache(root: ParentNode): void {
+  for (const element of unrenderedMath(root)) {
+    const key = mathKey(element);
+    const hit = recall(key);
+    if (hit) placeMath(element, hit.html, key);
+  }
+  for (const code of root.querySelectorAll("pre > code[class*='language-']")) {
+    const language = languageOf(code);
+    const key = language === undefined ? undefined : codeKey(language, code);
+    const hit = key === undefined ? undefined : recall(key);
+    if (key !== undefined && hit && code.parentElement) placeCode(code.parentElement, hit.html, key);
+  }
+  const look = theme();
+  for (const pre of root.querySelectorAll<HTMLElement>("pre.mermaid")) {
+    const key = diagramKey(pre, look);
+    const hit = recall(key);
+    if (!hit) continue;
+    if (hit.failed) placeFailure(pre, hit.html, key);
+    else placeDiagram(pre, hit.html, key);
+  }
+}
+
 /** Renders `.math-inline` and `.math-display` elements with KaTeX, keeping the TeX in the MathML annotation. */
-export async function renderMath(root: ParentNode, load: Load<typeof import("katex")> = () => import("katex")): Promise<void> {
-  const targets = [...root.querySelectorAll<HTMLElement>(".math-inline, .math-display")].filter((element) => element.dataset.rendered === undefined);
-  if (targets.length === 0) return;
+export async function renderMath(root: Element, load: Load<typeof import("katex")> = () => import("katex")): Promise<void> {
+  const jobs = unrenderedMath(root).map((element) => ({ element, tex: element.textContent ?? "", displayMode: element.classList.contains("math-display"), key: mathKey(element) }));
+  if (jobs.length === 0) return;
   const { default: katex } = await load();
-  for (const element of targets) {
-    const tex = element.textContent ?? "";
-    element.innerHTML = katex.renderToString(tex, { displayMode: element.classList.contains("math-display"), throwOnError: false, output: "htmlAndMathml" });
-    element.dataset.rendered = "";
+  for (const { element, tex, displayMode, key } of jobs) {
+    const entry = await once(key, async () => ({ html: katex.renderToString(tex, { displayMode, throwOnError: false, output: "htmlAndMathml" }), failed: false }));
+    if (!entry || element.dataset.rendered !== undefined || mathKey(element) !== key) continue;
+    placeMath(element, entry.html, key);
   }
 }
 
@@ -24,9 +156,13 @@ const highlighters = new WeakMap<object, Promise<Highlighter>>();
  * JavaScript regex engine, since the page's CSP leaves no room for WebAssembly. Each language
  * loads the first time a note uses it. Other code stays as it is.
  */
-export async function highlightCode(root: ParentNode, load: Load<typeof import("shiki")> = () => import("shiki")): Promise<void> {
-  const blocks = [...root.querySelectorAll<HTMLElement>("pre > code[class*='language-']")];
-  if (blocks.length === 0) return;
+export async function highlightCode(root: Element, load: Load<typeof import("shiki")> = () => import("shiki")): Promise<void> {
+  const jobs = [...root.querySelectorAll<HTMLElement>("pre > code[class*='language-']")].flatMap((code) => {
+    const language = languageOf(code);
+    const pre = code.parentElement;
+    return language && pre ? [{ code, pre, language, source: code.textContent ?? "", key: codeKey(language, code) }] : [];
+  });
+  if (jobs.length === 0) return;
   const shiki = await load();
   let ready = highlighters.get(shiki);
   if (!ready) {
@@ -34,37 +170,37 @@ export async function highlightCode(root: ParentNode, load: Load<typeof import("
     highlighters.set(shiki, ready);
   }
   const highlighter = await ready;
-  for (const code of blocks) {
-    const language = /(?:^|\s)language-(\S+)/.exec(code.className)?.[1];
-    const pre = code.parentElement;
-    if (!language || !pre || !Object.hasOwn(shiki.bundledLanguages, language)) continue;
-    await highlighter.loadLanguage(language as BundledLanguage);
-    const template = document.createElement("template");
-    template.innerHTML = highlighter.codeToHtml(code.textContent ?? "", { lang: language, themes: { light: "github-light", dark: "github-dark" } });
-    const highlighted = template.content.firstElementChild;
-    if (highlighted) pre.replaceWith(highlighted);
+  for (const { code, pre, language, source, key } of jobs) {
+    if (!Object.hasOwn(shiki.bundledLanguages, language)) continue;
+    const entry = await once(key, async () => {
+      await highlighter.loadLanguage(language as BundledLanguage);
+      return { html: highlighter.codeToHtml(source, { lang: language, themes: { light: "github-light", dark: "github-dark" } }), failed: false };
+    });
+    if (!entry || !root.contains(pre) || code.parentElement !== pre || languageOf(code) !== language || codeKey(language, code) !== key) continue;
+    placeCode(pre, entry.html, key);
   }
 }
 
 let diagrams = 0;
 
 /** Turns each `pre.mermaid` into the SVG Mermaid draws for it, in Mermaid's greyscale theme. A diagram that fails keeps its source and the reason. */
-export async function renderMermaid(root: ParentNode, load: Load<typeof import("mermaid")> = () => import("mermaid")): Promise<void> {
-  const blocks = [...root.querySelectorAll<HTMLElement>("pre.mermaid")];
-  if (blocks.length === 0) return;
+export async function renderMermaid(root: Element, load: Load<typeof import("mermaid")> = () => import("mermaid")): Promise<void> {
+  const look = theme();
+  const jobs = [...root.querySelectorAll<HTMLElement>("pre.mermaid")].map((pre) => ({ pre, source: pre.textContent ?? "", key: diagramKey(pre, look) }));
+  if (jobs.length === 0) return;
   const { default: mermaid } = await load();
-  const dark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "neutral" });
-  for (const pre of blocks) {
-    try {
-      diagrams += 1;
-      const { svg } = await mermaid.render(`margin-mermaid-${diagrams}`, pre.textContent ?? "");
-      const diagram = document.createElement("div");
-      diagram.className = "mermaid-diagram";
-      diagram.innerHTML = svg;
-      pre.replaceWith(diagram);
-    } catch (error) {
-      pre.dataset.error = error instanceof Error ? error.message : String(error);
-    }
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: look });
+  for (const { pre, source, key } of jobs) {
+    const entry = await once(key, async () => {
+      try {
+        diagrams += 1;
+        return { html: (await mermaid.render(`margin-mermaid-${diagrams}`, source)).svg, failed: false };
+      } catch (error) {
+        return { html: error instanceof Error ? error.message : String(error), failed: true };
+      }
+    });
+    if (!entry || !root.contains(pre) || diagramKey(pre, look) !== key) continue;
+    if (entry.failed) placeFailure(pre, entry.html, key);
+    else placeDiagram(pre, entry.html, key);
   }
 }

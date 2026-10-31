@@ -1,30 +1,15 @@
-import { readFileSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { build } from "vite";
 import { openEditorPage } from "./editor-page";
+import { buildHarness, openHarness as serveHarness } from "./harness-page";
 
-const harnessOut = join(import.meta.dirname, "..", "..", "build", "harness-render");
-const csp = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; font-src 'self'; connect-src 'none'";
+let harnessOut = "";
 
 test.beforeAll(async () => {
-  await build({ root: join(import.meta.dirname, "harness"), base: "./", logLevel: "silent", build: { outDir: harnessOut, emptyOutDir: true } });
+  harnessOut = await buildHarness("harness-render");
 });
 
-/** Serves the harness build with the app's CSP as a header too, as the scheme handler does. */
-async function openHarness(page: Page): Promise<void> {
-  await page.route("https://harness.test/**", async (route) => {
-    const path = normalize(new URL(route.request().url()).pathname).replace(/^\/+/, "") || "index.html";
-    try {
-      const body = readFileSync(join(harnessOut, path));
-      const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" }[extname(path)] ?? "application/octet-stream";
-      await route.fulfill({ body, contentType: type, headers: { "Content-Security-Policy": csp } });
-    } catch {
-      await route.fulfill({ status: 404 });
-    }
-  });
-  await page.goto("https://harness.test/index.html");
-  await page.waitForFunction(() => "renderNote" in window);
+function openHarness(page: Page): Promise<void> {
+  return serveHarness(page, harnessOut);
 }
 
 const vectors = [

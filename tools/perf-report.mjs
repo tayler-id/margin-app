@@ -40,6 +40,7 @@ export const required = [
   "Long tasks while typing for 60 s",
   "Search per keystroke, 5,000-note corpus, 50 MB",
   "Index build, 5,000 notes",
+  "Preview update, 2,000-line mixed note",
 ];
 
 /** The names in \`names\` whose row has no result. */

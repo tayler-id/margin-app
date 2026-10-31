@@ -10,7 +10,8 @@ import { StateCache } from "./editor/state-cache";
 import { editorLanguage } from "./editor/syntax";
 import { profileOf } from "./flavors/front-matter";
 import { createMarkdown } from "./flavors/profiles";
-import { highlightCode, renderMath, renderMermaid } from "./preview/post-render";
+import { BlockRenderer, reconcile } from "./preview/blocks";
+import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
 import { sanitize } from "./preview/sanitize";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
@@ -153,20 +154,37 @@ preview.className = "preview";
 preview.setAttribute("aria-label", "Preview");
 panes.append(preview);
 
-const renderers = new Map<Profile, ReturnType<typeof createMarkdown>>();
+const renderers = new Map<Profile, BlockRenderer>();
 let previewFrame = 0;
 
-/** Renders the note into the preview on the next animation frame, once a frame however many edits arrive, and never in edit mode. */
+/** A changed preview block, sanitized, parsed, and filled with math, code and diagrams already drawn for the same source. */
+function buildBlock(html: string): Node[] {
+  const holder = document.createElement("div");
+  holder.innerHTML = sanitize(html);
+  fillFromCache(holder);
+  return [...holder.childNodes];
+}
+
+/**
+ * Renders the note into the preview on the next animation frame, once a frame however many edits
+ * arrive, and never in edit mode. Only changed blocks are built and morphed, so rendered math and
+ * diagrams and the reader's text selection survive an edit elsewhere. Each update posts a
+ * `preview-update` measure for the perf probe and clears it, so measures never pile up.
+ */
 function schedulePreview(): void {
   if (panes.dataset.mode === "edit" || previewFrame !== 0) return;
   previewFrame = requestAnimationFrame(() => {
     previewFrame = 0;
-    let md = renderers.get(activeProfile);
-    if (!md) {
-      md = createMarkdown(activeProfile);
-      renderers.set(activeProfile, md);
+    const start = performance.now();
+    let renderer = renderers.get(activeProfile);
+    if (!renderer) {
+      renderer = new BlockRenderer(createMarkdown(activeProfile));
+      renderers.set(activeProfile, renderer);
     }
-    preview.innerHTML = sanitize(md.render(view.state.doc.toString()));
+    reconcile(preview, renderer.render(view.state.doc.toString()), buildBlock);
+    trimCache(preview);
+    performance.measure("preview-update", { start });
+    performance.clearMeasures("preview-update");
     Promise.all([renderMath(preview), highlightCode(preview), renderMermaid(preview)]).catch((error: unknown) => console.error("post-render failed", error));
   });
 }
