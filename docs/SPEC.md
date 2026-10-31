@@ -151,7 +151,7 @@ The editor's parser uses the same profile as the renderer, so highlighting and r
 | Extended autolinks | bare `www.` and URLs, emails | Margin rule after cmark-gfm's autolink.c | | yes | yes | | | yes |
 | Raw HTML, sanitized | inline and block HTML | DOMPurify, GFM tag filter | yes | yes | yes | yes | yes | yes |
 | Footnotes | `[^1]`, inline `^[x]` | markdown-it-footnote | | yes | yes | yes | yes | yes |
-| Front matter | YAML `---`, TOML `+++` | markdown-it-front-matter, js-yaml | | yes | yes | yes | yes | yes |
+| Front matter | YAML `---`, TOML `+++` | Margin rule, js-yaml | | yes | yes | yes | yes | yes |
 | Math | `$x$`, `$$x$$`, `\(x\)`, `\[x\]`, ` ```math ` | Margin rule after @vscode/markdown-it-katex, KaTeX | | yes | yes | yes | yes | yes |
 | Mermaid diagrams | ` ```mermaid ` | mermaid, loaded on first use | | yes | yes | | | yes |
 | Code highlighting | fenced code with a language | Shiki, languages loaded on first use | yes | yes | yes | yes | yes | yes |

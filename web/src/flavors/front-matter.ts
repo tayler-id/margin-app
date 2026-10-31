@@ -1,0 +1,46 @@
+import { load } from "js-yaml";
+import type { MarkdownIt, StateBlock } from "markdown-it";
+import { profileNames, type ProfileName } from "./names";
+
+/** The front matter at the very top of a note: YAML between `---` lines or TOML between `+++` lines. */
+function split(text: string): { kind: "yaml" | "toml"; body: string } | null {
+  const match = /^(---|\+\+\+)[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*(?:\r?\n|$)/.exec(text);
+  if (!match) return null;
+  return { kind: match[1] === "---" ? "yaml" : "toml", body: match[2] ?? "" };
+}
+
+/** The profile a note's front matter names with `flavor:`, or `fallback` when it names none Margin knows. */
+export function profileOf(text: string, fallback: ProfileName): ProfileName {
+  const front = split(text);
+  if (!front) return fallback;
+  let flavor: unknown;
+  if (front.kind === "yaml") {
+    try {
+      const data = load(front.body);
+      flavor = typeof data === "object" && data !== null ? (data as Record<string, unknown>).flavor : undefined;
+    } catch {
+      return fallback;
+    }
+  } else {
+    flavor = /^flavor[ \t]*=[ \t]*["']?([A-Za-z]+)["']?[ \t]*$/m.exec(front.body)?.[1];
+  }
+  const name = typeof flavor === "string" ? flavor.toLowerCase() : "";
+  return (profileNames as readonly string[]).includes(name) ? (name as ProfileName) : fallback;
+}
+
+/** Front matter on the first line renders nothing. */
+function frontMatterBlock(state: StateBlock, start: number, end: number, silent: boolean): boolean {
+  if (start !== 0 || state.blkIndent !== 0) return false;
+  const first = state.src.slice(state.bMarks[0]!, state.eMarks[0]!).trimEnd();
+  if (first !== "---" && first !== "+++") return false;
+  for (let line = 1; line < end; line += 1) {
+    if (state.src.slice(state.bMarks[line]!, state.eMarks[line]!).trimEnd() !== first) continue;
+    if (!silent) state.line = line + 1;
+    return true;
+  }
+  return false;
+}
+
+export function frontMatter(md: MarkdownIt): void {
+  md.block.ruler.before("table", "front_matter", frontMatterBlock);
+}

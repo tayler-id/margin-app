@@ -1,11 +1,22 @@
-import Markdown, { type MarkdownIt } from "markdown-it";
+import Markdown, { type MarkdownIt, type StateCore } from "markdown-it";
+import abbr from "markdown-it-abbr";
+import attrs from "markdown-it-attrs";
+import deflist from "markdown-it-deflist";
+import { full as emojiFull } from "markdown-it-emoji";
+import footnote from "markdown-it-footnote";
+import ins from "markdown-it-ins";
+import mark from "markdown-it-mark";
+import multimdTable from "markdown-it-multimd-table";
+import sub from "markdown-it-sub";
+import sup from "markdown-it-sup";
+import { frontMatter } from "./front-matter";
 import { autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
+import { profileNames, type ProfileName } from "./names";
 import { admonitions, blockquoteCallouts } from "./callouts";
 import { math, mermaid } from "./math";
 import { comments, criticMarkup, headingAnchors, tableOfContents, tags, wikilinks } from "./rules";
 
-export const profileNames = ["commonmark", "github", "obsidian", "pandoc", "multimarkdown", "all"] as const;
-export type ProfileName = (typeof profileNames)[number];
+export { profileNames, type ProfileName };
 
 interface Extension {
   /** The row's name in the extension matrix in docs/SPEC.md. */
@@ -23,7 +34,15 @@ const define = <T extends Record<string, Extension>>(table: T): T => table;
 export const extensions = define({
   core: { label: "CommonMark 0.31.2 core", syntax: "headings, lists, code, links, HTML blocks", source: "markdown-it core" },
   tables: { label: "Tables", syntax: "pipe tables", source: "markdown-it core", apply: tableAlign },
-  mmdTables: { label: "Tables with colspan, rowspan, multiline, captions", syntax: "MMD tables", source: "markdown-it-multimd-table", lands: "M5.6" },
+  mmdTables: { label: "Tables with colspan, rowspan, multiline, captions", syntax: "MMD tables", source: "markdown-it-multimd-table",
+    apply: (md) => {
+      md.enable("table");
+      // multimd-table 4.2.3 merges its options with md.utils.assign, which markdown-it 15 dropped.
+      // It touches md only there and for md.block.ruler; its rules reach markdown-it through state.md.
+      const host = { utils: { ...md.utils, assign: Object.assign }, block: md.block } as unknown as MarkdownIt;
+      multimdTable(host, { multiline: true, rowspan: true, headerless: true, multibody: true, autolabel: true });
+    },
+  },
   strikethrough: {
     label: "Strikethrough",
     syntax: "`~~x~~`",
@@ -44,8 +63,8 @@ export const extensions = define({
       if (profile !== "commonmark") tagFilter(md);
     },
   },
-  footnotes: { label: "Footnotes", syntax: "`[^1]`, inline `^[x]`", source: "markdown-it-footnote", lands: "M5.6" },
-  frontMatter: { label: "Front matter", syntax: "YAML `---`, TOML `+++`", source: "markdown-it-front-matter, js-yaml", lands: "M5.6" },
+  footnotes: { label: "Footnotes", syntax: "`[^1]`, inline `^[x]`", source: "markdown-it-footnote", apply: (md) => md.use(footnote) },
+  frontMatter: { label: "Front matter", syntax: "YAML `---`, TOML `+++`", source: "Margin rule, js-yaml", apply: frontMatter },
   math: { label: "Math", syntax: "`$x$`, `$$x$$`, `\\(x\\)`, `\\[x\\]`, ` ```math `", source: "Margin rule after @vscode/markdown-it-katex, KaTeX", apply: math },
   mermaid: { label: "Mermaid diagrams", syntax: "` ```mermaid `", source: "mermaid, loaded on first use", apply: mermaid },
   // markdown-it already writes `code.language-*`; Shiki highlights it in the post-render pass.
@@ -64,14 +83,32 @@ export const extensions = define({
   wikilinks: { label: "Wikilinks and embeds", syntax: "`[[Note]]`, `[[Note|alias]]`, `[[Note#Heading]]`, `![[image.png]]`", source: "Margin rule", apply: wikilinks },
   tags: { label: "Tags", syntax: "`#tag`", source: "Margin rule", apply: tags },
   comments: { label: "Comments", syntax: "`%%hidden%%`", source: "Margin rule", apply: comments },
-  highlight: { label: "Highlight", syntax: "`==x==`", source: "markdown-it-mark", lands: "M5.6" },
-  superscript: { label: "Superscript", syntax: "`^x^`", source: "markdown-it-sup", lands: "M5.6" },
-  subscript: { label: "Subscript", syntax: "`~x~`", source: "markdown-it-sub", lands: "M5.6" },
-  definitionLists: { label: "Definition lists", syntax: "`Term` then `: Definition`", source: "markdown-it-deflist", lands: "M5.6" },
-  abbreviations: { label: "Abbreviations", syntax: "`*[HTML]: Hyper Text`", source: "markdown-it-abbr", lands: "M5.6" },
-  inserted: { label: "Inserted text", syntax: "`++x++`", source: "markdown-it-ins", lands: "M5.6" },
-  emoji: { label: "Emoji shortcodes", syntax: "`:tada:`", source: "markdown-it-emoji", lands: "M5.6" },
-  attributes: { label: "Attributes", syntax: "`{#id .class}`", source: "markdown-it-attrs, limited to id, class, width, height", lands: "M5.6" },
+  highlight: { label: "Highlight", syntax: "`==x==`", source: "markdown-it-mark", apply: (md) => md.use(mark) },
+  superscript: { label: "Superscript", syntax: "`^x^`", source: "markdown-it-sup", apply: (md) => md.use(sup) },
+  subscript: { label: "Subscript", syntax: "`~x~`", source: "markdown-it-sub", apply: (md) => md.use(sub) },
+  definitionLists: { label: "Definition lists", syntax: "`Term` then `: Definition`", source: "markdown-it-deflist", apply: (md) => md.use(deflist) },
+  abbreviations: { label: "Abbreviations", syntax: "`*[HTML]: Hyper Text`", source: "markdown-it-abbr", apply: (md) => md.use(abbr) },
+  inserted: { label: "Inserted text", syntax: "`++x++`", source: "markdown-it-ins", apply: (md) => md.use(ins) },
+  emoji: { label: "Emoji shortcodes", syntax: "`:tada:`", source: "markdown-it-emoji", apply: (md) => md.use(emojiFull) },
+  attributes: {
+    label: "Attributes",
+    syntax: "`{#id .class}`",
+    source: "markdown-it-attrs, limited to id, class, width, height",
+    apply: (md) => {
+      md.use(attrs, { allowedAttributes: ["id", "class", "width", "height"] });
+      // markdown-it-attrs spreads a cell's colspan or rowspan by hiding the cells it covers.
+      // MultiMarkdown tables already write one cell per span, so it would hide the spanning cell
+      // itself. Spans cannot come from attributes here, so its rule runs with them out of sight.
+      const swap = (from: string, to: string) => (state: StateCore) => {
+        for (const token of state.tokens) {
+          if (token.type !== "td_open" && token.type !== "th_open") continue;
+          token.attrs = token.attrs?.map(([name, value]) => [name === `${from}colspan` ? `${to}colspan` : name === `${from}rowspan` ? `${to}rowspan` : name, value]) ?? null;
+        }
+      };
+      md.core.ruler.before("curly_attributes", "hide_spans", swap("", "margin-span-"));
+      md.core.ruler.after("curly_attributes", "show_spans", swap("margin-span-", ""));
+    },
+  },
   headingAnchors: { label: "Heading anchors", syntax: "automatic ids", source: "Margin rule, GitHub's slugs", apply: headingAnchors },
   toc: { label: "Table of contents", syntax: "`[TOC]`, `[[_TOC_]]`, `{{TOC}}`", source: "Margin rule", apply: tableOfContents },
   breaks: { label: "Hard line breaks on single newline", syntax: "", source: "markdown-it `breaks`", apply: (md) => md.set({ breaks: true }) },

@@ -26,6 +26,8 @@ export function strikethrough(md: MarkdownIt, single: boolean): void {
   md.inline.ruler.before("emphasis", "gfm_strikethrough", (state: StateInline, silent: boolean) => {
     if (silent || state.src.charCodeAt(state.pos) !== tilde) return false;
     const scanned = state.scanDelims(state.pos, true);
+    // A lone tilde is subscript's in Pandoc and MultiMarkdown, and plain text elsewhere.
+    if (scanned.length === 1 && !single) return false;
     const token = state.push("text", "", 0);
     token.content = "~".repeat(scanned.length);
     if (scanned.length === 2 || (scanned.length === 1 && single)) {

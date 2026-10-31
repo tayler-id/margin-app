@@ -23,18 +23,6 @@ test("profiles.ts holds the spec's matrix row for row: syntax, source and the pr
   expect(fromCode).toEqual(specMatrix());
 });
 
-test("each extension not built yet names the box that builds it", () => {
-  expect(unbuilt()).toEqual([
-    "mmdTables M5.6",
-    "footnotes M5.6",
-    "frontMatter M5.6",
-    "highlight M5.6",
-    "superscript M5.6",
-    "subscript M5.6",
-    "definitionLists M5.6",
-    "abbreviations M5.6",
-    "inserted M5.6",
-    "emoji M5.6",
-    "attributes M5.6",
-  ]);
+test("every extension in the matrix is built", () => {
+  expect(unbuilt()).toEqual([]);
 });

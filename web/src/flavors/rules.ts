@@ -108,7 +108,7 @@ export function headingAnchors(md: MarkdownIt): void {
   md.core.ruler.push("heading_anchors", (state: StateCore) => {
     const used = new Map<string, number>();
     state.tokens.forEach((token, index) => {
-      if (token.type !== "heading_open") return;
+      if (token.type !== "heading_open" || token.attrGet("id") !== null) return;
       const base = textOf(state.tokens[index + 1]?.children ?? [])
         .toLowerCase()
         .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
