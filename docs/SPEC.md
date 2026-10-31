@@ -152,7 +152,7 @@ The editor's parser uses the same profile as the renderer, so highlighting and r
 | Raw HTML, sanitized | inline and block HTML | DOMPurify, GFM tag filter | yes | yes | yes | yes | yes | yes |
 | Footnotes | `[^1]`, inline `^[x]` | markdown-it-footnote | | yes | yes | yes | yes | yes |
 | Front matter | YAML `---`, TOML `+++` | markdown-it-front-matter, js-yaml | | yes | yes | yes | yes | yes |
-| Math | `$x$`, `$$x$$`, `\(x\)`, `\[x\]`, ` ```math ` | @vscode/markdown-it-katex, KaTeX | | yes | yes | yes | yes | yes |
+| Math | `$x$`, `$$x$$`, `\(x\)`, `\[x\]`, ` ```math ` | Margin rule after @vscode/markdown-it-katex, KaTeX | | yes | yes | yes | yes | yes |
 | Mermaid diagrams | ` ```mermaid ` | mermaid, loaded on first use | | yes | yes | | | yes |
 | Code highlighting | fenced code with a language | Shiki, languages loaded on first use | yes | yes | yes | yes | yes | yes |
 | GitHub alerts | `> [!NOTE]` | markdown-it-github-alerts | | yes | | | | yes |

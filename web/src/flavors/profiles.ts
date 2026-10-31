@@ -1,5 +1,6 @@
 import Markdown, { type MarkdownIt } from "markdown-it";
 import { autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
+import { math, mermaid } from "./math";
 
 export const profileNames = ["commonmark", "github", "obsidian", "pandoc", "multimarkdown", "all"] as const;
 export type ProfileName = (typeof profileNames)[number];
@@ -43,9 +44,10 @@ export const extensions = define({
   },
   footnotes: { label: "Footnotes", syntax: "`[^1]`, inline `^[x]`", source: "markdown-it-footnote", lands: "M5.6" },
   frontMatter: { label: "Front matter", syntax: "YAML `---`, TOML `+++`", source: "markdown-it-front-matter, js-yaml", lands: "M5.6" },
-  math: { label: "Math", syntax: "`$x$`, `$$x$$`, `\\(x\\)`, `\\[x\\]`, ` ```math `", source: "@vscode/markdown-it-katex, KaTeX", lands: "M5.3" },
-  mermaid: { label: "Mermaid diagrams", syntax: "` ```mermaid `", source: "mermaid, loaded on first use", lands: "M5.3" },
-  codeHighlight: { label: "Code highlighting", syntax: "fenced code with a language", source: "Shiki, languages loaded on first use", lands: "M5.3" },
+  math: { label: "Math", syntax: "`$x$`, `$$x$$`, `\\(x\\)`, `\\[x\\]`, ` ```math `", source: "Margin rule after @vscode/markdown-it-katex, KaTeX", apply: math },
+  mermaid: { label: "Mermaid diagrams", syntax: "` ```mermaid `", source: "mermaid, loaded on first use", apply: mermaid },
+  // markdown-it already writes `code.language-*`; Shiki highlights it in the post-render pass.
+  codeHighlight: { label: "Code highlighting", syntax: "fenced code with a language", source: "Shiki, languages loaded on first use", apply: () => {} },
   githubAlerts: { label: "GitHub alerts", syntax: "`> [!NOTE]`", source: "markdown-it-github-alerts", lands: "M5.4" },
   callouts: { label: "Callouts, foldable", syntax: "`> [!tip]- Title`", source: "markdown-it-obsidian-callouts", lands: "M5.4" },
   admonitions: { label: "Admonitions", syntax: '`!!! note "Title"`, `??? note`, `:::note`', source: "Margin rule, markdown-it-container", lands: "M5.4" },

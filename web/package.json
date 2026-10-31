@@ -5,6 +5,7 @@
   "devDependencies": {
     "@playwright/test": "1.64.0",
     "@types/node": "24.19.2",
+    "happy-dom": "21.0.3",
     "typescript": "7.0.2",
     "vite": "8.3.4",
     "vitest": "5.0.3"
@@ -17,9 +18,18 @@
     "@codemirror/view": "6.43.14",
     "@lezer/highlight": "1.2.5",
     "@lezer/markdown": "1.8.0",
-    "markdown-it": "15.0.3"
+    "katex": "0.19.0",
+    "markdown-it": "15.0.3",
+    "mermaid": "12.2.0",
+    "shiki": "4.5.0"
   },
   "overrides": {
-    "argparse": "3.0.3"
+    "argparse": "3.0.3",
+    "@shikijs/vscode-textmate": "10.0.2",
+    "es-toolkit": "1.52.0",
+    "hast-util-to-html": "9.0.5",
+    "unist-util-visit": "5.1.0",
+    "ws": "8.22.0",
+    "unist-util-visit-parents": "6.0.2"
   }
 }
