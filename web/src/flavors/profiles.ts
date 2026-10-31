@@ -2,6 +2,7 @@ import Markdown, { type MarkdownIt } from "markdown-it";
 import { autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
 import { admonitions, blockquoteCallouts } from "./callouts";
 import { math, mermaid } from "./math";
+import { comments, criticMarkup, headingAnchors, tableOfContents, tags, wikilinks } from "./rules";
 
 export const profileNames = ["commonmark", "github", "obsidian", "pandoc", "multimarkdown", "all"] as const;
 export type ProfileName = (typeof profileNames)[number];
@@ -60,9 +61,9 @@ export const extensions = define({
   },
   callouts: { label: "Callouts, foldable", syntax: "`> [!tip]- Title`", source: "Margin rule", apply: (md) => blockquoteCallouts(md, { anyType: true }) },
   admonitions: { label: "Admonitions", syntax: '`!!! note "Title"`, `??? note`, `:::note`', source: "Margin rule", apply: admonitions },
-  wikilinks: { label: "Wikilinks and embeds", syntax: "`[[Note]]`, `[[Note|alias]]`, `[[Note#Heading]]`, `![[image.png]]`", source: "Margin rule", lands: "M5.5" },
-  tags: { label: "Tags", syntax: "`#tag`", source: "Margin rule", lands: "M5.5" },
-  comments: { label: "Comments", syntax: "`%%hidden%%`", source: "Margin rule", lands: "M5.5" },
+  wikilinks: { label: "Wikilinks and embeds", syntax: "`[[Note]]`, `[[Note|alias]]`, `[[Note#Heading]]`, `![[image.png]]`", source: "Margin rule", apply: wikilinks },
+  tags: { label: "Tags", syntax: "`#tag`", source: "Margin rule", apply: tags },
+  comments: { label: "Comments", syntax: "`%%hidden%%`", source: "Margin rule", apply: comments },
   highlight: { label: "Highlight", syntax: "`==x==`", source: "markdown-it-mark", lands: "M5.6" },
   superscript: { label: "Superscript", syntax: "`^x^`", source: "markdown-it-sup", lands: "M5.6" },
   subscript: { label: "Subscript", syntax: "`~x~`", source: "markdown-it-sub", lands: "M5.6" },
@@ -71,8 +72,8 @@ export const extensions = define({
   inserted: { label: "Inserted text", syntax: "`++x++`", source: "markdown-it-ins", lands: "M5.6" },
   emoji: { label: "Emoji shortcodes", syntax: "`:tada:`", source: "markdown-it-emoji", lands: "M5.6" },
   attributes: { label: "Attributes", syntax: "`{#id .class}`", source: "markdown-it-attrs, limited to id, class, width, height", lands: "M5.6" },
-  headingAnchors: { label: "Heading anchors", syntax: "automatic ids", source: "markdown-it-anchor", lands: "M5.5" },
-  toc: { label: "Table of contents", syntax: "`[TOC]`, `[[_TOC_]]`, `{{TOC}}`", source: "Margin rule", lands: "M5.5" },
+  headingAnchors: { label: "Heading anchors", syntax: "automatic ids", source: "Margin rule, GitHub's slugs", apply: headingAnchors },
+  toc: { label: "Table of contents", syntax: "`[TOC]`, `[[_TOC_]]`, `{{TOC}}`", source: "Margin rule", apply: tableOfContents },
   breaks: { label: "Hard line breaks on single newline", syntax: "", source: "markdown-it `breaks`", apply: (md) => md.set({ breaks: true }) },
   typographer: {
     label: "Smart quotes and dashes",
@@ -83,7 +84,7 @@ export const extensions = define({
       md.enable(["replacements", "smartquotes"]);
     },
   },
-  criticMarkup: { label: "CriticMarkup", syntax: "`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`, `{== ==}`, `{>> <<}`", source: "Margin rule", lands: "M5.5" },
+  criticMarkup: { label: "CriticMarkup", syntax: "`{++ ++}`, `{-- --}`, `{~~ ~> ~~}`, `{== ==}`, `{>> <<}`", source: "Margin rule", apply: criticMarkup },
 });
 
 export type ExtensionName = keyof typeof extensions;

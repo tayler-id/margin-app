@@ -169,7 +169,7 @@ The editor's parser uses the same profile as the renderer, so highlighting and r
 | Inserted text | `++x++` | markdown-it-ins | | | | | | yes |
 | Emoji shortcodes | `:tada:` | markdown-it-emoji | | yes | | | | yes |
 | Attributes | `{#id .class}` | markdown-it-attrs, limited to id, class, width, height | | | | yes | | yes |
-| Heading anchors | automatic ids | markdown-it-anchor | | yes | yes | yes | yes | yes |
+| Heading anchors | automatic ids | Margin rule, GitHub's slugs | | yes | yes | yes | yes | yes |
 | Table of contents | `[TOC]`, `[[_TOC_]]`, `{{TOC}}` | Margin rule | | | | | yes | yes |
 | Hard line breaks on single newline | | markdown-it `breaks` | | | yes | | | |
 | Smart quotes and dashes | | markdown-it `typographer` | | | | yes | | |
