@@ -8,8 +8,9 @@ struct FolderEvents: Equatable, Sendable {
     var rescan: Bool
 }
 
-/// An FSEvents stream on the notes root with file-level events and 100 ms latency. Each delivery
-/// arrives on `events` in order, and stop() finishes the stream.
+/// An FSEvents stream on the notes root with file-level events and 100 ms latency. It also
+/// watches the root itself, so a renamed, deleted or unmounted root asks for a rescan. Each
+/// delivery arrives on `events` in order, and stop() finishes the stream.
 final class FolderWatcher: Sendable {
     let events: AsyncStream<FolderEvents>
     private let continuation: AsyncStream<FolderEvents>.Continuation
@@ -28,12 +29,15 @@ final class FolderWatcher: Sendable {
         var context = FSEventStreamContext(version: 0, info: sink, retain: nil, release: { info in
             if let info { Unmanaged<Sink>.fromOpaque(info).release() }
         }, copyDescription: nil)
-        let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer)
+        let flags = FSEventStreamCreateFlags(kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot)
         guard let ref = FSEventStreamCreate(nil, { _, info, count, paths, flags, _ in
             guard let info else { return }
             let sink = Unmanaged<Sink>.fromOpaque(info).takeUnretainedValue()
             let changed = (unsafeBitCast(paths, to: NSArray.self) as? [String]) ?? []
-            let rescanFlags = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagRootChanged)
+            let rescanFlags = FSEventStreamEventFlags(
+                kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagRootChanged
+                    | kFSEventStreamEventFlagMount | kFSEventStreamEventFlagUnmount | kFSEventStreamEventFlagEventIdsWrapped
+            )
             let rescan = (0..<count).contains { flags[$0] & rescanFlags != 0 }
             sink.continuation.yield(FolderEvents(paths: changed, rescan: rescan))
         }, &context, [root.resolvingSymlinksInPath().path] as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), latency, flags) else {

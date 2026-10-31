@@ -18,6 +18,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var downloading: NoteID?
     /// The clock conflict copies are named by, so tests can fix it.
     var now: () -> Date = Date.init
+    /// Asks iCloud Drive to download a file. Real iCloud is not there in tests, so they replace it.
+    var startDownload: @Sendable (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) }
     /// Counts openings. A save carries the epoch of the opening it came from.
     private(set) var epoch = 0
     private(set) var snapshotsRoot = SnapshotStore.standardRoot
@@ -115,7 +117,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             epoch += 1
             downloading = missing.id
             log.notice("waiting for \(missing.id.relativePath, privacy: .public) to download")
-            _ = try? await editor.send(.openDocument(OpenDocument(id: missing.id, epoch: epoch, text: "", profile: .all, readOnly: "Margin is downloading this note from iCloud.")))
+            let banner = missing.refused ? "iCloud would not download this note." : "Margin is downloading this note from iCloud."
+            _ = try? await editor.send(.openDocument(OpenDocument(id: missing.id, epoch: epoch, text: "", profile: .all, readOnly: banner)))
             onOpened?(missing.id)
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
@@ -341,7 +344,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     private func use(_ folder: URL) async {
-        let store = NoteStore(root: folder, snapshots: SnapshotStore(root: snapshotsRoot))
+        let store = NoteStore(root: folder, snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload)
         self.store = store
         openNote = nil
         onFolderReady?()

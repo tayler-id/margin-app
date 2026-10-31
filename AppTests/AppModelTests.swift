@@ -57,6 +57,7 @@ final class AppModelTests: XCTestCase {
         editor = FakeEditor()
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "AppModelTests-\(UUID().uuidString)"))
         model = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
+        model.startDownload = { _ in }
         try await model.choose(root, remember: false)
         XCTAssertEqual(editor.sent.map(Self.kind), ["openDocument B.md"], "the most recent note opens first")
         editor.sent = []
@@ -448,6 +449,20 @@ final class AppModelTests: XCTestCase {
         await model.apply(FolderEvents(paths: [".Plan.md.icloud", "Plan.md"].map { root.appendingPathComponent($0).path }, rescan: false))
         XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "plan text\n", profile: .all)))
         XCTAssertFalse(model.results.contains { $0.isPlaceholder })
+    }
+
+    /// M4-P2-4: a download iCloud refused never arrives, so the banner must not promise it.
+    func testAnICloudNoteWhoseDownloadIsRefusedSaysSo() async throws {
+        await model.stopWatching()
+        model.startDownload = { _ in throw CocoaError(.fileWriteUnknown) }
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        let plist = try PropertyListSerialization.data(fromPropertyList: ["NSURLNameKey": "Plan.md", "NSURLFileSizeKey": 10], format: .binary, options: 0)
+        try plist.write(to: root.appendingPathComponent(".Plan.md.icloud"))
+        await changed(".Plan.md.icloud")
+        editor.sent = []
+        await model.open(NoteID(relativePath: "Plan.md"))
+        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "iCloud would not download this note.")))
     }
 
     func testASaveMessageWritesTheNote() async throws {

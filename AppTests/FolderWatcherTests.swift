@@ -36,9 +36,38 @@ final class FolderWatcherTests: XCTestCase {
         }
     }
 
+    /// The first delivery that asks for a rescan, or nil after `timeout`.
+    private func rescan(from watcher: FolderWatcher, within timeout: Duration = .seconds(3)) async -> FolderEvents? {
+        await withTaskGroup(of: FolderEvents?.self) { group in
+            group.addTask {
+                for await events in watcher.events where events.rescan { return events }
+                return nil
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
+    /// M4-P1-1: FSEvents reports a change to the watched folder itself only to a stream that asks.
+    func testRenamingTheRootDeliversARescan() async throws {
+        let watcher = try XCTUnwrap(FolderWatcher(root: root))
+        defer { watcher.stop() }
+        try await Task.sleep(for: .milliseconds(200))
+        try FileManager.default.moveItem(at: root, to: root.appendingPathExtension("moved"))
+        let events = await rescan(from: watcher)
+        XCTAssertEqual(events?.rescan, true, "a renamed root asks for a rescan")
+    }
+
     func testWritingANoteDeliversItsPath() async throws {
         let watcher = try XCTUnwrap(FolderWatcher(root: root))
         defer { watcher.stop() }
+        // FSEvents can miss a write made in the first milliseconds after the stream starts.
+        try await Task.sleep(for: .milliseconds(200))
         try Data("new\n".utf8).write(to: root.appendingPathComponent("New.md"))
         let events = await delivery(from: watcher, naming: "New.md")
         // FSEvents reports the real path, /private/var, which resolvingSymlinksInPath would shorten.
@@ -71,6 +100,7 @@ final class FolderWatcherTests: XCTestCase {
 final class FolderWatchTests: XCTestCase {
     private var root: URL!
     private var model: AppModel!
+    private var editor: FakeEditor!
 
     override func setUp() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("FolderWatchTests-\(UUID().uuidString)")
@@ -78,7 +108,8 @@ final class FolderWatchTests: XCTestCase {
         try write("A.md", "alpha\n")
         try write("B.md", "beta\n")
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "FolderWatchTests-\(UUID().uuidString)"))
-        model = AppModel(editor: FakeEditor(), settings: AppSettings(defaults: defaults))
+        editor = FakeEditor()
+        model = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
         try await model.choose(root, remember: false)
     }
 
@@ -170,12 +201,27 @@ final class FolderWatchTests: XCTestCase {
         XCTAssertEqual(wrong, [], "every edit is in the index under the note's final path, and no deleted note is")
     }
 
+    /// M4-P2-5: the skipped paths are delivered for certain, by a sentinel written after them and
+    /// by applying their paths once more, so a broken skip rule cannot hide in a later delivery.
     func testHiddenAttachmentsAndNodeModulesFoldersStayOut() async throws {
         try write(".git/x.md", "git\n")
         try write("attachments/a.md", "attached\n")
         try write("node_modules/m/n.md", "module\n")
         try write("Visible.md", "visible\n")
         await waitUntil(timeout: .seconds(5)) { listed.contains("Visible.md") }
-        XCTAssertEqual(listed.sorted(), ["A.md", "B.md", "Visible.md"])
+        try write("Sentinel.md", "sentinel\n")
+        await waitUntil(timeout: .seconds(5)) { listed.contains("Sentinel.md") }
+        let skipped = [".git", ".git/x.md", "attachments", "attachments/a.md", "node_modules", "node_modules/m", "node_modules/m/n.md"]
+        await model.apply(FolderEvents(paths: skipped.map { root.resolvingSymlinksInPath().appendingPathComponent($0).path }, rescan: false))
+        XCTAssertEqual(listed.sorted(), ["A.md", "B.md", "Sentinel.md", "Visible.md"])
+    }
+
+    /// M4-P1-1: a renamed or unmounted notes folder leaves an empty list and the open note marked deleted.
+    func testRenamingTheNotesFolderEmptiesTheListAndMarksTheOpenNoteDeleted() async throws {
+        let open = try XCTUnwrap(model.openNote)
+        try await Task.sleep(for: .milliseconds(200))
+        try FileManager.default.moveItem(at: root, to: root.appendingPathExtension("moved"))
+        await waitUntil(timeout: .seconds(5)) { listed.isEmpty }
+        XCTAssertEqual(editor.sent.last, .markDeleted(MarkDeleted(id: open)))
     }
 }

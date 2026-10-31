@@ -123,6 +123,21 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(changes.gone, ["Gone.md", "Gone folder"])
     }
 
+    /// M4-P3-1: a git checkout or npm install inside a skipped folder walks nothing.
+    func testAChangedFolderInsideASkippedOneIsNotWalked() async throws {
+        for path in ["node_modules/m/n.md", ".git/objects/o.md", "attachments/sub/a.md"] {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x\n".utf8).write(to: url)
+        }
+        let store = NoteStore(root: root)
+        let base = root.resolvingSymlinksInPath()
+        let changes = await store.changes(at: ["node_modules", "node_modules/m", ".git/objects", "attachments/sub"].map { base.appendingPathComponent($0).path })
+        XCTAssertEqual(changes.updated.map(\.meta.id.relativePath), [])
+        let walks = await store.folderWalks
+        XCTAssertEqual(walks, 0, "no folder under a skipped one is walked")
+    }
+
     func testScanSkipsAFolderItCannotReadAndListsTheRest() async throws {
         let locked = root.appendingPathComponent("Locked")
         try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)

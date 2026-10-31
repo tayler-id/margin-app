@@ -312,7 +312,7 @@ These invariants hold for every build. Each has a named test in `AppTests/FileSa
 
 ### External changes
 
-`FolderWatcher` runs an FSEvents stream on the notes root with file-level events and 100 ms latency. Events update `NoteIndex` and the list: a changed note is read again, a changed folder is scanned, and a path that is gone removes the note or every note under that folder. When FSEvents reports dropped events or a changed root, Margin rescans the whole folder. For the open note:
+`FolderWatcher` runs an FSEvents stream on the notes root with file-level events and 100 ms latency. Events update `NoteIndex` and the list: a changed note is read again, a changed folder is scanned, and a path that is gone removes the note or every note under that folder. A changed folder inside a skipped one, such as `node_modules` during an install, is not walked. The stream also watches the root itself, so a renamed, deleted or unmounted root counts as changed. When FSEvents reports dropped events, a changed root, a mount or an unmount, Margin rescans the whole folder. A root that is gone scans as empty, which empties the list and marks the open note deleted. For the open note:
 
 - If the disk digest equals the digest of the bytes Margin last read or wrote, ignore the event. This covers the event Margin's own write causes.
 - If the editor has no unsaved changes, apply the disk text with `applyExternalText`, which keeps the cursor and scroll.
@@ -322,7 +322,7 @@ These invariants hold for every build. Each has a named test in `AppTests/FileSa
 - If the file was deleted while open, or a folder above it was, keep the text in the editor, show "Deleted on disk", and recreate the file on the next edit. When a delivery or a rescan finds the file again, the banner goes, through `applyExternalText` for new bytes or `markRestored` for the same ones.
 - If the file was renamed outside Margin, follow it when a new path has the inode Margin last read or wrote, even when the two halves arrive in separate deliveries, otherwise treat it as delete plus create. A save the page posted under the old name before it heard `noteMoved` is written under the new one.
 - The user can open another note or folder while a delivery waits on the store, the index or the page. After each of those awaits Margin checks that the open note, its opening and the folder are the ones it started with, and stops if any changed.
-- A note still in iCloud Drive shows through its hidden `.<name>.icloud` placeholder. The list and the title search show it under its real name. Opening it asks iCloud to download it and shows it read-only with "Margin is downloading this note from iCloud." until the file arrives, then opens it with its text. Until then a save to it is refused as read-only.
+- A note still in iCloud Drive shows through its hidden `.<name>.icloud` placeholder. The list and the title search show it under its real name. Opening it asks iCloud to download it and shows it read-only with "Margin is downloading this note from iCloud." until the file arrives, then opens it with its text. Until then a save to it is refused as read-only. If iCloud refuses the download request, the banner reads "iCloud would not download this note." instead.
 
 A storm test creates, edits and deletes 1,000 files outside the app and checks that the index matches the disk afterwards.
 

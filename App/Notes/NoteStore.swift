@@ -7,9 +7,11 @@ struct UnsafeNoteID: Error, Equatable {
     let relativePath: String
 }
 
-/// The note is an iCloud Drive placeholder. Margin asked iCloud for it; it opens once it arrives.
+/// The note is an iCloud Drive placeholder. Margin asked iCloud for it; it opens once it arrives,
+/// unless iCloud refused the request.
 struct NotDownloaded: Error, Equatable {
     let id: NoteID
+    var refused = false
 }
 
 /// Reads and writes the notes under one root folder. Every path it hands out is a NoteID.
@@ -119,6 +121,9 @@ actor NoteStore {
 
     private var known: [NoteID: Known] = [:]
 
+    /// How many folder walks ran, so a test can see that a folder was not walked.
+    private(set) var folderWalks = 0
+
     /// Asks iCloud Drive to download a file. Tests replace it, since real iCloud is not there.
     private let startDownload: @Sendable (URL) throws -> Void
 
@@ -145,6 +150,7 @@ actor NoteStore {
     /// The notes under `folder`, which is the root or a folder inside it. An entry whose values
     /// cannot be read, such as one deleted mid-scan, is skipped rather than failing the scan.
     private func scan(from folder: URL) throws -> [NoteMeta] {
+        folderWalks += 1
         guard let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(Self.scanKeys), options: [.skipsPackageDescendants]) else {
             throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: folder.path])
         }
@@ -220,6 +226,12 @@ actor NoteStore {
         return name.hasPrefix(".") || name == "node_modules" || relative == attachmentsFolder
     }
 
+    /// A folder that is skipped or sits inside one.
+    private func isInSkippedFolder(_ relative: String) -> Bool {
+        let parts = relative.split(separator: "/").map(String.init)
+        return parts.indices.contains { isSkippedFolder(parts[0...$0].joined(separator: "/")) }
+    }
+
     /// A note's relative path: a visible file with a note extension, under no skipped folder.
     private func isNotePath(_ relative: String) -> Bool {
         let parts = relative.split(separator: "/").map(String.init)
@@ -232,13 +244,15 @@ actor NoteStore {
     func read(_ id: NoteID) throws -> LoadedNote {
         let url = try url(for: id)
         if !FileManager.default.fileExists(atPath: url.path), placeholderMeta(id.relativePath) != nil {
+            var refused = false
             do {
                 try startDownload(url)
             } catch {
+                refused = true
                 Logger(subsystem: "com.tayler.margin", category: "store").error("could not start downloading \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
             }
             known[id] = Known(text: nil, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true), version: 0, readOnly: true)
-            throw NotDownloaded(id: id)
+            throw NotDownloaded(id: id, refused: refused)
         }
         let data = try coordinatedRead(url)
         let decoded = TextCodec.decode(data)
@@ -356,7 +370,7 @@ actor NoteStore {
             }
             let metas: [NoteMeta]
             if isDirectory.boolValue {
-                metas = (try? scan(from: url)) ?? []
+                metas = isInSkippedFolder(relative) ? [] : (try? scan(from: url)) ?? []
             } else if isNotePath(relative), let values = try? url.resourceValues(forKeys: Self.scanKeys), values.isRegularFile == true {
                 metas = [Self.meta(NoteID(relativePath: relative), values)]
             } else {
