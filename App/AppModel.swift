@@ -120,9 +120,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return SaveResult(outcome: .stale)
         }
         do {
-            switch try await store.write(save.id, text: save.text, version: save.version) {
-            case .written:
+            switch try await store.write(save.id, text: save.text, version: save.version, at: now()) {
+            case .written(_, let copy):
                 log.notice("saved \(save.id.relativePath, privacy: .public) version \(save.version)")
+                if let copy { await keptDiskVersion(of: save.id, as: copy) }
                 return SaveResult(outcome: .written)
             case .unchanged: return SaveResult(outcome: .unchanged)
             case .stale: return SaveResult(outcome: .stale)
@@ -213,19 +214,27 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    private func keptDiskVersion(of id: NoteID, as copy: NoteID) async {
+        let name = (copy.relativePath as NSString).lastPathComponent
+        log.notice("kept the disk version of \(id.relativePath, privacy: .public) as \(name, privacy: .public)")
+        _ = try? await editor.send(.notice(Notice(text: "Kept the disk version as \(name)")))
+    }
+
     /// Shows an outside change to the open note in place. When the page holds unsaved text, the
     /// disk version goes to a conflict copy first, then the page's text is saved to the note.
+    /// The store takes the outside edit as the note's base only once the page or a copy holds it.
     private func reloadOpenNote() async {
         guard let store, let id = openNote else { return }
         do {
-            guard let external = try await store.reload(id), openNote == id else { return }
+            guard let external = try await store.readOutsideEdit(id), openNote == id else { return }
             let reply = try await editor.send(.applyExternalText(ApplyExternalText(id: id, text: external.text)))
-            if try !decodeReply(ApplyResult.self, from: reply ?? NSNull()).applied {
+            if try decodeReply(ApplyResult.self, from: reply ?? NSNull()).applied {
+                await store.adopt(external, for: id)
+            } else {
                 let copy = try await store.writeConflictCopy(of: id, data: external.data, at: now())
+                await store.adopt(external, for: id)
                 await flush()
-                let name = (copy.relativePath as NSString).lastPathComponent
-                log.notice("kept the disk version of \(id.relativePath, privacy: .public) as \(name, privacy: .public)")
-                _ = try? await editor.send(.notice(Notice(text: "Kept the disk version as \(name)")))
+                await keptDiskVersion(of: id, as: copy)
             }
         } catch {
             log.error("could not show the outside edit to \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")

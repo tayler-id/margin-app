@@ -38,6 +38,9 @@ actor NoteStore {
         let readOnlyReason: String?
         /// The bytes as they are on disk, for a conflict copy.
         let data: Data
+        let shape: TextShape
+        let digest: Digest
+        let inode: Int?
     }
 
     /// Copies `data`, the disk version of `id`, to "<title> (conflict yyyy-MM-dd HHmm).md" next
@@ -79,14 +82,21 @@ actor NoteStore {
     }
 
     /// Reads the note again after an outside change. Nil when the bytes are the ones Margin
-    /// last read or wrote, which covers the event its own write causes.
-    func reload(_ id: NoteID) throws -> ExternalText? {
-        let data = try coordinatedRead(url(for: id))
+    /// last read or wrote, which covers the event its own write causes. It changes nothing, so
+    /// until `adopt` runs the next save still finds the outside edit on disk and copies it.
+    func readOutsideEdit(_ id: NoteID) throws -> ExternalText? {
+        let url = try url(for: id)
+        let data = try coordinatedRead(url)
         let digest = TextCodec.digest(data)
         guard let current = known[id], current.digest != digest else { return nil }
         let decoded = TextCodec.decode(data)
-        known[id] = Known(text: decoded.text, shape: decoded.shape, version: current.version, readOnly: decoded.readOnlyReason != nil, digest: digest, inode: inode(of: try url(for: id)))
-        return ExternalText(text: decoded.text, readOnlyReason: decoded.readOnlyReason, data: data)
+        return ExternalText(text: decoded.text, readOnlyReason: decoded.readOnlyReason, data: data, shape: decoded.shape, digest: digest, inode: inode(of: url))
+    }
+
+    /// Takes an outside edit as the note's base, once the editor shows it or a conflict copy holds it.
+    func adopt(_ external: ExternalText, for id: NoteID) {
+        guard let current = known[id] else { return }
+        known[id] = Known(text: external.text, shape: external.shape, version: current.version, readOnly: external.readOnlyReason != nil, digest: external.digest, inode: external.inode)
     }
 
     /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see it.
@@ -220,6 +230,7 @@ actor NoteStore {
             } catch {
                 Logger(subsystem: "com.tayler.margin", category: "store").error("could not start downloading \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
             }
+            known[id] = Known(text: nil, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true), version: 0, readOnly: true)
             throw NotDownloaded(id: id)
         }
         let data = try coordinatedRead(url)
@@ -230,7 +241,8 @@ actor NoteStore {
     }
 
     enum SaveOutcome: Equatable, Sendable {
-        case written(Digest)
+        /// `conflictCopy` names the copy of an outside edit the save would have replaced.
+        case written(Digest, conflictCopy: NoteID? = nil)
         /// The text matches what Margin last read or wrote, so nothing touched the disk.
         case unchanged
         /// A newer version of this note was already written.
@@ -238,7 +250,7 @@ actor NoteStore {
         case readOnly
     }
 
-    func write(_ id: NoteID, text: String, version: Int) throws -> SaveOutcome {
+    func write(_ id: NoteID, text: String, version: Int, at date: Date = Date()) throws -> SaveOutcome {
         let url = try url(for: id)
         let current = known[id] ?? Known(text: nil, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true), version: 0, readOnly: false)
         if current.readOnly { return .readOnly }
@@ -249,16 +261,24 @@ actor NoteStore {
             return .unchanged
         }
         let data = TextCodec.encode(text, as: current.shape)
-        if let snapshots, FileManager.default.fileExists(atPath: url.path) {
-            do {
-                try snapshots.snapshotIfDue(id, previous: Data(contentsOf: url))
-            } catch {
-                Logger(subsystem: "com.tayler.margin", category: "snapshots").error("no snapshot of \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+        var copy: NoteID?
+        if FileManager.default.fileExists(atPath: url.path) {
+            // The watcher can deliver an outside edit after this save, so the disk is checked here.
+            let disk = try coordinatedRead(url)
+            if TextCodec.digest(disk) != current.digest {
+                copy = try writeConflictCopy(of: id, data: disk, at: date)
+            }
+            if let snapshots {
+                do {
+                    try snapshots.snapshotIfDue(id, previous: disk)
+                } catch {
+                    Logger(subsystem: "com.tayler.margin", category: "snapshots").error("no snapshot of \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+                }
             }
         }
         try replace(url, with: data)
         known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false, digest: TextCodec.digest(data), inode: inode(of: url))
-        return .written(TextCodec.digest(data))
+        return .written(TextCodec.digest(data), conflictCopy: copy)
     }
 
     /// The file for `id`. Ids arrive from the page, and an empty one names the root itself, which

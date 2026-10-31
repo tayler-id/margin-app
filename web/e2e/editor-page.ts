@@ -18,21 +18,23 @@ const types: Record<string, string> = {
 /**
  * Loads the built editor page from App/Resources/Web, the same files the app ships, with a
  * fake window.webkit bridge that records every message the page posts to native. Saves are
- * answered from `saveReplies` in order, then with written.
+ * answered from `saveReplies` in order, then with written. With `holdSaves`, no save is answered,
+ * like a native write that has not finished.
  */
-export async function openEditorPage(page: Page, options: { rejectSaves?: boolean; saveReplies?: unknown[] } = {}): Promise<void> {
+export async function openEditorPage(page: Page, options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean } = {}): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies }) => {
+    ({ rejectSaves, saveReplies, holdSaves }) => {
       const sent: unknown[] = [];
       const postMessage = (message: { type: string }) => {
         sent.push(message);
         if (message.type !== "save") return Promise.resolve(null);
         if (rejectSaves) return Promise.reject(new Error("unknown field notes"));
+        if (holdSaves) return new Promise(() => {});
         return Promise.resolve(saveReplies.shift() ?? { outcome: "written" });
       };
       Object.assign(window, { __sent: sent, webkit: { messageHandlers: { margin: { postMessage } } } });
     },
-    { rejectSaves: options.rejectSaves ?? false, saveReplies: options.saveReplies ?? [] },
+    { rejectSaves: options.rejectSaves ?? false, saveReplies: options.saveReplies ?? [], holdSaves: options.holdSaves ?? false },
   );
   await page.route(`${origin}/**`, async (route) => {
     const path = normalize(decodeURIComponent(new URL(route.request().url()).pathname)).replace(/^\/+/, "");

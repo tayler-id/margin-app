@@ -5,8 +5,8 @@ async function saves(page: Page): Promise<unknown[]> {
   return (await sent(page)).filter((m) => (m as { type: string }).type === "save");
 }
 
-async function openWithCursorAfterOne(page: Page): Promise<void> {
-  await openEditorPage(page);
+async function openWithCursorAfterOne(page: Page, options: { holdSaves?: boolean } = {}): Promise<void> {
+  await openEditorPage(page, options);
   await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "one\ntwo\n", profile: "github" });
   await page.locator(".cm-content").click();
   await page.keyboard.press("Meta+ArrowUp");
@@ -29,6 +29,39 @@ test("an outside edit waits while the editor holds unsaved text", async ({ page 
   await page.keyboard.type("!");
   expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none\ntwo\n" })).toEqual({ applied: false });
   await expect(page.locator(".cm-content")).toHaveText("one!two");
+});
+
+test("an outside edit waits while a save is in flight", async ({ page }) => {
+  await openWithCursorAfterOne(page, { holdSaves: true });
+  await page.keyboard.type("!");
+  await expect.poll(async () => (await saves(page)).length, { timeout: 2000 }).toBe(1);
+  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none\ntwo\n" })).toEqual({ applied: false });
+  await expect(page.locator(".cm-content")).toHaveText("one!two");
+});
+
+test("an outside edit applies once native answers the save", async ({ page }) => {
+  await openWithCursorAfterOne(page);
+  await page.keyboard.type("!");
+  await expect.poll(async () => (await saves(page)).length, { timeout: 2000 }).toBe(1);
+  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none!\ntwo\n" })).toEqual({ applied: true });
+});
+
+test("an outside edit waits while a flushed save has no report", async ({ page }) => {
+  await openWithCursorAfterOne(page);
+  await page.keyboard.type("!");
+  expect(await receive(page, { type: "flush" })).toEqual({ id: "Note.md", epoch: 1, version: 1, text: "one!\ntwo\n" });
+  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none!\ntwo\n" })).toEqual({ applied: false });
+  await receive(page, { type: "saveReport", epoch: 1, version: 1, outcome: "written" });
+  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none!\ntwo\n" })).toEqual({ applied: true });
+});
+
+test("undo after an applied outside edit leaves the outside text alone", async ({ page }) => {
+  await openWithCursorAfterOne(page);
+  expect(await receive(page, { type: "applyExternalText", id: "Note.md", text: "zero\none\ntwo\n" })).toEqual({ applied: true });
+  await page.keyboard.press("Meta+z");
+  await page.waitForTimeout(700);
+  expect(await saves(page)).toEqual([]);
+  await expect(page.locator(".cm-content")).toHaveText("zeroonetwo");
 });
 
 test("an outside edit to a note that is not open is refused", async ({ page }) => {

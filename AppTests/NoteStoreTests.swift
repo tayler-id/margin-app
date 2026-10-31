@@ -36,6 +36,28 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(first.relativePath)), Data("one\r\n".utf8), "the copy keeps the exact bytes")
     }
 
+    /// The watcher can deliver an outside edit after the next save, so the save checks the disk.
+    func testASaveOverAnOutsideEditCopiesTheDiskBytesFirst() async throws {
+        let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 9, minute: 7)))
+        let store = NoteStore(root: root)
+        let id = NoteID(relativePath: "Groceries.md")
+        _ = try await store.read(id)
+        try Data("eggs\r\n".utf8).write(to: root.appendingPathComponent("Groceries.md"))
+        let outcome = try await store.write(id, text: "milk\n", version: 1, at: date)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("Groceries (conflict 2026-01-05 0907).md")), Data("eggs\r\n".utf8), "the outside edit is kept byte for byte")
+        XCTAssertEqual(outcome, .written(TextCodec.digest(Data("milk\n".utf8)), conflictCopy: NoteID(relativePath: "Groceries (conflict 2026-01-05 0907).md")))
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Groceries.md"), encoding: .utf8), "milk\n")
+    }
+
+    func testANoteStillDownloadingIsReadOnlyToWrite() async throws {
+        try placeholder("Plan.md", size: 10)
+        let store = NoteStore(root: root, startDownload: { _ in })
+        _ = try? await store.read(NoteID(relativePath: "Plan.md"))
+        let outcome = try await store.write(NoteID(relativePath: "Plan.md"), text: "typed\n", version: 1)
+        XCTAssertEqual(outcome, .readOnly)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Plan.md").path), "no file lands next to the placeholder")
+    }
+
     /// Writes an iCloud Drive placeholder the way the old iCloud Drive did: a hidden
     /// ".<name>.icloud" property list next to where the file will land.
     private func placeholder(_ path: String, size: Int) throws {

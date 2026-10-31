@@ -1,6 +1,6 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { EditorSelection, EditorState } from "@codemirror/state";
+import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
 import { decodeSaveResult, type NativeToWeb, type SaveResult } from "./bridge/protocol";
@@ -10,15 +10,19 @@ import { StateCache } from "./editor/state-cache";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
 
-/** An opening of a note. Versions count edits since it opened; native refuses a version it already wrote. */
+/**
+ * An opening of a note. Versions count edits since it opened; native refuses a version it already
+ * wrote. `inFlight` counts saves native has not answered, so an outside edit never lands under one.
+ */
 interface Opening {
   id: string;
   epoch: number;
   version: number;
   savedVersion: number;
+  inFlight: number;
 }
 
-let current: Opening = { id: "", epoch: 0, version: 0, savedVersion: 0 };
+let current: Opening = { id: "", epoch: 0, version: 0, savedVersion: 0, inFlight: 0 };
 
 /** The version whose save failed, so the banner stays until a save at least that new works. */
 let failedVersion: number | undefined;
@@ -53,9 +57,14 @@ function saveNow(): void {
   const note = current;
   const { version, savedVersion: before } = note;
   note.savedVersion = version;
+  note.inFlight += 1;
   post({ type: "save", id: note.id, epoch: note.epoch, version, text: view.state.doc.toString() })
-    .then((reply) => settle(note, version, before, decodeSaveResult(reply)))
-    .catch((error: unknown) => settle(note, version, before, { outcome: "failed", reason: error instanceof Error ? error.message : String(error) }));
+    .then((reply) => decodeSaveResult(reply))
+    .catch((error: unknown): SaveResult => ({ outcome: "failed", reason: error instanceof Error ? error.message : String(error) }))
+    .then((result) => {
+      note.inFlight -= 1;
+      settle(note, version, before, result);
+    });
 }
 
 const scheduler = new SaveScheduler(saveNow);
@@ -139,7 +148,7 @@ connect((message: NativeToWeb) => {
     case "openDocument": {
       scheduler.cancel();
       if (current.id !== "") states.set(current.id, view.state);
-      current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0 };
+      current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0, inFlight: 0 };
       failedVersion = undefined;
       showFailure(undefined);
       deleted.remove();
@@ -158,8 +167,11 @@ connect((message: NativeToWeb) => {
     case "flush": {
       scheduler.cancel();
       if (current.id === "" || current.version === current.savedVersion) return null;
+      // A report for the flush this one replaces would be ignored, so it no longer counts.
+      if (flushed) flushed.note.inFlight -= 1;
       flushed = { note: current, version: current.version, before: current.savedVersion };
       current.savedVersion = current.version;
+      current.inFlight += 1;
       return { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString() };
     }
     case "notice":
@@ -172,11 +184,12 @@ connect((message: NativeToWeb) => {
       if (message.from === current.id) current.id = message.to;
       return null;
     case "applyExternalText": {
-      if (message.id !== current.id || current.version !== current.savedVersion) return { applied: false };
+      if (message.id !== current.id || current.version !== current.savedVersion || current.inFlight > 0) return { applied: false };
       const change = minimalChange(view.state.doc.toString(), message.text);
       deleted.remove();
       if (change) {
-        view.dispatch({ changes: change });
+        // Kept out of undo, or ⌘Z would bring back the old text and autosave it over the outside edit.
+        view.dispatch({ changes: change, annotations: Transaction.addToHistory.of(false) });
         current.savedVersion = current.version;
         scheduler.cancel();
       }
@@ -184,6 +197,7 @@ connect((message: NativeToWeb) => {
     }
     case "saveReport":
       if (flushed?.note.epoch === message.epoch && flushed.version === message.version) {
+        flushed.note.inFlight -= 1;
         settle(flushed.note, flushed.version, flushed.before, message);
         flushed = undefined;
       }

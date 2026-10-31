@@ -153,6 +153,41 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try text("A.md"), "alpha typed here\n", "the editor's text is saved to the note")
         XCTAssertEqual(try text("A (conflict 2026-10-26 1716).md"), "alpha from vim\n", "the disk version is kept next to it")
         XCTAssertEqual(editor.sent.last, .notice(Notice(text: "Kept the disk version as A (conflict 2026-10-26 1716).md")))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A (conflict 2026-10-26 1716 2).md").path), "the save after the copy makes no second copy")
+    }
+
+    /// FSEvents holds an event for 100 ms and the delivery waits behind the main actor, so a
+    /// save can reach the store before the model hears of the outside edit.
+    func testASaveThatRacesAnOutsideEditKeepsTheDiskVersion() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        let time = conflictTime
+        model.now = { time }
+        try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        editor.sent = []
+        let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha typed here\n"))
+        XCTAssertEqual(try text("A (conflict 2026-10-26 1716).md"), "alpha from vim\n", "the outside edit is kept")
+        XCTAssertEqual(try text("A.md"), "alpha typed here\n")
+        XCTAssertEqual(result, SaveResult(outcome: .written))
+        XCTAssertEqual(editor.sent, [.notice(Notice(text: "Kept the disk version as A (conflict 2026-10-26 1716).md"))])
+    }
+
+    /// When the copy cannot be written, the outside edit is not taken as the note's base, so the
+    /// next save still finds it on disk and copies it.
+    func testAnOutsideEditWhoseConflictCopyFailedIsKeptByTheNextSave() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        let time = conflictTime
+        model.now = { time }
+        editor.applies = false
+        try lockFolder()
+        try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A (conflict 2026-10-26 1716).md").path), "the locked folder took no copy")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
+        await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha typed here\n"))
+        XCTAssertEqual(try text("A (conflict 2026-10-26 1716).md"), "alpha from vim\n", "the outside edit is kept")
+        XCTAssertEqual(try text("A.md"), "alpha typed here\n")
     }
 
     func testANoteDeletedWhileOpenKeepsItsTextAndComesBackOnTheNextEdit() async throws {
