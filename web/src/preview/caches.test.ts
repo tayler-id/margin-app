@@ -131,3 +131,16 @@ test("trimming keeps the output the preview shows and drops the rest, once the c
   fillFromCache(trimmed);
   expect(katex(trimmed)).toEqual([true, true, false]);
 });
+
+test("highlighted code and drawn diagrams keep the source line scroll sync reads", async () => {
+  const fake = { default: { initialize: () => {}, render: async () => ({ svg: "<svg></svg>" }) } };
+  const root = document.createElement("div");
+  root.innerHTML = '<pre data-source-line="3"><code class="language-js">let onPre = 1;\n</code></pre><pre><code class="language-js" data-source-line="7">let onCode = 2;\n</code></pre><pre class="mermaid" data-source-line="9">graph TD; L-->M\n</pre>';
+  await highlightCode(root);
+  await renderMermaid(root, async () => fake as unknown as typeof import("mermaid"));
+  expect([...root.children].map((element) => [element.className.split(" ")[0], element.getAttribute("data-source-line")])).toEqual([
+    ["shiki", "3"],
+    ["shiki", "7"],
+    ["mermaid-diagram", "9"],
+  ]);
+});

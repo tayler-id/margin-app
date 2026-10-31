@@ -46,7 +46,7 @@ interface Group {
  * renderer's own loop run token by token. `global` is true when the note defines link
  * references, footnotes or abbreviations, which reach every block.
  */
-function parseGroups(md: MarkdownIt, src: string): { groups: Group[]; global: boolean } {
+function parseGroups(md: MarkdownIt, src: string, sourceLines: boolean): { groups: Group[]; global: boolean } {
   const env: Record<string, unknown> = {};
   const tokens = md.parse(src, env);
   const { renderer, options } = md;
@@ -55,6 +55,8 @@ function parseGroups(md: MarkdownIt, src: string): { groups: Group[]; global: bo
   let depth = 0;
   for (const [index, token] of tokens.entries()) {
     if (depth === 0) group.lines = token.map ? [token.map[0], token.map[1]] : undefined;
+    const start = group.lines?.[0];
+    if (sourceLines && token.block && token.map && token.nesting !== -1 && start !== undefined) token.attrSet("data-source-line", String(token.map[0] - start));
     const rule = renderer.rules[token.type];
     if (token.type === "inline") group.html += renderer.renderInline(token.children ?? [], options, env);
     else if (rule) group.html += rule(tokens, index, options, env, renderer);
@@ -72,35 +74,64 @@ function parseGroups(md: MarkdownIt, src: string): { groups: Group[]; global: bo
 }
 
 /**
+ * A preview block: HTML that parses on its own to the nodes it has inside the whole note, and
+ * the 0-based source line it starts on. Its elements' `data-source-line` counts from that line, so
+ * the HTML stays the same when lines above it come or go.
+ */
+export interface Block {
+  html: string;
+  line: number | undefined;
+}
+
+const sourceLine = / data-source-line="(\d+)"/g;
+
+function joinRun(run: readonly Group[]): Block {
+  const line = run.find((group) => group.lines)?.lines?.[0];
+  const html = run
+    .map((group) => {
+      const from = group.lines?.[0];
+      if (line === undefined || from === undefined || from === line) return group.html;
+      return group.html.replace(sourceLine, (_, offset: string) => ` data-source-line="${Number(offset) + from - line}"`);
+    })
+    .join("");
+  return { html, line };
+}
+
+/**
  * Joins groups into blocks that each parse on their own to the nodes they have inside the whole
  * note. A group that opens raw HTML it does not close takes the groups after it until the tag
  * closes. Raw HTML the scan cannot follow joins the block before it and every block after it.
  */
-function mergeBlocks(groups: readonly Group[]): string[] {
-  const blocks: string[] = [];
+function mergeBlocks(groups: readonly Group[]): Block[] {
+  const runs: Group[][] = [];
   const open: string[] = [];
-  let pending = "";
+  let pending: Group[] = [];
   let toEnd = false;
   for (const group of groups) {
-    pending += group.html;
+    pending.push(group);
     if (!toEnd) {
       toEnd = !group.raw.every((html) => follow(html, open));
       // DOMPurify drops the whitespace after a comment that starts its input, so the run to
       // the end takes the block before it too, and a comment never starts a block.
-      if (toEnd) pending = (blocks.pop() ?? "") + pending;
+      if (toEnd) pending = [...(runs.pop() ?? []), ...pending];
     }
-    if (!toEnd && open.length === 0 && pending !== "") {
-      blocks.push(pending);
-      pending = "";
+    if (!toEnd && open.length === 0 && pending.some((part) => part.html !== "")) {
+      runs.push(pending);
+      pending = [];
     }
   }
-  if (pending !== "") blocks.push(pending);
-  return blocks;
+  if (pending.some((part) => part.html !== "")) runs.push(pending);
+  return runs.map(joinRun);
 }
 
 /** Renders `src` as blocks whose HTML joins to exactly `md.render(src)`, each of which parses on its own as it does inside the whole note. */
 export function renderBlocks(md: MarkdownIt, src: string): string[] {
-  return mergeBlocks(parseGroups(md, src).groups);
+  return mergeBlocks(parseGroups(md, src, false).groups).map((block) => block.html);
+}
+
+/** The preview's blocks for `src` from a full parse, with source lines, as `BlockRenderer` gives them. */
+export function previewBlocks(md: MarkdownIt, src: string): Block[] {
+  return mergeBlocks(parseGroups(md, src, true).groups);
 }
 
 function sameGroup(a: Group | undefined, b: Group | undefined, shift: number): boolean {
@@ -123,14 +154,14 @@ export class BlockRenderer {
 
   constructor(private readonly md: MarkdownIt) {}
 
-  render(src: string): string[] {
+  render(src: string): Block[] {
     const lines = src.split("\n");
     const updated = this.windowed ? this.window(lines) : undefined;
     if (updated) {
       this.path = updated === this.groups ? "unchanged" : "window";
       this.groups = updated;
     } else {
-      const { groups, global } = parseGroups(this.md, src);
+      const { groups, global } = parseGroups(this.md, src, true);
       this.path = "full";
       this.groups = groups;
       this.windowed = !global && groups.every((group) => group.lines !== undefined);
@@ -162,7 +193,7 @@ export class BlockRenderer {
     const end = (after?.lines?.[1] ?? old.length) + shift;
     const text = lines.slice(start, end).join("\n") + (end < lines.length ? "\n" : "");
 
-    const { groups: parsed, global } = parseGroups(this.md, text);
+    const { groups: parsed, global } = parseGroups(this.md, text, true);
     if (global) return undefined;
     const fresh: Group[] = [];
     for (const group of parsed) {
@@ -181,6 +212,23 @@ export class BlockRenderer {
 }
 
 const blockKeys = new WeakMap<Comment, string>();
+const blockLines = new WeakMap<Comment, number>();
+
+/** Whether `node` is the comment that starts a preview block. */
+export function isBlockMark(node: Node): boolean {
+  return node.nodeType === Node.COMMENT_NODE && blockKeys.has(node as Comment);
+}
+
+/** The 0-based source line of the block that `mark` starts, if it has one. */
+export function blockLine(mark: Node): number | undefined {
+  return mark.nodeType === Node.COMMENT_NODE ? blockLines.get(mark as Comment) : undefined;
+}
+
+function markBlock(mark: Comment, { html, line }: Block): void {
+  blockKeys.set(mark, html);
+  if (line === undefined) blockLines.delete(mark);
+  else blockLines.set(mark, line);
+}
 
 interface Shown {
   mark: Comment;
@@ -206,9 +254,10 @@ function soleElement(nodes: readonly Node[], like: readonly Node[]): Element | u
  * Makes `root` show `blocks`. A block whose HTML `root` already shows keeps its nodes, including
  * whatever the post-render passes put there. A changed block is morphed into the old block at its
  * place when both are one element with the same tag, and built fresh by `build` otherwise. Each
- * block starts at an empty comment, which selectors and layout ignore.
+ * block starts at an empty comment, which selectors and layout ignore and which holds the
+ * block's source line for `blockLine`.
  */
-export function reconcile(root: Element, blocks: readonly string[], build: (html: string) => Node[]): void {
+export function reconcile(root: Element, blocks: readonly Block[], build: (html: string) => Node[]): void {
   const shown: Shown[] = [];
   for (const node of [...root.childNodes]) {
     const key = node.nodeType === Node.COMMENT_NODE ? blockKeys.get(node as Comment) : undefined;
@@ -223,36 +272,37 @@ export function reconcile(root: Element, blocks: readonly string[], build: (html
     if (same) same.push(block);
     else byKey.set(block.key, [block]);
   }
-  const kept = blocks.map((key) => {
-    const block = byKey.get(key)?.shift();
+  const kept = blocks.map(({ html }) => {
+    const block = byKey.get(html)?.shift();
     if (block) block.used = true;
     return block;
   });
 
   const sequence: Node[] = [];
   let cursor = 0;
-  for (const [index, key] of blocks.entries()) {
+  for (const [index, block] of blocks.entries()) {
     const keep = kept[index];
     if (keep) {
       cursor = keep.index + 1;
+      markBlock(keep.mark, block);
       sequence.push(keep.mark, ...keep.nodes);
       continue;
     }
-    const fresh = build(key);
+    const fresh = build(block.html);
     const old = shown[cursor];
     const element = old && !old.used ? soleElement(old.nodes, fresh) : undefined;
     const replacement = fresh.find((node) => node instanceof Element);
     if (old && element && replacement) {
       old.used = true;
       cursor += 1;
-      blockKeys.set(old.mark, key);
+      markBlock(old.mark, block);
       const morphed = Idiomorph.morph(element, replacement, { morphStyle: "outerHTML" });
       if (!Array.isArray(morphed)) throw new Error("idiomorph deferred a morph without head handling");
       sequence.push(old.mark, ...old.nodes.flatMap((node) => (node === element ? morphed : [node])));
       continue;
     }
     const mark = document.createComment("");
-    blockKeys.set(mark, key);
+    markBlock(mark, block);
     sequence.push(mark, ...fresh);
   }
 

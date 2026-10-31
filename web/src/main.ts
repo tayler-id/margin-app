@@ -12,6 +12,7 @@ import { profileOf } from "./flavors/front-matter";
 import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, reconcile } from "./preview/blocks";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
+import { ScrollSync } from "./preview/scroll-sync";
 import { sanitize } from "./preview/sanitize";
 import "./editor/editor.css";
 import { highlighting, theme } from "./editor/theme";
@@ -153,6 +154,7 @@ const preview = document.createElement("article");
 preview.className = "preview";
 preview.setAttribute("aria-label", "Preview");
 panes.append(preview);
+const scrollSync = new ScrollSync(view, preview, () => panes.dataset.mode === "split");
 
 const renderers = new Map<Profile, BlockRenderer>();
 let previewFrame = 0;
@@ -185,7 +187,10 @@ function schedulePreview(): void {
     trimCache(preview);
     performance.measure("preview-update", { start });
     performance.clearMeasures("preview-update");
-    Promise.all([renderMath(preview), highlightCode(preview), renderMermaid(preview)]).catch((error: unknown) => console.error("post-render failed", error));
+    scrollSync.rendered();
+    Promise.all([renderMath(preview), highlightCode(preview), renderMermaid(preview)])
+      .then(() => scrollSync.rendered())
+      .catch((error: unknown) => console.error("post-render failed", error));
   });
 }
 const banner = document.createElement("div");
@@ -258,6 +263,7 @@ connect((message: NativeToWeb) => {
         effects: [setSearchTerms.of(terms), EditorView.scrollIntoView(head, { y: "center" })],
         ...(first && !message.selection ? { selection: EditorSelection.cursor(head) } : {}),
       });
+      scrollSync.alignAfterRender();
       schedulePreview();
       return null;
     }
@@ -298,6 +304,7 @@ connect((message: NativeToWeb) => {
     }
     case "setMode":
       panes.dataset.mode = message.mode;
+      if (message.mode === "split") scrollSync.alignAfterRender();
       schedulePreview();
       return null;
     case "runCommand":

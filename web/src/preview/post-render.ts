@@ -88,11 +88,18 @@ function unrenderedMath(root: ParentNode): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(".math-inline, .math-display")].filter((element) => element.dataset.rendered === undefined);
 }
 
+/** Moves the source line scroll sync reads from the element a pass replaces onto its replacement. */
+function keepSourceLine(from: Element, to: Element): void {
+  const line = from.getAttribute("data-source-line") ?? from.querySelector("code")?.getAttribute("data-source-line");
+  if (line !== null && line !== undefined) to.setAttribute("data-source-line", line);
+}
+
 function placeDiagram(pre: HTMLElement, svg: string, key: string): void {
   const diagram = document.createElement("div");
   diagram.className = "mermaid-diagram";
   diagram.innerHTML = svg;
   showing.set(diagram, key);
+  keepSourceLine(pre, diagram);
   pre.replaceWith(diagram);
 }
 
@@ -100,6 +107,7 @@ function placeCode(pre: Element, html: string, key: string): void {
   const highlighted = fragment(html);
   if (!highlighted) return;
   showing.set(highlighted, key);
+  keepSourceLine(pre, highlighted);
   pre.replaceWith(highlighted);
 }
 

@@ -6,7 +6,7 @@ import { profileNames } from "../flavors/names";
 import { createMarkdown } from "../flavors/profiles";
 import { parseSpecExamples } from "../flavors/spec-examples";
 import { mixedNote } from "../../e2e/corpus";
-import { BlockRenderer, reconcile, renderBlocks } from "./blocks";
+import { type Block, BlockRenderer, blockLine, isBlockMark, previewBlocks, reconcile, renderBlocks } from "./blocks";
 
 const fixtures = Object.values(import.meta.glob<string>("../../fixtures/flavors/**/*.md", { query: "?raw", import: "default", eager: true }));
 const sources = [...parseSpecExamples(commonmark).map((e) => e.markdown), ...parseSpecExamples(gfm).map((e) => e.markdown), ...fixtures];
@@ -42,12 +42,13 @@ describe("reconcile", () => {
     return [...holder.childNodes];
   }
   const shows = (root: Element) => [...root.children].map((element) => element.outerHTML);
+  const blocks = (...html: string[]): Block[] => html.map((part, index) => ({ html: part, line: index * 2 }));
 
   test("blocks whose HTML did not change keep their nodes, and a changed paragraph is morphed in place", () => {
     const root = document.createElement("article");
-    reconcile(root, ["<h1>A</h1>\n", "<p>one</p>\n", "<p>two</p>\n"], build);
+    reconcile(root, blocks("<h1>A</h1>\n", "<p>one</p>\n", "<p>two</p>\n"), build);
     const [heading, first, second] = [...root.children];
-    reconcile(root, ["<h1>A</h1>\n", "<p>one more</p>\n", "<p>two</p>\n"], build);
+    reconcile(root, blocks("<h1>A</h1>\n", "<p>one more</p>\n", "<p>two</p>\n"), build);
     expect(shows(root)).toEqual(["<h1>A</h1>", "<p>one more</p>", "<p>two</p>"]);
     expect([...root.children]).toEqual([heading, first, second]);
     expect([...root.children].map((element, index) => element === [heading, first, second][index])).toEqual([true, true, true]);
@@ -55,22 +56,22 @@ describe("reconcile", () => {
 
   test("an inserted block lands in its place, a removed one goes, and a moved one moves", () => {
     const root = document.createElement("article");
-    reconcile(root, ["<p>a</p>\n", "<p>b</p>\n", "<p>c</p>\n"], build);
+    reconcile(root, blocks("<p>a</p>\n", "<p>b</p>\n", "<p>c</p>\n"), build);
     const [a, b, c] = [...root.children];
-    reconcile(root, ["<p>a</p>\n", "<h2>new</h2>\n", "<p>b</p>\n", "<p>c</p>\n"], build);
+    reconcile(root, blocks("<p>a</p>\n", "<h2>new</h2>\n", "<p>b</p>\n", "<p>c</p>\n"), build);
     expect(shows(root)).toEqual(["<p>a</p>", "<h2>new</h2>", "<p>b</p>", "<p>c</p>"]);
-    reconcile(root, ["<p>c</p>\n", "<p>a</p>\n"], build);
+    reconcile(root, blocks("<p>c</p>\n", "<p>a</p>\n"), build);
     expect(shows(root)).toEqual(["<p>c</p>", "<p>a</p>"]);
     expect([root.children[0] === c, root.children[1] === a, b?.isConnected]).toEqual([true, true, false]);
   });
 
   test("what a post-render pass put in a block stays when the block is unchanged", () => {
     const root = document.createElement("article");
-    reconcile(root, ["<p>x</p>\n", "<pre class=\"mermaid\">graph</pre>\n"], build);
+    reconcile(root, blocks("<p>x</p>\n", "<pre class=\"mermaid\">graph</pre>\n"), build);
     const diagram = document.createElement("div");
     diagram.className = "mermaid-diagram";
     root.querySelector("pre.mermaid")?.replaceWith(diagram);
-    reconcile(root, ["<p>x and y</p>\n", "<pre class=\"mermaid\">graph</pre>\n"], build);
+    reconcile(root, blocks("<p>x and y</p>\n", "<pre class=\"mermaid\">graph</pre>\n"), build);
     expect(shows(root)).toEqual(["<p>x and y</p>", "<div class=\"mermaid-diagram\"></div>"]);
     expect(root.children[1]).toBe(diagram);
   });
@@ -78,9 +79,9 @@ describe("reconcile", () => {
   test("a block whose tag changed is built fresh, and nodes from before the first block are dropped", () => {
     const root = document.createElement("article");
     root.innerHTML = "<p>stale</p>";
-    reconcile(root, ["<p>one</p>\n"], build);
+    reconcile(root, blocks("<p>one</p>\n"), build);
     const paragraph = root.children[0];
-    reconcile(root, ["<h1>one</h1>\n"], build);
+    reconcile(root, blocks("<h1>one</h1>\n"), build);
     expect(shows(root)).toEqual(["<h1>one</h1>"]);
     expect(paragraph?.isConnected).toBe(false);
   });
@@ -119,7 +120,7 @@ describe("BlockRenderer", () => {
           const got = renderer.render(src);
           steps += 1;
           if (renderer.path === "window") windows += 1;
-          if (JSON.stringify(got) !== JSON.stringify(renderBlocks(md, src))) failures.push(`${profile}, base ${baseIndex}, step ${step}, ${renderer.path}: ${JSON.stringify(src.slice(Math.max(0, at - 40), at + 40))}`);
+          if (JSON.stringify(got) !== JSON.stringify(previewBlocks(md, src))) failures.push(`${profile}, base ${baseIndex}, step ${step}, ${renderer.path}: ${JSON.stringify(src.slice(Math.max(0, at - 40), at + 40))}`);
         }
       }
     }
@@ -134,17 +135,47 @@ describe("BlockRenderer", () => {
     let src = "# Top\n\nFirst paragraph.\n\nSecond paragraph.\n\n## Next\n\nThird.\n";
     renderer.render(src);
     src = src.replace("Second paragraph.", "Second paragraph, longer.");
-    expect([renderer.render(src), renderer.path]).toEqual([renderBlocks(md, src), "window"]);
+    expect([renderer.render(src), renderer.path]).toEqual([previewBlocks(md, src), "window"]);
     src = src.replace("First paragraph.", "First paragraph\nnow on two lines.");
-    expect([renderer.render(src), renderer.path]).toEqual([renderBlocks(md, src), "window"]);
+    expect([renderer.render(src), renderer.path]).toEqual([previewBlocks(md, src), "window"]);
     src = src.replace("Third.", "Third, below the new line.");
-    expect([renderer.render(src), renderer.path]).toEqual([renderBlocks(md, src), "window"]);
+    expect([renderer.render(src), renderer.path]).toEqual([previewBlocks(md, src), "window"]);
     src = src.replace("## Next", "## Renamed");
-    expect([renderer.render(src), renderer.path]).toEqual([renderBlocks(md, src), "full"]);
-    expect([renderer.render(src), renderer.path]).toEqual([renderBlocks(md, src), "unchanged"]);
+    expect([renderer.render(src), renderer.path]).toEqual([previewBlocks(md, src), "full"]);
+    expect([renderer.render(src), renderer.path]).toEqual([previewBlocks(md, src), "unchanged"]);
     src = "[ref]: /u\n\n" + src;
     renderer.render(src);
     src = src.replace("Third.", "Third [ref].");
-    expect([renderer.render(src), renderer.path]).toEqual([renderBlocks(md, src), "full"]);
+    expect([renderer.render(src), renderer.path]).toEqual([previewBlocks(md, src), "full"]);
+  });
+});
+
+describe("source lines", () => {
+  test("each block element counts its line from its block, and each block knows the line it starts on", () => {
+    const md = createMarkdown("commonmark");
+    expect(previewBlocks(md, "# Title\n\nPara one\ncontinues.\n\n- a\n- b\n")).toEqual([
+      { html: '<h1 data-source-line="0">Title</h1>\n', line: 0 },
+      { html: '<p data-source-line="0">Para one\ncontinues.</p>\n', line: 2 },
+      { html: '<ul data-source-line="0">\n<li data-source-line="0">a</li>\n<li data-source-line="1">b</li>\n</ul>\n', line: 5 },
+    ]);
+    expect(previewBlocks(md, "Lead.\n\n<details>\n\nInside.\n\n</details>\n")).toEqual([
+      { html: '<p data-source-line="0">Lead.</p>\n', line: 0 },
+      { html: '<details>\n<p data-source-line="2">Inside.</p>\n</details>\n', line: 2 },
+    ]);
+  });
+
+  test("a kept block takes its new line when lines above it come or go", () => {
+    const root = document.createElement("article");
+    const build = (html: string) => {
+      const holder = document.createElement("div");
+      holder.innerHTML = html;
+      return [...holder.childNodes];
+    };
+    reconcile(root, [{ html: "<p>a</p>\n", line: 0 }, { html: "<p>b</p>\n", line: 2 }], build);
+    const [a, b] = [...root.children];
+    reconcile(root, [{ html: "<h1>new</h1>\n", line: 0 }, { html: "<p>a</p>\n", line: 2 }, { html: "<p>b</p>\n", line: 4 }], build);
+    const marks = [...root.childNodes].filter(isBlockMark);
+    expect(marks.map(blockLine)).toEqual([0, 2, 4]);
+    expect([root.children[1] === a, root.children[2] === b]).toEqual([true, true]);
   });
 });
