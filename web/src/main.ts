@@ -384,7 +384,11 @@ connect((message: NativeToWeb) => {
       if (message.id === current.id) deleted.remove();
       return null;
     case "noteMoved":
-      if (message.from === current.id) current.id = message.to;
+      if (message.from !== current.id) return null;
+      current.id = message.to;
+      // Image paths follow the note's folder, and blocks are kept by their HTML.
+      preview.replaceChildren();
+      schedulePreview();
       return null;
     case "applyExternalText": {
       if (message.id !== current.id) return { applied: false, reason: "otherNote" };

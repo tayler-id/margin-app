@@ -6,21 +6,31 @@ import WebKit
 enum HTMLDocument {
     /// Each margin-file image becomes a data URL read from `root`, through the same guard the
     /// preview's scheme handler uses, so a path that leaves the notes folder or a missing file stays as written.
+    /// Images larger than this stay as links, so one photo cannot make a document of hundreds of megabytes.
+    static let largestInlinedImage = 20_000_000
+
     static func inlineImages(_ html: String, root: URL) -> String {
-        guard let pattern = try? NSRegularExpression(pattern: #"src="(margin-file:///[^"]*)""#) else { return html }
+        guard let pattern = try? NSRegularExpression(pattern: #"src=(["'])(margin-file:///[^"']*)\1"#) else { return html }
         let result = NSMutableString(string: html)
         let source = html as NSString
         for match in pattern.matches(in: html, range: NSRange(location: 0, length: source.length)).reversed() {
-            guard let url = URL(string: source.substring(with: match.range(at: 1))),
+            guard let url = URL(string: source.substring(with: match.range(at: 2))),
                   let file = NoteFileResource.resolve(url, in: root),
+                  let size = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int, size <= largestInlinedImage,
                   let data = try? Data(contentsOf: file) else { continue }
             result.replaceCharacters(in: match.range, with: "src=\"data:\(WebResource.mimeType(for: file));base64,\(data.base64EncodedString())\"")
         }
         return result as String
     }
+
+    /// The document with a policy that loads only data images, for when remote images are off.
+    static func blockingRemoteImages(_ html: String) -> String {
+        guard let head = html.range(of: "<head>") else { return html }
+        return html.replacingCharacters(in: head, with: #"<head><meta http-equiv="Content-Security-Policy" content="img-src data:">"#)
+    }
 }
 
-/// Cuts one tall PDF page into Letter pages.
+/// Letter pages for a note's PDF.
 enum PDFPages {
     static let page = CGSize(width: 612, height: 792)
     static let margin: CGFloat = 36
@@ -46,22 +56,18 @@ enum PDFPages {
         return slices
     }
 
-    /// The pages of `tall`, a one-page PDF as wide as the content area, each slice drawn inside the margins.
-    static func paginate(_ tall: Data, breaks: [CGFloat]) -> Data? {
-        guard let provider = CGDataProvider(data: tall as CFData), let source = CGPDFDocument(provider)?.page(at: 1) else { return nil }
-        let box = source.getBoxRect(.mediaBox)
+    /// One Letter page per PDF in `slices`, each a single page as wide as the content area and
+    /// drawn from the top margin down.
+    static func compose(_ slices: [Data]) -> Data? {
         let output = NSMutableData()
         var mediaBox = CGRect(origin: .zero, size: page)
         guard let consumer = CGDataConsumer(data: output as CFMutableData), let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else { return nil }
-        let top = page.height - margin
-        for slice in slices(height: box.height, breaks: breaks, pageHeight: content.height) {
+        for slice in slices {
+            guard let provider = CGDataProvider(data: slice as CFData), let source = CGPDFDocument(provider)?.page(at: 1) else { return nil }
+            let box = source.getBoxRect(.mediaBox)
             context.beginPDFPage(nil)
-            context.saveGState()
-            context.clip(to: CGRect(x: margin, y: top - slice.height, width: content.width, height: slice.height))
-            // The slice's top edge, box.height - slice.top up from the source's foot, lands on the page's top margin.
-            context.translateBy(x: margin - box.minX, y: top - (box.height - slice.top) - box.minY)
+            context.translateBy(x: margin - box.minX, y: page.height - margin - box.height - box.minY)
             context.drawPDFPage(source)
-            context.restoreGState()
             context.endPDFPage()
         }
         context.closePDF()
@@ -100,12 +106,20 @@ enum PDFPages {
             renderer.webView.loadHTMLString(html, baseURL: nil)
         }
         // Block bottoms, so pages break between paragraphs, lists and code rather than through a line.
-        let bottoms = try await renderer.webView.callAsyncJavaScript(
-            "return [...document.querySelectorAll('.preview > *')].map((node) => node.getBoundingClientRect().bottom + window.scrollY)",
+        let layout = try await renderer.webView.callAsyncJavaScript(
+            "return { height: document.documentElement.scrollHeight, bottoms: [...document.querySelectorAll('.preview > *')].map((node) => node.getBoundingClientRect().bottom + window.scrollY) }",
             contentWorld: .defaultClient
-        ) as? [Double] ?? []
-        let tall = try await renderer.webView.pdf(configuration: WKPDFConfiguration())
-        guard let pages = PDFPages.paginate(tall, breaks: bottoms.map { CGFloat($0) }) else { throw CocoaError(.fileWriteUnknown) }
+        ) as? [String: Any]
+        let height = CGFloat(layout?["height"] as? Double ?? 0)
+        let bottoms = (layout?["bottoms"] as? [Double] ?? []).map { CGFloat($0) }
+        // One render per page: WebKit cuts a single page of a very long note short.
+        var slices: [Data] = []
+        for slice in PDFPages.slices(height: height, breaks: bottoms, pageHeight: PDFPages.content.height) {
+            let configuration = WKPDFConfiguration()
+            configuration.rect = CGRect(x: 0, y: slice.top, width: PDFPages.content.width, height: slice.height)
+            slices.append(try await renderer.webView.pdf(configuration: configuration))
+        }
+        guard let pages = PDFPages.compose(slices) else { throw CocoaError(.fileWriteUnknown) }
         return pages
     }
 }

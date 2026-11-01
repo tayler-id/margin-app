@@ -14,6 +14,12 @@ import Foundation
         set { defaults.set(newValue, forKey: "fontSize") }
     }
 
+    /// Whether the preview and exports load images from the web. On until the user turns it off.
+    var remoteImages: Bool {
+        get { defaults.object(forKey: "remoteImages") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "remoteImages") }
+    }
+
     /// The panel size the user last resized to, or nil before any resize.
     var panelSize: CGSize? {
         get {

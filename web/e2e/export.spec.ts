@@ -59,3 +59,20 @@ test("the preview loads a relative image from the note's folder, and leaves remo
   await receive(page, { type: "openDocument", id: "Recipes/Bread.md", epoch: 2, text: "![a](../attachments/a%20b.png)\n\n![b](pic.png)\n\n![c](../../outside.png)\n\n![d](https://example.com/x.png)", profile: "all" });
   await expect(page.locator(".preview img").nth(1)).toHaveAttribute("src", "margin-file:///Recipes/pic.png");
 });
+
+test("an export stays black on white in dark appearance, code surface and all", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openNote(page, "Note.md", "```\nplain code\n```");
+  const { html } = (await receive(page, { type: "renderHTML" })) as { html: string };
+  await page.setContent(html);
+  const surface = await page.locator("pre").evaluate((pre) => getComputedStyle(pre).backgroundColor);
+  expect(surface).toBe("rgb(242, 242, 242)");
+});
+
+test("a note moved to another folder points its preview images there", async ({ page }) => {
+  await openNote(page, "Journal/Day.md", "![a](pic.png)");
+  await receive(page, { type: "setMode", mode: "preview" });
+  await expect(page.locator(".preview img")).toHaveAttribute("src", "margin-file:///Journal/pic.png");
+  await receive(page, { type: "noteMoved", from: "Journal/Day.md", to: "Recipes/Day.md" });
+  await expect(page.locator(".preview img")).toHaveAttribute("src", "margin-file:///Recipes/pic.png");
+});

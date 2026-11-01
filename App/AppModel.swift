@@ -133,11 +133,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     /// The open note as one HTML document from the page, with its images read in as data URLs.
+    /// With remote images off, the document refuses to load any other image, in the PDF renderer
+    /// and in a browser that opens the exported file alike.
     func renderedHTML() async throws -> RenderedHTML {
         guard let store, openNote != nil else { throw ExportError.nothingOpen }
         let reply = try await editor.send(.renderHTML)
         let rendered = try decodeReply(RenderedHTML.self, from: reply ?? NSNull())
-        return RenderedHTML(title: rendered.title, html: HTMLDocument.inlineImages(rendered.html, root: store.root))
+        var html = HTMLDocument.inlineImages(rendered.html, root: store.root)
+        if !settings.remoteImages { html = HTMLDocument.blockingRemoteImages(html) }
+        return RenderedHTML(title: rendered.title, html: html)
     }
 
     enum FontSizeChange: Sendable { case bigger, smaller, reset }
@@ -147,7 +151,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// What the page shows. Only the text size changes yet; the Settings window sets the rest in M8.
     var editorSettings: EditorSettings {
-        EditorSettings(fontFamily: .system, fontSize: settings.fontSize, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true)
+        EditorSettings(fontFamily: .system, fontSize: settings.fontSize, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: settings.remoteImages)
     }
 
     /// ⌘+, ⌘- and ⌘0: one point bigger or smaller, within 10 to 32, or back to 14. The size is kept.

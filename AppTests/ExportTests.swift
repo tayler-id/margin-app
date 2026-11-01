@@ -70,6 +70,47 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(PDFPages.slices(height: 0, breaks: [], pageHeight: 720).isEmpty)
     }
 
+    /// 192.0.2.1 is reserved for documentation and never answers, so fetching it would hang.
+    private let deadImage = #"<img src="https://192.0.2.1/photo.png" alt="photo">"#
+
+    func testWithRemoteImagesOffEveryExportBlocksThemAndThePDFDoesNotWait() async throws {
+        let editor = FakeEditor()
+        editor.renderReply = RenderedHTML(title: "Groceries", html: document("<p>oat milk</p>\(deadImage)"))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ExportTests-\(UUID().uuidString)"))
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertTrue(settings.remoteImages, "remote images are on until the user turns them off")
+        settings.remoteImages = false
+        let model = AppModel(editor: editor, settings: settings)
+        model.startDownload = { _ in }
+        try Data("# Groceries\n".utf8).write(to: root.appendingPathComponent("Groceries.md"))
+        try await model.choose(root, remember: false)
+        let rendered = try await model.renderedHTML()
+        XCTAssertTrue(rendered.html.contains(#"<meta http-equiv="Content-Security-Policy" content="img-src data:">"#), rendered.html)
+        let start = ContinuousClock.now
+        try await Exporter.writePDF(rendered.html, to: root.appendingPathComponent("Blocked.pdf"))
+        XCTAssertLessThan(ContinuousClock.now - start, .seconds(5), "the PDF waited on a remote image")
+        settings.remoteImages = true
+        let allowed = try await model.renderedHTML().html
+        XCTAssertFalse(allowed.contains("Content-Security-Policy"))
+    }
+
+    func testAHugeNoteBecomesManySmallPagesWithItsLastLine() async throws {
+        let url = root.appendingPathComponent("Huge.pdf")
+        let rows = (1...3000).map { "<p>Row \($0) of the long list</p>" }.joined()
+        try await Exporter.writePDF(document(rows), to: url)
+        let pdf = try XCTUnwrap(PDFDocument(url: url))
+        XCTAssertGreaterThan(pdf.pageCount, 40)
+        XCTAssertTrue(try XCTUnwrap(pdf.page(at: pdf.pageCount - 1)?.string).contains("Row 3000 of the long list"))
+        let size = try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int)
+        XCTAssertLessThan(size, 3_000_000, "each page holds its own slice, not the whole note")
+    }
+
+    func testInliningReadsSingleQuotedSourcesAndSkipsAnImageOver20MB() throws {
+        try Data(count: 21_000_000).write(to: root.appendingPathComponent("attachments/huge.png"))
+        let html = "<img src='margin-file:///attachments/a%20b.png'><img src=\"margin-file:///attachments/huge.png\">"
+        XCTAssertEqual(HTMLDocument.inlineImages(html, root: root), "<img src=\"data:image/png;base64,iVBORw0KGgo=\"><img src=\"margin-file:///attachments/huge.png\">")
+    }
+
     func testCopyAsHTMLPutsHTMLRichTextAndPlainTextOnThePasteboard() throws {
         let board = NSPasteboard(name: NSPasteboard.Name("ExportTests-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }

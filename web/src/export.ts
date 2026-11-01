@@ -8,8 +8,9 @@ import previewStyles from "./preview/preview.css?raw";
 import { sanitize } from "./preview/sanitize";
 
 // Black on white in any appearance, as print is. Math shows as MathML, which needs no fonts, so
-// KaTeX's HTML half is hidden.
-const exportStyles = `:root {
+// KaTeX's HTML half is hidden. The tokens come after the preview's styles, which set their own.
+const exportStyles = `${previewStyles}
+:root {
   color-scheme: light;
   --label: #000;
   --secondary-label: #444;
@@ -23,15 +24,14 @@ const exportStyles = `:root {
 }
 body { margin: 0; background: #fff; color: #000; font: 15px/1.55 -apple-system, "Helvetica Neue", sans-serif; }
 .preview { max-width: 46em; margin: 0 auto; padding: 32px 24px; font-size: var(--text-size); line-height: 1.55; }
-.katex-html { display: none; }
-${previewStyles}`;
+.katex-html { display: none; }`;
 
 const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 
 /**
- * The note as one HTML document for ⌥⌘C, Export and ⌘P: rendered through the note's flavor,
- * sanitized, with math, code and diagrams drawn, task boxes disabled, and the preview's styles
- * inline. Images point at margin-file URLs, which native turns into data URLs.
+ * The note as one HTML document for copying, exporting and printing: rendered through the note's
+ * flavor, sanitized, with math, code and diagrams drawn, task boxes disabled, and the preview's
+ * styles inline. Images point at margin-file URLs, which native turns into data URLs.
  */
 export async function renderDocument(noteId: string, text: string, profile: Profile): Promise<RenderedHTML> {
   const holder = document.createElement("div");

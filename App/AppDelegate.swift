@@ -181,9 +181,7 @@ import OSLog
         }
     }
 
-    /// ⌘/: the page shows the sheet, with the menu's and the search field's keys beside its own.
-
-    /// ⌥⌘C.
+    /// ⌥⌘C: the note as HTML, rich text and plain text, or a notice saying why not.
     @objc func copyAsHTML(_ sender: Any?) {
         Task {
             do {
@@ -211,7 +209,7 @@ import OSLog
         }
     }
 
-    /// ⌘P.
+    /// ⌘P: the note's PDF, through the print panel over Margin's panel.
     @objc func printNote(_ sender: Any?) {
         Task {
             do {
@@ -234,6 +232,7 @@ import OSLog
         panel.togglePin()
     }
 
+    /// ⌘/: the page shows the sheet, with the menu's and the search field's keys beside its own.
     @objc func showShortcuts(_ sender: Any?) {
         let rows = ShortcutSheet.rows(menu: NSApp.mainMenu ?? MainMenu.make(), field: NoteListController.fieldShortcuts.map(\.row))
         Task { _ = try? await editor.send(.showShortcuts(ShowShortcuts(shortcuts: rows))) }
