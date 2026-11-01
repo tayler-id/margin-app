@@ -52,9 +52,9 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - Pasting or dropping an image saves it into the attachments folder (default `attachments/` at the notes root) as `yyyy-MM-dd HH.mm.ss.<ext>`, numbered from 2 when that name is taken, and inserts an image link relative to the note's folder, with spaces percent-encoded. Margin takes PNG, JPEG, GIF, WebP, HEIC and TIFF. An image on the clipboard wins over the text that came with it, and a failed write shows its reason in a toast.
 - Pasting rich text from a web page or another app inserts Markdown converted from the HTML. ⌥⇧⌘V pastes plain text.
 - ⌘F opens find in the note. ⌥⌘F opens find and replace. ⌘G and ⇧⌘G move between matches. ⌘E puts the selection in the find field. The find bar sits above the editor with the match count, previous and next, and Done. Find ignores case and diacritics, as note search does. Typing selects the first match after the caret, Enter and ⇧Enter step and wrap, Replace changes the current match and selects the next, and Replace All changes every match in one undo step. A read-only note can be searched but not changed.
-- ⌘⇧O opens an outline of the note's headings. Typing filters it and Enter jumps.
-- A footer shows word count, character count and reading time for the note, or for the selection when there is one.
-- ⌘+ and ⌘- change the editor and preview font size. ⌘0 resets it.
+- ⌘⇧O opens an outline of the note's headings above the editor, indented by level. Typing filters it, ignoring case and diacritics, the arrow keys choose a heading, and Enter or a click puts the caret at the end of the heading's text. Esc closes it and leaves the caret where it was.
+- A footer shows word count, character count and reading time for the note, or for the selection when there is one, under a Selection label. It counts once typing pauses for 150 ms, so it adds nothing to a keystroke.
+- ⌘+ (or ⌘=) and ⌘- change the editor and preview text size by one point, from 10 to 32. ⌘0 resets it to 14. The View menu owns these keys, the size is kept between launches, and preview headings and code scale with it.
 
 ### Read the preview
 
@@ -288,7 +288,7 @@ Native to web:
 - `flush {} -> {id, epoch, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
 - `saveReport {epoch, version, outcome, reason?}` tells the page what happened to the text a flush returned, once native has written it
 - `notice {text}` shows a toast for 6 s. `markDeleted {id}` shows "Deleted on disk" until the next save writes the note, and `markRestored {id}` takes it away when the file comes back with the bytes Margin holds. `noteMoved {from, to}` points the page's saves at the new name
-- `setMode {mode}`, `setSettings {...}`, `runCommand {name, text?}` for menu-driven editor commands, where `text` is the query for `find` and `findAndReplace`
+- `setMode {mode}`, `setSettings {...}`, `runCommand {name, text?}` for menu-driven editor commands, where `text` is the query for `find` and `findAndReplace`, and `outline` opens the outline
 
 Web to native:
 

@@ -6,7 +6,7 @@ const label = "var(--label)";
 const dimmed = "var(--tertiary-label)";
 
 export const theme = EditorView.theme({
-  "&": { flex: "1", minHeight: "0", color: label, backgroundColor: "transparent", font: "-apple-system-body", fontSize: "14px" },
+  "&": { flex: "1", minHeight: "0", color: label, backgroundColor: "transparent", font: "-apple-system-body", fontSize: "var(--text-size)" },
   "&.cm-focused": { outline: "none" },
   ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.55", padding: "12px 0" },
   ".cm-content": { padding: "0 20px", caretColor: label },
@@ -63,6 +63,27 @@ export const theme = EditorView.theme({
   "&.cm-editor .cm-find-count": { minWidth: "64px", color: "var(--secondary-label)", fontVariantNumeric: "tabular-nums", textAlign: "right" },
   "&.cm-editor .cm-find-match": { backgroundColor: "var(--search-term)" },
   "&.cm-editor .cm-find-match.cm-find-current": { backgroundColor: "var(--find-current)" },
+  // The outline: the chosen heading sits on the neutral selection surface.
+  "&.cm-editor .cm-outline": { display: "flex", flexDirection: "column", gap: "4px", padding: "6px 12px", font: "12px -apple-system, sans-serif" },
+  "&.cm-editor .cm-outline input": {
+    height: "22px",
+    padding: "0 8px",
+    border: "1px solid var(--hairline)",
+    borderRadius: "6px",
+    backgroundColor: "var(--field-surface)",
+    color: "inherit",
+    font: "inherit",
+    outline: "none",
+    boxShadow: "none",
+    appearance: "none",
+  },
+  "&.cm-editor .cm-outline input:focus": { backgroundColor: "var(--field-focus)" },
+  "&.cm-editor .cm-outline ul": { margin: "0", padding: "0", listStyle: "none", maxHeight: "12em", overflowY: "auto" },
+  "&.cm-editor .cm-outline li": { padding: "2px 8px", borderRadius: "5px", cursor: "default", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  "&.cm-editor .cm-outline li[data-level='1']": { fontWeight: "600" },
+  "&.cm-editor .cm-outline li[aria-selected='true']": { backgroundColor: "var(--selection)" },
+  "&.cm-editor .cm-outline-empty": { padding: "2px 8px", color: "var(--secondary-label)" },
+  "&.cm-editor .cm-outline-empty[hidden]": { display: "none" },
 });
 
 export const highlighting = syntaxHighlighting(

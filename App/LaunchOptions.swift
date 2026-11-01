@@ -19,6 +19,8 @@ struct LaunchOptions: Equatable, Sendable {
     var mode: EditorMode?
     /// Opens the find bar with this query, for make shot.
     var find: String?
+    /// Runs this editor command once the panel is open, for make shot.
+    var command: String?
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -37,6 +39,9 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginFind"), arguments.indices.contains(flag + 1) {
             find = arguments[flag + 1]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginCommand"), arguments.indices.contains(flag + 1) {
+            command = arguments[flag + 1]
         }
     }
 }

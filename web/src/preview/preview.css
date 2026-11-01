@@ -39,21 +39,21 @@
 }
 
 .preview h1 {
-  font-size: 22px;
+  font-size: 1.571em;
 }
 
 .preview h2 {
-  font-size: 18px;
+  font-size: 1.286em;
 }
 
 .preview h3 {
-  font-size: 15px;
+  font-size: 1.071em;
 }
 
 .preview h4,
 .preview h5,
 .preview h6 {
-  font-size: 14px;
+  font-size: 1em;
 }
 
 .preview h6 {
@@ -132,11 +132,16 @@
   background: var(--hairline);
 }
 
+/* Sizes are in em, so they follow the text size the editor uses. */
 .preview code,
 .preview kbd,
 .preview pre {
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 0.893em;
+}
+
+.preview pre code {
+  font-size: 1em;
 }
 
 .preview :not(pre) > code {
@@ -170,7 +175,7 @@
   border: 1px solid var(--hairline);
   border-radius: 4px;
   background: var(--code-surface);
-  font-size: 11.5px;
+  font-size: 0.821em;
 }
 
 .preview table {
@@ -197,7 +202,7 @@
 .preview caption {
   padding-bottom: 4px;
   color: var(--secondary-label);
-  font-size: 12px;
+  font-size: 0.857em;
   text-align: left;
 }
 
@@ -249,7 +254,7 @@
 
 .preview .footnotes {
   color: var(--secondary-label);
-  font-size: 12.5px;
+  font-size: 0.893em;
 }
 
 .preview .toc ul {
@@ -404,6 +409,7 @@
 
   body > .banner,
   body > .toast,
+  body > .counts,
   .panes > .cm-editor {
     display: none !important;
   }

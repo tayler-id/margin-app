@@ -30,6 +30,12 @@ import AppKit
         view.addItem(withTitle: "Editor", action: #selector(AppDelegate.showEditor(_:)), keyEquivalent: "1")
         view.addItem(withTitle: "Editor and Preview", action: #selector(AppDelegate.showEditorAndPreview(_:)), keyEquivalent: "2")
         view.addItem(withTitle: "Preview", action: #selector(AppDelegate.showPreview(_:)), keyEquivalent: "3")
+        view.addItem(.separator())
+        view.addItem(withTitle: "Bigger", action: #selector(AppDelegate.biggerText(_:)), keyEquivalent: "+")
+        // ⌘= is ⌘+ without Shift on most keyboards.
+        view.addItem(withTitle: "Bigger", action: #selector(AppDelegate.biggerText(_:)), keyEquivalent: "=")
+        view.addItem(withTitle: "Smaller", action: #selector(AppDelegate.smallerText(_:)), keyEquivalent: "-")
+        view.addItem(withTitle: "Actual Size", action: #selector(AppDelegate.actualSizeText(_:)), keyEquivalent: "0")
         main.addItem(submenu: view)
 
         return main

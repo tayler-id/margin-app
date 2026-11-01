@@ -627,6 +627,28 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(suggested, root)
     }
 
+    func testTextSizeStepsByOnePointBetween10And32ResetsTo14AndIsKept() async throws {
+        let suite = "AppModelTests-size-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let sized = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
+        editor.sent = []
+        await sized.changeFontSize(.bigger)
+        await sized.changeFontSize(.bigger)
+        await sized.changeFontSize(.smaller)
+        let sizes = { self.editor.sent.compactMap { message -> Double? in if case .setSettings(let set) = message { return set.settings.fontSize } else { return nil } } }
+        XCTAssertEqual(sizes(), [15, 16, 15])
+        XCTAssertEqual(AppSettings(defaults: defaults).fontSize, 15, "the size outlives the model")
+        for _ in 0..<30 { await sized.changeFontSize(.bigger) }
+        XCTAssertEqual(sizes().last, 32)
+        for _ in 0..<30 { await sized.changeFontSize(.smaller) }
+        XCTAssertEqual(sizes().last, 10)
+        await sized.changeFontSize(.reset)
+        XCTAssertEqual(sizes().last, 14)
+        editor.sent = []
+        await sized.sendSettings()
+        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(fontFamily: .system, fontSize: 14, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true)))])
+    }
+
     func testAPastedImageIsWrittenToTheAttachmentsFolderAndItsPathReturned() async throws {
         model.now = { Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 9, minute: 5, second: 7)) ?? Date() }
         let result = try await model.pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo="))

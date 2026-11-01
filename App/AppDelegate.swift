@@ -45,6 +45,7 @@ import OSLog
                 if let mode = self?.launchOptions.mode { await self?.model.setMode(mode) }
                 self?.panel.open(below: self?.statusItem?.anchor)
                 if let find = self?.launchOptions.find { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "find", text: find))) }
+                if let command = self?.launchOptions.command { _ = try? await self?.editor.send(.runCommand(RunCommand(name: command))) }
             }
         }
         #endif
@@ -105,7 +106,13 @@ import OSLog
 
     private func startModel() {
         editor.onSave = { [model] save in await model.save(save) }
-        editor.onReloaded = { [model] in Task { await model.reopen() } }
+        editor.onReloaded = { [model] in
+            Task {
+                await model.sendSettings()
+                await model.reopen()
+            }
+        }
+        Task { [model] in await model.sendSettings() }
         editor.onListNotes = { [model] in model.noteIDs }
         editor.onPasteImage = { [model] image in try await model.pasteImage(image) }
         editor.onOpenNote = { [model] path in Task { await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) } }
@@ -159,6 +166,18 @@ import OSLog
                 Logger(subsystem: "com.tayler.margin", category: "model").error("could not use \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
             }
         }
+    }
+
+    @objc func biggerText(_ sender: Any?) {
+        Task { await model.changeFontSize(.bigger) }
+    }
+
+    @objc func smallerText(_ sender: Any?) {
+        Task { await model.changeFontSize(.smaller) }
+    }
+
+    @objc func actualSizeText(_ sender: Any?) {
+        Task { await model.changeFontSize(.reset) }
     }
 
     @objc func showEditor(_ sender: Any?) {

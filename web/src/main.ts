@@ -7,6 +7,8 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
+import { countText } from "./editor/counts";
+import { openOutline, outlineInNote } from "./editor/outline";
 import { imageInput } from "./editor/images";
 import { listKeymap } from "./editor/lists";
 import { urlPaste } from "./editor/paste";
@@ -90,6 +92,35 @@ const scheduler = new SaveScheduler(saveNow);
 /** Editor states of recently open notes, so undo history survives switching notes. */
 const states = new StateCache<EditorState>(20);
 
+// The footer counts words, characters and reading time for the note, or for the selection. It
+// counts after typing pauses, since counting a long note on every keystroke would eat the budget.
+const counts = document.createElement("footer");
+counts.className = "counts";
+const countsScope = document.createElement("span");
+countsScope.className = "counts-scope";
+const countsText = document.createElement("span");
+counts.append(countsScope, countsText);
+let countsTimer: ReturnType<typeof setTimeout> | undefined;
+
+const plural = (count: number, noun: string) => `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
+
+function renderCounts(): void {
+  const { from, to } = view.state.selection.main;
+  const selected = to > from;
+  const { words, characters, readingMinutes } = countText(selected ? view.state.sliceDoc(from, to) : view.state.doc.toString());
+  countsScope.textContent = selected ? "Selection" : "";
+  countsText.textContent = [plural(words, "word"), plural(characters, "character"), ...(words > 0 ? [`${readingMinutes} min read`] : [])].join(" · ");
+}
+
+function showCounts(): void {
+  clearTimeout(countsTimer);
+  countsTimer = setTimeout(renderCounts, 150);
+}
+
+const countsFollow = EditorView.updateListener.of((update) => {
+  if (update.docChanged || update.selectionSet) showCounts();
+});
+
 const countEdits = EditorView.updateListener.of((update) => {
   if (!update.docChanged) return;
   current.version += 1;
@@ -163,6 +194,8 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       following,
       images,
       findInNote,
+      outlineInNote,
+      countsFollow,
       // Esc belongs to native, which closes the panel, so CodeMirror's Esc that collapses a selection is left out.
       keymap.of([...defaultKeymap.filter((binding) => binding.key !== "Escape"), ...historyKeymap]),
       languageSlot.of(languageFor(profile)),
@@ -192,6 +225,7 @@ const preview = document.createElement("article");
 preview.className = "preview";
 preview.setAttribute("aria-label", "Preview");
 panes.append(preview);
+document.body.append(counts);
 const scrollSync = new ScrollSync(view, preview, () => panes.dataset.mode === "split");
 
 const renderers = new Map<Profile, BlockRenderer>();
@@ -313,6 +347,7 @@ connect((message: NativeToWeb) => {
         view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
       }
       showBanner(message.readOnly);
+      showCounts();
       const terms = findTerms(view.state.doc.toString(), message.highlightTerms ?? []);
       const first = terms[0];
       const head = first && !message.selection ? first.from : view.state.selection.main.head;
@@ -365,12 +400,20 @@ connect((message: NativeToWeb) => {
       schedulePreview();
       return null;
     case "runCommand":
+      if (message.name === "outline") {
+        openOutline(view);
+        return null;
+      }
       if (message.name === "find" || message.name === "findAndReplace") {
         openFind(view, message.name === "findAndReplace", message.text);
         return null;
       }
       if (message.name !== "focus") throw new Error(`runCommand ${message.name} is not handled yet`);
       view.focus();
+      return null;
+    case "setSettings":
+      document.documentElement.style.setProperty("--text-size", `${message.settings.fontSize}px`);
+      view.requestMeasure();
       return null;
     case "saveReport":
       if (flushed?.note.epoch === message.epoch && flushed.version === message.version) {
@@ -379,7 +422,10 @@ connect((message: NativeToWeb) => {
         flushed = undefined;
       }
       return null;
-    default:
-      throw new Error(`${message.type} is not handled yet`);
+    default: {
+      // Every message type has a case, so a new one fails the typecheck here.
+      const unhandled: never = message;
+      throw new Error(`${(unhandled as { type: string }).type} is not handled`);
+    }
   }
 });

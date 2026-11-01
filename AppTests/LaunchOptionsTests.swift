@@ -58,6 +58,8 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginMode", "sideways"]).mode)
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginFind", "two words"]).find, "two words")
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginFind"]).find)
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginCommand", "outline"]).command, "outline")
+        XCTAssertNil(LaunchOptions(arguments: ["Margin"]).command)
         XCTAssertNil(LaunchOptions(arguments: ["Margin"]).mode)
     }
 }

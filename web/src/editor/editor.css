@@ -12,6 +12,8 @@
   --field-surface: rgba(0, 0, 0, 0.04);
   --field-focus: rgba(0, 0, 0, 0.08);
   --find-current: rgba(0, 0, 0, 0.2);
+  /* The editor and preview text size, which setSettings changes. */
+  --text-size: 14px;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -113,7 +115,7 @@ body {
   padding: 12px 20px;
   color: var(--label);
   font: -apple-system-body;
-  font-size: 14px;
+  font-size: var(--text-size);
   line-height: 1.55;
 }
 
@@ -140,4 +142,30 @@ body {
     border-left: none;
     border-top: 1px solid var(--hairline);
   }
+}
+
+/* Word, character and reading-time counts under the editor. */
+.counts {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 20px;
+  border-top: 1px solid var(--hairline);
+  color: var(--secondary-label);
+  font: -apple-system-body;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.counts-scope {
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.counts-scope:empty {
+  display: none;
 }

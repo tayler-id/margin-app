@@ -127,6 +127,32 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    enum FontSizeChange: Sendable { case bigger, smaller, reset }
+
+    static let defaultFontSize = 14.0
+    static let fontSizes = 10.0...32.0
+
+    /// What the page shows. Only the text size changes yet; the Settings window sets the rest in M8.
+    var editorSettings: EditorSettings {
+        EditorSettings(fontFamily: .system, fontSize: settings.fontSize, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true)
+    }
+
+    /// ⌘+, ⌘- and ⌘0: one point bigger or smaller, within 10 to 32, or back to 14. The size is kept.
+    func changeFontSize(_ change: FontSizeChange) async {
+        let size = switch change {
+        case .bigger: settings.fontSize + 1
+        case .smaller: settings.fontSize - 1
+        case .reset: Self.defaultFontSize
+        }
+        settings.fontSize = min(max(size, Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
+        await sendSettings()
+    }
+
+    /// Sends the settings to the page, at launch and after the page reloads.
+    func sendSettings() async {
+        _ = try? await editor.send(.setSettings(SetSettings(settings: editorSettings)))
+    }
+
     enum PasteError: LocalizedError {
         case noFolder, unreadable
         var errorDescription: String? {
