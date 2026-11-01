@@ -40,6 +40,12 @@ import AppKit
         view.addItem(withTitle: "Keyboard Shortcuts", action: #selector(AppDelegate.showShortcuts(_:)), keyEquivalent: "/")
         main.addItem(submenu: view)
 
+        let window = NSMenu(title: "Window")
+        window.addItem(withTitle: "Close Panel", action: #selector(AppDelegate.closePanel(_:)), keyEquivalent: "w")
+        let pin = window.addItem(withTitle: "Pin Panel", action: #selector(AppDelegate.togglePin(_:)), keyEquivalent: "p")
+        pin.keyEquivalentModifierMask = [.command, .shift]
+        main.addItem(submenu: window)
+
         return main
     }
 }

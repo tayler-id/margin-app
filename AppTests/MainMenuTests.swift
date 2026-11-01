@@ -14,4 +14,11 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(keyed("0"), #selector(AppDelegate.actualSizeText(_:)))
         XCTAssertEqual(keyed("/"), #selector(AppDelegate.showShortcuts(_:)))
     }
+
+    /// ⌘W closes the panel and ⌘⇧P pins it.
+    func testCloseAndPinKeysAreInTheWindowMenu() throws {
+        let window = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Window" }?.submenu)
+        XCTAssertEqual(window.items.first { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command }?.action, #selector(AppDelegate.closePanel(_:)))
+        XCTAssertEqual(window.items.first { $0.keyEquivalent == "p" && $0.keyEquivalentModifierMask == [.command, .shift] }?.action, #selector(AppDelegate.togglePin(_:)))
+    }
 }

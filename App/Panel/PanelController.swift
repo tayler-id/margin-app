@@ -2,6 +2,22 @@ import AppKit
 
 final class MarginPanel: NSPanel {
     override var canBecomeKey: Bool { true }
+
+    /// Esc that nothing inside the panel took: the search field and the page each handle their own first.
+    var onCancel: (() -> Void)?
+
+    override func cancelOperation(_ sender: Any?) {
+        onCancel?()
+    }
+}
+
+/// Ends a panel resize by keeping the new size.
+private final class ResizeWatcher: NSObject, NSWindowDelegate {
+    let ended: @MainActor () -> Void
+    init(ended: @escaping @MainActor () -> Void) { self.ended = ended }
+    func windowDidEndLiveResize(_ notification: Notification) {
+        MainActor.assumeIsolated { ended() }
+    }
 }
 
 @MainActor final class PanelController {
@@ -41,6 +57,11 @@ final class MarginPanel: NSPanel {
         panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
         panel.standardWindowButton(.zoomButton)?.isHidden = true
 
+        pinButton.isBordered = false
+        pinButton.setButtonType(.toggle)
+        pinButton.imagePosition = .imageOnly
+        pinButton.setAccessibilityIdentifier("PinButton")
+        pinButton.translatesAutoresizingMaskIntoConstraints = false
         searchField.placeholderString = "Search or create"
         searchField.setAccessibilityIdentifier("SearchField")
         searchField.translatesAutoresizingMaskIntoConstraints = false
@@ -53,11 +74,14 @@ final class MarginPanel: NSPanel {
         // which shrank the panel to the search field's height.
         divider.setContentHuggingPriority(.init(1), for: .vertical)
         let content = NSView()
-        for view in [searchField, list, divider, editor] { content.addSubview(view) }
+        for view in [searchField, pinButton, list, divider, editor] { content.addSubview(view) }
         NSLayoutConstraint.activate([
             searchField.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
             searchField.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
-            searchField.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            searchField.trailingAnchor.constraint(equalTo: pinButton.leadingAnchor, constant: -8),
+            pinButton.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
+            pinButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
+            pinButton.widthAnchor.constraint(equalToConstant: 20),
             list.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
             list.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             list.widthAnchor.constraint(equalToConstant: Self.listWidth),
@@ -72,9 +96,84 @@ final class MarginPanel: NSPanel {
             editor.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         panel.contentView = content
+        // Starting pinned and toggling twice sets the glyph, label and tint once, in one place.
+        togglePin()
+        togglePin()
+        pinButton.target = self
+        pinButton.action = #selector(pinClicked)
+        panel.onCancel = { [weak self] in self?.close() }
+        let watcher = ResizeWatcher { [weak self] in
+            guard let self else { return }
+            rememberedSize = panel.frame.size
+            endedResize()
+        }
+        resizeWatcher = watcher
+        panel.delegate = watcher
+    }
+
+    @objc private func pinClicked() {
+        togglePin()
+    }
+
+    /// A click in another app closes the panel unless it is pinned. Clicks in Margin, such as on
+    /// the status item, are not seen here.
+    private func watchOutsideClicks() {
+        guard outsideClicks == nil else { return }
+        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isOpen, self.closesOnOutsideClick else { return }
+                self.close()
+            }
+        }
+    }
+
+    private func stopWatchingOutsideClicks() {
+        if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
+        outsideClicks = nil
     }
 
     var isOpen: Bool { panel.isVisible }
+
+    /// Takes the panel off the screen. Tests replace it to see when that happens.
+    var orderOut: @MainActor (NSPanel) -> Void = { $0.orderOut(nil) }
+
+    /// How long a close waits for the flush before the panel leaves the screen anyway. A page that
+    /// has not answered by then keeps flushing after the panel is gone, up to 2 s a step.
+    static let flushWait: Duration = .milliseconds(200)
+
+    /// The pin glyph beside the search field. ⌘⇧P toggles it too.
+    let pinButton = NSButton()
+    private(set) var isPinned = false
+
+    /// A pinned panel stays open when the user clicks outside it.
+    var closesOnOutsideClick: Bool { !isPinned }
+
+    func togglePin() {
+        isPinned.toggle()
+        pinButton.state = isPinned ? .on : .off
+        let label = isPinned ? "Unpin panel" : "Pin panel"
+        pinButton.image = NSImage(systemSymbolName: isPinned ? "pin.fill" : "pin", accessibilityDescription: label)
+        pinButton.setAccessibilityLabel(label)
+        pinButton.contentTintColor = isPinned ? .labelColor : .secondaryLabelColor
+    }
+
+    /// Keeps the size the user resized the panel to.
+    var rememberSize: ((CGSize) -> Void)?
+    private var resizeWatcher: ResizeWatcher?
+
+    func endedResize() {
+        rememberSize?(panel.frame.size)
+    }
+
+    /// The size the panel opens at: the one the user left it at, never under the minimum.
+    static func openingSize(remembered: CGSize?) -> CGSize {
+        guard let remembered else { return defaultSize }
+        return CGSize(width: max(remembered.width, minimumSize.width), height: max(remembered.height, minimumSize.height))
+    }
+
+    /// Set from the kept size at launch, and on each resize.
+    var rememberedSize: CGSize?
+    private var outsideClicks: Any?
 
     /// Shows `view` where the editor sits until showEditor() is called.
     func showFirstRun(_ view: NSView) {
@@ -112,13 +211,14 @@ final class MarginPanel: NSPanel {
 
     func open(below anchor: NSRect?) {
         let screens = NSScreen.screens.map { ScreenGeometry(frame: $0.frame, visibleFrame: $0.visibleFrame) }
-        if let frame = PanelPosition.frame(size: panel.frame.size, anchor: anchor, pointer: NSEvent.mouseLocation, screens: screens) {
+        if let frame = PanelPosition.frame(size: Self.openingSize(remembered: rememberedSize ?? panel.frame.size), anchor: anchor, pointer: NSEvent.mouseLocation, screens: screens) {
             panel.setFrame(frame, display: false)
         } else {
             panel.center()
         }
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(searchField)
+        watchOutsideClicks()
         onOpened?(panel, searchField.currentEditor() != nil)
     }
 
@@ -128,12 +228,29 @@ final class MarginPanel: NSPanel {
     /// Runs before the panel orders out, so the open note is flushed first.
     var beforeClose: (() async -> Void)?
 
-    /// Orders the panel out after `beforeClose` finishes. Tests await the returned task.
+    @MainActor private final class Once {
+        var done = false
+    }
+
+    /// Orders the panel out once `beforeClose` finishes, or after `flushWait` when it has not, so a
+    /// stuck web view never keeps the panel on screen. The returned task ends when the flush does.
     @discardableResult
     func close() -> Task<Void, Never> {
-        Task { [panel, beforeClose] in
-            await beforeClose?()
-            panel.orderOut(nil)
+        let gone = Once()
+        let leave = { @MainActor [weak self] in
+            guard let self, !gone.done else { return }
+            gone.done = true
+            stopWatchingOutsideClicks()
+            orderOut(panel)
+        }
+        let flush = Task { [beforeClose] in await beforeClose?() }
+        Task { @MainActor in
+            try? await Task.sleep(for: Self.flushWait)
+            leave()
+        }
+        return Task { @MainActor in
+            await flush.value
+            leave()
         }
     }
 }

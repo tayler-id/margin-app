@@ -366,7 +366,9 @@ Rendering runs on the next animation frame after a change, never on every keystr
 - The hotkey opens the panel on the screen that holds the mouse pointer.
 - `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this.
 - Open and close animate with a short fade and 4-point slide, skipped when Reduce Motion is on.
-- Closing the panel flushes the open note before it orders out.
+- Closing the panel flushes the open note before it orders out, waiting at most 200 ms. A page that has not answered by then keeps flushing after the panel is gone, up to 2 s a step, so a stuck web view never keeps the panel on screen.
+- A click in another app closes the panel unless it is pinned. ⌘⇧P or the pin glyph beside the search field pins it; the glyph is filled and in the label color while pinned. ⌘W closes the panel, and Esc that neither the search field nor the page takes closes it.
+- The panel opens at the size the user last resized it to, never under its minimum. Debug runs with `-MarginNotesRoot`, as tests and `make shot` use, remember a resize only while they run.
 
 ## Visual design rules
 

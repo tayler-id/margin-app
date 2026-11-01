@@ -14,6 +14,18 @@ import Foundation
         set { defaults.set(newValue, forKey: "fontSize") }
     }
 
+    /// The panel size the user last resized to, or nil before any resize.
+    var panelSize: CGSize? {
+        get {
+            guard let width = defaults.object(forKey: "panelWidth") as? Double, let height = defaults.object(forKey: "panelHeight") as? Double else { return nil }
+            return CGSize(width: width, height: height)
+        }
+        set {
+            defaults.set(newValue.map { Double($0.width) }, forKey: "panelWidth")
+            defaults.set(newValue.map { Double($0.height) }, forKey: "panelHeight")
+        }
+    }
+
     var notesRootPath: String? {
         get { defaults.string(forKey: "notesRoot") }
         set { defaults.set(newValue, forKey: "notesRoot") }

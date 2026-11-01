@@ -18,8 +18,20 @@ import OSLog
     override init() {
         editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
         panel = PanelController(editor: editor.container, list: list.scrollView)
-        model = AppModel(editor: editor, settings: AppSettings())
+        let settings = AppSettings()
+        model = AppModel(editor: editor, settings: settings)
         super.init()
+        // Tests and make shot pass their own notes folder; they remember a resize only while running,
+        // so one run's size never reaches the next run or the user's settings.
+        #if DEBUG || PERF_PROBES
+        let isolated = launchOptions.notesRoot != nil
+        #else
+        let isolated = false
+        #endif
+        if !isolated {
+            panel.rememberedSize = settings.panelSize
+            panel.rememberSize = { settings.panelSize = $0 }
+        }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -169,6 +181,16 @@ import OSLog
     }
 
     /// ⌘/: the page shows the sheet, with the menu's and the search field's keys beside its own.
+    /// ⌘W.
+    @objc func closePanel(_ sender: Any?) {
+        if panel.isOpen { panel.close() }
+    }
+
+    /// ⌘⇧P.
+    @objc func togglePin(_ sender: Any?) {
+        panel.togglePin()
+    }
+
     @objc func showShortcuts(_ sender: Any?) {
         let rows = ShortcutSheet.rows(menu: NSApp.mainMenu ?? MainMenu.make(), field: NoteListController.fieldShortcuts.map(\.row))
         Task { _ = try? await editor.send(.showShortcuts(ShowShortcuts(shortcuts: rows))) }
