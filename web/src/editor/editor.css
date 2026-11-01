@@ -15,6 +15,8 @@
   /* The editor and preview text size, which setSettings changes. */
   --text-size: 14px;
   --scrim: rgba(0, 0, 0, 0.08);
+  /* A chosen row in a list: neutral, unlike text selection, which takes the highlight color. */
+  --chosen: rgba(0, 0, 0, 0.1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -32,6 +34,19 @@
     --field-focus: rgba(255, 255, 255, 0.12);
     --find-current: rgba(255, 255, 255, 0.28);
     --scrim: rgba(0, 0, 0, 0.32);
+    --chosen: rgba(255, 255, 255, 0.14);
+  }
+}
+
+/* WebKit's system colors carry Increase Contrast and the user's highlight color, and follow the
+   appearance on their own. The values above stay as the fallback for a WebKit without them. */
+@supports (color: -apple-system-label) {
+  :root {
+    --label: -apple-system-label;
+    --secondary-label: -apple-system-secondary-label;
+    --tertiary-label: -apple-system-tertiary-label;
+    --selection: -apple-system-selected-text-background;
+    --hairline: -apple-system-separator;
   }
 }
 

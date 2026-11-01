@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 /// A screen's frame and the part of it windows may use, as NSScreen reports them.
 struct ScreenGeometry: Equatable, Sendable {
@@ -25,5 +26,26 @@ enum PanelPosition {
         let center = anchored != nil ? anchor?.midX ?? visible.midX : visible.midX
         let x = min(max(center - width / 2, visible.minX + margin), visible.maxX - margin - width)
         return CGRect(x: x, y: visible.maxY - gap - height, width: width, height: height)
+    }
+}
+
+/// The panel's open and close: a short fade with a 4-point slide, and neither under Reduce Motion.
+enum PanelMotion {
+    struct Step: Equatable {
+        var frame: CGRect
+        var alpha: CGFloat
+        var duration: TimeInterval
+    }
+
+    static let slide: CGFloat = 4
+
+    /// Where the panel starts before it settles on `frame`: 4 points up and clear.
+    static func opening(to frame: CGRect, reduceMotion: Bool) -> Step {
+        reduceMotion ? Step(frame: frame, alpha: 1, duration: 0) : Step(frame: frame.offsetBy(dx: 0, dy: slide), alpha: 0, duration: 0.15)
+    }
+
+    /// Where the panel goes as it leaves: 4 points up and clear.
+    static func closing(from frame: CGRect, reduceMotion: Bool) -> Step {
+        reduceMotion ? Step(frame: frame, alpha: 0, duration: 0) : Step(frame: frame.offsetBy(dx: 0, dy: slide), alpha: 0, duration: 0.12)
     }
 }

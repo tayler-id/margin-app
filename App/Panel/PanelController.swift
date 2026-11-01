@@ -73,7 +73,13 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         // A separator box hugs its small intrinsic height harder than the window holds its size,
         // which shrank the panel to the search field's height.
         divider.setContentHuggingPriority(.init(1), for: .vertical)
-        let content = NSView()
+        // Glass behind everything, so the desktop shows through the list and the transparent page.
+        let content = NSVisualEffectView()
+        content.material = .popover
+        content.blendingMode = .behindWindow
+        content.state = .active
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         for view in [searchField, pinButton, list, divider, editor] { content.addSubview(view) }
         NSLayoutConstraint.activate([
             searchField.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
@@ -134,8 +140,27 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
 
     var isOpen: Bool { panel.isVisible }
 
-    /// Takes the panel off the screen. Tests replace it to see when that happens.
-    var orderOut: @MainActor (NSPanel) -> Void = { $0.orderOut(nil) }
+    /// Takes the panel off the screen, fading and sliding it unless Reduce Motion is on. Tests
+    /// replace it to see when that happens.
+    var orderOut: @MainActor (NSPanel) -> Void = { panel in
+        let resting = panel.frame
+        let step = PanelMotion.closing(from: resting, reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        guard step.duration > 0 else {
+            panel.orderOut(nil)
+            return
+        }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = step.duration
+            panel.animator().setFrame(step.frame, display: true)
+            panel.animator().alphaValue = step.alpha
+        }, completionHandler: {
+            MainActor.assumeIsolated {
+                panel.orderOut(nil)
+                panel.setFrame(resting, display: false)
+                panel.alphaValue = 1
+            }
+        })
+    }
 
     /// How long a close waits for the flush before the panel leaves the screen anyway. A page that
     /// has not answered by then keeps flushing after the panel is gone, up to 2 s a step.
@@ -211,12 +236,20 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
 
     func open(below anchor: NSRect?) {
         let screens = NSScreen.screens.map { ScreenGeometry(frame: $0.frame, visibleFrame: $0.visibleFrame) }
-        if let frame = PanelPosition.frame(size: Self.openingSize(remembered: rememberedSize ?? panel.frame.size), anchor: anchor, pointer: NSEvent.mouseLocation, screens: screens) {
-            panel.setFrame(frame, display: false)
-        } else {
-            panel.center()
-        }
+        let frame = PanelPosition.frame(size: Self.openingSize(remembered: rememberedSize ?? panel.frame.size), anchor: anchor, pointer: NSEvent.mouseLocation, screens: screens)
+        if frame == nil { panel.center() }
+        let resting = frame ?? panel.frame
+        let step = PanelMotion.opening(to: resting, reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        panel.setFrame(step.frame, display: false)
+        panel.alphaValue = step.alpha
         panel.makeKeyAndOrderFront(nil)
+        if step.duration > 0 {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = step.duration
+                panel.animator().setFrame(resting, display: true)
+                panel.animator().alphaValue = 1
+            }
+        }
         panel.makeFirstResponder(searchField)
         watchOutsideClicks()
         onOpened?(panel, searchField.currentEditor() != nil)

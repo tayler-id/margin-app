@@ -15,7 +15,7 @@ export const theme = EditorView.theme({
     backgroundColor: "var(--selection)",
   },
   // The [[ list. CodeMirror's base theme paints the chosen option blue; the editor's class twice
-  // outranks it, so the chosen option sits on the neutral selection surface instead.
+  // outranks it, so the chosen option sits on the neutral chosen surface instead.
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete": {
     border: "1px solid var(--hairline)",
     borderRadius: "8px",
@@ -25,7 +25,7 @@ export const theme = EditorView.theme({
   },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul": { font: "13px -apple-system, sans-serif", maxHeight: "15em" },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "3px 8px", borderRadius: "5px", color: "var(--label)" },
-  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--selection)", color: "var(--label)" },
+  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--chosen)", color: "var(--label)" },
   "&.cm-editor .cm-completionDetail": { marginLeft: "8px", color: "var(--secondary-label)", fontStyle: "normal" },
   "&.cm-editor .cm-completionMatchedText": { textDecoration: "none", fontWeight: "600" },
   // The find bar. Focus shows as a brighter neutral surface, never a ring.
@@ -63,7 +63,7 @@ export const theme = EditorView.theme({
   "&.cm-editor .cm-find-count": { minWidth: "64px", color: "var(--secondary-label)", fontVariantNumeric: "tabular-nums", textAlign: "right" },
   "&.cm-editor .cm-find-match": { backgroundColor: "var(--search-term)" },
   "&.cm-editor .cm-find-match.cm-find-current": { backgroundColor: "var(--find-current)" },
-  // The outline: the chosen heading sits on the neutral selection surface.
+  // The outline: the chosen heading sits on the neutral chosen surface.
   "&.cm-editor .cm-outline": { display: "flex", flexDirection: "column", gap: "4px", padding: "6px 12px", font: "12px -apple-system, sans-serif" },
   "&.cm-editor .cm-outline input": {
     height: "22px",
@@ -81,7 +81,7 @@ export const theme = EditorView.theme({
   "&.cm-editor .cm-outline ul": { margin: "0", padding: "0", listStyle: "none", maxHeight: "12em", overflowY: "auto" },
   "&.cm-editor .cm-outline li": { padding: "2px 8px", borderRadius: "5px", cursor: "default", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   "&.cm-editor .cm-outline li[data-level='1']": { fontWeight: "600" },
-  "&.cm-editor .cm-outline li[aria-selected='true']": { backgroundColor: "var(--selection)" },
+  "&.cm-editor .cm-outline li[aria-selected='true']": { backgroundColor: "var(--chosen)" },
   "&.cm-editor .cm-outline-empty": { padding: "2px 8px", color: "var(--secondary-label)" },
   "&.cm-editor .cm-outline-empty[hidden]": { display: "none" },
 });

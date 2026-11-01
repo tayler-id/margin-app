@@ -365,7 +365,7 @@ Rendering runs on the next animation frame after a change, never on every keystr
 - Position is a pure function of the status item button's screen frame, the pointer, the screens' visible frames and the panel size (`PanelPosition.frame`). The panel's top edge sits 4 points under the menu bar, centered on the icon, clamped 8 points inside the visible frame, which leaves out the notch and the Dock, and the panel shrinks to fit a screen too small for it. With no icon on screen, as after the hotkey or when the menu bar hides the icon, it centers on the screen with the pointer. Table tests cover a notched MacBook display, an external display, a display arranged above the main one, an icon near either edge, a Dock on the left and a small screen.
 - The hotkey opens the panel on the screen that holds the mouse pointer.
 - `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this.
-- Open and close animate with a short fade and 4-point slide, skipped when Reduce Motion is on.
+- Open and close animate with a short fade and 4-point slide (`PanelMotion`), 0.15 s in and 0.12 s out, skipped when Reduce Motion is on. The panel's content is an `NSVisualEffectView` behind the window, and the window itself is clear.
 - Closing the panel flushes the open note before it orders out, waiting at most 200 ms. A page that has not answered by then keeps flushing after the panel is gone, up to 2 s a step, so a stuck web view never keeps the panel on screen.
 - A click in another app closes the panel unless it is pinned. ⌘⇧P or the pin glyph beside the search field pins it; the glyph is filled and in the label color while pinned. ⌘W closes the panel, and Esc that neither the search field nor the page takes closes it.
 - The panel opens at the size the user last resized it to, never under its minimum. Debug runs with `-MarginNotesRoot`, as tests and `make shot` use, remember a resize only while they run.
@@ -376,7 +376,7 @@ These come from the owner's standing rules and override any framework default.
 
 - An accent color never touches a border, outline, ring or stroke, in any state, including selected, active, focused and hovered.
 - Every border is one neutral hairline on a neutral surface.
-- Show selection with a brighter neutral surface and heavier type, never an outline.
+- Show selection with a brighter neutral surface and heavier type, never an outline. A chosen row in a list, such as the `[[` list or the outline, sits on the neutral `--chosen` surface. Selected text is the one place the user's highlight color shows, since the page's label, selection and hairline colors are WebKit's `-apple-system-*` keywords, which also carry Increase Contrast.
 - No stacks of identical rounded cards. The note list is rows separated by hairline dividers, and type weight and size carry the hierarchy.
 - Never tint a fill and border it in the same color. Alerts, callouts and toasts differ by glyph and word, not by a colored box. They must still read in greyscale.
 - No per-item color cycling. No accent-to-accent gradients.
