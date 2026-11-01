@@ -261,6 +261,33 @@ actor NoteStore {
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
     }
 
+    /// The extensions pasted images are written under, by MIME type. Raster images only, since an
+    /// SVG can carry script.
+    static let imageExtensions = ["image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/heic": "heic", "image/tiff": "tiff"]
+
+    struct UnsupportedImage: LocalizedError {
+        var errorDescription: String? { "Margin pastes PNG, JPEG, GIF, WebP, HEIC and TIFF images." }
+    }
+
+    /// Writes a pasted or dropped image into the attachments folder at the root as
+    /// "yyyy-MM-dd HH.mm.ss.<ext>", numbered from 2 when that name is taken, and returns its path
+    /// from the root.
+    func writeAttachment(_ data: Data, mime: String, at date: Date) throws -> String {
+        guard let ext = Self.imageExtensions[mime.lowercased()] else { throw UnsupportedImage() }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let stamp = formatter.string(from: date)
+        for number in 1...999 {
+            let path = "\(attachmentsFolder)/\(stamp)\(number == 1 ? "" : " \(number)").\(ext)"
+            let url = root.appendingPathComponent(path)
+            guard !FileManager.default.fileExists(atPath: url.path) else { continue }
+            try replace(url, with: data)
+            return path
+        }
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: attachmentsFolder])
+    }
+
     /// Writes an empty note named `title` at the root and returns its id. A note that already has
     /// that name is left as it is and returned.
     func create(title: String) throws -> NoteID {

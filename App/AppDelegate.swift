@@ -106,6 +106,7 @@ import OSLog
         editor.onSave = { [model] save in await model.save(save) }
         editor.onReloaded = { [model] in Task { await model.reopen() } }
         editor.onListNotes = { [model] in model.noteIDs }
+        editor.onPasteImage = { [model] image in try await model.pasteImage(image) }
         editor.onOpenNote = { [model] path in Task { await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) } }
         editor.onOpenLink = { [model] href in Task { await model.openLink(href) } }
         editor.onOpenWikiLink = { [model] target, create in Task { await model.openWikiLink(target, create: create) } }

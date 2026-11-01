@@ -2,10 +2,11 @@ import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, drawSelection, keymap } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { decodeNoteListResult, decodeSaveResult, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { followLinks } from "./editor/follow";
+import { imageInput } from "./editor/images";
 import { listKeymap } from "./editor/lists";
 import { urlPaste } from "./editor/paste";
 import { shortcutKeymap } from "./editor/shortcuts";
@@ -139,6 +140,12 @@ async function listNotes(): Promise<readonly string[]> {
 
 const completion = wikilinkCompletion(listNotes, () => profiles[activeProfile].includes("wikilinks"));
 const following = followLinks((link) => void post(link));
+const images = imageInput({
+  noteId: () => current.id,
+  opening: () => current,
+  write: async (image) => decodePasteImageResult(await post({ type: "pasteImage", ...image })),
+  fail: (reason) => showToast(`Could not paste the image. ${reason}`),
+});
 
 function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false, profile: Profile = "all"): EditorState {
   const clamp = (n: number) => Math.min(Math.max(n, 0), text.length);
@@ -153,6 +160,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       urlPaste,
       completion,
       following,
+      images,
       keymap.of([...defaultKeymap, ...historyKeymap]),
       languageSlot.of(languageFor(profile)),
       followFlavor,

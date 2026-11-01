@@ -104,7 +104,6 @@ final class BridgeStrictTests: XCTestCase {
             .map(\.composedMessage)
         let errors = messages.drop { $0 != marker }.dropFirst().filter { $0.hasPrefix("unhandled") || $0.hasPrefix("ignored") }
         XCTAssertEqual(Array(errors), [
-            "unhandled page message pasteImage",
             "unhandled page message perf",
             "ignored a second ready, bundleHash=second",
         ])
@@ -121,6 +120,24 @@ final class BridgeStrictTests: XCTestCase {
         _ = await host.receive(["type": "openWikiLink", "target": "Scan.pdf", "create": false])
         XCTAssertEqual(links, ["../Other.md#part"])
         XCTAssertEqual(wikilinks, ["Groceries true", "Scan.pdf false"])
+    }
+
+    /// A pasted image comes back as the path native wrote it to, and a failure as its reason.
+    func testAPastedImageIsAnsweredWithItsPathOrWhyItFailed() async throws {
+        let host = host()
+        var pasted: [PasteImage] = []
+        host.onPasteImage = { image in
+            pasted.append(image)
+            if image.mime == "image/png" { return PasteImageResult(relativePath: "attachments/2026-11-01 14.20.03.png") }
+            throw CocoaError(.fileWriteOutOfSpace)
+        }
+        let (reply, error) = await host.receive(["type": "pasteImage", "mime": "image/png", "base64": "iVBORw0KGgo="])
+        XCTAssertNil(error)
+        XCTAssertEqual(try XCTUnwrap(reply as? [String: Any])["relativePath"] as? String, "attachments/2026-11-01 14.20.03.png")
+        let (failed, reason) = await host.receive(["type": "pasteImage", "mime": "image/gif", "base64": "R0lGOA=="])
+        XCTAssertNil(failed)
+        XCTAssertEqual(reason, CocoaError(.fileWriteOutOfSpace).localizedDescription)
+        XCTAssertEqual(pasted, [PasteImage(mime: "image/png", base64: "iVBORw0KGgo="), PasteImage(mime: "image/gif", base64: "R0lGOA==")])
     }
 
     /// `[[` completion asks for the notes each time its list opens, and an extra field is refused.

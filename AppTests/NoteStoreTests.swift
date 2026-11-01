@@ -36,6 +36,33 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(first.relativePath)), Data("one\r\n".utf8), "the copy keeps the exact bytes")
     }
 
+    func testAnImageGoesIntoTheAttachmentsFolderUnderItsTimeAndNumbersAroundATakenName() async throws {
+        let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 14, minute: 20, second: 3)))
+        let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        let store = NoteStore(root: root)
+        let first = try await store.writeAttachment(png, mime: "image/png", at: date)
+        let second = try await store.writeAttachment(png, mime: "image/png", at: date)
+        let photo = try await store.writeAttachment(Data([0xFF, 0xD8]), mime: "image/jpeg", at: date)
+        XCTAssertEqual([first, second, photo], ["attachments/2026-11-01 14.20.03.png", "attachments/2026-11-01 14.20.03 2.png", "attachments/2026-11-01 14.20.03.jpg"])
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(first)), png, "the file holds the pasted bytes")
+        let renamed = NoteStore(root: root, attachmentsFolder: "assets")
+        let elsewhere = try await renamed.writeAttachment(png, mime: "image/png", at: date)
+        XCTAssertEqual(elsewhere, "assets/2026-11-01 14.20.03.png")
+    }
+
+    func testOnlyRasterImagesArePasted() async throws {
+        let store = NoteStore(root: root)
+        for mime in ["image/svg+xml", "text/plain", "application/pdf"] {
+            do {
+                _ = try await store.writeAttachment(Data("x".utf8), mime: mime, at: Date())
+                XCTFail("\(mime) was written")
+            } catch {
+                XCTAssertEqual(error.localizedDescription, "Margin pastes PNG, JPEG, GIF, WebP, HEIC and TIFF images.", mime)
+            }
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("attachments").path), ["diagram.md"], "nothing was written")
+    }
+
     /// The watcher can deliver an outside edit after the next save, so the save checks the disk.
     func testASaveOverAnOutsideEditCopiesTheDiskBytesFirst() async throws {
         let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 9, minute: 7)))

@@ -627,6 +627,22 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(suggested, root)
     }
 
+    func testAPastedImageIsWrittenToTheAttachmentsFolderAndItsPathReturned() async throws {
+        model.now = { Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 9, minute: 5, second: 7)) ?? Date() }
+        let result = try await model.pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo="))
+        XCTAssertEqual(result, PasteImageResult(relativePath: "attachments/2026-11-01 09.05.07.png"))
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(result.relativePath)), Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+    }
+
+    func testAPasteThatIsNotBase64SaysSo() async throws {
+        do {
+            _ = try await model.pasteImage(PasteImage(mime: "image/png", base64: "not base64!"))
+            XCTFail("a broken paste was written")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "The pasted image could not be read.")
+        }
+    }
+
     func testTheNoteIdsForWikilinkCompletionAreSortedByPath() async throws {
         try FileManager.default.createDirectory(at: root.appendingPathComponent("Work"), withIntermediateDirectories: true)
         for name in ["Work/Plans.md", "Aardvark.md"] { try Data("x\n".utf8).write(to: root.appendingPathComponent(name)) }

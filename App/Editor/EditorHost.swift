@@ -91,6 +91,8 @@ final class EditorContainerView: NSView {
     var onOpenWikiLink: ((String, Bool) -> Void)?
     /// Every note, for `[[` completion.
     var onListNotes: (() -> [NoteID])?
+    /// Writes a pasted or dropped image and answers with its path from the notes root.
+    var onPasteImage: ((PasteImage) async throws -> PasteImageResult)?
     /// The notes folder, which margin-file:// serves from.
     var notesRoot: URL?
     private var reloading = false
@@ -181,7 +183,15 @@ final class EditorContainerView: NSView {
             case .listNotes:
                 let reply = NoteListResult(ids: onListNotes?() ?? [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
-            case .pasteImage, .perf:
+            case .pasteImage(let image):
+                guard let onPasteImage else { return (nil, "Margin is not ready to paste images yet.") }
+                do {
+                    let result = try await onPasteImage(image)
+                    return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(result)), nil)
+                } catch {
+                    return (nil, error.localizedDescription)
+                }
+            case .perf:
                 log.error("unhandled page message \(message.type, privacy: .public)")
             }
             return (nil, nil)

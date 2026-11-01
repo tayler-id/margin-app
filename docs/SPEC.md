@@ -49,7 +49,7 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - ⌘K on a selection makes a link and selects the URL slot. A selected URL becomes the link's text and target, with the text selected to type over. ⌘K on a link, or on a link's text, takes the link off. Pasting a URL onto a selection makes a link with the selection as its text. A paste counts as a URL only when it is one `http`, `https`, `mailto` or `www.` address with no spaces, and a paste into code or a link stays text.
 - Typing `[[` opens a completion list of note titles, outside code and in flavors with wikilinks. Typing filters it, Enter inserts the wikilink and its closing brackets, unless they already follow, and Esc closes the list. A title that two notes share shows each note's folder and links by path. The chosen title sits on the neutral selection surface.
 - ⌘-click on a link opens it. A web URL opens in the default browser. A wikilink or relative `.md` link opens that note in Margin. A wikilink to a missing note creates it.
-- Pasting or dropping an image saves it into the attachments folder (default `attachments/` at the notes root) with a timestamped name and inserts a relative image link.
+- Pasting or dropping an image saves it into the attachments folder (default `attachments/` at the notes root) as `yyyy-MM-dd HH.mm.ss.<ext>`, numbered from 2 when that name is taken, and inserts an image link relative to the note's folder, with spaces percent-encoded. Margin takes PNG, JPEG, GIF, WebP, HEIC and TIFF. An image on the clipboard wins over the text that came with it, and a failed write shows its reason in a toast.
 - Pasting rich text from a web page or another app inserts Markdown converted from the HTML. ⌥⇧⌘V pastes plain text.
 - ⌘F opens find in the note. ⌥⌘F opens find and replace. ⌘G and ⇧⌘G move between matches. ⌘E puts the selection in the find field.
 - ⌘⇧O opens an outline of the note's headings. Typing filters it and Enter jumps.
@@ -296,7 +296,7 @@ Web to native:
 - `save {id, epoch, version, text} -> {outcome, reason?}` after 400 ms without typing, and at most every 3 s while typing continues. Native answers after the write, with `written`, `unchanged`, `stale`, `readOnly` or `failed`
 - `openLink {href}`, `openWikiLink {target, create}`, which the preview and ⌘-click in the editor both send
 - `listNotes {} -> {ids}` returns every note's id, sorted by path, each time the `[[` list opens
-- `pasteImage {mime, base64} -> {relativePath}`
+- `pasteImage {mime, base64} -> {relativePath}` writes a pasted or dropped image into the attachments folder and answers with its path from the notes root, or refuses with the reason
 - `perf {name, ms}` for the perf harness, compiled out of Release
 
 Native writes only when `epoch` is the open note's current opening and `version` is newer than the last written version for that note. The page counts text as saved only on `written`, `unchanged` or `stale`. On `failed` or `readOnly` the text stays unsaved, so the next autosave or flush retries it, and a banner reads "Could not save" with the reason until a save works. A note switch whose flush fails keeps the note open.

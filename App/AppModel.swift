@@ -127,6 +127,23 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    enum PasteError: LocalizedError {
+        case noFolder, unreadable
+        var errorDescription: String? {
+            switch self {
+            case .noFolder: "Choose a notes folder first."
+            case .unreadable: "The pasted image could not be read."
+            }
+        }
+    }
+
+    /// Writes a pasted or dropped image into the attachments folder and returns its path from the root.
+    func pasteImage(_ image: PasteImage) async throws -> PasteImageResult {
+        guard let store else { throw PasteError.noFolder }
+        guard let data = Data(base64Encoded: image.base64), !data.isEmpty else { throw PasteError.unreadable }
+        return PasteImageResult(relativePath: try await store.writeAttachment(data, mime: image.mime, at: now()))
+    }
+
     /// Every note, sorted by path, for `[[` completion.
     var noteIDs: [NoteID] { notes.map(\.id).sorted { $0.relativePath < $1.relativePath } }
 

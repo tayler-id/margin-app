@@ -19,15 +19,26 @@ const types: Record<string, string> = {
  * Loads the built editor page from App/Resources/Web, the same files the app ships, with a
  * fake window.webkit bridge that records every message the page posts to native. Saves are
  * answered from `saveReplies` in order, then with written. With `holdSaves`, no save is answered,
- * like a native write that has not finished. `listNotes` is answered with `noteIds`.
+ * like a native write that has not finished. `listNotes` is answered with `noteIds`. Each
+ * `pasteImage` takes the next of `imageReplies` after `imageDelayMs`: a reply object, or a string
+ * native refuses with.
  */
-export async function openEditorPage(page: Page, options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[] } = {}): Promise<void> {
+export async function openEditorPage(
+  page: Page,
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number } = {},
+): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs }) => {
       const sent: unknown[] = [];
       const postMessage = (message: { type: string }) => {
         sent.push(message);
         if (message.type === "listNotes") return Promise.resolve({ ids: noteIds });
+        if (message.type === "pasteImage") {
+          const reply = imageReplies.shift();
+          return new Promise((resolve, reject) =>
+            setTimeout(() => (typeof reply === "string" || reply === undefined ? reject(new Error(reply ?? "no image reply")) : resolve(reply)), imageDelayMs),
+          );
+        }
         if (message.type !== "save") return Promise.resolve(null);
         if (rejectSaves) return Promise.reject(new Error("unknown field notes"));
         if (holdSaves) return new Promise(() => {});
@@ -35,7 +46,14 @@ export async function openEditorPage(page: Page, options: { rejectSaves?: boolea
       };
       Object.assign(window, { __sent: sent, webkit: { messageHandlers: { margin: { postMessage } } } });
     },
-    { rejectSaves: options.rejectSaves ?? false, saveReplies: options.saveReplies ?? [], holdSaves: options.holdSaves ?? false, noteIds: options.noteIds ?? [] },
+    {
+      rejectSaves: options.rejectSaves ?? false,
+      saveReplies: options.saveReplies ?? [],
+      holdSaves: options.holdSaves ?? false,
+      noteIds: options.noteIds ?? [],
+      imageReplies: options.imageReplies ?? [],
+      imageDelayMs: options.imageDelayMs ?? 0,
+    },
   );
   await page.route(`${origin}/**`, async (route) => {
     const path = normalize(decodeURIComponent(new URL(route.request().url()).pathname)).replace(/^\/+/, "");
