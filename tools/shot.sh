@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 name="${1:-}"
 if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
-  echo "usage: make shot NAME=<name> [APPEARANCE=light|dark] [MODE=edit|split|preview] [NOTE=<path in tools/shot-notes>]" >&2
+  echo "usage: make shot NAME=<name> [APPEARANCE=light|dark] [MODE=edit|split|preview] [NOTE=<path in tools/shot-notes>] [FIND=<query>]" >&2
   exit 2
 fi
 appearance="${APPEARANCE:-light}"
@@ -53,7 +53,10 @@ if [[ "$mode" != edit && "$mode" != split && "$mode" != preview ]]; then
   echo "shot: MODE must be edit, split or preview, not $mode" >&2
   exit 2
 fi
-"$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" > /dev/null 2>&1 &
+# FIND=<query> opens the find bar with that query.
+find=()
+[[ -n "${FIND:-}" ]] && find=(-MarginFind "$FIND")
+"$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" "${find[@]}" > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT
 wait_for swift tools/window-id.swift "$pid" || { echo "shot: the panel did not open" >&2; exit 1; }

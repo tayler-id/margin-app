@@ -52,7 +52,8 @@ export type NativeToWeb =
   | { type: "noteMoved"; from: NoteId; to: NoteId }
   | { type: "setMode"; mode: EditorMode }
   | { type: "setSettings"; settings: EditorSettings }
-  | { type: "runCommand"; name: string };
+  /** A menu-driven editor command. `text` is the query for find and findAndReplace. */
+  | { type: "runCommand"; name: string; text?: string };
 
 export type WebToNative =
   | { type: "ready"; bundleHash: string }
@@ -230,8 +231,11 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, mode: r.oneOf("mode", editorModes) });
     case "setSettings":
       return r.done({ type, settings: settings(r.object("settings")) });
-    case "runCommand":
-      return r.done({ type, name: r.string("name") });
+    case "runCommand": {
+      const decoded: Extract<NativeToWeb, { type: "runCommand" }> = { type, name: r.string("name") };
+      if (r.has("text")) decoded.text = r.string("text");
+      return r.done(decoded);
+    }
     default:
       throw new BridgeError(`unknown native-to-web message type ${type}`);
   }

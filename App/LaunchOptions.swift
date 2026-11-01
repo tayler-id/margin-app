@@ -17,6 +17,8 @@ struct LaunchOptions: Equatable, Sendable {
     var appearance: NSAppearance.Name?
     /// The editor mode to show, for make shot.
     var mode: EditorMode?
+    /// Opens the find bar with this query, for make shot.
+    var find: String?
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -32,6 +34,9 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginMode"), arguments.indices.contains(flag + 1) {
             mode = EditorMode(rawValue: arguments[flag + 1])
+        }
+        if let flag = arguments.firstIndex(of: "-MarginFind"), arguments.indices.contains(flag + 1) {
+            find = arguments[flag + 1]
         }
     }
 }

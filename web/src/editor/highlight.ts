@@ -61,6 +61,18 @@ export function findTerms(text: string, terms: readonly string[]): Span[] {
   return kept;
 }
 
+/** Where `query` occurs anywhere in `text`, ignoring case and diacritics, without overlaps. */
+export function findAll(text: string, query: string): Span[] {
+  const needle = fold(query).text;
+  if (needle === "") return [];
+  const source = fold(text);
+  const found: Span[] = [];
+  for (let at = source.text.indexOf(needle); at !== -1; at = source.text.indexOf(needle, at + needle.length)) {
+    found.push({ from: source.starts[at] ?? 0, to: source.ends[at + needle.length - 1] ?? text.length });
+  }
+  return found;
+}
+
 export const setSearchTerms = StateEffect.define<Span[]>();
 
 const mark = Decoration.mark({ class: "cm-search-term" });

@@ -54,7 +54,11 @@ struct NoteMoved: Codable, Equatable, Sendable {
 
 struct SetMode: Codable, Equatable, Sendable { var mode: EditorMode }
 struct SetSettings: Codable, Equatable, Sendable { var settings: EditorSettings }
-struct RunCommand: Codable, Equatable, Sendable { var name: String }
+/// A menu-driven editor command. `text` is the query for find and findAndReplace.
+struct RunCommand: Codable, Equatable, Sendable {
+    var name: String
+    var text: String?
+}
 
 /// The reply to save. `reason` says why a save failed or was refused.
 struct SaveResult: Codable, Equatable, Sendable {

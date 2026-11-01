@@ -94,6 +94,11 @@ describe("bridge fixtures", () => {
   });
 });
 
+test("runCommand carries a find query when native gives one", () => {
+  expect(decodeNativeToWeb({ type: "runCommand", name: "find", text: "two words" })).toEqual({ type: "runCommand", name: "find", text: "two words" });
+  expect(() => decodeNativeToWeb({ type: "runCommand", name: "find", text: 3 })).toThrow("runCommand: text must be a string");
+});
+
 describe("decoders reject drift", () => {
   test("an unknown type", () => {
     expect(() => decodeWebToNative({ type: "launch" })).toThrow("unknown web-to-native message type launch");

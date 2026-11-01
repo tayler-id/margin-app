@@ -9,6 +9,9 @@
   --hairline: rgba(0, 0, 0, 0.1);
   --failure: rgb(255, 56, 60);
   --toast-surface: rgba(255, 255, 255, 0.96);
+  --field-surface: rgba(0, 0, 0, 0.04);
+  --field-focus: rgba(0, 0, 0, 0.08);
+  --find-current: rgba(0, 0, 0, 0.2);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,6 +25,9 @@
     --hairline: rgba(255, 255, 255, 0.12);
     --failure: rgb(255, 66, 69);
     --toast-surface: rgba(44, 44, 46, 0.96);
+    --field-surface: rgba(255, 255, 255, 0.06);
+    --field-focus: rgba(255, 255, 255, 0.12);
+    --find-current: rgba(255, 255, 255, 0.28);
   }
 }
 

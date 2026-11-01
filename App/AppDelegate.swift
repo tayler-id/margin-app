@@ -44,6 +44,7 @@ import OSLog
                 await self?.editor.waitUntilReady()
                 if let mode = self?.launchOptions.mode { await self?.model.setMode(mode) }
                 self?.panel.open(below: self?.statusItem?.anchor)
+                if let find = self?.launchOptions.find { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "find", text: find))) }
             }
         }
         #endif

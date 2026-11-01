@@ -5,6 +5,7 @@ import { connect, post } from "./bridge/client";
 import { decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
+import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
 import { imageInput } from "./editor/images";
 import { listKeymap } from "./editor/lists";
@@ -161,7 +162,9 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       completion,
       following,
       images,
-      keymap.of([...defaultKeymap, ...historyKeymap]),
+      findInNote,
+      // Esc belongs to native, which closes the panel, so CodeMirror's Esc that collapses a selection is left out.
+      keymap.of([...defaultKeymap.filter((binding) => binding.key !== "Escape"), ...historyKeymap]),
       languageSlot.of(languageFor(profile)),
       followFlavor,
       EditorView.lineWrapping,
@@ -172,6 +175,8 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       searchTerms,
       EditorState.readOnly.of(readOnly),
       EditorView.editable.of(!readOnly),
+      // A read-only note still takes focus, so its text can be selected and searched.
+      readOnly ? EditorView.contentAttributes.of({ tabindex: "0" }) : [],
     ],
   });
 }
@@ -360,6 +365,10 @@ connect((message: NativeToWeb) => {
       schedulePreview();
       return null;
     case "runCommand":
+      if (message.name === "find" || message.name === "findAndReplace") {
+        openFind(view, message.name === "findAndReplace", message.text);
+        return null;
+      }
       if (message.name !== "focus") throw new Error(`runCommand ${message.name} is not handled yet`);
       view.focus();
       return null;

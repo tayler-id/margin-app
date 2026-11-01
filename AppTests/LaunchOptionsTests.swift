@@ -56,6 +56,8 @@ final class LaunchOptionsTests: XCTestCase {
     func testModeFlagForScreenshots() {
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginMode", "split"]).mode, .split)
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginMode", "sideways"]).mode)
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginFind", "two words"]).find, "two words")
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginFind"]).find)
         XCTAssertNil(LaunchOptions(arguments: ["Margin"]).mode)
     }
 }
