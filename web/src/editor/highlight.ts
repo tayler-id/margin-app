@@ -42,6 +42,8 @@ const isWordUnit = (unit: string | undefined) => unit !== undefined && /[\p{L}\p
  * diacritics, as the native search matches them. Sorted, with overlaps dropped.
  */
 export function findTerms(text: string, terms: readonly string[]): Span[] {
+  // Folding a long note costs far more than searching it, and most opens carry no terms.
+  if (!terms.some((term) => term.trim() !== "")) return [];
   const source = fold(text);
   const found: Span[] = [];
   for (const term of terms) {

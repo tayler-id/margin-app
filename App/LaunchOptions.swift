@@ -21,6 +21,12 @@ struct LaunchOptions: Equatable, Sendable {
     var find: String?
     /// Runs this editor command once the panel is open, for make shot.
     var command: String?
+    /// Where the cold launch probe writes the time from main to the page's ready. Perf builds.
+    var launchProbeOutput: URL?
+    /// Where the open probe writes how long each note of 9 MB or more in the notes folder takes to open. Perf builds.
+    var openProbeOutput: URL?
+    /// A note, by its path in the notes folder, to open once the page is ready, for the memory probe.
+    var openAtLaunch: String?
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -42,6 +48,15 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginCommand"), arguments.indices.contains(flag + 1) {
             command = arguments[flag + 1]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginLaunchProbe"), arguments.indices.contains(flag + 1) {
+            launchProbeOutput = URL(fileURLWithPath: arguments[flag + 1])
+        }
+        if let flag = arguments.firstIndex(of: "-MarginOpenProbe"), arguments.indices.contains(flag + 1) {
+            openProbeOutput = URL(fileURLWithPath: arguments[flag + 1])
+        }
+        if let flag = arguments.firstIndex(of: "-MarginOpen"), arguments.indices.contains(flag + 1) {
+            openAtLaunch = arguments[flag + 1]
         }
     }
 }

@@ -41,6 +41,10 @@ export const required = [
   "Search per keystroke, 5,000-note corpus, 50 MB",
   "Index build, 5,000 notes",
   "Preview update, 2,000-line mixed note",
+  "Cold launch to panel-ready",
+  "Open a 10 MB note",
+  "Idle CPU, panel hidden",
+  "Memory, app plus WebContent, corpus indexed, 1 MB note open",
 ];
 
 /** The names in \`names\` whose row has no result. */
@@ -90,10 +94,11 @@ function main(args) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const resultsDir = option(args, "--results", join(root, "build", "perf"));
   const out = option(args, "--out", join(root, "docs", "perf.md"));
+  const spec = option(args, "--spec", join(root, "docs", "SPEC.md"));
   const results = existsSync(resultsDir)
     ? readdirSync(resultsDir).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(resultsDir, f), "utf8")))
     : [];
-  const rows = evaluate(budgetsFrom(readFileSync(join(root, "docs", "SPEC.md"), "utf8")), results);
+  const rows = evaluate(budgetsFrom(readFileSync(spec, "utf8")), results);
   const commit = execFileSync(join(root, "tools", "git-sha.sh"), { encoding: "utf8" }).trim();
   const date = new Date().toLocaleDateString("en-CA");
   writeFileSync(out, render(rows, { commit, date }));

@@ -1,0 +1,95 @@
+#!/bin/bash
+# M10.2: the probes that need no panel on screen. Builds the Perf configuration and writes four
+# rows to build/perf/: cold launch (slowest of 10 launches), opening a 10 MB note (slowest of 4),
+# idle CPU over 60 s with the corpus indexed, and the footprint of Margin plus its WebContent
+# with the corpus indexed and a 1 MB note open. Margin shows only its status item meanwhile.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+NODE="${NODE:-$HOME/.local/node/bin/node}"
+mkdir -p build/perf build/perf/raw
+log=build/perf-app-build.log
+app="$PWD/build/DerivedData/Build/Products/Perf/Margin.app/Contents/MacOS/Margin"
+
+xcodegen generate --quiet
+if ! xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' -derivedDataPath build/DerivedData \
+  "MARGIN_GIT_SHA=$(tools/git-sha.sh)" -configuration Perf build > "$log" 2>&1; then
+  tail -20 "$log" >&2
+  echo "perf-app: the Perf build failed, see $log" >&2
+  exit 1
+fi
+
+# Runs Margin with the given arguments until it quits by itself, or kills it after $1 seconds.
+run_until_quit() {
+  local limit="$1"; shift
+  "$app" "$@" &
+  local pid=$!
+  for _ in $(seq 1 $(( limit * 10 ))); do kill -0 "$pid" 2> /dev/null || break; sleep 0.1; done
+  if kill -0 "$pid" 2> /dev/null; then kill "$pid"; echo "perf-app: Margin did not quit within ${limit} s" >&2; return 1; fi
+  wait "$pid" || true
+}
+
+# Writes a result row: metric, value, unit, stat, note.
+row() {
+  "$NODE" -e 'const [file, metric, value, unit, stat, note] = process.argv.slice(1); require("fs").writeFileSync(file, JSON.stringify({ metric, value: Number(value), unit, stat, ...(note ? { note } : {}) }, null, 2) + "\n");' "$@"
+}
+
+echo "perf-app: cold launch, 10 runs"
+for i in $(seq 1 10); do
+  rm -f "build/perf/raw/launch-$i.json"
+  run_until_quit 30 -MarginLaunchProbe "$PWD/build/perf/raw/launch-$i.json" -MarginNotesRoot "$(mktemp -d -t margin-notes)"
+done
+read -r slowest median < <("$NODE" -e '
+  const ms = [...Array(10).keys()].map((i) => JSON.parse(require("fs").readFileSync(`build/perf/raw/launch-${i + 1}.json`, "utf8")).ms).sort((a, b) => a - b);
+  console.log(Math.round(ms[9]), Math.round((ms[4] + ms[5]) / 2));')
+row build/perf/cold-launch.json "Cold launch to panel-ready" "$slowest" ms "slowest of 10 launches" "median ${median} ms"
+
+echo "perf-app: opening 10 MB notes"
+large="$(mktemp -d -t margin-large)"
+"$NODE" -e '
+  const fs = require("fs");
+  const [dir] = process.argv.slice(1);
+  const paragraph = (i) => `## Section ${i}\n\nPlain words in a long note, with *emphasis*, \`code\` and a [link](https://example.com) on line ${i}.\n\n- an item\n- another item\n\n`;
+  let text = "";
+  for (let i = 0; text.length < 10 * 1024 * 1024; i += 1) text += paragraph(i);
+  for (let n = 1; n <= 5; n += 1) fs.writeFileSync(`${dir}/Large ${n}.md`, text);' "$large"
+rm -f build/perf/raw/open.json
+run_until_quit 120 -MarginOpenProbe "$PWD/build/perf/raw/open.json" -MarginNotesRoot "$large"
+read -r slowest opens < <("$NODE" -e '
+  const { opens, bytes } = JSON.parse(require("fs").readFileSync("build/perf/raw/open.json", "utf8"));
+  if (opens.length !== 4) throw new Error(`opened ${opens.length} notes, not 4`);
+  console.log(Math.round(Math.max(...opens)), opens.map(Math.round).join(" "));')
+row build/perf/open-10mb.json "Open a 10 MB note" "$slowest" ms "slowest of 4, after launch settles" "opens ${opens} ms"
+
+echo "perf-app: idle CPU and memory with the corpus indexed"
+corpus="$("$NODE" tools/corpus.mjs | tail -1)"
+"$NODE" -e '
+  const fs = require("fs");
+  let text = "";
+  for (let i = 0; text.length < 1024 * 1024; i += 1) text += `Line ${i} of a one megabyte note, plain words and a few more.\n`;
+  fs.writeFileSync(`${process.argv[1]}/Megabyte.md`, text);' "$corpus"
+before="$(pgrep -f com.apple.WebKit.WebContent | sort || true)"
+"$app" -MarginNotesRoot "$corpus" -MarginOpen "Megabyte.md" &
+pid=$!
+sleep 20
+cpu_seconds() { ps -o time= -p "$1" | awk -F'[:.]' '{ if (NF == 3) print $1 * 60 + $2 + $3 / 100; else print $1 * 3600 + $2 * 60 + $3 + $4 / 100 }'; }
+start="$(cpu_seconds "$pid")"
+sleep 60
+end="$(cpu_seconds "$pid")"
+idle="$("$NODE" -e 'console.log(((process.argv[2] - process.argv[1]) / 60 * 100).toFixed(3))' "$start" "$end")"
+row build/perf/idle-cpu.json "Idle CPU, panel hidden" "$idle" % "average over 60 s" "CPU time ${start} s to ${end} s"
+after="$(pgrep -f com.apple.WebKit.WebContent | sort || true)"
+webcontent="$(comm -13 <(echo "$before") <(echo "$after") | tr '\n' ' ')"
+footprint_mb() { footprint -p "$1" 2> /dev/null | awk '/Footprint:/ { for (i = 1; i <= NF; i++) if ($i == "Footprint:") { v = $(i + 1); u = $(i + 2); if (u == "KB") v /= 1024; if (u == "GB") v *= 1024; print v; exit } }'; }
+total="$(footprint_mb "$pid")"
+detail="Margin ${total} MB"
+for web in $webcontent; do
+  mb="$(footprint_mb "$web")"
+  [[ -n "$mb" ]] || continue
+  total="$("$NODE" -e 'console.log((Number(process.argv[1]) + Number(process.argv[2])).toFixed(1))' "$total" "$mb")"
+  detail="${detail}, WebContent ${mb} MB"
+done
+kill "$pid"
+wait "$pid" 2> /dev/null || true
+row build/perf/memory.json "Memory, app plus WebContent, corpus indexed, 1 MB note open" "$total" MB "physical footprint" "$detail"
+rm -rf "$large" "$corpus"
+cat build/perf/cold-launch.json build/perf/open-10mb.json build/perf/idle-cpu.json build/perf/memory.json

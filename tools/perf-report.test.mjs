@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -86,12 +86,21 @@ test("names each required metric that has no result, and refuses a name the spec
   assert.throws(() => unmeasured(rows, ["Panel open"]), /required metric "Panel open" matches no budget in docs\/SPEC.md/);
 });
 
+const here = dirname(fileURLToPath(import.meta.url));
+const specRows = budgetsFrom(readFileSync(join(here, "..", "docs", "SPEC.md"), "utf8"));
+/** A passing result for `metric`, in the unit its budget uses. */
+const passing = (metric) => ({ metric, value: 0, unit: limitOf(specRows.find((row) => row.metric === metric)?.budget ?? "≤ 1 ms").unit, stat: "p95" });
+
+test("every budget in the spec is in required, so make perf cannot leave one unmeasured", () => {
+  assert.deepEqual([...required].sort(), specRows.map((row) => row.metric).sort());
+});
+
 test("with --require-all the report exits 1 once a required result is deleted, and without it still exits 0", () => {
   const script = join(dirname(fileURLToPath(import.meta.url)), "perf-report.mjs");
   const dir = mkdtempSync(join(tmpdir(), "margin-perf-"));
   const files = required.map((metric, i) => {
     const file = join(dir, `result-${i}.json`);
-    writeFileSync(file, JSON.stringify({ metric, value: 1, unit: "ms", stat: "p95" }));
+    writeFileSync(file, JSON.stringify(passing(metric)));
     return file;
   });
   const run = (...flags) => spawnSync("node", [script, ...flags, "--results", dir, "--out", join(dir, "perf.md")], { encoding: "utf8" });
@@ -106,12 +115,16 @@ test("with --require-all the report exits 1 once a required result is deleted, a
 test("with --require-all a result for a metric missing from required fails, so each new probe must list its metric", () => {
   const script = join(dirname(fileURLToPath(import.meta.url)), "perf-report.mjs");
   const dir = mkdtempSync(join(tmpdir(), "margin-perf-"));
-  for (const [i, metric] of [...required, "Cold launch to panel-ready"].entries()) {
-    writeFileSync(join(dir, `result-${i}.json`), JSON.stringify({ metric, value: 1, unit: "ms", stat: "p95" }));
+  // Every real budget is required, so a spec with one more row stands in for a new probe's row.
+  const spec = join(dir, "SPEC.md");
+  const rows = [...specRows, { metric: "A new probe", budget: "≤ 5 ms", how: "a test" }];
+  writeFileSync(spec, `## Performance budgets\n\n| Metric | Budget | How |\n| --- | --- | --- |\n${rows.map((r) => `| ${r.metric} | ${r.budget} | ${r.how} |`).join("\n")}\n\n## Next\n`);
+  for (const [i, metric] of [...required, "A new probe"].entries()) {
+    writeFileSync(join(dir, `result-${i}.json`), JSON.stringify(metric === "A new probe" ? { metric, value: 1, unit: "ms", stat: "p95" } : passing(metric)));
   }
-  const result = spawnSync("node", [script, "--require-all", "--results", dir, "--out", join(dir, "perf.md")], { encoding: "utf8" });
+  const result = spawnSync("node", [script, "--require-all", "--spec", spec, "--results", dir, "--out", join(dir, "perf.md")], { encoding: "utf8" });
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /^perf: Cold launch to panel-ready has a result but is not in required in tools\/perf-report.mjs$/m);
+  assert.match(result.stdout, /^perf: A new probe has a result but is not in required in tools\/perf-report.mjs$/m);
 });
 
 test("shows a result's note after the measured value, so a second reading sits next to the budgeted one", () => {

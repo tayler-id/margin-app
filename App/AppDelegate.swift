@@ -50,6 +50,17 @@ import OSLog
         #else
         statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [panel] anchor in panel.toggle(below: anchor) }
         #endif
+        #if PERF_PROBES
+        if let output = launchOptions.launchProbeOutput { Task { await AppProbes.coldLaunch(editor: editor, to: output) } }
+        if let output = launchOptions.openProbeOutput { Task { [model, editor] in await AppProbes.openLargeNotes(model: model, editor: editor, to: output) } }
+        if let path = launchOptions.openAtLaunch {
+            Task { [model, editor] in
+                await editor.waitUntilReady()
+                for _ in 0..<600 where model.notes.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
+                await model.open(NoteID(relativePath: path))
+            }
+        }
+        #endif
         #if DEBUG
         if let appearance = launchOptions.appearance { NSApp.appearance = NSAppearance(named: appearance) }
         if launchOptions.showPanel {
@@ -144,6 +155,9 @@ import OSLog
         }
         #if DEBUG
         model.start(override: launchOptions.notesRoot, askEvenIfSaved: launchOptions.firstRun)
+        #elseif PERF_PROBES
+        // The probes point Perf builds at their own folders, never at the user's notes.
+        model.start(override: launchOptions.notesRoot, askEvenIfSaved: false)
         #else
         model.start(override: nil, askEvenIfSaved: false)
         #endif

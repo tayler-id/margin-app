@@ -396,15 +396,15 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 | Metric | Budget | How it is measured |
 | --- | --- | --- |
 | Panel open, click to first frame with focus, warm | ≤ 50 ms p95 | signposts from the status item button's `performClick(nil)`, called in process, to the first display link frame after the panel is key with the search field focused, 5 warm-up and 50 measured runs. It leaves out event delivery from the window server and the web view's own paint |
-| Cold launch to panel-ready | ≤ 600 ms | signpost from `main` to web view `ready` |
+| Cold launch to panel-ready | ≤ 600 ms | from `main` to web view `ready`, the slowest of 10 launches of a Perf build, by `make perf-app` |
 | Keystroke handling in the editor, 1 MB note | ≤ 8 ms p95 | Playwright WebKit, 2,000 keystrokes 20 ms apart. Busy time from keydown to the microtask after `input`, plus the work in the next animation frame callback. It leaves out the idle wait for that frame and any work CodeMirror defers to a later task. `docs/perf.md` also shows elapsed keydown to next frame, idle wait included |
 | Long tasks while typing for 60 s | none over 50 ms | longest main-thread gap in a 4 ms timer heartbeat, Playwright WebKit, because WebKit has no long-task entries |
 | Search per keystroke, 5,000-note corpus, 50 MB | ≤ 10 ms p95 | XCTest `measure` over a fixed query list |
 | Preview update, 2,000-line mixed note | ≤ 16 ms p95 after first render | Playwright WebKit, edit-to-morph-complete. 300 keystrokes 50 ms apart into the middle of the note, in the default All profile. Busy time from keydown to the microtask after `input`, plus the next frame from its first callback until the morph is done and layout is flushed. It leaves out the idle wait for that frame. `docs/perf.md` also shows render to morph alone and elapsed keydown to morph, idle wait included |
 | Index build, 5,000 notes | ≤ 1.5 s, UI usable throughout | signposts |
-| Open a 10 MB note | ≤ 300 ms to editable | signposts |
-| Idle CPU, panel hidden | ≤ 0.1% average over 60 s | `ps` sampling |
-| Memory, app plus WebContent, corpus indexed, 1 MB note open | ≤ 200 MB physical footprint | `footprint` |
+| Open a 10 MB note | ≤ 300 ms to editable | from `open` to the page applying the note, the slowest of 4 notes of 10 MB opened once each after launch settles, so none comes from the page's state cache, by `make perf-app` |
+| Idle CPU, panel hidden | ≤ 0.1% average over 60 s | CPU time from `ps` across 60 s, corpus indexed, by `make perf-app` |
+| Memory, app plus WebContent, corpus indexed, 1 MB note open | ≤ 200 MB physical footprint | `footprint` of Margin plus the WebContent processes it started, by `make perf-app` |
 
 `make corpus` generates the deterministic 5,000-note corpus with a fixed seed, mixing every flavor.
 

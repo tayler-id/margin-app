@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit spec e2e soak perf perf-panel perf-search corpus run shot flavors-doc install
+.PHONY: help bootstrap web build check pw unit spec e2e soak perf perf-panel perf-app perf-search corpus run shot flavors-doc install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -69,11 +69,15 @@ perf: ## Release build, every perf probe, rewrites docs/perf.md
 	cd web && npx playwright test -c playwright.perf.config.ts
 	tools/perf-panel.sh
 	tools/perf-search.sh
+	tools/perf-app.sh
 	node tools/perf-report.mjs --require-all
 
 perf-panel: ## Panel open probe only
 	tools/perf-panel.sh
 	node tools/perf-report.mjs
+
+perf-app: ## Cold launch, 10 MB open, idle CPU and memory probes on a Perf build, status item only, no panel
+	tools/perf-app.sh
 
 perf-search: ## Search and index build probes on the 5,000-note corpus, no screen
 	tools/perf-search.sh

@@ -60,6 +60,10 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginFind"]).find)
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginCommand", "outline"]).command, "outline")
         XCTAssertNil(LaunchOptions(arguments: ["Margin"]).command)
+        let probes = LaunchOptions(arguments: ["Margin", "-MarginLaunchProbe", "/tmp/launch.json", "-MarginOpenProbe", "/tmp/open.json", "-MarginOpen", "Big.md"])
+        XCTAssertEqual(probes.launchProbeOutput, URL(fileURLWithPath: "/tmp/launch.json"))
+        XCTAssertEqual(probes.openProbeOutput, URL(fileURLWithPath: "/tmp/open.json"))
+        XCTAssertEqual(probes.openAtLaunch, "Big.md")
         XCTAssertNil(LaunchOptions(arguments: ["Margin"]).mode)
     }
 }
