@@ -63,4 +63,27 @@ final class EditorUITests: XCTestCase {
         let shaped = NSPredicate { _, _ in (try? String(contentsOf: note, encoding: .utf8)) == "- milk\n  - oat\n- rice" }
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shaped, object: nil)], timeout: 5), .completed, "the list reached disk as typed")
     }
+
+    /// The formatting shortcuts reach the page in the real panel. No menu item owns them, so a
+    /// system shortcut such as a service bound to ⌘⇧L would show up here.
+    @MainActor
+    func testFormattingShortcutsReachTheEditor() throws {
+        let app = try launchMargin(notes: [(path: "Format.md", text: "", modified: Date())])
+        let root = try XCTUnwrap(app.launchArguments.last)
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let editor = app.webViews.firstMatch.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "editor exists")
+        editor.click()
+
+        editor.typeText("milk")
+        editor.typeKey("t", modifierFlags: [.command, .shift])
+        editor.typeKey("l", modifierFlags: [.command, .shift])
+        editor.typeKey("b", modifierFlags: .command)
+        editor.typeText("oat")
+
+        let note = URL(fileURLWithPath: root).appendingPathComponent("Format.md")
+        let formatted = NSPredicate { _, _ in (try? String(contentsOf: note, encoding: .utf8)) == "- [x] milk**oat**" }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: formatted, object: nil)], timeout: 5), .completed, "⌘⇧T, ⌘⇧L and ⌘B reached the editor")
+    }
 }

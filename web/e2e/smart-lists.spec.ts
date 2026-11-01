@@ -1,37 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { openEditorPage, receive } from "./editor-page";
-
-type Case = [before: string, keys: string[], after: string];
-
-let opened = 0;
-
-/**
- * Opens `before` as a new note with the caret at `|`, or the selection from `«` to `»`, presses
- * `keys`, and returns the note's text. After a caret case it types a mark first, so `|` in the
- * result shows where the caret ended.
- */
-async function edit(page: Page, before: string, keys: string[]): Promise<string> {
-  const selecting = before.includes("«");
-  const anchor = selecting ? before.indexOf("«") : before.indexOf("|");
-  const head = selecting ? before.indexOf("»") - 1 : anchor;
-  if (anchor < 0 || head < anchor) throw new Error(`no caret or selection in ${JSON.stringify(before)}`);
-  opened += 1;
-  const text = before.replace(/[|«»]/g, "");
-  await receive(page, { type: "openDocument", id: `List ${opened}.md`, epoch: opened, text, profile: "all", selection: { anchor, head } });
-  await page.locator(".cm-content").focus();
-  for (const key of keys) await page.keyboard.press(key);
-  if (!selecting) await page.keyboard.type("§");
-  const flushed = (await receive(page, { type: "flush" })) as { text: string } | null;
-  if (!flushed) return text;
-  return flushed.text.replace("§", "|");
-}
-
-async function check(page: Page, cases: Case[]): Promise<void> {
-  await openEditorPage(page);
-  for (const [before, keys, after] of cases) {
-    expect.soft(await edit(page, before, keys), `${JSON.stringify(before)} then ${keys.join(" ")}`).toBe(after);
-  }
-}
+import { test } from "@playwright/test";
+import { checkEdits as check } from "./edit-cases";
 
 test("Enter continues a bullet, task, numbered, nested or quoted line", async ({ page }) => {
   await check(page, [
