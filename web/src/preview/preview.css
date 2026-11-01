@@ -163,9 +163,10 @@
   background-color: var(--code-surface) !important;
 }
 
+/* An exported document is black on white in any appearance, so it keeps the light theme. */
 @media screen and (prefers-color-scheme: dark) {
-  .preview .shiki,
-  .preview .shiki span {
+  :root:not([data-export]) .preview .shiki,
+  :root:not([data-export]) .preview .shiki span {
     color: var(--shiki-dark) !important;
   }
 }

@@ -59,6 +59,8 @@ export type NativeToWeb =
   | { type: "noteMoved"; from: NoteId; to: NoteId }
   | { type: "setMode"; mode: EditorMode }
   | { type: "setSettings"; settings: EditorSettings }
+  /** Asks for the open note as one self-contained HTML document, for copy, export and print. */
+  | { type: "renderHTML" }
   /** Shows the shortcut sheet, with native's own shortcuts for the page to list beside the editor's. */
   | { type: "showShortcuts"; shortcuts: ShortcutRow[] }
   /** A menu-driven editor command. `text` is the query for find and findAndReplace. */
@@ -251,6 +253,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, mode: r.oneOf("mode", editorModes) });
     case "setSettings":
       return r.done({ type, settings: settings(r.object("settings")) });
+    case "renderHTML":
+      return r.done({ type });
     case "showShortcuts":
       return r.done({ type, shortcuts: r.objects("shortcuts", (row) => ({ keys: row.string("keys"), action: row.string("action"), place: row.string("place") })) });
     case "runCommand": {
@@ -306,6 +310,18 @@ export function decodeApplyResult(json: unknown): ApplyResult {
   const decoded: ApplyResult = { applied: r.boolean("applied") };
   if (r.has("reason")) decoded.reason = r.oneOf("reason", applyRefusals);
   return r.done(decoded);
+}
+
+/** The reply to renderHTML. */
+export interface RenderedHTML {
+  title: string;
+  html: string;
+}
+
+export function decodeRenderedHTML(json: unknown): RenderedHTML {
+  if (!isFields(json)) throw new BridgeError("renderHTML reply must be an object");
+  const r = new Reader(json, "renderHTML reply");
+  return r.done({ title: r.string("title"), html: r.string("html") });
 }
 
 /** The reply to listNotes: every note in the notes folder, sorted by path. */

@@ -127,6 +127,19 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    enum ExportError: LocalizedError {
+        case nothingOpen
+        var errorDescription: String? { "Open a note to copy, export or print it." }
+    }
+
+    /// The open note as one HTML document from the page, with its images read in as data URLs.
+    func renderedHTML() async throws -> RenderedHTML {
+        guard let store, openNote != nil else { throw ExportError.nothingOpen }
+        let reply = try await editor.send(.renderHTML)
+        let rendered = try decodeReply(RenderedHTML.self, from: reply ?? NSNull())
+        return RenderedHTML(title: rendered.title, html: HTMLDocument.inlineImages(rendered.html, root: store.root))
+    }
+
     enum FontSizeChange: Sendable { case bigger, smaller, reset }
 
     static let defaultFontSize = 14.0

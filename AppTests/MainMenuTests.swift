@@ -15,6 +15,14 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(keyed("/"), #selector(AppDelegate.showShortcuts(_:)))
     }
 
+    /// ⌥⌘C copies the note as HTML, Export… saves it, and ⌘P prints it.
+    func testCopyExportAndPrintAreMenuItems() {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        XCTAssertEqual(items.first { $0.keyEquivalent == "c" && $0.keyEquivalentModifierMask == [.command, .option] }?.action, #selector(AppDelegate.copyAsHTML(_:)))
+        XCTAssertEqual(items.first { $0.keyEquivalent == "p" && $0.keyEquivalentModifierMask == .command }?.action, #selector(AppDelegate.printNote(_:)))
+        XCTAssertEqual(items.first { $0.title == "Export…" }?.action, #selector(AppDelegate.exportNote(_:)))
+    }
+
     /// ⌘W closes the panel and ⌘⇧P pins it.
     func testCloseAndPinKeysAreInTheWindowMenu() throws {
         let window = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Window" }?.submenu)

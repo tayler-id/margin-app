@@ -3,6 +3,7 @@ import {
   decodeApplyResult,
   decodeFlushResult,
   decodeNoteListResult,
+  decodeRenderedHTML,
   decodeNativeToWeb,
   decodePasteImageResult,
   decodeSaveResult,
@@ -52,6 +53,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
     settings: { fontFamily: "monospaced", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true },
   },
   runCommand: { type: "runCommand", name: "toggleBold" },
+  renderHTML: { type: "renderHTML" },
   showShortcuts: {
     type: "showShortcuts",
     shortcuts: [
@@ -97,7 +99,11 @@ describe("bridge fixtures", () => {
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
     expect(decodeApplyResult(fixture("replies/applyExternalText-refused.json"))).toEqual({ applied: false, reason: "unsaved" });
     expect(decodeNoteListResult(fixture("replies/listNotes.json"))).toEqual({ ids: ["Groceries.md", "Journal/Café.md"] });
-    expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "save", "save-failed"]);
+    expect(decodeRenderedHTML(fixture("replies/renderHTML.json"))).toEqual({
+      title: "Café",
+      html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Café</title></head><body><article class="preview"><h1>Café</h1></article></body></html>',
+    });
+    expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"]);
   });
 });
 

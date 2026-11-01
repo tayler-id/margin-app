@@ -7,6 +7,8 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
+import { renderDocument } from "./export";
+import { resolveImages } from "./preview/images";
 import { countText } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { imageInput } from "./editor/images";
@@ -239,6 +241,7 @@ let previewFrame = 0;
 function buildBlock(html: string): Node[] {
   const holder = document.createElement("div");
   holder.innerHTML = sanitize(html);
+  resolveImages(holder, current.id);
   fillFromCache(holder);
   for (const box of holder.querySelectorAll("input[type=checkbox][disabled]")) box.removeAttribute("disabled");
   return [...holder.childNodes];
@@ -348,6 +351,8 @@ connect((message: NativeToWeb) => {
       }
       showBanner(message.readOnly);
       showCounts();
+      // Blocks are kept by their HTML, and an image's path depends on the note's folder.
+      preview.replaceChildren();
       const terms = findTerms(view.state.doc.toString(), message.highlightTerms ?? []);
       const first = terms[0];
       const head = first && !message.selection ? first.from : view.state.selection.main.head;
@@ -411,6 +416,8 @@ connect((message: NativeToWeb) => {
       if (message.name !== "focus") throw new Error(`runCommand ${message.name} is not handled yet`);
       view.focus();
       return null;
+    case "renderHTML":
+      return renderDocument(current.id, view.state.doc.toString(), activeProfile);
     case "showShortcuts":
       toggleShortcutSheet(message.shortcuts, () => view.focus());
       return null;

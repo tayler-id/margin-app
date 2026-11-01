@@ -18,12 +18,17 @@ import AppKit
         edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let copyHTML = edit.addItem(withTitle: "Copy as HTML", action: #selector(AppDelegate.copyAsHTML(_:)), keyEquivalent: "c")
+        copyHTML.keyEquivalentModifierMask = [.command, .option]
         main.addItem(submenu: edit)
 
         // Menu keys reach the app before the search field's editor does, so ⌘Enter lands here.
         let note = NSMenu(title: "Note")
         note.addItem(withTitle: "Find Notes", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "l")
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
+        note.addItem(.separator())
+        note.addItem(withTitle: "Export…", action: #selector(AppDelegate.exportNote(_:)), keyEquivalent: "")
+        note.addItem(withTitle: "Print…", action: #selector(AppDelegate.printNote(_:)), keyEquivalent: "p")
         main.addItem(submenu: note)
 
         let view = NSMenu(title: "View")

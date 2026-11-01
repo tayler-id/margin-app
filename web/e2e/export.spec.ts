@@ -1,0 +1,61 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openEditorPage, receive } from "./editor-page";
+
+const note = [
+  "# Groceries",
+  "",
+  "- [x] oat milk",
+  "- [ ] bread",
+  "",
+  "Euler: $e^{i\\pi} + 1 = 0$",
+  "",
+  "```swift",
+  "let total = 3",
+  "```",
+  "",
+  "![shelf](../attachments/a%20b.png) and ![web](https://example.com/x.png)",
+  "",
+  "<script>alert(1)</script>",
+  "",
+  '<img src="x.png" onerror="alert(1)">',
+].join("\n");
+
+async function openNote(page: Page, id: string, text: string): Promise<void> {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id, epoch: 1, text, profile: "all" });
+}
+
+test("renderHTML answers with a self-contained document: styles inline, math as MathML, code highlighted, tasks disabled, no script", async ({ page }) => {
+  await openNote(page, "Journal/Café.md", note);
+  const rendered = (await receive(page, { type: "renderHTML" })) as { title: string; html: string };
+  expect(rendered.title).toBe("Café");
+  const html = rendered.html;
+  expect(html.startsWith("<!doctype html>")).toBe(true);
+  expect(html).toContain("<title>Café</title>");
+  expect(html).toContain("<style>");
+  expect(html).toContain('<h1 id="groceries">Groceries</h1>');
+  expect(html).toMatch(/<input[^>]*type="checkbox"[^>]*disabled/);
+  expect(html).toContain("<math");
+  expect(html).toContain('class="shiki');
+  expect(html).toContain('src="margin-file:///attachments/a%20b.png"');
+  expect(html).toContain('src="https://example.com/x.png"');
+  expect(html).not.toContain("<script");
+  expect(html).not.toContain("onerror");
+  expect(html).not.toContain("data-source-line");
+});
+
+test("the preview loads a relative image from the note's folder, and leaves remote images and paths above the notes folder alone", async ({ page }) => {
+  await openNote(page, "Journal/Day.md", "![a](../attachments/a%20b.png)\n\n![b](pic.png)\n\n![c](../../outside.png)\n\n![d](https://example.com/x.png)");
+  await receive(page, { type: "setMode", mode: "preview" });
+  const sources = page.locator(".preview img");
+  await expect(sources).toHaveCount(4);
+  expect(await sources.evaluateAll((images) => images.map((image) => image.getAttribute("src")))).toEqual([
+    "margin-file:///attachments/a%20b.png",
+    "margin-file:///Journal/pic.png",
+    "../../outside.png",
+    "https://example.com/x.png",
+  ]);
+  // The same image block in a note in another folder points into that folder.
+  await receive(page, { type: "openDocument", id: "Recipes/Bread.md", epoch: 2, text: "![a](../attachments/a%20b.png)\n\n![b](pic.png)\n\n![c](../../outside.png)\n\n![d](https://example.com/x.png)", profile: "all" });
+  await expect(page.locator(".preview img").nth(1)).toHaveAttribute("src", "margin-file:///Recipes/pic.png");
+});

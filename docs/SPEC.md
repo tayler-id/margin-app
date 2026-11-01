@@ -65,7 +65,8 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - Clicking a task checkbox in the preview toggles that task in the source, unless the note is read-only. The preview enables task checkboxes; exported HTML keeps them disabled.
 - Clicking a link in the preview behaves like ⌘-click in the editor. The preview never navigates away from itself. A relative `.md` link is read from the open note's folder and opens only a note inside the notes folder that the index knows. A wikilink finds its note by path, then by a path that ends with it, then by title, all ignoring case, and a shallower note wins a tie. A missing note is created at the top of the notes folder under the link's last name, but a missing embed is not. A `#id` link scrolls the preview to that element. Other schemes and other files do nothing.
 - The preview follows the system light or dark appearance.
-- ⌘P prints the preview. ⌥⌘C copies the rendered note as HTML. Export… writes HTML or PDF through a save panel.
+- ⌘P prints the preview. ⌥⌘C copies the rendered note as HTML. Export… writes HTML or PDF through a save panel. All three start from one self-contained HTML document the page renders through the note's flavor: sanitized, math as MathML, code highlighted, diagrams as SVG, task boxes disabled, the preview's styles inline in black on white, and the note's images read in as data URLs. ⌥⌘C puts HTML, rich text and plain text on the clipboard. The PDF has Letter pages with 36-point margins, breaking between blocks.
+- The preview reads a relative image path from the note's folder, through `margin-file:`. A path that climbs above the notes folder stays as written and does not load.
 
 ### Manage notes
 
@@ -289,6 +290,7 @@ Native to web:
 - `flush {} -> {id, epoch, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
 - `saveReport {epoch, version, outcome, reason?}` tells the page what happened to the text a flush returned, once native has written it
 - `notice {text}` shows a toast for 6 s. `markDeleted {id}` shows "Deleted on disk" until the next save writes the note, and `markRestored {id}` takes it away when the file comes back with the bytes Margin holds. `noteMoved {from, to}` points the page's saves at the new name
+- `renderHTML {} -> {title, html}` returns the open note as one self-contained HTML document, for copy, export and print
 - `showShortcuts {shortcuts}` shows the shortcut sheet, or closes it when it is open, with native's rows as `{keys, action, place}`
 - `setMode {mode}`, `setSettings {...}`, `runCommand {name, text?}` for menu-driven editor commands, where `text` is the query for `find` and `findAndReplace`, and `outline` opens the outline
 

@@ -5,6 +5,8 @@ import XCTest
 @MainActor
 final class FakeEditor: EditorChannel {
     var sent: [NativeToWeb] = []
+    /// The page's answer to renderHTML.
+    var renderReply: RenderedHTML?
     /// What the page answers to the next flushes, in order. Nil once the list runs out.
     var flushReplies: [FlushResult?] = []
     /// What the page answers to the next flush.
@@ -35,6 +37,7 @@ final class FakeEditor: EditorChannel {
             }
             return try JSONSerialization.jsonObject(with: JSONEncoder().encode(ApplyResult(applied: applies, reason: applies ? nil : refusal)))
         }
+        if message == .renderHTML, let renderReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderReply)) }
         if message == .flush && hangOnFlush { try await Task.sleep(for: .seconds(30)) }
         guard message == .flush, !flushReplies.isEmpty, let reply = flushReplies.removeFirst() else { return nil }
         return try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply))

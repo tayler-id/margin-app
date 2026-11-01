@@ -9,6 +9,9 @@ export PLAYWRIGHT_BROWSERS_PATH := $(CURDIR)/web/.cache/ms-playwright
 MARGIN_GIT_SHA := $(shell tools/git-sha.sh)
 XCODEBUILD = xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' -derivedDataPath build/DerivedData MARGIN_GIT_SHA=$(MARGIN_GIT_SHA)
 
+# A unit test that hangs, as printing a WKWebView on the main thread once did, fails after 2 minutes instead of stalling.
+TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 120
+
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
 .PHONY: help bootstrap web build check pw unit spec e2e perf perf-panel perf-search corpus run shot flavors-doc install
@@ -40,7 +43,7 @@ check: ## Tool tests, deps, typecheck, design lint, flavors doc staleness, Vites
 	$(MAKE) --no-print-directory web
 	cd web && npx playwright test
 	xcodegen generate --quiet
-	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests
+	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests $(TEST_LIMITS)
 	tools/stale-bundle-test.sh
 
 pw: ## Vite build, then Playwright WebKit, with ONLY=<spec file> to run one file
@@ -49,7 +52,7 @@ pw: ## Vite build, then Playwright WebKit, with ONLY=<spec file> to run one file
 
 unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them and REPEAT=<n> to run them n times
 	xcodegen generate --quiet
-	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))$(if $(REPEAT), -test-iterations $(REPEAT))
+	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))$(if $(REPEAT), -test-iterations $(REPEAT)) $(TEST_LIMITS)
 
 spec: ## Runs the vendored CommonMark and cmark-gfm spec examples through the profiles and prints pass counts
 	cd web && npx vitest run src/flavors/spec.test.ts --silent=false

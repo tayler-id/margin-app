@@ -63,6 +63,12 @@ struct ShortcutRow: Codable, Equatable, Sendable {
 
 struct ShowShortcuts: Codable, Equatable, Sendable { var shortcuts: [ShortcutRow] }
 
+/// The page's answer to renderHTML: the open note as one self-contained HTML document.
+struct RenderedHTML: Codable, Equatable, Sendable {
+    var title: String
+    var html: String
+}
+
 /// A menu-driven editor command. `text` is the query for find and findAndReplace.
 struct RunCommand: Codable, Equatable, Sendable {
     var name: String
@@ -97,6 +103,7 @@ enum NativeToWeb: Equatable, Sendable {
     case setSettings(SetSettings)
     case runCommand(RunCommand)
     case showShortcuts(ShowShortcuts)
+    case renderHTML
 }
 
 struct Ready: Codable, Equatable, Sendable { var bundleHash: String }
@@ -245,6 +252,7 @@ extension NativeToWeb: Codable {
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
         case "showShortcuts": self = .showShortcuts(try ShowShortcuts(from: decoder))
+        case "renderHTML": self = .renderHTML
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -287,6 +295,8 @@ extension NativeToWeb: Codable {
         case .showShortcuts(let payload):
             try container.encode("showShortcuts", forKey: .type)
             try payload.encode(to: encoder)
+        case .renderHTML:
+            try container.encode("renderHTML", forKey: .type)
         }
     }
 }

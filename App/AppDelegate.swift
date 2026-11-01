@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import OSLog
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -181,6 +182,48 @@ import OSLog
     }
 
     /// ⌘/: the page shows the sheet, with the menu's and the search field's keys beside its own.
+
+    /// ⌥⌘C.
+    @objc func copyAsHTML(_ sender: Any?) {
+        Task {
+            do {
+                Clipboard.copyHTML(try await model.renderedHTML().html)
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
+            }
+        }
+    }
+
+    /// Export…: a save panel with HTML or PDF.
+    @objc func exportNote(_ sender: Any?) {
+        Task {
+            do {
+                let rendered = try await model.renderedHTML()
+                guard let url = await ExportPanel.ask(title: rendered.title, over: panel.panel) else { return }
+                if url.pathExtension.lowercased() == "pdf" {
+                    try await Exporter.writePDF(rendered.html, to: url)
+                } else {
+                    try Exporter.writeHTML(rendered.html, to: url)
+                }
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: "Could not export the note. \(error.localizedDescription)")))
+            }
+        }
+    }
+
+    /// ⌘P.
+    @objc func printNote(_ sender: Any?) {
+        Task {
+            do {
+                let pages = try await PageRenderer.pdf(try await model.renderedHTML().html)
+                guard let document = PDFDocument(data: pages), let operation = document.printOperation(for: NSPrintInfo.shared, scalingMode: .pageScaleNone, autoRotate: true) else { return }
+                operation.runModal(for: panel.panel, delegate: nil, didRun: nil, contextInfo: nil)
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: "Could not print the note. \(error.localizedDescription)")))
+            }
+        }
+    }
+
     /// ⌘W.
     @objc func closePanel(_ sender: Any?) {
         if panel.isOpen { panel.close() }

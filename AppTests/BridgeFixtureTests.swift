@@ -44,6 +44,7 @@ final class BridgeFixtureTests: XCTestCase {
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
                 fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true
             ))),
+            "renderHTML": .renderHTML,
             "showShortcuts": .showShortcuts(ShowShortcuts(shortcuts: [
                 ShortcutRow(keys: "⌘L", action: "Find Notes", place: "Panel"),
                 ShortcutRow(keys: "↑ ↓", action: "Move the list selection", place: "Search field"),
@@ -73,7 +74,8 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
+        try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
         try assertFixture("replies/applyExternalText.json", decodesTo: ApplyResult(applied: true))
         try assertFixture("replies/applyExternalText-refused.json", decodesTo: ApplyResult(applied: false, reason: .unsaved))
