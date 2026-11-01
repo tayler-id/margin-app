@@ -17,7 +17,7 @@ The model is Notational Velocity and nvALT. One field both searches and creates.
 - Left-click the status item to toggle the panel. It drops down directly under the icon, on the display whose menu bar was clicked.
 - Press the global hotkey to toggle the panel from any app. The default is ⌃⌥N. Settings can change it.
 - The panel opens with the search field focused and the last open note visible. The first frame appears within the budget in "Performance budgets".
-- Esc closes the panel, with two exceptions. If the search field has text, Esc clears it first. If the in-note find bar is open, Esc closes the find bar first.
+- Esc closes the panel, with three exceptions. If the search field has text, Esc clears it first. If the in-note find bar is open, Esc closes the find bar first. If the `[[` completion list is open, Esc closes the list first.
 - Clicking outside the panel closes it, unless the panel is pinned. ⌘⇧P or the pin glyph toggles pinning. A pinned panel stays open until Esc, ⌘W, the hotkey or the icon closes it.
 - The panel appears over full-screen apps and on every Space.
 - Drag the panel's bottom corners to resize it. Margin remembers the size. Minimum 480 by 360 points. Default 760 by 540.
@@ -47,7 +47,7 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - Tab nests a list item and its children under the item above it. ⇧Tab moves the item out one level, and the items that followed it nest under it. Both renumber the numbered lists the item leaves and joins while their numbers count up by one, so a list numbered 1. 1. 1. keeps its numbers. Tab leaves a list's first item where it is. Outside a list Tab types a tab and ⇧Tab does nothing, as in a Mac text view, so neither key moves focus out of the editor.
 - Formatting shortcuts wrap the selection or insert markers, and take the markers off when the selection already has them. Whitespace at a selection's edges stays outside the markers. The heading, list and task shortcuts act on every selected line, and a list shortcut takes the list off when every selected line already has it. ⌘⇧K inside a fenced block takes its fences off. See the keyboard map.
 - ⌘K on a selection makes a link and selects the URL slot. A selected URL becomes the link's text and target, with the text selected to type over. ⌘K on a link, or on a link's text, takes the link off. Pasting a URL onto a selection makes a link with the selection as its text. A paste counts as a URL only when it is one `http`, `https`, `mailto` or `www.` address with no spaces, and a paste into code or a link stays text.
-- Typing `[[` opens a completion list of note titles. Choosing one inserts a wikilink.
+- Typing `[[` opens a completion list of note titles, outside code and in flavors with wikilinks. Typing filters it, Enter inserts the wikilink and its closing brackets, unless they already follow, and Esc closes the list. A title that two notes share shows each note's folder and links by path. The chosen title sits on the neutral selection surface.
 - ⌘-click on a link opens it. A web URL opens in the default browser. A wikilink or relative `.md` link opens that note in Margin. A wikilink to a missing note creates it.
 - Pasting or dropping an image saves it into the attachments folder (default `attachments/` at the notes root) with a timestamped name and inserts a relative image link.
 - Pasting rich text from a web page or another app inserts Markdown converted from the HTML. ⌥⇧⌘V pastes plain text.
@@ -294,7 +294,8 @@ Web to native:
 
 - `ready {bundleHash}` once the page loaded. The app logs the hash. The e2e suite checks it equals the hash of the current web build, so a stale bundle fails the run.
 - `save {id, epoch, version, text} -> {outcome, reason?}` after 400 ms without typing, and at most every 3 s while typing continues. Native answers after the write, with `written`, `unchanged`, `stale`, `readOnly` or `failed`
-- `openLink {href}`, `openWikiLink {target, create}`
+- `openLink {href}`, `openWikiLink {target, create}`, which the preview and ⌘-click in the editor both send
+- `listNotes {} -> {ids}` returns every note's id, sorted by path, each time the `[[` list opens
 - `pasteImage {mime, base64} -> {relativePath}`
 - `perf {name, ms}` for the perf harness, compiled out of Release
 

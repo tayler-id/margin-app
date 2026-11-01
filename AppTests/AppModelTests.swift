@@ -627,6 +627,13 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(suggested, root)
     }
 
+    func testTheNoteIdsForWikilinkCompletionAreSortedByPath() async throws {
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Work"), withIntermediateDirectories: true)
+        for name in ["Work/Plans.md", "Aardvark.md"] { try Data("x\n".utf8).write(to: root.appendingPathComponent(name)) }
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        XCTAssertEqual(model.noteIDs.map(\.relativePath), ["A.md", "Aardvark.md", "B.md", "Work/Plans.md"])
+    }
+
     func testALinkToANoteBesideTheOpenOneOpensIt() async throws {
         await model.openLink("A.md")
         XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md"], "B's text is flushed before A opens, as for any switch")

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   decodeApplyResult,
   decodeFlushResult,
+  decodeNoteListResult,
   decodeNativeToWeb,
   decodePasteImageResult,
   decodeSaveResult,
@@ -60,6 +61,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   openWikiLink: { type: "openWikiLink", target: "Groceries", create: true },
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
+  listNotes: { type: "listNotes" },
 };
 
 describe("bridge fixtures", () => {
@@ -87,7 +89,8 @@ describe("bridge fixtures", () => {
     expect(decodeSaveResult(fixture("replies/save-failed.json"))).toEqual({ outcome: "failed", reason: "The disk is full." });
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
     expect(decodeApplyResult(fixture("replies/applyExternalText-refused.json"))).toEqual({ applied: false, reason: "unsaved" });
-    expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "pasteImage", "save", "save-failed"]);
+    expect(decodeNoteListResult(fixture("replies/listNotes.json"))).toEqual({ ids: ["Groceries.md", "Journal/Café.md"] });
+    expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "save", "save-failed"]);
   });
 });
 

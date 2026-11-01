@@ -106,6 +106,9 @@ struct PasteImage: Codable, Equatable, Sendable {
     var base64: String
 }
 
+/// `[[` completion asks for every note when its list opens. The message carries nothing else.
+struct ListNotes: Codable, Equatable, Sendable {}
+
 struct Perf: Codable, Equatable, Sendable {
     var name: String
     var ms: Double
@@ -118,6 +121,7 @@ enum WebToNative: Equatable, Sendable {
     case openWikiLink(OpenWikiLink)
     case pasteImage(PasteImage)
     case perf(Perf)
+    case listNotes
 }
 
 /// The reply to flush. The page answers null when nothing is open.
@@ -141,6 +145,9 @@ struct ApplyResult: Codable, Equatable, Sendable {
 
 /// The reply to pasteImage.
 struct PasteImageResult: Codable, Equatable, Sendable { var relativePath: String }
+
+/// The reply to listNotes: every note in the notes folder, sorted by path.
+struct NoteListResult: Codable, Equatable, Sendable { var ids: [NoteID] }
 
 private enum TypeKey: String, CodingKey { case type }
 
@@ -276,6 +283,9 @@ extension WebToNative: Codable {
         case "openWikiLink": self = .openWikiLink(try decodeStrict(OpenWikiLink.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "perf": self = .perf(try decodeStrict(Perf.self, from: decoder, envelope: ["type"]))
+        case "listNotes":
+            _ = try decodeStrict(ListNotes.self, from: decoder, envelope: ["type"])
+            self = .listNotes
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -288,6 +298,7 @@ extension WebToNative: Codable {
         case .openWikiLink: "openWikiLink"
         case .pasteImage: "pasteImage"
         case .perf: "perf"
+        case .listNotes: "listNotes"
         }
     }
 
@@ -301,6 +312,7 @@ extension WebToNative: Codable {
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
+        case .listNotes: break
         }
     }
 }

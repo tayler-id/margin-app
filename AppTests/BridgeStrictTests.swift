@@ -123,6 +123,18 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(wikilinks, ["Groceries true", "Scan.pdf false"])
     }
 
+    /// `[[` completion asks for the notes each time its list opens, and an extra field is refused.
+    func testListNotesAnswersWithTheIdsTheModelGives() async throws {
+        let host = host()
+        host.onListNotes = { [NoteID(relativePath: "Groceries.md"), NoteID(relativePath: "Work/Plans.md")] }
+        let (reply, error) = await host.receive(["type": "listNotes"])
+        XCTAssertNil(error)
+        let ids = try XCTUnwrap(reply as? [String: Any])["ids"] as? [String]
+        XCTAssertEqual(ids, ["Groceries.md", "Work/Plans.md"])
+        let (_, refused) = await host.receive(["type": "listNotes", "folder": "Work"])
+        XCTAssertEqual(refused, "unknown field folder")
+    }
+
     /// M1-P2-1: a crashed web content process leaves a blank editor unless the page reloads.
     func testAWebContentCrashWaitsForTheReloadedPageAndReportsIt() async {
         let host = host()

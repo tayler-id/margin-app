@@ -60,6 +60,7 @@ final class BridgeFixtureTests: XCTestCase {
             "openWikiLink": .openWikiLink(OpenWikiLink(target: "Groceries", create: true)),
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
+            "listNotes": .listNotes,
         ]
         XCTAssertEqual(try names(in: "web-to-native"), Set(expected.keys))
         for (name, message) in expected.sorted(by: { $0.key < $1.key }) {
@@ -68,7 +69,8 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "pasteImage", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "save", "save-failed"])
+        try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
         try assertFixture("replies/applyExternalText.json", decodesTo: ApplyResult(applied: true))
         try assertFixture("replies/applyExternalText-refused.json", decodesTo: ApplyResult(applied: false, reason: .unsaved))
         try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n"))

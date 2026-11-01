@@ -127,6 +127,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// Every note, sorted by path, for `[[` completion.
+    var noteIDs: [NoteID] { notes.map(\.id).sorted { $0.relativePath < $1.relativePath } }
+
     /// Editor only, editor and preview, or preview only: ⌘1, ⌘2 and ⌘3. It outlives note switches.
     private(set) var mode: EditorMode = .edit
 

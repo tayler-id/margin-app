@@ -14,6 +14,20 @@ export const theme = EditorView.theme({
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--selection)",
   },
+  // The [[ list. CodeMirror's base theme paints the chosen option blue; the editor's class twice
+  // outranks it, so the chosen option sits on the neutral selection surface instead.
+  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete": {
+    border: "1px solid var(--hairline)",
+    borderRadius: "8px",
+    backgroundColor: "var(--toast-surface)",
+    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.14)",
+    padding: "4px",
+  },
+  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul": { font: "13px -apple-system, sans-serif", maxHeight: "15em" },
+  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "3px 8px", borderRadius: "5px", color: "var(--label)" },
+  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--selection)", color: "var(--label)" },
+  "&.cm-editor .cm-completionDetail": { marginLeft: "8px", color: "var(--secondary-label)", fontStyle: "normal" },
+  "&.cm-editor .cm-completionMatchedText": { textDecoration: "none", fontWeight: "600" },
 });
 
 export const highlighting = syntaxHighlighting(

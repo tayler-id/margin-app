@@ -89,6 +89,8 @@ final class EditorContainerView: NSView {
     var onOpenLink: ((String) -> Void)?
     /// A wikilink clicked in the preview, and whether a missing note should be made for it.
     var onOpenWikiLink: ((String, Bool) -> Void)?
+    /// Every note, for `[[` completion.
+    var onListNotes: (() -> [NoteID])?
     /// The notes folder, which margin-file:// serves from.
     var notesRoot: URL?
     private var reloading = false
@@ -176,6 +178,9 @@ final class EditorContainerView: NSView {
                 onOpenLink?(link.href)
             case .openWikiLink(let link):
                 onOpenWikiLink?(link.target, link.create)
+            case .listNotes:
+                let reply = NoteListResult(ids: onListNotes?() ?? [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .pasteImage, .perf:
                 log.error("unhandled page message \(message.type, privacy: .public)")
             }

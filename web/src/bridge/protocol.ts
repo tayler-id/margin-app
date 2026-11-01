@@ -60,7 +60,9 @@ export type WebToNative =
   | { type: "openLink"; href: string }
   | { type: "openWikiLink"; target: string; create: boolean }
   | { type: "pasteImage"; mime: string; base64: string }
-  | { type: "perf"; name: string; ms: number };
+  | { type: "perf"; name: string; ms: number }
+  /** `[[` completion asks for every note when its list opens. */
+  | { type: "listNotes" };
 
 /** The reply to flush. Null when nothing is open. */
 export interface FlushResult {
@@ -250,6 +252,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, mime: r.string("mime"), base64: r.string("base64") });
     case "perf":
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
+    case "listNotes":
+      return r.done({ type });
     default:
       throw new BridgeError(`unknown web-to-native message type ${type}`);
   }
@@ -276,6 +280,17 @@ export function decodeApplyResult(json: unknown): ApplyResult {
   const decoded: ApplyResult = { applied: r.boolean("applied") };
   if (r.has("reason")) decoded.reason = r.oneOf("reason", applyRefusals);
   return r.done(decoded);
+}
+
+/** The reply to listNotes: every note in the notes folder, sorted by path. */
+export interface NoteListResult {
+  ids: NoteId[];
+}
+
+export function decodeNoteListResult(json: unknown): NoteListResult {
+  if (!isFields(json)) throw new BridgeError("listNotes reply must be an object");
+  const r = new Reader(json, "listNotes reply");
+  return r.done({ ids: r.strings("ids") });
 }
 
 export function decodePasteImageResult(json: unknown): PasteImageResult {
