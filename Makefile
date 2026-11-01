@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit spec e2e perf perf-panel perf-search corpus run shot flavors-doc install
+.PHONY: help bootstrap web build check pw unit spec e2e soak perf perf-panel perf-search corpus run shot flavors-doc install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -59,6 +59,9 @@ spec: ## Runs the vendored CommonMark and cmark-gfm spec examples through the pr
 
 e2e: ## XCUITests, with ONLY=<testName> to run one
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
+
+soak: ## Seeded random-action soak through the e2e harness, SEED=<n> MINUTES=<n> (30), with leaks; puts the panel on screen
+	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) SEED=$(SEED) MINUTES=$(MINUTES) tools/soak.sh
 
 perf: ## Release build, every perf probe, rewrites docs/perf.md
 	rm -rf build/perf
