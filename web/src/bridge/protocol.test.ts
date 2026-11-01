@@ -52,6 +52,13 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
     settings: { fontFamily: "monospaced", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true },
   },
   runCommand: { type: "runCommand", name: "toggleBold" },
+  showShortcuts: {
+    type: "showShortcuts",
+    shortcuts: [
+      { keys: "⌘L", action: "Find Notes", place: "Panel" },
+      { keys: "↑ ↓", action: "Move the list selection", place: "Search field" },
+    ],
+  },
 };
 
 const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T }> } = {
@@ -92,6 +99,12 @@ describe("bridge fixtures", () => {
     expect(decodeNoteListResult(fixture("replies/listNotes.json"))).toEqual({ ids: ["Groceries.md", "Journal/Café.md"] });
     expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "save", "save-failed"]);
   });
+});
+
+test("a shortcut row with a field native does not send is refused", () => {
+  expect(() => decodeNativeToWeb({ type: "showShortcuts", shortcuts: [{ keys: "⌘L", action: "Find Notes", place: "Panel", color: "red" }] })).toThrow(
+    "showShortcuts.shortcuts[0]: unknown field color",
+  );
 });
 
 test("runCommand carries a find query when native gives one", () => {

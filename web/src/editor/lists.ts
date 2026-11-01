@@ -1,13 +1,13 @@
-import { deleteMarkupBackward, insertNewlineContinueMarkupCommand } from "@codemirror/lang-markdown";
+import { insertNewlineContinueMarkupCommand } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import { type ChangeSpec, type EditorState, Prec, type Text, type Transaction } from "@codemirror/state";
-import { type Command, keymap } from "@codemirror/view";
+import type { ChangeSpec, EditorState, Text, Transaction } from "@codemirror/state";
+import type { Command } from "@codemirror/view";
 
 type Node = ReturnType<typeof syntaxTree>["topNode"];
 
 // CodeMirror's default makes a tight two-item list loose on Enter in an empty second item. The
 // spec ends the list instead, whichever item is empty.
-const continueMarkup = insertNewlineContinueMarkupCommand({ nonTightLists: false });
+export const continueList = insertNewlineContinueMarkupCommand({ nonTightLists: false });
 
 function treeOf(state: EditorState) {
   return ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state);
@@ -220,17 +220,3 @@ function moveItems(state: EditorState, dispatch: (tr: Transaction) => void, inde
 
 export const indentListItems: Command = ({ state, dispatch }) => moveItems(state, dispatch, true);
 export const outdentListItems: Command = ({ state, dispatch }) => moveItems(state, dispatch, false);
-
-/**
- * Enter continues a list, task list, numbered list or quote and ends it on an empty item. Tab and
- * ⇧Tab nest a list item under the one above it and move it back out, renumbering numbered lists.
- * Outside a list Tab types a tab and ⇧Tab does nothing, as in a Mac text view, so neither moves
- * focus out of the editor.
- */
-export const listKeymap = Prec.high(
-  keymap.of([
-    { key: "Enter", run: continueMarkup },
-    { key: "Backspace", run: deleteMarkupBackward },
-    { key: "Tab", run: indentListItems, shift: outdentListItems },
-  ]),
-);

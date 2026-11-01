@@ -44,6 +44,10 @@ final class BridgeFixtureTests: XCTestCase {
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
                 fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true
             ))),
+            "showShortcuts": .showShortcuts(ShowShortcuts(shortcuts: [
+                ShortcutRow(keys: "⌘L", action: "Find Notes", place: "Panel"),
+                ShortcutRow(keys: "↑ ↓", action: "Move the list selection", place: "Search field"),
+            ])),
             "runCommand": .runCommand(RunCommand(name: "toggleBold")),
         ]
         XCTAssertEqual(try names(in: "native-to-web"), Set(expected.keys))

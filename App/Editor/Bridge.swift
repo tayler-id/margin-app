@@ -54,6 +54,15 @@ struct NoteMoved: Codable, Equatable, Sendable {
 
 struct SetMode: Codable, Equatable, Sendable { var mode: EditorMode }
 struct SetSettings: Codable, Equatable, Sendable { var settings: EditorSettings }
+/// One line of the shortcut sheet: the keys as menus write them, what they do, and where they work.
+struct ShortcutRow: Codable, Equatable, Sendable {
+    var keys: String
+    var action: String
+    var place: String
+}
+
+struct ShowShortcuts: Codable, Equatable, Sendable { var shortcuts: [ShortcutRow] }
+
 /// A menu-driven editor command. `text` is the query for find and findAndReplace.
 struct RunCommand: Codable, Equatable, Sendable {
     var name: String
@@ -87,6 +96,7 @@ enum NativeToWeb: Equatable, Sendable {
     case setMode(SetMode)
     case setSettings(SetSettings)
     case runCommand(RunCommand)
+    case showShortcuts(ShowShortcuts)
 }
 
 struct Ready: Codable, Equatable, Sendable { var bundleHash: String }
@@ -234,6 +244,7 @@ extension NativeToWeb: Codable {
         case "setMode": self = .setMode(try SetMode(from: decoder))
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
+        case "showShortcuts": self = .showShortcuts(try ShowShortcuts(from: decoder))
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -272,6 +283,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .runCommand(let payload):
             try container.encode("runCommand", forKey: .type)
+            try payload.encode(to: encoder)
+        case .showShortcuts(let payload):
+            try container.encode("showShortcuts", forKey: .type)
             try payload.encode(to: encoder)
         }
     }

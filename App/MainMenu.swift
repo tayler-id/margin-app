@@ -36,6 +36,8 @@ import AppKit
         view.addItem(withTitle: "Bigger", action: #selector(AppDelegate.biggerText(_:)), keyEquivalent: "=")
         view.addItem(withTitle: "Smaller", action: #selector(AppDelegate.smallerText(_:)), keyEquivalent: "-")
         view.addItem(withTitle: "Actual Size", action: #selector(AppDelegate.actualSizeText(_:)), keyEquivalent: "0")
+        view.addItem(.separator())
+        view.addItem(withTitle: "Keyboard Shortcuts", action: #selector(AppDelegate.showShortcuts(_:)), keyEquivalent: "/")
         main.addItem(submenu: view)
 
         return main

@@ -168,6 +168,12 @@ import OSLog
         }
     }
 
+    /// ⌘/: the page shows the sheet, with the menu's and the search field's keys beside its own.
+    @objc func showShortcuts(_ sender: Any?) {
+        let rows = ShortcutSheet.rows(menu: NSApp.mainMenu ?? MainMenu.make(), field: NoteListController.fieldShortcuts.map(\.row))
+        Task { _ = try? await editor.send(.showShortcuts(ShowShortcuts(shortcuts: rows))) }
+    }
+
     @objc func biggerText(_ sender: Any?) {
         Task { await model.changeFontSize(.bigger) }
     }

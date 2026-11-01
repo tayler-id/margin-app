@@ -1,7 +1,10 @@
+// @vitest-environment happy-dom
 import { EditorSelection, EditorState, type Transaction } from "@codemirror/state";
-import type { Command, EditorView } from "@codemirror/view";
+import { type Command, EditorView } from "@codemirror/view";
 import { expect, test } from "vitest";
+import { findInNote } from "./find";
 import { linkTarget, setHeading, toggleFence, toggleInline } from "./format";
+import { outlineInNote } from "./outline";
 import { editorShortcuts } from "./shortcuts";
 import { editorLanguage } from "./syntax";
 
@@ -23,7 +26,18 @@ function run(command: Command, before: string, readOnly = false): string {
 
 test("no shortcut changes a read-only note", () => {
   for (const { action, run: command } of editorShortcuts) {
-    expect(run(command, "- [ ] milk|", true), action).toBe("- [ ] milk|");
+    if (!command) continue;
+    for (const text of ["- [ ] milk", "- ", "> "]) {
+      const state = EditorState.create({
+        doc: text,
+        selection: EditorSelection.cursor(text.length),
+        extensions: [editorLanguage("all"), EditorState.readOnly.of(true), findInNote, outlineInNote],
+      });
+      const view = new EditorView({ state, parent: document.body });
+      command(view);
+      expect(view.state.doc.toString(), `${action} on ${JSON.stringify(text)}`).toBe(text);
+      view.destroy();
+    }
   }
 });
 

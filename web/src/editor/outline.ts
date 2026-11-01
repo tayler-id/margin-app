@@ -1,6 +1,6 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import { EditorSelection, type EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
-import { EditorView, getPanel, keymap, type Panel, showPanel, type ViewUpdate } from "@codemirror/view";
+import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
+import { EditorView, getPanel, type Panel, showPanel, type ViewUpdate } from "@codemirror/view";
 import { findAll } from "./highlight";
 
 export interface Heading {
@@ -49,7 +49,7 @@ const outlineOpen = StateField.define<boolean>({
   provide: (field) => showPanel.from(field, (open) => (open ? createOutline : null)),
 });
 
-function closeOutline(view: EditorView): boolean {
+export function closeOutline(view: EditorView): boolean {
   if (!view.state.field(outlineOpen)) return false;
   view.dispatch({ effects: showOutline.of(false) });
   view.focus();
@@ -160,4 +160,5 @@ function createOutline(view: EditorView): Panel {
   };
 }
 
-export const outlineInNote = [outlineOpen, Prec.high(keymap.of([{ key: "Mod-Shift-o", run: openOutline, preventDefault: true }, { key: "Escape", run: closeOutline }]))];
+/** The outline's state. Its keys are rows of the table in shortcuts.ts. */
+export const outlineInNote = [outlineOpen];

@@ -12,5 +12,6 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(keyed("="), #selector(AppDelegate.biggerText(_:)))
         XCTAssertEqual(keyed("-"), #selector(AppDelegate.smallerText(_:)))
         XCTAssertEqual(keyed("0"), #selector(AppDelegate.actualSizeText(_:)))
+        XCTAssertEqual(keyed("/"), #selector(AppDelegate.showShortcuts(_:)))
     }
 }

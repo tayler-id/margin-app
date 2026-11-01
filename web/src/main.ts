@@ -10,9 +10,9 @@ import { followLinks } from "./editor/follow";
 import { countText } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { imageInput } from "./editor/images";
-import { listKeymap } from "./editor/lists";
 import { urlPaste } from "./editor/paste";
-import { shortcutKeymap } from "./editor/shortcuts";
+import { editorKeymap } from "./editor/shortcuts";
+import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
 import { editorLanguage } from "./editor/syntax";
@@ -187,8 +187,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
     extensions: [
       history(),
       drawSelection(),
-      listKeymap,
-      shortcutKeymap,
+      editorKeymap,
       urlPaste,
       completion,
       following,
@@ -196,8 +195,9 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       findInNote,
       outlineInNote,
       countsFollow,
-      // Esc belongs to native, which closes the panel, so CodeMirror's Esc that collapses a selection is left out.
-      keymap.of([...defaultKeymap.filter((binding) => binding.key !== "Escape"), ...historyKeymap]),
+      // Esc belongs to native, which closes the panel, so CodeMirror's Esc that collapses a selection
+      // is left out, and ⌘/ belongs to the View menu's shortcut sheet, not to comment toggling.
+      keymap.of([...defaultKeymap.filter((binding) => binding.key !== "Escape" && binding.key !== "Mod-/"), ...historyKeymap]),
       languageSlot.of(languageFor(profile)),
       followFlavor,
       EditorView.lineWrapping,
@@ -410,6 +410,9 @@ connect((message: NativeToWeb) => {
       }
       if (message.name !== "focus") throw new Error(`runCommand ${message.name} is not handled yet`);
       view.focus();
+      return null;
+    case "showShortcuts":
+      toggleShortcutSheet(message.shortcuts, () => view.focus());
       return null;
     case "setSettings":
       document.documentElement.style.setProperty("--text-size", `${message.settings.fontSize}px`);

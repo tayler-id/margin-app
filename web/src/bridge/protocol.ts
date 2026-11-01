@@ -24,6 +24,13 @@ export interface EditorSettings {
   remoteImages: boolean;
 }
 
+/** One line of the shortcut sheet: the keys as menus write them, what they do, and where they work. */
+export interface ShortcutRow {
+  keys: string;
+  action: string;
+  place: string;
+}
+
 export type NativeToWeb =
   | {
       type: "openDocument";
@@ -52,6 +59,8 @@ export type NativeToWeb =
   | { type: "noteMoved"; from: NoteId; to: NoteId }
   | { type: "setMode"; mode: EditorMode }
   | { type: "setSettings"; settings: EditorSettings }
+  /** Shows the shortcut sheet, with native's own shortcuts for the page to list beside the editor's. */
+  | { type: "showShortcuts"; shortcuts: ShortcutRow[] }
   /** A menu-driven editor command. `text` is the query for find and findAndReplace. */
   | { type: "runCommand"; name: string; text?: string };
 
@@ -149,6 +158,17 @@ class Reader {
     return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : this.fail(`${key} must be a list of strings`);
   }
 
+  /** A list of objects, each read by `item` and refused when it holds a field `item` did not read. */
+  objects<T>(key: string, item: (reader: Reader) => T): T[] {
+    const value = this.take(key);
+    if (!Array.isArray(value)) return this.fail(`${key} must be a list`);
+    return value.map((entry: unknown, index) => {
+      if (!isFields(entry)) return this.fail(`${key}[${index}] must be an object`);
+      const reader = new Reader(entry, `${this.name}.${key}[${index}]`);
+      return reader.done(item(reader));
+    });
+  }
+
   object(key: string): Reader {
     const value = this.take(key);
     return isFields(value) ? new Reader(value, `${this.name}.${key}`) : this.fail(`${key} must be an object`);
@@ -231,6 +251,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, mode: r.oneOf("mode", editorModes) });
     case "setSettings":
       return r.done({ type, settings: settings(r.object("settings")) });
+    case "showShortcuts":
+      return r.done({ type, shortcuts: r.objects("shortcuts", (row) => ({ keys: row.string("keys"), action: row.string("action"), place: row.string("place") })) });
     case "runCommand": {
       const decoded: Extract<NativeToWeb, { type: "runCommand" }> = { type, name: r.string("name") };
       if (r.has("text")) decoded.text = r.string("text");

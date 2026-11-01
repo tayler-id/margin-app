@@ -141,6 +141,14 @@ import AppKit
 /// The search field's keys: ↑ and ↓ move the list selection, Enter acts on the selected row,
 /// and Esc clears the search, or closes the panel when there is nothing to clear.
 extension NoteListController: NSSearchFieldDelegate {
+    /// The keys the search field handles, as the shortcut sheet lists them. The switch below handles each.
+    static let fieldShortcuts: [(selector: Selector, row: ShortcutRow)] = [
+        (#selector(NSResponder.moveDown(_:)), ShortcutRow(keys: "↓", action: "Select the next note", place: "Search field")),
+        (#selector(NSResponder.moveUp(_:)), ShortcutRow(keys: "↑", action: "Select the previous note", place: "Search field")),
+        (#selector(NSResponder.insertNewline(_:)), ShortcutRow(keys: "↩", action: "Open the selected note, or create one from the Create row", place: "Search field")),
+        (#selector(NSResponder.cancelOperation(_:)), ShortcutRow(keys: "Esc", action: "Clear the search, then close the panel", place: "Search field")),
+    ]
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)

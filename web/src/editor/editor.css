@@ -14,6 +14,7 @@
   --find-current: rgba(0, 0, 0, 0.2);
   /* The editor and preview text size, which setSettings changes. */
   --text-size: 14px;
+  --scrim: rgba(0, 0, 0, 0.08);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -30,6 +31,7 @@
     --field-surface: rgba(255, 255, 255, 0.06);
     --field-focus: rgba(255, 255, 255, 0.12);
     --find-current: rgba(255, 255, 255, 0.28);
+    --scrim: rgba(0, 0, 0, 0.32);
   }
 }
 
@@ -168,4 +170,84 @@ body {
 
 .counts-scope:empty {
   display: none;
+}
+
+/* The ⌘/ shortcut sheet: a neutral surface with hairline rows, keys in the label color. */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--scrim);
+}
+
+.sheet {
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 14px 18px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--toast-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: 12px;
+  outline: none;
+}
+
+.sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sheet h3 {
+  margin: 14px 0 4px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sheet-row {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 12px;
+  padding: 3px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.sheet-keys {
+  color: var(--label);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-action {
+  color: var(--secondary-label);
+}
+
+.sheet-done {
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.sheet-done:hover,
+.sheet-done:focus-visible {
+  background: var(--field-focus);
 }

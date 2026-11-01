@@ -1,5 +1,5 @@
-import { EditorSelection, type EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
-import { Decoration, EditorView, getPanel, keymap, type Panel, showPanel, type ViewUpdate } from "@codemirror/view";
+import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
+import { Decoration, EditorView, getPanel, type Panel, showPanel, type ViewUpdate } from "@codemirror/view";
 import { findAll, type Span } from "./highlight";
 
 interface FindState {
@@ -70,15 +70,18 @@ export function openFind(view: EditorView, replacing: boolean, query?: string): 
   return true;
 }
 
-function closeFind(view: EditorView): boolean {
+export function closeFind(view: EditorView): boolean {
   if (!view.state.field(findState).open) return false;
   view.dispatch({ effects: changeFind.of({ open: false }) });
   view.focus();
   return true;
 }
 
+export const findNext = (view: EditorView) => step(view, true);
+export const findPrevious = (view: EditorView) => step(view, false);
+
 /** ⌘E: the selection becomes the query, so ⌘G finds its next occurrence. */
-function useSelection(view: EditorView): boolean {
+export function useSelection(view: EditorView): boolean {
   const { from, to } = view.state.selection.main;
   const text = view.state.sliceDoc(from, to).split("\n")[0] ?? "";
   if (text !== "") view.dispatch({ effects: changeFind.of({ query: text }) });
@@ -182,17 +185,5 @@ function createPanel(view: EditorView): Panel {
   };
 }
 
-/** Find and replace: ⌘F, ⌥⌘F, ⌘G, ⇧⌘G and ⌘E, and Esc closes the bar before anything else sees it. */
-export const findInNote = [
-  findState,
-  findMarks,
-  Prec.high(
-    keymap.of([
-      { key: "Mod-f", run: (view) => openFind(view, false), preventDefault: true },
-      { key: "Mod-Alt-f", run: (view) => openFind(view, true), preventDefault: true },
-      { key: "Mod-g", run: (view) => step(view, true), shift: (view) => step(view, false), preventDefault: true },
-      { key: "Mod-e", run: useSelection, preventDefault: true },
-      { key: "Escape", run: closeFind },
-    ]),
-  ),
-];
+/** The find bar's state and match marks. Its keys are rows of the table in shortcuts.ts. */
+export const findInNote = [findState, findMarks];

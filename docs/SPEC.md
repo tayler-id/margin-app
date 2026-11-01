@@ -17,7 +17,7 @@ The model is Notational Velocity and nvALT. One field both searches and creates.
 - Left-click the status item to toggle the panel. It drops down directly under the icon, on the display whose menu bar was clicked.
 - Press the global hotkey to toggle the panel from any app. The default is ⌃⌥N. Settings can change it.
 - The panel opens with the search field focused and the last open note visible. The first frame appears within the budget in "Performance budgets".
-- Esc closes the panel, with three exceptions. If the search field has text, Esc clears it first. If the in-note find bar is open, Esc closes the find bar first. If the `[[` completion list is open, Esc closes the list first.
+- Esc closes the panel, with four exceptions. If the search field has text, Esc clears it first. If the in-note find bar or the outline is open, Esc closes it first. If the `[[` completion list is open, Esc closes the list first. If the shortcut sheet is open, Esc closes the sheet first.
 - Clicking outside the panel closes it, unless the panel is pinned. ⌘⇧P or the pin glyph toggles pinning. A pinned panel stays open until Esc, ⌘W, the hotkey or the icon closes it.
 - The panel appears over full-screen apps and on every Space.
 - Drag the panel's bottom corners to resize it. Margin remembers the size. Minimum 480 by 360 points. Default 760 by 540.
@@ -54,6 +54,7 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - ⌘F opens find in the note. ⌥⌘F opens find and replace. ⌘G and ⇧⌘G move between matches. ⌘E puts the selection in the find field. The find bar sits above the editor with the match count, previous and next, and Done. Find ignores case and diacritics, as note search does. Typing selects the first match after the caret, Enter and ⇧Enter step and wrap, Replace changes the current match and selects the next, and Replace All changes every match in one undo step. A read-only note can be searched but not changed.
 - ⌘⇧O opens an outline of the note's headings above the editor, indented by level. Typing filters it, ignoring case and diacritics, the arrow keys choose a heading, and Enter or a click puts the caret at the end of the heading's text. Esc closes it and leaves the caret where it was.
 - A footer shows word count, character count and reading time for the note, or for the selection when there is one, under a Selection label. It counts once typing pauses for 150 ms, so it adds nothing to a keystroke.
+- ⌘/ shows the shortcut sheet over the panel, grouped by where each key works: Panel, Search field and Editor. The panel's rows come from the menu's key equivalents and the search field's key table, and the editor's from the one table its keymap is built from, so the sheet lists every bound key. Esc, Done, a click outside or ⌘/ again closes it.
 - ⌘+ (or ⌘=) and ⌘- change the editor and preview text size by one point, from 10 to 32. ⌘0 resets it to 14. The View menu owns these keys, the size is kept between launches, and preview headings and code scale with it.
 
 ### Read the preview
@@ -288,6 +289,7 @@ Native to web:
 - `flush {} -> {id, epoch, version, text} | null` returns unsaved text, used before close, switch, sleep and quit
 - `saveReport {epoch, version, outcome, reason?}` tells the page what happened to the text a flush returned, once native has written it
 - `notice {text}` shows a toast for 6 s. `markDeleted {id}` shows "Deleted on disk" until the next save writes the note, and `markRestored {id}` takes it away when the file comes back with the bytes Margin holds. `noteMoved {from, to}` points the page's saves at the new name
+- `showShortcuts {shortcuts}` shows the shortcut sheet, or closes it when it is open, with native's rows as `{keys, action, place}`
 - `setMode {mode}`, `setSettings {...}`, `runCommand {name, text?}` for menu-driven editor commands, where `text` is the query for `find` and `findAndReplace`, and `outline` opens the outline
 
 Web to native:
