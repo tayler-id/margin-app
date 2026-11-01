@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit spec e2e soak fresh-clone perf perf-panel perf-app perf-search corpus run shot flavors-doc install
+.PHONY: help bootstrap web build check pw unit spec e2e soak fresh-clone release perf perf-panel perf-app perf-search corpus run shot flavors-doc install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -97,6 +97,11 @@ shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name> APPEARANCE
 
 flavors-doc: ## Regenerates docs/flavors.md from profiles.ts
 	cd web && MARGIN_WRITE_FLAVORS_DOC=1 npx vitest run src/flavors/flavors-doc.test.ts
+
+release: ## Release build signed with Developer ID and the hardened runtime, then tools/release-check.sh
+	xcodegen generate --quiet
+	$(XCODEBUILD) -configuration Release build
+	tools/release-check.sh
 
 install: ## Release build to /Applications, launch, launch at login
 	$(call pending,M11.3)
