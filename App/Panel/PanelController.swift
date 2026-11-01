@@ -111,13 +111,9 @@ final class MarginPanel: NSPanel {
     }
 
     func open(below anchor: NSRect?) {
-        if let anchor, let screen = NSScreen.screens.first(where: { $0.frame.intersects(anchor) }) ?? NSScreen.main {
-            let size = panel.frame.size
-            let visible = screen.visibleFrame
-            var x = anchor.midX - size.width / 2
-            x = min(max(x, visible.minX + 8), visible.maxX - size.width - 8)
-            let y = visible.maxY - 4 - size.height
-            panel.setFrameOrigin(NSPoint(x: x, y: y))
+        let screens = NSScreen.screens.map { ScreenGeometry(frame: $0.frame, visibleFrame: $0.visibleFrame) }
+        if let frame = PanelPosition.frame(size: panel.frame.size, anchor: anchor, pointer: NSEvent.mouseLocation, screens: screens) {
+            panel.setFrame(frame, display: false)
         } else {
             panel.center()
         }

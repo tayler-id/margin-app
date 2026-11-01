@@ -362,7 +362,7 @@ Rendering runs on the next animation frame after a change, never on every keystr
 ### Panel behavior
 
 - `NSPanel` subclass with `canBecomeKey` true, style `.nonactivatingPanel` plus resizable borders, `collectionBehavior` `[.canJoinAllSpaces, .fullScreenAuxiliary]`, level above normal windows.
-- Position is a pure function of the status item button's screen frame, the screen's visible frame and the panel size. The panel's top edge sits 4 points under the menu bar, centered on the icon, clamped 8 points inside the screen edges. Table tests cover a notched MacBook display, an external display, a display arranged above the main one, and an icon near the right edge.
+- Position is a pure function of the status item button's screen frame, the pointer, the screens' visible frames and the panel size (`PanelPosition.frame`). The panel's top edge sits 4 points under the menu bar, centered on the icon, clamped 8 points inside the visible frame, which leaves out the notch and the Dock, and the panel shrinks to fit a screen too small for it. With no icon on screen, as after the hotkey or when the menu bar hides the icon, it centers on the screen with the pointer. Table tests cover a notched MacBook display, an external display, a display arranged above the main one, an icon near either edge, a Dock on the left and a small screen.
 - The hotkey opens the panel on the screen that holds the mouse pointer.
 - `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this.
 - Open and close animate with a short fade and 4-point slide, skipped when Reduce Motion is on.
