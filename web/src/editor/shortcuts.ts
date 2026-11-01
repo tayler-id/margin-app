@@ -1,5 +1,5 @@
 import { type Command, keymap } from "@codemirror/view";
-import { setHeading, toggleFence, toggleInline, toggleList, toggleTaskBox } from "./format";
+import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 
 export interface Shortcut {
   /** The CodeMirror key name the keymap binds. */
@@ -19,6 +19,7 @@ export const editorShortcuts: readonly Shortcut[] = [
   { key: "Mod-Shift-x", keys: "⌘⇧X", action: "Strikethrough", run: toggleInline("~~") },
   { key: "Mod-Shift-c", keys: "⌘⇧C", action: "Inline code", run: toggleInline("`") },
   { key: "Mod-Shift-k", keys: "⌘⇧K", action: "Fenced code block", run: toggleFence },
+  { key: "Mod-k", keys: "⌘K", action: "Link", run: toggleLink },
   ...headings,
   { key: "Mod-Alt-0", keys: "⌥⌘0", action: "Paragraph", run: setHeading(0) },
   { key: "Mod-Shift-8", keys: "⌘⇧8", action: "Bullet list", run: toggleList("bullet") },

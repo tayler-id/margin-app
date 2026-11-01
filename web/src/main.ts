@@ -6,6 +6,7 @@ import { decodeSaveResult, type NativeToWeb, type Profile, type SaveResult } fro
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { listKeymap } from "./editor/lists";
+import { urlPaste } from "./editor/paste";
 import { shortcutKeymap } from "./editor/shortcuts";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
@@ -135,6 +136,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       drawSelection(),
       listKeymap,
       shortcutKeymap,
+      urlPaste,
       keymap.of([...defaultKeymap, ...historyKeymap]),
       languageSlot.of(languageFor(profile)),
       followFlavor,

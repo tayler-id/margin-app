@@ -233,3 +233,71 @@ export const toggleTaskBox: Command = ({ state, dispatch }) => {
   }
   return applyLines(state, dispatch, changes);
 };
+
+const bareURL = /^(?:https?:\/\/|mailto:|www\.)\S+$/;
+
+/** The link target for `text` when it is a lone URL, with `https://` in front of a bare `www.`, or undefined. */
+export function linkTarget(text: string): string | undefined {
+  const url = text.trim();
+  if (!bareURL.test(url)) return undefined;
+  return url.startsWith("www.") ? `https://${url}` : url;
+}
+
+const wholeLink = /^\[([^\]\n]*)\]\([^)\n]*\)$/;
+
+/**
+ * ⌘K. A selection becomes a link's text with the caret in the empty URL slot, and a selected URL
+ * becomes both, with its text selected to type over. A selected link, or a link's selected text,
+ * loses the link and keeps the text selected. An empty selection inserts `[]()` with the caret in
+ * the text slot.
+ */
+export const toggleLink: Command = ({ state, dispatch }) => {
+  if (state.readOnly) return false;
+  const { doc } = state;
+  dispatch(
+    state.update(
+      state.changeByRange((range) => {
+        const text = doc.sliceString(range.from, range.to);
+        const from = range.from + (text.length - text.trimStart().length);
+        const to = Math.max(from, range.to - (text.length - text.trimEnd().length));
+        if (from === to) return { changes: { from, insert: "[]()" }, range: EditorSelection.cursor(from + 1) };
+        const selected = doc.sliceString(from, to);
+        const whole = wholeLink.exec(selected);
+        if (whole) {
+          const label = whole[1] ?? "";
+          return { changes: { from, to, insert: label }, range: EditorSelection.range(from, from + label.length) };
+        }
+        const line = doc.lineAt(to);
+        const close = doc.sliceString(from - 1, from) === "[" && doc.sliceString(to, to + 2) === "](" ? line.text.indexOf(")", to + 2 - line.from) : -1;
+        if (close >= 0) {
+          return {
+            changes: [
+              { from: from - 1, to: from },
+              { from: to, to: line.from + close + 1 },
+            ],
+            range: EditorSelection.range(from - 1, to - 1),
+          };
+        }
+        const target = linkTarget(selected);
+        if (target) {
+          return {
+            changes: [
+              { from, insert: "[" },
+              { from: to, insert: `](${target})` },
+            ],
+            range: EditorSelection.range(from + 1, to + 1),
+          };
+        }
+        return {
+          changes: [
+            { from, insert: "[" },
+            { from: to, insert: "]()" },
+          ],
+          range: EditorSelection.cursor(to + 3),
+        };
+      }),
+      { scrollIntoView: true, userEvent: "input.format" },
+    ),
+  );
+  return true;
+};

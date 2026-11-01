@@ -1,7 +1,7 @@
 import { EditorSelection, EditorState, type Transaction } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
 import { expect, test } from "vitest";
-import { setHeading, toggleFence, toggleInline } from "./format";
+import { linkTarget, setHeading, toggleFence, toggleInline } from "./format";
 import { editorShortcuts } from "./shortcuts";
 import { editorLanguage } from "./syntax";
 
@@ -38,4 +38,16 @@ test("a heading on a list line goes after the list mark", () => {
 
 test("⌘⇧K in a fence with no closing line takes off the opening line alone", () => {
   expect(run(toggleFence, "```\ncode|")).toBe("code|");
+});
+
+test("a link target is one http, https, mailto or www address with no spaces", () => {
+  expect(linkTarget("https://example.com/a?b=c#d")).toBe("https://example.com/a?b=c#d");
+  expect(linkTarget(" http://example.com\n")).toBe("http://example.com");
+  expect(linkTarget("www.example.com")).toBe("https://www.example.com");
+  expect(linkTarget("mailto:a@example.com")).toBe("mailto:a@example.com");
+  expect(linkTarget("https://example.com and more")).toBeUndefined();
+  expect(linkTarget("example.com")).toBeUndefined();
+  expect(linkTarget("javascript:alert(1)")).toBeUndefined();
+  expect(linkTarget("ftp://example.com")).toBeUndefined();
+  expect(linkTarget("")).toBeUndefined();
 });

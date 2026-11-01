@@ -1,7 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import { openEditorPage, receive } from "./editor-page";
 
-/** Text before, the keys pressed, and the text after. A key written `type:<text>` types that text. */
+/**
+ * Text before, the keys pressed, and the text after. A key written `type:<text>` types that text,
+ * and `paste:<text>` pastes it as plain text from the clipboard.
+ */
 export type Case = [before: string, keys: string[], after: string];
 
 let opened = 0;
@@ -22,12 +25,26 @@ async function edit(page: Page, before: string, keys: string[]): Promise<string>
   await page.locator(".cm-content").focus();
   for (const key of keys) {
     if (key.startsWith("type:")) await page.keyboard.type(key.slice(5));
+    else if (key.startsWith("paste:")) await paste(page, key.slice(6));
     else await page.keyboard.press(key);
   }
   if (!selecting) await page.keyboard.type("§");
   const flushed = (await receive(page, { type: "flush" })) as { text: string } | null;
   if (!flushed) return text;
   return flushed.text.replace("§", "|");
+}
+
+/** Sends the editor a paste event that carries `text` as plain text, the way ⌘V delivers the clipboard. */
+async function paste(page: Page, text: string): Promise<void> {
+  await page.evaluate((text) => {
+    const target = document.querySelector(".cm-content");
+    if (!target) throw new Error("no editor content to paste into");
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+    if (!event.clipboardData) Object.defineProperty(event, "clipboardData", { value: data });
+    target.dispatchEvent(event);
+  }, text);
 }
 
 /** Runs every case on one page and reports each one that differs. */
