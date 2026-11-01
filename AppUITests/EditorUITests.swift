@@ -38,4 +38,29 @@ final class EditorUITests: XCTestCase {
         editor.typeKey("z", modifierFlags: [.command, .shift])
         XCTAssertEqual(value(), "beta beta", "⇧⌘Z redoes it")
     }
+
+    /// Enter, Tab and ⇧Tab reach the editor's list handling in the real panel, where AppKit could
+    /// take Tab to move between controls before the page sees it.
+    @MainActor
+    func testEnterTabAndShiftTabShapeAListOnDisk() throws {
+        let app = try launchMargin(notes: [(path: "List.md", text: "", modified: Date())])
+        let root = try XCTUnwrap(app.launchArguments.last)
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let editor = app.webViews.firstMatch.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "editor exists")
+        editor.click()
+
+        editor.typeText("- milk")
+        editor.typeKey(.return, modifierFlags: [])
+        editor.typeText("oat")
+        editor.typeKey(.tab, modifierFlags: [])
+        editor.typeKey(.return, modifierFlags: [])
+        editor.typeText("rice")
+        editor.typeKey(.tab, modifierFlags: .shift)
+
+        let note = URL(fileURLWithPath: root).appendingPathComponent("List.md")
+        let shaped = NSPredicate { _, _ in (try? String(contentsOf: note, encoding: .utf8)) == "- milk\n  - oat\n- rice" }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shaped, object: nil)], timeout: 5), .completed, "the list reached disk as typed")
+    }
 }

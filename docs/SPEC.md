@@ -43,7 +43,8 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - Syntax highlighting understands every flavor Margin renders (see "Markdown flavors"). Headings render larger, emphasis renders emphasized, and syntax marks stay visible but dimmed. Fenced code blocks get language highlighting.
 - Margin saves automatically. There is no save button. The rules are in "File safety".
 - Undo history survives switching between notes for the session.
-- Enter continues a list, a task list, a numbered list or a block quote. Enter on an empty item ends the list. Tab and ⇧Tab indent and outdent list items.
+- Enter continues a list, a task list, a numbered list or a block quote, and a continued task starts unchecked. Enter on an empty item ends the list, or moves a nested item out one level. Enter on an empty quote line keeps the quote, so a quote can hold several paragraphs, and a second Enter ends it.
+- Tab nests a list item and its children under the item above it. ⇧Tab moves the item out one level, and the items that followed it nest under it. Both renumber the numbered lists the item leaves and joins while their numbers count up by one, so a list numbered 1. 1. 1. keeps its numbers. Tab leaves a list's first item where it is. Outside a list Tab types a tab and ⇧Tab does nothing, as in a Mac text view, so neither key moves focus out of the editor.
 - Formatting shortcuts wrap the selection or insert markers. See the keyboard map.
 - ⌘K on a selection makes a link and selects the URL slot. Pasting a URL onto a selection makes a link with the selection as its text.
 - Typing `[[` opens a completion list of note titles. Choosing one inserts a wikilink.

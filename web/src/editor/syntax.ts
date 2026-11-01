@@ -497,5 +497,6 @@ export function editorParser(profile: ProfileName): MarkdownParser {
 
 /** The CodeMirror language for a profile, so highlighting follows the same extensions as the preview. */
 export function editorLanguage(profile: ProfileName): LanguageSupport {
-  return markdown({ base: commonmarkLanguage, extensions: configs(profile) });
+  // Enter, Backspace and Tab come from listKeymap in lists.ts.
+  return markdown({ base: commonmarkLanguage, extensions: configs(profile), addKeymap: false });
 }
