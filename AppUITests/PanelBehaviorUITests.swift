@@ -26,7 +26,8 @@ final class PanelBehaviorUITests: XCTestCase {
         XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "an outside click closed the panel")
 
         openPanel(app)
-        app.panel.buttons["PinButton"].click()
+        // A toggle button can read as a checkbox to accessibility, so the glyph is found by its identifier alone.
+        app.panel.descendants(matching: .any)["PinButton"].firstMatch.click()
         clickOutside(app)
         sleep(1)
         XCTAssertTrue(app.panel.exists, "a pinned panel stays open")
