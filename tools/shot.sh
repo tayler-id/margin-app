@@ -54,11 +54,12 @@ if [[ "$mode" != edit && "$mode" != split && "$mode" != preview ]]; then
   exit 2
 fi
 # FIND=<query> opens the find bar with that query.
+# macOS bash 3.2 calls an empty array unbound under set -u, so it expands through ${find[@]+...}.
 find=()
 [[ -n "${FIND:-}" ]] && find=(-MarginFind "$FIND")
 # COMMAND=<name> runs an editor command once the panel is open, such as outline.
 [[ -n "${COMMAND:-}" ]] && find+=(-MarginCommand "$COMMAND")
-"$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" "${find[@]}" > /dev/null 2>&1 &
+"$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" ${find[@]+"${find[@]}"} > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT
 wait_for swift tools/window-id.swift "$pid" || { echo "shot: the panel did not open" >&2; exit 1; }
