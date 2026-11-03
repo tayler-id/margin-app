@@ -11,6 +11,7 @@ final class ShortcutSheetTests: XCTestCase {
             ShortcutRow(keys: "⌘L", action: "Find Notes", place: "Panel"),
             ShortcutRow(keys: "⌘↩", action: "Create Note from Search", place: "Panel"),
             ShortcutRow(keys: "⇧⌘Z", action: "Redo", place: "Panel"),
+            ShortcutRow(keys: "⌥⇧⌘V", action: "Paste and Match Style", place: "Panel"),
             ShortcutRow(keys: "⌘+ ⌘=", action: "Bigger", place: "Panel"),
             ShortcutRow(keys: "⌘/", action: "Keyboard Shortcuts", place: "Panel"),
         ] {

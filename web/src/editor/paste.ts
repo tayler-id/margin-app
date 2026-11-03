@@ -6,7 +6,7 @@ import { linkTarget } from "./format";
 const code = new Set(["InlineCode", "FencedCode", "CodeBlock", "CodeText", "Link", "Image", "URL", "Autolink", "HTMLBlock", "HTMLTag"]);
 
 /** Whether a position sits inside code, a link or HTML, where a pasted URL stays as it is. */
-function inCode(state: EditorState, pos: number, side: -1 | 1): boolean {
+export function inCode(state: EditorState, pos: number, side: -1 | 1): boolean {
   for (let node: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(state).resolveInner(pos, side); node; node = node.parent) {
     if (code.has(node.name)) return true;
   }

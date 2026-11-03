@@ -13,6 +13,7 @@ import { countText } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
+import { richPaste } from "./editor/rich-paste";
 import { editorKeymap } from "./editor/shortcuts";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -198,6 +199,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       completion,
       following,
       images,
+      richPaste,
       findInNote,
       outlineInNote,
       countsFollow,

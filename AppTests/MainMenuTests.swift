@@ -1,4 +1,5 @@
 import AppKit
+import WebKit
 import XCTest
 @testable import Margin
 
@@ -21,6 +22,18 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(items.first { $0.keyEquivalent == "c" && $0.keyEquivalentModifierMask == [.command, .option] }?.action, #selector(AppDelegate.copyAsHTML(_:)))
         XCTAssertEqual(items.first { $0.keyEquivalent == "p" && $0.keyEquivalentModifierMask == .command }?.action, #selector(AppDelegate.printNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Export…" }?.action, #selector(AppDelegate.exportNote(_:)))
+    }
+
+    /// ⌥⇧⌘V sends `pasteAsPlainText:`, which the editor's web view and the search field's editor
+    /// answer. WebKit hands the page's paste handler plain text alone for it, so no HTML converts.
+    func testPasteAndMatchStyleSendsPasteAsPlainText() throws {
+        let edit = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Edit" }?.submenu)
+        let item = try XCTUnwrap(edit.items.first { $0.title == "Paste and Match Style" })
+        XCTAssertEqual(ShortcutSheet.written(item), "⌥⇧⌘V")
+        let action = try XCTUnwrap(item.action)
+        XCTAssertEqual(action, NSSelectorFromString("pasteAsPlainText:"))
+        XCTAssertTrue(WKWebView().responds(to: action), "the editor's web view answers \(action)")
+        XCTAssertTrue(NSTextView().responds(to: action), "the search field's editor answers \(action)")
     }
 
     /// ⌘W closes the panel and ⌘⇧P pins it.
