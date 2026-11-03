@@ -113,6 +113,13 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md"])
     }
 
+    func testOpenNotesFolderShowsTheFolderInFinder() {
+        var opened: [URL] = []
+        model.openInFinder = { opened.append($0) }
+        model.openNotesFolder()
+        XCTAssertEqual(opened.map(\.standardizedFileURL), [root.standardizedFileURL])
+    }
+
     /// The rescan saves the open note first.
     func testAFileSettingChangeSavesTheOpenNoteFirst() async throws {
         editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")

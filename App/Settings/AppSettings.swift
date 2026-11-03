@@ -84,6 +84,12 @@ final class MemorySettings: SettingsStorage {
     /// The extensions Margin lists and indexes.
     var extensions: Set<String> { extraExtensions.union(["md", "markdown"]) }
 
+    /// Whether the first launch from /Applications already turned launch at login on.
+    var loginItemDefaulted: Bool {
+        get { defaults.object(forKey: "loginItemDefaulted") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "loginItemDefaulted") }
+    }
+
     /// The flavor for notes whose front matter names none, All until the user picks another.
     var defaultProfile: Profile {
         get { defaults.string(forKey: "defaultProfile").flatMap(Profile.init(rawValue:)) ?? .all }

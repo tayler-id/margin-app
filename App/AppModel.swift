@@ -287,6 +287,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Shows a file selected in Finder. Tests replace it.
     var reveal: @MainActor (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
+    /// Opens a folder in Finder. Tests replace it.
+    var openInFinder: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
+
+    /// Open Notes Folder in Finder, from the status item menu.
+    func openNotesFolder() {
+        if let folder { openInFinder(folder) }
+    }
+
     /// ⌘⇧R: the open note's file, selected in a Finder window.
     func revealOpenNote() {
         guard let store, let id = openNote else { return }

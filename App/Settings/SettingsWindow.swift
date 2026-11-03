@@ -73,6 +73,19 @@ import SwiftUI
         editor = settings
     }
 
+    /// Whether Margin opens at login. Change it through `setLaunchAtLogin`, which tells native.
+    private(set) var launchAtLogin = false
+    @ObservationIgnored var onLaunchAtLoginChange: (Bool) -> Void = { _ in }
+
+    func setLaunchAtLogin(_ on: Bool) {
+        launchAtLogin = on
+        onLaunchAtLoginChange(on)
+    }
+
+    func show(launchAtLogin on: Bool) {
+        launchAtLogin = on
+    }
+
     /// Fills the shortcut from settings without telling native.
     func show(hotkey shortcut: KeyboardShortcuts.Shortcut?) {
         hotkey = shortcut
@@ -168,6 +181,8 @@ struct SettingsView: View {
                     KeyboardShortcuts.Recorder(shortcut: Binding(get: { model.hotkey }, set: { model.setHotkey($0) }))
                         .accessibilityIdentifier("HotkeyRecorder")
                 }
+                Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+                    .accessibilityIdentifier("LaunchAtLogin")
             }
         }
         .formStyle(.grouped)

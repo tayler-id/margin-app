@@ -8,6 +8,9 @@ import OSLog
     let list = NoteListController()
     private let model: AppModel
     private let settings: AppSettings
+    private let loginItem: any LoginItem
+    /// The panel probe's hook, so Debug and Release share one status item click handler.
+    private var willToggleFromStatusItem: (() -> Void)?
     private lazy var hotkey = Hotkey { [weak self] in self?.panel.toggle(below: nil) }
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
@@ -30,6 +33,11 @@ import OSLog
         #endif
         let settings = AppSettings.forRun(isolated: isolated)
         self.settings = settings
+        #if DEBUG || PERF_PROBES
+        loginItem = isolated ? MemoryLoginItem() : SystemLoginItem()
+        #else
+        loginItem = SystemLoginItem()
+        #endif
         editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL, remoteImages: settings.remoteImages)
         panel = PanelController(editor: editor.container, list: list.view)
         model = AppModel(editor: editor, settings: settings)
@@ -44,17 +52,20 @@ import OSLog
         NSApp.mainMenu = MainMenu.make()
         startModel()
         startHotkey()
-        #if PERF_PROBES
-        statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [panel, panelProbe] anchor in
-            panelProbe.begin()
-            panel.toggle(below: anchor)
+        statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [weak self] anchor in
+            self?.willToggleFromStatusItem?()
+            self?.panel.toggle(below: anchor)
         }
+        LoginItemDefault.applyOnce(to: loginItem, settings: settings, bundle: Bundle.main.bundleURL)
+        if let system = loginItem as? SystemLoginItem {
+            Logger(subsystem: "com.tayler.margin", category: "login").notice("launch at login: \(system.status, privacy: .public)")
+        }
+        #if PERF_PROBES
+        willToggleFromStatusItem = { [panelProbe] in panelProbe.begin() }
         panel.onOpened = { [panelProbe] window, focused in panelProbe.opened(window, focused: focused) }
         if let output = launchOptions.panelProbeOutput {
             Task { await runPanelProbe(writingTo: output) }
         }
-        #else
-        statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [panel] anchor in panel.toggle(below: anchor) }
         #endif
         #if PERF_PROBES
         if let output = launchOptions.launchProbeOutput { Task { await AppProbes.coldLaunch(editor: editor, to: output) } }
@@ -182,6 +193,7 @@ import OSLog
     private func startHotkey() {
         settingsWindow.model.onEditorChange = { [model] setting in Task { await model.change(setting) } }
         settingsWindow.model.onFileChange = { [model] setting in Task { await model.change(setting) } }
+        settingsWindow.model.onLaunchAtLoginChange = { [weak self] on in self?.setLaunchAtLogin(on) }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
             self?.settings.hotkey = shortcut
@@ -328,6 +340,7 @@ import OSLog
         settingsWindow.model.show(editor: settings.editor)
         settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
         settingsWindow.model.show(hotkey: settings.hotkey)
+        settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
         settingsWindow.show()
     }
 
@@ -391,6 +404,23 @@ import OSLog
         if panel.isOpen { list.createFromSearch(panel.searchField.stringValue) }
     }
 
+    @objc func openNotesFolder(_ sender: Any?) {
+        model.openNotesFolder()
+    }
+
+    @objc func toggleLaunchAtLogin(_ sender: Any?) {
+        setLaunchAtLogin(!loginItem.isEnabled)
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            try loginItem.setEnabled(on)
+        } catch {
+            Logger(subsystem: "com.tayler.margin", category: "login").error("could not turn launch at login \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
+        }
+        settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
+    }
+
     @objc func browseSnapshots(_ sender: Any?) {
         let folder = model.snapshotsRoot
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -411,7 +441,8 @@ extension AppDelegate: NSMenuItemValidation {
     /// Move to Trash works only from the list or the search field, so ⌘⌫ with the preview
     /// focused trashes nothing.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        menuItem.action != #selector(trashNote(_:)) || (panel.isOpen && panel.listOrSearchHasFocus)
+        if menuItem.action == #selector(toggleLaunchAtLogin(_:)) { menuItem.state = loginItem.isEnabled ? .on : .off }
+        return menuItem.action != #selector(trashNote(_:)) || (panel.isOpen && panel.listOrSearchHasFocus)
     }
 }
 

@@ -72,13 +72,24 @@ import AppKit
 @MainActor enum StatusMenu {
     static func make(target: AnyObject?) -> NSMenu {
         let menu = NSMenu()
-        let new = NSMenuItem(title: "New Note", action: #selector(AppDelegate.newNote(_:)), keyEquivalent: "")
-        new.target = target
-        menu.addItem(new)
-        let browse = NSMenuItem(title: "Browse Snapshots…", action: #selector(AppDelegate.browseSnapshots(_:)), keyEquivalent: "")
-        browse.target = target
-        menu.addItem(browse)
-        menu.addItem(.separator())
+        let items: [(String, Selector)?] = [
+            ("New Note", #selector(AppDelegate.newNote(_:))),
+            ("Open Notes Folder in Finder", #selector(AppDelegate.openNotesFolder(_:))),
+            ("Browse Snapshots…", #selector(AppDelegate.browseSnapshots(_:))),
+            nil,
+            ("Settings…", #selector(AppDelegate.showSettings(_:))),
+            ("Launch at Login", #selector(AppDelegate.toggleLaunchAtLogin(_:))),
+            nil,
+        ]
+        for entry in items {
+            guard let (title, action) = entry else {
+                menu.addItem(.separator())
+                continue
+            }
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = target
+            menu.addItem(item)
+        }
         menu.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu
     }

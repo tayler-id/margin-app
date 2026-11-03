@@ -29,7 +29,7 @@ Copy `Margin.app` to `/Applications` and open it. `make run` instead starts a De
 
 On first run the panel asks for a notes folder and suggests `~/Documents/Margin`, which it creates when you confirm. Margin reads and writes only `.md` and `.markdown` files in that folder and its subfolders. It skips hidden folders such as `.git` and `.obsidian`, `node_modules`, and the attachments folder. Pasted images go to `attachments/` at the top of the notes folder.
 
-Snapshots go to `~/Library/Application Support/Margin/Snapshots/`, and Browse Snapshots… in the status item menu opens that folder. Margin uploads nothing. Its only network traffic is an image on the web that a note links to, which the preview loads.
+Snapshots go to a folder per notes folder under `~/Library/Application Support/Margin/Snapshots/`, and Browse Snapshots… in the status item menu opens the one for your notes. Margin uploads nothing. Its only network traffic is an image on the web that a note links to, which the preview loads.
 
 ## Shortcuts
 
