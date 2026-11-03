@@ -37,6 +37,31 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertEqual(issues, [], issues.joined(separator: "\n"))
     }
 
+    /// The editor's text sits on a solid text background (SPEC "Panel anatomy", U10), so the contrast
+    /// audit passes for every element inside the editor whatever the desktop shows. The band and the
+    /// list stay on glass, so their contrast still varies with what sits behind the panel.
+    @MainActor
+    func testTheEditorsTextPassesTheContrastAuditOnItsSolidSurface() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "# Plan\n\nShip the panel.\n\n- one\n- two\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        app.typeKey("1", modifierFlags: .command)
+        let editor = app.panel.webViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "the editor is on screen")
+        let column = editor.frame
+        XCTAssertGreaterThan(column.width, 100, "the editor has a frame to check inside")
+        var inside: [String] = []
+        var checked = 0
+        try app.performAccessibilityAudit(for: .contrast) { issue in
+            checked += 1
+            guard let element = issue.element, column.contains(element.frame) else { return true }
+            inside.append("\(issue.compactDescription) on '\(element.label)' at \(element.frame)")
+            return true
+        }
+        print("contrast audit: \(checked) issues in the panel, \(inside.count) inside the editor")
+        XCTAssertEqual(inside, [], inside.joined(separator: "\n"))
+    }
+
     /// Issues on elements AppKit or SwiftUI own, which Margin cannot change. Each is matched by its
     /// kind and its element, so anything else still fails the audit.
     private static func systemOwned(_ issue: XCUIAccessibilityAuditIssue) -> String? {

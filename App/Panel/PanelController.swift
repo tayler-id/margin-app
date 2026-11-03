@@ -57,6 +57,9 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     private let list: NSView
     private let listWidth: NSLayoutConstraint
     let divider = NSBox()
+    /// The solid surface behind the editor column, so its text never sits on whatever the desktop
+    /// shows through the glass (SPEC "Panel anatomy", U10).
+    let editorSurface = SolidSurface(.textBackgroundColor)
     private var firstRun: NSView?
 
     /// The search field spans the top. Below it the note list takes a fixed column on the left,
@@ -102,15 +105,16 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         // A separator box hugs its small intrinsic height harder than the window holds its size,
         // which shrank the panel to the search field's height.
         divider.setContentHuggingPriority(.init(1), for: .vertical)
-        // Glass behind everything, so the desktop shows through the list and the transparent page.
+        // Glass behind the band and the list. The editor column covers it with a solid surface.
         let content = NSVisualEffectView()
-        content.material = .popover
+        content.material = .sidebar
         content.blendingMode = .behindWindow
         content.state = .active
         panel.isOpaque = false
         panel.backgroundColor = .clear
         band.translatesAutoresizingMaskIntoConstraints = false
-        for view in [band, list, divider, editor] { content.addSubview(view) }
+        editorSurface.translatesAutoresizingMaskIntoConstraints = false
+        for view in [band, list, divider, editorSurface, editor] { content.addSubview(view) }
         NSLayoutConstraint.activate([
             band.topAnchor.constraint(equalTo: content.topAnchor),
             band.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -124,6 +128,10 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             divider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             divider.leadingAnchor.constraint(equalTo: list.trailingAnchor),
             divider.widthAnchor.constraint(equalToConstant: 1),
+            editorSurface.topAnchor.constraint(equalTo: editor.topAnchor),
+            editorSurface.bottomAnchor.constraint(equalTo: editor.bottomAnchor),
+            editorSurface.leadingAnchor.constraint(equalTo: editor.leadingAnchor),
+            editorSurface.trailingAnchor.constraint(equalTo: editor.trailingAnchor),
             editor.topAnchor.constraint(equalTo: list.topAnchor),
             editor.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
             editor.trailingAnchor.constraint(equalTo: content.trailingAnchor),
@@ -250,6 +258,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             view.trailingAnchor.constraint(equalTo: editor.trailingAnchor),
         ])
         editor.isHidden = true
+        editorSurface.isHidden = true
         list.isHidden = true
         divider.isHidden = true
         firstRun = view
@@ -259,6 +268,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         firstRun?.removeFromSuperview()
         firstRun = nil
         editor.isHidden = false
+        editorSurface.isHidden = false
         list.isHidden = !listShown
         divider.isHidden = !listShown
     }
