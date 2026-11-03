@@ -5,8 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 tests_dir="${E2E_TESTS_DIR:-AppUITests}"
-# The full suite leaves out the 30 minute soak, which `make soak` runs on its own.
-filter="-only-testing:AppUITests -skip-testing:AppUITests/SoakUITests"
+# The full suite leaves out the 30 minute soak, which `make soak` runs on its own. The filter is
+# an array, since xcodebuild must get the two flags as two arguments.
+filter=(-only-testing:AppUITests -skip-testing:AppUITests/SoakUITests)
 if [[ -n "${ONLY:-}" ]]; then
   files=()
   while IFS= read -r file; do files+=("$file"); done < <(grep -lF "func ${ONLY}(" "$tests_dir"/*.swift || true)
@@ -18,10 +19,10 @@ if [[ -n "${ONLY:-}" ]]; then
     echo "e2e: ${ONLY} is defined in ${#files[@]} files" >&2
     exit 2
   fi
-  filter="-only-testing:AppUITests/$(basename "${files[0]}" .swift)/${ONLY}"
+  filter=("-only-testing:AppUITests/$(basename "${files[0]}" .swift)/${ONLY}")
 fi
 if [[ "${1:-}" == "--resolve" ]]; then
-  echo "$filter"
+  echo "${filter[*]}"
   exit 0
 fi
 
@@ -29,4 +30,4 @@ rm -rf build/e2e.xcresult
 xcodegen generate --quiet
 xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' \
   -derivedDataPath build/DerivedData "MARGIN_GIT_SHA=${MARGIN_GIT_SHA:?}" \
-  -resultBundlePath build/e2e.xcresult -configuration Debug test "$filter"
+  -resultBundlePath build/e2e.xcresult -configuration Debug test "${filter[@]}"
