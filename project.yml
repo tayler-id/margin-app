@@ -20,10 +20,16 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     MARGIN_GIT_SHA: unknown
+packages:
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    exactVersion: 3.1.0
 targets:
   Margin:
     type: application
     platform: macOS
+    dependencies:
+      - package: KeyboardShortcuts
     sources:
       - path: App
         excludes: [Resources/Web]

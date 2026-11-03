@@ -36,6 +36,14 @@ final class MainMenuTests: XCTestCase {
         XCTAssertTrue(NSTextView().responds(to: action), "the search field's editor answers \(action)")
     }
 
+    /// ⌘, opens Settings from the app menu.
+    func testCommandCommaOpensSettings() throws {
+        let app = try XCTUnwrap(MainMenu.make().items.first?.submenu)
+        let item = try XCTUnwrap(app.items.first { $0.keyEquivalent == "," && $0.keyEquivalentModifierMask == .command })
+        XCTAssertEqual(item.title, "Settings…")
+        XCTAssertEqual(item.action, #selector(AppDelegate.showSettings(_:)))
+    }
+
     /// ⌘W closes the panel and ⌘⇧P pins it.
     func testCloseAndPinKeysAreInTheWindowMenu() throws {
         let window = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Window" }?.submenu)

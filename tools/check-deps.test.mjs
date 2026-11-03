@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findProblems } from "./check-deps.mjs";
+import { findProblems, swiftPackageProblems } from "./check-deps.mjs";
 
 const now = Date.parse("2026-10-24T12:00:00Z");
 
@@ -61,4 +61,23 @@ test("flags a version with no recorded publish time instead of passing it", () =
     now,
   });
   assert.deepEqual(problems, ["vite@8.3.4 has no recorded publish time; run node tools/check-deps.mjs --refresh"]);
+});
+
+const yml = (pin) => `name: Margin\npackages:\n  KeyboardShortcuts:\n    url: https://github.com/sindresorhus/KeyboardShortcuts\n    ${pin}\ntargets:\n  Margin:\n    type: application\n`;
+const recorded = { KeyboardShortcuts: { url: "https://github.com/sindresorhus/KeyboardShortcuts", version: "3.1.0", published: "2026-09-11T23:42:00Z" } };
+
+test("passes a Swift package pinned to the exact version recorded with a publish date at least 14 days old", () => {
+  assert.deepEqual(swiftPackageProblems({ yml: yml("exactVersion: 3.1.0"), recorded, now }), []);
+});
+
+test("flags a Swift package pinned by range or branch, or to a version other than the recorded one", () => {
+  assert.deepEqual(swiftPackageProblems({ yml: yml("from: 3.0.0"), recorded, now }), ["KeyboardShortcuts: project.yml pins no exactVersion"]);
+  assert.deepEqual(swiftPackageProblems({ yml: yml("branch: main"), recorded, now }), ["KeyboardShortcuts: project.yml pins no exactVersion"]);
+  assert.deepEqual(swiftPackageProblems({ yml: yml("exactVersion: 3.0.1"), recorded, now }), ["KeyboardShortcuts: project.yml pins 3.0.1 but swift-packages.json records 3.1.0"]);
+});
+
+test("flags a Swift package with no record, or one published fewer than 14 days ago", () => {
+  assert.deepEqual(swiftPackageProblems({ yml: yml("exactVersion: 3.1.0"), recorded: {}, now }), ["KeyboardShortcuts: swift-packages.json has no record of it"]);
+  const fresh = { KeyboardShortcuts: { ...recorded.KeyboardShortcuts, published: "2026-10-20T00:00:00Z" } };
+  assert.deepEqual(swiftPackageProblems({ yml: yml("exactVersion: 3.1.0"), recorded: fresh, now }), ["KeyboardShortcuts@3.1.0 was published 2026-10-20, 4 days before today; the minimum is 14"]);
 });

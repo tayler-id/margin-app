@@ -71,6 +71,36 @@ final class AppModelTests: XCTestCase {
         try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path)
     }
 
+    /// Choosing another notes folder in Settings saves the open note first, then lists the new
+    /// folder and opens its newest note.
+    func testChoosingAnotherFolderSavesTheOpenNoteFirst() async throws {
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data("gamma\n".utf8).write(to: other.appendingPathComponent("C.md"))
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")
+        try await model.choose(other, remember: false)
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("B.md"), encoding: .utf8), "beta typed\n")
+        XCTAssertEqual(model.notes.map(\.id.relativePath), ["C.md"])
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "C.md"))
+    }
+
+    /// When the open note's text cannot be saved, Margin keeps the folder it has and says why.
+    func testAFolderSwitchThatWouldLoseTextKeepsTheCurrentFolder() async throws {
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try lockFolder()
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")
+        do {
+            try await model.choose(other, remember: false)
+            XCTFail("the switch went ahead")
+        } catch {
+            XCTAssertEqual(NotesFolderProblem.sentence(for: error, folder: other), #"Margin can't use "\#(other.lastPathComponent)". The open note's changes could not be saved, so Margin kept the current folder."#)
+        }
+        let current = await model.store?.root
+        XCTAssertEqual(current?.standardizedFileURL, root.standardizedFileURL)
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
+    }
+
     /// Makes the notes folder unwritable, so the temporary file for the next write cannot be made.
     private func lockFolder() throws {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)

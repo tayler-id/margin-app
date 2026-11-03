@@ -7,6 +7,8 @@ import AppKit
         let main = NSMenu()
 
         let app = NSMenu(title: "Margin")
+        app.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")
+        app.addItem(.separator())
         app.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         main.addItem(submenu: app)
 

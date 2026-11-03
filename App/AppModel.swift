@@ -9,6 +9,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private let editor: any EditorChannel
     private let settings: AppSettings
     private(set) var store: NoteStore?
+    /// The notes folder in use.
+    private(set) var folder: URL?
     private(set) var notes: [NoteMeta] = []
     private(set) var openNote: NoteID?
     /// The open note's file is gone from disk. The page keeps the text until the next save.
@@ -113,9 +115,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
-    /// Creates the folder if it is missing, remembers it unless `remember` is false, and opens it.
+    enum FolderSwitchError: LocalizedError {
+        case unsaved
+        var errorDescription: String? { "The open note's changes could not be saved, so Margin kept the current folder." }
+    }
+
+    /// Saves the open note, creates the folder if it is missing, checks that it can be read,
+    /// remembers it unless `remember` is false, and opens it. A failure at any step leaves the
+    /// current folder in place.
     func choose(_ folder: URL, remember: Bool) async throws {
+        if store != nil, openNote != nil, await flush()?.outcome == .failed { throw FolderSwitchError.unsaved }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         if remember { settings.notesRootPath = folder.path }
         await use(folder)
     }
@@ -626,6 +637,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private func use(_ folder: URL) async {
         let store = NoteStore(root: folder, snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload, trashItem: trashItem)
         self.store = store
+        self.folder = folder
         openNote = nil
         onFolderReady?()
         do {

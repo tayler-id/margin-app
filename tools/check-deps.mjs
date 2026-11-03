@@ -56,6 +56,29 @@ export function findProblems({ pkg, lock, published, now }) {
   return problems;
 }
 
+/**
+ * Problems with the Swift packages in project.yml: each needs `exactVersion`, a record in
+ * swift-packages.json with the same version, and a publish date at least 14 days old.
+ */
+export function swiftPackageProblems({ yml, recorded, now }) {
+  const block = /^packages:\n((?: {2}.*\n?)*)/m.exec(yml)?.[1] ?? "";
+  const problems = [];
+  for (const [, name, body] of block.matchAll(/^ {2}([\w.-]+):\n((?: {4}.*\n?)*)/gm)) {
+    const pinned = /^ {4}exactVersion: *"?([^"\s]+)"?$/m.exec(body)?.[1];
+    const record = recorded[name];
+    if (!pinned) problems.push(`${name}: project.yml pins no exactVersion`);
+    else if (!record) problems.push(`${name}: swift-packages.json has no record of it`);
+    else if (record.version !== pinned) problems.push(`${name}: project.yml pins ${pinned} but swift-packages.json records ${record.version}`);
+    else {
+      const age = now - Date.parse(record.published);
+      if (!(age >= minimumDays * day)) {
+        problems.push(`${name}@${pinned} was published ${record.published.slice(0, 10)}, ${Math.floor(age / day)} days before today; the minimum is ${minimumDays}`);
+      }
+    }
+  }
+  return problems;
+}
+
 async function fetchPublished(ids) {
   const byName = new Map();
   for (const id of ids) {
@@ -93,10 +116,14 @@ async function main() {
   } else {
     published = JSON.parse(readFileSync(publishedPath, "utf8"));
   }
-  const problems = findProblems({ pkg, lock, published, now: Date.now() });
+  const root = join(web, "..");
+  const yml = readFileSync(join(root, "project.yml"), "utf8");
+  const recorded = JSON.parse(readFileSync(join(root, "swift-packages.json"), "utf8"));
+  const problems = [...findProblems({ pkg, lock, published, now: Date.now() }), ...swiftPackageProblems({ yml, recorded, now: Date.now() })];
   for (const problem of problems) console.error(`check-deps: ${problem}`);
   if (problems.length > 0) process.exit(1);
-  console.log(`check-deps: ${referencedVersions(pkg, lock).length} packages, all exact pins and at least ${minimumDays} days old`);
+  const swift = Object.keys(recorded).length;
+  console.log(`check-deps: ${referencedVersions(pkg, lock).length} packages and ${swift} Swift package${swift === 1 ? "" : "s"}, all exact pins and at least ${minimumDays} days old`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

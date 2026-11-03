@@ -24,7 +24,15 @@ final class FirstRunView: NSView {
 
         let buttons = NSStackView(views: [useSuggested, choose])
         buttons.spacing = 8
-        let stack = NSStackView(views: [title, body, buttons])
+        problem.preferredMaxLayoutWidth = 420
+        problem.setAccessibilityIdentifier("FolderProblem")
+        let glyph = NSImageView(image: NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: "Problem") ?? NSImage())
+        glyph.contentTintColor = .labelColor
+        problemRow.setViews([glyph, problem], in: .leading)
+        problemRow.alignment = .firstBaseline
+        problemRow.spacing = 6
+        problemRow.isHidden = true
+        let stack = NSStackView(views: [title, body, buttons, problemRow])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
@@ -41,6 +49,15 @@ final class FirstRunView: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
+
+    private let problem = NSTextField(wrappingLabelWithString: "")
+    private let problemRow = NSStackView()
+
+    /// Shows why the folder just chosen cannot be used.
+    func show(problem sentence: String) {
+        problem.stringValue = sentence
+        problemRow.isHidden = false
+    }
 
     private var actions: [ObjectIdentifier: () -> Void] = [:]
 

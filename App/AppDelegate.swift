@@ -7,8 +7,12 @@ import OSLog
     let panel: PanelController
     let list = NoteListController()
     private let model: AppModel
+    private let settings: AppSettings
+    private lazy var hotkey = Hotkey { [weak self] in self?.panel.toggle(below: nil) }
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
+    private let settingsWindow = SettingsWindow(model: SettingsModel())
+    private var firstRunView: FirstRunView?
     #if DEBUG || PERF_PROBES
     private let launchOptions = LaunchOptions(arguments: CommandLine.arguments)
     #endif
@@ -19,16 +23,17 @@ import OSLog
     override init() {
         editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
         panel = PanelController(editor: editor.container, list: list.view)
-        let settings = AppSettings()
-        model = AppModel(editor: editor, settings: settings)
-        super.init()
-        // Tests and make shot pass their own notes folder; they remember a resize only while running,
-        // so one run's size never reaches the next run or the user's settings.
+        // Tests, make run and make shot pass their own notes folder. They keep settings in memory,
+        // so one run's changes never reach the next run or the user's settings.
         #if DEBUG || PERF_PROBES
-        let isolated = launchOptions.notesRoot != nil
+        let isolated = LaunchOptions(arguments: CommandLine.arguments).notesRoot != nil
         #else
         let isolated = false
         #endif
+        let settings = AppSettings.forRun(isolated: isolated)
+        self.settings = settings
+        model = AppModel(editor: editor, settings: settings)
+        super.init()
         if !isolated {
             panel.rememberedSize = settings.panelSize
             panel.rememberSize = { settings.panelSize = $0 }
@@ -38,6 +43,7 @@ import OSLog
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
         startModel()
+        startHotkey()
         #if PERF_PROBES
         statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [panel, panelProbe] anchor in
             panelProbe.begin()
@@ -151,9 +157,14 @@ import OSLog
         })
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
-        model.onFolderReady = { [panel, editor, model] in
-            editor.notesRoot = model.store?.root
+        model.onFolderReady = { [panel, editor, model, settingsWindow] in
+            editor.notesRoot = model.folder
+            settingsWindow.model.folder = model.folder
+            settingsWindow.model.folderProblem = nil
             panel.showEditor()
+        }
+        settingsWindow.model.chooseFolder = { [weak self] in
+            if let folder = self?.pickFolder() { self?.choose(folder, remember: true) }
         }
         #if DEBUG
         if let folder = launchOptions.trashFolder { model.trashItem = NoteStoreTrash.into(folder) }
@@ -166,6 +177,18 @@ import OSLog
         #endif
     }
 
+    /// The panel toggles on the shortcut in settings, and Settings can change it. The unit test
+    /// host registers none, so ⌃⌥N during make check never opens a panel.
+    private func startHotkey() {
+        settingsWindow.model.show(hotkey: settings.hotkey)
+        settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
+            self?.settings.hotkey = shortcut
+            self?.hotkey.listen(to: shortcut)
+        }
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        hotkey.listen(to: settings.hotkey)
+    }
+
     private func askForFolder(suggesting suggested: URL) {
         #if DEBUG
         let remember = !launchOptions.firstRun
@@ -176,24 +199,34 @@ import OSLog
             suggested: suggested,
             onUseSuggested: { [weak self] in self?.choose(suggested, remember: remember) },
             onChoose: { [weak self] in
-                let open = NSOpenPanel()
-                open.canChooseDirectories = true
-                open.canChooseFiles = false
-                open.canCreateDirectories = true
-                open.prompt = "Use Folder"
-                NSApp.activate()
-                if open.runModal() == .OK, let folder = open.url { self?.choose(folder, remember: remember) }
+                if let folder = self?.pickFolder() { self?.choose(folder, remember: remember) }
             }
         )
+        firstRunView = view
         panel.showFirstRun(view)
     }
 
+    private func pickFolder() -> URL? {
+        let open = NSOpenPanel()
+        open.canChooseDirectories = true
+        open.canChooseFiles = false
+        open.canCreateDirectories = true
+        open.prompt = "Use Folder"
+        NSApp.activate()
+        return open.runModal() == .OK ? open.url : nil
+    }
+
+    /// Switches to `folder`, or shows why it cannot be used in the first-run view and Settings.
     private func choose(_ folder: URL, remember: Bool) {
-        Task { [model] in
+        Task { [model, settingsWindow, weak self] in
             do {
                 try await model.choose(folder, remember: remember)
+                self?.firstRunView = nil
             } catch {
+                let sentence = NotesFolderProblem.sentence(for: error, folder: folder)
                 Logger(subsystem: "com.tayler.margin", category: "model").error("could not use \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
+                self?.firstRunView?.show(problem: sentence)
+                settingsWindow.model.folderProblem = sentence
             }
         }
     }
@@ -285,6 +318,12 @@ import OSLog
         if !panel.isOpen { panel.open(below: statusItem?.anchor) }
         list.beginNewNote(in: panel.searchField)
         panel.focusSearch()
+    }
+
+    /// ⌘,. The panel floats above other windows, so an unpinned one closes and leaves Settings in view.
+    @objc func showSettings(_ sender: Any?) {
+        if panel.isOpen, !panel.isPinned { panel.close() }
+        settingsWindow.show()
     }
 
     /// ⌘W.
