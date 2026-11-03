@@ -200,7 +200,7 @@ Not supported, rendered as plain code blocks or text, and listed in `docs/flavor
 - **Swift 6 and AppKit** for the app. It owns the status item, the panel, the note list, the search field, file IO, the folder watcher, the search index, the hotkey and settings. SwiftUI only for the Settings window.
 - **CodeMirror 6** for the editor and **markdown-it 15** with plugins for the preview. Both run in one `WKWebView`, written in TypeScript, bundled with Vite into `App/Resources/Web/` and loaded from a custom URL scheme, so nothing loads from the network.
 - **XcodeGen** generates the Xcode project from `project.yml`. Agents edit YAML, never `project.pbxproj`.
-- Swift packages are limited to **KeyboardShortcuts** (sindresorhus, MIT) for the hotkey and recorder. Launch at login uses `SMAppService` directly.
+- Swift packages are limited to **KeyboardShortcuts** (sindresorhus, MIT) for the hotkey and recorder, pinned to an exact version at least 14 days old. Launch at login uses `SMAppService` directly.
 - Minimum macOS 26. The panel uses the system glass material.
 
 Why this split. Native AppKit gives the panel, focus, list, menus and file handling the exact macOS behavior a menu bar app needs, and SwiftUI's `MenuBarExtra` cannot resize or open its window programmatically. CodeMirror 6 handles a 10 MB file and keeps native text features inside WebKit, which MarkEdit (MIT, 5,900 stars) ships today with force-touch lookup, inline predictions and Writing Tools working. markdown-it has a maintained plugin for nearly every flavor, KaTeX and Mermaid are JavaScript anyway, and Playwright's WebKit runs the same engine as `WKWebView`, so the agent can test the whole editor and renderer headless. Rust would add a third toolchain and a bridge without fixing a problem this design has.
@@ -384,7 +384,7 @@ These come from the owner's standing rules and override any framework default.
 - No per-item color cycling. No accent-to-accent gradients.
 - Code highlighting uses Margin's own grey themes: keywords bold, strings and punctuation a lighter grey, comments italic and lighter still. Links are text-colored with a neutral underline, and highlights and code sit on a neutral surface.
 - Saturated color only marks live state, such as the pin glyph while pinned or a save failure.
-- The keyboard focus ring is the one exception, and it stays the system's.
+- Keyboard focus follows the same rule. The search field and the Settings controls show focus as a brighter neutral surface, never the system's blue ring. The owner ruled this on 2026-11-03.
 - No em dashes in any user-facing string.
 
 `tools/lint-design.mjs` fails the build on CSS that sets `border`, `outline`, `box-shadow` or `stroke` from an accent token, and on any em dash in Swift string literals or web UI strings.
