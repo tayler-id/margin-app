@@ -264,16 +264,17 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if let id = LinkRoute.wikilink(target, among: notes) {
             await open(id)
         } else if create, let title = LinkRoute.newNoteTitle(for: target) {
-            await self.create(title: title)
+            await self.create(title: title, in: "")
         }
     }
 
-    /// Writes an empty note named from `title` in the scoped folder, numbered when the name is
-    /// taken, puts it in the list at once, and opens it.
-    func create(title: String) async {
+    /// Writes an empty note named from `title` in `folder`, or else the scoped folder, numbered
+    /// when the name is taken, puts it in the list at once, and opens it. A missing wikilink's
+    /// note goes to the top of the notes folder, as the spec says.
+    func create(title: String, in folder: String? = nil) async {
         guard let store else { return }
         do {
-            let id = try await store.create(title: title, in: scope ?? "")
+            let id = try await store.create(title: title, in: folder ?? scope ?? "")
             await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
             await open(id)
         } catch {

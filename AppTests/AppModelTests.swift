@@ -553,6 +553,17 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"), "the note stays open with its text")
     }
 
+    func testAMissingWikilinkMakesItsNoteAtTheTopOfTheNotesFolderWhateverTheScope() async throws {
+        await model.stopWatching()
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Projects"), withIntermediateDirectories: true)
+        try Data("spec\n".utf8).write(to: root.appendingPathComponent("Projects/Spec.md"))
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        await model.setScope("Projects")
+        await model.openWikiLink("Fresh", create: true)
+        XCTAssertEqual(try text("Fresh.md"), "")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Fresh.md"))
+    }
+
     func testTrashingTheLastNoteLeavesTheEditorEmpty() async throws {
         await model.stopWatching()
         _ = await model.trash(NoteID(relativePath: "A.md"))
