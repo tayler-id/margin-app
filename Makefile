@@ -103,5 +103,5 @@ release: ## Release build signed with Developer ID and the hardened runtime, the
 	$(XCODEBUILD) -configuration Release build
 	tools/release-check.sh
 
-install: ## Release build to /Applications, launch, launch at login
-	$(call pending,M11.3)
+install: release ## Release build to /Applications, launch, launch at login
+	tools/install.sh

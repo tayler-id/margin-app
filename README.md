@@ -1,6 +1,6 @@
 # Margin
 
-Margin is a Markdown notebook in the macOS menu bar. Click its icon and a panel drops down with one field. Type to find a note, press Enter to land in it or to create it, write, and close the panel. There is no save button. Every note is a plain `.md` file in a folder you pick, so Obsidian, git, iCloud Drive and any other editor keep working on the same files.
+Margin is a Markdown notebook in the macOS menu bar. Click its icon or press ⌃⌥N from any app, and a panel drops down with one field. Type to find a note, press Enter to land in it or to create it, write, and close the panel. There is no save button. Every note is a plain `.md` file in a folder you pick, so Obsidian, git, iCloud Drive and any other editor keep working on the same files.
 
 It follows Notational Velocity and nvALT, where one field both searches and creates.
 
@@ -8,7 +8,7 @@ It follows Notational Velocity and nvALT, where one field both searches and crea
 
 - **Find.** The search field filters on every keystroke, across titles, folder paths and full text, ignoring case and accents. An exact title ranks first. A 5,000-note folder searches in about 5 ms.
 - **Create.** Enter on the `Create "<text>"` row, ⌘Enter, ⌘N, New Note in the status item menu, or a click on a wikilink to a missing note. The title becomes the file name, `/` and `:` become `-`, and a taken name gets a number: `Groceries 2.md`.
-- **Write.** A CodeMirror editor styled like a Mac text view: list continuation, Tab nesting, formatting keys, `[[` completion, ⌘K links, pasted and dropped images saved to an attachments folder, find and replace, an outline, and undo that survives switching notes.
+- **Write.** A CodeMirror editor styled like a Mac text view: list continuation, Tab nesting, formatting keys, `[[` completion, ⌘K links, pasted and dropped images saved to an attachments folder, find and replace, an outline, and undo that survives switching notes. Text pasted from a web page or Google Docs arrives as Markdown, and ⌥⇧⌘V pastes plain text.
 - **Read.** ⌘2 puts a rendered preview beside the editor and ⌘3 shows the preview alone. Math, highlighted code and Mermaid diagrams render in it. Task boxes and links in the preview work.
 - **Manage.** ⌘R or a double-click renames a note and offers to update the links that point to it, with their count shown first. ⌘⌫ in the list moves a note to the Trash, with Undo for 8 seconds. A folder menu above the list scopes it to one folder.
 - **Share.** ⌥⌘C copies the note as HTML, Export… writes HTML or PDF, and ⌘P prints.
@@ -23,7 +23,15 @@ make bootstrap   # npm packages from the lockfile, Playwright's WebKit, the Xcod
 make release     # signed Release build at build/DerivedData/Build/Products/Release/Margin.app
 ```
 
-Copy `Margin.app` to `/Applications` and open it. `make run` instead starts a Debug build against a fresh temporary notes folder, which is the safe way to try it.
+`make install` builds it, copies it to `/Applications`, and opens it. Its first launch from there turns on launch at login. `make run` instead starts a Debug build against a fresh temporary notes folder, which is the safe way to try it.
+
+## Settings
+
+⌘, or Settings… in the status item menu opens Settings:
+- the notes folder and the global shortcut, ⌃⌥N until you record another
+- the default Markdown flavor, the editor font and size, a line width limit of 72 characters or none, line numbers, spell check, and remote images in the preview
+- the attachments folder's name, and `.mdx`, `.rmd`, `.qmd` or `.txt` files listed beside `.md`
+- launch at login, which the first launch from /Applications turns on once
 
 ## Where your notes live
 
@@ -37,6 +45,7 @@ Snapshots go to a folder per notes folder under `~/Library/Application Support/M
 
 | Keys | Action |
 | --- | --- |
+| ⌃⌥N | Show or hide Margin, from any app |
 | ⌘L | Focus the search field |
 | Enter, ⌘Enter | Open the selected note, create a note from the search text |
 | ⌘N | New note |
@@ -49,6 +58,8 @@ Snapshots go to a folder per notes folder under `~/Library/Application Support/M
 | ⌘⇧O | Outline |
 | ⌘B ⌘I ⌘K | Bold, italic, link |
 | ⌘⇧P | Pin the panel open |
+| ⌘, | Settings |
+| ⌥⇧⌘V | Paste as plain text |
 | ⌘W, Esc | Close the panel |
 
 Esc first clears the search, then closes the panel.

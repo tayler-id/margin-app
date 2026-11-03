@@ -75,4 +75,12 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).remoteImages, false)
         XCTAssertEqual(AppSettings(defaults: MemorySettings()).remoteImages, true)
     }
+
+    /// The unit test host never reads the user's notes folder, so make check stays off real notes
+    /// once Margin is installed (M8-P2-4).
+    func testTestRunsAndTheUnitTestHostKeepSettingsInMemory() {
+        XCTAssertTrue(AppDelegate.runsIsolated(arguments: ["Margin", "-MarginNotesRoot", "/tmp/notes"], environment: [:]))
+        XCTAssertTrue(AppDelegate.runsIsolated(arguments: ["Margin"], environment: ["XCTestConfigurationFilePath": "/tmp/x.xctestconfiguration"]))
+        XCTAssertFalse(AppDelegate.runsIsolated(arguments: ["Margin"], environment: [:]))
+    }
 }

@@ -24,10 +24,8 @@ import OSLog
     #endif
 
     override init() {
-        // Tests, make run and make shot pass their own notes folder. They keep settings in memory,
-        // so one run's changes never reach the next run or the user's settings.
         #if DEBUG || PERF_PROBES
-        let isolated = LaunchOptions(arguments: CommandLine.arguments).notesRoot != nil
+        let isolated = Self.runsIsolated(arguments: CommandLine.arguments, environment: ProcessInfo.processInfo.environment)
         #else
         let isolated = false
         #endif
@@ -47,6 +45,15 @@ import OSLog
             panel.rememberSize = { settings.panelSize = $0 }
         }
     }
+
+    #if DEBUG || PERF_PROBES
+    /// Tests, make run and make shot pass their own notes folder, and the unit test host runs inside
+    /// XCTest. Each keeps settings in memory, so it never reads the user's notes folder or changes
+    /// the user's settings (M8-P2-4).
+    static func runsIsolated(arguments: [String], environment: [String: String]) -> Bool {
+        LaunchOptions(arguments: arguments).notesRoot != nil || environment["XCTestConfigurationFilePath"] != nil
+    }
+    #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
