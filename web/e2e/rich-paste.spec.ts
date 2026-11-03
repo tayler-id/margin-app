@@ -71,6 +71,12 @@ test("a web page's headings, emphasis, links, code, lists, quotes, rules and lin
   );
 });
 
+test("WebKit's own paste HTML, with non-breaking spaces for every space, pastes with plain spaces and its emphasis intact", async ({ page }) => {
+  await openNote(page, "|");
+  await paste(page, { html: fixture("webkit.html"), plain: "Ship Friday via the site" });
+  expect(await noteText(page)).toBe(["Ship **Friday** via [the site](https://example.com/download)", "", "**Bold after a space** then two", "", "```", "keep code", "```"].join("\n"));
+});
+
 test("Google Docs styles become bold, italic and strikethrough, and its bold wrapper does not bold the whole paste", async ({ page }) => {
   await openNote(page, "|");
   await paste(page, { html: fixture("google-docs.html"), plain: "Plan ship on Friday or Monday\nSecond paragraph" });

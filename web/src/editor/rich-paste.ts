@@ -108,6 +108,10 @@ let shared: TurndownService | undefined;
 export function htmlToMarkdown(html: string): string | null {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   for (const node of body.querySelectorAll("br.Apple-interchange-newline")) node.remove();
+  // WebKit hands a paste over with every space as a non-breaking one. Plain spaces keep the
+  // note free of invisible characters and let turndown move spaces outside emphasis.
+  const text = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  for (let node = text.nextNode(); node; node = text.nextNode()) node.nodeValue = (node.nodeValue ?? "").replaceAll("\u00a0", " ");
   if (codeEditorCopy(body)) return null;
   const elements = [...body.querySelectorAll("*")];
   const meaningful = elements.some((node) => (node.matches(markup) && !docsWrapper(node)) || styledSpan(node)) || body.querySelectorAll("p").length > 1;
