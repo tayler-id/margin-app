@@ -31,6 +31,57 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// A run with its own notes folder keeps snapshots inside it instead.
     private var snapshotsOverride: URL?
     let index = NoteIndex()
+    /// Where pins are kept. In memory unless the app points it at pins.json.
+    var pins = PinStore(file: nil)
+    /// The open folder's pinned notes, which an empty search lists first.
+    private(set) var pinned: [NoteID] = []
+    /// Each pinned note's inode, so a move outside Margin keeps its pin.
+    private var pinInodes: [NoteID: Int] = [:]
+
+    func togglePin(_ id: NoteID) async {
+        guard let store else { return }
+        if let at = pinned.firstIndex(of: id) { pinned.remove(at: at) } else { pinned.append(id) }
+        savePins()
+        await rememberPinInodes(store)
+        await search(query)
+    }
+
+    private func savePins() {
+        if let folder { pins.set(pinned, in: folder) }
+    }
+
+    private func rememberPinInodes(_ store: NoteStore) async {
+        var inodes: [NoteID: Int] = [:]
+        for id in pinned { inodes[id] = await store.inode(id) }
+        pinInodes = inodes
+    }
+
+    private func loadPins(for folder: URL, store: NoteStore) async {
+        let listed = Set(notes.map(\.id))
+        let saved = pins.pins(in: folder)
+        pinned = saved.filter(listed.contains)
+        if pinned != saved { savePins() }
+        await rememberPinInodes(store)
+    }
+
+    /// A pinned note whose path went away keeps its pin at the path its inode turned up at, and
+    /// loses it otherwise, as when it went to the Trash.
+    private func followPins(gone: Set<NoteID>, candidates: [NoteID], store: NoteStore) async {
+        let lost = pinned.filter(gone.contains)
+        guard !lost.isEmpty else { return }
+        for id in lost {
+            var moved: NoteID?
+            if let wanted = pinInodes[id] {
+                for candidate in candidates where await store.inode(candidate) == wanted {
+                    moved = candidate
+                    break
+                }
+            }
+            if let moved, let at = pinned.firstIndex(of: id) { pinned[at] = moved } else { pinned.removeAll { $0 == id } }
+        }
+        savePins()
+        await rememberPinInodes(store)
+    }
     private var watcher: FolderWatcher?
     private var watching: Task<Void, Never>?
     /// What the search field holds, and the notes the list shows for it.
@@ -84,10 +135,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         query = text
         // A folder that went away takes its scope with it.
         if let scope, !folders.contains(scope) { self.scope = nil }
-        let found = text.isEmpty ? Self.newestFirst(notes) : await index.search(text)
+        let found = text.isEmpty ? Self.pinnedFirst(Self.newestFirst(notes), pinned: Set(pinned)) : await index.search(text)
         guard query == text else { return }
         results = found.filter { inScope($0) }
         onResultsChanged?()
+    }
+
+    private static func pinnedFirst(_ notes: [NoteMeta], pinned: Set<NoteID>) -> [NoteMeta] {
+        notes.filter { pinned.contains($0.id) } + notes.filter { !pinned.contains($0.id) }
     }
 
     private static func newestFirst(_ notes: [NoteMeta]) -> [NoteMeta] {
@@ -711,6 +766,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let kept = Set(scanned.map(\.id))
             let before = Set(notes.map(\.id))
             for meta in notes where !kept.contains(meta.id) { await index.remove(meta.id) }
+            await followPins(gone: before.subtracting(kept), candidates: scanned.map(\.id).filter { !before.contains($0) }, store: store)
             await index.build(root: store.root, notes: scanned)
             await reached(.indexed)
             guard self.store === store else { return }
@@ -726,6 +782,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 changes.gone.contains { note.id.relativePath == $0 || note.id.relativePath.hasPrefix($0 + "/") }
             }.map(\.id))
             for id in gone { await index.remove(id) }
+            await followPins(gone: gone, candidates: changes.updated.map(\.meta.id), store: store)
             var byID = Dictionary(notes.filter { !gone.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for note in changes.updated {
                 byID[note.meta.id] = note.meta
@@ -756,6 +813,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         self.store = store
         self.folder = folder
         openNote = nil
+        pinned = []
         onFolderReady?()
         do {
             try await store.pruneSnapshots()
@@ -769,6 +827,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             // A later folder switch that finished meanwhile keeps its own list.
             guard self.store === store else { return }
             notes = scanned
+            await loadPins(for: folder, store: store)
             await search(query)
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
             await index.build(root: folder, notes: notes)

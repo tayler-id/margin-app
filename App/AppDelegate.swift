@@ -39,6 +39,8 @@ import OSLog
         editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL, remoteImages: settings.remoteImages)
         panel = PanelController(editor: editor.container, list: list.view)
         model = AppModel(editor: editor, settings: settings)
+        // Isolated runs, tests among them, keep pins in memory and never touch the user's pins.json.
+        model.pins = PinStore(file: isolated ? nil : PinStore.standardFile)
         super.init()
         if !isolated {
             panel.rememberedSize = settings.panelSize
@@ -364,6 +366,12 @@ import OSLog
         }
     }
 
+    /// ⌥⌘P: pins or unpins the selected note, or the open one when no row is selected.
+    @objc func togglePinNote(_ sender: Any?) {
+        guard let id = list.selectedNote ?? model.openNote else { return }
+        Task { await model.togglePin(id) }
+    }
+
     /// ⌘⇧P.
     @objc func togglePin(_ sender: Any?) {
         panel.togglePin()
@@ -466,6 +474,11 @@ extension AppDelegate: NSMenuItemValidation {
     /// focused trashes nothing.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleLaunchAtLogin(_:)) { menuItem.state = loginItem.isEnabled ? .on : .off }
+        if menuItem.action == #selector(togglePinNote(_:)) {
+            let id = list.selectedNote ?? model.openNote
+            menuItem.title = id.map(model.pinned.contains) == true ? "Unpin Note" : "Pin Note"
+            return id != nil
+        }
         return menuItem.action != #selector(trashNote(_:)) || (panel.isOpen && panel.listOrSearchHasFocus)
     }
 }

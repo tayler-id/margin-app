@@ -47,6 +47,7 @@ import AppKit
         let store = model.store
         list.snippet = { meta, query in await store?.snippet(meta.id, query: query) }
         list.showFolders(model.folders, scope: model.scope)
+        list.pinned = Set(model.pinned)
         list.show(model.results, query: model.query)
         list.select(model.openNote)
     }

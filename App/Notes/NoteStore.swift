@@ -78,6 +78,11 @@ actor NoteStore {
         return moved
     }
 
+    /// The note's inode now, so a pin can follow the note when it moves outside Margin.
+    func inode(_ id: NoteID) -> Int? {
+        (try? url(for: id)).flatMap(inode(of:))
+    }
+
     private func inode(of url: URL) -> Int? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? Int
     }

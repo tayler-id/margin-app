@@ -66,6 +66,8 @@ import AppKit
     private var searchPlaceholder: String?
 
     private(set) var rows: [NoteID] = []
+    /// Notes whose rows show the pin glyph.
+    var pinned: Set<NoteID> = []
 
     /// The folder menu above the list: All Notes, then each folder that holds a note.
     let scopeButton = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -206,6 +208,7 @@ import AppKit
         guard let meta = metas[id] else { return }
         cell.title.stringValue = meta.title
         cell.time.stringValue = RelativeTime.format(meta.modified, now: now())
+        cell.pin.isHidden = !pinned.contains(id)
         if let loaded = snippets[id], loaded.modified == meta.modified {
             cell.showDetail(folder: meta.folder, snippet: loaded.snippet)
         } else {
@@ -412,6 +415,8 @@ final class NoteCellView: NSTableCellView {
     let title = NSTextField(labelWithString: "")
     let time = NSTextField(labelWithString: "")
     let detail = NSTextField(labelWithString: "")
+    /// A 9-point pin.fill in tertiaryLabelColor before the time on a pinned row (U5).
+    let pin = NSImageView()
 
     var isSelectedRow = false {
         didSet { title.font = .systemFont(ofSize: 13, weight: isSelectedRow ? .semibold : .medium) }
@@ -433,13 +438,17 @@ final class NoteCellView: NSTableCellView {
         time.font = .systemFont(ofSize: 11)
         time.textColor = .secondaryLabelColor
         time.alignment = .right
+        pin.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: "Pinned")
+        pin.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .regular)
+        pin.contentTintColor = .tertiaryLabelColor
+        pin.isHidden = true
         title.lineBreakMode = .byTruncatingTail
         title.maximumNumberOfLines = 1
         title.cell?.truncatesLastVisibleLine = true
         detail.cell?.wraps = true
         detail.maximumNumberOfLines = 2
         detail.cell?.truncatesLastVisibleLine = true
-        for view in [title, time, detail] {
+        for view in [title, time, detail, pin] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -451,6 +460,8 @@ final class NoteCellView: NSTableCellView {
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             time.firstBaselineAnchor.constraint(equalTo: title.firstBaselineAnchor),
             time.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 8),
+            pin.trailingAnchor.constraint(equalTo: time.leadingAnchor, constant: -4),
+            pin.centerYAnchor.constraint(equalTo: time.centerYAnchor),
             time.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             detail.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 3),
             detail.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
@@ -466,6 +477,7 @@ final class NoteCellView: NSTableCellView {
     func showCreate(_ title: String) {
         self.title.stringValue = "Create \"\(title)\""
         time.stringValue = ""
+        pin.isHidden = true
         detail.attributedStringValue = NSAttributedString()
     }
 
