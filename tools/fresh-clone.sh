@@ -3,11 +3,13 @@
 # build/fresh-clone.log here. bootstrap fetches npm packages from the lockfile and Playwright's
 # WebKit, and e2e and perf put the panel on screen, so this runs only with the owner's yes and
 # while they are away. Commits stay local: the clone is made from this folder, with no remote.
+# TARGETS picks fewer targets, such as "bootstrap check" while the owner is at the Mac, and LOG
+# names the log. Playwright's WebKit downloads into the clone, not the shared cache.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 here="$PWD"
 clone="$(mktemp -d -t margin-clone)/margin"
-log="$here/build/fresh-clone.log"
+log="$here/${LOG:-build/fresh-clone.log}"
 mkdir -p build
 {
   echo "fresh clone of $(git rev-parse --short HEAD) into ${clone}, $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -15,7 +17,8 @@ mkdir -p build
 } > "$log" 2>&1
 cd "$clone" || exit 1
 git remote remove origin
-for target in bootstrap check e2e perf; do
+export PLAYWRIGHT_BROWSERS_PATH="$clone/web/.playwright-browsers"
+for target in ${TARGETS:-bootstrap check e2e perf}; do
   echo "== make ${target}" >> "$log"
   start=$(date +%s)
   if make "$target" >> "$log" 2>&1; then
@@ -26,5 +29,5 @@ for target in bootstrap check e2e perf; do
     exit 1
   fi
 done
-echo "all four targets passed in the fresh clone" >> "$log"
+echo "all of ${TARGETS:-bootstrap check e2e perf} passed in the fresh clone" >> "$log"
 tail -5 "$log"
