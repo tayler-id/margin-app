@@ -84,6 +84,37 @@ final class SearchKeysUITests: XCTestCase {
     }
 
     @MainActor
+    func testCommandNNamesANewNoteAndPutsTheCursorInIt() throws {
+        let app = try launchMargin(notes: notes)
+        let editor = openPanel(app)
+        let search = app.searchFields["SearchField"]
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertEqual(search.placeholderValue, "Title for new note")
+        app.typeText("Apple")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(try file(app, "Apple 2.md", holds: ""), "Apple is taken, so the new note is Apple 2.md, empty")
+        app.typeText("crust")
+        XCTAssertTrue(shows(editor, "crust"))
+        XCTAssertTrue(try file(app, "Apple 2.md", holds: "crust"), "the cursor is in the new note")
+        XCTAssertEqual(search.placeholderValue, "Search or create")
+    }
+
+    @MainActor
+    func testNewNoteInTheStatusMenuOpensThePanelForATitleAndCleansIt() throws {
+        let app = try launchMargin(notes: notes)
+        app.statusItems["MarginStatusItem"].rightClick()
+        // The hidden main menu has a New Note item too, so the query stays inside the status item.
+        let item = app.statusItems["MarginStatusItem"].descendants(matching: .menuItem)["New Note"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "the status menu offers New Note")
+        item.click()
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "New Note opened the panel")
+        XCTAssertEqual(app.searchFields["SearchField"].placeholderValue, "Title for new note")
+        app.typeText("Trip: plans/ideas")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(try file(app, "Trip- plans-ideas.md", holds: ""), "/ and : became -")
+    }
+
+    @MainActor
     func testEscClearsTheSearchThenClosesThePanel() throws {
         let app = try launchMargin(notes: notes)
         _ = openPanel(app)

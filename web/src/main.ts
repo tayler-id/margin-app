@@ -1,6 +1,6 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
-import { Compartment, EditorSelection, EditorState, Transaction } from "@codemirror/state";
-import { EditorView, drawSelection, keymap } from "@codemirror/view";
+import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } from "@codemirror/state";
+import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
 import { decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
@@ -226,7 +226,13 @@ const panes = document.createElement("div");
 panes.className = "panes";
 panes.dataset.mode = "edit";
 document.body.append(panes);
-const view = new EditorView({ state: stateFor(""), parent: panes });
+/** The editor before native opens a note. It is read-only, so text typed there is never dropped. */
+function noNoteState(): EditorState {
+  const hint = placeholder("Type a title in the search field and press Enter to create a note.");
+  return stateFor("", undefined, true).update({ effects: StateEffect.appendConfig.of(hint) }).state;
+}
+
+const view = new EditorView({ state: noNoteState(), parent: panes });
 const preview = document.createElement("article");
 preview.className = "preview";
 preview.setAttribute("aria-label", "Preview");

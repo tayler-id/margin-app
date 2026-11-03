@@ -286,6 +286,29 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("New folder/Fresh.md"), encoding: .utf8), "fresh\n")
     }
 
+    func testCreatingATakenNameInAnyCaseAddsTheFirstFreeNumber() async throws {
+        let store = NoteStore(root: root)
+        let first = try await store.create(title: "Groceries")
+        let second = try await store.create(title: "groceries")
+        XCTAssertEqual([first, second], [NoteID(relativePath: "Groceries 2.md"), NoteID(relativePath: "groceries 3.md")])
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Groceries 2.md"), encoding: .utf8), "")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Groceries.md"), encoding: .utf8), "# Groceries.md\n", "the taken note keeps its text")
+    }
+
+    func testCreatingCountsADecomposedNameAndAnICloudPlaceholderAsTaken() async throws {
+        try Data().write(to: root.appendingPathComponent(".Plan.md.icloud"))
+        let store = NoteStore(root: root)
+        let cafe = try await store.create(title: "Caf\u{E9}")
+        let plan = try await store.create(title: "Plan")
+        XCTAssertEqual([cafe, plan], [NoteID(relativePath: "Caf\u{E9} 2.md"), NoteID(relativePath: "Plan 2.md")])
+    }
+
+    func testCreatingCleansTheTitleIntoAFileName() async throws {
+        let id = try await NoteStore(root: root).create(title: " Q3: plans/ideas\n")
+        XCTAssertEqual(id, NoteID(relativePath: "Q3- plans-ideas.md"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("Q3- plans-ideas.md").path))
+    }
+
     func testNotesLocationPrefersTheOverrideThenTheSavedFolderThenAsks() {
         let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
         let override = URL(fileURLWithPath: "/tmp/notes", isDirectory: true)

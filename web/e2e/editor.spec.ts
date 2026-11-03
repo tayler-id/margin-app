@@ -72,6 +72,21 @@ test("a read-only note shows its reason as a banner and refuses typing", async (
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 
+test("until a note opens, the editor refuses typing and says how to create a note", async ({ page }) => {
+  await openEditorPage(page);
+  const hint = page.locator(".cm-placeholder");
+  await expect(hint).toHaveText("Type a title in the search field and press Enter to create a note.");
+  await page.locator(".cm-content").click();
+  await page.keyboard.type("lost");
+  await page.keyboard.press("Enter");
+  await expect(hint).toHaveCount(1);
+  await receive(page, { type: "openDocument", epoch: 1, id: "Fresh.md", text: "", profile: "all" });
+  await expect(hint).toHaveCount(0);
+  await page.locator(".cm-content").click();
+  await page.keyboard.type("kept");
+  await expect(page.locator(".cm-content")).toHaveText("kept");
+});
+
 test("spell check, autocorrect and sentence capitalization are on in the editor", async ({ page }) => {
   await openEditorPage(page);
   const content = page.locator(".cm-content");

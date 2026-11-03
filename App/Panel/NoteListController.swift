@@ -29,6 +29,9 @@ import AppKit
     var onClose: (() -> Void)?
     /// The search text the Create row offers, nil when the list has no Create row.
     private(set) var createTitle: String?
+    /// True from ⌘N until a note is created, Esc, or focus leaves the search field.
+    private var askingForTitle = false
+    private var searchPlaceholder: String?
 
     private(set) var rows: [NoteID] = []
     private var metas: [NoteID: NoteMeta] = [:]
@@ -153,9 +156,19 @@ extension NoteListController: NSSearchFieldDelegate {
         switch selector {
         case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
         case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
-        case #selector(NSResponder.insertNewline(_:)): activateSelection()
+        case #selector(NSResponder.insertNewline(_:)):
+            if askingForTitle, let field = control as? NSTextField {
+                endNewNote(in: field)
+                onCreate?(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
+            } else {
+                activateSelection()
+            }
         case #selector(NSResponder.cancelOperation(_:)):
-            if let field = control as? NSTextField, !field.stringValue.isEmpty {
+            if askingForTitle, let field = control as? NSTextField {
+                endNewNote(in: field)
+                field.stringValue = ""
+                onSearch?("")
+            } else if let field = control as? NSTextField, !field.stringValue.isEmpty {
                 field.stringValue = ""
                 onSearch?("")
             } else {
@@ -164,6 +177,33 @@ extension NoteListController: NSSearchFieldDelegate {
         default: return false
         }
         return true
+    }
+
+    /// ⌘N: empties the search field and asks for a title. Enter then creates a note with the typed
+    /// title, even when a note already has it, and the field goes back to searching.
+    func beginNewNote(in field: NSSearchField) {
+        if !askingForTitle { searchPlaceholder = field.placeholderString }
+        askingForTitle = true
+        field.placeholderString = "Title for new note"
+        field.stringValue = ""
+        onSearch?("")
+    }
+
+    /// Focus leaving the search field ends a ⌘N. Making the field first responder again also ends
+    /// its editing and starts it anew, so the mode ends only if the field is still not editing once
+    /// the current event is done.
+    func controlTextDidEndEditing(_ obj: Notification) {
+        guard askingForTitle, let field = obj.object as? NSTextField else { return }
+        DispatchQueue.main.async { [weak self, weak field] in
+            guard let self, let field, field.currentEditor() == nil else { return }
+            endNewNote(in: field)
+        }
+    }
+
+    private func endNewNote(in field: NSTextField) {
+        guard askingForTitle else { return }
+        askingForTitle = false
+        field.placeholderString = searchPlaceholder
     }
 
     /// ⌘Enter: a note titled with the search text, even when other notes match.

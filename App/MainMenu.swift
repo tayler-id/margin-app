@@ -24,6 +24,7 @@ import AppKit
 
         // Menu keys reach the app before the search field's editor does, so ⌘Enter lands here.
         let note = NSMenu(title: "Note")
+        note.addItem(withTitle: "New Note", action: #selector(AppDelegate.newNote(_:)), keyEquivalent: "n")
         note.addItem(withTitle: "Find Notes", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "l")
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
         note.addItem(.separator())
@@ -59,6 +60,9 @@ import AppKit
 @MainActor enum StatusMenu {
     static func make(target: AnyObject?) -> NSMenu {
         let menu = NSMenu()
+        let new = NSMenuItem(title: "New Note", action: #selector(AppDelegate.newNote(_:)), keyEquivalent: "")
+        new.target = target
+        menu.addItem(new)
         let browse = NSMenuItem(title: "Browse Snapshots…", action: #selector(AppDelegate.browseSnapshots(_:)), keyEquivalent: "")
         browse.target = target
         menu.addItem(browse)

@@ -239,7 +239,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
-    /// Writes an empty note titled `title` and opens it. A note with that name opens as it is.
+    /// Writes an empty note named from `title`, numbered when the name is taken, and opens it.
     func create(title: String) async {
         guard let store else { return }
         do {

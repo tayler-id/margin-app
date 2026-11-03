@@ -99,6 +99,62 @@ final class SearchKeysTests: XCTestCase {
         XCTAssertEqual(created, ["Groceries"], "even when a note matches; blank text creates nothing")
     }
 
+    func testCommandNEmptiesTheFieldAndAsksForATitle() {
+        var searched: [String] = []
+        list.onSearch = { searched.append($0) }
+        field.placeholderString = "Search or create"
+        list.beginNewNote(in: field)
+        XCTAssertEqual([field.stringValue, field.placeholderString], ["", "Title for new note"])
+        XCTAssertEqual(searched, [""], "the list shows every note again")
+    }
+
+    func testEnterAfterCommandNCreatesTheTypedTitleEvenWhenANoteHasIt() {
+        var created: [String] = []
+        var activated: [NoteID] = []
+        list.onCreate = { created.append($0) }
+        list.onActivate = { activated.append($0) }
+        field.placeholderString = "Search or create"
+        list.beginNewNote(in: field)
+        field.stringValue = "Groceries "
+        list.show([groceries], query: "Groceries ")
+        XCTAssertTrue(press(#selector(NSResponder.insertNewline(_:))))
+        XCTAssertEqual(created, ["Groceries"])
+        XCTAssertEqual(field.placeholderString, "Search or create", "the field searches again")
+        press(#selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual([created.count, activated.count], [1, 1], "the next Enter opens the matching note")
+    }
+
+    func testEnterAfterCommandNWithNoTitleStillCreatesANote() {
+        var created: [String] = []
+        list.onCreate = { created.append($0) }
+        list.beginNewNote(in: field)
+        press(#selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual(created, [""], "the store names a blank title Untitled")
+    }
+
+    func testEscOrLeavingTheFieldAfterCommandNGoesBackToSearching() {
+        var closed = 0
+        list.onClose = { closed += 1 }
+        field.placeholderString = "Search or create"
+        list.beginNewNote(in: field)
+        XCTAssertEqual(field.placeholderString, "Title for new note")
+        press(#selector(NSResponder.cancelOperation(_:)))
+        XCTAssertEqual(field.placeholderString, "Search or create")
+        XCTAssertEqual(closed, 0, "Esc on the empty field ends the new note and leaves the panel open")
+        list.beginNewNote(in: field)
+        list.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification, object: field))
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        XCTAssertEqual(field.placeholderString, "Search or create")
+        press(#selector(NSResponder.cancelOperation(_:)))
+        XCTAssertEqual(closed, 1, "and the next Esc closes as usual")
+    }
+
+    func testCommandNIsAMenuKey() throws {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        let new = try XCTUnwrap(items.first { $0.keyEquivalent == "n" && $0.keyEquivalentModifierMask == .command })
+        XCTAssertEqual([new.title, new.action.map(NSStringFromSelector)], ["New Note", "newNote:"])
+    }
+
     func testCommandLAndCommandEnterAreMenuKeys() throws {
         let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
         let focus = try XCTUnwrap(items.first { $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .command })

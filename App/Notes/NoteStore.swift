@@ -288,13 +288,22 @@ actor NoteStore {
         throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: attachmentsFolder])
     }
 
-    /// Writes an empty note named `title` at the root and returns its id. A note that already has
-    /// that name is left as it is and returned.
+    /// Writes an empty note at the root, named from `title` by `NoteName.clean`, and returns its id.
+    /// A name taken in any case or Unicode form, or by an iCloud placeholder, gets the first free
+    /// number: "Groceries 2.md". Swift compares strings by canonical equivalence, so a decomposed
+    /// name on disk matches the composed title.
     func create(title: String) throws -> NoteID {
-        let id = NoteID(relativePath: title + ".md")
-        let url = try url(for: id)
-        if !FileManager.default.fileExists(atPath: url.path) { try replace(url, with: Data()) }
-        return id
+        let name = NoteName.clean(title)
+        let taken = Set(try FileManager.default.contentsOfDirectory(atPath: root.path).map { $0.lowercased() })
+        for number in 1...999 {
+            let file = (number == 1 ? name : "\(name) \(number)") + ".md"
+            let key = file.lowercased()
+            guard !taken.contains(key), !taken.contains(".\(key).icloud") else { continue }
+            let id = NoteID(relativePath: file)
+            try replace(try url(for: id), with: Data())
+            return id
+        }
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: root.appendingPathComponent(name + ".md").path])
     }
 
     enum SaveOutcome: Equatable, Sendable {

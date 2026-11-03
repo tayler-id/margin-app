@@ -236,6 +236,14 @@ import OSLog
         }
     }
 
+    /// ⌘N, and New Note in the status item menu: the panel opens with an empty search field that
+    /// asks for the new note's title.
+    @objc func newNote(_ sender: Any?) {
+        if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+        list.beginNewNote(in: panel.searchField)
+        panel.focusSearch()
+    }
+
     /// ⌘W.
     @objc func closePanel(_ sender: Any?) {
         if panel.isOpen { panel.close() }
