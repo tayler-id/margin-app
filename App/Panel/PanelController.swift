@@ -3,6 +3,14 @@ import AppKit
 final class MarginPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
+    /// The list, the buttons and the folder menu draw no focus ring as they take focus. The search
+    /// field shows focus as its own neutral surface.
+    @discardableResult
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        (responder as? NSView)?.focusRingType = .none
+        return super.makeFirstResponder(responder)
+    }
+
     /// Esc that nothing inside the panel took: the search field and the page each handle their own first.
     var onCancel: (() -> Void)?
 
@@ -26,7 +34,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     static let listWidth: CGFloat = 248
 
     let panel: MarginPanel
-    let searchField = NSSearchField()
+    let searchField = MarginSearchField()
 
     private let editor: NSView
     private let list: NSView

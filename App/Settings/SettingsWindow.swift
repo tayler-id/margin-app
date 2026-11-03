@@ -186,6 +186,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .focusEffectDisabled()
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -208,11 +209,22 @@ private struct AttachmentsField: View {
     }
 }
 
+/// A window whose views draw no focus ring. SwiftUI builds its switches, pop-ups and steppers on
+/// AppKit views that keep the system's accent ring, and `.focusEffectDisabled()` does not reach them,
+/// so each view loses its ring as it takes focus, by click or by Tab.
+final class RinglessWindow: NSWindow {
+    @discardableResult
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        (responder as? NSView)?.focusRingType = .none
+        return super.makeFirstResponder(responder)
+    }
+}
+
 /// The Settings window, opened with ⌘, and kept for the life of the app.
 @MainActor final class SettingsWindow {
     let model: SettingsModel
     private(set) lazy var window: NSWindow = {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+        let window = RinglessWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
         window.title = "Settings"
         window.identifier = NSUserInterfaceItemIdentifier("Settings")
         window.styleMask = [.titled, .closable]
