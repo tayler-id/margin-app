@@ -15,7 +15,8 @@ private struct SplitMix64 {
 
 /// M10.1: random actions through the real panel for MARGIN_SOAK_MINUTES (30 by default) from
 /// MARGIN_SOAK_SEED, while a model holds what every note should contain. At the end the panel
-/// closes, tools/soak.sh runs `leaks` on the app, and the notes folder must match the model.
+/// closes, tools/soak.sh runs `leaks` on the app and judges it against an idle launch, and the
+/// notes folder must match the model.
 /// tools/e2e.sh leaves this class out of the full suite; `make soak` runs it.
 final class SoakUITests: XCTestCase {
     override func setUpWithError() throws {
@@ -29,10 +30,12 @@ final class SoakUITests: XCTestCase {
         let environment = ProcessInfo.processInfo.environment
         let seed = UInt64(environment["MARGIN_SOAK_SEED"] ?? "") ?? 1
         let minutes = Double(environment["MARGIN_SOAK_MINUTES"] ?? "") ?? 30
-        let markers = URL(fileURLWithPath: environment["MARGIN_SOAK_DIR"] ?? NSTemporaryDirectory()).appendingPathComponent("margin-soak-\(seed)")
+        let markers = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("margin-soak-\(seed)")
         try FileManager.default.createDirectory(at: markers, withIntermediateDirectories: true)
         var random = SplitMix64(state: seed)
-        var model = ["Groceries": "oat milk\n", "Ideas": "plan\n", "Desk": "lamp\n"]
+        // The notes end mid-sentence, so text typed at the end never starts a sentence for macOS to
+        // capitalize.
+        var model = ["Groceries": "oat milk", "Ideas": "plan", "Desk": "lamp"]
         let app = try launchMargin(notes: model.map { (path: "\($0.key).md", text: $0.value, modified: Date()) })
         let root = try XCTUnwrap(app.launchArguments.last)
         var open = false
@@ -57,9 +60,12 @@ final class SoakUITests: XCTestCase {
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             editor.click()
             editor.typeKey(.downArrow, modifierFlags: .command)
-            let text = (0..<(1 + random.below(4))).map { _ in words[random.below(words.count)] }.joined(separator: " ")
+            var text = (0..<(1 + random.below(4))).map { _ in words[random.below(words.count)] }.joined(separator: " ")
+            // macOS capitalizes the first word typed into an empty note on some runs and not others
+            // (9 of 134 new notes in seed 1793665816), so that word goes in capitalized.
+            if (model[title] ?? "").isEmpty { text = text.prefix(1).uppercased() + text.dropFirst() }
             editor.typeText(" " + text)
-            model[title] = (model[title] ?? "").trimmingCharacters(in: .newlines) + " " + text + ((model[title] ?? "").hasSuffix("\n") ? "\n" : "")
+            model[title] = (model[title] ?? "") + " " + text
         }
 
         while Date() < deadline {
@@ -117,7 +123,7 @@ final class SoakUITests: XCTestCase {
         let waited = NSPredicate { _, _ in FileManager.default.fileExists(atPath: leaksDone.path) }
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: waited, object: nil)], timeout: 600), .completed, "tools/soak.sh ran leaks")
         let status = try String(contentsOf: leaksDone, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-        XCTAssertEqual(status, "0", "leaks found leaks; see the soak log")
+        XCTAssertEqual(status, "0", "leaks found a leak an idle launch does not have; see the soak log")
         XCTAssertNotEqual(app.state, .notRunning, "Margin was still running at the end")
 
         let files = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".md") }.sorted()

@@ -417,7 +417,7 @@ Tests alone are not proof that a feature works. A plan box closes only with the 
 - **Web behavior tests** (Playwright WebKit). The built editor page loads with a fake bridge. Keyboard scenarios assert document text and DOM: smart lists, every editor shortcut, paste handling, find and replace, wikilink completion, preview checkbox toggles, scroll sync.
 - **End-to-end tests** (XCUITest). The real app, real status item, a temporary notes folder passed with `-MarginNotesRoot <path>` (Debug only). Create, search, edit, rename, delete, undo delete, quit-flush, Esc rules, outside-click close, pin, ⌘A and friends in both the search field and the editor, ⌘⌫ meaning in the editor versus the list.
 - **Accessibility audit**. `XCUIApplication.performAccessibilityAudit()` on the panel in every mode. VoiceOver labels on every control.
-- **Soak**. A seeded random-action run for 30 minutes through the e2e harness. Zero crashes, `leaks` reports zero leaks, the notes folder matches the model's expectation at the end.
+- **Soak**. A seeded random-action run for 30 minutes through the e2e harness. Zero crashes, `leaks` finds nothing beyond what an idle launch of the same build leaks, and the notes folder matches the model's expectation at the end. macOS 26.5.1 leaks three LinkServices connections in every AppKit app at launch, which is why the soak compares against an idle launch.
 - **Watch it fail**. Every new test or harness fails once on purpose before it counts, with the failure output quoted in `docs/trail.tsv`. A harness that can only pass is not a test.
 - **Screenshots** capture the panel window only, never the full screen, because the full screen shows the owner's other work.
 
