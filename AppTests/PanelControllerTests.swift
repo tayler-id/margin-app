@@ -120,4 +120,18 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertTrue(panel.panel.collectionBehavior.contains(.canJoinAllSpaces))
         XCTAssertTrue(panel.panel.collectionBehavior.contains(.fullScreenAuxiliary))
     }
+
+    /// The first-run question fills the panel with no list divider through it, and the divider
+    /// comes back with the list once a folder is chosen, unless ⌘\ hid the list.
+    func testTheFirstRunViewHidesTheListDivider() {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        panel.showFirstRun(NSView())
+        XCTAssertTrue(panel.divider.isHidden, "no divider through the first-run question")
+        panel.showEditor()
+        XCTAssertFalse(panel.divider.isHidden)
+        panel.toggleList()
+        panel.showFirstRun(NSView())
+        panel.showEditor()
+        XCTAssertTrue(panel.divider.isHidden, "⌘\\ still has the list hidden")
+    }
 }

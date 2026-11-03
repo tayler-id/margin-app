@@ -39,7 +39,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     private let editor: NSView
     private let list: NSView
     private let listWidth: NSLayoutConstraint
-    private let divider = NSBox()
+    let divider = NSBox()
     private var firstRun: NSView?
 
     /// The search field spans the top. Below it the note list takes a fixed column on the left,
@@ -233,6 +233,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         ])
         editor.isHidden = true
         list.isHidden = true
+        divider.isHidden = true
         firstRun = view
     }
 
@@ -240,7 +241,8 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         firstRun?.removeFromSuperview()
         firstRun = nil
         editor.isHidden = false
-        list.isHidden = false
+        list.isHidden = !listShown
+        divider.isHidden = !listShown
     }
 
     /// ⌘L: the caret goes to the search field with its text selected, so typing replaces it.
