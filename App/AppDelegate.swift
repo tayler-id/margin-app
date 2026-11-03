@@ -413,9 +413,11 @@ import OSLog
     }
 
     private func setLaunchAtLogin(_ on: Bool) {
+        settingsWindow.model.launchAtLoginProblem = nil
         do {
             try loginItem.setEnabled(on)
         } catch {
+            settingsWindow.model.launchAtLoginProblem = error.localizedDescription
             Logger(subsystem: "com.tayler.margin", category: "login").error("could not turn launch at login \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
         }
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)

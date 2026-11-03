@@ -33,4 +33,19 @@ final class LoginItemTests: XCTestCase {
         XCTAssertFalse(model.launchAtLogin)
         XCTAssertEqual(told, [false])
     }
+
+    /// A copy of Margin outside /Applications never registers itself, from Settings or the menu (M8-P2-3).
+    func testOnlyTheCopyInApplicationsRegisters() throws {
+        var calls: [String] = []
+        let service = SystemLoginItem.Service(register: { calls.append("register") }, unregister: { calls.append("unregister") })
+        let built = SystemLoginItem(bundle: URL(fileURLWithPath: "/Users/someone/Projects/margin/build/DerivedData/Build/Products/Debug/Margin.app"), service: service)
+        XCTAssertThrowsError(try built.setEnabled(true)) { error in
+            XCTAssertEqual(error as? SystemLoginItem.Refusal, .notInApplications)
+            XCTAssertEqual(error.localizedDescription, "Launch at login works once Margin is in the Applications folder.")
+        }
+        try built.setEnabled(false)
+        XCTAssertEqual(calls, ["unregister"], "turning it off is always allowed")
+        try SystemLoginItem(bundle: installed, service: service).setEnabled(true)
+        XCTAssertEqual(calls, ["unregister", "register"])
+    }
 }

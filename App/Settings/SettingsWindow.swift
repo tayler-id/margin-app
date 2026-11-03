@@ -75,6 +75,8 @@ import SwiftUI
 
     /// Whether Margin opens at login. Change it through `setLaunchAtLogin`, which tells native.
     private(set) var launchAtLogin = false
+    /// Why launch at login could not change.
+    var launchAtLoginProblem: String?
     @ObservationIgnored var onLaunchAtLoginChange: (Bool) -> Void = { _ in }
 
     func setLaunchAtLogin(_ on: Bool) {
@@ -184,6 +186,11 @@ struct SettingsView: View {
                 }
                 Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                     .accessibilityIdentifier("LaunchAtLogin")
+                if let problem = model.launchAtLoginProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("LaunchAtLoginProblem")
+                }
             }
         }
         .formStyle(.grouped)

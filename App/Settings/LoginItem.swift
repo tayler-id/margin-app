@@ -10,6 +10,26 @@ import ServiceManagement
 }
 
 @MainActor final class SystemLoginItem: LoginItem {
+    /// SMAppService's calls, so a test can stand in for them.
+    struct Service {
+        var register: @MainActor () throws -> Void
+        var unregister: @MainActor () throws -> Void
+        static let mainApp = Service(register: { try SMAppService.mainApp.register() }, unregister: { try SMAppService.mainApp.unregister() })
+    }
+
+    enum Refusal: LocalizedError, Equatable {
+        case notInApplications
+        var errorDescription: String? { "Launch at login works once Margin is in the Applications folder." }
+    }
+
+    private let bundle: URL
+    private let service: Service
+
+    init(bundle: URL = Bundle.main.bundleURL, service: Service = .mainApp) {
+        self.bundle = bundle
+        self.service = service
+    }
+
     var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
 
     /// SMAppService's own word for the state, for the log.
@@ -23,8 +43,12 @@ import ServiceManagement
         }
     }
 
+    /// Turning it on registers only the copy in /Applications, so a build elsewhere never adds itself
+    /// to the user's login items. Turning it off is always allowed.
     func setEnabled(_ on: Bool) throws {
-        if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        guard on else { return try service.unregister() }
+        guard LoginItemDefault.isInstalled(bundle) else { throw Refusal.notInApplications }
+        try service.register()
     }
 }
 
@@ -34,10 +58,14 @@ import ServiceManagement
 }
 
 enum LoginItemDefault {
+    static func isInstalled(_ bundle: URL) -> Bool {
+        bundle.standardizedFileURL.path.hasPrefix("/Applications/")
+    }
+
     /// The first launch from /Applications turns launch at login on, once. Settings and the status
     /// item menu turn it off, and it stays off.
     @MainActor static func applyOnce(to item: any LoginItem, settings: AppSettings, bundle: URL) {
-        guard !settings.loginItemDefaulted, bundle.standardizedFileURL.path.hasPrefix("/Applications/") else { return }
+        guard !settings.loginItemDefaulted, isInstalled(bundle) else { return }
         settings.loginItemDefaulted = true
         do {
             try item.setEnabled(true)
