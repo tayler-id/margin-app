@@ -121,6 +121,11 @@ actor NoteStore {
 
     private var known: [NoteID: Known] = [:]
 
+    /// Notes Margin renamed or moved to the Trash, so a save still in flight under the old name
+    /// writes nothing. A note that comes back at that name, by create, restore, rename or read,
+    /// leaves the set.
+    private var departed: Set<NoteID> = []
+
     /// How many folder walks ran, so a test can see that a folder was not walked.
     private(set) var folderWalks = 0
 
@@ -244,6 +249,7 @@ actor NoteStore {
     /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see
     /// the read, and decodes them with TextCodec.
     func read(_ id: NoteID) throws -> LoadedNote {
+        departed.remove(id)
         let url = try url(for: id)
         if !FileManager.default.fileExists(atPath: url.path), placeholderMeta(id.relativePath) != nil {
             var refused = false
@@ -297,6 +303,7 @@ actor NoteStore {
         let file = try freeName(NoteName.clean(title), in: folder)
         let id = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
         try replace(try url(for: id), with: Data())
+        departed.remove(id)
         return id
     }
 
@@ -341,6 +348,7 @@ actor NoteStore {
         if let coordination { throw coordination }
         let location = try outcome.get()
         known[id] = nil
+        departed.insert(id)
         return location
     }
 
@@ -353,6 +361,7 @@ actor NoteStore {
         let file = try freeName(name.deletingPathExtension, in: folder, extension: name.pathExtension)
         let restored = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
         try move(location, to: try url(for: restored))
+        departed.remove(restored)
         return restored
     }
 
@@ -366,6 +375,8 @@ actor NoteStore {
         try move(source, to: try url(for: renamed))
         known[renamed] = known[id]
         known[id] = nil
+        departed.insert(id)
+        departed.remove(renamed)
         return renamed
     }
 
@@ -436,12 +447,13 @@ actor NoteStore {
         case written(Digest, conflictCopy: NoteID? = nil)
         /// The text matches what Margin last read or wrote, so nothing touched the disk.
         case unchanged
-        /// A newer version of this note was already written.
+        /// A newer version of this note was already written, or Margin renamed it or moved it to the Trash.
         case stale
         case readOnly
     }
 
     func write(_ id: NoteID, text: String, version: Int, at date: Date = Date()) throws -> SaveOutcome {
+        if departed.contains(id) { return .stale }
         let url = try url(for: id)
         let current = known[id] ?? Known(text: nil, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true), version: 0, readOnly: false)
         if current.readOnly { return .readOnly }

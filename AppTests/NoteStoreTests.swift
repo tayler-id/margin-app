@@ -400,6 +400,21 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Groceries.md"), encoding: .utf8), "new\n")
     }
 
+    func testAWriteToANoteThatMovedOrWentToTheTrashWritesNothing() async throws {
+        let store = NoteStore(root: root, trashItem: Self.trash(into: root.deletingLastPathComponent().appendingPathComponent("Trash-\(UUID().uuidString)")))
+        let groceries = NoteID(relativePath: "Groceries.md")
+        let plan = NoteID(relativePath: "Projects/Margin plan.md")
+        _ = try await store.read(groceries)
+        _ = try await store.read(plan)
+        _ = try await store.trash(groceries)
+        _ = try await store.rename(plan, to: "Roadmap")
+        let late = try await store.write(groceries, text: "late\n", version: 5)
+        let moved = try await store.write(plan, text: "late\n", version: 5)
+        XCTAssertEqual([late, moved], [.stale, .stale], "a save in flight cannot write the old name back")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Groceries.md").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Projects/Margin plan.md").path))
+    }
+
     func testNotesLocationPrefersTheOverrideThenTheSavedFolderThenAsks() {
         let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
         let override = URL(fileURLWithPath: "/tmp/notes", isDirectory: true)

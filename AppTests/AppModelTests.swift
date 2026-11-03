@@ -525,6 +525,34 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md")
     }
 
+    func testTrashingTheOpenNoteWritesItsUnsavedTextFirstAndDropsALateSave() async throws {
+        await model.stopWatching()
+        let epoch = model.epoch
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: epoch, version: 1, text: "beta typed\n")
+        let result = await model.trash(NoteID(relativePath: "B.md"))
+        let trashed = try XCTUnwrap(result)
+        XCTAssertEqual(try String(contentsOf: trashed.location, encoding: .utf8), "beta typed\n", "the Trash holds the text typed just before")
+        let late = await model.save(Save(id: NoteID(relativePath: "B.md"), epoch: epoch, version: 2, text: "late\n"))
+        XCTAssertEqual(late.outcome, .stale)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("B.md").path), "a late save does not write the note back")
+    }
+
+    func testTrashingKeepsTheOpenNoteWhenItsUnsavedTextCannotBeWritten() async throws {
+        let asked = LockedList<String>()
+        model.trashItem = { url in
+            asked.append(url.lastPathComponent)
+            return url
+        }
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        try lockFolder()
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")
+        let result = await model.trash(NoteID(relativePath: "B.md"))
+        XCTAssertNil(result)
+        XCTAssertEqual(asked.items, [], "nothing went to the Trash")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"), "the note stays open with its text")
+    }
+
     func testTrashingTheLastNoteLeavesTheEditorEmpty() async throws {
         await model.stopWatching()
         _ = await model.trash(NoteID(relativePath: "A.md"))

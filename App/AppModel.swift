@@ -297,7 +297,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func trash(_ id: NoteID) async -> Trashed? {
         guard let store else { return nil }
         let wasOpen = openNote == id
-        if wasOpen { await flush() }
+        if wasOpen, await flush()?.outcome == .failed {
+            log.error("kept \(id.relativePath, privacy: .public) open, because its unsaved text could not be written")
+            return nil
+        }
         let order = results.map(\.id)
         let title = notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
         let location: URL
