@@ -121,6 +121,29 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertTrue(panel.panel.collectionBehavior.contains(.fullScreenAuxiliary))
     }
 
+    /// The panel makes Margin the active app as it opens, so dictation reaches it, and gives focus
+    /// back as it closes (M11.6).
+    func testOpeningActivatesMarginAndClosingGivesFocusBack() async {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var calls: [String] = []
+        panel.present = { _ in calls.append("present") }
+        panel.activate = { calls.append("activate") }
+        panel.yieldFocus = { calls.append("yield") }
+        panel.orderOut = { _ in calls.append("order out") }
+        panel.open(below: nil)
+        await panel.close().value
+        XCTAssertEqual(calls, ["activate", "present", "order out", "yield"])
+    }
+
+    func testClosingAPanelThatNeverOpenedLeavesFocusAlone() async {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var yielded = 0
+        panel.yieldFocus = { yielded += 1 }
+        panel.orderOut = { _ in }
+        await panel.close().value
+        XCTAssertEqual(yielded, 0)
+    }
+
     /// The first-run question fills the panel with no list divider through it, and the divider
     /// comes back with the list once a folder is chosen, unless ⌘\ hid the list.
     func testTheFirstRunViewHidesTheListDivider() {

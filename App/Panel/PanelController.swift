@@ -309,7 +309,9 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         let step = PanelMotion.opening(to: resting, reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         panel.setFrame(step.frame, display: false)
         panel.alphaValue = step.alpha
-        panel.makeKeyAndOrderFront(nil)
+        activate()
+        tookFocus = true
+        present(panel)
         if step.duration > 0 {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = step.duration
@@ -321,6 +323,22 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         watchOutsideClicks()
         onOpened?(panel, searchField.currentEditor() != nil)
     }
+
+    /// Makes Margin the active app as the panel opens, so dictation and other text input reach it.
+    /// Tests replace it.
+    var activate: @MainActor () -> Void = {
+        NSApp.unhide(nil)
+        NSApp.activate()
+    }
+    /// Gives focus back to the app the user was in as the panel closes, by hiding Margin, unless a
+    /// Margin window such as Settings is still open. Tests replace it.
+    var yieldFocus: @MainActor () -> Void = {
+        guard NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel) }) else { return }
+        NSApp.hide(nil)
+    }
+    /// Puts the panel on screen. Tests replace it, so no window shows.
+    var present: @MainActor (NSPanel) -> Void = { $0.makeKeyAndOrderFront(nil) }
+    private var tookFocus = false
 
     /// Called after every open with the panel and whether the search field holds focus.
     var onOpened: ((NSWindow, Bool) -> Void)?
@@ -342,6 +360,10 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             gone.done = true
             stopWatchingOutsideClicks()
             orderOut(panel)
+            if tookFocus {
+                tookFocus = false
+                yieldFocus()
+            }
         }
         let flush = Task { [beforeClose] in await beforeClose?() }
         Task { @MainActor in
