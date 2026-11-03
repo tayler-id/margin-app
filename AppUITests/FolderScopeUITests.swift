@@ -7,6 +7,19 @@ final class FolderScopeUITests: XCTestCase {
     }
 
     @MainActor
+    func testCommandBackslashHidesAndShowsTheNoteList() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let list = app.tables["NoteList"]
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        app.typeKey("\\", modifierFlags: .command)
+        XCTAssertTrue(list.waitForNonExistence(timeout: 5), "⌘\\ hid the list")
+        app.typeKey("\\", modifierFlags: .command)
+        XCTAssertTrue(list.waitForExistence(timeout: 5), "and showed it again")
+    }
+
+    @MainActor
     func testTheFolderMenuScopesTheListAndANewNoteGoesIntoTheFolder() throws {
         let app = try launchMargin(notes: [
             (path: "Plan.md", text: "plan\n", modified: Date()),

@@ -241,6 +241,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// Shows a file selected in Finder. Tests replace it.
+    var reveal: @MainActor (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+
+    /// ⌘⇧R: the open note's file, selected in a Finder window.
+    func revealOpenNote() {
+        guard let store, let id = openNote else { return }
+        reveal(store.root.appendingPathComponent(id.relativePath))
+    }
+
     /// Opens a web or mail link in its default app. Tests replace it.
     var openExternally: @MainActor (URL) -> Void = { _ = NSWorkspace.shared.open($0) }
 

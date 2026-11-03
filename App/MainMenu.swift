@@ -29,6 +29,8 @@ import AppKit
         // AppDelegate enables it only while the list or the search field has focus. The editor takes
         // ⌘⌫ before any menu does, and with the preview focused the disabled item trashes nothing.
         note.addItem(withTitle: "Move to Trash", action: #selector(AppDelegate.trashNote(_:)), keyEquivalent: "\u{8}")
+        let reveal = note.addItem(withTitle: "Reveal in Finder", action: #selector(AppDelegate.revealNote(_:)), keyEquivalent: "r")
+        reveal.keyEquivalentModifierMask = [.command, .shift]
         note.addItem(withTitle: "Find Notes", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "l")
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
         note.addItem(.separator())
@@ -37,6 +39,7 @@ import AppKit
         main.addItem(submenu: note)
 
         let view = NSMenu(title: "View")
+        view.addItem(withTitle: "Show or Hide Note List", action: #selector(AppDelegate.toggleList(_:)), keyEquivalent: "\\")
         view.addItem(withTitle: "Editor", action: #selector(AppDelegate.showEditor(_:)), keyEquivalent: "1")
         view.addItem(withTitle: "Editor and Preview", action: #selector(AppDelegate.showEditorAndPreview(_:)), keyEquivalent: "2")
         view.addItem(withTitle: "Preview", action: #selector(AppDelegate.showPreview(_:)), keyEquivalent: "3")

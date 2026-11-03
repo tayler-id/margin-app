@@ -264,6 +264,16 @@ import OSLog
         Task { await model.restore(trashed) }
     }
 
+    /// ⌘⇧R.
+    @objc func revealNote(_ sender: Any?) {
+        model.revealOpenNote()
+    }
+
+    /// ⌘\.
+    @objc func toggleList(_ sender: Any?) {
+        if panel.isOpen { panel.toggleList() }
+    }
+
     /// ⌘R: the selected note's title goes into the search field to edit.
     @objc func renameNote(_ sender: Any?) {
         guard panel.isOpen else { return }

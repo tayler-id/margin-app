@@ -30,6 +30,8 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
 
     private let editor: NSView
     private let list: NSView
+    private let listWidth: NSLayoutConstraint
+    private let divider = NSBox()
     private var firstRun: NSView?
 
     /// The search field spans the top. Below it the note list takes a fixed column on the left,
@@ -37,6 +39,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     init(editor: NSView, list: NSView = NSView()) {
         self.editor = editor
         self.list = list
+        listWidth = list.widthAnchor.constraint(equalToConstant: Self.listWidth)
         panel = MarginPanel(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
@@ -67,7 +70,6 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         searchField.translatesAutoresizingMaskIntoConstraints = false
         editor.translatesAutoresizingMaskIntoConstraints = false
         list.translatesAutoresizingMaskIntoConstraints = false
-        let divider = NSBox()
         divider.boxType = .separator
         divider.translatesAutoresizingMaskIntoConstraints = false
         // A separator box hugs its small intrinsic height harder than the window holds its size,
@@ -90,7 +92,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             pinButton.widthAnchor.constraint(equalToConstant: 20),
             list.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
             list.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            list.widthAnchor.constraint(equalToConstant: Self.listWidth),
+            listWidth,
             list.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             divider.topAnchor.constraint(equalTo: list.topAnchor),
             divider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
@@ -232,6 +234,17 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
 
     /// ⌘L: the caret goes to the search field with its text selected, so typing replaces it.
+    /// False while ⌘\ has the note list hidden, which gives the editor the panel's full width.
+    private(set) var listShown = true
+
+    /// ⌘\: hides the note list and its divider, or shows them again.
+    func toggleList() {
+        listShown.toggle()
+        list.isHidden = !listShown
+        divider.isHidden = !listShown
+        listWidth.constant = listShown ? Self.listWidth : 0
+    }
+
     /// The message at the bottom of the panel, such as Undo after a note goes to the Trash.
     let toast = ToastView()
     private var toastShown = 0

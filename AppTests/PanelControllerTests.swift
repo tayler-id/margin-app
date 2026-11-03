@@ -20,6 +20,23 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertFalse(panel.listOrSearchHasFocus, "the editor keeps ⌘⌫ as delete to line start")
     }
 
+    func testCommandBackslashHidesAndShowsTheListAndCommandShiftRReveals() throws {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        let toggle = try XCTUnwrap(items.first { $0.keyEquivalent == "\\" && $0.keyEquivalentModifierMask == .command })
+        let reveal = try XCTUnwrap(items.first { $0.keyEquivalent == "r" && $0.keyEquivalentModifierMask == [.command, .shift] })
+        XCTAssertEqual([toggle.action, reveal.action].map { $0.map(NSStringFromSelector) }, ["toggleList:", "revealNote:"])
+        XCTAssertEqual(reveal.title, "Reveal in Finder")
+        let list = NSView()
+        let panel = PanelController(editor: NSView(), list: list)
+        XCTAssertTrue(panel.listShown)
+        panel.toggleList()
+        panel.panel.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual([String(panel.listShown), String(list.isHidden), "\(list.frame.width)"], ["false", "true", "0.0"])
+        panel.toggleList()
+        panel.panel.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual([String(panel.listShown), String(list.isHidden), "\(list.frame.width)"], ["true", "false", "\(PanelController.listWidth)"])
+    }
+
     func testAToastShowsItsTextAndUndoAndLeavesAfterItsTime() async throws {
         let panel = PanelController(editor: NSView())
         var undone = 0

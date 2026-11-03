@@ -564,6 +564,14 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Fresh.md"))
     }
 
+    func testRevealShowsTheOpenNoteInFinder() async throws {
+        var revealed: [URL] = []
+        model.reveal = { revealed.append($0) }
+        model.revealOpenNote()
+        XCTAssertEqual(revealed.map(\.lastPathComponent), ["B.md"])
+        XCTAssertEqual(revealed.first?.deletingLastPathComponent().resolvingSymlinksInPath(), root.resolvingSymlinksInPath())
+    }
+
     func testTrashingTheLastNoteLeavesTheEditorEmpty() async throws {
         await model.stopWatching()
         _ = await model.trash(NoteID(relativePath: "A.md"))
