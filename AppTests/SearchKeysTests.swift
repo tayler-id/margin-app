@@ -155,6 +155,61 @@ final class SearchKeysTests: XCTestCase {
         XCTAssertEqual([new.title, new.action.map(NSStringFromSelector)], ["New Note", "newNote:"])
     }
 
+    func testRenamePutsTheTitleInTheSearchFieldAndEnterRenames() {
+        var renamed: [String] = []
+        var searched: [String] = []
+        list.onRename = { renamed.append("\($0.relativePath) \($1)") }
+        list.onSearch = { searched.append($0) }
+        field.placeholderString = "Search or create"
+        list.select(nil)
+        list.beginRename(in: field)
+        XCTAssertEqual(field.stringValue, "gro", "with no note selected there is nothing to rename")
+        list.select(gross.id)
+        list.beginRename(in: field)
+        XCTAssertEqual([field.stringValue, field.placeholderString], ["Gross", "New title for \"Gross\""])
+        field.stringValue = "Grossery "
+        list.searchChanged(field)
+        XCTAssertEqual(searched, [], "typing a title does not search")
+        XCTAssertTrue(press(#selector(NSResponder.insertNewline(_:))))
+        XCTAssertEqual(renamed, ["Gross.md Grossery"])
+        XCTAssertEqual([field.stringValue, field.placeholderString], ["gro", "Search or create"], "the search comes back")
+    }
+
+    func testEscCancelsARenameAndBringsTheSearchBack() {
+        var renamed: [String] = []
+        var closed = 0
+        list.onRename = { renamed.append("\($0.relativePath) \($1)") }
+        list.onClose = { closed += 1 }
+        list.select(groceries.id)
+        list.beginRename(in: field)
+        field.stringValue = "Shopping"
+        press(#selector(NSResponder.cancelOperation(_:)))
+        XCTAssertEqual(renamed, [])
+        XCTAssertEqual([field.stringValue, String(closed)], ["gro", "0"])
+    }
+
+    func testDoubleClickingARowRenamesThatNote() {
+        XCTAssertEqual(list.tableView.doubleAction, #selector(NoteListController.renameClicked(_:)))
+        XCTAssertTrue(list.tableView.target === list)
+        list.searchField = field
+        list.renameRow(1)
+        XCTAssertEqual([field.stringValue, String(list.tableView.selectedRow)], ["Gross", "1"])
+    }
+
+    func testCommandRIsAMenuKey() throws {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        let rename = try XCTUnwrap(items.first { $0.keyEquivalent == "r" && $0.keyEquivalentModifierMask == .command })
+        XCTAssertEqual([rename.title, rename.action.map(NSStringFromSelector)], ["Rename Note", "renameNote:"])
+    }
+
+    func testTheLinkOfferStatesTheCountBeforeAnythingChanges() {
+        let plan = NoteID(relativePath: "Projects/Plan.md")
+        let roadmap = NoteID(relativePath: "Projects/Roadmap.md")
+        XCTAssertEqual(LinkUpdateAlert.text(AppModel.Renamed(from: plan, to: roadmap, links: 3, notes: 2)), LinkUpdateAlert.Text(
+            message: "Update links to \"Roadmap\"?", detail: "3 links in 2 notes point to \"Plan\".", update: "Update Links", keep: "Don't Update"))
+        XCTAssertEqual(LinkUpdateAlert.text(AppModel.Renamed(from: plan, to: roadmap, links: 1, notes: 1)).detail, "1 link in 1 note points to \"Plan\".")
+    }
+
     func testCommandLAndCommandEnterAreMenuKeys() throws {
         let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
         let focus = try XCTUnwrap(items.first { $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .command })

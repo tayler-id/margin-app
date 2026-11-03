@@ -250,6 +250,62 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// A rename, with how many links in how many notes still name the old title.
+    struct Renamed: Equatable, Sendable {
+        let from: NoteID
+        let to: NoteID
+        let links: Int
+        let notes: Int
+    }
+
+    /// Renames `id` to the name `title` makes, numbered when taken, and follows it when it is the
+    /// open note. Links to it stay as they are; the result counts them so the user can be asked
+    /// first. Nil when the title makes the name the note already has, or the rename fails.
+    func rename(_ id: NoteID, to title: String) async -> Renamed? {
+        guard let store else { return nil }
+        if openNote == id { await flush() }
+        let before = notes
+        let renamed: NoteID
+        do {
+            renamed = try await store.rename(id, to: title)
+        } catch {
+            log.error("could not rename \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            return nil
+        }
+        guard renamed != id else { return nil }
+        log.notice("renamed \(id.relativePath, privacy: .public) to \(renamed.relativePath, privacy: .public)")
+        if openNote == id {
+            openNote = renamed
+            movedFrom = id
+            _ = try? await editor.send(.noteMoved(NoteMoved(from: id, to: renamed)))
+            onOpened?(renamed)
+        }
+        await apply(FolderEvents(paths: [id, renamed].map { store.root.appendingPathComponent($0.relativePath).path }, rescan: false), from: store)
+        let updates = await store.linkUpdates(from: id, to: renamed, before: before, after: notes)
+        return Renamed(from: id, to: renamed, links: updates.reduce(0) { $0 + $1.count }, notes: updates.count)
+    }
+
+    /// Points every link to a renamed note's old name at its new one, once the user agreed. The
+    /// open note is saved first and shows the change in place, through the outside-edit reload.
+    func updateLinks(_ renamed: Renamed) async {
+        guard let store else { return }
+        await flush()
+        let after = notes
+        let oldTitle = ((renamed.from.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+        let before = after.map { meta in
+            meta.id == renamed.to ? NoteMeta(id: renamed.from, title: oldTitle, folder: meta.folder, modified: meta.modified, size: meta.size) : meta
+        }
+        var written: [String] = []
+        for update in await store.linkUpdates(from: renamed.from, to: renamed.to, before: before, after: after) {
+            do {
+                if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) }
+            } catch {
+                log.error("could not update links in \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+        }
+        await apply(FolderEvents(paths: written, rescan: false), from: store)
+    }
+
     /// Writes a save the editor posted, only for the open note and the opening it came from, so a
     /// page that names another file, or a late save from an earlier opening, cannot write. A save
     /// under the name the open note had before a followed rename goes to the new name.

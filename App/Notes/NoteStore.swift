@@ -289,21 +289,105 @@ actor NoteStore {
     }
 
     /// Writes an empty note at the root, named from `title` by `NoteName.clean`, and returns its id.
-    /// A name taken in any case or Unicode form, or by an iCloud placeholder, gets the first free
-    /// number: "Groceries 2.md". Swift compares strings by canonical equivalence, so a decomposed
-    /// name on disk matches the composed title.
+    /// A taken name gets the first free number: "Groceries 2.md".
     func create(title: String) throws -> NoteID {
-        let name = NoteName.clean(title)
-        let taken = Set(try FileManager.default.contentsOfDirectory(atPath: root.path).map { $0.lowercased() })
+        let id = NoteID(relativePath: try freeName(NoteName.clean(title), in: ""))
+        try replace(try url(for: id), with: Data())
+        return id
+    }
+
+    /// The first free file name for `name` in `folder`: "name.md", then "name 2.md" and up. A name
+    /// taken in any case or Unicode form, or by an iCloud placeholder, counts as taken, except
+    /// `except`, the file a rename is moving. Swift compares strings by canonical equivalence, so
+    /// a decomposed name on disk matches a composed title.
+    private func freeName(_ name: String, in folder: String, except: String? = nil) throws -> String {
+        let directory = folder.isEmpty ? root : root.appendingPathComponent(folder)
+        var taken = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path).map { $0.lowercased() })
+        if let except { taken.remove(except.lowercased()) }
         for number in 1...999 {
             let file = (number == 1 ? name : "\(name) \(number)") + ".md"
             let key = file.lowercased()
-            guard !taken.contains(key), !taken.contains(".\(key).icloud") else { continue }
-            let id = NoteID(relativePath: file)
-            try replace(try url(for: id), with: Data())
-            return id
+            if !taken.contains(key), !taken.contains(".\(key).icloud") { return file }
         }
-        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: root.appendingPathComponent(name + ".md").path])
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: directory.appendingPathComponent(name + ".md").path])
+    }
+
+    /// Renames `id` inside its folder to the name `NoteName.clean` makes of `title`, numbered when
+    /// another note has it, and returns the new id. What Margin knows about the note moves with
+    /// it, so the next save neither conflicts nor loses its version.
+    func rename(_ id: NoteID, to title: String) throws -> NoteID {
+        let source = try url(for: id)
+        let path = id.relativePath as NSString
+        let folder = path.deletingLastPathComponent
+        let file = try freeName(NoteName.clean(title), in: folder, except: path.lastPathComponent)
+        guard file != path.lastPathComponent else { return id }
+        let renamed = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
+        try move(source, to: try url(for: renamed))
+        known[renamed] = known[id]
+        known[id] = nil
+        return renamed
+    }
+
+    /// Moves a file under NSFileCoordinator. On APFS a move that changes only the case works too.
+    private func move(_ source: URL, to destination: URL) throws {
+        var coordination: NSError?
+        var outcome: Result<Void, any Error> = .success(())
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        coordinator.coordinate(writingItemAt: source, options: .forMoving, writingItemAt: destination, options: .forReplacing, error: &coordination) { from, to in
+            outcome = Result {
+                try FileManager.default.moveItem(at: from, to: to)
+                coordinator.item(at: from, didMoveTo: to)
+            }
+        }
+        if let coordination { throw coordination }
+        try outcome.get()
+    }
+
+    /// One note's text with its links to a renamed note pointing at the new name, and the digest
+    /// of the bytes it was made from, so it is never written over a newer change.
+    struct LinkUpdate: Sendable {
+        let note: NoteID
+        let text: String
+        let count: Int
+        let shape: TextShape
+        let digest: Digest
+    }
+
+    /// Reads each note in `after` that mentions the old title and rewrites its links to `new`.
+    /// `before` is the list in which `old` still exists. A note that cannot be read, or that opens
+    /// read-only, is left out.
+    func linkUpdates(from old: NoteID, to new: NoteID, before: [NoteMeta], after: [NoteMeta]) -> [LinkUpdate] {
+        let title = ((old.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+        let mentions = [title, title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title]
+        var updates: [LinkUpdate] = []
+        for meta in after where !meta.isPlaceholder {
+            guard let url = try? url(for: meta.id), let data = try? coordinatedRead(url) else { continue }
+            let decoded = TextCodec.decode(data)
+            guard decoded.readOnlyReason == nil, mentions.contains(where: { decoded.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
+            let result = LinkRewrite.rewrite(decoded.text, in: meta.id, from: old, to: new, before: before, after: after)
+            if result.count > 0 {
+                updates.append(LinkUpdate(note: meta.id, text: result.text, count: result.count, shape: decoded.shape, digest: TextCodec.digest(data)))
+            }
+        }
+        return updates
+    }
+
+    /// Writes one link update as an outside edit, so an open note shows it through the usual
+    /// reload, after a snapshot of the old text. Returns false without writing when the note
+    /// changed on disk since the update was read.
+    func apply(_ update: LinkUpdate) throws -> Bool {
+        let url = try url(for: update.note)
+        let disk = try coordinatedRead(url)
+        guard TextCodec.digest(disk) == update.digest else { return false }
+        if let snapshots {
+            do {
+                try snapshots.snapshotIfDue(update.note, previous: disk)
+            } catch {
+                Logger(subsystem: "com.tayler.margin", category: "snapshots").error("no snapshot of \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+        }
+        try replace(url, with: TextCodec.encode(update.text, as: update.shape))
+        return true
     }
 
     enum SaveOutcome: Equatable, Sendable {
@@ -402,7 +486,20 @@ actor NoteStore {
 
     func changes(at paths: [String]) -> FolderChanges {
         var changes = FolderChanges()
-        for relative in Set(paths.compactMap(relativePath(of:)).map { placeholderTarget($0) ?? $0 }) {
+        var resolved: [String] = []
+        for path in paths {
+            guard let relative = relativePath(of: path) else { continue }
+            // Resolving the path spells its name as the folder does, so after a rename that only
+            // changed the case, the reported spelling names a note that is gone.
+            let reported = (path as NSString).lastPathComponent.precomposedStringWithCanonicalMapping
+            let name = (relative as NSString).lastPathComponent
+            if name != reported, name.lowercased() == reported.lowercased() {
+                let folder = (relative as NSString).deletingLastPathComponent
+                changes.gone.insert(folder.isEmpty ? reported : folder + "/" + reported)
+            }
+            resolved.append(relative)
+        }
+        for relative in Set(resolved.map { placeholderTarget($0) ?? $0 }) {
             let url = root.appendingPathComponent(relative)
             var isDirectory: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {

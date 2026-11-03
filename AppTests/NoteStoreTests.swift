@@ -309,6 +309,66 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("Q3- plans-ideas.md").path))
     }
 
+    func testRenamingMovesTheFileInsideItsFolderUnderACleanName() async throws {
+        let store = NoteStore(root: root)
+        let renamed = try await store.rename(NoteID(relativePath: "Projects/Margin plan.md"), to: "Roadmap: v2")
+        XCTAssertEqual(renamed, NoteID(relativePath: "Projects/Roadmap- v2.md"))
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Projects/Roadmap- v2.md"), encoding: .utf8), "# Projects/Margin plan.md\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Projects/Margin plan.md").path))
+    }
+
+    func testRenamingToATakenNameNumbersItAndACaseChangeKeepsTheName() async throws {
+        let store = NoteStore(root: root)
+        _ = try await store.create(title: "Plan")
+        let numbered = try await store.rename(NoteID(relativePath: "Groceries.md"), to: "plan")
+        let recased = try await store.rename(numbered, to: "Plan 2")
+        let same = try await store.rename(NoteID(relativePath: "Plan.md"), to: " Plan ")
+        XCTAssertEqual([numbered, recased, same], [NoteID(relativePath: "plan 2.md"), NoteID(relativePath: "Plan 2.md"), NoteID(relativePath: "Plan.md")])
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: root.path).contains("Plan 2.md"), "the file on disk has the new case")
+    }
+
+    func testAChangeReportedUnderAFilesOldCaseNamesTheFileAsTheFolderSpellsIt() async throws {
+        let store = NoteStore(root: root)
+        let renamed = try await store.rename(NoteID(relativePath: "Groceries.md"), to: "groceries")
+        XCTAssertEqual(renamed, NoteID(relativePath: "groceries.md"))
+        let changes = await store.changes(at: [root.appendingPathComponent("Groceries.md").path])
+        XCTAssertEqual(changes.gone, ["Groceries.md"])
+        XCTAssertEqual(changes.updated.map(\.meta.id.relativePath), ["groceries.md"])
+    }
+
+    func testASaveAfterARenameWritesTheNewNameWithNoConflictCopy() async throws {
+        let store = NoteStore(root: root)
+        _ = try await store.read(NoteID(relativePath: "Groceries.md"))
+        let renamed = try await store.rename(NoteID(relativePath: "Groceries.md"), to: "Shopping")
+        let outcome = try await store.write(renamed, text: "eggs\n", version: 1)
+        XCTAssertEqual(outcome, .written(TextCodec.digest(Data("eggs\n".utf8))), "what Margin knew moved with the file")
+    }
+
+    func testLinkUpdatesRewriteEachLinkingNoteInItsOwnShape() async throws {
+        try Data("[[Groceries]] and [g](Groceries.md)\n".utf8).write(to: root.appendingPathComponent("Links.md"))
+        try Data("[[groceries]]\r\n".utf8).write(to: root.appendingPathComponent("Projects/Other.md"))
+        let store = NoteStore(root: root)
+        let before = try await store.scan()
+        let renamed = try await store.rename(NoteID(relativePath: "Groceries.md"), to: "Shopping")
+        let updates = await store.linkUpdates(from: NoteID(relativePath: "Groceries.md"), to: renamed, before: before, after: try await store.scan())
+        XCTAssertEqual(updates.map { "\($0.note.relativePath) \($0.count)" }.sorted(), ["Links.md 2", "Projects/Other.md 1"])
+        for update in updates { _ = try await store.apply(update) }
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Links.md"), encoding: .utf8), "[[Shopping]] and [g](Shopping.md)\n")
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("Projects/Other.md")), Data("[[Shopping]]\r\n".utf8), "CRLF stays CRLF")
+    }
+
+    func testALinkUpdateLeavesANoteThatChangedOnDiskSinceItWasRead() async throws {
+        try Data("[[Groceries]]\n".utf8).write(to: root.appendingPathComponent("Links.md"))
+        let store = NoteStore(root: root)
+        let before = try await store.scan()
+        let renamed = try await store.rename(NoteID(relativePath: "Groceries.md"), to: "Shopping")
+        let updates = await store.linkUpdates(from: NoteID(relativePath: "Groceries.md"), to: renamed, before: before, after: try await store.scan())
+        try Data("rewritten elsewhere\n".utf8).write(to: root.appendingPathComponent("Links.md"))
+        let applied = try await store.apply(try XCTUnwrap(updates.first))
+        XCTAssertFalse(applied)
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Links.md"), encoding: .utf8), "rewritten elsewhere\n")
+    }
+
     func testNotesLocationPrefersTheOverrideThenTheSavedFolderThenAsks() {
         let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
         let override = URL(fileURLWithPath: "/tmp/notes", isDirectory: true)

@@ -25,6 +25,7 @@ import AppKit
         // Menu keys reach the app before the search field's editor does, so ⌘Enter lands here.
         let note = NSMenu(title: "Note")
         note.addItem(withTitle: "New Note", action: #selector(AppDelegate.newNote(_:)), keyEquivalent: "n")
+        note.addItem(withTitle: "Rename Note", action: #selector(AppDelegate.renameNote(_:)), keyEquivalent: "r")
         note.addItem(withTitle: "Find Notes", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "l")
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
         note.addItem(.separator())

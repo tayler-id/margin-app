@@ -146,7 +146,9 @@ import OSLog
         connectSearch(model: model, field: panel.searchField, list: list, focusEditor: { [panel, editor] in
             panel.panel.makeFirstResponder(editor.webView)
             _ = try? await editor.send(.runCommand(RunCommand(name: "focus")))
-        }, closePanel: { [panel] in panel.close() })
+        }, closePanel: { [panel] in panel.close() }, askToUpdateLinks: { [panel] renamed in
+            await LinkUpdateAlert.ask(renamed, over: panel.panel)
+        })
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
         model.onFolderReady = { [panel, editor, model] in
@@ -238,6 +240,13 @@ import OSLog
 
     /// ⌘N, and New Note in the status item menu: the panel opens with an empty search field that
     /// asks for the new note's title.
+    /// ⌘R: the selected note's title goes into the search field to edit.
+    @objc func renameNote(_ sender: Any?) {
+        guard panel.isOpen else { return }
+        list.beginRename(in: panel.searchField)
+        panel.focusSearch()
+    }
+
     @objc func newNote(_ sender: Any?) {
         if !panel.isOpen { panel.open(below: statusItem?.anchor) }
         list.beginNewNote(in: panel.searchField)

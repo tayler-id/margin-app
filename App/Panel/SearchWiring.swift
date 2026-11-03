@@ -2,10 +2,12 @@ import AppKit
 
 /// Connects the search field and the note list to the model: typing searches, results fill the
 /// list, selecting a row opens that note, and the list follows the open note. Enter moves into
-/// the editor, the Create row and ⌘Enter create a note, and Esc on an empty field closes.
+/// the editor, the Create row and ⌘Enter create a note, and Esc on an empty field closes. A
+/// rename that leaves links to the old title asks `askToUpdateLinks` before it changes them.
 @MainActor func connectSearch(
     model: AppModel, field: NSSearchField, list: NoteListController,
-    focusEditor: @escaping @MainActor () async -> Void = {}, closePanel: @escaping @MainActor () -> Void = {}
+    focusEditor: @escaping @MainActor () async -> Void = {}, closePanel: @escaping @MainActor () -> Void = {},
+    askToUpdateLinks: @escaping @MainActor (AppModel.Renamed) async -> Bool = { _ in false }
 ) {
     field.sendsSearchStringImmediately = true
     field.target = list
@@ -24,6 +26,13 @@ import AppKit
         }
     }
     list.onClose = closePanel
+    list.searchField = field
+    list.onRename = { [weak model] id, title in
+        Task {
+            guard let renamed = await model?.rename(id, to: title) else { return }
+            if renamed.links > 0, await askToUpdateLinks(renamed) { await model?.updateLinks(renamed) }
+        }
+    }
     list.onSearch = { [weak model] text in
         Task { await model?.search(text) }
     }

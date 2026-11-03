@@ -483,6 +483,32 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plans.md"), epoch: model.epoch, text: "", profile: .all)))
     }
 
+    func testRenamingTheOpenNoteFollowsItAndCountsLinksWithoutChangingThem() async throws {
+        try Data("[[B]] and [b](B.md)\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await model.stopWatching()
+        let renamed = await model.rename(NoteID(relativePath: "B.md"), to: "Beta")
+        XCTAssertEqual(renamed, AppModel.Renamed(from: NoteID(relativePath: "B.md"), to: NoteID(relativePath: "Beta.md"), links: 2, notes: 1))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Beta.md"))
+        XCTAssertEqual(editor.sent.filter { $0 != .flush }, [.noteMoved(NoteMoved(from: NoteID(relativePath: "B.md"), to: NoteID(relativePath: "Beta.md")))])
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "Beta.md"])
+        XCTAssertEqual(try text("Beta.md"), "beta\n")
+        XCTAssertEqual(try text("A.md"), "[[B]] and [b](B.md)\n", "links change only when the user says so")
+        let unchanged = await model.rename(NoteID(relativePath: "A.md"), to: " A ")
+        XCTAssertNil(unchanged, "a title that makes the same name renames nothing")
+    }
+
+    func testUpdatingLinksRewritesTheLinkingNotesAndShowsTheOpenOneInPlace() async throws {
+        try Data("[[A]] and [a](A.md)\n".utf8).write(to: root.appendingPathComponent("B.md"))
+        await model.stopWatching()
+        let result = await model.rename(NoteID(relativePath: "A.md"), to: "Alpha")
+        let renamed = try XCTUnwrap(result)
+        XCTAssertEqual([renamed.links, renamed.notes], [2, 1])
+        editor.sent = []
+        await model.updateLinks(renamed)
+        XCTAssertEqual(try text("B.md"), "[[Alpha]] and [a](Alpha.md)\n")
+        XCTAssertEqual(editor.sent.last, .applyExternalText(ApplyExternalText(id: NoteID(relativePath: "B.md"), text: "[[Alpha]] and [a](Alpha.md)\n")), "the open note shows the new links in place")
+    }
+
     /// After the web content process dies, the reloaded page shows the open note again, from disk.
     func testReopeningShowsTheOpenNoteAgainUnderANewOpening() async throws {
         await model.open(NoteID(relativePath: "A.md"))

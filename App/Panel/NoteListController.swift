@@ -25,12 +25,24 @@ import AppKit
     var onActivate: ((NoteID) -> Void)?
     /// Called with a title when the user creates a note from the search.
     var onCreate: ((String) -> Void)?
+    /// Called with a note and its new title when the user renames it.
+    var onRename: ((NoteID, String) -> Void)?
+    /// The search field, which a double-click on a row fills with that note's title to rename.
+    weak var searchField: NSSearchField?
     /// Called when Esc arrives with an empty search field.
     var onClose: (() -> Void)?
     /// The search text the Create row offers, nil when the list has no Create row.
     private(set) var createTitle: String?
-    /// True from ⌘N until a note is created, Esc, or focus leaves the search field.
-    private var askingForTitle = false
+    /// What the search field is for: searching, a title for ⌘N, or a new title for ⌘R. ⌘N and ⌘R
+    /// end on Enter, on Esc, or when focus leaves the field.
+    private enum FieldMode {
+        case search
+        case newNote
+        /// The note being renamed, and the search text to bring back afterwards.
+        case rename(NoteID, query: String)
+    }
+
+    private var mode = FieldMode.search
     private var searchPlaceholder: String?
 
     private(set) var rows: [NoteID] = []
@@ -67,6 +79,8 @@ import AppKit
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         tableView.setAccessibilityIdentifier("NoteList")
         tableView.delegate = self
+        tableView.target = self
+        tableView.doubleAction = #selector(renameClicked(_:))
         tableView.dataSource = dataSource
         scrollView.documentView = tableView
         scrollView.drawsBackground = false
@@ -106,6 +120,7 @@ import AppKit
     }
 
     @objc func searchChanged(_ sender: NSSearchField) {
+        if case .rename = mode { return }
         onSearch?(sender.stringValue)
     }
 
@@ -157,22 +172,34 @@ extension NoteListController: NSSearchFieldDelegate {
         case #selector(NSResponder.moveDown(_:)): moveSelection(by: 1)
         case #selector(NSResponder.moveUp(_:)): moveSelection(by: -1)
         case #selector(NSResponder.insertNewline(_:)):
-            if askingForTitle, let field = control as? NSTextField {
-                endNewNote(in: field)
-                onCreate?(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
-            } else {
+            guard let field = control as? NSTextField else { return false }
+            let typed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            switch mode {
+            case .search:
                 activateSelection()
+            case .newNote:
+                endFieldMode(in: field)
+                onCreate?(typed)
+            case .rename(let id, _):
+                endFieldMode(in: field)
+                if !typed.isEmpty { onRename?(id, typed) }
             }
         case #selector(NSResponder.cancelOperation(_:)):
-            if askingForTitle, let field = control as? NSTextField {
-                endNewNote(in: field)
+            guard let field = control as? NSTextField else { return false }
+            switch mode {
+            case .newNote:
+                endFieldMode(in: field)
                 field.stringValue = ""
                 onSearch?("")
-            } else if let field = control as? NSTextField, !field.stringValue.isEmpty {
-                field.stringValue = ""
-                onSearch?("")
-            } else {
-                onClose?()
+            case .rename:
+                endFieldMode(in: field)
+            case .search:
+                if field.stringValue.isEmpty {
+                    onClose?()
+                } else {
+                    field.stringValue = ""
+                    onSearch?("")
+                }
             }
         default: return false
         }
@@ -182,28 +209,62 @@ extension NoteListController: NSSearchFieldDelegate {
     /// ⌘N: empties the search field and asks for a title. Enter then creates a note with the typed
     /// title, even when a note already has it, and the field goes back to searching.
     func beginNewNote(in field: NSSearchField) {
-        if !askingForTitle { searchPlaceholder = field.placeholderString }
-        askingForTitle = true
-        field.placeholderString = "Title for new note"
-        field.stringValue = ""
+        enterFieldMode(.newNote, in: field, placeholder: "Title for new note", text: "")
         onSearch?("")
     }
 
-    /// Focus leaving the search field ends a ⌘N. Making the field first responder again also ends
-    /// its editing and starts it anew, so the mode ends only if the field is still not editing once
-    /// the current event is done.
+    /// ⌘R: the selected note's title goes into the search field to edit. The list stops searching
+    /// until Enter renames the note, or Esc or focus leaving the field brings the search back.
+    func beginRename(in field: NSSearchField) {
+        guard rows.indices.contains(tableView.selectedRow), let meta = metas[rows[tableView.selectedRow]] else { return }
+        let query: String
+        switch mode {
+        case .search: query = field.stringValue
+        case .newNote: query = ""
+        case .rename(_, let kept): query = kept
+        }
+        enterFieldMode(.rename(meta.id, query: query), in: field, placeholder: "New title for \"\(meta.title)\"", text: meta.title)
+    }
+
+    /// A double-click on a row renames that note.
+    @objc func renameClicked(_ sender: Any?) {
+        renameRow(tableView.clickedRow)
+    }
+
+    func renameRow(_ row: Int) {
+        guard rows.indices.contains(row), let field = searchField else { return }
+        if tableView.selectedRow != row { tableView.selectRowIndexes([row], byExtendingSelection: false) }
+        beginRename(in: field)
+        field.window?.makeFirstResponder(field)
+        field.currentEditor()?.selectAll(nil)
+    }
+
+    /// Focus leaving the search field ends ⌘N and ⌘R. Making the field first responder again also
+    /// ends its editing and starts it anew, so the mode ends only if the field is still not
+    /// editing once the current event is done.
     func controlTextDidEndEditing(_ obj: Notification) {
-        guard askingForTitle, let field = obj.object as? NSTextField else { return }
+        if case .search = mode { return }
+        guard let field = obj.object as? NSTextField else { return }
         DispatchQueue.main.async { [weak self, weak field] in
             guard let self, let field, field.currentEditor() == nil else { return }
-            endNewNote(in: field)
+            endFieldMode(in: field)
         }
     }
 
-    private func endNewNote(in field: NSTextField) {
-        guard askingForTitle else { return }
-        askingForTitle = false
+    /// Setting the text can end the field's editing, which reads the mode, so the text goes in first.
+    private func enterFieldMode(_ next: FieldMode, in field: NSSearchField, placeholder: String, text: String) {
+        if case .search = mode { searchPlaceholder = field.placeholderString }
+        field.stringValue = text
+        mode = next
+        field.placeholderString = placeholder
+    }
+
+    private func endFieldMode(in field: NSTextField) {
+        let ending = mode
+        if case .search = ending { return }
+        mode = .search
         field.placeholderString = searchPlaceholder
+        if case .rename(_, let query) = ending { field.stringValue = query }
     }
 
     /// ⌘Enter: a note titled with the search text, even when other notes match.
