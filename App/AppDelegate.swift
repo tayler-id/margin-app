@@ -181,6 +181,7 @@ import OSLog
     /// host registers none, so ⌃⌥N during make check never opens a panel.
     private func startHotkey() {
         settingsWindow.model.onEditorChange = { [model] setting in Task { await model.change(setting) } }
+        settingsWindow.model.onFileChange = { [model] setting in Task { await model.change(setting) } }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
             self?.settings.hotkey = shortcut
@@ -325,6 +326,7 @@ import OSLog
     @objc func showSettings(_ sender: Any?) {
         if panel.isOpen, !panel.isPinned { panel.close() }
         settingsWindow.model.show(editor: settings.editor)
+        settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.show()
     }

@@ -68,6 +68,7 @@ final class AppModelTests: XCTestCase {
         model = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
         model.startDownload = { _ in }
         model.trashItem = NoteStoreTests.trash(into: root.appendingPathExtension("trash"))
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
         try await model.choose(root, remember: false)
         XCTAssertEqual(editor.sent.map(Self.kind), ["openDocument B.md"], "the most recent note opens first")
         editor.sent = []
@@ -88,6 +89,61 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("B.md"), encoding: .utf8), "beta typed\n")
         XCTAssertEqual(model.notes.map(\.id.relativePath), ["C.md"])
         XCTAssertEqual(model.openNote, NoteID(relativePath: "C.md"))
+    }
+
+    /// Each notes folder writes its snapshots to a folder of its own.
+    func testEachNotesFolderKeepsItsOwnSnapshotFolder() async throws {
+        let base = root.appendingPathExtension("snapshots")
+        XCTAssertEqual(model.snapshotsRoot, SnapshotStore.root(for: root, in: base))
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try await model.choose(other, remember: false)
+        XCTAssertEqual(model.snapshotsRoot, SnapshotStore.root(for: other, in: base))
+        XCTAssertNotEqual(SnapshotStore.root(for: root, in: base), SnapshotStore.root(for: other, in: base))
+    }
+
+    /// Turning on .txt in Settings lists text notes at once and keeps the open note open.
+    func testTurningOnTxtListsTextNotesAndKeepsTheOpenNote() async throws {
+        try Data("todo\n".utf8).write(to: root.appendingPathComponent("Todo.txt"))
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.change(.extraExtension("txt", true))
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md", "Todo.txt"])
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"), "the open note stays open, though B.md is newer")
+        await model.change(.extraExtension("txt", false))
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md"])
+    }
+
+    /// The rescan saves the open note first.
+    func testAFileSettingChangeSavesTheOpenNoteFirst() async throws {
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")
+        await model.change(.extraExtension("mdx", true))
+        XCTAssertEqual(try text("B.md"), "beta typed\n")
+    }
+
+    /// When the open note's text cannot be saved, a file setting changes nothing and the page keeps
+    /// the text, since a rescan would reopen the note from disk.
+    func testAFileSettingWaitsWhenTheOpenNoteCannotBeSaved() async throws {
+        try lockFolder()
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")
+        editor.sent = []
+        await model.change(.extraExtension("txt", true))
+        XCTAssertFalse(editor.sent.contains { if case .openDocument = $0 { true } else { false } }, "the note was not reopened from disk")
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md"])
+    }
+
+    /// The same holds for remote images, which reload the page.
+    func testRemoteImagesWaitWhenTheOpenNoteCannotBeSaved() async throws {
+        try lockFolder()
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")
+        await model.change(.remoteImages(false))
+        XCTAssertEqual(editor.reloads, [], "the page did not reload over unsaved text")
+    }
+
+    /// A renamed attachments folder takes the next pasted image.
+    func testARenamedAttachmentsFolderTakesTheNextImage() async throws {
+        await model.change(.attachmentsFolder("images"))
+        let result = try await model.pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo="))
+        XCTAssertTrue(result.relativePath.hasPrefix("images/"), result.relativePath)
     }
 
     /// When the open note's text cannot be saved, Margin keeps the folder it has and says why.

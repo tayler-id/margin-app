@@ -26,6 +26,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Counts openings. A save carries the epoch of the opening it came from.
     private(set) var epoch = 0
     private(set) var snapshotsRoot = SnapshotStore.standardRoot
+    /// Where each notes folder's snapshot folder goes. Tests point it at a temporary folder.
+    var snapshotsBase = SnapshotStore.standardRoot
+    /// A run with its own notes folder keeps snapshots inside it instead.
+    private var snapshotsOverride: URL?
     let index = NoteIndex()
     private var watcher: FolderWatcher?
     private var watching: Task<Void, Never>?
@@ -103,12 +107,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// one, so a first-run test never points at the real ~/Documents/Margin.
     func start(override: URL?, askEvenIfSaved: Bool) {
         if let override, askEvenIfSaved {
-            snapshotsRoot = override.appendingPathComponent(".margin-snapshots", isDirectory: true)
+            snapshotsOverride = override.appendingPathComponent(".margin-snapshots", isDirectory: true)
             onNeedsFolder?(override)
             return
         }
         let saved = askEvenIfSaved ? nil : settings.notesRootPath
-        if let override { snapshotsRoot = override.appendingPathComponent(".margin-snapshots", isDirectory: true) }
+        if let override { snapshotsOverride = override.appendingPathComponent(".margin-snapshots", isDirectory: true) }
         switch NotesLocation.resolve(override: override, saved: saved, home: FileManager.default.homeDirectoryForCurrentUser) {
         case .folder(let folder): Task { await use(folder) }
         case .ask(let suggested): onNeedsFolder?(suggested)
@@ -220,6 +224,17 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         settings.apply(setting)
         await sendSettings()
+    }
+
+    /// Applies one file setting from Settings and rescans the notes folder, keeping the open note open.
+    func change(_ setting: AppSettings.FileSetting) async {
+        if openNote != nil, await flush()?.outcome == .failed {
+            log.error("kept the file settings, because the open note's text could not be saved before the rescan")
+            return
+        }
+        settings.apply(setting)
+        guard let folder else { return }
+        await use(folder, keeping: openNote)
     }
 
     /// Sends the settings to the page, at launch and after the page reloads.
@@ -651,8 +666,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await search(query)
     }
 
-    private func use(_ folder: URL) async {
-        let store = NoteStore(root: folder, snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload, trashItem: trashItem)
+    /// Opens `folder`, then `keeping` when it is still a note there, or else the newest note.
+    private func use(_ folder: URL, keeping: NoteID? = nil) async {
+        snapshotsRoot = snapshotsOverride ?? SnapshotStore.root(for: folder, in: snapshotsBase)
+        let store = NoteStore(
+            root: folder, extensions: settings.extensions, attachmentsFolder: settings.attachmentsFolder,
+            snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload, trashItem: trashItem
+        )
         self.store = store
         self.folder = folder
         openNote = nil
@@ -666,7 +686,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         do {
             notes = try await store.scan()
             await search(query)
-            if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
+            if let keeping, notes.contains(where: { $0.id == keeping }) {
+                await open(keeping)
+            } else if let recent = notes.max(by: { $0.modified < $1.modified }) {
+                await open(recent.id)
+            }
             await index.build(root: folder, notes: notes)
             if !query.isEmpty { await search(query) }
         } catch {

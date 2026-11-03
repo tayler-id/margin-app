@@ -29,6 +29,26 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(told, [.maxLineWidth(64), .spellCheck(true)])
     }
 
+    /// A file change reaches native once, and a name that cannot be a folder says why instead.
+    func testFileChangesReachNativeAndABadFolderNameSaysWhy() {
+        let model = SettingsModel()
+        var told: [AppSettings.FileSetting] = []
+        model.onFileChange = { told.append($0) }
+        model.show(attachmentsFolder: "attachments", extraExtensions: ["txt"])
+        XCTAssertEqual(model.extraExtensions, ["txt"])
+        XCTAssertTrue(told.isEmpty, "filling the window tells native nothing")
+        model.change(.extraExtension("mdx", true))
+        XCTAssertEqual(model.extraExtensions, ["txt", "mdx"])
+        model.submit(attachmentsFolder: " images ")
+        XCTAssertEqual(model.attachmentsFolder, "images")
+        XCTAssertNil(model.attachmentsProblem)
+        model.submit(attachmentsFolder: "images")
+        model.submit(attachmentsFolder: "a/b")
+        XCTAssertEqual(model.attachmentsFolder, "images", "a bad name changes nothing")
+        XCTAssertEqual(model.attachmentsProblem, "A folder name can't be empty, start with a dot, or hold / or :.")
+        XCTAssertEqual(told, [.extraExtension("mdx", true), .attachmentsFolder("images")])
+    }
+
     /// The page's HTML carries the CSP that allows remote images or not, and reloading the page
     /// switches it.
     func testReloadingThePageSwitchesItsRemoteImagePolicy() throws {

@@ -54,6 +54,36 @@ final class MemorySettings: SettingsStorage {
         }
     }
 
+    /// One file setting the user changed in Settings. Each one rescans the notes folder.
+    enum FileSetting: Equatable, Sendable {
+        case attachmentsFolder(String), extraExtension(String, Bool)
+    }
+
+    /// The extensions Settings can add to `.md` and `.markdown`.
+    static let extraExtensionChoices = ["mdx", "rmd", "qmd", "txt"]
+
+    func apply(_ setting: FileSetting) {
+        switch setting {
+        case .attachmentsFolder(let name): attachmentsFolder = name
+        case .extraExtension(let ext, let on):
+            if on { extraExtensions.insert(ext) } else { extraExtensions.remove(ext) }
+        }
+    }
+
+    /// Where pasted images go, at the top of the notes folder.
+    var attachmentsFolder: String {
+        get { defaults.string(forKey: "attachmentsFolder").flatMap(AttachmentsFolder.validated) ?? "attachments" }
+        set { defaults.set(newValue, forKey: "attachmentsFolder") }
+    }
+
+    var extraExtensions: Set<String> {
+        get { Set((defaults.object(forKey: "extraExtensions") as? [String] ?? []).filter(Self.extraExtensionChoices.contains)) }
+        set { defaults.set(newValue.sorted(), forKey: "extraExtensions") }
+    }
+
+    /// The extensions Margin lists and indexes.
+    var extensions: Set<String> { extraExtensions.union(["md", "markdown"]) }
+
     /// The flavor for notes whose front matter names none, All until the user picks another.
     var defaultProfile: Profile {
         get { defaults.string(forKey: "defaultProfile").flatMap(Profile.init(rawValue:)) ?? .all }

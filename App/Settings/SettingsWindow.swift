@@ -36,6 +36,38 @@ import SwiftUI
         onEditorChange(setting)
     }
 
+    /// The file settings the window shows. Change them through `change`, which tells native.
+    private(set) var attachmentsFolder = "attachments"
+    private(set) var extraExtensions: Set<String> = []
+    /// Why the attachments folder name just typed cannot be used.
+    var attachmentsProblem: String?
+    @ObservationIgnored var onFileChange: (AppSettings.FileSetting) -> Void = { _ in }
+
+    func change(_ setting: AppSettings.FileSetting) {
+        switch setting {
+        case .attachmentsFolder(let name): attachmentsFolder = name
+        case .extraExtension(let ext, let on):
+            if on { extraExtensions.insert(ext) } else { extraExtensions.remove(ext) }
+        }
+        onFileChange(setting)
+    }
+
+    /// Takes a typed attachments folder name, or says why it cannot be used.
+    func submit(attachmentsFolder name: String) {
+        guard let valid = AttachmentsFolder.validated(name) else {
+            attachmentsProblem = AttachmentsFolder.problem
+            return
+        }
+        attachmentsProblem = nil
+        if valid != attachmentsFolder { change(.attachmentsFolder(valid)) }
+    }
+
+    /// Fills the file settings without telling native.
+    func show(attachmentsFolder: String, extraExtensions: Set<String>) {
+        self.attachmentsFolder = attachmentsFolder
+        self.extraExtensions = extraExtensions
+    }
+
     /// Fills the editor settings without telling native.
     func show(editor settings: EditorSettings) {
         editor = settings
@@ -114,6 +146,23 @@ struct SettingsView: View {
                 Toggle("Load remote images in the preview", isOn: setting(\.remoteImages, { .remoteImages($0) }))
                     .accessibilityIdentifier("RemoteImages")
             }
+            Section("Files") {
+                AttachmentsField(model: model)
+                if let problem = model.attachmentsProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("AttachmentsProblem")
+                }
+                LabeledContent("Also list") {
+                    HStack {
+                        ForEach(AppSettings.extraExtensionChoices, id: \.self) { ext in
+                            Toggle(".\(ext)", isOn: Binding(get: { model.extraExtensions.contains(ext) }, set: { model.change(.extraExtension(ext, $0)) }))
+                                .toggleStyle(.checkbox)
+                                .accessibilityIdentifier("Extension-\(ext)")
+                        }
+                    }
+                }
+            }
             Section {
                 LabeledContent("Show or hide Margin") {
                     KeyboardShortcuts.Recorder(shortcut: Binding(get: { model.hotkey }, set: { model.setHotkey($0) }))
@@ -124,6 +173,23 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The attachments folder name, taken when the user presses Return or leaves the field.
+private struct AttachmentsField: View {
+    let model: SettingsModel
+    @State private var draft = ""
+    @FocusState private var editing: Bool
+
+    var body: some View {
+        TextField("Attachments folder", text: $draft)
+            .focused($editing)
+            .onSubmit { model.submit(attachmentsFolder: draft) }
+            .onChange(of: editing) { _, now in if !now { model.submit(attachmentsFolder: draft) } }
+            .onAppear { draft = model.attachmentsFolder }
+            .onChange(of: model.attachmentsFolder) { _, name in draft = name }
+            .accessibilityIdentifier("AttachmentsFolder")
     }
 }
 

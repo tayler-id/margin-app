@@ -1,16 +1,26 @@
+import CryptoKit
 import Foundation
 
 /// Keeps the disk version a save replaces, at most once every 10 minutes per note, for 7 days,
-/// under <root>/<relative path>/<yyyy-MM-dd HH.mm.ss>.md.
+/// under <root>/<relative path>/<yyyy-MM-dd HH.mm.ss>.md, named in UTC so a clock change never
+/// makes the newest snapshot look older or newer than it is.
 struct SnapshotStore: Sendable {
     let root: URL
     var now: @Sendable () -> Date = { Date() }
-    var timeZone = TimeZone.current
     var spacing: TimeInterval = 10 * 60
     var retention: TimeInterval = 7 * 24 * 60 * 60
 
     static var standardRoot: URL {
         URL.applicationSupportDirectory.appendingPathComponent("Margin/Snapshots", isDirectory: true)
+    }
+
+    /// The snapshot folder for one notes folder, under `base`.
+    /// The folder's name, then the start of a hash of its path, so two notes folders never share
+    /// history and the folder reads as its notes folder in Finder.
+    static func root(for notesFolder: URL, in base: URL = standardRoot) -> URL {
+        let path = notesFolder.standardizedFileURL.path
+        let hash = SHA256.hash(data: Data(path.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
+        return base.appendingPathComponent("\(notesFolder.standardizedFileURL.lastPathComponent) \(hash)", isDirectory: true)
     }
 
     /// Copies `previous` into the note's snapshot folder unless its newest snapshot is under 10
@@ -53,7 +63,7 @@ struct SnapshotStore: Sendable {
 
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
+        calendar.timeZone = .gmt
         return calendar
     }
 

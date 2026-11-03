@@ -128,4 +128,21 @@ final class SettingsUITests: XCTestCase {
         app.panel.typeKey("=", modifierFlags: .command)
         XCTAssertTrue(settings.staticTexts["15 pt"].waitForExistence(timeout: 5), "Settings shows the size ⌘+ set")
     }
+
+    /// Turning on .txt lists a text note at once.
+    @MainActor
+    func testTurningOnTxtListsATextNote() throws {
+        let app = try launchMargin(notes: [
+            (path: "Plan.md", text: "plan\n", modified: Date()),
+            (path: "Todo.txt", text: "todo\n", modified: Date(timeIntervalSinceNow: -60)),
+        ])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        XCTAssertEqual(app.tables["NoteList"].tableRows.count, 1, "only Plan before")
+        let settings = openSettings(app)
+        settings.checkBoxes["Extension-txt"].click()
+        backToThePanel(app, from: settings)
+        let listed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: app.tables["NoteList"].tableRows)
+        XCTAssertEqual(XCTWaiter().wait(for: [listed], timeout: 5), .completed, "Plan and Todo")
+    }
 }

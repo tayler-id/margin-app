@@ -46,6 +46,29 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).editor.maxLineWidth, 80)
     }
 
+    func testFileSettingsStartAtTheSpecsDefaultsAndEachChangeIsKept() {
+        let storage = MemorySettings()
+        XCTAssertEqual(AppSettings(defaults: storage).attachmentsFolder, "attachments")
+        XCTAssertEqual(AppSettings(defaults: storage).extensions, ["md", "markdown"])
+        AppSettings(defaults: storage).apply(.extraExtension("txt", true))
+        AppSettings(defaults: storage).apply(.extraExtension("mdx", true))
+        AppSettings(defaults: storage).apply(.attachmentsFolder("images"))
+        XCTAssertEqual(AppSettings(defaults: storage).extensions, ["md", "markdown", "txt", "mdx"])
+        XCTAssertEqual(AppSettings(defaults: storage).attachmentsFolder, "images")
+        AppSettings(defaults: storage).apply(.extraExtension("txt", false))
+        XCTAssertEqual(AppSettings(defaults: storage).extraExtensions, ["mdx"])
+        storage.set(["txt", "exe"], forKey: "extraExtensions")
+        XCTAssertEqual(AppSettings(defaults: storage).extraExtensions, ["txt"], "only the four Settings offers")
+    }
+
+    func testAnAttachmentsFolderNameIsOneFolderAtTheTop() {
+        XCTAssertEqual(AttachmentsFolder.validated("  images "), "images")
+        XCTAssertEqual(AttachmentsFolder.validated("Pasted images"), "Pasted images")
+        for bad in ["", "   ", ".images", "a/b", "a:b", ".."] {
+            XCTAssertNil(AttachmentsFolder.validated(bad), bad)
+        }
+    }
+
     func testSettingsInMemoryKeepEachValueForTheRun() {
         let storage = MemorySettings()
         AppSettings(defaults: storage).remoteImages = false

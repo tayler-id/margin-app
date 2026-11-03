@@ -20,11 +20,30 @@ final class SnapshotStoreTests: XCTestCase {
     override func setUpWithError() throws {
         base = FileManager.default.temporaryDirectory.appendingPathComponent("SnapshotStoreTests-\(UUID().uuidString)")
         clock = TestClock(Date(timeIntervalSince1970: 1_761_400_000))
-        snapshots = SnapshotStore(root: base.appendingPathComponent("Snapshots"), now: { [clock] in clock!.now() }, timeZone: try XCTUnwrap(TimeZone(identifier: "UTC")))
+        snapshots = SnapshotStore(root: base.appendingPathComponent("Snapshots"), now: { [clock] in clock!.now() })
     }
 
     private func names(_ id: NoteID) throws -> [String] {
         try snapshots.snapshots(of: id).map(\.lastPathComponent)
+    }
+
+    /// Names are UTC whatever the Mac's time zone, so the autumn clock change never makes the
+    /// newest snapshot look an hour old and skip one (M2-P3-3).
+    func testSnapshotsAreNamedInUTC() throws {
+        let plain = SnapshotStore(root: base.appendingPathComponent("UTC"), now: { [clock] in clock!.now() })
+        let written = try XCTUnwrap(try plain.snapshotIfDue(note, previous: Data("v1".utf8)))
+        XCTAssertEqual(written.lastPathComponent, "2025-10-25 13.46.40.md")
+    }
+
+    /// Each notes folder keeps its own history, so Notes.md in two folders never shares one (M2-P3-3).
+    func testEachNotesFolderGetsItsOwnSnapshotFolder() {
+        let home = URL(fileURLWithPath: "/Users/someone/Documents/Margin", isDirectory: true)
+        let other = URL(fileURLWithPath: "/Users/someone/Dropbox/Margin", isDirectory: true)
+        let a = SnapshotStore.root(for: home, in: base)
+        XCTAssertNotEqual(a, SnapshotStore.root(for: other, in: base))
+        XCTAssertEqual(a, SnapshotStore.root(for: URL(fileURLWithPath: "/Users/someone/Documents/./Margin/"), in: base), "the same folder written another way")
+        XCTAssertEqual(a.deletingLastPathComponent().standardizedFileURL.path, base.standardizedFileURL.path)
+        XCTAssertTrue(a.lastPathComponent.hasPrefix("Margin "), "named for the folder, then its hash: \(a.lastPathComponent)")
     }
 
     func testTheFirstSaveKeepsThePreviousVersionNamedByTheClock() throws {
