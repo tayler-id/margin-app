@@ -17,6 +17,7 @@
   --scrim: rgba(0, 0, 0, 0.08);
   /* A chosen row in a list: neutral, unlike text selection, which takes the highlight color. */
   --chosen: rgba(0, 0, 0, 0.1);
+  --keycap-fill: rgba(0, 0, 0, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +36,7 @@
     --find-current: rgba(255, 255, 255, 0.28);
     --scrim: rgba(0, 0, 0, 0.32);
     --chosen: rgba(255, 255, 255, 0.14);
+    --keycap-fill: rgba(255, 255, 255, 0.1);
   }
 }
 
@@ -199,6 +201,27 @@ body {
 
 .counts-scope:empty {
   display: none;
+}
+
+/* One key, as the native KeycapView draws it (SPEC "Panel anatomy", U2). A chord is one per key. */
+.keycap {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--keycap-fill);
+  color: var(--secondary-label);
+  font: -apple-system-body;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  text-align: center;
+}
+
+.keycap + .keycap {
+  margin-left: 2px;
 }
 
 /* The ⌘/ shortcut sheet: a neutral surface with hairline rows, keys in the label color. */
