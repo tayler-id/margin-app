@@ -149,7 +149,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             epoch += 1
             downloading = nil
             let terms = Query(query).terms.map(\.text)
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason)))
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason)))
             log.notice("opened \(id.relativePath, privacy: .public)")
             onOpened?(id)
         } catch let missing as NotDownloaded {
@@ -160,7 +160,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             downloading = missing.id
             log.notice("waiting for \(missing.id.relativePath, privacy: .public) to download")
             let banner = missing.refused ? "iCloud would not download this note." : "Margin is downloading this note from iCloud."
-            _ = try? await editor.send(.openDocument(OpenDocument(id: missing.id, epoch: epoch, text: "", profile: .all, readOnly: banner)))
+            _ = try? await editor.send(.openDocument(OpenDocument(id: missing.id, epoch: epoch, text: "", profile: settings.defaultProfile, readOnly: banner)))
             onOpened?(missing.id)
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
@@ -191,7 +191,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// What the page shows. Only the text size changes yet; the Settings window sets the rest in M8.
     var editorSettings: EditorSettings {
-        EditorSettings(fontFamily: .system, fontSize: settings.fontSize, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: settings.remoteImages)
+        settings.editor
     }
 
     /// ⌘+, ⌘- and ⌘0: one point bigger or smaller, within 10 to 32, or back to 14. The size is kept.
@@ -202,6 +202,23 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         case .reset: Self.defaultFontSize
         }
         settings.fontSize = min(max(size, Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
+        await sendSettings()
+    }
+
+    /// Applies one editor setting from Settings and shows it in the open note. Remote images
+    /// change the page's security policy, so the open note is saved and the page loads again.
+    func change(_ setting: AppSettings.EditorSetting) async {
+        if case .remoteImages(let on) = setting {
+            guard on != settings.remoteImages else { return }
+            if openNote != nil, await flush()?.outcome == .failed {
+                log.error("kept remote images \(on ? "off" : "on", privacy: .public), because the open note's text could not be saved before the page reloads")
+                return
+            }
+            settings.apply(setting)
+            editor.reload(remoteImages: on)
+            return
+        }
+        settings.apply(setting)
         await sendSettings()
     }
 
@@ -244,7 +261,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         do {
             let note = try await store.read(id)
             epoch += 1
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason)))
             // A reloaded page starts in edit mode.
             if mode != .edit { _ = try? await editor.send(.setMode(SetMode(mode: mode))) }
         } catch {

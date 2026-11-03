@@ -32,6 +32,58 @@ final class MemorySettings: SettingsStorage {
         AppSettings(defaults: isolated ? MemorySettings() : UserDefaults.standard)
     }
 
+    /// One editor setting the user changed in Settings.
+    enum EditorSetting: Equatable, Sendable {
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool)
+    }
+
+    /// Every editor setting, as the page receives them.
+    var editor: EditorSettings {
+        EditorSettings(profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck, remoteImages: remoteImages)
+    }
+
+    func apply(_ setting: EditorSetting) {
+        switch setting {
+        case .profile(let profile): defaultProfile = profile
+        case .fontFamily(let family): fontFamily = family
+        case .fontSize(let size): fontSize = size
+        case .maxLineWidth(let width): maxLineWidth = width
+        case .lineNumbers(let on): lineNumbers = on
+        case .spellCheck(let on): spellCheck = on
+        case .remoteImages(let on): remoteImages = on
+        }
+    }
+
+    /// The flavor for notes whose front matter names none, All until the user picks another.
+    var defaultProfile: Profile {
+        get { defaults.string(forKey: "defaultProfile").flatMap(Profile.init(rawValue:)) ?? .all }
+        set { defaults.set(newValue.rawValue, forKey: "defaultProfile") }
+    }
+
+    var fontFamily: FontFamily {
+        get { defaults.string(forKey: "fontFamily").flatMap(FontFamily.init(rawValue:)) ?? .system }
+        set { defaults.set(newValue.rawValue, forKey: "fontFamily") }
+    }
+
+    /// Characters per line, 72 until the user changes it. Nil is off, stored as 0 so it stays off.
+    var maxLineWidth: Int? {
+        get {
+            guard let stored = defaults.object(forKey: "maxLineWidth") as? Int else { return 72 }
+            return stored > 0 ? stored : nil
+        }
+        set { defaults.set(newValue ?? 0, forKey: "maxLineWidth") }
+    }
+
+    var lineNumbers: Bool {
+        get { defaults.object(forKey: "lineNumbers") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "lineNumbers") }
+    }
+
+    var spellCheck: Bool {
+        get { defaults.object(forKey: "spellCheck") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "spellCheck") }
+    }
+
     /// The editor and preview text size in points, 14 until the user changes it.
     var fontSize: Double {
         get { defaults.object(forKey: "fontSize") as? Double ?? 14 }

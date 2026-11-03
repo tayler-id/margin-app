@@ -41,4 +41,91 @@ final class SettingsUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [listed], timeout: 5), .completed, "the list holds the new folder's one note")
         XCTAssertTrue(rows.firstMatch.staticTexts["Gamma"].exists, "and it is Gamma")
     }
+
+    /// Opens Settings over the open panel and returns the window.
+    @MainActor
+    private func openSettings(_ app: XCUIApplication) -> XCUIElement {
+        app.typeKey(",", modifierFlags: .command)
+        let settings = app.windows["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "⌘, opened Settings")
+        return settings
+    }
+
+    /// Closes Settings and opens the panel again.
+    @MainActor
+    private func backToThePanel(_ app: XCUIApplication, from settings: XCUIElement) {
+        settings.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 5), "Settings closed")
+        if !app.panel.exists { app.send("margin://toggle") }
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "the panel is open")
+    }
+
+    /// Line numbers and the default flavor reach the open note as soon as Settings changes them.
+    /// CodeMirror hides its gutter from accessibility, so the gutter shows in the screenshots.
+    @MainActor
+    func testLineNumbersAndTheDefaultFlavorReachTheOpenNote() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "==marked==\nsecond line\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertTrue(app.panel.exists, "the panel is still open after ⌘2")
+        let page = app.panel.webViews.firstMatch
+        let literal = page.staticTexts.matching(NSPredicate(format: "value CONTAINS '==marked==' OR label CONTAINS '==marked=='"))
+        XCTAssertTrue(page.staticTexts.matching(NSPredicate(format: "value CONTAINS 'marked' OR label CONTAINS 'marked'")).firstMatch.waitForExistence(timeout: 5), "the preview shows the note")
+        XCTAssertEqual(literal.count, 0, "All renders ==marked== as a highlight")
+        let before = app.panel.screenshot()
+
+        let settings = openSettings(app)
+        settings.descendants(matching: .any)["LineNumbers"].firstMatch.click()
+        settings.popUpButtons["DefaultFlavor"].click()
+        settings.menuItems["CommonMark"].click()
+        backToThePanel(app, from: settings)
+        XCTAssertTrue(literal.firstMatch.waitForExistence(timeout: 5), "CommonMark leaves ==marked== as text in the preview")
+        let after = app.panel.screenshot()
+        for (name, shot) in [("All, no line numbers", before), ("CommonMark, line numbers", after)] {
+            let attachment = XCTAttachment(screenshot: shot)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        XCTAssertNotEqual(before.pngRepresentation, after.pngRepresentation, "the panel looks different")
+    }
+
+    /// The monospaced font and a narrower line width change what the panel shows.
+    @MainActor
+    func testTheFontAndLineWidthChangeThePanel() throws {
+        let words = Array(repeating: "Margin keeps every note as a plain Markdown file in a folder.", count: 6).joined(separator: " ")
+        let app = try launchMargin(notes: [(path: "Plan.md", text: words + "\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let before = app.panel.screenshot()
+        let settings = openSettings(app)
+        settings.popUpButtons["FontFamily"].click()
+        settings.menuItems["Monospaced"].click()
+        let width = settings.descendants(matching: .any)["LineWidth"].firstMatch
+        for _ in 0..<6 { width.descendants(matching: .incrementArrow).firstMatch.exists ? width.descendants(matching: .decrementArrow).firstMatch.click() : width.typeKey(.downArrow, modifierFlags: []) }
+        backToThePanel(app, from: settings)
+        let after = app.panel.screenshot()
+        for (name, shot) in [("system 72", before), ("monospaced narrower", after)] {
+            let attachment = XCTAttachment(screenshot: shot)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        XCTAssertNotEqual(before.pngRepresentation, after.pngRepresentation, "the panel looks different")
+    }
+
+    /// ⌘+ in the panel shows in Settings at once, even with Settings already open behind it.
+    @MainActor
+    func testTheTextSizeKeysShowInSettings() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        XCTAssertTrue(settings.staticTexts["14 pt"].waitForExistence(timeout: 5), "Settings shows the starting size")
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "the panel opened over Settings")
+        app.panel.typeKey("=", modifierFlags: .command)
+        XCTAssertTrue(settings.staticTexts["15 pt"].waitForExistence(timeout: 5), "Settings shows the size ⌘+ set")
+    }
 }

@@ -21,8 +21,6 @@ import OSLog
     #endif
 
     override init() {
-        editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
-        panel = PanelController(editor: editor.container, list: list.view)
         // Tests, make run and make shot pass their own notes folder. They keep settings in memory,
         // so one run's changes never reach the next run or the user's settings.
         #if DEBUG || PERF_PROBES
@@ -32,6 +30,8 @@ import OSLog
         #endif
         let settings = AppSettings.forRun(isolated: isolated)
         self.settings = settings
+        editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL, remoteImages: settings.remoteImages)
+        panel = PanelController(editor: editor.container, list: list.view)
         model = AppModel(editor: editor, settings: settings)
         super.init()
         if !isolated {
@@ -180,6 +180,7 @@ import OSLog
     /// The panel toggles on the shortcut in settings, and Settings can change it. The unit test
     /// host registers none, so ⌃⌥N during make check never opens a panel.
     private func startHotkey() {
+        settingsWindow.model.onEditorChange = { [model] setting in Task { await model.change(setting) } }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
             self?.settings.hotkey = shortcut
@@ -323,12 +324,18 @@ import OSLog
     /// ⌘,. The panel floats above other windows, so an unpinned one closes and leaves Settings in view.
     @objc func showSettings(_ sender: Any?) {
         if panel.isOpen, !panel.isPinned { panel.close() }
+        settingsWindow.model.show(editor: settings.editor)
+        settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.show()
     }
 
-    /// ⌘W.
+    /// ⌘W closes the window in front: Settings when it is, or else the panel.
     @objc func closePanel(_ sender: Any?) {
-        if panel.isOpen { panel.close() }
+        if let key = NSApp.keyWindow, key !== panel.panel {
+            key.performClose(sender)
+        } else if panel.isOpen {
+            panel.close()
+        }
     }
 
     /// ⌘⇧P.
@@ -343,15 +350,23 @@ import OSLog
     }
 
     @objc func biggerText(_ sender: Any?) {
-        Task { await model.changeFontSize(.bigger) }
+        changeFontSize(.bigger)
     }
 
     @objc func smallerText(_ sender: Any?) {
-        Task { await model.changeFontSize(.smaller) }
+        changeFontSize(.smaller)
     }
 
     @objc func actualSizeText(_ sender: Any?) {
-        Task { await model.changeFontSize(.reset) }
+        changeFontSize(.reset)
+    }
+
+    /// ⌘+, ⌘- and ⌘0, which Settings shows too.
+    private func changeFontSize(_ change: AppModel.FontSizeChange) {
+        Task { [model, settings, settingsWindow] in
+            await model.changeFontSize(change)
+            settingsWindow.model.show(editor: settings.editor)
+        }
     }
 
     @objc func showEditor(_ sender: Any?) {

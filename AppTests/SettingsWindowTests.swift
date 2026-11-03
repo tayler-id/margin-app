@@ -13,6 +13,34 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(model.folderPath, "/Volumes/Stick/Notes")
     }
 
+    /// Settings shows the stored editor settings, and each change reaches native once.
+    func testEachEditorChangeReachesNativeOnce() {
+        let model = SettingsModel()
+        var told: [AppSettings.EditorSetting] = []
+        model.onEditorChange = { told.append($0) }
+        let stored = EditorSettings(profile: .github, fontFamily: .serif, fontSize: 16, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false)
+        model.show(editor: stored)
+        XCTAssertEqual(model.editor, stored)
+        XCTAssertTrue(told.isEmpty, "filling the window tells native nothing")
+        model.change(.maxLineWidth(64))
+        model.change(.spellCheck(true))
+        XCTAssertEqual(model.editor.maxLineWidth, 64)
+        XCTAssertEqual(model.editor.spellCheck, true)
+        XCTAssertEqual(told, [.maxLineWidth(64), .spellCheck(true)])
+    }
+
+    /// The page's HTML carries the CSP that allows remote images or not, and reloading the page
+    /// switches it.
+    func testReloadingThePageSwitchesItsRemoteImagePolicy() throws {
+        let host = EditorHost(webRoot: FileManager.default.temporaryDirectory)
+        let page = URL(fileURLWithPath: "/app/index.html")
+        XCTAssertTrue(try XCTUnwrap(host.scheme.headers(for: page, length: 1)["Content-Security-Policy"]).contains(" https:"))
+        host.reload(remoteImages: false)
+        XCTAssertFalse(try XCTUnwrap(host.scheme.headers(for: page, length: 1)["Content-Security-Policy"]).contains("https:"))
+        host.reload(remoteImages: true)
+        XCTAssertTrue(try XCTUnwrap(host.scheme.headers(for: page, length: 1)["Content-Security-Policy"]).contains(" https:"))
+    }
+
     /// The window is built once and stays hidden until ⌘, shows it.
     func testTheWindowIsCalledSettingsAndHoldsTheSwiftUIView() {
         let settings = SettingsWindow(model: SettingsModel())

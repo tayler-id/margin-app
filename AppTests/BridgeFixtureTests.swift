@@ -43,7 +43,7 @@ final class BridgeFixtureTests: XCTestCase {
             "noteMoved": .noteMoved(NoteMoved(from: cafe, to: NoteID(relativePath: "Archive/Café.md"))),
             "setMode": .setMode(SetMode(mode: .split)),
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
-                fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true
+                profile: .github, fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true
             ))),
             "renderHTML": .renderHTML,
             "showShortcuts": .showShortcuts(ShowShortcuts(shortcuts: [

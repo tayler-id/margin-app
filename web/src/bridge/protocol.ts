@@ -15,6 +15,8 @@ export interface TextSelection {
 }
 
 export interface EditorSettings {
+  /** The flavor for notes whose front matter names none. */
+  profile: Profile;
   fontFamily: FontFamily;
   fontSize: number;
   /** Characters per line; absent means no limit. */
@@ -199,6 +201,7 @@ function message(json: unknown, direction: string): { type: string; reader: Read
 
 function settings(r: Reader): EditorSettings {
   const decoded: EditorSettings = {
+    profile: r.oneOf("profile", profiles),
     fontFamily: r.oneOf("fontFamily", fontFamilies),
     fontSize: r.number("fontSize"),
     lineNumbers: r.boolean("lineNumbers"),

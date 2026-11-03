@@ -1,6 +1,7 @@
 {
   "type": "setSettings",
   "settings": {
+    "profile": "github",
     "fontFamily": "monospaced",
     "fontSize": 15,
     "maxLineWidth": 72,

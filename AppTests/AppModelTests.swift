@@ -14,6 +14,8 @@ final class FakeEditor: EditorChannel {
         get { flushReplies.first ?? nil }
         set { flushReplies = [newValue] }
     }
+    /// Each page reload native asked for, with whether remote images were allowed.
+    var reloads: [Bool] = []
     /// Makes flush never answer, like a stuck web view.
     var hangOnFlush = false
     /// What the page answers to applyExternalText, and why when it refuses.
@@ -23,6 +25,10 @@ final class FakeEditor: EditorChannel {
     var whileApplying: (@MainActor () async -> Void)?
     /// Runs while openDocument is in flight, like a page that saves the moment it shows a note.
     var whileOpening: (@MainActor () async -> Void)?
+
+    func reload(remoteImages: Bool) {
+        reloads.append(remoteImages)
+    }
 
     func send(_ message: NativeToWeb) async throws -> Any? {
         sent.append(message)
@@ -797,7 +803,34 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(sizes().last, 14)
         editor.sent = []
         await sized.sendSettings()
-        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(fontFamily: .system, fontSize: 14, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true)))])
+        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 14, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true)))])
+    }
+
+    /// A setting changed in Settings reaches the open note at once.
+    func testAnEditorSettingReachesThePageAtOnce() async {
+        await model.change(.lineNumbers(true))
+        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 14, maxLineWidth: 72, lineNumbers: true, spellCheck: true, remoteImages: true)))])
+        XCTAssertEqual(editor.reloads, [])
+    }
+
+    /// The default flavor goes to the page, and notes open with it.
+    func testTheDefaultFlavorReachesThePageAndOpenedNotes() async throws {
+        await model.change(.profile(.github))
+        editor.sent = []
+        await model.open(NoteID(relativePath: "A.md"))
+        guard case .openDocument(let opened)? = editor.sent.first(where: { if case .openDocument = $0 { true } else { false } }) else { return XCTFail("A.md did not open: \(editor.sent)") }
+        XCTAssertEqual(opened.profile, .github)
+    }
+
+    /// The page's security policy decides whether remote images load, so turning them off or on
+    /// saves the open note and loads the page again.
+    func testTurningRemoteImagesOffSavesTheNoteAndReloadsThePage() async throws {
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")
+        await model.change(.remoteImages(false))
+        XCTAssertEqual(try text("B.md"), "beta typed\n", "the open note was saved first")
+        XCTAssertEqual(editor.reloads, [false])
+        await model.change(.remoteImages(false))
+        XCTAssertEqual(editor.reloads, [false], "no reload when nothing changed")
     }
 
     func testAPastedImageIsWrittenToTheAttachmentsFolderAndItsPathReturned() async throws {

@@ -119,6 +119,20 @@ body {
   min-height: 0;
 }
 
+/* Settings: the editor's typeface and the width its text wraps at. */
+:root[data-font="monospaced"] .cm-editor {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[data-font="serif"] .cm-editor {
+  font-family: ui-serif, "New York", Georgia, serif;
+}
+
+:root[data-line-width] .cm-editor .cm-content {
+  flex: 0 1 calc(var(--line-width) + 40px);
+  margin-inline: auto;
+}
+
 .panes > .cm-editor,
 .panes > .preview {
   flex: 1;

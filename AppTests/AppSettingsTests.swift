@@ -32,6 +32,20 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertNil(AppSettings(defaults: storage).hotkey, "off stays off rather than returning to ⌃⌥N")
     }
 
+    func testEditorSettingsStartAtTheSpecsDefaults() {
+        XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 14, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true))
+    }
+
+    func testEachEditorSettingIsKeptAndALineWidthTurnedOffStaysOff() {
+        let storage = MemorySettings()
+        for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false)] {
+            AppSettings(defaults: storage).apply(setting)
+        }
+        XCTAssertEqual(AppSettings(defaults: storage).editor, EditorSettings(profile: .obsidian, fontFamily: .serif, fontSize: 17, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false))
+        AppSettings(defaults: storage).apply(.maxLineWidth(80))
+        XCTAssertEqual(AppSettings(defaults: storage).editor.maxLineWidth, 80)
+    }
+
     func testSettingsInMemoryKeepEachValueForTheRun() {
         let storage = MemorySettings()
         AppSettings(defaults: storage).remoteImages = false

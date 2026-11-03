@@ -7,6 +7,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "editor")
 /// Serves the bundled editor page from margin-app://app/ so nothing loads from the network.
 final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     private let root: URL
+    /// Whether the page's CSP lets remote images load. A change takes effect when the page loads again.
+    @MainActor var remoteImages = true
 
     init(root: URL) {
         self.root = root
@@ -19,12 +21,16 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
         return headers
     }
 
-    func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
+    @MainActor func headers(for file: URL, length: Int) -> [String: String] {
+        Self.headers(for: file, length: length, remoteImages: remoteImages)
+    }
+
+    @MainActor func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url, let file = WebResource.resolve(url, in: root), let data = try? Data(contentsOf: file) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
-        let headers = Self.headers(for: file, length: data.count, remoteImages: true)
+        let headers = headers(for: file, length: data.count)
         if let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
             task.didReceive(response)
         }
@@ -63,6 +69,8 @@ final class NoteFileSchemeHandler: NSObject, WKURLSchemeHandler {
 @MainActor protocol EditorChannel: AnyObject {
     @discardableResult
     func send(_ message: NativeToWeb) async throws -> Any?
+    /// Loads the page again, allowing or refusing remote images.
+    func reload(remoteImages: Bool)
 }
 
 /// Accessibility exposes the loaded bundle hash here, so the e2e suite can compare it with
@@ -77,6 +85,7 @@ final class EditorContainerView: NSView {
 @MainActor final class EditorHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, EditorChannel {
     let container = EditorContainerView()
     let webView: WKWebView
+    let scheme: AppSchemeHandler
     private(set) var loadedBundleHash: String?
     private var readyWaiters: [CheckedContinuation<Void, Never>] = []
     /// Called for every save message the page posts. What it returns is the page's reply.
@@ -127,9 +136,11 @@ final class EditorContainerView: NSView {
         }
     }
 
-    init(webRoot: URL) {
+    init(webRoot: URL, remoteImages: Bool = true) {
         let configuration = WKWebViewConfiguration()
-        configuration.setURLSchemeHandler(AppSchemeHandler(root: webRoot), forURLScheme: WebResource.scheme)
+        scheme = AppSchemeHandler(root: webRoot)
+        scheme.remoteImages = remoteImages
+        configuration.setURLSchemeHandler(scheme, forURLScheme: WebResource.scheme)
         var notes: (() -> URL?)?
         configuration.setURLSchemeHandler(NoteFileSchemeHandler(root: { notes?() }), forURLScheme: NoteFileResource.scheme)
         webView = WKWebView(frame: .zero, configuration: configuration)
@@ -147,6 +158,13 @@ final class EditorContainerView: NSView {
             webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
         ])
+        webView.load(URLRequest(url: page))
+    }
+
+    func reload(remoteImages: Bool) {
+        scheme.remoteImages = remoteImages
+        loadedBundleHash = nil
+        reloading = true
         webView.load(URLRequest(url: page))
     }
 

@@ -11,6 +11,9 @@ export const theme = EditorView.theme({
   ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.55", padding: "12px 0" },
   ".cm-content": { padding: "0 20px", caretColor: label },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: label },
+  // Line numbers, when Settings turns them on. CodeMirror's own gutter is a light grey bar with a border.
+  ".cm-gutters": { backgroundColor: "transparent", color: dimmed, border: "none" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 4px 0 12px" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
     backgroundColor: "var(--selection)",
   },

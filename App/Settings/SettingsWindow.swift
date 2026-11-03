@@ -19,6 +19,28 @@ import SwiftUI
         onHotkeyChange(shortcut)
     }
 
+    /// The editor settings the window shows. Change them through `change`, which tells native.
+    private(set) var editor = AppSettings(defaults: MemorySettings()).editor
+    @ObservationIgnored var onEditorChange: (AppSettings.EditorSetting) -> Void = { _ in }
+
+    func change(_ setting: AppSettings.EditorSetting) {
+        switch setting {
+        case .profile(let profile): editor.profile = profile
+        case .fontFamily(let family): editor.fontFamily = family
+        case .fontSize(let size): editor.fontSize = size
+        case .maxLineWidth(let width): editor.maxLineWidth = width
+        case .lineNumbers(let on): editor.lineNumbers = on
+        case .spellCheck(let on): editor.spellCheck = on
+        case .remoteImages(let on): editor.remoteImages = on
+        }
+        onEditorChange(setting)
+    }
+
+    /// Fills the editor settings without telling native.
+    func show(editor settings: EditorSettings) {
+        editor = settings
+    }
+
     /// Fills the shortcut from settings without telling native.
     func show(hotkey shortcut: KeyboardShortcuts.Shortcut?) {
         hotkey = shortcut
@@ -32,6 +54,15 @@ import SwiftUI
 
 struct SettingsView: View {
     let model: SettingsModel
+
+    static let flavors: [(profile: Profile, name: String)] = [
+        (.all, "All"), (.commonmark, "CommonMark"), (.github, "GitHub"), (.obsidian, "Obsidian"), (.pandoc, "Pandoc"), (.multimarkdown, "MultiMarkdown"),
+    ]
+
+    /// A binding that reads one editor setting and sends each change through the model.
+    private func setting<Value>(_ path: KeyPath<EditorSettings, Value>, _ make: @escaping (Value) -> AppSettings.EditorSetting) -> Binding<Value> {
+        Binding(get: { model.editor[keyPath: path] }, set: { model.change(make($0)) })
+    }
 
     var body: some View {
         Form {
@@ -52,6 +83,36 @@ struct SettingsView: View {
                         .foregroundStyle(.primary)
                         .accessibilityIdentifier("FolderProblem")
                 }
+            }
+            Section("Editor") {
+                Picker("Default flavor", selection: setting(\.profile, { .profile($0) })) {
+                    ForEach(Self.flavors, id: \.profile) { Text($0.name).tag($0.profile) }
+                }
+                .accessibilityIdentifier("DefaultFlavor")
+                Picker("Font", selection: setting(\.fontFamily, { .fontFamily($0) })) {
+                    Text("System").tag(FontFamily.system)
+                    Text("Monospaced").tag(FontFamily.monospaced)
+                    Text("Serif").tag(FontFamily.serif)
+                }
+                .accessibilityIdentifier("FontFamily")
+                Stepper(value: setting(\.fontSize, { .fontSize($0) }), in: AppModel.fontSizes, step: 1) {
+                    LabeledContent("Font size", value: "\(Int(model.editor.fontSize)) pt")
+                }
+                .accessibilityIdentifier("FontSize")
+                Toggle("Limit line width", isOn: Binding(get: { model.editor.maxLineWidth != nil }, set: { model.change(.maxLineWidth($0 ? 72 : nil)) }))
+                    .accessibilityIdentifier("LimitLineWidth")
+                if let width = model.editor.maxLineWidth {
+                    Stepper(value: Binding(get: { width }, set: { model.change(.maxLineWidth($0)) }), in: 40...200, step: 4) {
+                        LabeledContent("Line width", value: "\(width) characters")
+                    }
+                    .accessibilityIdentifier("LineWidth")
+                }
+                Toggle("Show line numbers", isOn: setting(\.lineNumbers, { .lineNumbers($0) }))
+                    .accessibilityIdentifier("LineNumbers")
+                Toggle("Check spelling", isOn: setting(\.spellCheck, { .spellCheck($0) }))
+                    .accessibilityIdentifier("SpellCheck")
+                Toggle("Load remote images in the preview", isOn: setting(\.remoteImages, { .remoteImages($0) }))
+                    .accessibilityIdentifier("RemoteImages")
             }
             Section {
                 LabeledContent("Show or hide Margin") {

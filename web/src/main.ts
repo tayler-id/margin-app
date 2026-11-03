@@ -1,8 +1,8 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } from "@codemirror/state";
-import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view";
+import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -146,6 +146,13 @@ function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
   return language;
 }
 
+/** Line numbers and spell check live in every note's state, so a cached state takes them again on open. */
+let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck"> = { lineNumbers: false, spellCheck: true };
+const gutterSlot = new Compartment();
+const spellSlot = new Compartment();
+const gutterFor = () => (prefs.lineNumbers ? lineNumbers() : []);
+const spellFor = () => EditorView.contentAttributes.of({ spellcheck: prefs.spellCheck ? "true" : "false" });
+
 /** The profile native sent for the open note, and the one its front matter picks, which wins. */
 let fallbackProfile: Profile = "all";
 let activeProfile: Profile = "all";
@@ -210,7 +217,9 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       languageSlot.of(languageFor(profile)),
       followFlavor,
       EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
+      EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences" }),
+      gutterSlot.of(gutterFor()),
+      spellSlot.of(spellFor()),
       theme,
       highlighting,
       countEdits,
@@ -358,6 +367,7 @@ connect((message: NativeToWeb) => {
       const cached = states.get(message.id);
       if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
         view.setState(cached);
+        view.dispatch({ effects: [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
         if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
       } else {
         view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
@@ -452,10 +462,31 @@ connect((message: NativeToWeb) => {
     case "showShortcuts":
       toggleShortcutSheet(message.shortcuts, () => view.focus());
       return null;
-    case "setSettings":
-      document.documentElement.style.setProperty("--text-size", `${message.settings.fontSize}px`);
+    case "setSettings": {
+      const { settings } = message;
+      const root = document.documentElement;
+      root.style.setProperty("--text-size", `${settings.fontSize}px`);
+      if (settings.fontFamily === "system") delete root.dataset.font;
+      else root.dataset.font = settings.fontFamily;
+      if (settings.maxLineWidth === undefined) {
+        delete root.dataset.lineWidth;
+      } else {
+        root.dataset.lineWidth = "";
+        root.style.setProperty("--line-width", `${settings.maxLineWidth}ch`);
+      }
+      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck };
+      const effects = [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor())];
+      fallbackProfile = settings.profile;
+      const next = profileOf(view.state.doc.sliceString(0, 65536), fallbackProfile);
+      if (next !== activeProfile) {
+        activeProfile = next;
+        effects.push(languageSlot.reconfigure(languageFor(next)));
+      }
+      view.dispatch({ effects });
+      schedulePreview();
       view.requestMeasure();
       return null;
+    }
     case "saveReport":
       if (flushed?.note.epoch === message.epoch && flushed.version === message.version) {
         flushed.note.inFlight -= 1;

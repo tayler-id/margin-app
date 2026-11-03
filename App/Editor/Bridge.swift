@@ -13,6 +13,8 @@ struct TextSelection: Codable, Equatable, Sendable {
 }
 
 struct EditorSettings: Codable, Equatable, Sendable {
+    /// The flavor for notes whose front matter names none.
+    var profile: Profile
     var fontFamily: FontFamily
     var fontSize: Double
     /// Characters per line; nil means no limit.
