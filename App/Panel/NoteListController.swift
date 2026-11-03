@@ -47,6 +47,43 @@ import AppKit
 
     private(set) var rows: [NoteID] = []
 
+    /// The folder menu above the list: All Notes, then each folder that holds a note.
+    let scopeButton = NSPopUpButton(frame: .zero, pullsDown: false)
+    /// Called with the chosen folder, or nil for All Notes.
+    var onScope: ((String?) -> Void)?
+
+    /// The folder menu over the scrolling list, which the panel lays out as the list.
+    private(set) lazy var view: NSView = {
+        let column = NSView()
+        scopeButton.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        column.addSubview(scopeButton)
+        column.addSubview(scrollView)
+        NSLayoutConstraint.activate([
+            scopeButton.topAnchor.constraint(equalTo: column.topAnchor),
+            scopeButton.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 8),
+            scopeButton.trailingAnchor.constraint(lessThanOrEqualTo: column.trailingAnchor, constant: -8),
+            scrollView.topAnchor.constraint(equalTo: scopeButton.bottomAnchor, constant: 4),
+            scrollView.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: column.bottomAnchor),
+        ])
+        return column
+    }()
+
+    func showFolders(_ folders: [String], scope: String?) {
+        let titles = ["All Notes"] + folders
+        if scopeButton.itemTitles != titles {
+            scopeButton.removeAllItems()
+            scopeButton.addItems(withTitles: titles)
+        }
+        scopeButton.selectItem(at: scope.flatMap { folders.firstIndex(of: $0) }.map { $0 + 1 } ?? 0)
+    }
+
+    @objc func scopeChosen(_ sender: NSPopUpButton) {
+        onScope?(sender.indexOfSelectedItem <= 0 ? nil : sender.titleOfSelectedItem)
+    }
+
     /// The note on the selected row, nil when no note row is selected.
     var selectedNote: NoteID? {
         rows.indices.contains(tableView.selectedRow) ? rows[tableView.selectedRow] : nil
@@ -86,6 +123,13 @@ import AppKit
         tableView.delegate = self
         tableView.target = self
         tableView.doubleAction = #selector(renameClicked(_:))
+        scopeButton.controlSize = .small
+        scopeButton.font = .systemFont(ofSize: 12)
+        scopeButton.isBordered = false
+        scopeButton.target = self
+        scopeButton.action = #selector(scopeChosen(_:))
+        scopeButton.setAccessibilityIdentifier("FolderScope")
+        scopeButton.addItem(withTitle: "All Notes")
         tableView.dataSource = dataSource
         scrollView.documentView = tableView
         scrollView.drawsBackground = false

@@ -33,6 +33,9 @@ import AppKit
             if renamed.links > 0, await askToUpdateLinks(renamed) { await model?.updateLinks(renamed) }
         }
     }
+    list.onScope = { [weak model] folder in
+        Task { await model?.setScope(folder) }
+    }
     list.onSearch = { [weak model] text in
         Task { await model?.search(text) }
     }
@@ -43,6 +46,7 @@ import AppKit
         guard let model, let list else { return }
         let store = model.store
         list.snippet = { meta, query in await store?.snippet(meta.id, query: query) }
+        list.showFolders(model.folders, scope: model.scope)
         list.show(model.results, query: model.query)
         list.select(model.openNote)
     }

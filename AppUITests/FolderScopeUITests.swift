@@ -1,0 +1,33 @@
+import XCTest
+
+/// The folder menu above the list, in the real app.
+final class FolderScopeUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testTheFolderMenuScopesTheListAndANewNoteGoesIntoTheFolder() throws {
+        let app = try launchMargin(notes: [
+            (path: "Plan.md", text: "plan\n", modified: Date()),
+            (path: "Projects/Spec.md", text: "spec\n", modified: Date(timeIntervalSinceNow: -60)),
+            (path: "Projects/Deep/Idea.md", text: "idea\n", modified: Date(timeIntervalSinceNow: -120)),
+        ])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let rows = app.tables["NoteList"].tableRows
+        XCTAssertEqual(rows.count, 3)
+        let menu = app.panel.popUpButtons["FolderScope"]
+        XCTAssertEqual(menu.value as? String, "All Notes")
+        menu.click()
+        app.menuItems["Projects"].click()
+        let scoped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: rows)
+        XCTAssertEqual(XCTWaiter().wait(for: [scoped], timeout: 5), .completed, "Spec and Idea, not Plan")
+        app.typeKey("n", modifierFlags: .command)
+        app.typeText("Brief")
+        app.typeKey(.return, modifierFlags: [])
+        let brief = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last)).appendingPathComponent("Projects/Brief.md")
+        let made = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in FileManager.default.fileExists(atPath: brief.path) }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [made], timeout: 5), .completed, "the new note went into Projects")
+    }
+}

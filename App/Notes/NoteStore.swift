@@ -290,10 +290,12 @@ actor NoteStore {
         throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: attachmentsFolder])
     }
 
-    /// Writes an empty note at the root, named from `title` by `NoteName.clean`, and returns its id.
-    /// A taken name gets the first free number: "Groceries 2.md".
-    func create(title: String) throws -> NoteID {
-        let id = NoteID(relativePath: try freeName(NoteName.clean(title), in: ""))
+    /// Writes an empty note in `folder`, the root by default, named from `title` by
+    /// `NoteName.clean`, and returns its id. A taken name gets the first free number: "Groceries 2.md".
+    func create(title: String, in folder: String = "") throws -> NoteID {
+        try FileManager.default.createDirectory(at: folder.isEmpty ? root : root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        let file = try freeName(NoteName.clean(title), in: folder)
+        let id = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
         try replace(try url(for: id), with: Data())
         return id
     }

@@ -210,6 +210,22 @@ final class SearchKeysTests: XCTestCase {
         XCTAssertEqual(LinkUpdateAlert.text(AppModel.Renamed(from: plan, to: roadmap, links: 1, notes: 1)).detail, "1 link in 1 note points to \"Plan\".")
     }
 
+    func testTheFolderMenuListsAllNotesThenEachFolderAndReportsTheChoice() {
+        var chosen: [String] = []
+        list.onScope = { chosen.append($0 ?? "all") }
+        list.showFolders(["Projects", "Projects/Deep"], scope: "Projects/Deep")
+        XCTAssertEqual(list.scopeButton.itemTitles, ["All Notes", "Projects", "Projects/Deep"])
+        XCTAssertEqual(list.scopeButton.titleOfSelectedItem, "Projects/Deep")
+        XCTAssertEqual(list.scopeButton.action, #selector(NoteListController.scopeChosen(_:)))
+        XCTAssertTrue(list.scopeButton.target === list)
+        list.scopeButton.selectItem(at: 1)
+        list.scopeChosen(list.scopeButton)
+        list.scopeButton.selectItem(at: 0)
+        list.scopeChosen(list.scopeButton)
+        XCTAssertEqual(chosen, ["Projects", "all"])
+        XCTAssertTrue(list.scopeButton.isDescendant(of: list.view) && list.scrollView.isDescendant(of: list.view), "the menu sits with the list")
+    }
+
     func testCommandLAndCommandEnterAreMenuKeys() throws {
         let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
         let focus = try XCTUnwrap(items.first { $0.keyEquivalent == "l" && $0.keyEquivalentModifierMask == .command })

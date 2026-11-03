@@ -18,7 +18,7 @@ import OSLog
 
     override init() {
         editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
-        panel = PanelController(editor: editor.container, list: list.scrollView)
+        panel = PanelController(editor: editor.container, list: list.view)
         let settings = AppSettings()
         model = AppModel(editor: editor, settings: settings)
         super.init()

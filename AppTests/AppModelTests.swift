@@ -535,6 +535,25 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.sent.filter { $0 != .flush }, [.closeDocument(CloseDocument(id: NoteID(relativePath: "B.md")))])
     }
 
+    func testAFolderScopeLimitsTheListAndSearchAndNewNotesGoIntoIt() async throws {
+        await model.stopWatching()
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Projects/Deep"), withIntermediateDirectories: true)
+        try Data("spec\n".utf8).write(to: root.appendingPathComponent("Projects/Spec.md"))
+        try Data("idea\n".utf8).write(to: root.appendingPathComponent("Projects/Deep/Idea.md"))
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        XCTAssertEqual(model.folders, ["Projects", "Projects/Deep"])
+        await model.setScope("Projects")
+        XCTAssertEqual(model.results.map(\.id.relativePath).sorted(), ["Projects/Deep/Idea.md", "Projects/Spec.md"], "the folder and the folders inside it")
+        await model.search("beta")
+        XCTAssertEqual(model.results.map(\.id.relativePath), [], "B.md matches but sits outside the folder")
+        await model.search("")
+        await model.create(title: "Brief")
+        XCTAssertEqual(try text("Projects/Brief.md"), "")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Projects/Brief.md"))
+        await model.setScope(nil)
+        XCTAssertEqual(model.results.count, 5, "every note again")
+    }
+
     /// After the web content process dies, the reloaded page shows the open note again, from disk.
     func testReopeningShowsTheOpenNoteAgainUnderANewOpening() async throws {
         await model.open(NoteID(relativePath: "A.md"))

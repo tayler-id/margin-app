@@ -47,11 +47,40 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Filters the list. An empty query lists every note from the folder scan, most recently
     /// modified first, so the list fills before the index finishes. A search that a newer one
     /// overtook does not touch the results.
+    /// The folder the list and search are scoped to, with the folders inside it. Nil scopes to
+    /// every note. New notes go into it.
+    private(set) var scope: String?
+
+    /// Every folder that holds a note, with the folders above it, in Finder order.
+    var folders: [String] {
+        var all = Set<String>()
+        for note in notes where !note.folder.isEmpty {
+            var path = ""
+            for part in note.folder.split(separator: "/") {
+                path = path.isEmpty ? String(part) : path + "/" + part
+                all.insert(path)
+            }
+        }
+        return all.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    func setScope(_ folder: String?) async {
+        scope = folder
+        await search(query)
+    }
+
+    private func inScope(_ note: NoteMeta) -> Bool {
+        guard let scope else { return true }
+        return note.folder == scope || note.folder.hasPrefix(scope + "/")
+    }
+
     func search(_ text: String) async {
         query = text
+        // A folder that went away takes its scope with it.
+        if let scope, !folders.contains(scope) { self.scope = nil }
         let found = text.isEmpty ? Self.newestFirst(notes) : await index.search(text)
         guard query == text else { return }
-        results = found
+        results = found.filter { inScope($0) }
         onResultsChanged?()
     }
 
@@ -239,11 +268,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
-    /// Writes an empty note named from `title`, numbered when the name is taken, and opens it.
+    /// Writes an empty note named from `title` in the scoped folder, numbered when the name is
+    /// taken, puts it in the list at once, and opens it.
     func create(title: String) async {
         guard let store else { return }
         do {
-            let id = try await store.create(title: title)
+            let id = try await store.create(title: title, in: scope ?? "")
+            await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
             await open(id)
         } catch {
             log.error("could not create \(title, privacy: .public): \(String(describing: error), privacy: .public)")

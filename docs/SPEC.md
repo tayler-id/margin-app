@@ -74,7 +74,7 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - The file name is the title. "Groceries" is `Groceries.md`. Characters macOS forbids in file names (`/` and `:`) become `-`. A name collision gets a number, "Groceries 2.md". A new note starts empty with the cursor in the editor.
 - Rename with ⌘R or by double-clicking a note in the list. Its title goes into the search field to edit, Enter renames the file with the same name rules as a new note, and Esc keeps the old name. If other notes link to the old title, Margin offers to update those links and shows the count before it changes anything. Wikilinks keep their heading, alias and embed mark, relative `.md` links keep their folder, fragment and encoding, and links inside code stay as written.
 - Delete with ⌘⌫ when the list or search field has focus. The file goes to the Trash, not oblivion. A toast says `Moved "<title>" to Trash` with an Undo button for 8 seconds, and ⌘Z in the list also restores it. ⌘⌫ inside the editor keeps its text meaning, delete to line start.
-- Notes in subfolders appear in the list with their folder path. A folder menu above the list scopes the list and search to one folder. New notes go into the scoped folder, or the root when nothing is scoped.
+- Notes in subfolders appear in the list with their folder path. A folder menu above the list, All Notes and then each folder in Finder order, scopes the list and search to one folder and the folders inside it. New notes go into the scoped folder, or the root when nothing is scoped.
 - ⌘⇧R reveals the current note in Finder.
 
 ### Settings
