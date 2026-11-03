@@ -92,7 +92,11 @@ function saveNow(): void {
 const scheduler = new SaveScheduler(saveNow);
 
 /** Editor states of recently open notes, so undo history survives switching notes. */
-const states = new StateCache<EditorState>(20);
+// Undo history outlives a note switch for the most recent notes, up to 4 million characters of
+// text in all. A kept 10 MB note is hundreds of thousands of line strings that every garbage
+// collection walks, which made the next large open miss its budget, so a note over the limit
+// keeps no history once the user switches away.
+const states = new StateCache<EditorState>(20, (state) => state.doc.length, 4 * 1024 * 1024);
 
 // The footer counts words, characters and reading time for the note, or for the selection. It
 // counts after typing pauses, since counting a long note on every keystroke would eat the budget.

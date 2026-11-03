@@ -34,3 +34,14 @@ test("holds 20 entries by default", () => {
   expect(cache.get("n0")).toBeUndefined();
   expect(cache.get("n1")).toBe(1);
 });
+
+test("with a weight limit, the oldest entries go until the rest fit, and an entry heavier than the limit is not kept", () => {
+  const cache = new StateCache<number>(20, (size) => size, 10);
+  cache.set("a", 4);
+  cache.set("b", 4);
+  cache.set("c", 4);
+  expect(cache.keys()).toEqual(["b", "c"]);
+  cache.set("huge", 11);
+  expect(cache.keys()).toEqual(["b", "c"]);
+  expect(cache.get("huge")).toBeUndefined();
+});

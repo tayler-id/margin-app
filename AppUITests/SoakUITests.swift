@@ -18,14 +18,14 @@ private struct SplitMix64 {
 /// closes, tools/soak.sh runs `leaks` on the app, and the notes folder must match the model.
 /// tools/e2e.sh leaves this class out of the full suite; `make soak` runs it.
 final class SoakUITests: XCTestCase {
-    private let words = ["oat", "milk", "bread", "plan", "note", "list", "tea", "rice", "apple", "walk", "lamp", "desk"]
-
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
     @MainActor
     func testSeededRandomActions() throws {
+        // Plain dictionary words, so autocorrect leaves the typed text as the model expects.
+        let words = ["oat", "milk", "bread", "plan", "note", "list", "tea", "rice", "apple", "walk", "lamp", "desk"]
         let environment = ProcessInfo.processInfo.environment
         let seed = UInt64(environment["MARGIN_SOAK_SEED"] ?? "") ?? 1
         let minutes = Double(environment["MARGIN_SOAK_MINUTES"] ?? "") ?? 30

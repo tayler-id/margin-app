@@ -32,6 +32,8 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertFalse(LaunchOptions(arguments: ["Margin"]).showPanel)
     }
 
+    // DebugCommand exists only in Debug builds; the Perf build compiles these tests without it.
+    #if DEBUG
     func testToggleURLParsesAndOtherURLsDoNot() throws {
         XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://toggle"))), .toggle)
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://quit"))))
@@ -52,6 +54,8 @@ final class LaunchOptionsTests: XCTestCase {
         }
         XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open?path=a/b.md"))), .open(path: "a/b.md"))
     }
+
+    #endif
 
     func testModeFlagForScreenshots() {
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginMode", "split"]).mode, .split)

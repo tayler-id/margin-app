@@ -1,8 +1,16 @@
-/** Least-recently-used map. Reading or writing a key makes it the most recent. */
+/**
+ * Least-recently-used map. Reading or writing a key makes it the most recent. It holds at most
+ * `capacity` entries, and with `weigh`, at most `maxWeight` in total, dropping the oldest first.
+ * An entry heavier than `maxWeight` alone is not kept.
+ */
 export class StateCache<V> {
   private readonly entries = new Map<string, V>();
 
-  constructor(readonly capacity = 20) {}
+  constructor(
+    readonly capacity = 20,
+    private readonly weigh: (value: V) => number = () => 0,
+    private readonly maxWeight = Number.POSITIVE_INFINITY,
+  ) {}
 
   get(key: string): V | undefined {
     const value = this.entries.get(key);
@@ -15,10 +23,14 @@ export class StateCache<V> {
 
   set(key: string, value: V): void {
     this.entries.delete(key);
+    if (this.weigh(value) > this.maxWeight) return;
     this.entries.set(key, value);
-    for (const oldest of this.entries.keys()) {
-      if (this.entries.size <= this.capacity) break;
+    let weight = 0;
+    for (const entry of this.entries.values()) weight += this.weigh(entry);
+    for (const [oldest, entry] of this.entries) {
+      if (this.entries.size <= this.capacity && weight <= this.maxWeight) break;
       this.entries.delete(oldest);
+      weight -= this.weigh(entry);
     }
   }
 
