@@ -28,19 +28,19 @@ The model is Notational Velocity and nvALT. One field both searches and creates.
 - Typing in the search field filters the note list on every keystroke. Search covers file names, folder paths and full note text.
 - Matching is case-insensitive and diacritic-insensitive. Multiple words must all match, in any order. A quoted phrase must match exactly. A single word matches as a prefix, so `gro` finds "Groceries".
 - Ranking order is an exact title match, then a title prefix match, then all terms in the title, then terms in a heading, then terms in the body. Ties go to the most recently modified note.
-- Each list row shows the title, the folder path if the note is in a subfolder, the relative modified time, and a one-line snippet around the first body match with the matched terms highlighted.
+- Each list row shows the title, the folder path if the note is in a subfolder, the relative modified time, and two lines of text. With an empty search the lines are the start of the note with its Markdown taken out. With a search they are the snippet around the first body match, with the matched terms highlighted. "Panel anatomy" gives the sizes.
 - ↑ and ↓ in the search field move the list selection, and the editor shows the selected note as the selection moves.
 - Enter moves focus into the editor of the selected note.
 - If no note's title equals the search text, the list ends with a row `Create "<text>"`. Selecting that row and pressing Enter creates the note. ⌘Enter creates a note titled with the search text even when other notes match.
 - Opening a note from a search highlights the search terms in the editor and scrolls to the first match.
-- An empty search lists every note, most recently modified first.
+- An empty search lists every note, most recently modified first, in sections. Pinned notes come first, then Today, Yesterday, Previous 7 Days, Previous 30 Days, each month of this year and each earlier year. ⌥⌘P pins or unpins the selected note. A search shows no sections, and a pin never changes a result's place.
 
 ### Write
 
 The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac text view.
 
 - Typing, selection, undo and redo behave like a native text view. That includes ⌘A, ⌘C, ⌘X, ⌘V, ⌘Z, ⇧⌘Z, option-arrow word moves, ⌃A and ⌃E, spell check, dictation, the emoji picker, IME composition, and Writing Tools.
-- Syntax highlighting understands every flavor Margin renders (see "Markdown flavors"). Headings render larger, emphasis renders emphasized, and syntax marks stay visible but dimmed. Fenced code blocks get language highlighting.
+- Syntax highlighting understands every flavor Margin renders (see "Markdown flavors"). Headings render larger, emphasis renders emphasized, and fenced code blocks get language highlighting. Markdown marks hide on every line that holds no caret and no selection end, and show on the lines that do, as "Editor typography" lists. ⌘⇧M and a Settings switch turn this off, and then every mark shows, dimmed. Hiding marks never changes the text, so the file, undo, find, copy and every export see the same Markdown.
 - Margin saves automatically. There is no save button. The rules are in "File safety".
 - Undo history survives switching between notes for the session, for the 20 most recent notes and up to 4 million characters of text in all. A note larger than that keeps no undo history once the user switches away, since keeping a 10 MB note's editor state slowed the next large open past its budget.
 - Enter continues a list, a task list, a numbered list or a block quote, and a continued task starts unchecked. Enter on an empty item ends the list, or moves a nested item out one level. Enter on an empty quote line keeps the quote, so a quote can hold several paragraphs, and a second Enter ends it.
@@ -55,7 +55,36 @@ The editor is CodeMirror 6 in a `WKWebView`, styled to look like a native Mac te
 - ⌘⇧O opens an outline of the note's headings above the editor, indented by level. Typing filters it, ignoring case and diacritics, the arrow keys choose a heading, and Enter or a click puts the caret at the end of the heading's text. Esc closes it and leaves the caret where it was.
 - A footer shows word count, character count and reading time for the note, or for the selection when there is one, under a Selection label. It counts once typing pauses for 150 ms, so it adds nothing to a keystroke.
 - ⌘/ shows the shortcut sheet over the panel, grouped by where each key works: Panel, Search field and Editor. The panel's rows come from the menu's key equivalents and the search field's key table, and the editor's from the one table its keymap is built from, so the sheet lists every bound key. Esc, Done, a click outside or ⌘/ again closes it.
-- ⌘+ (or ⌘=) and ⌘- change the editor and preview text size by one point, from 10 to 32. ⌘0 resets it to 14. The View menu owns these keys, the size is kept between launches, and preview headings and code scale with it.
+- ⌘+ (or ⌘=) and ⌘- change the editor and preview text size by one point, from 10 to 32. ⌘0 resets it to 15. The View menu owns these keys, the size is kept between launches, and preview headings and code scale with it.
+
+#### Editor typography
+
+Sizes are CSS pixels in the page. `docs/next/ui-research.md` U12 to U18 gives each one's evidence.
+
+- **Type (U13).** Body text 15 px with a line height of 1.6, so a 24 px line pitch, in both editing modes. The default size is 15, ⌘0 resets to 15, and a size the user set in Settings stays. The text column keeps the 72-character measure from Settings, centered, with at least 32 px on each side. The top padding is 28 px, and the bottom padding is 40% of the editor's height, so the last line can scroll up from the bottom edge.
+- **Headings (U13).** H1 1.75 em at weight 700, H2 1.4 em at weight 700, H3 1.15 em at weight 650, H4 to H6 1 em at weight 650. H1 and H2 track −0.01 em. A heading line has a line height of 1.25 and space above it, 0.8 em for H1, 0.6 em for H2 and 0.4 em for H3 and below, through a line decoration.
+- **Caret and counts (U13).** The caret is 2 px wide in `labelColor`. The counts bar is 28 px tall.
+- **Marks shown (U14).** With hidden syntax off, and on the caret's lines:
+  - A heading's `#` marks and the space after them hang into the left margin, right-aligned against the text's left edge, in `tertiaryLabelColor`, so every heading's text starts on the body's left edge.
+  - A wrapped line in a list item starts under the item's text, not under its marker.
+  - Inline code is the monospaced font at 0.9 em on black 5% in light and white 8% in dark, with a 4 px radius and 3 px of side padding, and its backticks in `tertiaryLabelColor`.
+  - Every line of a fenced block sits on the same surface, with a 6 px radius on the first and last line, and its fence lines at 0.85 em in `tertiaryLabelColor`.
+  - A quote's text is `secondaryLabelColor` and its `>` is `tertiaryLabelColor`.
+  - Link text is `labelColor` with a 1 px underline in `tertiaryLabelColor`, offset 2 px. The URL is `tertiaryLabelColor`.
+- **Marks hidden (U15).** On by default. On lines away from the caret:
+  - Emphasis, strong, strikethrough, highlight and inline code delimiters hide, and the formatting stays.
+  - A heading's `#` marks and the space after them hide.
+  - A Markdown link shows only its text, underlined as above. A wikilink shows its alias or its title without `[[` and `]]`.
+  - A bullet marker `-`, `*` or `+` draws as "•" in `secondaryLabelColor`. A number stays as typed, in `secondaryLabelColor`.
+  - A task's `[ ]` or `[x]` draws as a 14 px checkbox in neutral colors. A click toggles it in one undo step, as ⌘⇧L does. A checked task's text turns `secondaryLabelColor`.
+  - A quote's `>` hides and the line draws a 2 px bar in `separatorColor` at its left.
+  - A `---` thematic break draws as a 1 px `separatorColor` line across the measure.
+  - Fence lines, front matter, tables, math, HTML and footnote marks show as they do with hidden syntax off.
+  - View, Hide Markdown Syntax (⌘⇧M) switches it, with a checkmark, and so does the Settings switch. A read-only note follows the same rule. Whether marks come back for the caret's whole line or only for the span it touches is settled by M12b.3's prototype, and this section records the pick.
+- **Images (U16).** A line that holds `![alt](path)` or `![[image.png]]` shows the image under the line in both modes, at most the measure's width and 320 px tall, contained, with a 6 px radius, loaded lazily through `margin-file:`. A remote image shows only when Settings allows remote images. An image that does not load shows "Image not found" and its path in 12 px `tertiaryLabelColor`. With hidden syntax on, the syntax hides on lines away from the caret, so the image stands alone.
+- **Slash menu (U17).** Typing `/` at the start of a line, or after a space, in prose opens a list under the caret. It never opens inside code, front matter or math. The rows, in order, are Heading 1, Heading 2, Heading 3, Bullet list, Numbered list, Task, Quote, Code block, Table, Divider, Image, Math block, Mermaid diagram and Callout, each with its name in 13 px and the keycaps of its shortcut at the right when it has one. Typing after `/` filters the rows, ignoring case. Enter replaces `/` and the typed text with the block in one undo step and puts the caret where the user types next. Esc closes the list and keeps the typed text. The chosen row sits on the neutral `--chosen` surface, as in the `[[` list. Callout and Mermaid appear only in profiles that render them. The slash menu and the `[[` list share one completion config.
+- **Selection popover (U18).** When a mouse drag or a double-click ends with text selected in prose, a popover appears 8 px above the selection's top center, or below it when there is no room. It holds five 28 by 26 px buttons, Bold, Italic, Strikethrough, Code and Link, each a 14 px glyph in `secondaryLabelColor`. A button whose format the selection already has sits on `--chosen` with a `labelColor` glyph. Holding the pointer on a button for 400 ms shows its name and keycaps, "Bold ⌘B". The popover uses the toast surface with a hairline, an 8 px radius and the `[[` list's shadow. It hides on a key press, Esc, a collapsed selection, a scroll or a blur. A keyboard selection shows no popover. Each button runs the same command as its shortcut, so one ⌘Z undoes it.
+- **Placeholder (U12).** An empty note shows "Start writing, or type / to insert a block" in `tertiaryLabelColor` once the slash menu exists, and "Start writing" before that.
 
 ### Read the preview
 
@@ -84,7 +113,8 @@ A small native Settings window, opened with ⌘, or from the status item menu.
 - Notes folder, chosen with an open panel. First run asks for it inside the panel and suggests `~/Documents/Margin`, created on confirm.
 - Global hotkey, with a recorder.
 - Default Markdown flavor profile.
-- Editor font family (System, Monospaced, Serif) and size.
+- Editor font family (System, Monospaced, Serif) and size (default 15).
+- Hide Markdown syntax away from the caret (on by default).
 - Maximum line width in characters (default 72, or off).
 - Show line numbers (off by default).
 - Spell check (on by default).
@@ -111,6 +141,8 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘\ | Show or hide the note list | Panel |
 | ⌘1 ⌘2 ⌘3 | Editor, split, preview | Panel |
 | ⌘⇧P | Pin or unpin the panel | Panel |
+| ⌥⌘P | Pin or unpin the selected note | Panel |
+| ⌃⌘F, Globe-F | Fill the screen with the panel, or put it back | Panel |
 | ⌘W, Esc | Close the panel (Esc rules above) | Panel |
 | ⌘, | Settings | Panel |
 | ⌘Q | Quit after saving | Panel |
@@ -124,6 +156,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘⇧L | Toggle the task checkbox on the current line | Editor |
 | ⌘F ⌥⌘F ⌘G ⇧⌘G ⌘E | Find, replace, next, previous, use selection | Editor |
 | ⌘⇧O | Outline | Editor |
+| ⌘⇧M | Hide or show Markdown syntax away from the caret | Panel |
 | ⌘+ ⌘- ⌘0 | Font size | Panel |
 | ⌘P ⌥⌘C | Print, copy as HTML | Panel |
 | ⌥⇧⌘V | Paste as plain text | Editor |
@@ -131,7 +164,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 
 ### Out of scope for v1
 
-Accounts, a sync service, collaboration, an iPhone app, plugins, AI features, encryption, a tag database, WYSIWYG editing that hides syntax, and a detached document window. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
+Accounts, a sync service, collaboration, an iPhone app, plugins, AI features, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
 
 ## Markdown flavors
 
@@ -366,11 +399,35 @@ Rendering runs on the next animation frame after a change, never on every keystr
 - `NSPanel` subclass with `canBecomeKey` true, style `.nonactivatingPanel` plus resizable borders, `collectionBehavior` `[.canJoinAllSpaces, .fullScreenAuxiliary]`, level above normal windows.
 - Position is a pure function of the status item button's screen frame, the pointer, the screens' visible frames and the panel size (`PanelPosition.frame`). The panel's top edge sits 4 points under the menu bar, centered on the icon, clamped 8 points inside the visible frame, which leaves out the notch and the Dock, and the panel shrinks to fit a screen too small for it. With no icon on screen, as after the hotkey or when the menu bar hides the icon, it centers on the screen with the pointer. Table tests cover a notched MacBook display, an external display, a display arranged above the main one, an icon near either edge, a Dock on the left and a small screen.
 - The hotkey opens the panel on the screen that holds the mouse pointer.
+- Opening the panel makes Margin the active app, so dictation, the emoji picker and Writing Tools reach it. Closing it hides Margin, so the app the user was in comes back to the front, unless another Margin window such as Settings is open.
+- Globe-F and ⌃⌘F, Enter Full Screen in the Window menu, set the panel to its screen's visible frame and remember the frame it left, and the same keys put it back. The menu item reads Exit Full Screen meanwhile. Closing the panel forgets the expanded state.
 - `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this.
 - Open and close animate with a short fade and 4-point slide (`PanelMotion`), 0.15 s in and 0.12 s out, skipped when Reduce Motion is on. The panel's content is an `NSVisualEffectView` behind the window, and the window itself is clear.
 - Closing the panel flushes the open note before it orders out, waiting at most 200 ms. A page that has not answered by then keeps flushing after the panel is gone, up to 2 s a step, so a stuck web view never keeps the panel on screen.
 - A click in another app closes the panel unless it is pinned. ⌘⇧P or the pin glyph beside the search field pins it; the glyph is filled and in the label color while pinned. ⌘W closes the panel, and Esc that neither the search field nor the page takes closes it.
 - The panel opens at the size the user last resized it to, never under its minimum. Debug runs with `-MarginNotesRoot`, as tests and `make shot` use, remember a resize only while they run.
+
+### Panel anatomy
+
+Sizes are points. Colors are system color names or neutral values only. `docs/next/ui-research.md` U1 to U12, U19 and U20 gives each one's evidence, and each names the color or bar it dropped from its reference app.
+
+- **Surfaces (U10).** The search band and the list column sit on an `NSVisualEffectView` with the `.sidebar` material. The editor column, from the band's hairline to the panel's bottom, draws `textBackgroundColor` behind the transparent web view. Labels on the glass use the label color family.
+- **Search band (U1, U3).** 52 points tall across the panel's full width, ended by one `separatorColor` hairline. The field has no bezel, border or pill. Its text and placeholder are the system font at 17 points regular, and the placeholder reads "Search or create a note" in `placeholderTextColor`. A `magnifyingglass` symbol at 15 points in `secondaryLabelColor` sits 18 points from the leading edge, and the text starts 44 points from it. The pin glyph sits at the trailing edge, 14 points in, at 16 points in a 28-point hit area. While the field holds focus the whole band takes a neutral fill, black at 3.5% in light and white at 6% in dark. While the field holds text, the band shows the action Return takes, a ↩ keycap and "Open" in 12-point `secondaryLabelColor`, or "Create" when the Create row is the selection or the only row, 12 points before the pin glyph. An empty field shows no hint.
+- **Keycaps (U2).** One native `KeycapView` and the page's `.keycap` class draw a key in the system font at 11 points medium, `secondaryLabelColor`, on black 6% in light and white 10% in dark, with a 1-point `separatorColor` hairline, a 4-point radius, 1 point of vertical and 5 of horizontal padding, and an 18-point minimum width. A chord draws one keycap per key, 2 points apart.
+- **List header (U6).** 30 points. The folder menu, "All Notes ⌄" or the folder's name, in 13-point semibold `labelColor`, and the note count at the right in 12-point `tertiaryLabelColor` with tabular digits. All Notes carries the notes root as its menu item subtitle, with the home folder written as `~`, such as `~/Documents/Margin`. The menu ends with a separator and Show Notes Folder in Finder.
+- **List rows (U4).** 70 points tall. The title is 13 points, medium weight, `labelColor`, and semibold on the selected row. The time is 11 points `secondaryLabelColor` on the title's baseline at the right. Under the title, two lines of 12-point text with a 15-point line height in `secondaryLabelColor`, cut at the end of the second line with an ellipsis. With an empty search the text comes from a pure function `plainPreview(text)` that skips front matter, removes heading marks, list and task markers, quote marks, emphasis marks, inline code ticks, image syntax and link targets, keeps link text, skips fence lines and joins lines with a space. With a search it is the snippet around the first body match, with the matched words heavier and in `labelColor`. A note in a subfolder starts the first line with its folder path in `tertiaryLabelColor` and " · ". The row's text starts 12 points in, and a hairline sits under each row.
+- **Sections and pins (U5).** With an empty search the list shows Pinned, Today, Yesterday, Previous 7 Days, Previous 30 Days, one section per month of this year by name, then one per earlier year, and an empty section does not show. A section header is 26 points tall with its label in the system font at 10 points bold, uppercase, tracked 0.04 em, `secondaryLabelColor`, 12 points from the leading edge and 7 points above the header's bottom. A pinned row shows a `pin.fill` glyph at 9 points in `tertiaryLabelColor` before its time. Pin Note and Unpin Note, ⌥⌘P, sit in the Note menu, the row's context menu and the editor header's note menu. Pins live in `~/Library/Application Support/Margin/pins.json` as `{"version": 1, "roots": {"<hash of the notes root path>": ["<relative path>", …]}}`, never in a note, since file safety invariant 1 rules out a `pinned:` key. A rename or a move inside Margin, or one followed through FSEvents, updates the path, and a note that goes to the Trash leaves the list.
+- **List footer (U7).** 28 points under the list with a hairline above it, level with the editor's counts bar, which grows to the same 28 points so the two hairlines meet in one line. On the left, "7 notes", or "3 of 120 notes" while searching, in 11-point `secondaryLabelColor` with tabular digits. On the right, a borderless `square.and.pencil` button at 14 points in `secondaryLabelColor` that does New Note, with the tooltip "New Note" and a ⌘N keycap.
+- **Row context menu (U8).** A right-click or control-click on a row shows Pin Note, Rename…, Reveal in Finder, Copy Wikilink (`[[Title]]`, or `[[folder/Title]]` when two notes share the title, as the `[[` list does), and Move to Trash. Each acts on the clicked row, not the open note.
+- **List focus (U9).** While the note list holds focus, the selected row's fill is black 10% in light and white 16% in dark. While it does not, the fill is black 6% and white 10%. Typing a printable character while the list holds focus moves focus to the search field and types the character there, so the list never type-selects.
+- **Editor header (U11).** A native 38-point bar over the editor column with a hairline under it. On the left, 20 points in, the folder path in 12-point `tertiaryLabelColor` and " / ", then the title in 13-point semibold `labelColor`, cut in the middle when long. A click on the title starts Rename, as ⌘R does. On the right, three borderless 26 by 22 point buttons for Editor, Split and Preview, with the symbols `text.alignleft`, `rectangle.split.2x1` and `eye` at 13 points. The active mode's button sits on a neutral fill of black 8% in light and white 14% in dark with a 6-point radius and a `labelColor` symbol, and the others use `secondaryLabelColor`. Each has a tooltip with its name and keycap, "Editor ⌘1". Then a 10-point gap and an `ellipsis.circle` pull-down with Pin Note, Rename…, Reveal in Finder, Copy as HTML, Export…, Print… and Move to Trash. The bar hides when no note is open. The read-only and save-failure banners stay under it.
+- **Empty states (U12).**
+  - An empty notes folder shows in the editor column, 28 points from its top and 32 from its leading edge, "No notes yet" in 15-point semibold `labelColor`, then "Type a title above and press ↩." in 13-point `secondaryLabelColor` with ↩ as a keycap, then three hint rows 8 points apart, each a keycap chord and a label in 12-point `secondaryLabelColor`. The rows are the panel hotkey as Settings holds it (default ⌃⌥N) with "Open Margin from any app", ⌘/ with "Every shortcut", and ⌘, with "Settings". The list column shows "No notes" in 12-point `tertiaryLabelColor`, centered.
+  - A search with no match shows "No notes match" in 12-point `tertiaryLabelColor` above the Create row.
+  - The Create row always shows a `plus` symbol at 13 points in `secondaryLabelColor`, then `Create "x"` in 13-point semibold `labelColor`, then a ↩ keycap at the right.
+  - After the first-run folder question, an empty folder shows the empty state above. Margin writes no welcome note.
+- **Settings (U19).** A Show in Finder button sits beside Choose… for the notes folder. Switches and checkboxes take a neutral tint, `labelColor`, in both appearances.
+- **Motion (U20).** The panel keeps its 0.15 s and 0.12 s fade and slide. The selection popover, the slash list and the empty state fade in over 0.12 s. Reduce Motion skips every fade. Nothing in the list animates when the selection moves.
 
 ## Visual design rules
 
