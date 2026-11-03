@@ -14,22 +14,24 @@ final class FocusSurfaceTests: XCTestCase {
         return cg
     }
 
-    func testTheSearchFieldDrawsNoFocusRingAndShowsFocusAsABrighterSurface() throws {
+    /// The search band shows the field's focus as a brighter neutral surface (SPEC "Panel anatomy", U1).
+    func testTheSearchFieldDrawsNoFocusRingAndTheBandShowsFocusAsABrighterSurface() throws {
         let panel = PanelController(editor: NSTextView(), list: NSView())
         let field = panel.searchField
         XCTAssertEqual(field.focusRingType, .none)
         XCTAssertEqual(field.layer?.borderWidth ?? 0, 0, "no outline in any state")
+        XCTAssertEqual(panel.band.layer?.borderWidth ?? 0, 0, "no outline on the band either")
         let editor = NSTextView()
         panel.panel.contentView?.addSubview(editor)
         panel.panel.makeFirstResponder(editor)
         XCTAssertFalse(field.showsFocus)
-        XCTAssertEqual(fill(of: field), resolved(MarginSearchField.restFill, in: field))
+        XCTAssertNil(fill(of: panel.band))
         panel.panel.makeFirstResponder(field)
         XCTAssertTrue(field.showsFocus)
-        XCTAssertEqual(fill(of: field), resolved(MarginSearchField.focusFill, in: field))
+        XCTAssertEqual(fill(of: panel.band), resolved(SearchBand.focusFill, in: panel.band))
         panel.panel.makeFirstResponder(editor)
         XCTAssertFalse(field.showsFocus, "focus left for the editor")
-        XCTAssertEqual(fill(of: field), resolved(MarginSearchField.restFill, in: field))
+        XCTAssertNil(fill(of: panel.band))
     }
 
     /// The list, the pin button and the folder menu draw no ring once they take focus.

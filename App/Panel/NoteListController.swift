@@ -11,6 +11,25 @@ import AppKit
 
     static let rowHeight: CGFloat = 54
 
+    /// What Return in the search field does, which the search band shows as a hint.
+    enum ReturnAction: Equatable { case open, create }
+
+    /// Return opens the selected note, or creates one when the Create row is selected or is the only
+    /// row. An empty field shows no hint.
+    static func returnAction(text: String, rows: Int, createRow: Bool, selected: Int) -> ReturnAction? {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        if createRow, rows == 0 || selected == rows { return .create }
+        return rows > 0 ? .open : nil
+    }
+
+    /// Called with what Return does whenever the results, the selection or the field's mode change.
+    var onReturnAction: ((ReturnAction?) -> Void)?
+
+    private func reportReturnAction() {
+        guard case .search = mode else { return onReturnAction?(nil) ?? () }
+        onReturnAction?(Self.returnAction(text: query, rows: rows.count, createRow: createTitle != nil, selected: tableView.selectedRow))
+    }
+
     let scrollView = NSScrollView()
     let tableView = NSTableView()
     /// The clock the relative times read, so tests can fix it.
@@ -159,6 +178,7 @@ import AppKit
         tableView.enumerateAvailableRowViews { rowView, row in
             if let cell = (rowView as? NoteRowView)?.cell, rows.indices.contains(row) { configure(cell, rows[row]) }
         }
+        reportReturnAction()
     }
 
     /// Selects the row for `id` without calling onSelect, so the list follows the open note.
@@ -176,6 +196,7 @@ import AppKit
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {
+        reportReturnAction()
         guard !following, rows.indices.contains(tableView.selectedRow) else { return }
         onSelect?(rows[tableView.selectedRow])
     }
@@ -308,6 +329,7 @@ extension NoteListController: NSSearchFieldDelegate {
         field.stringValue = text
         mode = next
         field.placeholderString = placeholder
+        reportReturnAction()
     }
 
     private func endFieldMode(in field: NSTextField) {
@@ -316,6 +338,7 @@ extension NoteListController: NSSearchFieldDelegate {
         mode = .search
         field.placeholderString = searchPlaceholder
         if case .rename(_, let query) = ending { field.stringValue = query }
+        reportReturnAction()
     }
 
     /// ⌘Enter: a note titled with the search text, even when other notes match.

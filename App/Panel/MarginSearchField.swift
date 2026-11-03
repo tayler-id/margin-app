@@ -1,17 +1,13 @@
 import AppKit
 
-/// The panel's search field. Keyboard focus shows as a brighter neutral surface, never the
-/// system's accent ring, as the owner ruled on 2026-11-03.
+/// The panel's search field: no bezel, border or fill, in 17-point type, inside the search band,
+/// which shows focus as a brighter neutral surface, never the system's accent ring, as the owner
+/// ruled on 2026-11-03 (SPEC "Panel anatomy", U1).
 final class MarginSearchField: NSSearchField {
-    static let restFill = NSColor(name: "SearchRest") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.06) : NSColor(white: 0, alpha: 0.04)
-    }
-    static let focusFill = NSColor(name: "SearchFocus") { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.14) : NSColor(white: 0, alpha: 0.09)
-    }
-
     /// Whether the field shows focus now.
     private(set) var showsFocus = false
+    /// Called when the field takes or loses focus, so the band can show it.
+    var onFocusChange: ((Bool) -> Void)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -25,8 +21,13 @@ final class MarginSearchField: NSSearchField {
 
     private func configure() {
         focusRingType = .none
-        wantsLayer = true
-        refresh()
+        isBezeled = false
+        isBordered = false
+        drawsBackground = false
+        font = .systemFont(ofSize: 17)
+        // The band draws its own magnifier, and Esc clears the field.
+        (cell as? NSSearchFieldCell)?.searchButtonCell = nil
+        (cell as? NSSearchFieldCell)?.cancelButtonCell = nil
     }
 
     override func becomeFirstResponder() -> Bool {
@@ -40,25 +41,8 @@ final class MarginSearchField: NSSearchField {
         show(focus: false)
     }
 
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        refresh()
-    }
-
-    override func layout() {
-        super.layout()
-        layer?.cornerRadius = bounds.height / 2
-    }
-
     private func show(focus: Bool) {
         showsFocus = focus
-        refresh()
-    }
-
-    private func refresh() {
-        let fill = showsFocus ? Self.focusFill : Self.restFill
-        var color = fill.cgColor
-        effectiveAppearance.performAsCurrentDrawingAppearance { color = fill.cgColor }
-        layer?.backgroundColor = color
+        onFocusChange?(focus)
     }
 }

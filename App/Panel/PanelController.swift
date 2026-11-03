@@ -50,6 +50,8 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
 
     let panel: MarginPanel
     let searchField = MarginSearchField()
+    /// The search field, the Return hint and the pin glyph across the top.
+    private(set) lazy var band = SearchBand(field: searchField, pin: pinButton)
 
     private let editor: NSView
     private let list: NSView
@@ -89,7 +91,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         pinButton.imagePosition = .imageOnly
         pinButton.setAccessibilityIdentifier("PinButton")
         pinButton.translatesAutoresizingMaskIntoConstraints = false
-        searchField.placeholderString = "Search or create"
+        searchField.placeholderString = "Search or create a note"
         searchField.setAccessibilityIdentifier("SearchField")
         searchField.setAccessibilityLabel("Search or create")
         searchField.translatesAutoresizingMaskIntoConstraints = false
@@ -107,15 +109,14 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         content.state = .active
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        for view in [searchField, pinButton, list, divider, editor] { content.addSubview(view) }
+        band.translatesAutoresizingMaskIntoConstraints = false
+        for view in [band, list, divider, editor] { content.addSubview(view) }
         NSLayoutConstraint.activate([
-            searchField.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
-            searchField.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
-            searchField.trailingAnchor.constraint(equalTo: pinButton.leadingAnchor, constant: -8),
-            pinButton.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
-            pinButton.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
-            pinButton.widthAnchor.constraint(equalToConstant: 20),
-            list.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
+            band.topAnchor.constraint(equalTo: content.topAnchor),
+            band.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            band.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            band.heightAnchor.constraint(equalToConstant: SearchBand.height),
+            list.topAnchor.constraint(equalTo: band.bottomAnchor),
             list.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             listWidth,
             list.bottomAnchor.constraint(equalTo: content.bottomAnchor),

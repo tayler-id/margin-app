@@ -176,6 +176,7 @@ import OSLog
         }, closePanel: { [panel] in panel.close() }, askToUpdateLinks: { [panel] renamed in
             await LinkUpdateAlert.ask(renamed, over: panel.panel)
         })
+        list.onReturnAction = { [panel] action in panel.band.show(hint: action) }
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
         model.onFolderReady = { [panel, editor, model, settingsWindow] in
