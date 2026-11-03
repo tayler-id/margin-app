@@ -369,6 +369,37 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Links.md"), encoding: .utf8), "rewritten elsewhere\n")
     }
 
+    /// A trash that moves files into `folder`, so tests never touch the user's Trash.
+    static func trash(into folder: URL) -> @Sendable (URL) throws -> URL {
+        { url in
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let target = folder.appendingPathComponent("\(UUID().uuidString) \(url.lastPathComponent)")
+            try FileManager.default.moveItem(at: url, to: target)
+            return target
+        }
+    }
+
+    func testTrashingMovesTheNoteOutAndRestoringPutsItBack() async throws {
+        let store = NoteStore(root: root, trashItem: Self.trash(into: root.deletingLastPathComponent().appendingPathComponent("Trash-\(UUID().uuidString)")))
+        let id = NoteID(relativePath: "Projects/Margin plan.md")
+        let location = try await store.trash(id)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Projects/Margin plan.md").path))
+        XCTAssertEqual(try String(contentsOf: location, encoding: .utf8), "# Projects/Margin plan.md\n")
+        let restored = try await store.restore(id, from: location)
+        XCTAssertEqual(restored, id)
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Projects/Margin plan.md"), encoding: .utf8), "# Projects/Margin plan.md\n")
+    }
+
+    func testRestoringNumbersTheNoteWhenItsNameWasTakenMeanwhile() async throws {
+        let store = NoteStore(root: root, trashItem: Self.trash(into: root.deletingLastPathComponent().appendingPathComponent("Trash-\(UUID().uuidString)")))
+        let location = try await store.trash(NoteID(relativePath: "Groceries.md"))
+        try Data("new\n".utf8).write(to: root.appendingPathComponent("Groceries.md"))
+        let restored = try await store.restore(NoteID(relativePath: "Groceries.md"), from: location)
+        XCTAssertEqual(restored, NoteID(relativePath: "Groceries 2.md"))
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Groceries 2.md"), encoding: .utf8), "# Groceries.md\n")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Groceries.md"), encoding: .utf8), "new\n")
+    }
+
     func testNotesLocationPrefersTheOverrideThenTheSavedFolderThenAsks() {
         let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
         let override = URL(fileURLWithPath: "/tmp/notes", isDirectory: true)

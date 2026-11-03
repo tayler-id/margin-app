@@ -129,9 +129,11 @@ actor NoteStore {
 
     init(
         root: URL, extensions: Set<String> = ["md", "markdown"], attachmentsFolder: String = "attachments", snapshots: SnapshotStore? = nil,
-        startDownload: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) }
+        startDownload: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) },
+        trashItem: @escaping @Sendable (URL) throws -> URL = NoteStore.systemTrash
     ) {
         self.startDownload = startDownload
+        self.trashItem = trashItem
         self.root = root
         self.extensions = extensions
         self.attachmentsFolder = attachmentsFolder
@@ -300,21 +302,58 @@ actor NoteStore {
     /// taken in any case or Unicode form, or by an iCloud placeholder, counts as taken, except
     /// `except`, the file a rename is moving. Swift compares strings by canonical equivalence, so
     /// a decomposed name on disk matches a composed title.
-    private func freeName(_ name: String, in folder: String, except: String? = nil) throws -> String {
+    private func freeName(_ name: String, in folder: String, extension ext: String = "md", except: String? = nil) throws -> String {
         let directory = folder.isEmpty ? root : root.appendingPathComponent(folder)
         var taken = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path).map { $0.lowercased() })
         if let except { taken.remove(except.lowercased()) }
         for number in 1...999 {
-            let file = (number == 1 ? name : "\(name) \(number)") + ".md"
+            let file = (number == 1 ? name : "\(name) \(number)") + "." + ext
             let key = file.lowercased()
             if !taken.contains(key), !taken.contains(".\(key).icloud") { return file }
         }
-        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: directory.appendingPathComponent(name + ".md").path])
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: directory.appendingPathComponent(name + "." + ext).path])
     }
 
     /// Renames `id` inside its folder to the name `NoteName.clean` makes of `title`, numbered when
     /// another note has it, and returns the new id. What Margin knows about the note moves with
     /// it, so the next save neither conflicts nor loses its version.
+    /// Moves a file to the user's Trash and returns where it went.
+    static let systemTrash: @Sendable (URL) throws -> URL = { url in
+        var location: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &location)
+        return (location as URL?) ?? url
+    }
+
+    /// Moves files to the Trash. Tests pass one that moves them into a temporary folder instead.
+    private let trashItem: @Sendable (URL) throws -> URL
+
+    /// Moves the note to the Trash under NSFileCoordinator and returns where it went, and forgets
+    /// what Margin knew about it.
+    func trash(_ id: NoteID) throws -> URL {
+        let url = try url(for: id)
+        var coordination: NSError?
+        var outcome: Result<URL, any Error> = .failure(CocoaError(.fileWriteUnknown))
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forDeleting, error: &coordination) { url in
+            outcome = Result { try trashItem(url) }
+        }
+        if let coordination { throw coordination }
+        let location = try outcome.get()
+        known[id] = nil
+        return location
+    }
+
+    /// Moves a trashed note back into its folder, numbered when its name was taken meanwhile.
+    func restore(_ id: NoteID, from location: URL) throws -> NoteID {
+        let path = id.relativePath as NSString
+        let folder = path.deletingLastPathComponent
+        let name = path.lastPathComponent as NSString
+        try FileManager.default.createDirectory(at: folder.isEmpty ? root : root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        let file = try freeName(name.deletingPathExtension, in: folder, extension: name.pathExtension)
+        let restored = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
+        try move(location, to: try url(for: restored))
+        return restored
+    }
+
     func rename(_ id: NoteID, to title: String) throws -> NoteID {
         let source = try url(for: id)
         let path = id.relativePath as NSString

@@ -33,7 +33,9 @@ extension XCTestCase {
             try FileManager.default.setAttributes([.modificationDate: note.modified], ofItemAtPath: url.path)
         }
         let app = XCUIApplication()
-        app.launchArguments = ["-MarginNotesRoot", root.path]
+        // Notes the tests trash go to a folder beside the notes, never to the user's Trash. The notes
+        // folder stays the last argument, which tests read back.
+        app.launchArguments = ["-MarginTrash", root.appendingPathExtension("trash").path, "-MarginNotesRoot", root.path]
         app.launch()
         addTeardownBlock { @MainActor in app.terminate() }
 

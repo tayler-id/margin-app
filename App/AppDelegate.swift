@@ -156,6 +156,7 @@ import OSLog
             panel.showEditor()
         }
         #if DEBUG
+        if let folder = launchOptions.trashFolder { model.trashItem = NoteStoreTrash.into(folder) }
         model.start(override: launchOptions.notesRoot, askEvenIfSaved: launchOptions.firstRun)
         #elseif PERF_PROBES
         // The probes point Perf builds at their own folders, never at the user's notes.
@@ -240,6 +241,29 @@ import OSLog
 
     /// ⌘N, and New Note in the status item menu: the panel opens with an empty search field that
     /// asks for the new note's title.
+    /// ⌘⌫ from the list or the search field: the selected note, or else the open one, goes to the
+    /// Trash, with an Undo toast for 8 seconds and ⌘Z in the panel.
+    @objc func trashNote(_ sender: Any?) {
+        guard panel.isOpen, let id = list.selectedNote ?? model.openNote else { return }
+        Task {
+            guard let trashed = await model.trash(id) else { return }
+            panel.panel.undoManager?.registerUndo(withTarget: self) { delegate in
+                MainActor.assumeIsolated { delegate.restore(trashed, fromToast: false) }
+            }
+            panel.panel.undoManager?.setActionName("Move to Trash")
+            panel.showToast("Moved \"\(trashed.title)\" to Trash", action: "Undo") { [weak self] in
+                self?.restore(trashed, fromToast: true)
+            }
+        }
+    }
+
+    /// Undo from the toast also takes the ⌘Z step away, and ⌘Z also takes the toast away.
+    private func restore(_ trashed: AppModel.Trashed, fromToast: Bool) {
+        if fromToast { panel.panel.undoManager?.removeAllActions(withTarget: self) }
+        panel.hideToast()
+        Task { await model.restore(trashed) }
+    }
+
     /// ⌘R: the selected note's title goes into the search field to edit.
     @objc func renameNote(_ sender: Any?) {
         guard panel.isOpen else { return }
@@ -316,3 +340,25 @@ import OSLog
         return .terminateLater
     }
 }
+
+extension AppDelegate: NSMenuItemValidation {
+    /// Move to Trash works only from the list or the search field, so ⌘⌫ with the preview
+    /// focused trashes nothing.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.action != #selector(trashNote(_:)) || (panel.isOpen && panel.listOrSearchHasFocus)
+    }
+}
+
+#if DEBUG
+/// A trash for test runs that moves notes into a folder of their own, never into the user's Trash.
+enum NoteStoreTrash {
+    static func into(_ folder: URL) -> @Sendable (URL) throws -> URL {
+        { url in
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let target = folder.appendingPathComponent("\(UUID().uuidString) \(url.lastPathComponent)")
+            try FileManager.default.moveItem(at: url, to: target)
+            return target
+        }
+    }
+}
+#endif

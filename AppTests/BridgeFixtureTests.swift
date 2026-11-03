@@ -39,6 +39,7 @@ final class BridgeFixtureTests: XCTestCase {
             "notice": .notice(Notice(text: "Kept the disk version as Groceries (conflict 2026-10-26 1716).md")),
             "markDeleted": .markDeleted(MarkDeleted(id: cafe)),
             "markRestored": .markRestored(MarkRestored(id: cafe)),
+            "closeDocument": .closeDocument(CloseDocument(id: cafe)),
             "noteMoved": .noteMoved(NoteMoved(from: cafe, to: NoteID(relativePath: "Archive/Café.md"))),
             "setMode": .setMode(SetMode(mode: .split)),
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(

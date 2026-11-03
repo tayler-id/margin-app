@@ -5,6 +5,37 @@ import XCTest
 /// Panel behavior that needs no screen: closing, pinning, Esc, the remembered size and the Spaces it joins.
 @MainActor
 final class PanelControllerTests: XCTestCase {
+    func testCommandDeleteMovesANoteToTheTrashOnlyFromTheListOrTheSearchField() throws {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        let trash = try XCTUnwrap(items.first { $0.keyEquivalent == "\u{8}" && $0.keyEquivalentModifierMask == .command })
+        XCTAssertEqual([trash.title, trash.action.map(NSStringFromSelector)], ["Move to Trash", "trashNote:"])
+        let editor = NSTextView()
+        let list = NoteListController()
+        let panel = PanelController(editor: editor, list: list.scrollView)
+        panel.panel.makeFirstResponder(panel.searchField)
+        XCTAssertTrue(panel.listOrSearchHasFocus, "the search field")
+        panel.panel.makeFirstResponder(list.tableView)
+        XCTAssertTrue(panel.listOrSearchHasFocus, "the list")
+        panel.panel.makeFirstResponder(editor)
+        XCTAssertFalse(panel.listOrSearchHasFocus, "the editor keeps ⌘⌫ as delete to line start")
+    }
+
+    func testAToastShowsItsTextAndUndoAndLeavesAfterItsTime() async throws {
+        let panel = PanelController(editor: NSView())
+        var undone = 0
+        panel.showToast("Moved \"Apple\" to Trash", action: "Undo", for: .milliseconds(100)) { undone += 1 }
+        XCTAssertEqual([panel.toast.label.stringValue, panel.toast.button.title, String(panel.toast.isHidden)], ["Moved \"Apple\" to Trash", "Undo", "false"])
+        panel.toast.button.performClick(nil)
+        XCTAssertEqual([String(undone), String(panel.toast.isHidden)], ["1", "true"], "Undo runs once and the toast goes")
+        panel.showToast("Moved \"Pear\" to Trash", action: "Undo", for: .milliseconds(100)) { undone += 1 }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual([String(undone), String(panel.toast.isHidden)], ["1", "true"], "the toast leaves on its own")
+        panel.showToast("Moved \"Fig\" to Trash", action: "Undo", for: .milliseconds(100)) {}
+        panel.showToast("Moved \"Kiwi\" to Trash", action: "Undo", for: .seconds(5)) {}
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual([panel.toast.label.stringValue, String(panel.toast.isHidden)], ["Moved \"Kiwi\" to Trash", "false"], "an older toast's timer leaves a newer toast up")
+    }
+
     func testAStuckFlushLetsThePanelLeaveTheScreenWithin200Milliseconds() async throws {
         let panel = PanelController(editor: NSView())
         var left: ContinuousClock.Instant?

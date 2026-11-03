@@ -7,6 +7,8 @@ import AppKit
 /// Launch arguments that Debug builds accept so tests can point Margin at a temporary notes folder.
 struct LaunchOptions: Equatable, Sendable {
     var notesRoot: URL?
+    /// Where notes moved to the Trash go instead of the user's Trash, for tests.
+    var trashFolder: URL?
     /// Where the panel open probe writes its result. Perf and Debug builds only.
     var panelProbeOutput: URL?
     /// Shows the first-run folder question even when a folder is saved, and saves no answer.
@@ -31,6 +33,9 @@ struct LaunchOptions: Equatable, Sendable {
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
             notesRoot = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
+        }
+        if let flag = arguments.firstIndex(of: "-MarginTrash"), arguments.indices.contains(flag + 1) {
+            trashFolder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
         }
         if let flag = arguments.firstIndex(of: "-MarginPanelProbe"), arguments.indices.contains(flag + 1) {
             panelProbeOutput = URL(fileURLWithPath: arguments[flag + 1])

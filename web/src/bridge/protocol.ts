@@ -55,6 +55,8 @@ export type NativeToWeb =
   | { type: "markDeleted"; id: NoteId }
   /** The open note's file is back with the bytes Margin last read or wrote, so "Deleted on disk" goes. */
   | { type: "markRestored"; id: NoteId }
+  /** The note went to the Trash and no other note opened, so the editor shows its empty state. */
+  | { type: "closeDocument"; id: NoteId }
   /** The open note was renamed outside Margin, so its saves go to the new path. */
   | { type: "noteMoved"; from: NoteId; to: NoteId }
   | { type: "setMode"; mode: EditorMode }
@@ -246,6 +248,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "markDeleted":
       return r.done({ type, id: r.string("id") });
     case "markRestored":
+      return r.done({ type, id: r.string("id") });
+    case "closeDocument":
       return r.done({ type, id: r.string("id") });
     case "noteMoved":
       return r.done({ type, from: r.string("from"), to: r.string("to") });

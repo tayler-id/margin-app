@@ -18,6 +18,11 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginPanelProbe"]).panelProbeOutput)
     }
 
+    func testTrashFolderComesFromTheArgumentAfterTheFlag() {
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginTrash", "/tmp/trash"]).trashFolder, URL(fileURLWithPath: "/tmp/trash", isDirectory: true))
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginTrash"]).trashFolder)
+    }
+
     func testFirstRunFlag() {
         XCTAssertTrue(LaunchOptions(arguments: ["Margin", "-MarginFirstRun"]).firstRun)
         XCTAssertFalse(LaunchOptions(arguments: ["Margin"]).firstRun)

@@ -46,6 +46,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   notice: { type: "notice", text: "Kept the disk version as Groceries (conflict 2026-10-26 1716).md" },
   markDeleted: { type: "markDeleted", id: "Journal/Café.md" },
   markRestored: { type: "markRestored", id: "Journal/Café.md" },
+  closeDocument: { type: "closeDocument", id: "Journal/Café.md" },
   noteMoved: { type: "noteMoved", from: "Journal/Café.md", to: "Archive/Café.md" },
   setMode: { type: "setMode", mode: "split" },
   setSettings: {

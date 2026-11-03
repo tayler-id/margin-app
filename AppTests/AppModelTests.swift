@@ -61,6 +61,7 @@ final class AppModelTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "AppModelTests-\(UUID().uuidString)"))
         model = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
         model.startDownload = { _ in }
+        model.trashItem = NoteStoreTests.trash(into: root.appendingPathExtension("trash"))
         try await model.choose(root, remember: false)
         XCTAssertEqual(editor.sent.map(Self.kind), ["openDocument B.md"], "the most recent note opens first")
         editor.sent = []
@@ -507,6 +508,31 @@ final class AppModelTests: XCTestCase {
         await model.updateLinks(renamed)
         XCTAssertEqual(try text("B.md"), "[[Alpha]] and [a](Alpha.md)\n")
         XCTAssertEqual(editor.sent.last, .applyExternalText(ApplyExternalText(id: NoteID(relativePath: "B.md"), text: "[[Alpha]] and [a](Alpha.md)\n")), "the open note shows the new links in place")
+    }
+
+    func testTrashingTheOpenNoteOpensTheNextOneAndRestoringReopensIt() async throws {
+        await model.stopWatching()
+        let result = await model.trash(NoteID(relativePath: "B.md"))
+        let trashed = try XCTUnwrap(result)
+        XCTAssertEqual(trashed.title, "B")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("B.md").path))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"), "the next note in the list opens")
+        XCTAssertEqual(model.notes.map(\.id.relativePath), ["A.md"])
+        editor.sent = []
+        await model.restore(trashed)
+        XCTAssertEqual(try text("B.md"), "beta\n")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
+        XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md")
+    }
+
+    func testTrashingTheLastNoteLeavesTheEditorEmpty() async throws {
+        await model.stopWatching()
+        _ = await model.trash(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"), "trashing another note leaves the open one")
+        editor.sent = []
+        _ = await model.trash(NoteID(relativePath: "B.md"))
+        XCTAssertNil(model.openNote)
+        XCTAssertEqual(editor.sent.filter { $0 != .flush }, [.closeDocument(CloseDocument(id: NoteID(relativePath: "B.md")))])
     }
 
     /// After the web content process dies, the reloaded page shows the open note again, from disk.

@@ -250,6 +250,61 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// Moves files to the Trash. Tests and e2e runs pass one that keeps them out of the user's Trash.
+    var trashItem: @Sendable (URL) throws -> URL = NoteStore.systemTrash
+
+    /// A note in the Trash, with what Undo needs to bring it back.
+    struct Trashed: Equatable, Sendable {
+        let id: NoteID
+        let title: String
+        let location: URL
+    }
+
+    /// Moves `id` to the Trash. When it was open, the next note in the list opens, or the one
+    /// before it, and the editor goes back to its empty state when none is left. The open note is
+    /// saved first, then let go, so a late save cannot write it back.
+    func trash(_ id: NoteID) async -> Trashed? {
+        guard let store else { return nil }
+        let wasOpen = openNote == id
+        if wasOpen { await flush() }
+        let order = results.map(\.id)
+        let title = notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+        let location: URL
+        do {
+            location = try await store.trash(id)
+        } catch {
+            log.error("could not move \(id.relativePath, privacy: .public) to the Trash: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+        log.notice("moved \(id.relativePath, privacy: .public) to the Trash")
+        if wasOpen {
+            openNote = nil
+            movedFrom = nil
+            let at = order.firstIndex(of: id) ?? order.count
+            let next = (Array(order.dropFirst(at + 1)) + Array(order.prefix(at)).reversed()).first
+            if let next {
+                await open(next)
+            } else {
+                _ = try? await editor.send(.closeDocument(CloseDocument(id: id)))
+            }
+        }
+        await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
+        return Trashed(id: id, title: title, location: location)
+    }
+
+    /// Brings a trashed note back into its folder and opens it.
+    func restore(_ trashed: Trashed) async {
+        guard let store else { return }
+        do {
+            let restored = try await store.restore(trashed.id, from: trashed.location)
+            log.notice("restored \(restored.relativePath, privacy: .public) from the Trash")
+            await apply(FolderEvents(paths: [store.root.appendingPathComponent(restored.relativePath).path], rescan: false), from: store)
+            await open(restored)
+        } catch {
+            log.error("could not restore \(trashed.id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
+    }
+
     /// A rename, with how many links in how many notes still name the old title.
     struct Renamed: Equatable, Sendable {
         let from: NoteID
@@ -525,7 +580,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     private func use(_ folder: URL) async {
-        let store = NoteStore(root: folder, snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload)
+        let store = NoteStore(root: folder, snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload, trashItem: trashItem)
         self.store = store
         openNote = nil
         onFolderReady?()

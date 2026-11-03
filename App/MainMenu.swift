@@ -26,6 +26,9 @@ import AppKit
         let note = NSMenu(title: "Note")
         note.addItem(withTitle: "New Note", action: #selector(AppDelegate.newNote(_:)), keyEquivalent: "n")
         note.addItem(withTitle: "Rename Note", action: #selector(AppDelegate.renameNote(_:)), keyEquivalent: "r")
+        // AppDelegate enables it only while the list or the search field has focus. The editor takes
+        // ⌘⌫ before any menu does, and with the preview focused the disabled item trashes nothing.
+        note.addItem(withTitle: "Move to Trash", action: #selector(AppDelegate.trashNote(_:)), keyEquivalent: "\u{8}")
         note.addItem(withTitle: "Find Notes", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "l")
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
         note.addItem(.separator())

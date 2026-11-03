@@ -393,6 +393,20 @@ connect((message: NativeToWeb) => {
     case "markRestored":
       if (message.id === current.id) deleted.remove();
       return null;
+    case "closeDocument": {
+      if (message.id !== current.id) return null;
+      scheduler.cancel();
+      // Undo brings the note back from the Trash with the same text, so its undo history waits here.
+      states.set(current.id, view.state);
+      current = { id: "", epoch: current.epoch, version: 0, savedVersion: 0, inFlight: 0 };
+      view.setState(noNoteState());
+      deleted.remove();
+      showBanner(undefined);
+      showCounts();
+      preview.replaceChildren();
+      schedulePreview();
+      return null;
+    }
     case "noteMoved":
       if (message.from !== current.id) return null;
       current.id = message.to;

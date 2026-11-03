@@ -46,6 +46,7 @@ struct Notice: Codable, Equatable, Sendable { var text: String }
 struct MarkDeleted: Codable, Equatable, Sendable { var id: NoteID }
 /// The open note's file is back with the bytes Margin last read or wrote, so "Deleted on disk" goes.
 struct MarkRestored: Codable, Equatable, Sendable { var id: NoteID }
+struct CloseDocument: Codable, Equatable, Sendable { var id: NoteID }
 /// The open note was renamed outside Margin, so its saves go to the new path.
 struct NoteMoved: Codable, Equatable, Sendable {
     var from: NoteID
@@ -98,6 +99,7 @@ enum NativeToWeb: Equatable, Sendable {
     case notice(Notice)
     case markDeleted(MarkDeleted)
     case markRestored(MarkRestored)
+    case closeDocument(CloseDocument)
     case noteMoved(NoteMoved)
     case setMode(SetMode)
     case setSettings(SetSettings)
@@ -247,6 +249,7 @@ extension NativeToWeb: Codable {
         case "notice": self = .notice(try Notice(from: decoder))
         case "markDeleted": self = .markDeleted(try MarkDeleted(from: decoder))
         case "markRestored": self = .markRestored(try MarkRestored(from: decoder))
+        case "closeDocument": self = .closeDocument(try CloseDocument(from: decoder))
         case "noteMoved": self = .noteMoved(try NoteMoved(from: decoder))
         case "setMode": self = .setMode(try SetMode(from: decoder))
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
@@ -279,6 +282,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .markRestored(let payload):
             try container.encode("markRestored", forKey: .type)
+            try payload.encode(to: encoder)
+        case .closeDocument(let payload):
+            try container.encode("closeDocument", forKey: .type)
             try payload.encode(to: encoder)
         case .noteMoved(let payload):
             try container.encode("noteMoved", forKey: .type)

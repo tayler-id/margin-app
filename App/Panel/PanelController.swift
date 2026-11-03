@@ -101,6 +101,13 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             editor.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             editor.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
+        toast.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(toast)
+        NSLayoutConstraint.activate([
+            toast.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            toast.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+            toast.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 16),
+        ])
         panel.contentView = content
         // Starting pinned and toggling twice sets the glyph, label and tint once, in one place.
         togglePin()
@@ -225,6 +232,41 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
 
     /// ⌘L: the caret goes to the search field with its text selected, so typing replaces it.
+    /// The message at the bottom of the panel, such as Undo after a note goes to the Trash.
+    let toast = ToastView()
+    private var toastShown = 0
+
+    /// True when the note list or the search field holds focus, where ⌘⌫ moves a note to the
+    /// Trash. In the editor ⌘⌫ deletes to the start of the line.
+    var listOrSearchHasFocus: Bool {
+        if searchField.currentEditor() != nil { return true }
+        return (panel.firstResponder as? NSView)?.isDescendant(of: list) ?? false
+    }
+
+    /// Shows `text` with one action for `duration`. The action runs at most once and hides the
+    /// toast. A newer toast replaces an older one, and only its own timer hides it.
+    func showToast(_ text: String, action: String, for duration: Duration = .seconds(8), onAction: @escaping @MainActor () -> Void) {
+        toastShown += 1
+        let shown = toastShown
+        toast.label.stringValue = text
+        toast.button.title = action
+        toast.onAction = { [weak self] in
+            self?.hideToast()
+            onAction()
+        }
+        toast.isHidden = false
+        Task { [weak self] in
+            try? await Task.sleep(for: duration)
+            guard let self, toastShown == shown else { return }
+            hideToast()
+        }
+    }
+
+    func hideToast() {
+        toast.isHidden = true
+        toast.onAction = nil
+    }
+
     func focusSearch() {
         panel.makeFirstResponder(searchField)
         searchField.currentEditor()?.selectAll(nil)

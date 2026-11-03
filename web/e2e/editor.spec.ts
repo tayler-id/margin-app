@@ -87,6 +87,19 @@ test("until a note opens, the editor refuses typing and says how to create a not
   await expect(page.locator(".cm-content")).toHaveText("kept");
 });
 
+test("closeDocument for the open note returns the editor to the hint, and one for another note does nothing", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", epoch: 1, id: "Gone.md", text: "gone\n", profile: "all" });
+  await receive(page, { type: "closeDocument", id: "Other.md" });
+  await expect(page.locator(".cm-content")).toHaveText("gone");
+  await receive(page, { type: "closeDocument", id: "Gone.md" });
+  const hint = page.locator(".cm-placeholder");
+  await expect(hint).toHaveText("Type a title in the search field and press Enter to create a note.");
+  await page.locator(".cm-content").click();
+  await page.keyboard.type("lost");
+  await expect(hint).toHaveCount(1);
+});
+
 test("spell check, autocorrect and sentence capitalization are on in the editor", async ({ page }) => {
   await openEditorPage(page);
   const content = page.locator(".cm-content");

@@ -46,6 +46,11 @@ import AppKit
     private var searchPlaceholder: String?
 
     private(set) var rows: [NoteID] = []
+
+    /// The note on the selected row, nil when no note row is selected.
+    var selectedNote: NoteID? {
+        rows.indices.contains(tableView.selectedRow) ? rows[tableView.selectedRow] : nil
+    }
     private var metas: [NoteID: NoteMeta] = [:]
     private var query = ""
     /// Snippets for the current query, keyed by note and the modified date they were read at.
