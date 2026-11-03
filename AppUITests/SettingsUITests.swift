@@ -145,4 +145,28 @@ final class SettingsUITests: XCTestCase {
         let listed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: app.tables["NoteList"].tableRows)
         XCTAssertEqual(XCTWaiter().wait(for: [listed], timeout: 5), .completed, "Plan and Todo")
     }
+
+    /// A window-only screenshot of Settings with the attachments field focused, for M8.8's check
+    /// that focus shows no accent ring.
+    @MainActor
+    func testSettingsShowsFocusWithoutARing() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        settings.textFields["AttachmentsFolder"].click()
+        let shot = XCTAttachment(screenshot: settings.screenshot())
+        shot.name = "settings-focused"
+        shot.lifetime = .keepAlways
+        add(shot)
+        let panelShot = XCTAttachment(screenshot: { () -> XCUIScreenshot in
+            settings.typeKey("w", modifierFlags: .command)
+            app.send("margin://toggle")
+            _ = app.panel.waitForExistence(timeout: 5)
+            return app.panel.screenshot()
+        }())
+        panelShot.name = "panel-search-focused"
+        panelShot.lifetime = .keepAlways
+        add(panelShot)
+    }
 }

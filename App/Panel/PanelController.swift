@@ -64,6 +64,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         panel.isReleasedWhenClosed = false
         panel.contentMinSize = Self.minimumSize
         panel.setAccessibilityIdentifier("MarginPanel")
+        panel.setAccessibilityLabel("Margin")
         panel.standardWindowButton(.closeButton)?.isHidden = true
         panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
         panel.standardWindowButton(.zoomButton)?.isHidden = true

@@ -179,6 +179,7 @@ struct SettingsView: View {
             Section {
                 LabeledContent("Show or hide Margin") {
                     KeyboardShortcuts.Recorder(shortcut: Binding(get: { model.hotkey }, set: { model.setHotkey($0) }))
+                        .accessibilityLabel("Show or hide Margin")
                         .accessibilityIdentifier("HotkeyRecorder")
                 }
                 Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
@@ -224,7 +225,9 @@ final class RinglessWindow: NSWindow {
 @MainActor final class SettingsWindow {
     let model: SettingsModel
     private(set) lazy var window: NSWindow = {
-        let window = RinglessWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
+        let hosting = NSHostingController(rootView: SettingsView(model: model))
+        hosting.view.setAccessibilityLabel("Settings")
+        let window = RinglessWindow(contentViewController: hosting)
         window.title = "Settings"
         window.identifier = NSUserInterfaceItemIdentifier("Settings")
         window.styleMask = [.titled, .closable]
