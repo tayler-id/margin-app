@@ -85,6 +85,13 @@ final class EditorContainerView: NSView {
 @MainActor final class EditorHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, EditorChannel {
     let container = EditorContainerView()
     let webView: WKWebView
+    #if PERF_PROBES
+    /// The editor's WebContent process, read through WebKit's `_webProcessIdentifier`, or 0.
+    var webProcessIdentifier: Int32 {
+        guard webView.responds(to: NSSelectorFromString("_webProcessIdentifier")) else { return 0 }
+        return (webView.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value ?? 0
+    }
+    #endif
     let scheme: AppSchemeHandler
     private(set) var loadedBundleHash: String?
     private var readyWaiters: [CheckedContinuation<Void, Never>] = []

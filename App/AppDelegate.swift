@@ -78,10 +78,13 @@ import OSLog
         if let output = launchOptions.launchProbeOutput { Task { await AppProbes.coldLaunch(editor: editor, to: output) } }
         if let output = launchOptions.openProbeOutput { Task { [model, editor] in await AppProbes.openLargeNotes(model: model, editor: editor, to: output) } }
         if let path = launchOptions.openAtLaunch {
-            Task { [model, editor] in
+            Task { [model, editor, launchOptions] in
                 await editor.waitUntilReady()
                 for _ in 0..<600 where model.notes.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
                 await model.open(NoteID(relativePath: path))
+                if let output = launchOptions.webProcessOutput {
+                    try? Data("\(editor.webProcessIdentifier)\n".utf8).write(to: output)
+                }
             }
         }
         #endif

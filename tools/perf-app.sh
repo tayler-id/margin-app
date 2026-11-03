@@ -67,29 +67,51 @@ corpus="$("$NODE" tools/corpus.mjs | tail -1)"
   let text = "";
   for (let i = 0; text.length < 1024 * 1024; i += 1) text += `Line ${i} of a one megabyte note, plain words and a few more.\n`;
   fs.writeFileSync(`${process.argv[1]}/Megabyte.md`, text);' "$corpus"
-before="$(pgrep -f com.apple.WebKit.WebContent | sort || true)"
-"$app" -MarginNotesRoot "$corpus" -MarginOpen "Megabyte.md" &
-pid=$!
-sleep 20
 cpu_seconds() { ps -o time= -p "$1" | awk -F'[:.]' '{ if (NF == 3) print $1 * 60 + $2 + $3 / 100; else print $1 * 3600 + $2 * 60 + $3 + $4 / 100 }'; }
-start="$(cpu_seconds "$pid")"
-sleep 60
-end="$(cpu_seconds "$pid")"
-idle="$("$NODE" -e 'console.log(((process.argv[2] - process.argv[1]) / 60 * 100).toFixed(3))' "$start" "$end")"
-row build/perf/idle-cpu.json "Idle CPU, panel hidden" "$idle" % "average over 60 s" "CPU time ${start} s to ${end} s"
-after="$(pgrep -f com.apple.WebKit.WebContent | sort || true)"
-webcontent="$(comm -13 <(echo "$before") <(echo "$after") | tr '\n' ' ')"
 footprint_mb() { footprint -p "$1" 2> /dev/null | awk '/Footprint:/ { for (i = 1; i <= NF; i++) if ($i == "Footprint:") { v = $(i + 1); u = $(i + 2); if (u == "KB") v /= 1024; if (u == "GB") v *= 1024; print v; exit } }'; }
-total="$(footprint_mb "$pid")"
-detail="Margin ${total} MB"
-for web in $webcontent; do
-  mb="$(footprint_mb "$web")"
-  [[ -n "$mb" ]] || continue
-  total="$("$NODE" -e 'console.log((Number(process.argv[1]) + Number(process.argv[2])).toFixed(1))' "$total" "$mb")"
-  detail="${detail}, WebContent ${mb} MB"
+
+# Memory moved by tens of megabytes between runs of the same code, so it is measured
+# MEMORY_RUNS times, 3 by default, each in a fresh launch, and the row shows every run and
+# keeps the largest. The first launch also measures idle CPU.
+runs="${MEMORY_RUNS:-3}"
+largest=0
+readings=""
+for run in $(seq 1 "$runs"); do
+  rm -f build/perf/raw/webpid.txt
+  "$app" -MarginNotesRoot "$corpus" -MarginOpen "Megabyte.md" -MarginWebPID "$PWD/build/perf/raw/webpid.txt" &
+  pid=$!
+  sleep 20
+  start="$(cpu_seconds "$pid")"
+  sleep 60
+  end="$(cpu_seconds "$pid")"
+  if [[ "$run" == 1 ]]; then
+    idle="$("$NODE" -e 'console.log(((process.argv[2] - process.argv[1]) / 60 * 100).toFixed(3))' "$start" "$end")"
+    row build/perf/idle-cpu.json "Idle CPU, panel hidden" "$idle" % "average over 60 s" "CPU time ${start} s to ${end} s"
+  fi
+  # Margin names its own WebContent process. Counting every WebContent that started meanwhile
+  # also counted other apps' pages (M12.1).
+  webcontent="$(cat build/perf/raw/webpid.txt 2> /dev/null || true)"
+  if ! [[ "$webcontent" =~ ^[1-9][0-9]*$ ]]; then
+    kill "$pid"
+    echo "perf-app: Margin did not report its WebContent process id" >&2
+    exit 1
+  fi
+  margin="$(footprint_mb "$pid")"
+  web="$(footprint_mb "$webcontent")"
+  kill "$pid"
+  wait "$pid" 2> /dev/null || true
+  if [[ -z "$margin" || -z "$web" ]]; then
+    echo "perf-app: no footprint for Margin $pid or WebContent $webcontent" >&2
+    exit 1
+  fi
+  total="$("$NODE" -e 'console.log((Number(process.argv[1]) + Number(process.argv[2])).toFixed(1))' "$margin" "$web")"
+  echo "perf-app: memory run $run: ${total} MB, Margin ${margin} MB, WebContent ${web} MB"
+  readings="${readings}${readings:+, }${total}"
+  if "$NODE" -e 'process.exit(Number(process.argv[1]) > Number(process.argv[2]) ? 0 : 1)' "$total" "$largest"; then
+    largest="$total"
+    detail="Margin ${margin} MB, WebContent ${web} MB"
+  fi
 done
-kill "$pid"
-wait "$pid" 2> /dev/null || true
-row build/perf/memory.json "Memory, app plus WebContent, corpus indexed, 1 MB note open" "$total" MB "physical footprint" "$detail"
+row build/perf/memory.json "Memory, app plus WebContent, corpus indexed, 1 MB note open" "$largest" MB "physical footprint, largest of $runs runs" "runs ${readings} MB; largest run ${detail}"
 rm -rf "$large" "$corpus"
 cat build/perf/cold-launch.json build/perf/open-10mb.json build/perf/idle-cpu.json build/perf/memory.json

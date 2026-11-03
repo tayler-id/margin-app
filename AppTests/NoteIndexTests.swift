@@ -156,6 +156,48 @@ final class NoteIndexTests: XCTestCase {
         XCTAssertEqual(after, ["B.md"])
     }
 
+    /// Packed notes answer every query the same, and a build's folded text sits in one mapped file,
+    /// so it is clean memory the system can drop and read back (M12.1).
+    func testPackedNotesRankTheSameFromOneMappedFile() throws {
+        let rows = [("Plan.md", "Projects", "# Saturday groceries run\n\nleave early\n"), ("Café menu.md", "", "oat milk and \"quoted\" text\n")]
+        let notes = rows.map { path, folder, text in
+            IndexedNote(meta: NoteMeta(id: NoteID(relativePath: path), title: (path as NSString).deletingPathExtension, folder: folder, modified: .distantPast, size: 0), text: text)
+        }
+        func pack(inMemory: Bool) -> [IndexedNote]? {
+            var packer = IndexedNote.Packer(inMemory: inMemory)
+            for note in notes { packer.append(note) }
+            return packer.finish()
+        }
+        let mapped = try XCTUnwrap(pack(inMemory: false))
+        let inMemory = try XCTUnwrap(pack(inMemory: true))
+        for query in ["plan", "groc", "saturday run", "\"oat milk\"", "cafe menu", "projects", "early", "bread"] {
+            let expected = notes.map { rank(query: Query(query), note: $0) }
+            XCTAssertEqual(mapped.map { rank(query: Query(query), note: $0) }, expected, query)
+            XCTAssertEqual(inMemory.map { rank(query: Query(query), note: $0) }, expected, query)
+        }
+        let bodies = mapped.map(\.body.bytes)
+        let origins = Set(bodies.map { body in body.withUnsafeBytes { Int(bitPattern: $0.baseAddress) } - body.startIndex })
+        XCTAssertEqual(origins.count, 1, "one buffer holds both bodies")
+        XCTAssertEqual(bodies.map { body in body.withUnsafeBytes { Self.isFileBacked($0.baseAddress) } }, [true, true], "and it is a mapped file")
+        XCTAssertEqual(inMemory.map { note in note.body.bytes.withUnsafeBytes { Self.isFileBacked($0.baseAddress) } }, [false, false])
+    }
+
+    /// Whether the memory at `pointer` is backed by a file, from the kernel's region info.
+    private static func isFileBacked(_ pointer: UnsafeRawPointer?) -> Bool {
+        guard let pointer else { return false }
+        var address = mach_vm_address_t(UInt(bitPattern: pointer))
+        var size: mach_vm_size_t = 0
+        var info = vm_region_extended_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<vm_region_extended_info_data_t>.size / MemoryLayout<natural_t>.size)
+        var object: mach_port_t = 0
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: Int32.self, capacity: Int(count)) {
+                mach_vm_region(mach_task_self_, &address, &size, VM_REGION_EXTENDED_INFO, $0, &count, &object)
+            }
+        }
+        return result == KERN_SUCCESS && address <= mach_vm_address_t(UInt(bitPattern: pointer)) && info.external_pager != 0
+    }
+
     func testQueryParsing() {
         XCTAssertEqual(Query("  Oat  \"Milk Bar\" café ").terms, [.word("oat"), .phrase("milk bar"), .word("cafe")])
         XCTAssertEqual(Query("\"unclosed phrase").terms, [.phrase("unclosed phrase")])

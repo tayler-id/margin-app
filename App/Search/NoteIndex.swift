@@ -4,14 +4,16 @@ import OSLog
 /// Text folded for case and diacritics, kept as UTF-8 bytes, with its unique words sorted
 /// byte-wise in one buffer so a prefix lookup is a binary search over memcmp.
 struct FoldedText: Sendable {
-    let bytes: [UInt8]
+    /// The folded text. A built index's texts all slice one memory-mapped file, see `Packer`.
+    let bytes: Data
     /// Each unique word followed by a zero byte, in byte order.
-    private let wordBuffer: [UInt8]
-    private let wordStarts: [Int32]
+    private let wordBuffer: Data
+    /// Where each word starts in `wordBuffer`, as native Int32s.
+    private let wordStarts: Data
 
     init(_ raw: String) {
         let folded = Self.fold(raw)
-        bytes = Array(folded.utf8)
+        bytes = Data(folded.utf8)
         let words = Set(Self.words(in: folded)).map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) }
         var buffer: [UInt8] = []
         var starts: [Int32] = []
@@ -21,8 +23,86 @@ struct FoldedText: Sendable {
             buffer += word
             buffer.append(0)
         }
-        wordBuffer = buffer
-        wordStarts = starts
+        wordBuffer = Data(buffer)
+        wordStarts = starts.withUnsafeBytes { Data($0) }
+    }
+
+    private init(bytes: Data, wordBuffer: Data, wordStarts: Data) {
+        self.bytes = bytes
+        self.wordBuffer = wordBuffer
+        self.wordStarts = wordStarts
+    }
+
+    /// Writes folded texts one after another to a temporary file, maps it and deletes its name, so
+    /// a built index sits in clean pages the system can drop and read back, which do not count
+    /// against Margin's memory. Thousands of small arrays held the same text in dirty memory, and
+    /// the heap kept their pages after they were freed (M12.1). Without a file it keeps the bytes
+    /// in memory.
+    final class Packer {
+        private let file: URL?
+        private var handle: FileHandle?
+        private var written = 0
+        private var pending = Data()
+        private var ranges: [(bytes: Range<Int>, words: Range<Int>, starts: Range<Int>)] = []
+
+        init(inMemory: Bool = false) {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Margin index \(UUID().uuidString)")
+            if !inMemory, FileManager.default.createFile(atPath: file.path, contents: nil), let handle = try? FileHandle(forWritingTo: file) {
+                self.file = file
+                self.handle = handle
+            } else {
+                try? FileManager.default.removeItem(at: file)
+                self.file = nil
+            }
+        }
+
+        deinit {
+            try? handle?.close()
+            if let file { try? FileManager.default.removeItem(at: file) }
+        }
+
+        private var offset: Int { written + pending.count }
+
+        func append(_ text: FoldedText) {
+            let b = offset
+            pending.append(text.bytes)
+            let w = offset
+            pending.append(text.wordBuffer)
+            pending.append(contentsOf: repeatElement(0, count: (4 - offset % 4) % 4))
+            let s = offset
+            pending.append(text.wordStarts)
+            ranges.append((b..<b + text.bytes.count, w..<w + text.wordBuffer.count, s..<s + text.wordStarts.count))
+            if pending.count >= 1 << 20 { flush() }
+        }
+
+        private func flush() {
+            guard let handle, !pending.isEmpty else { return }
+            do {
+                try handle.write(contentsOf: pending)
+                written += pending.count
+                pending.removeAll(keepingCapacity: true)
+            } catch {
+                self.handle = nil
+            }
+        }
+
+        /// The texts, in the order they were appended, or nil when the file broke partway, so the
+        /// caller can read the notes again into memory.
+        func finish() -> [FoldedText]? {
+            flush()
+            let storage: Data
+            if let file {
+                guard let handle, pending.isEmpty else { return nil }
+                try? handle.close()
+                self.handle = nil
+                guard let mapped = try? Data(contentsOf: file, options: .alwaysMapped), mapped.count == written else { return nil }
+                try? FileManager.default.removeItem(at: file)
+                storage = mapped
+            } else {
+                storage = pending
+            }
+            return ranges.map { FoldedText(bytes: storage[$0.bytes], wordBuffer: storage[$0.words], wordStarts: storage[$0.starts]) }
+        }
     }
 
     var text: String { String(decoding: bytes, as: UTF8.self) }
@@ -37,23 +117,27 @@ struct FoldedText: Sendable {
 
     /// Binary search for the first word at or after `prefix`, then a prefix check.
     func containsWord(withPrefix prefix: [UInt8]) -> Bool {
-        wordBuffer.withUnsafeBufferPointer { buffer in
-            prefix.withUnsafeBufferPointer { wanted in
-                guard let base = buffer.baseAddress, let key = wanted.baseAddress else { return wanted.isEmpty }
-                func compare(_ index: Int) -> Int32 {
-                    let start = Int(wordStarts[index])
-                    let end = index + 1 < wordStarts.count ? Int(wordStarts[index + 1]) - 1 : buffer.count - 1
-                    let length = end - start
-                    let shared = memcmp(base + start, key, min(length, wanted.count))
-                    if shared != 0 { return shared }
-                    return length < wanted.count ? -1 : 0
+        wordBuffer.withUnsafeBytes { buffer in
+            wordStarts.withUnsafeBytes { starts in
+                prefix.withUnsafeBufferPointer { wanted in
+                    guard let base = buffer.baseAddress, let key = wanted.baseAddress else { return wanted.isEmpty }
+                    let count = starts.count / 4
+                    func begin(_ index: Int) -> Int { Int(starts.loadUnaligned(fromByteOffset: 4 * index, as: Int32.self)) }
+                    func compare(_ index: Int) -> Int32 {
+                        let start = begin(index)
+                        let end = index + 1 < count ? begin(index + 1) - 1 : buffer.count - 1
+                        let length = end - start
+                        let shared = memcmp(base + start, key, min(length, wanted.count))
+                        if shared != 0 { return shared }
+                        return length < wanted.count ? -1 : 0
+                    }
+                    var low = 0, high = count
+                    while low < high {
+                        let mid = (low + high) / 2
+                        if compare(mid) < 0 { low = mid + 1 } else { high = mid }
+                    }
+                    return low < count && compare(low) == 0
                 }
-                var low = 0, high = wordStarts.count
-                while low < high {
-                    let mid = (low + high) / 2
-                    if compare(mid) < 0 { low = mid + 1 } else { high = mid }
-                }
-                return low < wordStarts.count && compare(low) == 0
             }
         }
     }
@@ -153,6 +237,37 @@ struct IndexedNote: Sendable {
         body = FoldedText(text)
     }
 
+    /// Packs notes one at a time as they are read, so their own small arrays are freed as they
+    /// go instead of all living until the end.
+    struct Packer {
+        private var texts: FoldedText.Packer
+        private var metas: [NoteMeta] = []
+
+        init(inMemory: Bool = false) {
+            texts = FoldedText.Packer(inMemory: inMemory)
+        }
+
+        mutating func append(_ note: IndexedNote) {
+            metas.append(note.meta)
+            for text in [note.title, note.folder, note.headings, note.body] { texts.append(text) }
+        }
+
+        func finish() -> [IndexedNote]? {
+            guard let packed = texts.finish() else { return nil }
+            return metas.indices.map { i in
+                IndexedNote(meta: metas[i], title: packed[4 * i], folder: packed[4 * i + 1], headings: packed[4 * i + 2], body: packed[4 * i + 3])
+            }
+        }
+    }
+
+    private init(meta: NoteMeta, title: FoldedText, folder: FoldedText, headings: FoldedText, body: FoldedText) {
+        self.meta = meta
+        self.title = title
+        self.folder = folder
+        self.headings = headings
+        self.body = body
+    }
+
     /// ATX heading text outside fenced code blocks.
     static func headings(in text: String) -> [String] {
         var headings: [String] = []
@@ -190,7 +305,7 @@ func rank(query: Query, note: IndexedNote) -> Tier? {
     for (term, bytes) in pairs where !(note.title.matches(term, bytes: bytes) || note.folder.matches(term, bytes: bytes) || note.body.matches(term, bytes: bytes)) {
         return nil
     }
-    if note.title.bytes == query.normalizedBytes { return .exactTitle }
+    if note.title.bytes.elementsEqual(query.normalizedBytes) { return .exactTitle }
     if note.title.hasPrefix(query.normalizedBytes) { return .titlePrefix }
     if pairs.allSatisfy({ note.title.matches($0, bytes: $1) }) { return .allInTitle }
     if pairs.allSatisfy({ note.headings.matches($0, bytes: $1) }) { return .inHeading }
@@ -274,8 +389,19 @@ actor NoteIndex {
         let signposter = OSSignposter(subsystem: "com.tayler.margin", category: "index")
         let interval = signposter.beginInterval("index build", "\(metas.count) notes")
         defer { signposter.endInterval("index build", interval) }
-        let built = await withTaskGroup(of: IndexedNote?.self, returning: [IndexedNote].self) { group in
-            for meta in metas {
+        for note in await read(root: root, notes: metas) { core.update(note) }
+        for id in before.subtracting(metas.map(\.id)) { core.remove(id) }
+    }
+
+    /// Reads with at most a few notes per core in flight and packs each as it arrives. Reading all
+    /// of them first left every note's small arrays alive at once, and the heap kept their pages
+    /// after packing (M12.1).
+    private nonisolated func read(root: URL, notes metas: [NoteMeta], inMemory: Bool = false) async -> [IndexedNote] {
+        let packed = await withTaskGroup(of: IndexedNote?.self, returning: [IndexedNote]?.self) { group in
+            var packer = IndexedNote.Packer(inMemory: inMemory)
+            var queue = metas.makeIterator()
+            func readNext() {
+                guard let meta = queue.next() else { return }
                 group.addTask {
                     guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.id.relativePath)) else {
                         return meta.isPlaceholder ? IndexedNote(meta: meta, text: "") : nil
@@ -283,13 +409,15 @@ actor NoteIndex {
                     return IndexedNote(meta: meta, text: TextCodec.decode(data).text)
                 }
             }
-            var built: [IndexedNote] = []
-            built.reserveCapacity(metas.count)
-            for await note in group { if let note { built.append(note) } }
-            return built
+            for _ in 0..<(2 * ProcessInfo.processInfo.activeProcessorCount) { readNext() }
+            for await note in group {
+                if let note { packer.append(note) }
+                readNext()
+            }
+            return packer.finish()
         }
-        for note in built { core.update(note) }
-        for id in before.subtracting(metas.map(\.id)) { core.remove(id) }
+        if let packed { return packed }
+        return await read(root: root, notes: metas, inMemory: true)
     }
 
     var count: Int { core.notes.count }

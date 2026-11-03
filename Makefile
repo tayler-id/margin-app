@@ -82,6 +82,9 @@ perf-panel: ## Panel open probe only
 perf-app: ## Cold launch, 10 MB open, idle CPU and memory probes on a Perf build, status item only, no panel
 	tools/perf-app.sh
 
+memory: ## Footprint, vmmap and heap breakdown for the memory probe into build/memory/LABEL, with LABEL=<name>
+	tools/memory-breakdown.sh $(or $(LABEL),now)
+
 perf-search: ## Search and index build probes on the 5,000-note corpus, no screen
 	tools/perf-search.sh
 	node tools/perf-report.mjs

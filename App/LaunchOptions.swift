@@ -29,6 +29,9 @@ struct LaunchOptions: Equatable, Sendable {
     var openProbeOutput: URL?
     /// A note, by its path in the notes folder, to open once the page is ready, for the memory probe.
     var openAtLaunch: String?
+    /// Where the memory probe reads the editor's WebContent process id, written once that note is
+    /// open, so the probe measures Margin's own WebContent and no other app's.
+    var webProcessOutput: URL?
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -62,6 +65,9 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginOpen"), arguments.indices.contains(flag + 1) {
             openAtLaunch = arguments[flag + 1]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginWebPID"), arguments.indices.contains(flag + 1) {
+            webProcessOutput = URL(fileURLWithPath: arguments[flag + 1])
         }
     }
 }
