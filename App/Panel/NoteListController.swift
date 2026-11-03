@@ -120,6 +120,7 @@ import AppKit
         tableView.backgroundColor = .clear
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         tableView.setAccessibilityIdentifier("NoteList")
+        tableView.setAccessibilityLabel("Notes")
         tableView.delegate = self
         tableView.target = self
         tableView.doubleAction = #selector(renameClicked(_:))
@@ -129,6 +130,7 @@ import AppKit
         scopeButton.target = self
         scopeButton.action = #selector(scopeChosen(_:))
         scopeButton.setAccessibilityIdentifier("FolderScope")
+        scopeButton.setAccessibilityLabel("Folder")
         scopeButton.addItem(withTitle: "All Notes")
         tableView.dataSource = dataSource
         scrollView.documentView = tableView

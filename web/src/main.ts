@@ -217,7 +217,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       languageSlot.of(languageFor(profile)),
       followFlavor,
       EditorView.lineWrapping,
-      EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences" }),
+      EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences", "aria-label": "Note" }),
       gutterSlot.of(gutterFor()),
       spellSlot.of(spellFor()),
       theme,

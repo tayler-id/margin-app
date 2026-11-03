@@ -73,8 +73,8 @@ final class NoteFileSchemeHandler: NSObject, WKURLSchemeHandler {
     func reload(remoteImages: Bool)
 }
 
-/// Accessibility exposes the loaded bundle hash here, so the e2e suite can compare it with
-/// App/Resources/Web/bundle-hash.txt and fail on a stale bundle.
+/// In Debug builds accessibility exposes the loaded bundle hash here, so the e2e suite can compare
+/// it with App/Resources/Web/bundle-hash.txt and fail on a stale bundle.
 final class EditorContainerView: NSView {
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .group }
@@ -151,6 +151,7 @@ final class EditorContainerView: NSView {
         webView.setValue(false, forKey: "drawsBackground")
         webView.translatesAutoresizingMaskIntoConstraints = false
         container.setAccessibilityIdentifier("EditorHost")
+        container.setAccessibilityLabel("Note editor")
         container.addSubview(webView)
         NSLayoutConstraint.activate([
             webView.topAnchor.constraint(equalTo: container.topAnchor),
@@ -183,7 +184,10 @@ final class EditorContainerView: NSView {
                     return (nil, nil)
                 }
                 loadedBundleHash = ready.bundleHash
+                // The e2e suite reads the hash here. VoiceOver would read it aloud, so Release leaves it out.
+                #if DEBUG
                 container.setAccessibilityValue(ready.bundleHash)
+                #endif
                 log.notice("ready bundleHash=\(ready.bundleHash, privacy: .public)")
                 readyWaiters.forEach { $0.resume() }
                 readyWaiters.removeAll()

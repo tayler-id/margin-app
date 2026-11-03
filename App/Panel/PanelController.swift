@@ -75,6 +75,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         pinButton.translatesAutoresizingMaskIntoConstraints = false
         searchField.placeholderString = "Search or create"
         searchField.setAccessibilityIdentifier("SearchField")
+        searchField.setAccessibilityLabel("Search or create")
         searchField.translatesAutoresizingMaskIntoConstraints = false
         editor.translatesAutoresizingMaskIntoConstraints = false
         list.translatesAutoresizingMaskIntoConstraints = false
