@@ -9,7 +9,8 @@ import AppKit
         case create(String)
     }
 
-    static let rowHeight: CGFloat = 54
+    /// SPEC "Panel anatomy", list rows (U4).
+    static let rowHeight: CGFloat = 70
 
     /// What Return in the search field does, which the search band shows as a hint.
     enum ReturnAction: Equatable { case open, create }
@@ -413,22 +414,31 @@ final class NoteCellView: NSTableCellView {
     let detail = NSTextField(labelWithString: "")
 
     var isSelectedRow = false {
-        didSet { title.font = .systemFont(ofSize: 13, weight: isSelectedRow ? .semibold : .regular) }
+        didSet { title.font = .systemFont(ofSize: 13, weight: isSelectedRow ? .semibold : .medium) }
     }
+    /// Two lines on a 15-point pitch, cut with an ellipsis at the end of the second.
+    private static let detailStyle: NSParagraphStyle = {
+        let style = NSMutableParagraphStyle()
+        style.minimumLineHeight = 15
+        style.maximumLineHeight = 15
+        style.lineBreakMode = .byWordWrapping
+        return style
+    }()
 
     init() {
         super.init(frame: .zero)
         identifier = Self.identifier
-        title.font = .systemFont(ofSize: 13, weight: .regular)
+        title.font = .systemFont(ofSize: 13, weight: .medium)
         title.textColor = .labelColor
         time.font = .systemFont(ofSize: 11)
         time.textColor = .secondaryLabelColor
         time.alignment = .right
-        for field in [title, detail] {
-            field.lineBreakMode = .byTruncatingTail
-            field.maximumNumberOfLines = 1
-            field.cell?.truncatesLastVisibleLine = true
-        }
+        title.lineBreakMode = .byTruncatingTail
+        title.maximumNumberOfLines = 1
+        title.cell?.truncatesLastVisibleLine = true
+        detail.cell?.wraps = true
+        detail.maximumNumberOfLines = 2
+        detail.cell?.truncatesLastVisibleLine = true
         for view in [title, time, detail] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -437,14 +447,15 @@ final class NoteCellView: NSTableCellView {
         time.setContentCompressionResistancePriority(.required, for: .horizontal)
         detail.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         NSLayoutConstraint.activate([
-            title.topAnchor.constraint(equalTo: topAnchor, constant: 9),
+            title.topAnchor.constraint(equalTo: topAnchor, constant: 10),
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             time.firstBaselineAnchor.constraint(equalTo: title.firstBaselineAnchor),
             time.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 8),
             time.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            detail.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 2),
+            detail.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 3),
             detail.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             detail.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            detail.heightAnchor.constraint(equalToConstant: 30),
         ])
     }
 
@@ -473,6 +484,7 @@ final class NoteCellView: NSTableCellView {
                 line.addAttributes([.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.labelColor], range: NSRange(location: start + range.location, length: range.length))
             }
         }
+        line.addAttribute(.paragraphStyle, value: Self.detailStyle, range: NSRange(location: 0, length: line.length))
         detail.attributedStringValue = line
     }
 }

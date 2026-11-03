@@ -176,11 +176,12 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertTrue(notes.contains("Groceries.md"))
     }
 
-    /// A list row is about 40 characters wide, so the snippet window keeps the match in view.
+    /// A list row's two lines hold about 80 characters (U4), so the snippet window keeps the match in view.
     func testTheListSnippetIsCutToTheRowAroundTheMatch() async throws {
-        try Data("# Monday\n\nThe panel opened faster than the coffee machine.\n".utf8).write(to: root.appendingPathComponent("Monday.md"))
+        let line = "The panel opened faster than the old espresso machine that sat by the window, and the coffee was ready before the kettle had even started to boil."
+        try Data("# Monday\n\n\(line)\n".utf8).write(to: root.appendingPathComponent("Monday.md"))
         let snippet = await NoteStore(root: root).snippet(NoteID(relativePath: "Monday.md"), query: "coffee")
-        XCTAssertEqual(snippet, Snippet(text: "…ter than the coffee machine.", highlights: [NSRange(location: 14, length: 6)]))
+        XCTAssertEqual(snippet, Snippet(text: "…at by the window, and the coffee was ready before the kettle had even started to…", highlights: [NSRange(location: 27, length: 6)]))
     }
 
     func testScanListsMarkdownFilesAndSkipsHiddenToolAndAttachmentFolders() async throws {

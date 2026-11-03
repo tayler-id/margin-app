@@ -590,7 +590,7 @@ actor NoteStore {
     /// file cannot be read or has no body.
     func snippet(_ id: NoteID, query: String) -> Snippet? {
         guard let url = try? url(for: id), let data = try? Data(contentsOf: url) else { return nil }
-        return Snippet.make(body: TextCodec.decode(data).text, query: query, width: 40)
+        return Snippet.forRow(body: TextCodec.decode(data).text, query: query)
     }
 
     func pruneSnapshots() throws {

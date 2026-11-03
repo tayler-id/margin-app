@@ -69,7 +69,21 @@ final class NoteListTests: XCTestCase {
         XCTAssertLessThan(selected.saturationComponent, 0.08, "the selection surface is neutral, not the accent color")
         XCTAssertLessThan(try color(atX: 1, y: row / 2).saturationComponent, 0.08, "no colored edge on the selected row")
         XCTAssertEqual(cell(0)?.title.font, NSFont.systemFont(ofSize: 13, weight: .semibold))
-        XCTAssertEqual(cell(1)?.title.font, NSFont.systemFont(ofSize: 13, weight: .regular))
+        XCTAssertEqual(cell(1)?.title.font, NSFont.systemFont(ofSize: 13, weight: .medium), "an unselected title is 13-point medium (U4)")
+    }
+
+    /// SPEC "Panel anatomy", list rows (U4): 70-point rows with two 12-point lines on a 15-point pitch.
+    func testRowsAre70PointsWithTwoLinesOfPreview() throws {
+        XCTAssertEqual(NoteListController.rowHeight, 70)
+        XCTAssertEqual(list.tableView.rowHeight, 70)
+        let detail = try XCTUnwrap(cell(0)?.detail)
+        XCTAssertEqual(detail.maximumNumberOfLines, 2)
+        XCTAssertEqual(detail.cell?.truncatesLastVisibleLine, true)
+        let text = detail.attributedStringValue
+        XCTAssertGreaterThan(text.length, 0)
+        let style = try XCTUnwrap(text.attribute(.paragraphStyle, at: text.length - 1, effectiveRange: nil) as? NSParagraphStyle)
+        XCTAssertEqual([style.minimumLineHeight, style.maximumLineHeight], [15, 15])
+        XCTAssertEqual(text.attribute(.font, at: text.length - 1, effectiveRange: nil) as? NSFont, NSFont.systemFont(ofSize: 12, weight: .regular))
     }
 
     func testRowsAreSeparatedByNeutralHairlines() throws {
