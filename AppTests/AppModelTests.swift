@@ -16,6 +16,8 @@ final class FakeEditor: EditorChannel {
     }
     /// Each page reload native asked for, with whether remote images were allowed.
     var reloads: [Bool] = []
+    /// What the page answers to closeDocument: the unsaved text it held, or nil.
+    var closeReply: FlushResult?
     /// Makes flush never answer, like a stuck web view.
     var hangOnFlush = false
     /// What the page answers to applyExternalText, and why when it refuses.
@@ -44,6 +46,10 @@ final class FakeEditor: EditorChannel {
             return try JSONSerialization.jsonObject(with: JSONEncoder().encode(ApplyResult(applied: applies, reason: applies ? nil : refusal)))
         }
         if message == .renderHTML, let renderReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderReply)) }
+        if case .closeDocument = message, let closeReply {
+            self.closeReply = nil
+            return try JSONSerialization.jsonObject(with: JSONEncoder().encode(closeReply))
+        }
         if message == .flush && hangOnFlush { try await Task.sleep(for: .seconds(30)) }
         guard message == .flush, !flushReplies.isEmpty, let reply = flushReplies.removeFirst() else { return nil }
         return try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply))
@@ -118,6 +124,66 @@ final class AppModelTests: XCTestCase {
         model.openInFinder = { opened.append($0) }
         model.openNotesFolder()
         XCTAssertEqual(opened.map(\.standardizedFileURL), [root.standardizedFileURL])
+    }
+
+    /// Text typed while a file setting rescans still reaches the file, and the page keeps its text,
+    /// since the note never closes (M8-P1-1).
+    func testASaveDuringARescanLandsAndThePageKeepsTheNote() async throws {
+        let epoch = model.epoch
+        var posted: SaveResult?
+        model.whileDelivering = { [model] step in
+            guard step == .rescanned, posted == nil, let model else { return }
+            posted = await model.save(Save(id: NoteID(relativePath: "B.md"), epoch: epoch, version: 2, text: "typed during the rescan\n"))
+        }
+        editor.sent = []
+        await model.change(.extraExtension("txt", true))
+        XCTAssertEqual(posted?.outcome, .written)
+        XCTAssertEqual(try text("B.md"), "typed during the rescan\n")
+        XCTAssertFalse(editor.sent.contains { if case .openDocument = $0 { true } else { false } }, "the page was not reopened from disk")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
+    }
+
+    /// A second file setting during the first one's scan wins (M8-P2-1).
+    func testTheLaterOfTwoQuickFileSettingsWins() async throws {
+        try Data("todo\n".utf8).write(to: root.appendingPathComponent("Todo.txt"))
+        try Data("idea\n".utf8).write(to: root.appendingPathComponent("Idea.mdx"))
+        var second = false
+        model.whileDelivering = { [model] step in
+            guard step == .rescanned, !second, let model else { return }
+            second = true
+            await model.change(.extraExtension("mdx", true))
+        }
+        await model.change(.extraExtension("txt", true))
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md", "Idea.mdx", "Todo.txt"])
+    }
+
+    /// A folder switch closes the open note in one step that returns what was typed after the
+    /// flush, and writes it to the old folder (M8-P1-1).
+    func testAFolderSwitchWritesTextTypedAfterTheFlush() async throws {
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta typed\n")
+        editor.closeReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 2, text: "beta typed, then more\n")
+        try await model.choose(other, remember: false)
+        XCTAssertEqual(try text("B.md"), "beta typed, then more\n")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: other.appendingPathComponent("B.md").path), "nothing landed in the new folder")
+    }
+
+    /// When the text the close returns cannot be written, Margin keeps the folder and reopens the note.
+    func testAFolderSwitchWhoseCloseCannotBeSavedKeepsTheFolder() async throws {
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try lockFolder()
+        editor.closeReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 2, text: "beta typed late\n")
+        editor.sent = []
+        do {
+            try await model.choose(other, remember: false)
+            XCTFail("the switch went ahead")
+        } catch {}
+        let current = await model.store?.root
+        XCTAssertEqual(current?.standardizedFileURL, root.standardizedFileURL)
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
+        XCTAssertTrue(editor.sent.contains { if case .openDocument = $0 { true } else { false } }, "the page shows the note again")
     }
 
     /// The rescan saves the open note first.

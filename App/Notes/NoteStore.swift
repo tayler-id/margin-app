@@ -17,8 +17,8 @@ struct NotDownloaded: Error, Equatable {
 /// Reads and writes the notes under one root folder. Every path it hands out is a NoteID.
 actor NoteStore {
     let root: URL
-    let extensions: Set<String>
-    let attachmentsFolder: String
+    private(set) var extensions: Set<String>
+    private(set) var attachmentsFolder: String
     let snapshots: SnapshotStore?
 
     /// What Margin last read or wrote for each note, so a save can skip unchanged text, refuse
@@ -153,6 +153,12 @@ actor NoteStore {
     }
 
     private static let scanKeys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
+
+    /// Settings changed which files are notes and where pasted images go. The next scan uses both.
+    func reconfigure(extensions: Set<String>, attachmentsFolder: String) {
+        self.extensions = extensions
+        self.attachmentsFolder = attachmentsFolder
+    }
 
     /// The notes under `folder`, which is the root or a folder inside it. An entry whose values
     /// cannot be read, such as one deleted mid-scan, is skipped rather than failing the scan.

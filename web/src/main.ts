@@ -409,6 +409,8 @@ connect((message: NativeToWeb) => {
     case "closeDocument": {
       if (message.id !== current.id) return null;
       scheduler.cancel();
+      // Text typed since the last save goes back with the reply, so native can write it before the note leaves.
+      const unsaved = current.version === current.savedVersion ? null : { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString() };
       // Undo brings the note back from the Trash with the same text, so its undo history waits here.
       states.set(current.id, view.state);
       current = { id: "", epoch: current.epoch, version: 0, savedVersion: 0, inFlight: 0 };
@@ -418,7 +420,7 @@ connect((message: NativeToWeb) => {
       showCounts();
       preview.replaceChildren();
       schedulePreview();
-      return null;
+      return unsaved;
     }
     case "noteMoved":
       if (message.from !== current.id) return null;

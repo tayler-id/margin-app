@@ -42,7 +42,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var onOpened: ((NoteID) -> Void)?
 
     /// The awaits in a delivery where the user can open another note or switch folders.
-    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit }
+    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned }
     /// Runs at each DeliveryStep, so a test can act as the user there.
     var whileDelivering: (@MainActor (DeliveryStep) async -> Void)?
 
@@ -128,11 +128,33 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// remembers it unless `remember` is false, and opens it. A failure at any step leaves the
     /// current folder in place.
     func choose(_ folder: URL, remember: Bool) async throws {
-        if store != nil, openNote != nil, await flush()?.outcome == .failed { throw FolderSwitchError.unsaved }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         _ = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        if store != nil, openNote != nil {
+            if await flush()?.outcome == .failed { throw FolderSwitchError.unsaved }
+            guard await closeForSwitch() else { throw FolderSwitchError.unsaved }
+        }
         if remember { settings.notesRootPath = folder.path }
         await use(folder)
+    }
+
+    /// Closes the open note in the page in one step that returns any text typed since the flush,
+    /// and writes it to the folder it belongs to. A failed write reopens the note and keeps the folder.
+    private func closeForSwitch() async -> Bool {
+        guard let id = openNote else { return true }
+        guard let result = await within(.seconds(2), "closeDocument", { try await self.requestClose(id) }) ?? nil else { return true }
+        let saved = await save(Save(id: result.id, epoch: result.epoch, version: result.version, text: result.text))
+        guard saved.outcome != .failed else {
+            log.error("kept \(id.relativePath, privacy: .public) open, because the text typed before the folder switch could not be saved")
+            await reopen()
+            return false
+        }
+        return true
+    }
+
+    private func requestClose(_ id: NoteID) async throws -> FlushResult? {
+        guard let reply = try await editor.send(.closeDocument(CloseDocument(id: id))), !(reply is NSNull) else { return nil }
+        return try decodeReply(FlushResult.self, from: reply)
     }
 
     func open(_ id: NoteID) async {
@@ -227,15 +249,31 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     /// Applies one file setting from Settings and rescans the notes folder, keeping the open note open.
+    /// The open note stays open in the page, so text typed during the scan still saves. A later
+    /// change that starts meanwhile wins over this one's older scan.
     func change(_ setting: AppSettings.FileSetting) async {
         if openNote != nil, await flush()?.outcome == .failed {
             log.error("kept the file settings, because the open note's text could not be saved before the rescan")
             return
         }
         settings.apply(setting)
-        guard let folder else { return }
-        await use(folder, keeping: openNote)
+        guard let store, let folder else { return }
+        rescans += 1
+        let mine = rescans
+        await store.reconfigure(extensions: settings.extensions, attachmentsFolder: settings.attachmentsFolder)
+        do {
+            let scanned = try await store.scan()
+            await reached(.rescanned)
+            guard mine == rescans, self.store === store else { return }
+            notes = scanned
+            await search(query)
+            await index.build(root: folder, notes: scanned)
+        } catch {
+            log.error("could not rescan \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
+        }
     }
+
+    private var rescans = 0
 
     /// Sends the settings to the page, at launch and after the page reloads.
     func sendSettings() async {
@@ -674,8 +712,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await search(query)
     }
 
-    /// Opens `folder`, then `keeping` when it is still a note there, or else the newest note.
-    private func use(_ folder: URL, keeping: NoteID? = nil) async {
+    private func use(_ folder: URL) async {
         snapshotsRoot = snapshotsOverride ?? SnapshotStore.root(for: folder, in: snapshotsBase)
         let store = NoteStore(
             root: folder, extensions: settings.extensions, attachmentsFolder: settings.attachmentsFolder,
@@ -694,11 +731,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         do {
             notes = try await store.scan()
             await search(query)
-            if let keeping, notes.contains(where: { $0.id == keeping }) {
-                await open(keeping)
-            } else if let recent = notes.max(by: { $0.modified < $1.modified }) {
-                await open(recent.id)
-            }
+            if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
             await index.build(root: folder, notes: notes)
             if !query.isEmpty { await search(query) }
         } catch {

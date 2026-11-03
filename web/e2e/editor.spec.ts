@@ -100,6 +100,19 @@ test("closeDocument for the open note returns the editor to the hint, and one fo
   await expect(hint).toHaveCount(1);
 });
 
+test("closeDocument answers with the text typed since the last save, so a folder switch can write it", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", epoch: 4, id: "Draft.md", text: "draft\n", profile: "all" });
+  expect(await receive(page, { type: "closeDocument", id: "Draft.md" })).toBeNull();
+  await receive(page, { type: "openDocument", epoch: 5, id: "Draft.md", text: "draft\n", profile: "all" });
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("more");
+  const reply = (await receive(page, { type: "closeDocument", id: "Draft.md" })) as { id: string; epoch: number; text: string } | null;
+  expect(reply && { id: reply.id, epoch: reply.epoch, text: reply.text }).toEqual({ id: "Draft.md", epoch: 5, text: "draft\nmore" });
+  await expect(page.locator(".cm-placeholder")).toHaveCount(1);
+});
+
 test("spell check, autocorrect and sentence capitalization are on in the editor", async ({ page }) => {
   await openEditorPage(page);
   const content = page.locator(".cm-content");
