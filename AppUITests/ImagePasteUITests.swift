@@ -33,4 +33,29 @@ final class ImagePasteUITests: XCTestCase {
         }
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: pasted, object: nil)], timeout: 5), .completed, "one PNG in attachments, linked from Day.md")
     }
+
+    /// Pasted over a selection, the image replaces it once the file is written.
+    @MainActor
+    func testAnImagePastedOverASelectionReplacesIt() throws {
+        let app = try launchMargin(notes: [(path: "Day.md", text: "Replace me", modified: Date())])
+        let root = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last))
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="))
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setData(png, forType: .png)
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let editor = app.webViews.firstMatch.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5), "editor exists")
+        editor.click()
+        editor.typeKey("a", modifierFlags: .command)
+        editor.typeKey("v", modifierFlags: .command)
+        let attachments = root.appendingPathComponent("attachments")
+        let note = root.appendingPathComponent("Day.md")
+        let replaced = NSPredicate { _, _ in
+            guard let name = (try? FileManager.default.contentsOfDirectory(atPath: attachments.path))?.first,
+                  let text = try? String(contentsOf: note, encoding: .utf8) else { return false }
+            return text == "![](attachments/\(name.replacingOccurrences(of: " ", with: "%20")))"
+        }
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: replaced, object: nil)], timeout: 5), .completed, "the link replaced the selected text, not \(String(reflecting: try? String(contentsOf: note, encoding: .utf8)))")
+    }
 }

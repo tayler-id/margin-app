@@ -50,10 +50,11 @@ export interface ImageHandlers {
  * and the caret moves past the link when it was still at the spot.
  */
 export function imageInput(handlers: ImageHandlers) {
-  const waiting = new Set<{ pos: number }>();
+  const waiting = new Set<{ from: number; to: number }>();
 
-  async function insert(view: EditorView, files: File[], pos: number): Promise<void> {
-    const spot = { pos };
+  /** Writes the images, then puts their links over `from` to `to`, which stays as it was if native refuses. */
+  async function insert(view: EditorView, files: File[], from: number, to = from): Promise<void> {
+    const spot = { from, to };
     waiting.add(spot);
     const opening = handlers.opening();
     const note = handlers.noteId();
@@ -67,8 +68,8 @@ export function imageInput(handlers: ImageHandlers) {
       const text = links.join("\n");
       const main = view.state.selection.main;
       view.dispatch({
-        changes: { from: spot.pos, insert: text },
-        ...(main.empty && main.head === spot.pos ? { selection: EditorSelection.cursor(spot.pos + text.length) } : {}),
+        changes: { from: spot.from, to: spot.to, insert: text },
+        ...(main.from === spot.from && main.to === spot.to ? { selection: EditorSelection.cursor(spot.from + text.length) } : {}),
         scrollIntoView: true,
         userEvent: "input.paste",
       });
@@ -82,7 +83,20 @@ export function imageInput(handlers: ImageHandlers) {
   return [
     EditorView.updateListener.of((update) => {
       if (!update.docChanged) return;
-      for (const spot of waiting) spot.pos = update.changes.mapPos(spot.pos, -1);
+      for (const spot of waiting) {
+        // An edit inside the selection means it no longer stands, so the links go where it began.
+        // Text typed at either end of it stays outside the part the links replace.
+        let edited = false;
+        update.changes.iterChangedRanges((fromA, toA) => {
+          if (toA > fromA ? fromA < spot.to && toA > spot.from : fromA > spot.from && fromA < spot.to) edited = true;
+        });
+        if (spot.from === spot.to || edited) {
+          spot.from = spot.to = update.changes.mapPos(spot.from, -1);
+        } else {
+          spot.from = update.changes.mapPos(spot.from, 1);
+          spot.to = update.changes.mapPos(spot.to, -1);
+        }
+      }
     }),
     EditorView.domEventHandlers({
       paste(event, view) {
@@ -91,8 +105,7 @@ export function imageInput(handlers: ImageHandlers) {
         event.preventDefault();
         if (view.state.readOnly) return true;
         const { from, to } = view.state.selection.main;
-        if (to > from) view.dispatch({ changes: { from, to }, selection: EditorSelection.cursor(from), userEvent: "delete" });
-        void insert(view, files, from);
+        void insert(view, files, from, to);
         return true;
       },
       drop(event, view) {

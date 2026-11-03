@@ -101,3 +101,60 @@ test("a read-only note takes no image", async ({ page }) => {
   await page.waitForTimeout(300);
   expect(await images(page)).toEqual([]);
 });
+
+/** Opens "Keep this text" with "this" selected. */
+async function openWithSelection(page: Page, options: Parameters<typeof openEditorPage>[1]): Promise<void> {
+  await openEditorPage(page, options);
+  await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "Keep this text", profile: "all", selection: { anchor: 5, head: 9 } });
+  await page.locator(".cm-content").focus();
+}
+
+const shown = (page: Page) => page.locator(".cm-content").innerText();
+
+test("a paste native refuses leaves the selected text where it was", async ({ page }) => {
+  await openWithSelection(page, { imageReplies: ["The disk is full."] });
+  await deliver(page, "paste");
+  await expect(page.locator(".toast")).toHaveText("Could not paste the image. The disk is full.");
+  expect(await shown(page)).toBe("Keep this text");
+});
+
+test("a pasted image replaces the selection in one step, and one undo brings the text back", async ({ page }) => {
+  await openWithSelection(page, { imageReplies: [written] });
+  await deliver(page, "paste");
+  await expect.poll(() => noteText(page)).toBe("Keep ![](attachments/2026-11-01%2014.20.03.png) text");
+  await page.keyboard.press("Meta+z");
+  expect(await shown(page)).toBe("Keep this text");
+});
+
+test("an image wins over the URL that came with it, even onto a selection", async ({ page }) => {
+  await openWithSelection(page, { imageReplies: [written] });
+  await deliver(page, "paste", "https://example.com/shot.png");
+  await expect.poll(() => noteText(page)).toBe("Keep ![](attachments/2026-11-01%2014.20.03.png) text");
+  await page.keyboard.type("!");
+  expect(await noteText(page)).toBe("Keep ![](attachments/2026-11-01%2014.20.03.png)! text");
+});
+
+test("text typed at the start of the selection while native writes stays in the note", async ({ page }) => {
+  await openWithSelection(page, { imageReplies: [written], imageDelayMs: 800 });
+  await deliver(page, "paste");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("x");
+  await expect.poll(() => noteText(page)).toBe("Keep x![](attachments/2026-11-01%2014.20.03.png) text");
+});
+
+test("typing over the selection while native writes keeps every typed character, and the image goes where the selection began", async ({ page }) => {
+  await openWithSelection(page, { imageReplies: [written], imageDelayMs: 800 });
+  await deliver(page, "paste");
+  await page.keyboard.type("new");
+  await expect.poll(() => noteText(page)).toBe("Keep ![](attachments/2026-11-01%2014.20.03.png)new text");
+});
+
+test("a character typed inside the selection while native writes stays in the note", async ({ page }) => {
+  await openWithSelection(page, { imageReplies: [written], imageDelayMs: 800 });
+  await deliver(page, "paste");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.type("Z");
+  await expect.poll(() => noteText(page)).toBe("Keep ![](attachments/2026-11-01%2014.20.03.png)thZis text");
+});

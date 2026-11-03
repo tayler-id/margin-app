@@ -132,7 +132,7 @@ export const richPaste = EditorView.domEventHandlers({
     if (!html || state.readOnly) return false;
     if (state.selection.ranges.some((range) => inCode(state, range.from, 1) || inCode(state, range.to, -1))) return false;
     const markdown = htmlToMarkdown(html);
-    if (markdown === null) return false;
+    if (markdown === null || markdown.trim() === "") return false;
     view.dispatch(state.replaceSelection(markdown), { scrollIntoView: true, userEvent: "input.paste" });
     return true;
   },

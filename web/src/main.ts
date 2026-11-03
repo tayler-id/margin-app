@@ -195,10 +195,11 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       history(),
       drawSelection(),
       editorKeymap,
+      // An image on the clipboard wins over a URL that came with it.
+      images,
       urlPaste,
       completion,
       following,
-      images,
       richPaste,
       findInNote,
       outlineInNote,

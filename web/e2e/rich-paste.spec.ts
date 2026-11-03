@@ -178,3 +178,9 @@ test("an image on the clipboard wins over the HTML that came with it", async ({ 
   await paste(page, { html: '<img src="https://example.com/a.png" alt="A">', plain: "", png: true });
   await expect.poll(() => writtenText(page)).toBe("![](attachments/shot.png)");
 });
+
+test("HTML that converts to nothing pastes its plain text, so a selection is never replaced by nothing", async ({ page }) => {
+  await openNote(page, "Keep «this» text");
+  await paste(page, { html: "<p></p><p><b> </b></p>", plain: "that" });
+  expect(await noteText(page)).toBe("Keep that text");
+});
