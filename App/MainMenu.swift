@@ -62,6 +62,8 @@ import AppKit
         window.addItem(withTitle: "Close Panel", action: #selector(AppDelegate.closePanel(_:)), keyEquivalent: "w")
         let pin = window.addItem(withTitle: "Pin Panel", action: #selector(AppDelegate.togglePin(_:)), keyEquivalent: "p")
         pin.keyEquivalentModifierMask = [.command, .shift]
+        let fullScreen = window.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        fullScreen.keyEquivalentModifierMask = [.control, .command]
         main.addItem(submenu: window)
 
         return main

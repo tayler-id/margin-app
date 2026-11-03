@@ -44,6 +44,14 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(item.action, #selector(AppDelegate.showSettings(_:)))
     }
 
+    /// ⌃⌘F, which macOS also offers as Globe-F, is Enter Full Screen in the Window menu (M11.7).
+    func testControlCommandFIsEnterFullScreen() throws {
+        let window = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Window" }?.submenu)
+        let item = try XCTUnwrap(window.items.first { $0.keyEquivalent == "f" && $0.keyEquivalentModifierMask == [.control, .command] })
+        XCTAssertEqual(item.title, "Enter Full Screen")
+        XCTAssertEqual(item.action, #selector(NSWindow.toggleFullScreen(_:)))
+    }
+
     /// ⌘W closes the panel and ⌘⇧P pins it.
     func testCloseAndPinKeysAreInTheWindowMenu() throws {
         let window = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Window" }?.submenu)

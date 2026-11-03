@@ -1,7 +1,8 @@
+import AppKit
 import XCTest
 
-/// M11.6. The open panel makes Margin the active app, so dictation, the emoji picker and Writing
-/// Tools reach it.
+/// M11.6 and M11.7. The open panel makes Margin the active app, so dictation, the emoji picker and
+/// Writing Tools reach it, and ⌃⌘F, the Window menu's Enter Full Screen, fills the screen.
 final class PanelFocusUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -19,5 +20,30 @@ final class PanelFocusUITests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "Esc closed the panel")
         XCTAssertTrue(finder.wait(for: .runningForeground, timeout: 5), "Finder is in front again")
+    }
+
+    @MainActor
+    func testControlCommandFFillsTheScreenAndPutsThePanelBack() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())])
+        app.statusItems["MarginStatusItem"].click()
+        let panel = app.panel
+        XCTAssertTrue(panel.waitForExistence(timeout: 5), "the status item opened the panel")
+        let resting = panel.frame
+        let screen = try XCTUnwrap(NSScreen.main?.visibleFrame, "a screen to fill")
+        app.typeKey("f", modifierFlags: [.control, .command])
+        XCTAssertEqual(wait(panel, toBe: screen.size), screen.size, "⌃⌘F filled the screen's visible frame")
+        app.typeKey("f", modifierFlags: [.control, .command])
+        XCTAssertEqual(wait(panel, toBe: resting.size), resting.size, "⌃⌘F again put the panel back")
+        XCTAssertEqual(panel.frame, resting, "where it was")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "Esc closed the panel")
+    }
+
+    /// The panel's size once it reaches `size`, or its last size after two seconds.
+    @MainActor
+    private func wait(_ panel: XCUIElement, toBe size: CGSize) -> CGSize {
+        let reached = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in panel.frame.size == size }, object: nil)
+        _ = XCTWaiter().wait(for: [reached], timeout: 2)
+        return panel.frame.size
     }
 }

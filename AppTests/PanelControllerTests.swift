@@ -144,6 +144,28 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(yielded, 0)
     }
 
+    /// Globe-F and ⌃⌘F fill the screen's visible frame, and the same keys put the panel back (M11.7).
+    func testFullScreenFillsTheScreenAndComesBack() async {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 875)
+        panel.screenFrame = { _ in screen }
+        panel.present = { _ in }
+        panel.orderOut = { _ in }
+        let resting = NSRect(x: 300, y: 300, width: 760, height: 540)
+        panel.panel.setFrame(resting, display: false)
+        panel.panel.toggleFullScreen(nil)
+        XCTAssertEqual(panel.panel.frame, screen)
+        XCTAssertTrue(panel.panel.isExpanded())
+        let item = NSMenuItem(title: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        XCTAssertTrue(panel.panel.validateUserInterfaceItem(item))
+        XCTAssertEqual(item.title, "Exit Full Screen", "the Window menu offers the way back")
+        panel.panel.toggleFullScreen(nil)
+        XCTAssertEqual(panel.panel.frame, resting)
+        panel.panel.toggleFullScreen(nil)
+        await panel.close().value
+        XCTAssertFalse(panel.isExpanded, "closing leaves full screen, so the next open is the usual panel")
+    }
+
     /// The first-run question fills the panel with no list divider through it, and the divider
     /// comes back with the list once a folder is chosen, unless ⌘\ hid the list.
     func testTheFirstRunViewHidesTheListDivider() {

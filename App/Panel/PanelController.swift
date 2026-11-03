@@ -17,6 +17,21 @@ final class MarginPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) {
         onCancel?()
     }
+
+    /// Globe-F and ⌃⌘F, which macOS sends as Enter Full Screen. The panel grows to fill the screen
+    /// instead of taking a full screen Space of its own.
+    var onToggleFullScreen: (() -> Void)?
+    var isExpanded: () -> Bool = { false }
+
+    override func toggleFullScreen(_ sender: Any?) {
+        onToggleFullScreen?()
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        guard item.action == #selector(toggleFullScreen(_:)) else { return super.validateUserInterfaceItem(item) }
+        (item as? NSMenuItem)?.title = isExpanded() ? "Exit Full Screen" : "Enter Full Screen"
+        return true
+    }
 }
 
 /// Ends a panel resize by keeping the new size.
@@ -127,6 +142,8 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         pinButton.target = self
         pinButton.action = #selector(pinClicked)
         panel.onCancel = { [weak self] in self?.close() }
+        panel.onToggleFullScreen = { [weak self] in self?.toggleExpanded() }
+        panel.isExpanded = { [weak self] in self?.isExpanded ?? false }
         let watcher = ResizeWatcher { [weak self] in
             guard let self else { return }
             rememberedSize = panel.frame.size
@@ -338,7 +355,24 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
     /// Puts the panel on screen. Tests replace it, so no window shows.
     var present: @MainActor (NSPanel) -> Void = { $0.makeKeyAndOrderFront(nil) }
+    /// The frame a full screen panel fills. Tests replace it.
+    var screenFrame: @MainActor (NSPanel) -> NSRect? = { ($0.screen ?? NSScreen.main)?.visibleFrame }
+    /// Where the panel sat before it went full screen, or nil when it is not full screen.
+    private(set) var expandedFrom: NSRect?
     private var tookFocus = false
+    var isExpanded: Bool { expandedFrom != nil }
+
+    /// Globe-F and ⌃⌘F: the panel fills the screen as a writing view, and the same keys put it back.
+    func toggleExpanded() {
+        let animate = panel.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if let back = expandedFrom {
+            expandedFrom = nil
+            panel.setFrame(back, display: true, animate: animate)
+        } else if let screen = screenFrame(panel) {
+            expandedFrom = panel.frame
+            panel.setFrame(screen, display: true, animate: animate)
+        }
+    }
 
     /// Called after every open with the panel and whether the search field holds focus.
     var onOpened: ((NSWindow, Bool) -> Void)?
@@ -359,6 +393,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             guard let self, !gone.done else { return }
             gone.done = true
             stopWatchingOutsideClicks()
+            expandedFrom = nil
             orderOut(panel)
             if tookFocus {
                 tookFocus = false
