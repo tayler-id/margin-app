@@ -266,8 +266,11 @@ actor NoteIndex {
         core.remove(id)
     }
 
-    /// Reads and folds every note in a task group, off this actor, then stores the results.
+    /// Reads and folds every note in a task group, off this actor, then stores the results. A note
+    /// indexed before the build that the new scan no longer has leaves the index, so search never
+    /// offers a note from another folder or one a setting stopped listing.
     func build(root: URL, notes metas: [NoteMeta]) async {
+        let before = Set(core.notes.keys)
         let signposter = OSSignposter(subsystem: "com.tayler.margin", category: "index")
         let interval = signposter.beginInterval("index build", "\(metas.count) notes")
         defer { signposter.endInterval("index build", interval) }
@@ -286,6 +289,7 @@ actor NoteIndex {
             return built
         }
         for note in built { core.update(note) }
+        for id in before.subtracting(metas.map(\.id)) { core.remove(id) }
     }
 
     var count: Int { core.notes.count }

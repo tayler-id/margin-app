@@ -117,6 +117,22 @@ final class NoteIndexTests: XCTestCase {
         XCTAssertEqual(cafe, ["Shopping.md"])
     }
 
+    /// A build holds only the notes it was given, so search never offers one that is gone (M10-P1-2).
+    func testABuildDropsNotesTheNewScanNoLongerHas() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NoteIndexRebuild-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data("oat milk\n".utf8).write(to: root.appendingPathComponent("Plan.md"))
+        try Data("lemons\n".utf8).write(to: root.appendingPathComponent("Shopping.md"))
+        let index = NoteIndex()
+        await index.build(root: root, notes: try await NoteStore(root: root).scan())
+        try FileManager.default.removeItem(at: root.appendingPathComponent("Plan.md"))
+        await index.build(root: root, notes: try await NoteStore(root: root).scan())
+        let ids = await index.ids
+        XCTAssertEqual(ids, [NoteID(relativePath: "Shopping.md")])
+        let milk = await search(index, "oat milk")
+        XCTAssertEqual(milk, [])
+    }
+
     func testTypingAQueryKeyByKeyGivesTheSameResultsAsAFreshSearch() async {
         let typed = await index(groceryNotes + [("Café menu.md", "oat milk and \"quoted\" text\n", 5)])
         let fresh = await index(groceryNotes + [("Café menu.md", "oat milk and \"quoted\" text\n", 5)])

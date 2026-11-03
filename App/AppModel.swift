@@ -42,7 +42,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var onOpened: ((NoteID) -> Void)?
 
     /// The awaits in a delivery where the user can open another note or switch folders.
-    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned }
+    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving }
     /// Runs at each DeliveryStep, so a test can act as the user there.
     var whileDelivering: (@MainActor (DeliveryStep) async -> Void)?
 
@@ -505,6 +505,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             log.error("dropped a save for \(save.id.relativePath, privacy: .public) from epoch \(save.epoch), which is not the open note's epoch \(self.epoch)")
             return SaveResult(outcome: .stale)
         }
+        savesInFlight += 1
+        defer { savesInFlight -= 1 }
+        await reached(.saving)
         do {
             switch try await store.write(id, text: save.text, version: save.version, at: now()) {
             case .written(_, let copy):
@@ -521,12 +524,44 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// Saves still on their way to disk, which quit waits for.
+    private(set) var savesInFlight = 0
+
+    enum QuitDecision: Equatable, Sendable {
+        case quit
+        /// Quitting now would lose text, for this reason.
+        case ask(String)
+    }
+
+    /// Saves the open note, waits for saves still on their way to disk, and says whether quitting
+    /// now would lose text.
+    func prepareToQuit() async -> QuitDecision {
+        let name = openNote.map { (($0.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension } ?? "the note"
+        let flushed = await flush()
+        await waitForSaves()
+        if let flushed, flushed.outcome == .failed {
+            return .ask(["Margin could not save \(name).", flushed.reason].compactMap { $0 }.joined(separator: " "))
+        }
+        if savesInFlight > 0 { return .ask("Margin is still writing \(name) to disk.") }
+        return .quit
+    }
+
+    private func waitForSaves(timeout: Duration = .seconds(2)) async {
+        let deadline = ContinuousClock.now + timeout
+        while savesInFlight > 0, ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
     /// Asks the editor for unsaved text, writes it, and tells the page what happened. Returns nil
     /// when there was nothing to write. Gives up after `timeout` at each step, so quit and panel
     /// close never hang on a stuck web view.
     @discardableResult
     func flush(timeout: Duration = .seconds(2)) async -> SaveResult? {
-        guard openNote != nil, let result = await within(timeout, "flush", { try await self.requestFlush() }) ?? nil else { return nil }
+        guard openNote != nil else { return nil }
+        // A page that never answers may hold unsaved text, so the flush counts as failed.
+        guard let answered = await within(timeout, "flush", { try await self.requestFlush() }) else {
+            return SaveResult(outcome: .failed, reason: "The editor did not answer, so Margin could not save the last changes.")
+        }
+        guard let result = answered else { return nil }
         let saved = await save(Save(id: result.id, epoch: result.epoch, version: result.version, text: result.text))
         let report = SaveReport(epoch: result.epoch, version: result.version, outcome: saved.outcome, reason: saved.reason)
         _ = await within(timeout, "saveReport") { _ = try await self.editor.send(.saveReport(report)) }
@@ -729,7 +764,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         await watch(folder, store: store)
         do {
-            notes = try await store.scan()
+            let scanned = try await store.scan()
+            await reached(.folderScanned)
+            // A later folder switch that finished meanwhile keeps its own list.
+            guard self.store === store else { return }
+            notes = scanned
             await search(query)
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
             await index.build(root: folder, notes: notes)

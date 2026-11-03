@@ -430,10 +430,21 @@ import OSLog
     }
 
     /// Flushes the open note before quitting, so text typed just before ⌘Q reaches disk.
+    /// Quit waits for the open note's text to reach disk. When it cannot, Margin asks first.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         Task { [model] in
-            await model.flush()
-            NSApp.reply(toApplicationShouldTerminate: true)
+            switch await model.prepareToQuit() {
+            case .quit:
+                NSApp.reply(toApplicationShouldTerminate: true)
+            case .ask(let reason):
+                NSApp.activate()
+                let alert = NSAlert()
+                alert.messageText = "Quit without saving?"
+                alert.informativeText = reason
+                alert.addButton(withTitle: "Cancel")
+                alert.addButton(withTitle: "Quit Anyway")
+                NSApp.reply(toApplicationShouldTerminate: alert.runModal() == .alertSecondButtonReturn)
+            }
         }
         return .terminateLater
     }

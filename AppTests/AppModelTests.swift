@@ -56,6 +56,14 @@ final class FakeEditor: EditorChannel {
     }
 }
 
+/// Holds a save at its write, for the quit test.
+@MainActor
+final class SaveGate {
+    var held = false
+    var release: CheckedContinuation<Void, Never>?
+    var decided = false
+}
+
 @MainActor
 final class AppModelTests: XCTestCase {
     private var root: URL!
@@ -899,9 +907,92 @@ final class AppModelTests: XCTestCase {
         await model.open(NoteID(relativePath: "A.md"))
         editor.hangOnFlush = true
         let started = ContinuousClock.now
-        await model.flush(timeout: .milliseconds(200))
+        let result = await model.flush(timeout: .milliseconds(200))
         XCTAssertLessThan(ContinuousClock.now - started, .seconds(1))
         XCTAssertEqual(try text("A.md"), "alpha\n")
+        XCTAssertEqual(result?.outcome, .failed, "a page that never answers may hold unsaved text, so the flush failed (M10-P2-3)")
+    }
+
+    /// After a folder switch, search finds only the new folder's notes (M10-P1-2).
+    func testAfterAFolderSwitchSearchFindsOnlyTheNewFoldersNotes() async throws {
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data("gamma\n".utf8).write(to: other.appendingPathComponent("C.md"))
+        try await model.choose(other, remember: false)
+        await model.search("alpha")
+        XCTAssertEqual(model.results.map(\.id.relativePath), [])
+        await model.search("gamma")
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["C.md"])
+    }
+
+    /// A folder switch that a later one overtook leaves the later one's list (M10-P2-1).
+    func testTheLaterOfTwoFolderSwitchesWins() async throws {
+        let second = root.appendingPathExtension("second")
+        let third = root.appendingPathExtension("third")
+        for (folder, note) in [(second, "S.md"), (third, "T.md")] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("x\n".utf8).write(to: folder.appendingPathComponent(note))
+        }
+        var switched = false
+        model.whileDelivering = { [model] step in
+            guard step == .folderScanned, !switched, let model else { return }
+            switched = true
+            try? await model.choose(third, remember: false)
+        }
+        try await model.choose(second, remember: false)
+        XCTAssertEqual(model.notes.map(\.id.relativePath), ["T.md"])
+    }
+
+    /// Quit waits for a save still on its way to disk (M10-P1-1). The save is held just before its
+    /// write, so the test knows it is still on its way when quit starts.
+    func testQuitWaitsForASaveStillOnItsWay() async throws {
+        let gate = SaveGate()
+        model.whileDelivering = { step in
+            guard step == .saving, !gate.held else { return }
+            gate.held = true
+            await withCheckedContinuation { gate.release = $0 }
+        }
+        let epoch = model.epoch
+        let pending = Task { await model.save(Save(id: NoteID(relativePath: "B.md"), epoch: epoch, version: 1, text: "beta at quit\n")) }
+        while gate.release == nil { await Task.yield() }
+        let quitting = Task { () -> AppModel.QuitDecision in
+            let decision = await model.prepareToQuit()
+            gate.decided = true
+            return decision
+        }
+        try await Task.sleep(for: .milliseconds(150))
+        XCTAssertFalse(gate.decided, "quit waits while the save is still on its way")
+        gate.release?.resume()
+        let decision = await quitting.value
+        XCTAssertEqual(decision, .quit)
+        XCTAssertEqual(try text("B.md"), "beta at quit\n", "the write landed before quit went ahead")
+        _ = await pending.value
+    }
+
+    /// A save stuck past quit's two-second wait makes quit ask instead of cutting it off.
+    func testQuitAsksWhenASaveIsStillWritingAfterTheWait() async throws {
+        let gate = SaveGate()
+        model.whileDelivering = { step in
+            guard step == .saving, !gate.held else { return }
+            gate.held = true
+            await withCheckedContinuation { gate.release = $0 }
+        }
+        let epoch = model.epoch
+        let pending = Task { await model.save(Save(id: NoteID(relativePath: "B.md"), epoch: epoch, version: 1, text: "beta stuck\n")) }
+        while gate.release == nil { await Task.yield() }
+        let decision = await model.prepareToQuit()
+        XCTAssertEqual(decision, .ask("Margin is still writing B to disk."))
+        gate.release?.resume()
+        _ = await pending.value
+    }
+
+    /// When the last save failed, quit asks instead of losing the text (M10-P1-1).
+    func testQuitAsksWhenTheLastSaveFailed() async throws {
+        try lockFolder()
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "B.md"), epoch: model.epoch, version: 1, text: "beta unsaved\n")
+        let decision = await model.prepareToQuit()
+        guard case .ask(let reason) = decision else { return XCTFail("quit went ahead: \(decision)") }
+        XCTAssertTrue(reason.hasPrefix("Margin could not save B."), reason)
     }
 
     func testFirstRunAsksEvenWithAFolderOverrideAndSuggestsTheOverride() throws {
