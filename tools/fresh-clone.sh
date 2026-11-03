@@ -19,6 +19,13 @@ cd "$clone" || exit 1
 git remote remove origin
 export PLAYWRIGHT_BROWSERS_PATH="$clone/web/.playwright-browsers"
 for target in ${TARGETS:-bootstrap check e2e perf}; do
+  if [[ "$target" == perf ]]; then
+    # Nine minutes of e2e heat the Mac. Measured straight after them, keystroke handling read 9 ms
+    # p95 twice, and 5 to 6 ms on the same code without them (docs/evidence/M10.3.log). The
+    # budget stays at 8 ms, and the perf probes start once the Mac has cooled.
+    echo "== waiting ${COOL:-180} s for the Mac to cool after e2e" >> "$log"
+    sleep "${COOL:-180}"
+  fi
   echo "== make ${target}" >> "$log"
   start=$(date +%s)
   if make "$target" >> "$log" 2>&1; then
