@@ -51,6 +51,27 @@ final class SearchKeysUITests: XCTestCase {
         XCTAssertTrue(shows(editor, "apple pie"), "↑ shows the one before")
     }
 
+    /// U9: a key typed in the list goes to the search field, and the first match is highlighted.
+    @MainActor
+    func testTypingInTheListMovesToTheSearchFieldWithTheMatchSelected() throws {
+        let app = try launchMargin(notes: [
+            (path: "Plan.md", text: "plan\n", modified: Date()),
+            (path: "Groceries.md", text: "milk\n", modified: Date(timeIntervalSinceNow: -3600)),
+        ])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let rows = app.tables["NoteList"].noteRows
+        rows.element(boundBy: 0).click()
+        app.typeText("gro")
+        let search = app.searchFields["SearchField"]
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in search.value as? String == "gro" }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [typed], timeout: 5), .completed, "the keys reached the search field: \(search.value ?? "nil")")
+        let filtered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
+        XCTAssertEqual(XCTWaiter().wait(for: [filtered], timeout: 5), .completed, "only Groceries matches")
+        XCTAssertTrue(rows.firstMatch.staticTexts["Groceries"].exists, "and it is Groceries")
+        XCTAssertTrue(rows.firstMatch.isSelected, "selected, so Return's target shows")
+    }
+
     @MainActor
     func testEnterMovesFocusIntoTheEditor() throws {
         let app = try launchMargin(notes: notes)

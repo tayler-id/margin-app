@@ -278,7 +278,9 @@ final class AppModelTests: XCTestCase {
         field.stringValue = "alph"
         field.sendAction(field.action, to: field.target)
         await waitUntil { list.rows.map(\.relativePath) == ["A.md"] }
-        list.tableView.selectRowIndexes([0], byExtendingSelection: false)
+        XCTAssertEqual(list.selectedNote?.relativePath, "A.md", "the first result is highlighted, since the open note did not match")
+        XCTAssertEqual(model.openNote?.relativePath, "B.md", "and the highlight opens nothing")
+        list.clicked(row: 0)
         await waitUntil { model.openNote == NoteID(relativePath: "A.md") }
     }
 

@@ -248,6 +248,8 @@ import AppKit
     private var loading: Set<NoteID> = []
     private var generation = 0
     private var following = false
+    /// The note `follow` highlighted, which is selected but not open.
+    private var highlighted: NoteID?
     private lazy var dataSource: NSTableViewDiffableDataSource<Int, Item> = {
         let source = NSTableViewDiffableDataSource<Int, Item>(tableView: tableView) { [unowned self] table, _, _, item in
             let cell = table.makeView(withIdentifier: NoteCellView.identifier, owner: nil) as? NoteCellView ?? NoteCellView()
@@ -286,7 +288,10 @@ import AppKit
         tableView.delegate = self
         tableView.target = self
         tableView.doubleAction = #selector(renameClicked(_:))
+        tableView.action = #selector(rowClicked(_:))
+        tableView.allowsTypeSelect = false
         tableView.menuForRow = { [unowned self] row in menu(forRightClickOn: row) }
+        tableView.onType = { [unowned self] text in typeInSearch(text) }
         rowMenu.delegate = self
         scopeButton.font = .systemFont(ofSize: 13, weight: .semibold)
         scopeButton.isBordered = false
@@ -329,6 +334,29 @@ import AppKit
         reportReturnAction()
     }
 
+    /// The list shows the open note. While searching, when that note is not in the results, the
+    /// first row is highlighted without opening it, so the row Return acts on shows.
+    func follow(_ id: NoteID?) {
+        select(id)
+        highlighted = nil
+        guard tableView.selectedRow < 0, !query.isEmpty, let row = selectableRows.first else { return }
+        following = true
+        defer { following = false }
+        tableView.selectRowIndexes([row], byExtendingSelection: false)
+        highlighted = note(atRow: row)
+    }
+
+    @objc func rowClicked(_ sender: Any?) {
+        clicked(row: tableView.clickedRow)
+    }
+
+    /// A click on the highlighted row changes no selection, so it opens the note here.
+    func clicked(row: Int) {
+        guard let id = note(atRow: row), id == highlighted else { return }
+        highlighted = nil
+        onSelect?(id)
+    }
+
     /// Selects the row for `id` without calling onSelect, so the list follows the open note.
     func select(_ id: NoteID?) {
         following = true
@@ -345,6 +373,7 @@ import AppKit
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         reportReturnAction()
+        if !following { highlighted = nil }
         guard !following, let id = selectedNote else { return }
         onSelect?(id)
     }
@@ -471,6 +500,14 @@ extension NoteListController: NSSearchFieldDelegate {
         enterFieldMode(.rename(meta.id, query: query), in: field, placeholder: "New title for \"\(meta.title)\"", text: meta.title)
     }
 
+    /// Type Travel (U9): a key typed in the list goes to the end of the search field.
+    private func typeInSearch(_ text: String) -> Bool {
+        guard let field = searchField, field.window?.makeFirstResponder(field) == true, let editor = field.currentEditor() as? NSTextView else { return false }
+        editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+        editor.insertText(text, replacementRange: editor.selectedRange())
+        return true
+    }
+
     /// A double-click on a row renames that note.
     @objc func renameClicked(_ sender: Any?) {
         renameRow(tableView.clickedRow)
@@ -550,6 +587,21 @@ extension NoteListController: NSSearchFieldDelegate {
 /// reaches NSTableView's own handling, which outlines the clicked row in the accent color.
 final class NoteTableView: NSTableView {
     var menuForRow: ((Int) -> NSMenu?)?
+    /// Called with a printable key typed in the list. False leaves it with the table.
+    var onType: ((String) -> Bool)?
+
+    /// The text a key types, nil for a shortcut, a space, a control character or a function key,
+    /// which AppKit sends in the private use range from U+F700.
+    static func typedText(_ characters: String, modifiers: NSEvent.ModifierFlags) -> String? {
+        guard modifiers.isDisjoint(with: [.command, .control]), let scalar = characters.unicodeScalars.first else { return nil }
+        let functionKey = (0xF700...0xF8FF).contains(Int(scalar.value))
+        return functionKey || scalar == " " || CharacterSet.controlCharacters.contains(scalar) ? nil : characters
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if let text = Self.typedText(event.characters ?? "", modifiers: event.modifierFlags), onType?(text) == true { return }
+        super.keyDown(with: event)
+    }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         menuForRow?(row(at: convert(event.locationInWindow, from: nil)))
@@ -561,6 +613,16 @@ final class NoteRowView: NSTableRowView {
     static let selectionFill = NSColor(name: "NoteRowSelection") { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.1) : NSColor(white: 0, alpha: 0.06)
     }
+    /// The selected row while the list holds focus (U9).
+    static let focusedSelectionFill = NSColor(name: "NoteRowFocusedSelection") { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.16) : NSColor(white: 0, alpha: 0.1)
+    }
+
+    /// AppKit sets `isEmphasized` while the table is first responder in the key window.
+    static func selectionSurface(emphasized: Bool) -> NSColor {
+        emphasized ? focusedSelectionFill : selectionFill
+    }
+
     /// The row a context menu is open on: half the selection's neutral fill.
     static let menuTargetFill = NSColor(name: "NoteRowMenuTarget") { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.05) : NSColor(white: 0, alpha: 0.03)
@@ -588,7 +650,7 @@ final class NoteRowView: NSTableRowView {
     }
 
     override func drawSelection(in dirtyRect: NSRect) {
-        Self.selectionFill.setFill()
+        Self.selectionSurface(emphasized: isEmphasized).setFill()
         bounds.fill()
     }
 

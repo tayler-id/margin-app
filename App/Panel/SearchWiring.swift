@@ -53,8 +53,8 @@ import AppKit
         list.showFolders(model.folders, scope: model.scope, root: model.folder)
         list.pinned = Set(model.pinned)
         list.show(model.results, query: model.query, total: model.scopedTotal)
-        list.select(model.openNote)
+        list.follow(model.openNote)
     }
-    model.onOpened = { [weak list] id in list?.select(id) }
+    model.onOpened = { [weak list] id in list?.follow(id) }
     model.onResultsChanged?()
 }
