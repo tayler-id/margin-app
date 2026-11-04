@@ -383,6 +383,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Shows a file selected in Finder. Tests replace it.
     var reveal: @MainActor (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
+    /// Puts text on the general pasteboard. Tests replace it.
+    var copyText: @MainActor (String) -> Void = { text in
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
     /// Opens a folder in Finder. Tests replace it.
     var openInFinder: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
 
@@ -393,8 +399,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// ⌘⇧R: the open note's file, selected in a Finder window.
     func revealOpenNote() {
-        guard let store, let id = openNote else { return }
+        if let id = openNote { reveal(id) }
+    }
+
+    /// Reveal in Finder from a row's menu, and ⌘⇧R.
+    func reveal(_ id: NoteID) {
+        guard let store else { return }
         reveal(store.root.appendingPathComponent(id.relativePath))
+    }
+
+    /// Copy Wikilink from a row's menu.
+    func copyWikilink(_ id: NoteID) {
+        copyText(LinkRoute.wikilinkText(for: id, among: notes))
     }
 
     /// Opens a web or mail link in its default app. Tests replace it.

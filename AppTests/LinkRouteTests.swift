@@ -25,6 +25,19 @@ final class LinkRouteTests: XCTestCase {
         }
     }
 
+    /// Copy Wikilink (U8) writes the shortest link that finds the note again: the title alone,
+    /// or the path when another note shares the title.
+    func testACopiedWikilinkIsTheShortestOneThatFindsItsNoteAgain() {
+        let notes = ["Plan.md", "Projects/Plan.md", "Journal/Café.md", "Deep/Nested/Plan.md", "Work/Idea.md", "Home/Idea.md"].map { path in
+            NoteMeta(id: NoteID(relativePath: path), title: String(path.split(separator: "/").last!.dropLast(3)), folder: path.contains("/") ? String(path[..<path.lastIndex(of: "/")!]) : "", modified: Date(timeIntervalSince1970: 0), size: 0)
+        }
+        let links = notes.map { LinkRoute.wikilinkText(for: $0.id, among: notes) }
+        XCTAssertEqual(links, ["[[Plan]]", "[[Projects/Plan]]", "[[Café]]", "[[Deep/Nested/Plan]]", "[[Work/Idea]]", "[[Home/Idea]]"], "two Ideas both get their folder, though [[Idea]] alone would find Home/Idea today")
+        for (note, link) in zip(notes, links) {
+            XCTAssertEqual(LinkRoute.wikilink(String(link.dropFirst(2).dropLast(2)), among: notes), note.id, "\(link) opens \(note.id.relativePath)")
+        }
+    }
+
     func testAWikilinkFindsItsNoteByPathThenByPathEndingThenByTitleIgnoringCaseAndPrefersTheShallowest() {
         let notes = ["Deep/Nested/Idea.md", "Idea.md", "Sub/Plan.md", "Other Note.md"].map { path in
             NoteMeta(id: NoteID(relativePath: path), title: String(path.split(separator: "/").last!.dropLast(3)), folder: path.contains("/") ? String(path[..<path.lastIndex(of: "/")!]) : "", modified: Date(timeIntervalSince1970: 0), size: 0)

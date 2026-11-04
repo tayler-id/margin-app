@@ -40,6 +40,9 @@ import AppKit
         Task { await model?.search(text) }
     }
     list.onShowFolder = { [weak model] in model?.openNotesFolder() }
+    list.onTogglePin = { [weak model] id in Task { await model?.togglePin(id) } }
+    list.onReveal = { [weak model] id in model?.reveal(id) }
+    list.onCopyWikilink = { [weak model] id in model?.copyWikilink(id) }
     list.onSelect = { [weak model] id in
         Task { await model?.open(id) }
     }

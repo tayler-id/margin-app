@@ -299,6 +299,28 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(opened.map(\.standardizedFileURL), [root.standardizedFileURL])
     }
 
+    /// U8 through the panel's wiring: the row menu pins, reveals and copies the clicked note while
+    /// another note stays open.
+    func testTheRowMenuPinsRevealsAndCopiesTheClickedNoteNotTheOpenOne() async throws {
+        let field = NSSearchField()
+        let list = NoteListController()
+        var revealed: [URL] = []
+        var copied: [String] = []
+        model.reveal = { revealed.append($0) }
+        model.copyText = { copied.append($0) }
+        connectSearch(model: model, field: field, list: list)
+        let a = NoteID(relativePath: "A.md")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
+        list.fillRowMenu(list.rowMenu, row: try XCTUnwrap(list.tableRow(of: a)))
+        for title in ["Reveal in Finder", "Copy Wikilink", "Pin Note"] {
+            list.rowMenu.performActionForItem(at: list.rowMenu.indexOfItem(withTitle: title))
+        }
+        XCTAssertEqual(revealed.map(\.standardizedFileURL), [root.appendingPathComponent("A.md").standardizedFileURL])
+        XCTAssertEqual(copied, ["[[A]]"])
+        await waitUntil { model.pinned == [a] }
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"), "the open note stays open")
+    }
+
     private func changed(_ name: String) async {
         await model.apply(FolderEvents(paths: [root.appendingPathComponent(name).path], rescan: false))
     }

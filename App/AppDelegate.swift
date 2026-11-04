@@ -179,6 +179,7 @@ import OSLog
             await LinkUpdateAlert.ask(renamed, over: panel.panel)
         })
         list.onReturnAction = { [panel] action in panel.band.show(hint: action) }
+        list.onTrash = { [weak self] id in self?.trash(id) }
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
         model.onFolderReady = { [panel, editor, model, settingsWindow] in
@@ -311,6 +312,11 @@ import OSLog
     /// Trash, with an Undo toast for 8 seconds and ⌘Z in the panel.
     @objc func trashNote(_ sender: Any?) {
         guard panel.isOpen, let id = list.selectedNote ?? model.openNote else { return }
+        trash(id)
+    }
+
+    /// Moves `id` to the Trash with the Undo toast and ⌘Z, for ⌘⌫ and a row's Move to Trash.
+    private func trash(_ id: NoteID) {
         Task {
             guard let trashed = await model.trash(id) else { return }
             panel.panel.undoManager?.registerUndo(withTarget: self) { delegate in

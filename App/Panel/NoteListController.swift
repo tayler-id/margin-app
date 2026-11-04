@@ -3,7 +3,7 @@ import AppKit
 /// The note list: one row per search result, separated by hairlines, in an NSTableView fed by a
 /// diffable data source, and a last row that offers to create a note from the search text.
 /// Snippets load off the main thread for the rows that show.
-@MainActor final class NoteListController: NSObject, NSTableViewDelegate {
+@MainActor final class NoteListController: NSObject, NSTableViewDelegate, NSMenuDelegate {
     enum Item: Hashable {
         case header(String)
         case note(NoteID)
@@ -42,7 +42,7 @@ import AppKit
     }
 
     let scrollView = NSScrollView()
-    let tableView = NSTableView()
+    let tableView = NoteTableView()
     /// The clock the relative times and the date sections read, so tests can fix it.
     var now: () -> Date = Date.init
     /// The calendar the date sections count days in.
@@ -90,6 +90,67 @@ import AppKit
     var onScope: ((String?) -> Void)?
     /// Called when Show Notes Folder in Finder is chosen.
     var onShowFolder: (() -> Void)?
+    /// Called with the note a row's context menu acts on (U8).
+    var onTogglePin: ((NoteID) -> Void)?
+    var onReveal: ((NoteID) -> Void)?
+    var onCopyWikilink: ((NoteID) -> Void)?
+    var onTrash: ((NoteID) -> Void)?
+    /// The context menu a right-click on a row shows, filled for the clicked row as it opens.
+    let rowMenu = NSMenu()
+    /// The row the open context menu acts on, which shows a faint neutral fill until it closes.
+    private var menuRow: Int?
+
+    /// Pin Note or Unpin Note, Rename…, Reveal in Finder, Copy Wikilink, then Move to Trash, each
+    /// carrying the row's note. A header or the Create row gets no items, so no menu shows.
+    func fillRowMenu(_ menu: NSMenu, row: Int) {
+        menu.removeAllItems()
+        guard let id = note(atRow: row) else { return }
+        let item = { (title: String, action: Selector, key: String, modifiers: NSEvent.ModifierFlags) in
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            item.target = self
+            item.representedObject = id
+            menu.addItem(item)
+        }
+        item(pinned.contains(id) ? "Unpin Note" : "Pin Note", #selector(pinFromMenu(_:)), "p", [.option, .command])
+        item("Rename…", #selector(renameFromMenu(_:)), "r", .command)
+        item("Reveal in Finder", #selector(revealFromMenu(_:)), "r", [.shift, .command])
+        item("Copy Wikilink", #selector(copyWikilinkFromMenu(_:)), "", [])
+        menu.addItem(.separator())
+        item("Move to Trash", #selector(trashFromMenu(_:)), "\u{8}", .command)
+    }
+
+    /// A right-click on a row: the menu for that row, without the accent outline NSTableView draws
+    /// around a clicked row, since no accent color touches an outline (SPEC "Visual design rules").
+    private func menu(forRightClickOn row: Int) -> NSMenu? {
+        fillRowMenu(rowMenu, row: row)
+        guard !rowMenu.items.isEmpty else { return nil }
+        markMenuRow(row)
+        return rowMenu
+    }
+
+    private func markMenuRow(_ row: Int?) {
+        if let old = menuRow { (tableView.rowView(atRow: old, makeIfNecessary: false) as? NoteRowView)?.isMenuTarget = false }
+        menuRow = row
+        if let row { (tableView.rowView(atRow: row, makeIfNecessary: false) as? NoteRowView)?.isMenuTarget = true }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        markMenuRow(nil)
+    }
+
+    private func menuNote(_ sender: Any?) -> NoteID? {
+        (sender as? NSMenuItem)?.representedObject as? NoteID
+    }
+
+    @objc private func pinFromMenu(_ sender: Any?) { menuNote(sender).map { onTogglePin?($0) } }
+    @objc private func revealFromMenu(_ sender: Any?) { menuNote(sender).map { onReveal?($0) } }
+    @objc private func copyWikilinkFromMenu(_ sender: Any?) { menuNote(sender).map { onCopyWikilink?($0) } }
+    @objc private func trashFromMenu(_ sender: Any?) { menuNote(sender).map { onTrash?($0) } }
+
+    @objc private func renameFromMenu(_ sender: Any?) {
+        if let id = menuNote(sender), let row = tableRow(of: id) { renameRow(row) }
+    }
     /// The 30-point bar over the list that holds the folder menu (U6).
     let header = NSView()
     static let headerHeight: CGFloat = 30
@@ -225,6 +286,8 @@ import AppKit
         tableView.delegate = self
         tableView.target = self
         tableView.doubleAction = #selector(renameClicked(_:))
+        tableView.menuForRow = { [unowned self] row in menu(forRightClickOn: row) }
+        rowMenu.delegate = self
         scopeButton.font = .systemFont(ofSize: 13, weight: .semibold)
         scopeButton.isBordered = false
         scopeButton.target = self
@@ -483,10 +546,28 @@ extension NoteListController: NSSearchFieldDelegate {
     }
 }
 
+/// The note list's table. A right-click asks `menuForRow` for the clicked row's menu, and never
+/// reaches NSTableView's own handling, which outlines the clicked row in the accent color.
+final class NoteTableView: NSTableView {
+    var menuForRow: ((Int) -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        menuForRow?(row(at: convert(event.locationInWindow, from: nil)))
+    }
+}
+
 /// Draws a selected row as a brighter neutral surface and ends each row with a hairline.
 final class NoteRowView: NSTableRowView {
     static let selectionFill = NSColor(name: "NoteRowSelection") { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.1) : NSColor(white: 0, alpha: 0.06)
+    }
+    /// The row a context menu is open on: half the selection's neutral fill.
+    static let menuTargetFill = NSColor(name: "NoteRowMenuTarget") { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.05) : NSColor(white: 0, alpha: 0.03)
+    }
+
+    var isMenuTarget = false {
+        didSet { if isMenuTarget != oldValue { needsDisplay = true } }
     }
 
     override var isSelected: Bool {
@@ -513,6 +594,10 @@ final class NoteRowView: NSTableRowView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        if isMenuTarget, !isSelected {
+            Self.menuTargetFill.setFill()
+            bounds.fill()
+        }
         let thickness = 1 / (window?.backingScaleFactor ?? 2)
         NSColor.separatorColor.setFill()
         NSRect(x: 12, y: isFlipped ? bounds.maxY - thickness : 0, width: bounds.width - 12, height: thickness).fill()
