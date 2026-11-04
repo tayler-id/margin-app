@@ -5,6 +5,7 @@ import AppKit
 /// Snippets load off the main thread for the rows that show.
 @MainActor final class NoteListController: NSObject, NSTableViewDelegate {
     enum Item: Hashable {
+        case header(String)
         case note(NoteID)
         case create(String)
     }
@@ -28,13 +29,24 @@ import AppKit
 
     private func reportReturnAction() {
         guard case .search = mode else { return onReturnAction?(nil) ?? () }
-        onReturnAction?(Self.returnAction(text: query, rows: rows.count, createRow: createTitle != nil, selected: tableView.selectedRow))
+        onReturnAction?(Self.returnAction(text: query, rows: rows.count, createRow: createTitle != nil, selected: selectedPosition))
+    }
+
+    /// The selected row's place among the notes, `rows.count` for the Create row, and -1 for none.
+    private var selectedPosition: Int {
+        switch item(atRow: tableView.selectedRow) {
+        case .note(let id): rows.firstIndex(of: id) ?? -1
+        case .create: rows.count
+        case .header, nil: -1
+        }
     }
 
     let scrollView = NSScrollView()
     let tableView = NSTableView()
-    /// The clock the relative times read, so tests can fix it.
+    /// The clock the relative times and the date sections read, so tests can fix it.
     var now: () -> Date = Date.init
+    /// The calendar the date sections count days in.
+    var calendar = Calendar.current
     /// Loads a row's snippet off the main thread. Nil leaves the row without one.
     var snippet: @Sendable (NoteMeta, String) async -> Snippet? = { _, _ in nil }
     /// Called when the user selects a row.
@@ -65,7 +77,10 @@ import AppKit
     private var mode = FieldMode.search
     private var searchPlaceholder: String?
 
+    /// The notes in list order.
     private(set) var rows: [NoteID] = []
+    /// The table's rows: section headers, notes and the Create row.
+    private(set) var items: [Item] = []
     /// Notes whose rows show the pin glyph.
     var pinned: Set<NoteID> = []
 
@@ -107,8 +122,19 @@ import AppKit
     }
 
     /// The note on the selected row, nil when no note row is selected.
-    var selectedNote: NoteID? {
-        rows.indices.contains(tableView.selectedRow) ? rows[tableView.selectedRow] : nil
+    var selectedNote: NoteID? { note(atRow: tableView.selectedRow) }
+
+    func item(atRow row: Int) -> Item? {
+        items.indices.contains(row) ? items[row] : nil
+    }
+
+    func note(atRow row: Int) -> NoteID? {
+        if case .note(let id) = item(atRow: row) { id } else { nil }
+    }
+
+    /// The table row that shows `id`.
+    func tableRow(of id: NoteID) -> Int? {
+        items.firstIndex(of: .note(id))
     }
     private var metas: [NoteID: NoteMeta] = [:]
     private var query = ""
@@ -121,12 +147,21 @@ import AppKit
         let source = NSTableViewDiffableDataSource<Int, Item>(tableView: tableView) { [unowned self] table, _, _, item in
             let cell = table.makeView(withIdentifier: NoteCellView.identifier, owner: nil) as? NoteCellView ?? NoteCellView()
             switch item {
+            case .header(let title):
+                let header = table.makeView(withIdentifier: SectionHeaderView.identifier, owner: nil) as? SectionHeaderView ?? SectionHeaderView()
+                header.show(title)
+                return header
             case .note(let id): configure(cell, id)
             case .create(let title): cell.showCreate(title)
             }
             return cell
         }
-        source.rowViewProvider = { _, _, _ in NoteRowView() }
+        source.rowViewProvider = { _, _, identifier in
+            let item = identifier as? Item
+            let row: NSTableRowView = if case .header = item { SectionHeaderRowView() } else { NoteRowView() }
+            if let item { row.setAccessibilityIdentifier(Self.rowIdentifier(item)) }
+            return row
+        }
         return source
     }()
 
@@ -169,17 +204,20 @@ import AppKit
             generation += 1
         }
         metas = Dictionary(results.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        rows = results.map(\.id)
+        let sections = listSnapshot(results, query: query, pinned: pinned, now: now(), calendar: calendar)
+        rows = sections.flatMap(\.notes)
         let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         // APFS ignores case by default, so a title that differs only in case is already taken.
         let taken = results.contains { $0.title.compare(typed, options: .caseInsensitive) == .orderedSame }
         createTitle = typed.isEmpty || taken ? nil : typed
         var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
-        snapshot.appendItems(rows.map(Item.note) + (createTitle.map { [Item.create($0)] } ?? []))
+        items = sections.flatMap { section in (section.title.map { [Item.header($0)] } ?? []) + section.notes.map(Item.note) }
+            + (createTitle.map { [Item.create($0)] } ?? [])
+        snapshot.appendItems(items)
         dataSource.apply(snapshot, animatingDifferences: false)
         tableView.enumerateAvailableRowViews { rowView, row in
-            if let cell = (rowView as? NoteRowView)?.cell, rows.indices.contains(row) { configure(cell, rows[row]) }
+            if let cell = (rowView as? NoteRowView)?.cell, let id = note(atRow: row) { configure(cell, id) }
         }
         reportReturnAction()
     }
@@ -188,7 +226,7 @@ import AppKit
     func select(_ id: NoteID?) {
         following = true
         defer { following = false }
-        guard let id, let row = rows.firstIndex(of: id) else { return tableView.deselectAll(nil) }
+        guard let id, let row = tableRow(of: id) else { return tableView.deselectAll(nil) }
         tableView.selectRowIndexes([row], byExtendingSelection: false)
         tableView.scrollRowToVisible(row)
     }
@@ -200,8 +238,32 @@ import AppKit
 
     func tableViewSelectionDidChange(_ notification: Notification) {
         reportReturnAction()
-        guard !following, rows.indices.contains(tableView.selectedRow) else { return }
-        onSelect?(rows[tableView.selectedRow])
+        guard !following, let id = selectedNote else { return }
+        onSelect?(id)
+    }
+
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        if case .header = item(atRow: row) { SectionHeaderView.height } else { Self.rowHeight }
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        isSelectable(row)
+    }
+
+    private func isSelectable(_ row: Int) -> Bool {
+        switch item(atRow: row) {
+        case .note, .create: true
+        case .header, nil: false
+        }
+    }
+
+    /// What XCUITest and VoiceOver see each row as.
+    static func rowIdentifier(_ item: Item) -> String {
+        switch item {
+        case .header: "SectionHeader"
+        case .note: "NoteRow"
+        case .create: "CreateRow"
+        }
     }
 
     private func configure(_ cell: NoteCellView, _ id: NoteID) {
@@ -225,7 +287,7 @@ import AppKit
             guard let self, self.generation == generation else { return }
             loading.remove(meta.id)
             snippets[meta.id] = (meta.modified, found)
-            if let row = rows.firstIndex(of: meta.id), let cell = tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? NoteCellView {
+            if let row = tableRow(of: meta.id), let cell = tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? NoteCellView {
                 configure(cell, meta.id)
             }
         }
@@ -292,7 +354,7 @@ extension NoteListController: NSSearchFieldDelegate {
     /// ⌘R: the selected note's title goes into the search field to edit. The list stops searching
     /// until Enter renames the note, or Esc or focus leaving the field brings the search back.
     func beginRename(in field: NSSearchField) {
-        guard rows.indices.contains(tableView.selectedRow), let meta = metas[rows[tableView.selectedRow]] else { return }
+        guard let id = selectedNote, let meta = metas[id] else { return }
         let query: String
         switch mode {
         case .search: query = field.stringValue
@@ -308,7 +370,7 @@ extension NoteListController: NSSearchFieldDelegate {
     }
 
     func renameRow(_ row: Int) {
-        guard rows.indices.contains(row), let field = searchField else { return }
+        guard note(atRow: row) != nil, let field = searchField else { return }
         if tableView.selectedRow != row { tableView.selectRowIndexes([row], byExtendingSelection: false) }
         beginRename(in: field)
         field.window?.makeFirstResponder(field)
@@ -351,11 +413,16 @@ extension NoteListController: NSSearchFieldDelegate {
         if !title.isEmpty { onCreate?(title) }
     }
 
+    /// The rows a selection can land on, which leaves out section headers.
+    private var selectableRows: [Int] {
+        items.indices.filter(isSelectable)
+    }
+
     private func moveSelection(by step: Int) {
-        let count = tableView.numberOfRows
-        guard count > 0 else { return }
+        let selectable = selectableRows
+        guard !selectable.isEmpty else { return }
         let current = tableView.selectedRow
-        let next = current < 0 ? 0 : min(max(current + step, 0), count - 1)
+        let next = selectable.firstIndex(of: current).map { selectable[min(max($0 + step, 0), selectable.count - 1)] } ?? selectable[0]
         guard next != current else { return }
         tableView.selectRowIndexes([next], byExtendingSelection: false)
         tableView.scrollRowToVisible(next)
@@ -363,11 +430,11 @@ extension NoteListController: NSSearchFieldDelegate {
 
     /// Enter with nothing selected acts on the first row.
     private func activateSelection() {
-        let row = max(tableView.selectedRow, 0)
-        if rows.indices.contains(row) {
-            onActivate?(rows[row])
-        } else if row == rows.count, let createTitle {
-            onCreate?(createTitle)
+        let row = tableView.selectedRow >= 0 ? tableView.selectedRow : selectableRows.first ?? -1
+        switch item(atRow: row) {
+        case .note(let id): onActivate?(id)
+        case .create(let title): onCreate?(title)
+        case .header, nil: break
         }
     }
 }

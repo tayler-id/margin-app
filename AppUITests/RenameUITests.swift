@@ -57,7 +57,7 @@ final class RenameUITests: XCTestCase {
     func testDoubleClickRenamesARowAndDontUpdateLeavesLinksAlone() throws {
         let app = try launchMargin(notes: notes)
         openPanel(app)
-        app.tables["NoteList"].tableRows.element(boundBy: 0).doubleClick()
+        app.tables["NoteList"].noteRows.element(boundBy: 0).doubleClick()
         XCTAssertEqual(app.searchFields["SearchField"].value as? String, "Plan", "the double-clicked note's title is ready to edit")
         app.typeText("Goals")
         app.typeKey(.return, modifierFlags: [])

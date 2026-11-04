@@ -16,7 +16,7 @@ final class PinUITests: XCTestCase {
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
         let list = app.panel.tables["NoteList"]
         XCTAssertTrue(list.waitForExistence(timeout: 5), "the list is there")
-        let firstTitle = { list.cells.element(boundBy: 0).staticTexts.firstMatch.value as? String }
+        let firstTitle = { list.noteRows.element(boundBy: 0).staticTexts.firstMatch.value as? String }
         XCTAssertEqual(firstTitle(), "Banana", "newest first before any pin")
         app.typeText("Apple")
         app.typeKey(.return, modifierFlags: [])

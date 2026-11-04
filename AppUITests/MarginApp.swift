@@ -13,6 +13,11 @@ extension XCUIApplication {
     }
 }
 
+extension XCUIElement {
+    /// The note list's note rows, without its section headers or the Create row.
+    var noteRows: XCUIElementQuery { tableRows.matching(identifier: "NoteRow") }
+}
+
 extension XCTestCase {
     /// Launches Margin against a fresh temporary notes folder and checks the two things every
     /// e2e test relies on: the status item exists, and the editor page reported the same bundle

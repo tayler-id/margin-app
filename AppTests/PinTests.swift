@@ -118,7 +118,10 @@ final class PinTests: XCTestCase {
         list.pinned = [NoteID(relativePath: "A.md")]
         list.show(metas, query: "")
         list.scrollView.layoutSubtreeIfNeeded()
-        let cells = try (0..<2).map { try XCTUnwrap(list.tableView.view(atColumn: 0, row: $0, makeIfNecessary: true) as? NoteCellView) }
+        let cells = try metas.map { meta in
+            let row = try XCTUnwrap(list.tableRow(of: meta.id))
+            return try XCTUnwrap(list.tableView.view(atColumn: 0, row: row, makeIfNecessary: true) as? NoteCellView)
+        }
         XCTAssertEqual(cells.map(\.pin.isHidden), [false, true])
         XCTAssertEqual(cells[0].pin.symbolConfiguration, NSImage.SymbolConfiguration(pointSize: 9, weight: .regular))
         XCTAssertEqual(cells[0].pin.contentTintColor, .tertiaryLabelColor)

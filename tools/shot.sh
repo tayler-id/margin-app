@@ -41,7 +41,7 @@ stamp "Projects/Margin/Launch plan.md" 300
 stamp "Ideas.md" 1500
 stamp "Reading list.md" 4400
 stamp "Recipes/Café au lait.md" 12000
-stamp "Showcase.md" 20000
+stamp "Showcase.md" 90000
 # NOTE=<path> makes that note the newest, so the panel opens on it.
 if [[ -n "${NOTE:-}" ]]; then
   [[ -f "$notes/$NOTE" ]] || { echo "shot: no note $NOTE in tools/shot-notes" >&2; exit 2; }

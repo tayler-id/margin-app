@@ -36,7 +36,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: switched, object: nil)], timeout: 5), .completed, "Settings shows the new folder")
         if !app.panel.exists { app.send("margin://toggle") }
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "the panel is open")
-        let rows = app.tables["NoteList"].tableRows
+        let rows = app.tables["NoteList"].noteRows
         let listed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
         XCTAssertEqual(XCTWaiter().wait(for: [listed], timeout: 5), .completed, "the list holds the new folder's one note")
         XCTAssertTrue(rows.firstMatch.staticTexts["Gamma"].exists, "and it is Gamma")
@@ -138,11 +138,11 @@ final class SettingsUITests: XCTestCase {
         ])
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
-        XCTAssertEqual(app.tables["NoteList"].tableRows.count, 1, "only Plan before")
+        XCTAssertEqual(app.tables["NoteList"].noteRows.count, 1, "only Plan before")
         let settings = openSettings(app)
         settings.checkBoxes["Extension-txt"].click()
         backToThePanel(app, from: settings)
-        let listed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: app.tables["NoteList"].tableRows)
+        let listed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: app.tables["NoteList"].noteRows)
         XCTAssertEqual(XCTWaiter().wait(for: [listed], timeout: 5), .completed, "Plan and Todo")
     }
 

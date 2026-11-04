@@ -274,7 +274,7 @@ final class AppModelTests: XCTestCase {
         let list = NoteListController()
         connectSearch(model: model, field: field, list: list)
         XCTAssertEqual(list.rows.map(\.relativePath), ["B.md", "A.md"])
-        XCTAssertEqual(list.tableView.selectedRow, 0, "the list shows the open note")
+        XCTAssertEqual(list.selectedNote?.relativePath, "B.md", "the list shows the open note")
         field.stringValue = "alph"
         field.sendAction(field.action, to: field.target)
         await waitUntil { list.rows.map(\.relativePath) == ["A.md"] }

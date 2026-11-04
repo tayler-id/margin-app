@@ -52,7 +52,7 @@ final class TrashUITests: XCTestCase {
     func testCommandZInTheListBringsTheTrashedNoteBack() throws {
         let app = try launchMargin(notes: notes)
         _ = openPanel(app)
-        app.tables["NoteList"].tableRows.element(boundBy: 1).click()
+        app.tables["NoteList"].noteRows.element(boundBy: 1).click()
         app.typeKey(.delete, modifierFlags: .command)
         XCTAssertTrue(try file(app, "Apricot.md", holds: nil), "the selected note went to the Trash")
         app.typeKey("z", modifierFlags: .command)

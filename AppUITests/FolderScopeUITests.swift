@@ -28,7 +28,7 @@ final class FolderScopeUITests: XCTestCase {
         ])
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
-        let rows = app.tables["NoteList"].tableRows
+        let rows = app.tables["NoteList"].noteRows
         XCTAssertEqual(rows.count, 3)
         let menu = app.panel.popUpButtons["FolderScope"]
         XCTAssertEqual(menu.value as? String, "All Notes")
