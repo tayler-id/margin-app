@@ -65,7 +65,7 @@ final class SearchKeysTests: XCTestCase {
     func testTheCreateRowAppearsUnlessATitleEqualsTheSearch() throws {
         XCTAssertEqual(list.createTitle, "gro")
         XCTAssertEqual(list.tableView.numberOfRows, 3)
-        let row = try XCTUnwrap(list.tableView.view(atColumn: 0, row: 2, makeIfNecessary: true) as? NoteCellView)
+        let row = try XCTUnwrap(list.tableView.view(atColumn: 0, row: 2, makeIfNecessary: true) as? CreateCellView)
         XCTAssertEqual(row.title.stringValue, "Create \"gro\"")
         list.show([groceries], query: "GROCERIES")
         XCTAssertNil(list.createTitle, "a title that equals the search, in any case, needs no Create row")

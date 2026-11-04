@@ -97,6 +97,10 @@ import OSLog
                 await self?.editor.waitUntilReady()
                 if let mode = self?.launchOptions.mode { await self?.model.setMode(mode) }
                 self?.panel.open(below: self?.statusItem?.anchor)
+                if let text = self?.launchOptions.search {
+                    self?.panel.searchField.stringValue = text
+                    await self?.model.search(text)
+                }
                 if let find = self?.launchOptions.find { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "find", text: find))) }
                 if let command = self?.launchOptions.command { _ = try? await self?.editor.send(.runCommand(RunCommand(name: command))) }
             }
@@ -180,6 +184,7 @@ import OSLog
         })
         list.onReturnAction = { [panel] action in panel.band.show(hint: action) }
         list.onTrash = { [weak self] id in self?.trash(id) }
+        list.onEmptyFolder = { [weak self] empty in self?.showEmptyFolder(empty) }
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
         model.onFolderReady = { [panel, editor, model, settingsWindow] in
@@ -218,6 +223,7 @@ import OSLog
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
             self?.settings.hotkey = shortcut
             self?.hotkey.listen(to: shortcut)
+            if self?.panel.emptyFolder != nil { self?.showEmptyFolder(true) }
         }
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         hotkey.listen(to: settings.hotkey)
@@ -313,6 +319,14 @@ import OSLog
     @objc func trashNote(_ sender: Any?) {
         guard panel.isOpen, let id = list.selectedNote ?? model.openNote else { return }
         trash(id)
+    }
+
+    private func showEmptyFolder(_ empty: Bool) {
+        if empty {
+            panel.showEmptyFolder(EmptyFolderView(hotkey: settings.hotkey?.description))
+        } else {
+            panel.hideEmptyFolder()
+        }
     }
 
     /// Moves `id` to the Trash with the Undo toast and ⌘Z, for ⌘⌫ and a row's Move to Trash.

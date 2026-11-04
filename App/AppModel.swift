@@ -126,6 +126,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await search(query)
     }
 
+    /// True once the folder's scan has filled `notes`, so an empty list means an empty folder.
+    private(set) var notesListed = false
+
     /// How many notes the folder menu's scope holds, which the list footer counts the results against.
     var scopedTotal: Int { notes.reduce(0) { $0 + (inScope($1) ? 1 : 0) } }
 
@@ -831,6 +834,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         )
         self.store = store
         self.folder = folder
+        notesListed = false
         openNote = nil
         pinned = []
         onFolderReady?()
@@ -846,6 +850,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             // A later folder switch that finished meanwhile keeps its own list.
             guard self.store === store else { return }
             notes = scanned
+            notesListed = true
             await loadPins(for: folder, store: store)
             await search(query)
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }

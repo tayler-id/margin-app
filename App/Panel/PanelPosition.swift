@@ -39,6 +39,9 @@ enum PanelMotion {
 
     static let slide: CGFloat = 4
 
+    /// How long a view fades in over (U20).
+    static func fade(reduceMotion: Bool) -> TimeInterval { reduceMotion ? 0 : 0.12 }
+
     /// Where the panel starts before it settles on `frame`: 4 points up and clear.
     static func opening(to frame: CGRect, reduceMotion: Bool) -> Step {
         reduceMotion ? Step(frame: frame, alpha: 1, duration: 0) : Step(frame: frame.offsetBy(dx: 0, dy: slide), alpha: 0, duration: 0.15)

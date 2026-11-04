@@ -323,6 +323,30 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"), "the open note stays open")
     }
 
+    /// U12: "No notes yet" must not flash at launch, so the list reports an empty folder only once
+    /// the scan has read it.
+    func testAnEmptyFolderIsReportedAfterItsScanAndNotBefore() async throws {
+        let empty = root.appendingPathExtension("empty")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "AppModelTests-\(UUID().uuidString)"))
+        let next = AppModel(editor: FakeEditor(), settings: AppSettings(defaults: defaults))
+        next.startDownload = { _ in }
+        next.snapshotsBase = root.appendingPathExtension("snapshots")
+        let list = NoteListController()
+        var reports: [Bool] = []
+        list.onEmptyFolder = { reports.append($0) }
+        connectSearch(model: next, field: NSSearchField(), list: list)
+        XCTAssertEqual(reports, [], "nothing is known before the scan")
+        try await next.choose(empty, remember: false)
+        XCTAssertEqual(reports, [true])
+        await next.create(title: "First")
+        await waitUntil { reports == [true, false] }
+        var listedAtStart: [Bool] = []
+        next.onFolderReady = { [weak next] in listedAtStart.append(next?.notesListed ?? true) }
+        try await next.choose(root, remember: false)
+        XCTAssertEqual(listedAtStart, [false], "another folder starts unknown again")
+    }
+
     private func changed(_ name: String) async {
         await model.apply(FolderEvents(paths: [root.appendingPathComponent(name).path], rescan: false))
     }

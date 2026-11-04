@@ -28,6 +28,11 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginFinderLog"]).finderLog)
     }
 
+    func testSearchComesFromTheArgumentAfterTheFlag() {
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginSearch", "zebra"]).search, "zebra")
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginSearch"]).search)
+    }
+
     func testFirstRunFlag() {
         XCTAssertTrue(LaunchOptions(arguments: ["Margin", "-MarginFirstRun"]).firstRun)
         XCTAssertFalse(LaunchOptions(arguments: ["Margin"]).firstRun)

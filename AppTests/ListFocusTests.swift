@@ -105,7 +105,7 @@ final class ListFocusTests: XCTestCase {
         XCTAssertEqual(opened, [], "following opens nothing")
         list.show([], query: "zebra")
         list.follow(plan)
-        XCTAssertEqual(list.tableView.selectedRow, 0, "the Create row is the first row")
+        XCTAssertEqual(list.item(atRow: list.tableView.selectedRow), .create("zebra"), "the Create row is the first row that can be selected")
         list.show([groceries, gross], query: "")
         list.follow(plan)
         XCTAssertNil(list.selectedNote, "an empty search highlights nothing")

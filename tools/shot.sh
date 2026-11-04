@@ -3,13 +3,14 @@
 # Starts its own Debug instance against a copy of tools/shot-notes/ with fixed relative ages,
 # opens the panel at launch, and quits that instance afterwards, so it never captures or leaves
 # behind another Margin. Fails unless the PNG is exactly the panel's size, so a full-screen
-# capture cannot pass. APPEARANCE=dark captures the dark appearance.
+# capture cannot pass. APPEARANCE=dark captures the dark appearance. EMPTY=1 runs against an empty
+# folder, and SEARCH=<text> types into the search field.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 name="${1:-}"
 if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
-  echo "usage: make shot NAME=<name> [APPEARANCE=light|dark] [MODE=edit|split|preview] [NOTE=<path in tools/shot-notes>] [FIND=<query>] [COMMAND=<editor command>]" >&2
+  echo "usage: make shot NAME=<name> [APPEARANCE=light|dark] [MODE=edit|split|preview] [NOTE=<path in tools/shot-notes>] [FIND=<query>] [COMMAND=<editor command>] [EMPTY=1] [SEARCH=<text>]" >&2
   exit 2
 fi
 appearance="${APPEARANCE:-light}"
@@ -33,15 +34,17 @@ wait_for() {
 }
 
 notes="$(mktemp -d -t margin-notes)"
-cp -R tools/shot-notes/. "$notes/"
 stamp() { touch -t "$(date -v-"$2"M +%Y%m%d%H%M.%S)" "$notes/$1"; }
-stamp "Groceries.md" 4
-stamp "Journal/2026-10-26.md" 95
-stamp "Projects/Margin/Launch plan.md" 300
-stamp "Ideas.md" 1500
-stamp "Reading list.md" 4400
-stamp "Recipes/Café au lait.md" 12000
-stamp "Showcase.md" 90000
+if [[ -z "${EMPTY:-}" ]]; then
+  cp -R tools/shot-notes/. "$notes/"
+  stamp "Groceries.md" 4
+  stamp "Journal/2026-10-26.md" 95
+  stamp "Projects/Margin/Launch plan.md" 300
+  stamp "Ideas.md" 1500
+  stamp "Reading list.md" 4400
+  stamp "Recipes/Café au lait.md" 12000
+  stamp "Showcase.md" 90000
+fi
 # NOTE=<path> makes that note the newest, so the panel opens on it.
 if [[ -n "${NOTE:-}" ]]; then
   [[ -f "$notes/$NOTE" ]] || { echo "shot: no note $NOTE in tools/shot-notes" >&2; exit 2; }
@@ -59,6 +62,7 @@ find=()
 [[ -n "${FIND:-}" ]] && find=(-MarginFind "$FIND")
 # COMMAND=<name> runs an editor command once the panel is open, such as outline.
 [[ -n "${COMMAND:-}" ]] && find+=(-MarginCommand "$COMMAND")
+[[ -n "${SEARCH:-}" ]] && find+=(-MarginSearch "$SEARCH")
 "$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" ${find[@]+"${find[@]}"} > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT

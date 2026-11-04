@@ -6,6 +6,7 @@ import AppKit
 @MainActor final class NoteListController: NSObject, NSTableViewDelegate, NSMenuDelegate {
     enum Item: Hashable {
         case header(String)
+        case noMatch
         case note(NoteID)
         case create(String)
     }
@@ -37,7 +38,7 @@ import AppKit
         switch item(atRow: tableView.selectedRow) {
         case .note(let id): rows.firstIndex(of: id) ?? -1
         case .create: rows.count
-        case .header, nil: -1
+        case .header, .noMatch, nil: -1
         }
     }
 
@@ -88,6 +89,12 @@ import AppKit
     let scopeButton = NSPopUpButton(frame: .zero, pullsDown: false)
     /// Called with the chosen folder, or nil for All Notes.
     var onScope: ((String?) -> Void)?
+    /// Called when the notes folder turns empty or stops being empty.
+    var onEmptyFolder: ((Bool) -> Void)?
+    /// "No notes", centered in the list while the folder holds none (U12).
+    let noNotes = NSTextField(labelWithString: "No notes")
+    /// Whether the folder was empty at the last known total.
+    private var folderIsEmpty: Bool?
     /// Called when Show Notes Folder in Finder is chosen.
     var onShowFolder: (() -> Void)?
     /// Called with the note a row's context menu acts on (U8).
@@ -173,9 +180,9 @@ import AppKit
     /// out as the list.
     private(set) lazy var view: NSView = {
         let column = NSView()
-        for view in [scopeButton, header, scrollView, footer] { view.translatesAutoresizingMaskIntoConstraints = false }
+        for view in [scopeButton, header, scrollView, footer, noNotes] { view.translatesAutoresizingMaskIntoConstraints = false }
         header.addSubview(scopeButton)
-        for view in [header, scrollView, footer] { column.addSubview(view) }
+        for view in [header, scrollView, footer, noNotes] { column.addSubview(view) }
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: column.topAnchor),
             header.leadingAnchor.constraint(equalTo: column.leadingAnchor),
@@ -191,6 +198,8 @@ import AppKit
             footer.leadingAnchor.constraint(equalTo: column.leadingAnchor),
             footer.trailingAnchor.constraint(equalTo: column.trailingAnchor),
             footer.bottomAnchor.constraint(equalTo: column.bottomAnchor),
+            noNotes.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
+            noNotes.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
         ])
         return column
     }()
@@ -252,20 +261,29 @@ import AppKit
     private var highlighted: NoteID?
     private lazy var dataSource: NSTableViewDiffableDataSource<Int, Item> = {
         let source = NSTableViewDiffableDataSource<Int, Item>(tableView: tableView) { [unowned self] table, _, _, item in
-            let cell = table.makeView(withIdentifier: NoteCellView.identifier, owner: nil) as? NoteCellView ?? NoteCellView()
             switch item {
             case .header(let title):
                 let header = table.makeView(withIdentifier: SectionHeaderView.identifier, owner: nil) as? SectionHeaderView ?? SectionHeaderView()
                 header.show(title)
                 return header
-            case .note(let id): configure(cell, id)
-            case .create(let title): cell.showCreate(title)
+            case .noMatch:
+                return table.makeView(withIdentifier: NoMatchView.identifier, owner: nil) ?? NoMatchView()
+            case .note(let id):
+                let cell = table.makeView(withIdentifier: NoteCellView.identifier, owner: nil) as? NoteCellView ?? NoteCellView()
+                configure(cell, id)
+                return cell
+            case .create(let title):
+                let cell = table.makeView(withIdentifier: CreateCellView.identifier, owner: nil) as? CreateCellView ?? CreateCellView()
+                cell.show(title)
+                return cell
             }
-            return cell
         }
         source.rowViewProvider = { _, _, identifier in
             let item = identifier as? Item
-            let row: NSTableRowView = if case .header = item { SectionHeaderRowView() } else { NoteRowView() }
+            let row: NSTableRowView = switch item {
+            case .header, .noMatch: SectionHeaderRowView()
+            default: NoteRowView()
+            }
             if let item { row.setAccessibilityIdentifier(Self.rowIdentifier(item)) }
             return row
         }
@@ -288,6 +306,9 @@ import AppKit
         tableView.delegate = self
         tableView.target = self
         tableView.doubleAction = #selector(renameClicked(_:))
+        noNotes.font = .systemFont(ofSize: 12)
+        noNotes.textColor = .tertiaryLabelColor
+        noNotes.isHidden = true
         tableView.action = #selector(rowClicked(_:))
         tableView.allowsTypeSelect = false
         tableView.menuForRow = { [unowned self] row in menu(forRightClickOn: row) }
@@ -307,6 +328,8 @@ import AppKit
         scrollView.autohidesScrollers = true
     }
 
+    /// `total` is how many notes the scope holds, nil while the folder is still being read, which
+    /// says nothing about whether it is empty.
     func show(_ results: [NoteMeta], query: String, total: Int? = nil) {
         if query != self.query {
             self.query = query
@@ -325,13 +348,18 @@ import AppKit
         var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
         items = sections.flatMap { section in (section.title.map { [Item.header($0)] } ?? []) + section.notes.map(Item.note) }
-            + (createTitle.map { [Item.create($0)] } ?? [])
+            + (createTitle.map { (rows.isEmpty ? [.noMatch] : []) + [Item.create($0)] } ?? [])
+        noNotes.isHidden = !(total == 0 && query.isEmpty)
         snapshot.appendItems(items)
         dataSource.apply(snapshot, animatingDifferences: false)
         tableView.enumerateAvailableRowViews { rowView, row in
             if let cell = (rowView as? NoteRowView)?.cell, let id = note(atRow: row) { configure(cell, id) }
         }
         reportReturnAction()
+        if let total, (total == 0) != folderIsEmpty {
+            folderIsEmpty = total == 0
+            onEmptyFolder?(total == 0)
+        }
     }
 
     /// The list shows the open note. While searching, when that note is not in the results, the
@@ -379,7 +407,10 @@ import AppKit
     }
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        if case .header = item(atRow: row) { SectionHeaderView.height } else { Self.rowHeight }
+        switch item(atRow: row) {
+        case .header, .noMatch: SectionHeaderView.height
+        default: Self.rowHeight
+        }
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
@@ -389,7 +420,7 @@ import AppKit
     private func isSelectable(_ row: Int) -> Bool {
         switch item(atRow: row) {
         case .note, .create: true
-        case .header, nil: false
+        case .header, .noMatch, nil: false
         }
     }
 
@@ -397,6 +428,7 @@ import AppKit
     static func rowIdentifier(_ item: Item) -> String {
         switch item {
         case .header: "SectionHeader"
+        case .noMatch: "NoMatch"
         case .note: "NoteRow"
         case .create: "CreateRow"
         }
@@ -578,7 +610,7 @@ extension NoteListController: NSSearchFieldDelegate {
         switch item(atRow: row) {
         case .note(let id): onActivate?(id)
         case .create(let title): onCreate?(title)
-        case .header, nil: break
+        case .header, .noMatch, nil: break
         }
     }
 }
@@ -732,13 +764,6 @@ final class NoteCellView: NSTableCellView {
     required init?(coder: NSCoder) { nil }
 
     /// The folder in tertiary text, then the snippet with the matched words heavier.
-    func showCreate(_ title: String) {
-        self.title.stringValue = "Create \"\(title)\""
-        time.stringValue = ""
-        pin.isHidden = true
-        detail.attributedStringValue = NSAttributedString()
-    }
-
     func showDetail(folder: String, snippet: Snippet?) {
         let line = NSMutableAttributedString()
         if !folder.isEmpty {

@@ -61,6 +61,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     /// shows through the glass (SPEC "Panel anatomy", U10).
     let editorSurface = SolidSurface(.textBackgroundColor)
     private var firstRun: NSView?
+    private(set) var emptyFolder: EmptyFolderView?
 
     /// The search field spans the top. Below it the note list takes a fixed column on the left,
     /// a hairline divides it from the editor, and the editor takes the rest.
@@ -264,10 +265,39 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         firstRun = view
     }
 
+    /// The view for an empty notes folder, on the editor's surface in the editor's place (U12).
+    func showEmptyFolder(_ view: EmptyFolderView) {
+        guard let content = panel.contentView else { return }
+        emptyFolder?.removeFromSuperview()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(view, positioned: .below, relativeTo: toast)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: editor.topAnchor),
+            view.bottomAnchor.constraint(equalTo: editor.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: editor.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: editor.trailingAnchor),
+        ])
+        editor.isHidden = true
+        emptyFolder = view
+        let fade = PanelMotion.fade(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        guard fade > 0 else { return }
+        view.alphaValue = 0
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = fade
+            view.animator().alphaValue = 1
+        }
+    }
+
+    func hideEmptyFolder() {
+        emptyFolder?.removeFromSuperview()
+        emptyFolder = nil
+        editor.isHidden = firstRun != nil
+    }
+
     func showEditor() {
         firstRun?.removeFromSuperview()
         firstRun = nil
-        editor.isHidden = false
+        editor.isHidden = emptyFolder != nil
         editorSurface.isHidden = false
         list.isHidden = !listShown
         divider.isHidden = !listShown
