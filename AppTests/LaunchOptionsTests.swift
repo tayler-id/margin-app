@@ -23,6 +23,11 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginTrash"]).trashFolder)
     }
 
+    func testFinderLogComesFromTheArgumentAfterTheFlag() {
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginFinderLog", "/tmp/finder.txt"]).finderLog, URL(fileURLWithPath: "/tmp/finder.txt"))
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginFinderLog"]).finderLog)
+    }
+
     func testFirstRunFlag() {
         XCTAssertTrue(LaunchOptions(arguments: ["Margin", "-MarginFirstRun"]).firstRun)
         XCTAssertFalse(LaunchOptions(arguments: ["Margin"]).firstRun)

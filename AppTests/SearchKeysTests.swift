@@ -213,8 +213,8 @@ final class SearchKeysTests: XCTestCase {
     func testTheFolderMenuListsAllNotesThenEachFolderAndReportsTheChoice() {
         var chosen: [String] = []
         list.onScope = { chosen.append($0 ?? "all") }
-        list.showFolders(["Projects", "Projects/Deep"], scope: "Projects/Deep")
-        XCTAssertEqual(list.scopeButton.itemTitles, ["All Notes", "Projects", "Projects/Deep"])
+        list.showFolders(["Projects", "Projects/Deep"], scope: "Projects/Deep", root: URL(fileURLWithPath: "/Volumes/Notes"))
+        XCTAssertEqual(list.scopeButton.itemTitles, ["All Notes", "Projects", "Projects/Deep", "", "Show Notes Folder in Finder"])
         XCTAssertEqual(list.scopeButton.titleOfSelectedItem, "Projects/Deep")
         XCTAssertEqual(list.scopeButton.action, #selector(NoteListController.scopeChosen(_:)))
         XCTAssertTrue(list.scopeButton.target === list)

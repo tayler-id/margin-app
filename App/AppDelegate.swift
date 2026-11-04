@@ -192,6 +192,12 @@ import OSLog
         }
         #if DEBUG
         if let folder = launchOptions.trashFolder { model.trashItem = NoteStoreTrash.into(folder) }
+        if let log = launchOptions.finderLog {
+            model.openInFinder = { folder in
+                let lines = ((try? String(contentsOf: log, encoding: .utf8)) ?? "") + folder.path + "\n"
+                try? lines.write(to: log, atomically: true, encoding: .utf8)
+            }
+        }
         model.start(override: launchOptions.notesRoot, askEvenIfSaved: launchOptions.firstRun)
         #elseif PERF_PROBES
         // The probes point Perf builds at their own folders, never at the user's notes.

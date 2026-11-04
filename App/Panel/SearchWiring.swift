@@ -39,6 +39,7 @@ import AppKit
     list.onSearch = { [weak model] text in
         Task { await model?.search(text) }
     }
+    list.onShowFolder = { [weak model] in model?.openNotesFolder() }
     list.onSelect = { [weak model] id in
         Task { await model?.open(id) }
     }
@@ -46,9 +47,9 @@ import AppKit
         guard let model, let list else { return }
         let store = model.store
         list.snippet = { meta, query in await store?.snippet(meta.id, query: query) }
-        list.showFolders(model.folders, scope: model.scope)
+        list.showFolders(model.folders, scope: model.scope, root: model.folder)
         list.pinned = Set(model.pinned)
-        list.show(model.results, query: model.query)
+        list.show(model.results, query: model.query, total: model.scopedTotal)
         list.select(model.openNote)
     }
     model.onOpened = { [weak list] id in list?.select(id) }

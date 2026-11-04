@@ -9,6 +9,8 @@ struct LaunchOptions: Equatable, Sendable {
     var notesRoot: URL?
     /// Where notes moved to the Trash go instead of the user's Trash, for tests.
     var trashFolder: URL?
+    /// Where Open Notes Folder in Finder writes the folder's path instead of opening Finder, for tests.
+    var finderLog: URL?
     /// Where the panel open probe writes its result. Perf and Debug builds only.
     var panelProbeOutput: URL?
     /// Shows the first-run folder question even when a folder is saved, and saves no answer.
@@ -39,6 +41,9 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginTrash"), arguments.indices.contains(flag + 1) {
             trashFolder = URL(fileURLWithPath: arguments[flag + 1], isDirectory: true)
+        }
+        if let flag = arguments.firstIndex(of: "-MarginFinderLog"), arguments.indices.contains(flag + 1) {
+            finderLog = URL(fileURLWithPath: arguments[flag + 1])
         }
         if let flag = arguments.firstIndex(of: "-MarginPanelProbe"), arguments.indices.contains(flag + 1) {
             panelProbeOutput = URL(fileURLWithPath: arguments[flag + 1])

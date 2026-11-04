@@ -177,17 +177,21 @@ body {
   }
 }
 
-/* Word, character and reading-time counts under the editor. */
+/* Word, character and reading-time counts under the editor. 28 px with the hairline along the
+   top, level with the native list footer's (SPEC "Panel anatomy", U7). */
 .counts {
   display: flex;
   justify-content: flex-end;
   align-items: baseline;
   gap: 8px;
-  padding: 4px 20px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 20px;
   border-top: 1px solid var(--hairline);
   color: var(--secondary-label);
   font: -apple-system-body;
   font-size: 11px;
+  line-height: 27px;
   font-variant-numeric: tabular-nums;
 }
 

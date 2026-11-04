@@ -126,6 +126,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await search(query)
     }
 
+    /// How many notes the folder menu's scope holds, which the list footer counts the results against.
+    var scopedTotal: Int { notes.reduce(0) { $0 + (inScope($1) ? 1 : 0) } }
+
     private func inScope(_ note: NoteMeta) -> Bool {
         guard let scope else { return true }
         return note.folder == scope || note.folder.hasPrefix(scope + "/")

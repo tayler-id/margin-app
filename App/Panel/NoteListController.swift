@@ -88,37 +88,81 @@ import AppKit
     let scopeButton = NSPopUpButton(frame: .zero, pullsDown: false)
     /// Called with the chosen folder, or nil for All Notes.
     var onScope: ((String?) -> Void)?
+    /// Called when Show Notes Folder in Finder is chosen.
+    var onShowFolder: (() -> Void)?
+    /// The 30-point bar over the list that holds the folder menu (U6).
+    let header = NSView()
+    static let headerHeight: CGFloat = 30
+    let footer = ListFooter()
+    private static let showFolderItem = NSUserInterfaceItemIdentifier("ShowNotesFolder")
+    /// The folders and subtitle the menu was built from, so an unchanged list keeps its menu.
+    private var menuFolders: [String]?
+    private var menuSubtitle: String?
+    /// The menu item of the scope the list shows, which the menu goes back to after Show Notes Folder in Finder.
+    private var scopeIndex = 0
 
-    /// The folder menu over the scrolling list, which the panel lays out as the list.
+    /// "7 notes", or "3 of 120 notes" while searching (U7).
+    static func footerText(shown: Int, total: Int, searching: Bool) -> String {
+        let noun = { (count: Int) in count == 1 ? "note" : "notes" }
+        if searching { return "\(shown.formatted()) of \(total.formatted()) \(noun(total))" }
+        return shown == 0 ? "No notes" : "\(shown.formatted()) \(noun(shown))"
+    }
+
+    /// The header with the folder menu, the scrolling list, and the footer, which the panel lays
+    /// out as the list.
     private(set) lazy var view: NSView = {
         let column = NSView()
-        scopeButton.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        column.addSubview(scopeButton)
-        column.addSubview(scrollView)
+        for view in [scopeButton, header, scrollView, footer] { view.translatesAutoresizingMaskIntoConstraints = false }
+        header.addSubview(scopeButton)
+        for view in [header, scrollView, footer] { column.addSubview(view) }
         NSLayoutConstraint.activate([
-            scopeButton.topAnchor.constraint(equalTo: column.topAnchor),
-            scopeButton.leadingAnchor.constraint(equalTo: column.leadingAnchor, constant: 8),
-            scopeButton.trailingAnchor.constraint(lessThanOrEqualTo: column.trailingAnchor, constant: -8),
-            scrollView.topAnchor.constraint(equalTo: scopeButton.bottomAnchor, constant: 4),
+            header.topAnchor.constraint(equalTo: column.topAnchor),
+            header.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            header.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            header.heightAnchor.constraint(equalToConstant: Self.headerHeight),
+            scopeButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            scopeButton.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 6),
+            scopeButton.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -8),
+            scrollView.topAnchor.constraint(equalTo: header.bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: column.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: column.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: column.bottomAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: footer.topAnchor),
+            footer.leadingAnchor.constraint(equalTo: column.leadingAnchor),
+            footer.trailingAnchor.constraint(equalTo: column.trailingAnchor),
+            footer.bottomAnchor.constraint(equalTo: column.bottomAnchor),
         ])
         return column
     }()
 
-    func showFolders(_ folders: [String], scope: String?) {
-        let titles = ["All Notes"] + folders
-        if scopeButton.itemTitles != titles {
+    /// All Notes, with the notes folder as its subtitle and the home folder written as ~, then each
+    /// folder, then Show Notes Folder in Finder.
+    func showFolders(_ folders: [String], scope: String?, root: URL?) {
+        let subtitle = root.map { ($0.path as NSString).abbreviatingWithTildeInPath }
+        if menuFolders != folders || menuSubtitle != subtitle {
+            menuFolders = folders
+            menuSubtitle = subtitle
             scopeButton.removeAllItems()
-            scopeButton.addItems(withTitles: titles)
+            scopeButton.addItem(withTitle: "All Notes")
+            scopeButton.lastItem?.subtitle = subtitle
+            for folder in folders {
+                scopeButton.addItem(withTitle: folder)
+                scopeButton.lastItem?.representedObject = folder
+            }
+            scopeButton.menu?.addItem(.separator())
+            scopeButton.addItem(withTitle: "Show Notes Folder in Finder")
+            scopeButton.lastItem?.identifier = Self.showFolderItem
         }
-        scopeButton.selectItem(at: scope.flatMap { folders.firstIndex(of: $0) }.map { $0 + 1 } ?? 0)
+        scopeIndex = scope.flatMap { folders.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        scopeButton.selectItem(at: scopeIndex)
     }
 
     @objc func scopeChosen(_ sender: NSPopUpButton) {
-        onScope?(sender.indexOfSelectedItem <= 0 ? nil : sender.titleOfSelectedItem)
+        if sender.selectedItem?.identifier == Self.showFolderItem {
+            sender.selectItem(at: scopeIndex)
+            onShowFolder?()
+            return
+        }
+        onScope?(sender.selectedItem?.representedObject as? String)
     }
 
     /// The note on the selected row, nil when no note row is selected.
@@ -181,8 +225,7 @@ import AppKit
         tableView.delegate = self
         tableView.target = self
         tableView.doubleAction = #selector(renameClicked(_:))
-        scopeButton.controlSize = .small
-        scopeButton.font = .systemFont(ofSize: 12)
+        scopeButton.font = .systemFont(ofSize: 13, weight: .semibold)
         scopeButton.isBordered = false
         scopeButton.target = self
         scopeButton.action = #selector(scopeChosen(_:))
@@ -196,7 +239,7 @@ import AppKit
         scrollView.autohidesScrollers = true
     }
 
-    func show(_ results: [NoteMeta], query: String) {
+    func show(_ results: [NoteMeta], query: String, total: Int? = nil) {
         if query != self.query {
             self.query = query
             snippets.removeAll()
@@ -210,6 +253,7 @@ import AppKit
         // APFS ignores case by default, so a title that differs only in case is already taken.
         let taken = results.contains { $0.title.compare(typed, options: .caseInsensitive) == .orderedSame }
         createTitle = typed.isEmpty || taken ? nil : typed
+        footer.count.stringValue = Self.footerText(shown: rows.count, total: total ?? rows.count, searching: !query.isEmpty)
         var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
         items = sections.flatMap { section in (section.title.map { [Item.header($0)] } ?? []) + section.notes.map(Item.note) }

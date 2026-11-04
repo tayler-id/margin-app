@@ -282,6 +282,23 @@ final class AppModelTests: XCTestCase {
         await waitUntil { model.openNote == NoteID(relativePath: "A.md") }
     }
 
+    /// U6 and U7 through the panel's wiring: the footer counts matches out of the notes, and the
+    /// folder menu's last item shows the notes folder.
+    func testTheListFooterCountsMatchesAndTheFolderMenuShowsTheNotesFolder() async throws {
+        let field = NSSearchField()
+        let list = NoteListController()
+        var opened: [URL] = []
+        model.openInFinder = { opened.append($0) }
+        connectSearch(model: model, field: field, list: list)
+        XCTAssertEqual(list.footer.count.stringValue, "2 notes")
+        field.stringValue = "alph"
+        field.sendAction(field.action, to: field.target)
+        await waitUntil { list.footer.count.stringValue == "1 of 2 notes" }
+        list.scopeButton.selectItem(withTitle: "Show Notes Folder in Finder")
+        list.scopeChosen(list.scopeButton)
+        XCTAssertEqual(opened.map(\.standardizedFileURL), [root.standardizedFileURL])
+    }
+
     private func changed(_ name: String) async {
         await model.apply(FolderEvents(paths: [root.appendingPathComponent(name).path], rescan: false))
     }

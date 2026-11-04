@@ -23,7 +23,7 @@ extension XCTestCase {
     /// e2e test relies on: the status item exists, and the editor page reported the same bundle
     /// hash as App/Resources/Web/bundle-hash.txt. A stale web bundle fails every test here.
     @MainActor
-    func launchMargin(notes: [(path: String, text: String, modified: Date)] = [], file: StaticString = #filePath, line: UInt = #line) throws -> XCUIApplication {
+    func launchMargin(notes: [(path: String, text: String, modified: Date)] = [], arguments: [String] = [], file: StaticString = #filePath, line: UInt = #line) throws -> XCUIApplication {
         let saved = NSPasteboard.general.string(forType: .string)
         addTeardownBlock { @MainActor in
             NSPasteboard.general.clearContents()
@@ -40,7 +40,7 @@ extension XCTestCase {
         let app = XCUIApplication()
         // Notes the tests trash go to a folder beside the notes, never to the user's Trash. The notes
         // folder stays the last argument, which tests read back.
-        app.launchArguments = ["-MarginTrash", root.appendingPathExtension("trash").path, "-MarginNotesRoot", root.path]
+        app.launchArguments = ["-MarginTrash", root.appendingPathExtension("trash").path] + arguments + ["-MarginNotesRoot", root.path]
         app.launch()
         addTeardownBlock { @MainActor in app.terminate() }
 
