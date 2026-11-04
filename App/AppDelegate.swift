@@ -181,7 +181,16 @@ import OSLog
             _ = try? await editor.send(.runCommand(RunCommand(name: "focus")))
         }, closePanel: { [panel] in panel.close() }, askToUpdateLinks: { [panel] renamed in
             await LinkUpdateAlert.ask(renamed, over: panel.panel)
-        })
+        }, noteChanged: { [model, panel] in showOpenNote(model, in: panel) })
+        connectHeader(model: model, panel: panel, list: list, field: panel.searchField) { [weak self] action in
+            switch action {
+            case .copyHTML: self?.copyAsHTML(nil)
+            case .export: self?.exportNote(nil)
+            case .print: self?.printNote(nil)
+            case .trash: if let id = self?.model.openNote { self?.trash(id) }
+            case .pin, .rename, .reveal: break
+            }
+        }
         list.onReturnAction = { [panel] action in panel.band.show(hint: action) }
         list.onTrash = { [weak self] id in self?.trash(id) }
         list.onEmptyFolder = { [weak self] empty in self?.showEmptyFolder(empty) }

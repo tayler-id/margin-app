@@ -522,7 +522,11 @@ extension NoteListController: NSSearchFieldDelegate {
     /// ⌘R: the selected note's title goes into the search field to edit. The list stops searching
     /// until Enter renames the note, or Esc or focus leaving the field brings the search back.
     func beginRename(in field: NSSearchField) {
-        guard let id = selectedNote, let meta = metas[id] else { return }
+        if let id = selectedNote, let meta = metas[id] { beginRename(meta, in: field) }
+    }
+
+    /// `meta`'s title goes into the search field to edit, whichever row is selected.
+    func beginRename(_ meta: NoteMeta, in field: NSSearchField) {
         let query: String
         switch mode {
         case .search: query = field.stringValue

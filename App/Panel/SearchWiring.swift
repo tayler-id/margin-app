@@ -7,7 +7,8 @@ import AppKit
 @MainActor func connectSearch(
     model: AppModel, field: NSSearchField, list: NoteListController,
     focusEditor: @escaping @MainActor () async -> Void = {}, closePanel: @escaping @MainActor () -> Void = {},
-    askToUpdateLinks: @escaping @MainActor (AppModel.Renamed) async -> Bool = { _ in false }
+    askToUpdateLinks: @escaping @MainActor (AppModel.Renamed) async -> Bool = { _ in false },
+    noteChanged: @escaping @MainActor () -> Void = {}
 ) {
     field.sendsSearchStringImmediately = true
     field.target = list
@@ -54,7 +55,38 @@ import AppKit
         list.pinned = Set(model.pinned)
         list.show(model.results, query: model.query, total: model.notesListed ? model.scopedTotal : nil)
         list.follow(model.openNote)
+        noteChanged()
     }
-    model.onOpened = { [weak list] id in list?.follow(id) }
+    model.onOpened = { [weak list] id in
+        list?.follow(id)
+        noteChanged()
+    }
     model.onResultsChanged?()
+}
+
+/// Points the editor header at the open note.
+@MainActor func showOpenNote(_ model: AppModel, in panel: PanelController) {
+    let note = model.openNote.flatMap { id in model.notes.first { $0.id == id } }
+    panel.showHeader(note, pinned: note.map { model.pinned.contains($0.id) } ?? false)
+}
+
+/// Connects the editor header. Its menu sits over the open note, so Pin, Rename and Reveal act on
+/// that note, which a search can leave different from the selected row. `run` takes the rest.
+@MainActor func connectHeader(model: AppModel, panel: PanelController, list: NoteListController, field: NSSearchField, run: @escaping @MainActor (EditorHeader.Action) -> Void) {
+    let header = panel.editorHeader
+    header.onMode = { [weak model] mode in Task { await model?.setMode(mode) } }
+    model.onModeChanged = { [weak header] mode in header?.show(mode: mode) }
+    header.onAction = { [weak model, weak panel, weak list, weak field] action in
+        guard let model, let id = model.openNote else { return }
+        switch action {
+        case .pin: Task { await model.togglePin(id) }
+        case .reveal: model.reveal(id)
+        case .rename:
+            guard let note = model.notes.first(where: { $0.id == id }), let field else { return }
+            list?.beginRename(note, in: field)
+            panel?.focusSearch()
+        case .copyHTML, .export, .print, .trash: run(action)
+        }
+    }
+    header.show(mode: model.mode)
 }

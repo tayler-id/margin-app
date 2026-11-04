@@ -347,6 +347,42 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(listedAtStart, [false], "another folder starts unknown again")
     }
 
+    /// U11 through the panel's wiring: the header follows the open note and the mode, and its menu
+    /// acts on the open note even with another row selected.
+    func testTheEditorHeaderFollowsTheOpenNoteAndTheModeAndActsOnTheOpenNote() async throws {
+        let field = NSSearchField()
+        let list = NoteListController()
+        list.searchField = field
+        let panel = PanelController(editor: NSView(), list: list.view)
+        var revealed: [URL] = []
+        var passedOn: [EditorHeader.Action] = []
+        model.reveal = { revealed.append($0) }
+        connectSearch(model: model, field: field, list: list, noteChanged: { [model] in showOpenNote(model!, in: panel) })
+        connectHeader(model: model, panel: panel, list: list, field: field, run: { passedOn.append($0) })
+        let header = panel.editorHeader
+        XCTAssertEqual(header.title.title, "B", "the open note")
+        await model.open(NoteID(relativePath: "A.md"))
+        await waitUntil { header.title.title == "A" }
+        for (mode, active) in [(EditorMode.split, [false, true, false]), (.preview, [false, false, true]), (.edit, [true, false, false])] {
+            await model.setMode(mode)
+            XCTAssertEqual(header.modes.map(\.isActive), active, "⌘1, ⌘2 and ⌘3 reach the header")
+        }
+        editor.sent = []
+        header.onMode?(.split)
+        await waitUntil { model.mode == .split }
+        list.select(NoteID(relativePath: "B.md"))
+        XCTAssertEqual(list.selectedNote?.relativePath, "B.md", "another row is selected")
+        header.onAction?(.reveal)
+        XCTAssertEqual(revealed.map(\.standardizedFileURL), [root.appendingPathComponent("A.md").standardizedFileURL], "the header's Reveal shows the open note")
+        header.onAction?(.pin)
+        await waitUntil { model.pinned == [NoteID(relativePath: "A.md")] }
+        await waitUntil { header.noteMenu.itemArray[1].title == "Unpin Note" }
+        header.onAction?(.rename)
+        XCTAssertEqual(field.stringValue, "A", "the header's Rename edits the open note's title")
+        for action in [EditorHeader.Action.copyHTML, .export, .print, .trash] { header.onAction?(action) }
+        XCTAssertEqual(passedOn, [.copyHTML, .export, .print, .trash], "the rest go to the app delegate")
+    }
+
     private func changed(_ name: String) async {
         await model.apply(FolderEvents(paths: [root.appendingPathComponent(name).path], rescan: false))
     }

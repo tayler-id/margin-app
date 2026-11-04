@@ -364,8 +364,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Editor only, editor and preview, or preview only: ⌘1, ⌘2 and ⌘3. It outlives note switches.
     private(set) var mode: EditorMode = .edit
 
+    /// Called when the mode changes, so the editor header can show it.
+    var onModeChanged: ((EditorMode) -> Void)?
+
     func setMode(_ mode: EditorMode) async {
         self.mode = mode
+        onModeChanged?(mode)
         _ = try? await editor.send(.setMode(SetMode(mode: mode)))
     }
 

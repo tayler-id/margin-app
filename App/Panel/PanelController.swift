@@ -60,6 +60,10 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     /// The solid surface behind the editor column, so its text never sits on whatever the desktop
     /// shows through the glass (SPEC "Panel anatomy", U10).
     let editorSurface = SolidSurface(.textBackgroundColor)
+    let editorHeader = EditorHeader()
+    private lazy var headerHeight = editorHeader.heightAnchor.constraint(equalToConstant: 0)
+    /// Whether a note is open for the header to name.
+    private var headerNote = false
     private var firstRun: NSView?
     private(set) var emptyFolder: EmptyFolderView?
 
@@ -115,7 +119,9 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         panel.backgroundColor = .clear
         band.translatesAutoresizingMaskIntoConstraints = false
         editorSurface.translatesAutoresizingMaskIntoConstraints = false
-        for view in [band, list, divider, editorSurface, editor] { content.addSubview(view) }
+        editorHeader.translatesAutoresizingMaskIntoConstraints = false
+        editorHeader.isHidden = true
+        for view in [band, list, divider, editorSurface, editorHeader, editor] { content.addSubview(view) }
         NSLayoutConstraint.activate([
             band.topAnchor.constraint(equalTo: content.topAnchor),
             band.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -129,11 +135,15 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             divider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             divider.leadingAnchor.constraint(equalTo: list.trailingAnchor),
             divider.widthAnchor.constraint(equalToConstant: 1),
-            editorSurface.topAnchor.constraint(equalTo: editor.topAnchor),
+            editorHeader.topAnchor.constraint(equalTo: list.topAnchor),
+            editorHeader.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+            editorHeader.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            headerHeight,
+            editorSurface.topAnchor.constraint(equalTo: editorHeader.topAnchor),
             editorSurface.bottomAnchor.constraint(equalTo: editor.bottomAnchor),
             editorSurface.leadingAnchor.constraint(equalTo: editor.leadingAnchor),
             editorSurface.trailingAnchor.constraint(equalTo: editor.trailingAnchor),
-            editor.topAnchor.constraint(equalTo: list.topAnchor),
+            editor.topAnchor.constraint(equalTo: editorHeader.bottomAnchor),
             editor.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
             editor.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             editor.bottomAnchor.constraint(equalTo: content.bottomAnchor),
@@ -246,6 +256,19 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     var rememberedSize: CGSize?
     private var outsideClicks: Any?
 
+    /// The editor header shows `note`, and goes away with no note open, which gives the editor its height.
+    func showHeader(_ note: NoteMeta?, pinned: Bool) {
+        headerNote = note != nil
+        editorHeader.show(note, pinned: pinned)
+        placeHeader()
+    }
+
+    private func placeHeader() {
+        let shown = headerNote && firstRun == nil
+        editorHeader.isHidden = !shown
+        headerHeight.constant = shown ? EditorHeader.height : 0
+    }
+
     /// Shows `view` where the editor sits until showEditor() is called.
     func showFirstRun(_ view: NSView) {
         guard let content = panel.contentView else { return }
@@ -263,6 +286,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         list.isHidden = true
         divider.isHidden = true
         firstRun = view
+        placeHeader()
     }
 
     /// The view for an empty notes folder, on the editor's surface in the editor's place (U12).
@@ -301,6 +325,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         editorSurface.isHidden = false
         list.isHidden = !listShown
         divider.isHidden = !listShown
+        placeHeader()
     }
 
     /// ⌘L: the caret goes to the search field with its text selected, so typing replaces it.
