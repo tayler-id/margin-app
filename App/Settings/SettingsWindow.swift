@@ -10,6 +10,13 @@ import SwiftUI
     /// Why the folder just chosen cannot be used.
     var folderProblem: String?
     @ObservationIgnored var chooseFolder: () -> Void = {}
+    /// Opens a folder in Finder. Tests replace it.
+    @ObservationIgnored var openInFinder: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
+    /// Show in Finder, beside Choose….
+    func showFolder() {
+        if let folder { openInFinder(folder) }
+    }
     /// The panel's global shortcut. Change it through `setHotkey`, which tells native.
     private(set) var hotkey: KeyboardShortcuts.Shortcut?
     @ObservationIgnored var onHotkeyChange: (KeyboardShortcuts.Shortcut?) -> Void = { _ in }
@@ -123,6 +130,9 @@ struct SettingsView: View {
                             .accessibilityIdentifier("NotesFolderPath")
                         Button("Choose…") { model.chooseFolder() }
                             .accessibilityIdentifier("ChooseNotesFolder")
+                        Button("Show in Finder") { model.showFolder() }
+                            .disabled(model.folder == nil)
+                            .accessibilityIdentifier("ShowNotesFolder")
                     }
                 }
                 if let problem = model.folderProblem {
@@ -194,6 +204,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .tint(Color(nsColor: .labelColor))
         .focusEffectDisabled()
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)

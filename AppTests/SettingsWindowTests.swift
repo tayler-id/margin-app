@@ -13,6 +13,50 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(model.folderPath, "/Volumes/Stick/Notes")
     }
 
+    /// U19: Show in Finder opens the notes folder, and does nothing before one is chosen.
+    func testShowInFinderOpensTheNotesFolder() {
+        let model = SettingsModel()
+        var opened: [URL] = []
+        model.openInFinder = { opened.append($0) }
+        model.showFolder()
+        XCTAssertEqual(opened, [], "no folder yet")
+        let folder = URL(fileURLWithPath: "/Volumes/Stick/Notes", isDirectory: true)
+        model.folder = folder
+        model.showFolder()
+        XCTAssertEqual(opened, [folder])
+    }
+
+    /// U19: nothing in Settings draws the accent color. Controls draw it only in a key window, and
+    /// this one claims to be key without ever going on screen. Every switch and checkbox is on,
+    /// since an off control has nothing to tint.
+    func testNoSwitchOrCheckboxDrawsTheAccentColor() throws {
+        let model = SettingsModel()
+        model.show(editor: EditorSettings(profile: .github, fontFamily: .serif, fontSize: 16, maxLineWidth: 64, lineNumbers: true, spellCheck: true, remoteImages: true))
+        model.show(attachmentsFolder: "attachments", extraExtensions: ["txt", "markdown", "mdown", "text"])
+        model.show(launchAtLogin: true)
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            let hosting = NSHostingView(rootView: SettingsView(model: model))
+            let window = ClaimsToBeKeyWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 800), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: name)
+            window.contentView = hosting
+            hosting.layoutSubtreeIfNeeded()
+            let boxes = hosting.descendants.compactMap { $0 as? NSButton }.filter { String(describing: type(of: $0)).contains("FocusRing") }
+            XCTAssertGreaterThan(boxes.count, 0, "Settings has checkboxes to check")
+            XCTAssertEqual(Set(boxes.map(\.contentTintColor)), [.labelColor], "each checkbox is tinted labelColor")
+            XCTAssertGreaterThan(hosting.descendants.filter { $0 is NSSwitch }.count, 0, "Settings has switches to check")
+            let rep = try XCTUnwrap(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+            hosting.cacheDisplay(in: hosting.bounds, to: rep)
+            var saturated = 0
+            for y in 0..<rep.pixelsHigh {
+                for x in 0..<rep.pixelsWide {
+                    guard let color = rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.5 else { continue }
+                    if color.saturationComponent > 0.35, color.brightnessComponent > 0.3 { saturated += 1 }
+                }
+            }
+            XCTAssertEqual(saturated, 0, "saturated pixels in \(name.rawValue)")
+        }
+    }
+
     /// Settings shows the stored editor settings, and each change reaches native once.
     func testEachEditorChangeReachesNativeOnce() {
         let model = SettingsModel()
@@ -70,4 +114,12 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertFalse(settings.window.isVisible)
         XCTAssertFalse(settings.window.isReleasedWhenClosed, "closing keeps the window for the next ⌘,")
     }
+}
+
+/// A window AppKit draws as key, which is never ordered on screen.
+private final class ClaimsToBeKeyWindow: NSWindow {
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+    @objc var hasKeyAppearance: Bool { true }
+    @objc var hasMainAppearance: Bool { true }
 }
