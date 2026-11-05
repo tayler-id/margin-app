@@ -20,6 +20,8 @@ export default defineConfig({
   build: {
     outDir: "../App/Resources/Web",
     emptyOutDir: true,
+    // The page's font-src is 'self', so an inlined font is refused. Every asset stays a file.
+    assetsInlineLimit: 0,
   },
   plugins: [bundleHash()],
 });
