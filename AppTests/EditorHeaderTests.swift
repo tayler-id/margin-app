@@ -64,11 +64,11 @@ final class EditorHeaderTests: XCTestCase {
         header.onAction = { actions.append($0) }
         header.show(plan, pinned: false)
         let items = header.noteMenu.itemArray.dropFirst()
-        XCTAssertEqual(items.map { $0.isSeparatorItem ? "-" : $0.title }, ["Pin Note", "Rename…", "Reveal in Finder", "Copy as HTML", "Export…", "Print…", "-", "Move to Trash"])
+        XCTAssertEqual(items.map { $0.isSeparatorItem ? "-" : $0.title }, ["Pin Note", "Rename…", "Reveal in Finder", "Copy as HTML", "Export…", "Print…", "-", "Enter Full Screen", "-", "Move to Trash"])
         for item in items where !item.isSeparatorItem {
             header.noteMenu.menu?.performActionForItem(at: header.noteMenu.index(of: item))
         }
-        XCTAssertEqual(actions, [.pin, .rename, .reveal, .copyHTML, .export, .print, .trash])
+        XCTAssertEqual(actions, [.pin, .rename, .reveal, .copyHTML, .export, .print, .fullScreen, .trash])
         header.show(plan, pinned: true)
         XCTAssertEqual(header.noteMenu.itemArray[1].title, "Unpin Note")
     }

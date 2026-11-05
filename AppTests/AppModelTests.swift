@@ -381,6 +381,9 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(field.stringValue, "A", "the header's Rename edits the open note's title")
         for action in [EditorHeader.Action.copyHTML, .export, .print, .trash] { header.onAction?(action) }
         XCTAssertEqual(passedOn, [.copyHTML, .export, .print, .trash], "the rest go to the app delegate")
+        panel.screenFrame = { _ in NSRect(x: 0, y: 0, width: 1440, height: 875) }
+        header.onAction?(.fullScreen)
+        XCTAssertTrue(panel.isExpanded, "Enter Full Screen in the note menu grows the panel")
     }
 
     private func changed(_ name: String) async {

@@ -85,6 +85,7 @@ import AppKit
             guard let note = model.notes.first(where: { $0.id == id }), let field else { return }
             list?.beginRename(note, in: field)
             panel?.focusSearch()
+        case .fullScreen: panel?.toggleExpanded()
         case .copyHTML, .export, .print, .trash: run(action)
         }
     }

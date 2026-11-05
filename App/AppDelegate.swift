@@ -188,7 +188,7 @@ import OSLog
             case .export: self?.exportNote(nil)
             case .print: self?.printNote(nil)
             case .trash: if let id = self?.model.openNote { self?.trash(id) }
-            case .pin, .rename, .reveal: break
+            case .pin, .rename, .reveal, .fullScreen: break
             }
         }
         list.onReturnAction = { [panel] action in panel.band.show(hint: action) }

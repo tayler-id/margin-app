@@ -58,7 +58,7 @@ final class ModeButton: NSButton {
 /// The 38-point bar over the editor column (SPEC "Panel anatomy", U11): the open note's folder and
 /// title, the mode buttons and the note menu, with a hairline along the bottom.
 final class EditorHeader: NSView {
-    enum Action: Equatable { case pin, rename, reveal, copyHTML, export, print, trash }
+    enum Action: Equatable { case pin, rename, reveal, copyHTML, export, print, fullScreen, trash }
 
     static let height: CGFloat = 38
 
@@ -70,6 +70,7 @@ final class EditorHeader: NSView {
         ModeButton(.preview, name: "Preview", symbol: "eye", key: "⌘3"),
     ]
     let noteMenu = NSPopUpButton(frame: .zero, pullsDown: true)
+    let fullScreenItem = NSMenuItem(title: "Enter Full Screen", action: nil, keyEquivalent: "")
     let hairline = SolidSurface(.separatorColor)
     /// Called with the mode a button asks for.
     var onMode: ((EditorMode) -> Void)?
@@ -149,6 +150,8 @@ final class EditorHeader: NSView {
         ]
         for (item, action) in items { add(item, action) }
         noteMenu.menu?.addItem(.separator())
+        add(fullScreenItem, .fullScreen)
+        noteMenu.menu?.addItem(.separator())
         add(NSMenuItem(title: "Move to Trash", action: nil, keyEquivalent: ""), .trash)
     }
 
@@ -171,6 +174,10 @@ final class EditorHeader: NSView {
             .font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.labelColor,
         ])
         pinItem.title = pinned ? "Unpin Note" : "Pin Note"
+    }
+
+    func show(expanded: Bool) {
+        fullScreenItem.title = expanded ? "Exit Full Screen" : "Enter Full Screen"
     }
 
     func show(mode: EditorMode) {

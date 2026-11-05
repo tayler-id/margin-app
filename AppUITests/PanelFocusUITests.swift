@@ -24,16 +24,27 @@ final class PanelFocusUITests: XCTestCase {
 
     @MainActor
     func testControlCommandFFillsTheScreenAndPutsThePanelBack() throws {
+        try fillsTheScreen(with: [.control, .command], named: "⌃⌘F")
+    }
+
+    /// XCUITest synthesizes this event, so a physical press is still M11.8's own proof.
+    @MainActor
+    func testGlobeFFillsTheScreenAndPutsThePanelBack() throws {
+        try fillsTheScreen(with: .function, named: "Globe-F")
+    }
+
+    @MainActor
+    private func fillsTheScreen(with flags: XCUIElement.KeyModifierFlags, named name: String) throws {
         let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())])
         app.statusItems["MarginStatusItem"].click()
         let panel = app.panel
         XCTAssertTrue(panel.waitForExistence(timeout: 5), "the status item opened the panel")
         let resting = panel.frame
         let screen = try XCTUnwrap(NSScreen.main?.visibleFrame, "a screen to fill")
-        app.typeKey("f", modifierFlags: [.control, .command])
-        XCTAssertEqual(wait(panel, toBe: screen.size), screen.size, "⌃⌘F filled the screen's visible frame")
-        app.typeKey("f", modifierFlags: [.control, .command])
-        XCTAssertEqual(wait(panel, toBe: resting.size), resting.size, "⌃⌘F again put the panel back")
+        app.typeKey("f", modifierFlags: flags)
+        XCTAssertEqual(wait(panel, toBe: screen.size), screen.size, "\(name) filled the screen's visible frame")
+        app.typeKey("f", modifierFlags: flags)
+        XCTAssertEqual(wait(panel, toBe: resting.size), resting.size, "\(name) again put the panel back")
         XCTAssertEqual(panel.frame, resting, "where it was")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "Esc closed the panel")

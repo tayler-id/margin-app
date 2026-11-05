@@ -66,6 +66,11 @@ import AppKit
         pin.keyEquivalentModifierMask = [.command, .shift]
         let fullScreen = window.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         fullScreen.keyEquivalentModifierMask = [.control, .command]
+        // AppKit keeps an Fn mask on this action alone, and rewrites the title to its own.
+        let globe = window.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        globe.keyEquivalentModifierMask = .function
+        globe.isHidden = true
+        globe.allowsKeyEquivalentWhenHidden = true
         main.addItem(submenu: window)
 
         return main

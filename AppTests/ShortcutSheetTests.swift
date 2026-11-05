@@ -24,6 +24,12 @@ final class ShortcutSheetTests: XCTestCase {
         XCTAssertEqual(Array(rows.drop { $0.place == "Panel" }), NoteListController.fieldShortcuts.map(\.row))
     }
 
+    /// Globe-F sits on a hidden item of its own, and Mac menus write it as fn F.
+    func testFullScreenIsOneRowWithBothItsKeys() {
+        let rows = ShortcutSheet.rows(menu: MainMenu.make(), field: []).filter { $0.action == "Enter Full Screen" }
+        XCTAssertEqual(rows.map(\.keys), ["⌃⌘F fn F"])
+    }
+
     func testEverySearchFieldKeyTheSheetListsIsOneTheFieldHandles() {
         let list = NoteListController()
         let field = NSSearchField()

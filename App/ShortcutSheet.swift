@@ -23,7 +23,7 @@ import AppKit
         let key = item.keyEquivalent
         if key.count == 1, let character = key.first, character.isUppercase { modifiers.insert(.shift) }
         let names = ["\r": "↩", "\u{8}": "⌫", "\u{7F}": "⌫", "\u{1B}": "Esc", "\t": "Tab", " ": "Space"]
-        var written = ""
+        var written = modifiers.contains(.function) ? "fn " : ""
         if modifiers.contains(.control) { written += "⌃" }
         if modifiers.contains(.option) { written += "⌥" }
         if modifiers.contains(.shift) { written += "⇧" }

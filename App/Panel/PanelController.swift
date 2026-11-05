@@ -1,4 +1,7 @@
 import AppKit
+import os
+
+private let log = Logger(subsystem: "com.tayler.margin", category: "panel")
 
 final class MarginPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -18,12 +21,13 @@ final class MarginPanel: NSPanel {
         onCancel?()
     }
 
-    /// Globe-F and ⌃⌘F, which macOS sends as Enter Full Screen. The panel grows to fill the screen
-    /// instead of taking a full screen Space of its own.
+    /// Enter Full Screen from the Window menu. The panel grows to fill the screen instead of taking
+    /// a full screen Space of its own.
     var onToggleFullScreen: (() -> Void)?
     var isExpanded: () -> Bool = { false }
 
     override func toggleFullScreen(_ sender: Any?) {
+        log.notice("full screen from the menu")
         onToggleFullScreen?()
     }
 
@@ -404,6 +408,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         }
         panel.makeFirstResponder(searchField)
         watchOutsideClicks()
+        watchFullScreenKeys()
         onOpened?(panel, searchField.currentEditor() != nil)
     }
 
@@ -424,9 +429,43 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     /// The frame a full screen panel fills. Tests replace it.
     var screenFrame: @MainActor (NSPanel) -> NSRect? = { ($0.screen ?? NSScreen.main)?.visibleFrame }
     /// Where the panel sat before it went full screen, or nil when it is not full screen.
-    private(set) var expandedFrom: NSRect?
+    private(set) var expandedFrom: NSRect? {
+        didSet { editorHeader.show(expanded: expandedFrom != nil) }
+    }
     private var tookFocus = false
+    private var fullScreenKeys: Any?
     var isExpanded: Bool { expandedFrom != nil }
+
+    /// Globe-F alone, or ⌃⌘F. One more modifier makes it some other shortcut.
+    static func isFullScreenKey(_ event: NSEvent) -> Bool {
+        guard event.charactersIgnoringModifiers?.lowercased() == "f" else { return false }
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
+        return flags == .function || flags == [.control, .command]
+    }
+
+    /// Takes Globe-F and ⌃⌘F ahead of the page and the menus, and returns any other key. A held key
+    /// repeats, and a repeat is swallowed so the panel does not flicker and the page types nothing.
+    func takeFullScreenKey(_ event: NSEvent) -> NSEvent? {
+        guard event.window === panel, Self.isFullScreenKey(event) else { return event }
+        if !event.isARepeat {
+            log.notice("full screen from \(event.modifierFlags.contains(.function) ? "Globe-F" : "⌃⌘F", privacy: .public)")
+            toggleExpanded()
+        }
+        return nil
+    }
+
+    private func watchFullScreenKeys() {
+        guard fullScreenKeys == nil else { return }
+        fullScreenKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return takeFullScreenKey(event)
+        }
+    }
+
+    private func stopWatchingFullScreenKeys() {
+        if let fullScreenKeys { NSEvent.removeMonitor(fullScreenKeys) }
+        fullScreenKeys = nil
+    }
 
     /// Globe-F and ⌃⌘F: the panel fills the screen as a writing view, and the same keys put it back.
     func toggleExpanded() {
@@ -438,6 +477,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             expandedFrom = panel.frame
             panel.setFrame(screen, display: true, animate: animate)
         }
+        log.notice("panel frame \(NSStringFromRect(self.panel.frame), privacy: .public), expanded \(self.isExpanded, privacy: .public)")
     }
 
     /// Called after every open with the panel and whether the search field holds focus.
@@ -459,6 +499,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             guard let self, !gone.done else { return }
             gone.done = true
             stopWatchingOutsideClicks()
+            stopWatchingFullScreenKeys()
             expandedFrom = nil
             orderOut(panel)
             if tookFocus {
