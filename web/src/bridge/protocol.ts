@@ -24,6 +24,8 @@ export interface EditorSettings {
   lineNumbers: boolean;
   spellCheck: boolean;
   remoteImages: boolean;
+  /** Hides Markdown marks away from the caret. */
+  hideSyntax: boolean;
 }
 
 /** One line of the shortcut sheet: the keys as menus write them, what they do, and where they work. */
@@ -207,6 +209,7 @@ function settings(r: Reader): EditorSettings {
     lineNumbers: r.boolean("lineNumbers"),
     spellCheck: r.boolean("spellCheck"),
     remoteImages: r.boolean("remoteImages"),
+    hideSyntax: r.boolean("hideSyntax"),
   };
   if (r.has("maxLineWidth")) decoded.maxLineWidth = r.wholeNumber("maxLineWidth");
   return r.done(decoded);

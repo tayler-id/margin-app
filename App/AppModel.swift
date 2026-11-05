@@ -281,7 +281,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         settings.editor
     }
 
-    /// ⌘+, ⌘- and ⌘0: one point bigger or smaller, within 10 to 32, or back to 14. The size is kept.
+    /// ⌘+, ⌘- and ⌘0: one point bigger or smaller, within 10 to 32, or back to the default. The size is kept.
     func changeFontSize(_ change: FontSizeChange) async {
         let size = switch change {
         case .bigger: settings.fontSize + 1
@@ -290,6 +290,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         settings.fontSize = min(max(size, Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
         await sendSettings()
+    }
+
+    /// ⌘⇧M: hidden syntax on or off, and the choice is kept.
+    func toggleHideSyntax() async {
+        await change(.hideSyntax(!settings.hideSyntax))
     }
 
     /// Applies one editor setting from Settings and shows it in the open note. Remote images

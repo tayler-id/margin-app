@@ -72,7 +72,7 @@ test("the footer counts the note, or the selection when there is one, and follow
 
 test("setSettings sets the editor and preview text size, and preview headings scale with it", async ({ page }) => {
   await openNote(page, "# Title\n\nbody `code`\n\n```\nfenced\n```");
-  await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 18, lineNumbers: false, spellCheck: true, remoteImages: true } });
+  await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 18, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: false } });
   expect(await page.locator(".cm-content").evaluate((node) => getComputedStyle(node).fontSize)).toBe("18px");
   await receive(page, { type: "setMode", mode: "preview" });
   const size = (selector: string) => page.locator(`.preview ${selector}`).first().evaluate((node) => parseFloat(getComputedStyle(node).fontSize));

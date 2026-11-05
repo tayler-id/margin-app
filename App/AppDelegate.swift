@@ -432,6 +432,14 @@ import OSLog
         changeFontSize(.reset)
     }
 
+    /// ⌘⇧M, which Settings shows too.
+    @objc func toggleHideSyntax(_ sender: Any?) {
+        Task { [model, settings, settingsWindow] in
+            await model.toggleHideSyntax()
+            settingsWindow.model.show(editor: settings.editor)
+        }
+    }
+
     /// ⌘+, ⌘- and ⌘0, which Settings shows too.
     private func changeFontSize(_ change: AppModel.FontSizeChange) {
         Task { [model, settings, settingsWindow] in
@@ -511,6 +519,7 @@ extension AppDelegate: NSMenuItemValidation {
     /// focused trashes nothing.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleLaunchAtLogin(_:)) { menuItem.state = loginItem.isEnabled ? .on : .off }
+        if menuItem.action == #selector(toggleHideSyntax(_:)) { menuItem.state = settings.hideSyntax ? .on : .off }
         if menuItem.action == #selector(togglePinNote(_:)) {
             let id = list.selectedNote ?? model.openNote
             menuItem.title = id.map(model.pinned.contains) == true ? "Unpin Note" : "Pin Note"

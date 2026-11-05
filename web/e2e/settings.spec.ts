@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openEditorPage, receive } from "./editor-page";
 
-const defaults = { profile: "all", fontFamily: "system", fontSize: 14, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true };
+const defaults = { profile: "all", fontFamily: "system", fontSize: 14, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: false };
 
 async function open(page: Page, text: string, settings: Partial<typeof defaults> = {}): Promise<void> {
   await openEditorPage(page);

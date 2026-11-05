@@ -31,7 +31,7 @@ final class SettingsWindowTests: XCTestCase {
     /// since an off control has nothing to tint.
     func testNoSwitchOrCheckboxDrawsTheAccentColor() throws {
         let model = SettingsModel()
-        model.show(editor: EditorSettings(profile: .github, fontFamily: .serif, fontSize: 16, maxLineWidth: 64, lineNumbers: true, spellCheck: true, remoteImages: true))
+        model.show(editor: EditorSettings(profile: .github, fontFamily: .serif, fontSize: 16, maxLineWidth: 64, lineNumbers: true, spellCheck: true, remoteImages: true, hideSyntax: true))
         model.show(attachmentsFolder: "attachments", extraExtensions: ["txt", "markdown", "mdown", "text"])
         model.show(launchAtLogin: true)
         for name in [NSAppearance.Name.aqua, .darkAqua] {
@@ -62,15 +62,17 @@ final class SettingsWindowTests: XCTestCase {
         let model = SettingsModel()
         var told: [AppSettings.EditorSetting] = []
         model.onEditorChange = { told.append($0) }
-        let stored = EditorSettings(profile: .github, fontFamily: .serif, fontSize: 16, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false)
+        let stored = EditorSettings(profile: .github, fontFamily: .serif, fontSize: 16, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false, hideSyntax: true)
         model.show(editor: stored)
         XCTAssertEqual(model.editor, stored)
         XCTAssertTrue(told.isEmpty, "filling the window tells native nothing")
         model.change(.maxLineWidth(64))
         model.change(.spellCheck(true))
+        model.change(.hideSyntax(false))
         XCTAssertEqual(model.editor.maxLineWidth, 64)
         XCTAssertEqual(model.editor.spellCheck, true)
-        XCTAssertEqual(told, [.maxLineWidth(64), .spellCheck(true)])
+        XCTAssertEqual(model.editor.hideSyntax, false)
+        XCTAssertEqual(told, [.maxLineWidth(64), .spellCheck(true), .hideSyntax(false)])
     }
 
     /// A file change reaches native once, and a name that cannot be a folder says why instead.

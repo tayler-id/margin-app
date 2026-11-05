@@ -22,6 +22,8 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var lineNumbers: Bool
     var spellCheck: Bool
     var remoteImages: Bool
+    /// Hides Markdown marks away from the caret.
+    var hideSyntax: Bool
 }
 
 struct OpenDocument: Codable, Equatable, Sendable {

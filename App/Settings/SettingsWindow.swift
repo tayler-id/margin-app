@@ -39,6 +39,7 @@ import SwiftUI
         case .lineNumbers(let on): editor.lineNumbers = on
         case .spellCheck(let on): editor.spellCheck = on
         case .remoteImages(let on): editor.remoteImages = on
+        case .hideSyntax(let on): editor.hideSyntax = on
         }
         onEditorChange(setting)
     }
@@ -168,6 +169,8 @@ struct SettingsView: View {
                     .accessibilityIdentifier("LineNumbers")
                 Toggle("Check spelling", isOn: setting(\.spellCheck, { .spellCheck($0) }))
                     .accessibilityIdentifier("SpellCheck")
+                Toggle("Hide Markdown syntax away from the caret", isOn: setting(\.hideSyntax, { .hideSyntax($0) }))
+                    .accessibilityIdentifier("HideSyntax")
                 Toggle("Load remote images in the preview", isOn: setting(\.remoteImages, { .remoteImages($0) }))
                     .accessibilityIdentifier("RemoteImages")
             }

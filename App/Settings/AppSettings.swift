@@ -34,12 +34,12 @@ final class MemorySettings: SettingsStorage {
 
     /// One editor setting the user changed in Settings.
     enum EditorSetting: Equatable, Sendable {
-        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool)
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool)
     }
 
     /// Every editor setting, as the page receives them.
     var editor: EditorSettings {
-        EditorSettings(profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck, remoteImages: remoteImages)
+        EditorSettings(profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck, remoteImages: remoteImages, hideSyntax: hideSyntax)
     }
 
     func apply(_ setting: EditorSetting) {
@@ -51,6 +51,7 @@ final class MemorySettings: SettingsStorage {
         case .lineNumbers(let on): lineNumbers = on
         case .spellCheck(let on): spellCheck = on
         case .remoteImages(let on): remoteImages = on
+        case .hideSyntax(let on): hideSyntax = on
         }
     }
 
@@ -113,6 +114,11 @@ final class MemorySettings: SettingsStorage {
     var lineNumbers: Bool {
         get { defaults.object(forKey: "lineNumbers") as? Bool ?? false }
         set { defaults.set(newValue, forKey: "lineNumbers") }
+    }
+
+    var hideSyntax: Bool {
+        get { defaults.object(forKey: "hideSyntax") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "hideSyntax") }
     }
 
     var spellCheck: Bool {

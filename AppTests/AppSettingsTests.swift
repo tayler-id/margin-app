@@ -33,15 +33,15 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testEditorSettingsStartAtTheSpecsDefaults() {
-        XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true))
+        XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true))
     }
 
     func testEachEditorSettingIsKeptAndALineWidthTurnedOffStaysOff() {
         let storage = MemorySettings()
-        for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false)] {
+        for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false), .hideSyntax(false)] {
             AppSettings(defaults: storage).apply(setting)
         }
-        XCTAssertEqual(AppSettings(defaults: storage).editor, EditorSettings(profile: .obsidian, fontFamily: .serif, fontSize: 17, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false))
+        XCTAssertEqual(AppSettings(defaults: storage).editor, EditorSettings(profile: .obsidian, fontFamily: .serif, fontSize: 17, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false, hideSyntax: false))
         AppSettings(defaults: storage).apply(.maxLineWidth(80))
         XCTAssertEqual(AppSettings(defaults: storage).editor.maxLineWidth, 80)
     }

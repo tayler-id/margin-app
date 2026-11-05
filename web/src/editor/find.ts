@@ -24,6 +24,19 @@ const findState = StateField.define<FindState>({
   provide: (field) => showPanel.from(field, (state) => (state.open ? createPanel : null)),
 });
 
+/** The open find bar's matches, the same array until they change. */
+export const findMatches = (state: EditorState): readonly Span[] => state.field(findState).matches;
+
+/** The lines that hold a match of the open find bar, which hidden syntax leaves showing. */
+export function findMatchLines(state: EditorState): ReadonlySet<number> {
+  const lines = new Set<number>();
+  for (const { from, to } of findMatches(state)) {
+    lines.add(state.doc.lineAt(from).number);
+    lines.add(state.doc.lineAt(to).number);
+  }
+  return lines;
+}
+
 function matchesOf(state: EditorState): Span[] {
   const find = state.field(findState);
   return find.open ? find.matches : findAll(state.doc.toString(), find.query);

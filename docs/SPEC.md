@@ -141,6 +141,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘⇧R | Reveal the note in Finder | Panel |
 | ⌘\ | Show or hide the note list | Panel |
 | ⌘1 ⌘2 ⌘3 | Editor, split, preview | Panel |
+| ⌘⇧M | Hide or show Markdown syntax away from the caret | Panel |
 | ⌘⇧P | Pin or unpin the panel | Panel |
 | ⌥⌘P | Pin or unpin the selected note | Panel |
 | ⌃⌘F, Globe-F | Fill the screen with the panel, or put it back | Panel |

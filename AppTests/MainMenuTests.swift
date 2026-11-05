@@ -52,6 +52,14 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(item.action, #selector(NSWindow.toggleFullScreen(_:)))
     }
 
+    /// ⌘⇧M switches hidden syntax (U15).
+    func testCommandShiftMIsHideMarkdownSyntaxInTheViewMenu() throws {
+        let view = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "View" }?.submenu)
+        let item = try XCTUnwrap(view.items.first { $0.keyEquivalent == "m" && $0.keyEquivalentModifierMask == [.command, .shift] })
+        XCTAssertEqual(item.title, "Hide Markdown Syntax")
+        XCTAssertEqual(item.action, #selector(AppDelegate.toggleHideSyntax(_:)))
+    }
+
     /// ⌘W closes the panel and ⌘⇧P pins it.
     func testCloseAndPinKeysAreInTheWindowMenu() throws {
         let window = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Window" }?.submenu)

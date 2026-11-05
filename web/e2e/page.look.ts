@@ -16,6 +16,9 @@ test("renders a note on the editor page", async ({ page }) => {
   await page.emulateMedia({ colorScheme: appearance });
   await page.setViewportSize({ width: Number(required("LOOK_WIDTH")), height: Number(required("LOOK_HEIGHT")) });
   await openEditorPage(page);
+  if (process.env.LOOK_HIDE) {
+    await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true } });
+  }
   await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: readFileSync(required("LOOK_NOTE"), "utf8"), profile: "all" });
   await page.addStyleTag({ content: `html { background: ${appearance === "dark" ? "#1f1f21" : "#fbfbfa"}; }` });
   await page.locator(".cm-line").first().waitFor();

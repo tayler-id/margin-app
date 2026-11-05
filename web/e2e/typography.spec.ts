@@ -54,7 +54,7 @@ for (const [words, size, weight, tracking, lineHeight, above] of [
 
 test("the text column is centered, with at least 32 px each side at any width", async ({ page }) => {
   await open(page);
-  await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true } });
+  await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: false } });
   const sides = () =>
     page.locator(".cm-content").evaluate((node) => {
       const content = node.getBoundingClientRect();

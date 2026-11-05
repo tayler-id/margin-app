@@ -1127,13 +1127,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(sizes().last, 15)
         editor.sent = []
         await sized.sendSettings()
-        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true)))])
+        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true)))])
+    }
+
+    /// ⌘⇧M flips the setting, and the page hears each flip.
+    func testHideSyntaxFlipsAndReachesThePage() async {
+        let flips = { [editor] in
+            editor.sent.compactMap { message -> Bool? in
+                if case .setSettings(let settings) = message { settings.settings.hideSyntax } else { nil }
+            }
+        }
+        await model.toggleHideSyntax()
+        await model.toggleHideSyntax()
+        XCTAssertEqual(flips(), [false, true])
+        XCTAssertEqual(editor.reloads, [], "the page keeps its place")
     }
 
     /// A setting changed in Settings reaches the open note at once.
     func testAnEditorSettingReachesThePageAtOnce() async {
         await model.change(.lineNumbers(true))
-        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: true, spellCheck: true, remoteImages: true)))])
+        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: true, spellCheck: true, remoteImages: true, hideSyntax: true)))])
         XCTAssertEqual(editor.reloads, [])
     }
 
