@@ -3,15 +3,24 @@ import AppKit
 /// The native rows of the ⌘/ shortcut sheet, read from the menu and the search field's key table,
 /// so the sheet lists what the code binds.
 @MainActor enum ShortcutSheet {
-    /// A row for every menu item with a key equivalent, items that share a title on one row, then `field`.
+    /// The sheet's native rows. They read MainMenu.make(), since AppKit adds rows of its own and
+    /// rewrites keys in the live menu.
+    static func nativeRows() -> [ShortcutRow] {
+        rows(menu: MainMenu.make(), field: NoteListController.fieldShortcuts.map(\.row))
+    }
+
+    /// A row for every menu item with a key equivalent, grouped by its menu, items that share a
+    /// title on one row, then `field`.
     static func rows(menu: NSMenu, field: [ShortcutRow]) -> [ShortcutRow] {
         var panel: [ShortcutRow] = []
-        for item in menu.items.flatMap({ $0.submenu?.items ?? [] }) where !item.keyEquivalent.isEmpty {
-            let keys = written(item)
-            if let index = panel.firstIndex(where: { $0.action == item.title }) {
-                panel[index].keys += " \(keys)"
-            } else {
-                panel.append(ShortcutRow(keys: keys, action: item.title, place: "Panel"))
+        for top in menu.items {
+            for item in top.submenu?.items ?? [] where !item.keyEquivalent.isEmpty {
+                let keys = written(item)
+                if let index = panel.firstIndex(where: { $0.action == item.title }) {
+                    panel[index].keys += " \(keys)"
+                } else {
+                    panel.append(ShortcutRow(keys: keys, action: item.title, place: top.submenu?.title ?? top.title))
+                }
             }
         }
         return panel + field

@@ -479,7 +479,7 @@ extension NoteListController: NSSearchFieldDelegate {
     static let fieldShortcuts: [(selector: Selector, row: ShortcutRow)] = [
         (#selector(NSResponder.moveDown(_:)), ShortcutRow(keys: "↓", action: "Select the next note", place: "Search field")),
         (#selector(NSResponder.moveUp(_:)), ShortcutRow(keys: "↑", action: "Select the previous note", place: "Search field")),
-        (#selector(NSResponder.insertNewline(_:)), ShortcutRow(keys: "↩", action: "Open the selected note, or create one from the Create row", place: "Search field")),
+        (#selector(NSResponder.insertNewline(_:)), ShortcutRow(keys: "↩", action: "Open the note, or create one", place: "Search field")),
         (#selector(NSResponder.cancelOperation(_:)), ShortcutRow(keys: "Esc", action: "Clear the search, then close the panel", place: "Search field")),
     ]
 

@@ -1,7 +1,8 @@
 import type { ShortcutRow } from "../bridge/protocol";
-import { editorShortcuts } from "./shortcuts";
+import { sheetShortcuts } from "./shortcuts";
 
-const order = ["Panel", "Search field", "Editor"];
+/** The groups in reading order, the ones used most first. */
+const order = ["Note", "View", "Window", "Edit", "Search field", "Format", "Blocks", "Lists", "Links", "Find", "Margin"];
 
 let open: { close(): void } | undefined;
 
@@ -22,7 +23,7 @@ export function toggleShortcutSheet(native: readonly ShortcutRow[], restore: () 
     open.close();
     return;
   }
-  const rows = [...native, ...editorShortcuts.map(({ keys, action }) => ({ keys, action, place: "Editor" }))];
+  const rows = [...native, ...sheetShortcuts.map(({ keys, action, group }) => ({ keys, action, place: group }))];
   const places = [...order.filter((place) => rows.some((row) => row.place === place)), ...new Set(rows.map((row) => row.place).filter((place) => !order.includes(place)))];
 
   const backdrop = element("div", "sheet-backdrop");
@@ -35,16 +36,17 @@ export function toggleShortcutSheet(native: readonly ShortcutRow[], restore: () 
   done.type = "button";
   const header = element("header", "");
   header.append(element("h2", "", "Keyboard Shortcuts"), done);
-  sheet.append(header);
+  const body = element("div", "sheet-body");
+  sheet.append(header, body);
   for (const place of places) {
     const section = element("section", "");
     section.append(element("h3", "", place));
     for (const row of rows.filter((candidate) => candidate.place === place)) {
       const line = element("div", "sheet-row");
-      line.append(element("kbd", "sheet-keys", row.keys), element("span", "sheet-action", row.action));
+      line.append(element("span", "sheet-action", row.action), element("kbd", "sheet-keys", row.keys));
       section.append(line);
     }
-    sheet.append(section);
+    body.append(section);
   }
   backdrop.append(sheet);
 

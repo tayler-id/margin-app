@@ -20,6 +20,8 @@
   --keycap-fill: rgba(0, 0, 0, 0.06);
   /* Inline code and fenced blocks in the editor. The preview has its own --code-surface. */
   --code-fill: rgba(0, 0, 0, 0.05);
+  /* Solid, so no note text shows through a sheet full of small type. */
+  --sheet-surface: rgb(255, 255, 255);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -40,6 +42,7 @@
     --chosen: rgba(255, 255, 255, 0.14);
     --keycap-fill: rgba(255, 255, 255, 0.1);
     --code-fill: rgba(255, 255, 255, 0.08);
+    --sheet-surface: rgb(44, 44, 46);
   }
 }
 
@@ -231,25 +234,27 @@ body {
   margin-left: 2px;
 }
 
-/* The ⌘/ shortcut sheet: a neutral surface with hairline rows, keys in the label color. */
+/* The ⌘/ shortcut sheet, laid out as menus are: the action leads and its keys sit quiet at the
+   right, with no rule between rows. Groups flow into as many 240 px columns as fit. */
 .sheet-backdrop {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 16px;
   background: var(--scrim);
 }
 
 .sheet {
-  width: min(520px, 100%);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(860px, 100%);
   max-height: 100%;
-  overflow: auto;
-  padding: 14px 18px;
   border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--toast-surface);
+  border-radius: 12px;
+  background: var(--sheet-surface);
   color: var(--label);
   font: -apple-system-body;
   font-size: 12px;
@@ -258,8 +263,11 @@ body {
 
 .sheet header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--hairline);
 }
 
 .sheet h2 {
@@ -268,8 +276,21 @@ body {
   font-weight: 600;
 }
 
+.sheet-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 16px 14px;
+  columns: 240px;
+  column-gap: 32px;
+}
+
+.sheet section {
+  padding-top: 12px;
+  break-inside: avoid;
+}
+
 .sheet h3 {
-  margin: 14px 0 4px;
+  margin: 0 0 3px;
   color: var(--secondary-label);
   font-size: 10px;
   font-weight: 700;
@@ -278,21 +299,25 @@ body {
 }
 
 .sheet-row {
-  display: grid;
-  grid-template-columns: 76px 1fr;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 12px;
-  padding: 3px 0;
-  border-top: 1px solid var(--hairline);
-}
-
-.sheet-keys {
-  color: var(--label);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
+  line-height: 21px;
 }
 
 .sheet-action {
+  overflow: hidden;
+  color: var(--label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-keys {
+  flex: none;
   color: var(--secondary-label);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
 }
 
 .sheet-done {
