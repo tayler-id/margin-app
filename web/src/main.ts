@@ -250,6 +250,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       searchTerms,
       EditorState.readOnly.of(readOnly),
       EditorView.editable.of(!readOnly),
+      readOnly ? [] : placeholder("Start writing, or type / to insert a block"),
       // A read-only note still takes focus, so its text can be selected and searched.
       readOnly ? EditorView.contentAttributes.of({ tabindex: "0" }) : [],
     ],

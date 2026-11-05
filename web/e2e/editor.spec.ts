@@ -81,10 +81,11 @@ test("until a note opens, the editor refuses typing and says how to create a not
   await page.keyboard.press("Enter");
   await expect(hint).toHaveCount(1);
   await receive(page, { type: "openDocument", epoch: 1, id: "Fresh.md", text: "", profile: "all" });
-  await expect(hint).toHaveCount(0);
+  await expect(hint).toHaveText("Start writing, or type / to insert a block");
   await page.locator(".cm-content").click();
   await page.keyboard.type("kept");
   await expect(page.locator(".cm-content")).toHaveText("kept");
+  await expect(hint).toHaveCount(0);
 });
 
 test("closeDocument for the open note returns the editor to the hint, and one for another note does nothing", async ({ page }) => {

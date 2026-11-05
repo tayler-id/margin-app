@@ -112,6 +112,25 @@ body {
   font-size: 12px;
 }
 
+/* The popover and the slash list fade in (SPEC "Panel anatomy", U20). */
+@keyframes margin-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.cm-popover,
+.cm-tooltip-autocomplete {
+  animation: margin-fade 0.12s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-popover,
+  .cm-tooltip-autocomplete {
+    animation: none;
+  }
+}
+
 /* A term from the search that opened the note: heavier type on a neutral surface, as in the list. */
 .cm-search-term {
   font-weight: 600;
