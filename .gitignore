@@ -9,3 +9,5 @@ web/test-results/
 web/playwright-report/
 spikes/*/dd/
 web/.cache/
+spikes/*/dist/
+spikes/*/test-results/

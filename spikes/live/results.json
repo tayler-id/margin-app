@@ -1,0 +1,594 @@
+{
+ "line": {
+  "clicks": 40,
+  "caretError": 0,
+  "shiftX": 5,
+  "shiftY": 0,
+  "underPointerError": 1,
+  "moved": 25,
+  "detail": [
+   {
+    "at": 27,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 29,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 31,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 33,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 56,
+    "caretError": 0,
+    "shiftX": 14,
+    "shiftY": 0,
+    "underPointerError": 2
+   },
+   {
+    "at": 58,
+    "caretError": 0,
+    "shiftX": 14,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 65,
+    "caretError": 0,
+    "shiftX": 35,
+    "shiftY": 0,
+    "underPointerError": 6
+   },
+   {
+    "at": 67,
+    "caretError": 0,
+    "shiftX": 34,
+    "shiftY": 0,
+    "underPointerError": 6
+   },
+   {
+    "at": 69,
+    "caretError": 0,
+    "shiftX": 35,
+    "shiftY": 0,
+    "underPointerError": 7
+   },
+   {
+    "at": 75,
+    "caretError": 0,
+    "shiftX": 50,
+    "shiftY": 0,
+    "underPointerError": 8
+   },
+   {
+    "at": 77,
+    "caretError": 0,
+    "shiftX": 50,
+    "shiftY": 0,
+    "underPointerError": 7
+   },
+   {
+    "at": 79,
+    "caretError": 0,
+    "shiftX": 50,
+    "shiftY": 0,
+    "underPointerError": 6
+   },
+   {
+    "at": 82,
+    "caretError": 0,
+    "shiftX": 50,
+    "shiftY": 0,
+    "underPointerError": 6
+   },
+   {
+    "at": 84,
+    "caretError": 0,
+    "shiftX": 50,
+    "shiftY": 0,
+    "underPointerError": 6
+   },
+   {
+    "at": 92,
+    "caretError": 0,
+    "shiftX": 64,
+    "shiftY": 0,
+    "underPointerError": 9
+   },
+   {
+    "at": 94,
+    "caretError": 0,
+    "shiftX": 64,
+    "shiftY": 0,
+    "underPointerError": 10
+   },
+   {
+    "at": 139,
+    "caretError": 0,
+    "shiftX": 174,
+    "shiftY": 24,
+    "underPointerError": 42
+   },
+   {
+    "at": 141,
+    "caretError": 0,
+    "shiftX": 174,
+    "shiftY": 24,
+    "underPointerError": 44
+   },
+   {
+    "at": 143,
+    "caretError": 0,
+    "shiftX": 174,
+    "shiftY": 24,
+    "underPointerError": 46
+   },
+   {
+    "at": 153,
+    "caretError": 0,
+    "shiftX": 397,
+    "shiftY": 0,
+    "underPointerError": 56
+   },
+   {
+    "at": 155,
+    "caretError": 0,
+    "shiftX": 397,
+    "shiftY": 0,
+    "underPointerError": 56
+   },
+   {
+    "at": 157,
+    "caretError": 0,
+    "shiftX": 397,
+    "shiftY": 0,
+    "underPointerError": 55
+   },
+   {
+    "at": 463,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 465,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 467,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 469,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 472,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 474,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 476,
+    "caretError": 0,
+    "shiftX": 6,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 688,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 690,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 692,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 694,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 697,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 700,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 702,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 704,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 706,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 708,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 710,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   }
+  ],
+  "walk": {
+   "steps": 235,
+   "reflows": 0,
+   "largestEndShift": 0,
+   "largestCaretStep": 13
+  }
+ },
+ "span": {
+  "clicks": 40,
+  "caretError": 0,
+  "shiftX": 5,
+  "shiftY": 0,
+  "underPointerError": 1,
+  "moved": 25,
+  "detail": [
+   {
+    "at": 27,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 29,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 31,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 33,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 56,
+    "caretError": 0,
+    "shiftX": 14,
+    "shiftY": 0,
+    "underPointerError": 2
+   },
+   {
+    "at": 58,
+    "caretError": 0,
+    "shiftX": 14,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 65,
+    "caretError": 0,
+    "shiftX": 7,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 67,
+    "caretError": 0,
+    "shiftX": 6,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 69,
+    "caretError": 0,
+    "shiftX": 7,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 75,
+    "caretError": 0,
+    "shiftX": 8,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 77,
+    "caretError": 0,
+    "shiftX": 8,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 79,
+    "caretError": 0,
+    "shiftX": 9,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 82,
+    "caretError": 0,
+    "shiftX": 9,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 84,
+    "caretError": 0,
+    "shiftX": 9,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 92,
+    "caretError": 0,
+    "shiftX": 6,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 94,
+    "caretError": 0,
+    "shiftX": 6,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 139,
+    "caretError": 0,
+    "shiftX": 449,
+    "shiftY": 24,
+    "underPointerError": 2
+   },
+   {
+    "at": 141,
+    "caretError": 0,
+    "shiftX": 449,
+    "shiftY": 24,
+    "underPointerError": 4
+   },
+   {
+    "at": 143,
+    "caretError": 0,
+    "shiftX": 449,
+    "shiftY": 24,
+    "underPointerError": 6
+   },
+   {
+    "at": 153,
+    "caretError": 0,
+    "shiftX": 9,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 155,
+    "caretError": 0,
+    "shiftX": 9,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 157,
+    "caretError": 0,
+    "shiftX": 9,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 463,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 465,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 467,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 469,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 472,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 474,
+    "caretError": 0,
+    "shiftX": 5,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 476,
+    "caretError": 0,
+    "shiftX": 6,
+    "shiftY": 0,
+    "underPointerError": 1
+   },
+   {
+    "at": 688,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 690,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 692,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 694,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 697,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 700,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 702,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 704,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 706,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 708,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   },
+   {
+    "at": 710,
+    "caretError": 0,
+    "shiftX": 0,
+    "shiftY": 0,
+    "underPointerError": 0
+   }
+  ],
+  "walk": {
+   "steps": 235,
+   "reflows": 10,
+   "largestEndShift": 166.06201171875,
+   "largestCaretStep": 157
+  }
+ }
+}
