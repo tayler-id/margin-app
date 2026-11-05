@@ -13,7 +13,7 @@
   --field-focus: rgba(0, 0, 0, 0.08);
   --find-current: rgba(0, 0, 0, 0.2);
   /* The editor and preview text size, which setSettings changes. */
-  --text-size: 14px;
+  --text-size: 15px;
   --scrim: rgba(0, 0, 0, 0.08);
   /* A chosen row in a list: neutral, unlike text selection, which takes the highlight color. */
   --chosen: rgba(0, 0, 0, 0.1);
@@ -131,7 +131,7 @@ body {
 }
 
 :root[data-line-width] .cm-editor .cm-content {
-  flex: 0 1 calc(var(--line-width) + 40px);
+  flex: 0 1 calc(var(--line-width) + 64px);
   margin-inline: auto;
 }
 

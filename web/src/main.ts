@@ -31,6 +31,7 @@ import { sanitize } from "./preview/sanitize";
 import "katex/dist/katex.min.css";
 import "./editor/editor.css";
 import "./preview/preview.css";
+import { headingLines } from "./editor/headings";
 import { highlighting, theme } from "./editor/theme";
 
 /**
@@ -222,6 +223,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       spellSlot.of(spellFor()),
       theme,
       highlighting,
+      headingLines,
       countEdits,
       searchTerms,
       EditorState.readOnly.of(readOnly),

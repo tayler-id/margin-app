@@ -6,11 +6,17 @@ const label = "var(--label)";
 const dimmed = "var(--tertiary-label)";
 
 export const theme = EditorView.theme({
-  "&": { flex: "1", minHeight: "0", color: label, backgroundColor: "transparent", font: "-apple-system-body", fontSize: "var(--text-size)" },
+  // A size container, so the content's bottom padding can be a share of the editor's height.
+  "&": { flex: "1", minHeight: "0", color: label, backgroundColor: "transparent", font: "-apple-system-body", fontSize: "var(--text-size)", containerType: "size" },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.55", padding: "12px 0" },
-  ".cm-content": { padding: "0 20px", caretColor: label },
-  ".cm-cursor, .cm-dropCursor": { borderLeftColor: label },
+  ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.6" },
+  ".cm-content": { padding: "28px 32px 40cqh", caretColor: label },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: label, borderLeftWidth: "2px" },
+  // Headings size the whole line, so the space above each is in the heading's own ems.
+  ".cm-heading": { lineHeight: "1.25", fontWeight: "650", paddingTop: "0.4em" },
+  ".cm-heading-1": { fontSize: "1.75em", fontWeight: "700", letterSpacing: "-0.01em", paddingTop: "0.8em" },
+  ".cm-heading-2": { fontSize: "1.4em", fontWeight: "700", letterSpacing: "-0.01em", paddingTop: "0.6em" },
+  ".cm-heading-3": { fontSize: "1.15em" },
   // Line numbers, when Settings turns them on. CodeMirror's own gutter is a light grey bar with a border.
   ".cm-gutters": { backgroundColor: "transparent", color: dimmed, border: "none" },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 4px 0 12px" },
@@ -91,10 +97,6 @@ export const theme = EditorView.theme({
 
 export const highlighting = syntaxHighlighting(
   HighlightStyle.define([
-    { tag: tags.heading1, fontSize: "1.6em", fontWeight: "700" },
-    { tag: tags.heading2, fontSize: "1.35em", fontWeight: "700" },
-    { tag: tags.heading3, fontSize: "1.15em", fontWeight: "650" },
-    { tag: [tags.heading4, tags.heading5, tags.heading6], fontWeight: "650" },
     { tag: tags.emphasis, fontStyle: "italic" },
     { tag: tags.strong, fontWeight: "700" },
     { tag: tags.strikethrough, textDecoration: "line-through" },

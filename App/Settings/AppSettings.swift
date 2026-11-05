@@ -122,7 +122,7 @@ final class MemorySettings: SettingsStorage {
 
     /// The editor and preview text size in points, 14 until the user changes it.
     var fontSize: Double {
-        get { defaults.object(forKey: "fontSize") as? Double ?? 14 }
+        get { defaults.object(forKey: "fontSize") as? Double ?? AppModel.defaultFontSize }
         set { defaults.set(newValue, forKey: "fontSize") }
     }
 

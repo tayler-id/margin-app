@@ -12,9 +12,9 @@ final class AppSettingsTests: XCTestCase {
         defer { for (key, value) in saved { UserDefaults.standard.set(value, forKey: key) } }
         let before = UserDefaults.standard.object(forKey: "fontSize") as? Double
         let settings = AppSettings.forRun(isolated: true)
-        settings.fontSize = (before ?? 14) + 3
+        settings.fontSize = (before ?? 15) + 3
         settings.notesRootPath = "/tmp/not-the-users-folder"
-        XCTAssertEqual(settings.fontSize, (before ?? 14) + 3, "the run sees its own change")
+        XCTAssertEqual(settings.fontSize, (before ?? 15) + 3, "the run sees its own change")
         XCTAssertEqual(UserDefaults.standard.object(forKey: "fontSize") as? Double, before)
         XCTAssertNotEqual(UserDefaults.standard.string(forKey: "notesRoot"), "/tmp/not-the-users-folder")
     }
@@ -33,7 +33,7 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testEditorSettingsStartAtTheSpecsDefaults() {
-        XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 14, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true))
+        XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true))
     }
 
     func testEachEditorSettingIsKeptAndALineWidthTurnedOffStaysOff() {

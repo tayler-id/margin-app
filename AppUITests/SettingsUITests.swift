@@ -122,11 +122,11 @@ final class SettingsUITests: XCTestCase {
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
         let settings = openSettings(app)
-        XCTAssertTrue(settings.staticTexts["14 pt"].waitForExistence(timeout: 5), "Settings shows the starting size")
+        XCTAssertTrue(settings.staticTexts["15 pt"].waitForExistence(timeout: 5), "Settings shows the starting size")
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "the panel opened over Settings")
         app.panel.typeKey("=", modifierFlags: .command)
-        XCTAssertTrue(settings.staticTexts["15 pt"].waitForExistence(timeout: 5), "Settings shows the size ⌘+ set")
+        XCTAssertTrue(settings.staticTexts["16 pt"].waitForExistence(timeout: 5), "Settings shows the size ⌘+ set")
     }
 
     /// U19: Show in Finder sits beside Choose…. -MarginFinderLog stands in for Finder.

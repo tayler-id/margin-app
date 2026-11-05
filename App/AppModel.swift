@@ -273,7 +273,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     enum FontSizeChange: Sendable { case bigger, smaller, reset }
 
-    static let defaultFontSize = 14.0
+    static let defaultFontSize = 15.0
     static let fontSizes = 10.0...32.0
 
     /// What the page shows. Only the text size changes yet; the Settings window sets the rest in M8.
