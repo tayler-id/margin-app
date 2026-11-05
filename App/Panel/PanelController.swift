@@ -429,35 +429,56 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     /// The frame a full screen panel fills. Tests replace it.
     var screenFrame: @MainActor (NSPanel) -> NSRect? = { ($0.screen ?? NSScreen.main)?.visibleFrame }
     /// Where the panel sat before it went full screen, or nil when it is not full screen.
+    /// Says whether the panel fills the screen, which the page's text follows. Tests replace it.
+    var onExpandedChange: ((Bool) -> Void)?
     private(set) var expandedFrom: NSRect? {
-        didSet { editorHeader.show(expanded: expandedFrom != nil) }
+        didSet {
+            editorHeader.show(expanded: expandedFrom != nil)
+            if (oldValue != nil) != (expandedFrom != nil) { onExpandedChange?(expandedFrom != nil) }
+        }
     }
     private var tookFocus = false
     private var fullScreenKeys: Any?
+    private static let fKeyCode: UInt16 = 3
+    private static let globeKeyCode: UInt16 = 63
     var isExpanded: Bool { expandedFrom != nil }
 
-    /// Globe-F alone, or ⌃⌘F. One more modifier makes it some other shortcut.
+    /// Globe-F alone, ⌃⌘F or ⌘⇧F. One more modifier makes it some other shortcut.
     static func isFullScreenKey(_ event: NSEvent) -> Bool {
         guard event.charactersIgnoringModifiers?.lowercased() == "f" else { return false }
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
-        return flags == .function || flags == [.control, .command]
+        return flags == .function || flags == [.control, .command] || flags == [.command, .shift]
     }
 
     /// Takes Globe-F and ⌃⌘F ahead of the page and the menus, and returns any other key. A held key
     /// repeats, and a repeat is swallowed so the panel does not flicker and the page types nothing.
     func takeFullScreenKey(_ event: NSEvent) -> NSEvent? {
+        trace(event)
         guard event.window === panel, Self.isFullScreenKey(event) else { return event }
         if !event.isARepeat {
-            log.notice("full screen from \(event.modifierFlags.contains(.function) ? "Globe-F" : "⌃⌘F", privacy: .public)")
+            log.notice("full screen from a key")
             toggleExpanded()
         }
         return nil
     }
 
+    /// Logs a chord on the F key, so a shortcut that does nothing shows where it stopped (M11.9).
+    /// Plain typing never reaches the log.
+    private func trace(_ event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
+        guard event.keyCode == Self.fKeyCode, !flags.isDisjoint(with: [.command, .control, .function]) else { return }
+        let place = event.window === panel ? "the panel" : "another window"
+        log.notice("F key, flags \(flags.rawValue, privacy: .public), in \(place, privacy: .public), panel key \(self.panel.isKeyWindow, privacy: .public), app active \(NSApp.isActive, privacy: .public)")
+    }
+
     private func watchFullScreenKeys() {
         guard fullScreenKeys == nil else { return }
-        fullScreenKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        fullScreenKeys = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             guard let self else { return event }
+            guard event.type == .keyDown else {
+                if event.keyCode == Self.globeKeyCode { log.notice("Globe key \(event.modifierFlags.contains(.function) ? "down" : "up", privacy: .public)") }
+                return event
+            }
             return takeFullScreenKey(event)
         }
     }

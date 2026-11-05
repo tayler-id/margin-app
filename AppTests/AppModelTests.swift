@@ -384,6 +384,16 @@ final class AppModelTests: XCTestCase {
         panel.screenFrame = { _ in NSRect(x: 0, y: 0, width: 1440, height: 875) }
         header.onAction?(.fullScreen)
         XCTAssertTrue(panel.isExpanded, "Enter Full Screen in the note menu grows the panel")
+        let lastWidth = { [editor] () -> Int?? in
+            editor.sent.reversed().compactMap { message -> Int?? in
+                if case .setSettings(let settings) = message { .some(settings.settings.maxLineWidth) } else { nil }
+            }.first
+        }
+        await waitUntil { lastWidth() == .some(nil) }
+        XCTAssertEqual(lastWidth(), .some(nil), "the page's text fills the width")
+        header.onAction?(.fullScreen)
+        await waitUntil { lastWidth() == .some(72) }
+        XCTAssertEqual(lastWidth(), .some(72), "and goes back to the kept line width")
     }
 
     private func changed(_ name: String) async {
@@ -1128,6 +1138,28 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         await sized.sendSettings()
         XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true)))])
+    }
+
+    /// A panel that fills the screen drops the line width for the page alone, and the kept one comes back.
+    func testFullScreenFillsTheWidthWithoutChangingTheKeptLineWidth() async {
+        let widths = { [editor] in
+            editor.sent.compactMap { message -> Int?? in
+                if case .setSettings(let settings) = message { .some(settings.settings.maxLineWidth) } else { nil }
+            }
+        }
+        await model.setPanelExpanded(true)
+        XCTAssertEqual(widths(), [nil], "the page gets no limit")
+        await model.setPanelExpanded(false)
+        XCTAssertEqual(widths(), [nil, 72], "the choice in Settings comes back")
+    }
+
+    /// While full, a setting changed in Settings keeps the page's text at the full width.
+    func testASettingChangedWhileFullKeepsTheFullWidth() async {
+        await model.setPanelExpanded(true)
+        editor.sent = []
+        await model.change(.lineNumbers(true))
+        guard case .setSettings(let settings)? = editor.sent.last else { return XCTFail("no settings sent") }
+        XCTAssertNil(settings.settings.maxLineWidth)
     }
 
     /// ⌘⇧M flips the setting, and the page hears each flip.

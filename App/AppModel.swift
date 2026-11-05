@@ -276,9 +276,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     static let defaultFontSize = 15.0
     static let fontSizes = 10.0...32.0
 
-    /// What the page shows. Only the text size changes yet; the Settings window sets the rest in M8.
+    /// What the page shows: the kept settings, with no line width while the panel fills the screen.
     var editorSettings: EditorSettings {
-        settings.editor
+        var editor = settings.editor
+        if panelExpanded { editor.maxLineWidth = nil }
+        return editor
     }
 
     /// ⌘+, ⌘- and ⌘0: one point bigger or smaller, within 10 to 32, or back to the default. The size is kept.
@@ -289,6 +291,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         case .reset: Self.defaultFontSize
         }
         settings.fontSize = min(max(size, Self.fontSizes.lowerBound), Self.fontSizes.upperBound)
+        await sendSettings()
+    }
+
+    /// While the panel fills the screen its text fills the width, and the kept line width waits.
+    func setPanelExpanded(_ expanded: Bool) async {
+        panelExpanded = expanded
         await sendSettings()
     }
 
@@ -340,6 +348,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     private var rescans = 0
+    private var panelExpanded = false
 
     /// Sends the settings to the page, at launch and after the page reloads.
     func sendSettings() async {

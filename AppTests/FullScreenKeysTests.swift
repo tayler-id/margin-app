@@ -45,11 +45,35 @@ final class FullScreenKeysTests: XCTestCase {
         XCTAssertEqual(panel.panel.frame, resting)
     }
 
+    /// ⌘⇧F, which a plain ⌘ chord reaches the way every menu key does.
+    func testCommandShiftFFillsTheScreenAndPutsThePanelBack() throws {
+        let panel = openPanel()
+        NSApp.sendEvent(try key([.command, .shift], "F", in: panel.panel))
+        XCTAssertEqual(panel.panel.frame, screen)
+        NSApp.sendEvent(try key([.command, .shift], "F", in: panel.panel))
+        XCTAssertEqual(panel.panel.frame, resting)
+    }
+
+    func testThePanelSaysWhenItFillsTheScreenAndWhenCloseEndsIt() async {
+        let panel = openPanel()
+        var told: [Bool] = []
+        panel.onExpandedChange = { told.append($0) }
+        panel.toggleExpanded()
+        panel.toggleExpanded()
+        panel.toggleExpanded()
+        await panel.close().value
+        XCTAssertEqual(told, [true, false, true, false])
+        panel.open(below: nil)
+        await panel.close().value
+        XCTAssertEqual(told.count, 4, "closing a panel that was not full says nothing")
+    }
+
     /// The panel takes the key, so the page never types an "f" and the menu never toggles it back.
     func testThePanelConsumesBothKeys() throws {
         let panel = openPanel()
         XCTAssertNil(panel.takeFullScreenKey(try key(.function, in: panel.panel)))
         XCTAssertNil(panel.takeFullScreenKey(try key([.control, .command], in: panel.panel)))
+        XCTAssertNil(panel.takeFullScreenKey(try key([.command, .shift], "F", in: panel.panel)))
     }
 
     func testOtherKeysPassThroughAndLeaveThePanelAlone() throws {
@@ -85,8 +109,9 @@ final class FullScreenKeysTests: XCTestCase {
     func testAClosedPanelStopsListening() async throws {
         let panel = openPanel()
         await panel.close().value
+        let closed = panel.panel.frame
         NSApp.sendEvent(try key(.function, in: panel.panel))
-        XCTAssertEqual(panel.panel.frame, resting)
+        XCTAssertEqual(panel.panel.frame, closed)
         XCTAssertFalse(panel.isExpanded)
     }
 
@@ -103,6 +128,21 @@ final class FullScreenKeysTests: XCTestCase {
         XCTAssertTrue(item.allowsKeyEquivalentWhenHidden)
         item.target = panel.panel
         XCTAssertTrue(main.performKeyEquivalent(with: try key(.function, in: panel.panel)))
+        XCTAssertEqual(fired, 1)
+    }
+
+    /// The hidden ⌘⇧F item, for a press that reaches the menu before any monitor runs.
+    func testTheMenuFiresOnCommandShiftF() throws {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var fired = 0
+        panel.panel.onToggleFullScreen = { fired += 1 }
+        let main = MainMenu.make()
+        let window = try XCTUnwrap(main.items.first { $0.submenu?.title == "Window" }?.submenu)
+        let item = try XCTUnwrap(window.items.first { $0.keyEquivalent == "f" && $0.keyEquivalentModifierMask == [.command, .shift] })
+        XCTAssertEqual(item.action, #selector(NSWindow.toggleFullScreen(_:)))
+        XCTAssertTrue(item.isHidden)
+        item.target = panel.panel
+        XCTAssertTrue(main.performKeyEquivalent(with: try key([.command, .shift], in: panel.panel)))
         XCTAssertEqual(fired, 1)
     }
 

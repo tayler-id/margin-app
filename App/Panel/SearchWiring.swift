@@ -76,6 +76,7 @@ import AppKit
     let header = panel.editorHeader
     header.onMode = { [weak model] mode in Task { await model?.setMode(mode) } }
     model.onModeChanged = { [weak header] mode in header?.show(mode: mode) }
+    panel.onExpandedChange = { [weak model] expanded in Task { await model?.setPanelExpanded(expanded) } }
     header.onAction = { [weak model, weak panel, weak list, weak field] action in
         guard let model, let id = model.openNote else { return }
         switch action {

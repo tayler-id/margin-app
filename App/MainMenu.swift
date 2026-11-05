@@ -69,11 +69,15 @@ import AppKit
         pin.keyEquivalentModifierMask = [.command, .shift]
         let fullScreen = window.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         fullScreen.keyEquivalentModifierMask = [.control, .command]
-        // AppKit keeps an Fn mask on this action alone, and rewrites the title to its own.
+        // AppKit keeps an Fn mask on this action alone. At run time it also turns the first item
+        // here into fn F and adds hidden fn F and ⌃⌘F items, so NSApp.mainMenu differs from this list.
         let globe = window.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         globe.keyEquivalentModifierMask = .function
         globe.isHidden = true
         globe.allowsKeyEquivalentWhenHidden = true
+        let shifted = window.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        shifted.keyEquivalentModifierMask = [.command, .shift]
+        shifted.isHidden = true
         main.addItem(submenu: window)
 
         return main
