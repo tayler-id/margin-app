@@ -3,7 +3,7 @@ import type { EditorSelection, Text } from "@codemirror/state";
 
 type Tree = ReturnType<typeof syntaxTree>;
 
-export type MarkKind = "emphasis" | "strong" | "strike" | "highlight" | "code" | "heading" | "linkTarget";
+export type MarkKind = "emphasis" | "strong" | "strike" | "highlight" | "code" | "heading" | "linkTarget" | "wikiBrackets" | "bullet" | "taskBullet" | "number" | "task" | "quote" | "rule";
 
 /** A stretch of Markdown syntax that hidden syntax can take out of view. `line` is 1-based. */
 export interface Mark {
@@ -17,6 +17,7 @@ export interface Mark {
 export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; to: number }[]): Mark[] {
   const marks: Mark[] = [];
   const add = (from: number, to: number, kind: MarkKind) => marks.push({ from, to, kind, line: doc.lineAt(from).number });
+  const spaceAfter = (at: number) => (doc.sliceString(at, at + 1) === " " ? 1 : 0);
   for (const { from, to } of ranges) {
     tree.iterate({
       from,
@@ -35,6 +36,25 @@ export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; 
             if (end < line.to) add(node.from, end, "heading");
           } else {
             add(node.from - (/[ \t]*$/.exec(doc.sliceString(line.from, node.from))?.[0].length ?? 0), node.to, "heading");
+          }
+        } else if (node.name === "ListMark") {
+          if (parent?.parent?.name === "OrderedList") add(node.from, node.to, "number");
+          // A checkbox stands in for a task's bullet, so the two never show together.
+          else if (parent?.getChild("Task")) add(node.from, node.to + spaceAfter(node.to), "taskBullet");
+          else add(node.from, node.to, "bullet");
+        } else if (node.name === "TaskMarker") {
+          add(node.from, node.to, "task");
+        } else if (node.name === "QuoteMark") {
+          add(node.from, node.to + spaceAfter(node.to), "quote");
+        } else if (node.name === "HorizontalRule") {
+          add(node.from, node.to, "rule");
+        } else if (node.name === "WikiLink") {
+          // An image embed starts with ! and is M12b.6's. An alias shows in place of the note's name.
+          const text = doc.sliceString(node.from, node.to);
+          if (!text.startsWith("!")) {
+            const bar = text.indexOf("|");
+            add(node.from, node.from + (bar < 0 ? 2 : bar + 1), "wikiBrackets");
+            add(node.to - 2, node.to, "wikiBrackets");
           }
         } else if (node.name === "Link") {
           // Brackets with no target, like [TOC], are text the note means to show.

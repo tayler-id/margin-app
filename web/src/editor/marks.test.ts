@@ -33,6 +33,25 @@ for (const [text, expected] of [
   ['[text](https://example.com "Title")', [["linkTarget", "["], ["linkTarget", '](https://example.com "Title")']]],
   ["[text][ref]\n\n[ref]: https://example.com", [["linkTarget", "["], ["linkTarget", "][ref]"]]],
   ["[**bold** link](a.md)", [["linkTarget", "["], ["strong", "**"], ["strong", "**"], ["linkTarget", "](a.md)"]]],
+  ["- item", [["bullet", "-"]]],
+  ["* item", [["bullet", "*"]]],
+  ["+ item", [["bullet", "+"]]],
+  ["- one\n  - two", [["bullet", "-"], ["bullet", "-"]]],
+  ["1. item", [["number", "1."]]],
+  ["12) item", [["number", "12)"]]],
+  ["- [ ] open", [["taskBullet", "- "], ["task", "[ ]"]]],
+  ["- [x] done", [["taskBullet", "- "], ["task", "[x]"]]],
+  ["* [X] done", [["taskBullet", "* "], ["task", "[X]"]]],
+  ["1. [ ] open", [["number", "1."], ["task", "[ ]"]]],
+  ["> quote", [["quote", "> "]]],
+  [">tight", [["quote", ">"]]],
+  ["> > nested", [["quote", "> "], ["quote", "> "]]],
+  ["> - item", [["quote", "> "], ["bullet", "-"]]],
+  ["---", [["rule", "---"]]],
+  ["***", [["rule", "***"]]],
+  ["___", [["rule", "___"]]],
+  ["See [[Note]] here", [["wikiBrackets", "[["], ["wikiBrackets", "]]"]]],
+  ["See [[Note|alias]] here", [["wikiBrackets", "[[Note|"], ["wikiBrackets", "]]"]]],
 ] as const) {
   test(`marksIn finds the marks of ${JSON.stringify(text)}`, () => {
     expect(read(text, parsed(text).marks)).toEqual(expected);
@@ -45,7 +64,6 @@ for (const text of [
   "## ",
   "Title\n=====",
   "Title\n-----",
-  "---",
   "[TOC]",
   "[shortcut]",
   "[!TIP]",
@@ -55,9 +73,9 @@ for (const text of [
   "```\n*not emphasis*\n```",
   "    *indented code*",
   "---\ntitle: *front matter*\n---",
-  "- list item",
-  "> quote",
   "2 * 3 * 4",
+  "![[image.png]]",
+  "[ ] no list",
 ] as const) {
   test(`marksIn leaves ${JSON.stringify(text)} alone`, () => {
     expect(read(text, parsed(text).marks)).toEqual([]);

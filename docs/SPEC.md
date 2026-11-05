@@ -76,7 +76,7 @@ Sizes are CSS pixels in the page. `docs/next/ui-research.md` U12 to U18 gives ea
   - A heading's `#` marks and the space after them hide.
   - A Markdown link shows only its text, underlined as above. A wikilink shows its alias or its title without `[[` and `]]`.
   - A bullet marker `-`, `*` or `+` draws as "•" in `secondaryLabelColor`. A number stays as typed, in `secondaryLabelColor`.
-  - A task's `[ ]` or `[x]` draws as a 14 px checkbox in neutral colors. A click toggles it in one undo step, as ⌘⇧L does. A checked task's text turns `secondaryLabelColor`.
+  - A task's `[ ]` or `[x]` draws as a 14 px checkbox in neutral colors, in place of its bullet. A click toggles it in one undo step, as ⌘⇧L does, and leaves the caret where it was. A checked task's text turns `secondaryLabelColor`.
   - A quote's `>` hides and the line draws a 2 px bar in `separatorColor` at its left.
   - A `---` thematic break draws as a 1 px `separatorColor` line across the measure.
   - Fence lines, front matter, tables, math, HTML and footnote marks show as they do with hidden syntax off.

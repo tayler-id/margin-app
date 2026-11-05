@@ -1,10 +1,88 @@
+import { isolateHistory } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
-import { type EditorSelection, type EditorState, StateEffect } from "@codemirror/state";
-import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { type EditorSelection, type EditorState, type Range, StateEffect } from "@codemirror/state";
+import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { findMatchLines, findMatches } from "./find";
 import { hiddenMarks, type Mark, marksIn } from "./marks";
 
+/** A plain element drawn in place of a mark. A click on it places the caret as on text. */
+class Drawn extends WidgetType {
+  constructor(
+    private readonly className: string,
+    private readonly text = "",
+  ) {
+    super();
+  }
+
+  toDOM() {
+    const node = document.createElement("span");
+    node.className = this.className;
+    node.textContent = this.text;
+    return node;
+  }
+
+  override ignoreEvent() {
+    return false;
+  }
+}
+
+/** A task's checkbox. It finds its place when clicked, since text above can move it. */
+class TaskBox extends WidgetType {
+  constructor(private readonly checked: boolean) {
+    super();
+  }
+
+  override eq(other: TaskBox) {
+    return other.checked === this.checked;
+  }
+
+  toDOM(view: EditorView) {
+    const box = document.createElement("span");
+    box.className = "cm-task-box";
+    box.setAttribute("role", "checkbox");
+    box.setAttribute("aria-checked", String(this.checked));
+    box.setAttribute("aria-label", "Task");
+    box.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      if (view.state.readOnly) return;
+      const at = view.posAtDOM(box) + 1;
+      view.dispatch({ changes: { from: at, to: at + 1, insert: this.checked ? " " : "x" }, annotations: isolateHistory.of("full") });
+    });
+    return box;
+  }
+
+  override ignoreEvent() {
+    return true;
+  }
+}
+
 const hidden = Decoration.replace({});
+const bullet = Decoration.replace({ widget: new Drawn("cm-bullet", "•") });
+const rule = Decoration.replace({ widget: new Drawn("cm-rule") });
+const openTask = Decoration.replace({ widget: new TaskBox(false) });
+const doneTask = Decoration.replace({ widget: new TaskBox(true) });
+const number = Decoration.mark({ class: "cm-list-number" });
+const quoteLine = Decoration.line({ class: "cm-quote-line" });
+const doneLine = Decoration.line({ class: "cm-task-done" });
+
+/** What takes a mark's place on a line away from the caret. */
+function drawn({ from, to, kind }: Mark, state: EditorState): Range<Decoration>[] {
+  const lineStart = state.doc.lineAt(from).from;
+  switch (kind) {
+    case "bullet":
+      return [bullet.range(from, to)];
+    case "number":
+      return [number.range(from, to)];
+    case "rule":
+      return [rule.range(from, to)];
+    case "quote":
+      return [hidden.range(from, to), quoteLine.range(lineStart)];
+    case "task":
+      return state.doc.sliceString(from + 1, from + 2) === " " ? [openTask.range(from, to)] : [doneTask.range(from, to), doneLine.range(lineStart)];
+    default:
+      return [hidden.range(from, to)];
+  }
+}
 
 /** macOS's default double-click interval. A later second click lands on text that has moved. */
 const revealDelay = 500;
@@ -63,7 +141,7 @@ class HiddenSyntax {
   private build(state: EditorState): DecorationSet {
     const marks = hiddenMarks(this.marks, this.held ?? state.selection, state.doc, findMatchLines(state));
     return Decoration.set(
-      marks.map(({ from, to }) => hidden.range(from, to)),
+      marks.flatMap((mark) => drawn(mark, state)),
       true,
     );
   }
