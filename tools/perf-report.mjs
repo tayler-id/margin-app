@@ -38,6 +38,8 @@ export const required = [
   "Panel open, click to first frame with focus, warm",
   "Keystroke handling in the editor, 1 MB note",
   "Long tasks while typing for 60 s",
+  "Keystroke handling in the editor, 1 MB note, hidden syntax on",
+  "Long tasks while typing for 60 s, hidden syntax on",
   "Search per keystroke, 5,000-note corpus, 50 MB",
   "Index build, 5,000 notes",
   "Preview update, 2,000-line mixed note",

@@ -5,19 +5,29 @@ import { percentile, record } from "./results";
 
 const megabyte = markdownNote(1024 * 1024);
 
-async function openMegabyteNoteWithCaretInTheMiddle(page: Page): Promise<void> {
+async function openMegabyteNoteWithCaretInTheMiddle(page: Page, hideSyntax: boolean): Promise<void> {
   await openEditorPage(page);
+  await receive(page, { type: "setSettings", settings: { profile: "github", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax } });
   const middle = Math.floor(megabyte.length / 2);
   await receive(page, { type: "openDocument", epoch: 1, id: "Big.md", text: megabyte, profile: "github", selection: { anchor: middle, head: middle } });
   await page.locator(".cm-cursorLayer, .cm-content").first().waitFor();
   const box = await page.locator(".cm-scroller").boundingBox();
   if (!box) throw new Error("no editor scroller");
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // A probe that thinks hidden syntax is on and measures it off would pass for the wrong reason.
+  const drawn = await page.locator(".cm-content").evaluate((node) => node.textContent ?? "");
+  const shown = /\*\*|\[[^\]]*\]\(/.test(drawn.split("\n")[0] ?? "");
+  if (!hideSyntax && !shown) throw new Error("no marks in view, so this note cannot tell the two runs apart");
 }
 
-test("keystroke handling in a 1 MB note", async ({ page }) => {
+// Hidden syntax rebuilds its decorations on every caret move, so both settings stay measured.
+for (const [hideSyntax, suffix, label] of [
+  [false, "", ""],
+  [true, "-hidden", ", hidden syntax on"],
+] as const) {
+test(`keystroke handling in a 1 MB note${label}`, async ({ page }) => {
   test.setTimeout(180_000);
-  await openMegabyteNoteWithCaretInTheMiddle(page);
+  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax);
   await page.evaluate(() => {
     // Busy time per keystroke: from keydown until CodeMirror's DOM, style and layout are
     // updated, plus the frame work in the next animation frame. Idle time waiting for that
@@ -55,8 +65,8 @@ test("keystroke handling in a 1 MB note", async ({ page }) => {
     return { samples: w.__keystrokes, elapsed: w.__elapsed };
   });
   expect(elapsed.length).toBe(samples.length);
-  record("keystroke", {
-    metric: "Keystroke handling in the editor, 1 MB note",
+  record(`keystroke${suffix}`, {
+    metric: `Keystroke handling in the editor, 1 MB note${label}`,
     value: percentile(samples, 95),
     unit: "ms",
     stat: "p95",
@@ -75,9 +85,9 @@ test("keystroke handling in a 1 MB note", async ({ page }) => {
   });
 });
 
-test("long tasks while typing for 60 s", async ({ page }) => {
+test(`long tasks while typing for 60 s${label}`, async ({ page }) => {
   test.setTimeout(180_000);
-  await openMegabyteNoteWithCaretInTheMiddle(page);
+  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax);
   await page.waitForTimeout(1000);
   await page.evaluate(() => {
     // WebKit has no longtask entries, so a 4 ms timer heartbeat measures how long the main
@@ -104,11 +114,12 @@ test("long tasks while typing for 60 s", async ({ page }) => {
   const gaps = await page.evaluate(() => (window as unknown as { __gaps: number[] }).__gaps);
   if (gaps.length < 1000) throw new Error(`the heartbeat ran only ${gaps.length} times in 60 s`);
   const longest = Math.max(...gaps);
-  record("long-tasks", {
-    metric: "Long tasks while typing for 60 s",
+  record(`long-tasks${suffix}`, {
+    metric: `Long tasks while typing for 60 s${label}`,
     value: longest,
     unit: "ms",
     stat: "longest main-thread gap",
     detail: { keys, beats: gaps.length, over50: gaps.filter((g) => g > 50).length, p99: percentile(gaps, 99) },
   });
 });
+}
