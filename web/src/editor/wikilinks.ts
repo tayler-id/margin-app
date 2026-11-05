@@ -1,4 +1,4 @@
-import { autocompletion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import type { CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import { EditorSelection, type EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -33,11 +33,12 @@ export function wikilinkOptions(ids: readonly string[]): WikilinkOption[] {
   }));
 }
 
-const code = new Set(["InlineCode", "FencedCode", "CodeBlock", "CodeText", "HTMLBlock", "CommentBlock"]);
+export const code: ReadonlySet<string> = new Set(["InlineCode", "FencedCode", "CodeBlock", "CodeText", "HTMLBlock", "CommentBlock"]);
 
-function inCode(state: EditorState, pos: number): boolean {
+/** Whether `pos` sits inside a node named in `names`. */
+export function inside(state: EditorState, pos: number, names: ReadonlySet<string>): boolean {
   for (let node: ReturnType<typeof syntaxTree>["topNode"] | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
-    if (code.has(node.name)) return true;
+    if (names.has(node.name)) return true;
   }
   return false;
 }
@@ -60,10 +61,10 @@ const stillQuery = /^[^[\]|#\n]*$/;
  * Typing `[[` opens a list of note titles, outside code and only in flavors with wikilinks. The
  * page asks native for the notes once each time the list opens, and typing filters that answer.
  */
-export function wikilinkCompletion(listNotes: () => Promise<readonly string[]>, enabled: () => boolean) {
-  const source = async (context: CompletionContext): Promise<CompletionResult | null> => {
+export function wikilinkSource(listNotes: () => Promise<readonly string[]>, enabled: () => boolean) {
+  return async (context: CompletionContext): Promise<CompletionResult | null> => {
     const typed = context.matchBefore(typedQuery);
-    if (!typed || !enabled() || inCode(context.state, typed.from)) return null;
+    if (!typed || !enabled() || inside(context.state, typed.from, code)) return null;
     const ids = await listNotes();
     if (context.aborted) return null;
     return {
@@ -76,5 +77,4 @@ export function wikilinkCompletion(listNotes: () => Promise<readonly string[]>, 
       validFor: stillQuery,
     };
   };
-  return autocompletion({ override: [source], icons: false, interactionDelay: 0 });
 }

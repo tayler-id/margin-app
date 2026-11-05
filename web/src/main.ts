@@ -1,5 +1,6 @@
 import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } from "@codemirror/state";
+import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
 import { decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
@@ -19,7 +20,8 @@ import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
 import { editorLanguage } from "./editor/syntax";
-import { wikilinkCompletion } from "./editor/wikilinks";
+import { slashKeycaps, slashSource } from "./editor/slash";
+import { wikilinkSource } from "./editor/wikilinks";
 import { profileOf } from "./flavors/front-matter";
 import { profiles } from "./flavors/names";
 import { createMarkdown } from "./flavors/profiles";
@@ -192,7 +194,12 @@ async function listNotes(): Promise<readonly string[]> {
   }
 }
 
-const completion = wikilinkCompletion(listNotes, () => profiles[activeProfile].includes("wikilinks"));
+const completion = autocompletion({
+  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name))],
+  icons: false,
+  interactionDelay: 0,
+  addToOptions: [slashKeycaps],
+});
 const following = followLinks((link) => void post(link));
 const images = imageInput({
   noteId: () => current.id,

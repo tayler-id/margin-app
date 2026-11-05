@@ -79,8 +79,9 @@ export const theme = EditorView.theme({
     padding: "4px",
   },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul": { font: "13px -apple-system, sans-serif", maxHeight: "15em" },
-  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li": { padding: "3px 8px", borderRadius: "5px", color: "var(--label)" },
+  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li": { display: "flex", alignItems: "center", boxSizing: "border-box", minHeight: "26px", padding: "3px 8px", borderRadius: "5px", color: "var(--label)" },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--chosen)", color: "var(--label)" },
+  "&.cm-editor .cm-slash-keys": { display: "flex", marginLeft: "auto", paddingLeft: "24px" },
   "&.cm-editor .cm-completionDetail": { marginLeft: "8px", color: "var(--secondary-label)", fontStyle: "normal" },
   "&.cm-editor .cm-completionMatchedText": { textDecoration: "none", fontWeight: "600" },
   // The find bar. Focus shows as a brighter neutral surface, never a ring.
