@@ -141,6 +141,38 @@ final class SectionHeaderRowTests: XCTestCase {
         XCTAssertEqual(selectable, [false, true, false, true, true])
     }
 
+    /// The panel has no size until it first opens. Scrolling to the open note then hid the Pinned
+    /// and Today headers above it, which an offscreen render of the panel showed.
+    func testSelectingBeforeTheListHasASizeLeavesItAtTheTop() throws {
+        let fresh = NoteListController()
+        let panel = PanelController(editor: NSView(), list: fresh.view)
+        let more = (0..<12).map { NoteMeta(id: NoteID(relativePath: "N\($0).md"), title: "N\($0)", folder: "", modified: morning.modified - Double($0), size: 1) }
+        fresh.pinned = [pinnedNote.id]
+        fresh.calendar = list.calendar
+        fresh.now = list.now
+        fresh.show([pinnedNote] + more, query: "")
+        fresh.select(more[0].id)
+        let content = try XCTUnwrap(panel.panel.contentView)
+        content.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThan(fresh.tableView.bounds.height, fresh.scrollView.contentView.bounds.height, "the list is taller than the panel")
+        XCTAssertEqual(fresh.scrollView.contentView.bounds.minY, 0, "the top of the list shows")
+        XCTAssertEqual(fresh.selectedNote, more[0].id)
+    }
+
+    func testReachingASectionsFirstNoteShowsItsHeader() throws {
+        window.setContentSize(NSSize(width: 280, height: 100))
+        list.scrollView.layoutSubtreeIfNeeded()
+        let header = list.tableView.rect(ofRow: 2)
+        list.select(dawn.id)
+        XCTAssertFalse(list.tableView.visibleRect.contains(header), "scrolled past the Today header")
+        press(#selector(NSResponder.moveUp(_:)))
+        XCTAssertEqual(list.selectedNote, morning.id)
+        XCTAssertTrue(list.tableView.visibleRect.contains(header), "↑ brings the header back with its first note")
+        list.select(dawn.id)
+        list.select(morning.id)
+        XCTAssertTrue(list.tableView.visibleRect.contains(header), "and so does following the open note")
+    }
+
     func testTheArrowKeysAndTheFollowedNoteSkipHeaderRows() {
         var shown: [NoteID] = []
         list.onSelect = { shown.append($0) }

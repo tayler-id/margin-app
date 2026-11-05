@@ -11,8 +11,8 @@ final class EmptyFolderView: NSView {
 
     let title = NSTextField(labelWithString: "No notes yet")
     private let before = NSTextField(labelWithString: "Type a title above and press")
-    private let key = KeycapView(chord: "↩")
-    private let after = NSTextField(labelWithString: ".")
+    let key = KeycapView(chord: "↩")
+    let after = NSTextField(labelWithString: ".")
     private(set) var hints: [Hint] = []
 
     var instructionText: String { "\(before.stringValue) \(key.keys.joined())\(after.stringValue)" }
@@ -28,6 +28,7 @@ final class EmptyFolderView: NSView {
         let instruction = NSStackView(views: [before, key, after])
         instruction.spacing = 3
         instruction.alignment = .centerY
+        instruction.setCustomSpacing(1, after: key)
         let rows = (hotkey.map { [($0, "Open Margin from any app")] } ?? []) + [("⌘/", "Every shortcut"), ("⌘,", "Settings")]
         hints = rows.map { chord, text in
             let label = NSTextField(labelWithString: text)

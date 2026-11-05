@@ -46,7 +46,8 @@ final class ListChromeTests: XCTestCase {
     func testTheFooterCountsTheNotesOrTheMatchesOutOfTheTotal() {
         XCTAssertEqual(NoteListController.footerText(shown: 7, total: 7, searching: false), "7 notes")
         XCTAssertEqual(NoteListController.footerText(shown: 1, total: 1, searching: false), "1 note")
-        XCTAssertEqual(NoteListController.footerText(shown: 0, total: 0, searching: false), "No notes")
+        XCTAssertEqual(NoteListController.footerText(shown: 0, total: 0, searching: false), "", "the list already says No notes")
+        XCTAssertEqual(NoteListController.footerText(shown: 0, total: 0, searching: true), "", "typing a first title counts nothing")
         XCTAssertEqual(NoteListController.footerText(shown: 3, total: 120, searching: true), "3 of 120 notes")
         XCTAssertEqual(NoteListController.footerText(shown: 0, total: 1, searching: true), "0 of 1 note")
         let list = NoteListController()

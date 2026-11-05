@@ -36,6 +36,7 @@ final class EmptyStateTests: XCTestCase {
         let title = view.title.convert(view.title.bounds, to: view)
         XCTAssertEqual(title.minX, 32, accuracy: 3, "32 points from the column's leading edge, less the label's own inset")
         XCTAssertEqual(view.bounds.height - title.maxY, 28, accuracy: 1)
+        XCTAssertEqual(view.after.alignmentRect(forFrame: view.after.frame).minX - view.key.frame.maxX, 1, "the period sits against the keycap")
         let rows = view.hints.map { $0.label.superview?.frame ?? .zero }.sorted { $0.minY > $1.minY }
         XCTAssertEqual(rows[0].minY - rows[1].maxY, 8, accuracy: 0.5)
         XCTAssertEqual(rows[1].minY - rows[2].maxY, 8, accuracy: 0.5)
@@ -50,7 +51,7 @@ final class EmptyStateTests: XCTestCase {
         XCTAssertEqual(list.noNotes.stringValue, "No notes")
         XCTAssertEqual(list.noNotes.font, NSFont.systemFont(ofSize: 12))
         XCTAssertEqual(list.noNotes.textColor, .tertiaryLabelColor)
-        XCTAssertEqual(list.footer.count.stringValue, "No notes")
+        XCTAssertEqual(list.footer.count.stringValue, "", "the column says No notes once")
         list.show([], query: "idea", total: 0)
         XCTAssertTrue(list.noNotes.isHidden, "typing a title shows the Create row instead")
         list.show([groceries], query: "", total: 1)

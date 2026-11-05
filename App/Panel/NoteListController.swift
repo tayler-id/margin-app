@@ -169,11 +169,13 @@ import AppKit
     /// The menu item of the scope the list shows, which the menu goes back to after Show Notes Folder in Finder.
     private var scopeIndex = 0
 
-    /// "7 notes", or "3 of 120 notes" while searching (U7).
+    /// "7 notes", or "3 of 120 notes" while searching (U7). An empty folder shows nothing here,
+    /// since the list says "No notes" above it.
     static func footerText(shown: Int, total: Int, searching: Bool) -> String {
+        guard total > 0 else { return "" }
         let noun = { (count: Int) in count == 1 ? "note" : "notes" }
         if searching { return "\(shown.formatted()) of \(total.formatted()) \(noun(total))" }
-        return shown == 0 ? "No notes" : "\(shown.formatted()) \(noun(shown))"
+        return "\(shown.formatted()) \(noun(shown))"
     }
 
     /// The header with the folder menu, the scrolling list, and the footer, which the panel lays
@@ -391,7 +393,15 @@ import AppKit
         defer { following = false }
         guard let id, let row = tableRow(of: id) else { return tableView.deselectAll(nil) }
         tableView.selectRowIndexes([row], byExtendingSelection: false)
+        reveal(row)
+    }
+
+    /// Scrolls `row` into view with the section header above it. The list has no height until the
+    /// panel first opens, and scrolling then would leave the top of the list out of view.
+    private func reveal(_ row: Int) {
+        guard tableView.visibleRect.height > 0 else { return }
         tableView.scrollRowToVisible(row)
+        if case .header = item(atRow: row - 1) { tableView.scrollRowToVisible(row - 1) }
     }
 
     @objc func searchChanged(_ sender: NSSearchField) {
@@ -605,7 +615,7 @@ extension NoteListController: NSSearchFieldDelegate {
         let next = selectable.firstIndex(of: current).map { selectable[min(max($0 + step, 0), selectable.count - 1)] } ?? selectable[0]
         guard next != current else { return }
         tableView.selectRowIndexes([next], byExtendingSelection: false)
-        tableView.scrollRowToVisible(next)
+        reveal(next)
     }
 
     /// Enter with nothing selected acts on the first row.
