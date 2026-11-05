@@ -120,7 +120,7 @@ test("a heading's text starts on the body's left edge, with its marks hanging in
   for (const heading of ["One", "Two", "Three"]) expect(await firstLeft(page, heading)).toBeCloseTo(body, 1);
 });
 
-test("heading marks end where the text starts, one space away, in the tertiary color", async ({ page }) => {
+test("heading marks end where the text starts, one space away, in the secondary color", async ({ page }) => {
   await open(page);
   const text = await firstLeft(page, "Two");
   const marks = page.locator(".cm-heading-mark", { hasText: "##" }).first();
@@ -130,7 +130,7 @@ test("heading marks end where the text starts, one space away, in the tertiary c
   });
   expect(box.right).toBeCloseTo(text, 1);
   expect(box.weight).toBe("400");
-  expect(await styleOf(page, "##").then(({ color }) => color)).toBe(await token(page, "--tertiary-label"));
+  expect(await styleOf(page, "##").then(({ color }) => color)).toBe(await token(page, "--secondary-label"));
 });
 
 test("the marks of H1 to H3 stay inside the editor at the narrowest margin", async ({ page }) => {
@@ -220,7 +220,7 @@ for (const [scheme, fill] of [
     const inner = await styleOf(page, "code");
     expect(inner.size).toBe("13.5px");
     expect(inner.family).toContain("ui-monospace");
-    expect(await styleOf(page, "`").then(({ color }) => color)).toBe(await token(page, "--tertiary-label"));
+    expect(await styleOf(page, "`").then(({ color }) => color)).toBe(await token(page, "--secondary-label"));
   });
 
   test(`a fenced block's lines share the ${scheme} surface with rounded ends`, async ({ page }) => {
@@ -238,10 +238,10 @@ for (const [scheme, fill] of [
   });
 }
 
-test("fence lines are 0.85 em in the tertiary color and code lines are monospaced at 0.9 em", async ({ page }) => {
+test("fence lines are 0.85 em in the secondary color and code lines are monospaced at 0.9 em", async ({ page }) => {
   await open(page);
   const fence = await line(page, "```js").evaluate((node) => ({ size: getComputedStyle(node).fontSize, color: getComputedStyle(node).color }));
-  expect(fence).toEqual({ size: "12.75px", color: await token(page, "--tertiary-label") });
+  expect(fence).toEqual({ size: "12.75px", color: await token(page, "--secondary-label") });
   const code = await line(page, "const first").evaluate((node) => ({ size: getComputedStyle(node).fontSize, family: getComputedStyle(node).fontFamily }));
   expect(code.size).toBe("13.5px");
   expect(code.family).toContain("ui-monospace");
@@ -291,13 +291,13 @@ test("a line with two list markers hangs once, under the text", async ({ page })
   expect(await page.locator(".cm-list-marker").textContent()).toBe("- - ");
 });
 
-test("a quote's text is secondary and its mark is tertiary", async ({ page }) => {
+test("a quote's text and its mark are secondary", async ({ page }) => {
   await open(page);
   expect((await styleOf(page, "Quoted text")).color).toBe(await token(page, "--secondary-label"));
-  expect((await styleOf(page, ">")).color).toBe(await token(page, "--tertiary-label"));
+  expect((await styleOf(page, ">")).color).toBe(await token(page, "--secondary-label"));
 });
 
-test("link text is the label color over a 1 px tertiary underline offset 2 px, and its URL is tertiary", async ({ page }) => {
+test("link text is the label color over a 1 px tertiary underline offset 2 px, and its URL is secondary", async ({ page }) => {
   await open(page);
   const link = await styleOf(page, "Link text");
   expect(link.color).toBe(await token(page, "--label"));
@@ -306,7 +306,7 @@ test("link text is the label color over a 1 px tertiary underline offset 2 px, a
   expect(link.thickness).toBe("1px");
   expect(link.offset).toBe("2px");
   const url = await styleOf(page, "https://example.com");
-  expect(url.color).toBe(await token(page, "--tertiary-label"));
+  expect(url.color).toBe(await token(page, "--secondary-label"));
   expect(url.decoration).toBe("none");
 });
 
@@ -314,7 +314,7 @@ test("a link's brackets carry no underline, though the link's class reaches them
   await open(page);
   const bracket = line(page, "Link text").locator("span", { hasText: /^\[$/ }).first();
   const read = await bracket.evaluate((node) => ({ line: getComputedStyle(node).textDecorationLine, color: getComputedStyle(node).color }));
-  expect(read).toEqual({ line: "none", color: await token(page, "--tertiary-label") });
+  expect(read).toEqual({ line: "none", color: await token(page, "--secondary-label") });
 });
 
 /** Where the page's rows put `words`, as a point to click, a pixel inside its left edge. */

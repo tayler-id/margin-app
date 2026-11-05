@@ -26,6 +26,10 @@ if [[ "${1:-}" == "--resolve" ]]; then
   exit 0
 fi
 
+source tools/installed-margin.sh
+quit_installed_margin
+trap reopen_installed_margin EXIT
+
 rm -rf build/e2e.xcresult
 xcodegen generate --quiet
 xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' \

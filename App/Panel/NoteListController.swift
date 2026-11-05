@@ -434,7 +434,8 @@ import AppKit
         }
     }
 
-    /// What XCUITest and VoiceOver see each row as.
+    /// Each row's kind. An identifier on NSTableRowView never reaches XCUITest, so the UI tests
+    /// find a note row by its NoteRowTitle field.
     static func rowIdentifier(_ item: Item) -> String {
         switch item {
         case .header: "SectionHeader"
@@ -737,6 +738,7 @@ final class NoteCellView: NSTableCellView {
     init() {
         super.init(frame: .zero)
         identifier = Self.identifier
+        title.setAccessibilityIdentifier("NoteRowTitle")
         title.font = .systemFont(ofSize: 13, weight: .medium)
         title.textColor = .labelColor
         time.font = .systemFont(ofSize: 11)

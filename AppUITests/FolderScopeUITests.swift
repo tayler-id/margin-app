@@ -31,7 +31,7 @@ final class FolderScopeUITests: XCTestCase {
         let rows = app.tables["NoteList"].noteRows
         XCTAssertEqual(rows.count, 3)
         let menu = app.panel.popUpButtons["FolderScope"]
-        XCTAssertEqual(menu.value as? String, "All Notes")
+        XCTAssertEqual((menu.value as? String)?.components(separatedBy: ", ").first, "All Notes")
         menu.click()
         app.menuItems["Projects"].click()
         let scoped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: rows)
@@ -60,6 +60,6 @@ final class FolderScopeUITests: XCTestCase {
         let logged = { (try? String(contentsOf: log, encoding: .utf8))?.split(separator: "\n").map { URL(fileURLWithPath: String($0)).resolvingSymlinksInPath().path } ?? [] }
         let shown = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in logged() == [root] }, object: nil)
         XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 5), .completed, "Finder was asked for the notes folder once: \(logged())")
-        XCTAssertEqual(menu.value as? String, "All Notes", "the menu goes back to the scope it showed")
+        XCTAssertEqual((menu.value as? String)?.components(separatedBy: ", ").first, "All Notes", "the menu goes back to the scope it showed, with the folder as its subtitle")
     }
 }

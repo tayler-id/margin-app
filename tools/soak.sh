@@ -24,6 +24,10 @@ xcode=(-project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' -d
   echo "markers ${markers}"
 } > "$log"
 
+source tools/installed-margin.sh
+quit_installed_margin
+trap reopen_installed_margin EXIT
+
 xcodegen generate --quiet
 xcodebuild "${xcode[@]}" build-for-testing > "build/soak/seed-${seed}-build.txt" 2>&1
 built=$?

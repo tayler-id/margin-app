@@ -4,7 +4,7 @@
 # opens the panel at launch, and quits that instance afterwards, so it never captures or leaves
 # behind another Margin. Fails unless the PNG is exactly the panel's size, so a full-screen
 # capture cannot pass. APPEARANCE=dark captures the dark appearance. EMPTY=1 runs against an empty
-# folder, and SEARCH=<text> types into the search field.
+# folder, SEARCH=<text> types into the search field, and MARKS=1 turns hidden syntax off.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -63,6 +63,7 @@ find=()
 # COMMAND=<name> runs an editor command once the panel is open, such as outline.
 [[ -n "${COMMAND:-}" ]] && find+=(-MarginCommand "$COMMAND")
 [[ -n "${SEARCH:-}" ]] && find+=(-MarginSearch "$SEARCH")
+[[ -n "${MARKS:-}" ]] && find+=(-MarginShowMarks)
 "$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" ${find[@]+"${find[@]}"} > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT

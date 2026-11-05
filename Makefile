@@ -101,7 +101,7 @@ run: build ## Debug build launched against a temp notes folder
 	open -n build/DerivedData/Build/Products/Debug/Margin.app --args -MarginNotesRoot "$$(mktemp -d -t margin-notes)"
 
 shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name> APPEARANCE=light|dark MODE=edit|split|preview NOTE=<path> FIND=<query> COMMAND=<name> EMPTY=1 SEARCH=<text>
-	APPEARANCE="$(APPEARANCE)" MODE="$(MODE)" NOTE="$(NOTE)" FIND="$(FIND)" COMMAND="$(COMMAND)" EMPTY="$(EMPTY)" SEARCH="$(SEARCH)" tools/shot.sh "$(NAME)"
+	APPEARANCE="$(APPEARANCE)" MODE="$(MODE)" NOTE="$(NOTE)" FIND="$(FIND)" COMMAND="$(COMMAND)" EMPTY="$(EMPTY)" SEARCH="$(SEARCH)" MARKS="$(MARKS)" tools/shot.sh "$(NAME)"
 
 flavors-doc: ## Regenerates docs/flavors.md from profiles.ts
 	cd web && MARGIN_WRITE_FLAVORS_DOC=1 npx vitest run src/flavors/flavors-doc.test.ts

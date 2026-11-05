@@ -17,6 +17,8 @@ struct LaunchOptions: Equatable, Sendable {
     var firstRun = false
     /// Opens the panel once the editor is ready, for make shot.
     var showPanel = false
+    /// Turns hidden syntax off once the panel opens, for make shot.
+    var showMarks = false
     /// Forces light or dark, for make shot.
     var appearance: NSAppearance.Name?
     /// The editor mode to show, for make shot.
@@ -52,6 +54,7 @@ struct LaunchOptions: Equatable, Sendable {
         }
         firstRun = arguments.contains("-MarginFirstRun")
         showPanel = arguments.contains("-MarginShowPanel")
+        showMarks = arguments.contains("-MarginShowMarks")
         if let flag = arguments.firstIndex(of: "-MarginAppearance"), arguments.indices.contains(flag + 1) {
             appearance = ["light": .aqua, "dark": .darkAqua][arguments[flag + 1]]
         }

@@ -3,7 +3,8 @@ import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
 const label = "var(--label)";
-const dimmed = "var(--tertiary-label)";
+const dimmed = "var(--secondary-label)";
+const faint = "var(--tertiary-label)";
 const monospaced = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
 export const theme = EditorView.theme({
@@ -113,6 +114,7 @@ export const theme = EditorView.theme({
   ".cm-code-first": { borderTopLeftRadius: "6px", borderTopRightRadius: "6px" },
   ".cm-code-last": { borderBottomLeftRadius: "6px", borderBottomRightRadius: "6px" },
   // Line numbers, when Settings turns them on. CodeMirror's own gutter is a light grey bar with a border.
+  ".cm-placeholder": { color: faint },
   ".cm-gutters": { backgroundColor: "transparent", color: dimmed, border: "none" },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 4px 0 12px" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection": {
@@ -198,7 +200,7 @@ export const highlighting = syntaxHighlighting(
     { tag: tags.strikethrough, textDecoration: "line-through" },
     { tag: tags.monospace, fontFamily: monospaced },
     { tag: tags.quote, color: "var(--secondary-label)" },
-    { tag: tags.link, color: label, textDecorationLine: "underline", textDecorationColor: dimmed, textDecorationThickness: "1px", textUnderlineOffset: "2px" },
+    { tag: tags.link, color: label, textDecorationLine: "underline", textDecorationColor: faint, textDecorationThickness: "1px", textUnderlineOffset: "2px" },
     // A quote's and a link's classes reach every token inside them, so these two rules come after and win.
     { tag: tags.url, color: dimmed, textDecorationLine: "none" },
     { tag: [tags.processingInstruction, tags.contentSeparator, tags.labelName], color: dimmed, textDecorationLine: "none" },

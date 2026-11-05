@@ -29,12 +29,12 @@ final class EditorUITests: XCTestCase {
 
         editor.typeKey("a", modifierFlags: .command)
         editor.typeKey("x", modifierFlags: .command)
-        XCTAssertEqual(value(), "", "⌘X cuts")
+        XCTAssertEqual(value(), "Start writing, or type / to insert a block", "⌘X cuts, and an empty note reads as its hint")
         editor.typeKey("v", modifierFlags: .command)
         XCTAssertEqual(value(), "beta beta", "⌘V pastes what ⌘X cut")
 
         editor.typeKey("z", modifierFlags: .command)
-        XCTAssertEqual(value(), "", "⌘Z undoes the paste")
+        XCTAssertEqual(value(), "Start writing, or type / to insert a block", "⌘Z undoes the paste")
         editor.typeKey("z", modifierFlags: [.command, .shift])
         XCTAssertEqual(value(), "beta beta", "⇧⌘Z redoes it")
     }

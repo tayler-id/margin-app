@@ -71,7 +71,7 @@ test("the line number gutter sits on the editor's own surface in dim label text,
   const number = await page.locator(".cm-lineNumbers .cm-gutterElement").filter({ hasText: /^1$/ }).evaluate((node) => getComputedStyle(node).color);
   const dimmed = await page.evaluate(() => {
     const probe = document.createElement("span");
-    probe.style.color = "var(--tertiary-label)";
+    probe.style.color = "var(--secondary-label)";
     document.body.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();

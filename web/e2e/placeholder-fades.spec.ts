@@ -24,6 +24,15 @@ async function selectWord(page: Page): Promise<void> {
 test("an empty note says how to start", async ({ page }) => {
   await open(page, "");
   await expect(page.locator(".cm-placeholder")).toHaveText("Start writing, or type / to insert a block");
+  const color = await page.locator(".cm-placeholder").evaluate((node) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--tertiary-label)";
+    document.body.append(probe);
+    const tertiary = getComputedStyle(probe).color;
+    probe.remove();
+    return { shown: getComputedStyle(node).color, tertiary };
+  });
+  expect(color.shown).toBe(color.tertiary);
 });
 
 test("the hint goes once there is text", async ({ page }) => {

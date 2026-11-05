@@ -159,20 +159,20 @@ test("a remote image loads with the setting on", async ({ page }) => {
   expect([...new Set(asked)]).toEqual(["https://example.com/a.png"]);
 });
 
-test("a file that will not load says Image not found and its path, small and tertiary", async ({ page }) => {
+test("a file that will not load says Image not found and its path, small and secondary", async ({ page }) => {
   await open(page, "![a](missing/a.png)");
   await expect(missing(page)).toHaveText("Image not found missing/a.png");
   expect(await picture(page).count()).toBe(0);
   const read = await missing(page).evaluate((node) => ({ size: getComputedStyle(node).fontSize, color: getComputedStyle(node).color }));
-  const tertiary = await page.evaluate(() => {
+  const secondary = await page.evaluate(() => {
     const probe = document.createElement("span");
-    probe.style.color = "var(--tertiary-label)";
+    probe.style.color = "var(--secondary-label)";
     document.body.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
     return color;
   });
-  expect(read).toEqual({ size: "12px", color: tertiary });
+  expect(read).toEqual({ size: "12px", color: secondary });
 });
 
 test("reopening a note tries an image that failed before", async ({ page }) => {

@@ -117,7 +117,7 @@ final class SearchKeysUITests: XCTestCase {
         app.typeText("crust")
         XCTAssertTrue(shows(editor, "crust"))
         XCTAssertTrue(try file(app, "Apple 2.md", holds: "crust"), "the cursor is in the new note")
-        XCTAssertEqual(search.placeholderValue, "Search or create")
+        XCTAssertEqual(search.placeholderValue, "Search or create a note")
     }
 
     @MainActor

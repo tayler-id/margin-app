@@ -96,6 +96,7 @@ import OSLog
             Task { [weak self] in
                 await self?.editor.waitUntilReady()
                 if let mode = self?.launchOptions.mode { await self?.model.setMode(mode) }
+                if self?.launchOptions.showMarks == true { await self?.model.toggleHideSyntax() }
                 self?.panel.open(below: self?.statusItem?.anchor)
                 if let text = self?.launchOptions.search {
                     self?.panel.searchField.stringValue = text

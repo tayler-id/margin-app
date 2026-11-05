@@ -5,25 +5,29 @@ extension XCUIApplication {
     /// XCUITest reports Margin's NSPanel as a dialog, not a window.
     var panel: XCUIElement { dialogs["MarginPanel"] }
 
-    /// Sends a margin:// URL to the running app. XCUIApplication.open(_:) starts a new instance
-    /// for every URL here, so this goes through NSWorkspace, which reaches the one running.
+    /// Sends a margin:// URL to the build under test, which sits beside the test runner.
+    /// XCUIApplication.open(_:) starts a new instance for every URL here, and a plain
+    /// NSWorkspace open goes to /Applications/Margin.app, the scheme's default handler.
     func send(_ url: String) {
         guard let url = URL(string: url) else { return XCTFail("bad URL \(url)") }
-        NSWorkspace.shared.open(url)
+        let build = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Margin.app")
+        NSWorkspace.shared.open([url], withApplicationAt: build, configuration: NSWorkspace.OpenConfiguration())
     }
 }
 
 extension XCUIElement {
     /// The note list's note rows, without its section headers or the Create row.
-    var noteRows: XCUIElementQuery { tableRows.matching(identifier: "NoteRow") }
+    var noteRows: XCUIElementQuery { tableRows.containing(.staticText, identifier: "NoteRowTitle") }
 }
 
 extension XCTestCase {
     /// Launches Margin against a fresh temporary notes folder and checks the two things every
     /// e2e test relies on: the status item exists, and the editor page reported the same bundle
-    /// hash as App/Resources/Web/bundle-hash.txt. A stale web bundle fails every test here.
+    /// hash as App/Resources/Web/bundle-hash.txt. A stale web bundle fails every test here. The
+    /// default note is there because an empty folder's empty state hides the editor, which holds
+    /// the hash.
     @MainActor
-    func launchMargin(notes: [(path: String, text: String, modified: Date)] = [], arguments: [String] = [], file: StaticString = #filePath, line: UInt = #line) throws -> XCUIApplication {
+    func launchMargin(notes: [(path: String, text: String, modified: Date)] = [(path: "Note.md", text: "note\n", modified: Date())], arguments: [String] = [], files: [(path: String, data: Data)] = [], file: StaticString = #filePath, line: UInt = #line) throws -> XCUIApplication {
         let saved = NSPasteboard.general.string(forType: .string)
         addTeardownBlock { @MainActor in
             NSPasteboard.general.clearContents()
@@ -36,6 +40,11 @@ extension XCTestCase {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(note.text.utf8).write(to: url)
             try FileManager.default.setAttributes([.modificationDate: note.modified], ofItemAtPath: url.path)
+        }
+        for extra in files {
+            let url = root.appendingPathComponent(extra.path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try extra.data.write(to: url)
         }
         let app = XCUIApplication()
         // Notes the tests trash go to a folder beside the notes, never to the user's Trash. The notes
