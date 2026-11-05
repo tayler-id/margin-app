@@ -1,9 +1,10 @@
 import type { syntaxTree } from "@codemirror/language";
 import type { EditorSelection, Text } from "@codemirror/state";
+import { drawsImage, embedPath, imagePath } from "./inline-images";
 
 type Tree = ReturnType<typeof syntaxTree>;
 
-export type MarkKind = "emphasis" | "strong" | "strike" | "highlight" | "code" | "heading" | "linkTarget" | "wikiBrackets" | "bullet" | "taskBullet" | "number" | "task" | "quote" | "rule";
+export type MarkKind = "emphasis" | "strong" | "strike" | "highlight" | "code" | "heading" | "linkTarget" | "wikiBrackets" | "bullet" | "taskBullet" | "number" | "task" | "quote" | "rule" | "image";
 
 /** A stretch of Markdown syntax that hidden syntax can take out of view. `line` is 1-based. */
 export interface Mark {
@@ -14,7 +15,7 @@ export interface Mark {
 }
 
 /** The hideable marks in `ranges`, in document order. Nothing here can change the document. */
-export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; to: number }[]): Mark[] {
+export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; to: number }[], remoteImages = false): Mark[] {
   const marks: Mark[] = [];
   const add = (from: number, to: number, kind: MarkKind) => marks.push({ from, to, kind, line: doc.lineAt(from).number });
   const spaceAfter = (at: number) => (doc.sliceString(at, at + 1) === " " ? 1 : 0);
@@ -24,6 +25,12 @@ export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; 
       to,
       enter: (node) => {
         const parent = node.node.parent;
+        if (node.name === "Image") {
+          // An image that will not draw keeps its source showing, or the line would read as blank.
+          const path = imagePath(node.node, doc);
+          if (path !== undefined && drawsImage(path, remoteImages)) add(node.from, node.to, "image");
+          return false;
+        }
         if (node.name === "EmphasisMark") add(node.from, node.to, parent?.name === "StrongEmphasis" ? "strong" : "emphasis");
         else if (node.name === "StrikethroughMark") add(node.from, node.to, "strike");
         else if (node.name === "HighlightMark") add(node.from, node.to, "highlight");
@@ -49,9 +56,10 @@ export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; 
         } else if (node.name === "HorizontalRule") {
           add(node.from, node.to, "rule");
         } else if (node.name === "WikiLink") {
-          // An image embed starts with ! and is M12b.6's. An alias shows in place of the note's name.
+          // An embed that is not an image stays as written. An alias shows in place of the note's name.
           const text = doc.sliceString(node.from, node.to);
-          if (!text.startsWith("!")) {
+          if (embedPath(text) !== undefined) add(node.from, node.to, "image");
+          else if (!text.startsWith("!")) {
             const bar = text.indexOf("|");
             add(node.from, node.from + (bar < 0 ? 2 : bar + 1), "wikiBrackets");
             add(node.to - 2, node.to, "wikiBrackets");
@@ -65,6 +73,7 @@ export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; 
             add(close.from, link.to, "linkTarget");
           }
         }
+        return true;
       },
     });
   }

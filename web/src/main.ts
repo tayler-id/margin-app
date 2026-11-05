@@ -32,6 +32,7 @@ import "katex/dist/katex.min.css";
 import "./editor/editor.css";
 import "./preview/preview.css";
 import { headingLines } from "./editor/headings";
+import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { hiddenSyntax } from "./editor/live";
 import { sourceMarks } from "./editor/source-marks";
 import { highlighting, theme } from "./editor/theme";
@@ -150,13 +151,15 @@ function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
 }
 
 /** Line numbers and spell check live in every note's state, so a cached state takes them again on open. */
-let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax"> = { lineNumbers: false, spellCheck: true, hideSyntax: false };
+let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "remoteImages"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, remoteImages: false };
 const gutterSlot = new Compartment();
 const spellSlot = new Compartment();
 const hideSlot = new Compartment();
+const imageSlot = new Compartment();
 const gutterFor = () => (prefs.lineNumbers ? lineNumbers() : []);
 const spellFor = () => EditorView.contentAttributes.of({ spellcheck: prefs.spellCheck ? "true" : "false" });
 const hideFor = () => (prefs.hideSyntax ? hiddenSyntax : []);
+const imagesFor = () => remoteImagesOn.of(prefs.remoteImages);
 
 /** The profile native sent for the open note, and the one its front matter picks, which wins. */
 let fallbackProfile: Profile = "all";
@@ -198,6 +201,8 @@ const images = imageInput({
   fail: (reason) => showToast(`Could not paste the image. ${reason}`),
 });
 
+const imagesUnderLines = inlineImages(() => current.id);
+
 function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false, profile: Profile = "all"): EditorState {
   const clamp = (n: number) => Math.min(Math.max(n, 0), text.length);
   return EditorState.create({
@@ -225,6 +230,8 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences", "aria-label": "Note" }),
       gutterSlot.of(gutterFor()),
       spellSlot.of(spellFor()),
+      imageSlot.of(imagesFor()),
+      imagesUnderLines,
       hideSlot.of(hideFor()),
       theme,
       highlighting,
@@ -375,7 +382,7 @@ connect((message: NativeToWeb) => {
       const cached = states.get(message.id);
       if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
         view.setState(cached);
-        view.dispatch({ effects: [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
+        view.dispatch({ effects: [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), imageSlot.reconfigure(imagesFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
         if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
       } else {
         view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
@@ -484,8 +491,8 @@ connect((message: NativeToWeb) => {
         root.dataset.lineWidth = "";
         root.style.setProperty("--line-width", `${settings.maxLineWidth}ch`);
       }
-      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax };
-      const effects = [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor())];
+      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, remoteImages: settings.remoteImages };
+      const effects = [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), imageSlot.reconfigure(imagesFor())];
       fallbackProfile = settings.profile;
       const next = profileOf(view.state.doc.sliceString(0, 65536), fallbackProfile);
       if (next !== activeProfile) {

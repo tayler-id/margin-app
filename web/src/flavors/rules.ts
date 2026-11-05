@@ -1,10 +1,10 @@
+import { imageFile } from "../preview/images";
 import type { MarkdownIt, StateBlock, StateCore, StateInline, Token } from "markdown-it";
 import { findClose } from "./scan";
 
 // Margin's own rules: wikilinks and embeds, tags, %%comments%%, heading anchors, tables of
 // contents and CriticMarkup.
 
-const imageFile = /\.(png|jpe?g|gif|svg|webp|avif|bmp|heic)$/i;
 
 type Wikilink = {
   target: string;

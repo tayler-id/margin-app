@@ -26,6 +26,9 @@ export function noteFileURL(noteId: string, src: string): string | undefined {
   return parts.length === 0 ? undefined : `margin-file:///${parts.map(encodeURIComponent).join("/")}`;
 }
 
+/** A file name an embed draws as an image. */
+export const imageFile = /\.(png|jpe?g|gif|svg|webp|avif|bmp|heic)$/i;
+
 /** Points each relative image under `root` at the notes folder, through margin-file. */
 export function resolveImages(root: ParentNode, noteId: string): void {
   for (const image of root.querySelectorAll("img[src]")) {

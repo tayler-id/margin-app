@@ -25,6 +25,10 @@ export const theme = EditorView.theme({
   ".cm-list-marker": { flex: "none", whiteSpace: "pre" },
   ".cm-list-text": { flex: "1", minWidth: "0" },
   ".cm-inline-code": { padding: "0 3px", borderRadius: "4px", backgroundColor: "var(--code-fill)", fontFamily: monospaced, fontSize: "0.9em", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" },
+  // Images under their lines (U16).
+  ".cm-image": { display: "block", padding: "6px 0 2px" },
+  ".cm-image img": { display: "block", maxWidth: "100%", height: "auto", maxHeight: "320px", objectFit: "contain", borderRadius: "6px" },
+  ".cm-image-missing": { display: "block", color: dimmed, fontSize: "12px", lineHeight: "1.4" },
   // What draws in place of hidden marks (U15).
   ".cm-bullet": { color: "var(--secondary-label)" },
   ".cm-list-number, .cm-list-number *": { color: "var(--secondary-label)" },

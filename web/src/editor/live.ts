@@ -3,6 +3,7 @@ import { syntaxTree } from "@codemirror/language";
 import { type EditorSelection, type EditorState, type Range, StateEffect } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { findMatchLines, findMatches } from "./find";
+import { remoteImagesOn } from "./inline-images";
 import { hiddenMarks, type Mark, marksIn } from "./marks";
 
 /** A plain element drawn in place of a mark. A click on it places the caret as on text. */
@@ -89,7 +90,7 @@ const revealDelay = 500;
 
 const release = StateEffect.define<null>();
 
-const collect = (view: EditorView) => marksIn(syntaxTree(view.state), view.state.doc, view.visibleRanges);
+const collect = (view: EditorView) => marksIn(syntaxTree(view.state), view.state.doc, view.visibleRanges, view.state.facet(remoteImagesOn));
 
 class HiddenSyntax {
   decorations: DecorationSet;

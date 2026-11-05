@@ -50,6 +50,8 @@ for (const [text, expected] of [
   ["---", [["rule", "---"]]],
   ["***", [["rule", "***"]]],
   ["___", [["rule", "___"]]],
+  ["![alt](image.png)", [["image", "![alt](image.png)"]]],
+  ["![[image.png]]", [["image", "![[image.png]]"]]],
   ["See [[Note]] here", [["wikiBrackets", "[["], ["wikiBrackets", "]]"]]],
   ["See [[Note|alias]] here", [["wikiBrackets", "[[Note|"], ["wikiBrackets", "]]"]]],
 ] as const) {
@@ -67,20 +69,28 @@ for (const text of [
   "[TOC]",
   "[shortcut]",
   "[!TIP]",
-  "![alt](image.png)",
   "<https://example.com>",
   "https://example.com",
   "```\n*not emphasis*\n```",
   "    *indented code*",
   "---\ntitle: *front matter*\n---",
   "2 * 3 * 4",
-  "![[image.png]]",
   "[ ] no list",
+  "![remote](https://example.com/a.png)",
+  "![[Another note]]",
 ] as const) {
   test(`marksIn leaves ${JSON.stringify(text)} alone`, () => {
     expect(read(text, parsed(text).marks)).toEqual([]);
   });
 }
+
+test("marksIn hides a remote image's source only when remote images load", () => {
+  const text = "![remote](https://example.com/a.png)";
+  const { state } = parsed(text);
+  const tree = ensureSyntaxTree(state, text.length, 5000);
+  if (!tree) throw new Error("the parse did not finish");
+  expect(read(text, marksIn(tree, state.doc, [{ from: 0, to: text.length }], true))).toEqual([["image", text]]);
+});
 
 test("marksIn gives each mark its 1-based line", () => {
   expect(parsed("*a*\n\n**b**").marks.map(({ line }) => line)).toEqual([1, 1, 3, 3]);
