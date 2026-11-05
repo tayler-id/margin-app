@@ -44,7 +44,7 @@ export function slashInsert({ before, after = "" }: SlashItem, lineBefore: strin
 }
 
 const typed = /\/[\w -]*$/;
-const notProse = new Set([...code, "FrontMatter", "InlineMath", "BlockMath"]);
+export const notProse: ReadonlySet<string> = new Set([...code, "FrontMatter", "InlineMath", "BlockMath"]);
 
 interface SlashCompletion extends Completion {
   keys?: string;

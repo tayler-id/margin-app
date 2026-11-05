@@ -36,6 +36,7 @@ import "./preview/preview.css";
 import { headingLines } from "./editor/headings";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { hiddenSyntax } from "./editor/live";
+import { selectionPopover } from "./editor/popover";
 import { sourceMarks } from "./editor/source-marks";
 import { highlighting, theme } from "./editor/theme";
 
@@ -227,6 +228,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       richPaste,
       findInNote,
       outlineInNote,
+      selectionPopover,
       countsFollow,
       // Esc belongs to native, which closes the panel, so CodeMirror's Esc that collapses a selection
       // is left out, and ⌘/ belongs to the View menu's shortcut sheet, not to comment toggling.

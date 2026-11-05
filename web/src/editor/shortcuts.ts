@@ -5,6 +5,7 @@ import { closeFind, findNext, findPrevious, openFind, useSelection } from "./fin
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 import { continueList, indentListItems, outdentListItems } from "./lists";
 import { closeOutline, openOutline } from "./outline";
+import { closePopover } from "./popover";
 
 export interface Shortcut {
   /** The CodeMirror key name the keymap binds. Rows without one describe a mouse action or a typed trigger. */
@@ -57,7 +58,7 @@ export const editorShortcuts: readonly Shortcut[] = [
   { key: "Mod-Shift-g", keys: "⇧⌘G", action: "Find previous", group: "Find", run: findPrevious },
   { key: "Mod-e", keys: "⌘E", action: "Use selection for find", group: "Find", run: useSelection },
   { key: "Mod-Shift-o", keys: "⇧⌘O", action: "Outline", group: "Find", run: openOutline },
-  { key: "Escape", keys: "Esc", action: "Close find or outline", group: "Find", run: (view) => closeFind(view) || closeOutline(view), preventDefault: false },
+  { key: "Escape", keys: "Esc", action: "Close find or outline", group: "Find", run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   { keys: "⌘-click", action: "Open a link", group: "Links" },
   { keys: "[[", action: "Link to a note", group: "Links" },
 ];
