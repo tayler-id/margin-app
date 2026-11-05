@@ -4,6 +4,7 @@ import { tags } from "@lezer/highlight";
 
 const label = "var(--label)";
 const dimmed = "var(--tertiary-label)";
+const monospaced = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
 export const theme = EditorView.theme({
   // A size container, so the content's bottom padding can be a share of the editor's height.
@@ -13,10 +14,22 @@ export const theme = EditorView.theme({
   ".cm-content": { padding: "28px 32px 40cqh", caretColor: label },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: label, borderLeftWidth: "2px" },
   // Headings size the whole line, so the space above each is in the heading's own ems.
-  ".cm-heading": { lineHeight: "1.25", fontWeight: "650", paddingTop: "0.4em" },
+  ".cm-heading": { position: "relative", lineHeight: "1.25", fontWeight: "650", paddingTop: "0.4em" },
   ".cm-heading-1": { fontSize: "1.75em", fontWeight: "700", letterSpacing: "-0.01em", paddingTop: "0.8em" },
   ".cm-heading-2": { fontSize: "1.4em", fontWeight: "700", letterSpacing: "-0.01em", paddingTop: "0.6em" },
   ".cm-heading-3": { fontSize: "1.15em" },
+  // Out of the line's flow, so a heading's text starts where the body's does. 6 px is .cm-line's left padding.
+  ".cm-heading-mark": { position: "absolute", right: "calc(100% - 6px)", color: dimmed, fontWeight: "400", whiteSpace: "pre" },
+  // The marker and the text are flex items, so a wrapped row starts under the text at any marker's width.
+  ".cm-list-line": { display: "flex" },
+  ".cm-list-marker": { flex: "none", whiteSpace: "pre" },
+  ".cm-list-text": { flex: "1", minWidth: "0" },
+  ".cm-inline-code": { padding: "0 3px", borderRadius: "4px", backgroundColor: "var(--code-fill)", fontFamily: monospaced, fontSize: "0.9em", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" },
+  ".cm-code-line": { backgroundColor: "var(--code-fill)", fontFamily: monospaced, fontSize: "0.9em" },
+  ".cm-code-indented": { fontFamily: monospaced, fontSize: "0.9em" },
+  ".cm-code-fence": { color: dimmed, fontSize: "0.85em" },
+  ".cm-code-first": { borderTopLeftRadius: "6px", borderTopRightRadius: "6px" },
+  ".cm-code-last": { borderBottomLeftRadius: "6px", borderBottomRightRadius: "6px" },
   // Line numbers, when Settings turns them on. CodeMirror's own gutter is a light grey bar with a border.
   ".cm-gutters": { backgroundColor: "transparent", color: dimmed, border: "none" },
   ".cm-lineNumbers .cm-gutterElement": { padding: "0 4px 0 12px" },
@@ -100,10 +113,12 @@ export const highlighting = syntaxHighlighting(
     { tag: tags.emphasis, fontStyle: "italic" },
     { tag: tags.strong, fontWeight: "700" },
     { tag: tags.strikethrough, textDecoration: "line-through" },
-    { tag: [tags.processingInstruction, tags.contentSeparator, tags.labelName], color: dimmed },
-    { tag: tags.monospace, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "0.92em" },
-    { tag: [tags.link, tags.url], textDecoration: "underline", color: "var(--secondary-label)" },
+    { tag: tags.monospace, fontFamily: monospaced },
     { tag: tags.quote, color: "var(--secondary-label)" },
+    { tag: tags.link, color: label, textDecorationLine: "underline", textDecorationColor: dimmed, textDecorationThickness: "1px", textUnderlineOffset: "2px" },
+    // A quote's and a link's classes reach every token inside them, so these two rules come after and win.
+    { tag: tags.url, color: dimmed, textDecorationLine: "none" },
+    { tag: [tags.processingInstruction, tags.contentSeparator, tags.labelName], color: dimmed, textDecorationLine: "none" },
     { tag: [tags.comment, tags.meta], color: dimmed },
     { tag: tags.inserted, textDecoration: "underline" },
     { tag: tags.deleted, textDecoration: "line-through" },

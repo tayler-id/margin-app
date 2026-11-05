@@ -18,6 +18,8 @@
   /* A chosen row in a list: neutral, unlike text selection, which takes the highlight color. */
   --chosen: rgba(0, 0, 0, 0.1);
   --keycap-fill: rgba(0, 0, 0, 0.06);
+  /* Inline code and fenced blocks in the editor. The preview has its own --code-surface. */
+  --code-fill: rgba(0, 0, 0, 0.05);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -37,6 +39,7 @@
     --scrim: rgba(0, 0, 0, 0.32);
     --chosen: rgba(255, 255, 255, 0.14);
     --keycap-fill: rgba(255, 255, 255, 0.1);
+    --code-fill: rgba(255, 255, 255, 0.08);
   }
 }
 

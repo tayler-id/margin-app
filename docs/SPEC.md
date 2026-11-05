@@ -65,7 +65,7 @@ Sizes are CSS pixels in the page. `docs/next/ui-research.md` U12 to U18 gives ea
 - **Headings (U13).** H1 1.75 em at weight 700, H2 1.4 em at weight 700, H3 1.15 em at weight 650, H4 to H6 1 em at weight 650. H1 and H2 track −0.01 em. A heading line has a line height of 1.25 and space above it, 0.8 em for H1, 0.6 em for H2 and 0.4 em for H3 and below, through a line decoration.
 - **Caret and counts (U13).** The caret is 2 px wide in `labelColor`. The counts bar is 28 px tall.
 - **Marks shown (U14).** With hidden syntax off, and on the caret's lines:
-  - A heading's `#` marks and the space after them hang into the left margin, right-aligned against the text's left edge, in `tertiaryLabelColor`, so every heading's text starts on the body's left edge.
+  - A heading's `#` marks and the space after them hang into the left margin, right-aligned against the text's left edge, in `tertiaryLabelColor`, so every heading's text starts on the body's left edge. The marks are weight 400. At the 32 px margin, H1 to H3 fit and the marks of H4 to H6 clip at the editor's edge. A heading with no text keeps its marks in the line, and so does one indented by up to three spaces.
   - A wrapped line in a list item starts under the item's text, not under its marker.
   - Inline code is the monospaced font at 0.9 em on black 5% in light and white 8% in dark, with a 4 px radius and 3 px of side padding, and its backticks in `tertiaryLabelColor`.
   - Every line of a fenced block sits on the same surface, with a 6 px radius on the first and last line, and its fence lines at 0.85 em in `tertiaryLabelColor`.

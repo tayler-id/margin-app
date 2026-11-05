@@ -32,6 +32,7 @@ import "katex/dist/katex.min.css";
 import "./editor/editor.css";
 import "./preview/preview.css";
 import { headingLines } from "./editor/headings";
+import { sourceMarks } from "./editor/source-marks";
 import { highlighting, theme } from "./editor/theme";
 
 /**
@@ -224,6 +225,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       theme,
       highlighting,
       headingLines,
+      sourceMarks,
       countEdits,
       searchTerms,
       EditorState.readOnly.of(readOnly),

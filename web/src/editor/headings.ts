@@ -27,7 +27,8 @@ function decorate(view: EditorView): DecorationSet {
   return Decoration.set(ranges, true);
 }
 
-export const headingLines = ViewPlugin.fromClass(
+/** A plugin class that keeps `decorate`'s set current as the text, the viewport or the parse changes. */
+export const treeDecorator = (decorate: (view: EditorView) => DecorationSet) =>
   class {
     decorations: DecorationSet;
 
@@ -40,6 +41,6 @@ export const headingLines = ViewPlugin.fromClass(
         this.decorations = decorate(update.view);
       }
     }
-  },
-  { decorations: (plugin) => plugin.decorations },
-);
+  };
+
+export const headingLines = ViewPlugin.fromClass(treeDecorator(decorate), { decorations: (plugin) => plugin.decorations });
