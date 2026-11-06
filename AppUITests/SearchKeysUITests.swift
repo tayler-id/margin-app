@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// The search field's keys in the real app: ↑ ↓, Enter, ⌘Enter, the Create row, Esc and ⌘L.
@@ -118,6 +119,29 @@ final class SearchKeysUITests: XCTestCase {
         XCTAssertTrue(shows(editor, "crust"))
         XCTAssertTrue(try file(app, "Apple 2.md", holds: "crust"), "the cursor is in the new note")
         XCTAssertEqual(search.placeholderValue, "Search or create a note")
+    }
+
+    /// U9: AppKit only emphasizes the selection in a key window with the table first responder, so
+    /// this reads the real panel's pixels in the row's empty corner before and after the click.
+    @MainActor
+    func testAClickedRowTakesTheFocusedFill() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let row = app.tables["NoteList"].noteRows.element(boundBy: 0)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the note has a row")
+        let panel = app.panel.frame
+        let spot = CGPoint(x: row.frame.maxX - 8 - panel.minX, y: row.frame.maxY - 8 - panel.minY)
+        let brightness = { () throws -> CGFloat in
+            let image = try XCTUnwrap(NSBitmapImageRep(data: app.panel.screenshot().pngRepresentation))
+            let scale = CGFloat(image.pixelsWide) / panel.width
+            let color = try XCTUnwrap(image.colorAt(x: Int(spot.x * scale), y: Int(spot.y * scale))?.usingColorSpace(.deviceRGB))
+            return color.brightnessComponent
+        }
+        let searching = try brightness()
+        row.click()
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in (try? brightness()).map { abs($0 - searching) > 0.015 } ?? false }, object: nil)
+        XCTAssertEqual(XCTWaiter().wait(for: [moved], timeout: 3), .completed, "the row's fill changed from \(searching) to \(String(describing: try? brightness()))")
     }
 
     @MainActor

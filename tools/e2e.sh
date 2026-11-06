@@ -27,11 +27,12 @@ if [[ "${1:-}" == "--resolve" ]]; then
 fi
 
 source tools/installed-margin.sh
+refuse_under_security_prompt
 quit_installed_margin
 trap reopen_installed_margin EXIT
 
 rm -rf build/e2e.xcresult
 xcodegen generate --quiet
-xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' \
+run_unless_security_prompt xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' \
   -derivedDataPath build/DerivedData "MARGIN_GIT_SHA=${MARGIN_GIT_SHA:?}" \
   -resultBundlePath build/e2e.xcresult -configuration Debug test "${filter[@]}"

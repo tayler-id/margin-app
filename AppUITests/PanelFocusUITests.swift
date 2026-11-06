@@ -16,10 +16,21 @@ final class PanelFocusUITests: XCTestCase {
         XCTAssertTrue(finder.wait(for: .runningForeground, timeout: 5), "Finder is in front")
         finder.typeKey("n", modifierFlags: [.control, .option])
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "⌃⌥N opened the panel over Finder")
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5), "Margin is the active app while the panel is open")
+        XCTAssertTrue(front("com.tayler.margin"), "Margin is the active app while the panel is open")
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "Esc closed the panel")
-        XCTAssertTrue(finder.wait(for: .runningForeground, timeout: 5), "Finder is in front again")
+        XCTAssertTrue(front("com.apple.finder"), "Finder is in front again")
+    }
+
+    /// Whether the app macOS calls frontmost becomes `bundle`. XCUIApplication's own state reads
+    /// foreground for Margin with or without the panel activating it.
+    private func front(_ bundle: String) -> Bool {
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while Date() < deadline {
+            if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundle { return true }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        return false
     }
 
     @MainActor

@@ -25,6 +25,7 @@ xcode=(-project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' -d
 } > "$log"
 
 source tools/installed-margin.sh
+refuse_under_security_prompt
 quit_installed_margin
 trap reopen_installed_margin EXIT
 
@@ -68,7 +69,7 @@ rm -rf "$idle_root"
 waiter=$!
 
 TEST_RUNNER_MARGIN_SOAK_SEED="$seed" TEST_RUNNER_MARGIN_SOAK_MINUTES="$minutes" \
-  xcodebuild "${xcode[@]}" test-without-building \
+  run_unless_security_prompt xcodebuild "${xcode[@]}" test-without-building \
   -only-testing:AppUITests/SoakUITests/testSeededRandomActions > "build/soak/seed-${seed}-xcodebuild.txt" 2>&1
 result=$?
 grep -E "soak seed|error: -\[|Test Case .*(passed|failed)|Executed [0-9]+ test" "build/soak/seed-${seed}-xcodebuild.txt" >> "$log"

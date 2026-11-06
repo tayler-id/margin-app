@@ -22,3 +22,37 @@ quit_installed_margin() {
 reopen_installed_margin() {
   if [[ -n "$installed_margin_quit" ]]; then open "$installed_margin"; fi
 }
+
+# A run clicks and presses Return wherever the front window is, so a prompt from another app could
+# be answered by accident. E2E_PROMPT_CHECK replaces the check in tests.
+prompt_check="${E2E_PROMPT_CHECK:-build/security-prompt}"
+
+refuse_under_security_prompt() {
+  if [[ -z "${E2E_PROMPT_CHECK:-}" ]]; then
+    mkdir -p build
+    [[ build/security-prompt -nt tools/security-prompt.swift ]] || swiftc -o build/security-prompt tools/security-prompt.swift
+  fi
+  local owner
+  if owner="$("$prompt_check")"; then
+    echo "e2e: ${owner:-a security prompt} is on screen, so nothing that drives the keyboard runs" >&2
+    exit 3
+  fi
+}
+
+# Runs a command and stops it the moment a prompt appears. Exits 3 if it had to.
+run_unless_security_prompt() {
+  "$@" &
+  local run=$!
+  while kill -0 "$run" 2> /dev/null; do
+    if "$prompt_check" > /dev/null; then
+      pkill -P "$run" 2> /dev/null || true
+      kill "$run" 2> /dev/null || true
+      pkill -f AppUITests-Runner 2> /dev/null || true
+      wait "$run" 2> /dev/null || true
+      echo "e2e: stopped, a security prompt appeared" >&2
+      exit 3
+    fi
+    sleep 0.5
+  done
+  wait "$run"
+}

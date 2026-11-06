@@ -51,6 +51,22 @@ final class SettingsUITests: XCTestCase {
         return settings
     }
 
+    /// U19: the window-only shots M12.14 looks at, in both appearances.
+    @MainActor
+    func testSettingsInBothAppearances() throws {
+        for appearance in ["light", "dark"] {
+            let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())], arguments: ["-MarginAppearance", appearance])
+            app.send("margin://toggle")
+            XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+            let settings = openSettings(app)
+            let shot = XCTAttachment(screenshot: settings.screenshot())
+            shot.name = "settings-\(appearance)"
+            shot.lifetime = .keepAlways
+            add(shot)
+            app.terminate()
+        }
+    }
+
     /// Closes Settings and opens the panel again.
     @MainActor
     private func backToThePanel(_ app: XCUIApplication, from settings: XCUIElement) {

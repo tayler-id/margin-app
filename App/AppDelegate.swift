@@ -90,7 +90,7 @@ import OSLog
             }
         }
         #endif
-        #if DEBUG
+        #if DEBUG || PERF_PROBES
         if let appearance = launchOptions.appearance { NSApp.appearance = NSAppearance(named: appearance) }
         if launchOptions.showPanel {
             Task { [weak self] in
