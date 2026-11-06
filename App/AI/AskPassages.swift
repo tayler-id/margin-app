@@ -16,6 +16,13 @@ enum AskPassages {
         return text.replacing(/<!-- margin:protect -->[\s\S]*?(?:<!-- \/margin:protect -->|\z)/, with: "(protected)")
     }
 
+    /// Where `find` sits outside any marked passage. A match inside one does not count, or an
+    /// agent could test guesses at text it was never shown.
+    static func matches(of find: String, in text: String) -> [Range<String.Index>] {
+        let guarded = text.ranges(of: /<!-- margin:protect -->[\s\S]*?(?:<!-- \/margin:protect -->|\z)/)
+        return text.ranges(of: find).filter { match in !guarded.contains { $0.overlaps(match) } }
+    }
+
     /// The question's words worth searching for, each once.
     static func terms(of question: String) -> [String] {
         var seen = Set<String>()

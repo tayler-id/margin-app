@@ -4,6 +4,8 @@ import Foundation
 enum AgentResult: Equatable, Sendable {
     case text(String)
     case failure(String)
+    /// The note is not what the agent thought, so it should read it again.
+    case stale(String)
 }
 
 /// Runs a named tool. Every argument an agent passes is a string, so anything else is refused first.
@@ -79,7 +81,7 @@ enum AgentRPC {
             guard let arguments = (params["arguments"] ?? [String: String]()) as? [String: String] else { return failure(id, -32602, "Every argument is a string.") }
             switch await toolbox.call(tool, arguments, client: session.client) {
             case .text(let text): return success(id, ["content": [["type": "text", "text": text]]])
-            case .failure(let reason): return success(id, ["content": [["type": "text", "text": reason]], "isError": true])
+            case .failure(let reason), .stale(let reason): return success(id, ["content": [["type": "text", "text": reason]], "isError": true])
             }
         default:
             return failure(id, -32601, "Margin does not know that method.")

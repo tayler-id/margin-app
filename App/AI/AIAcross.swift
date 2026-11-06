@@ -3,7 +3,8 @@ import Foundation
 /// A note a change across notes wrote: what it held, and the digest of what it holds now.
 struct AcrossUndo: Sendable {
     let note: NoteID
-    let previous: Data
+    /// Nil for a note the change created.
+    let previous: Data?
     let written: Digest
 }
 
@@ -21,11 +22,25 @@ extension NoteStore {
         return AcrossUndo(note: id, previous: disk, written: TextCodec.digest(bytes))
     }
 
+    /// Writes a new note, never over one that exists. Nil when one does.
+    func createNote(_ id: NoteID, text: String) throws -> AcrossUndo? {
+        let file = try url(for: id)
+        guard !FileManager.default.fileExists(atPath: file.path) else { return nil }
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let bytes = Data(text.utf8)
+        try replace(file, with: bytes)
+        return AcrossUndo(note: id, previous: nil, written: TextCodec.digest(bytes))
+    }
+
     /// Puts a note back, only if nothing has changed it since. False when something has.
     func undo(_ record: AcrossUndo) throws -> Bool {
         let file = try url(for: record.note)
         guard TextCodec.digest(try coordinatedRead(file)) == record.written else { return false }
-        try replace(file, with: record.previous)
+        if let previous = record.previous {
+            try replace(file, with: previous)
+        } else {
+            _ = try trash(record.note)
+        }
         return true
     }
 }

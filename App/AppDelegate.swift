@@ -498,6 +498,7 @@ import OSLog
         }
         editor.onPageGone = { Task { await runner.pageGone() } }
         editor.onAIPrepare = { [model] in await model.aiPreparation().reply }
+        editor.onAgentDone = { [model] ids in Task { await model.finishProposals(ids) } }
         editor.onDependsRead = { [model] in await model.needsReview() }
         editor.onAskRead = { [model] in await model.askNotes($0) }
         editor.onAcrossRead = { [model] in await model.readAcross($0) }
@@ -539,6 +540,7 @@ import OSLog
         // A reloaded page starts with it off, so the menu's check mark would lie.
         _ = try? await editor.send(.showAuthorship(ShowAuthorship(shown: showsAuthorship)))
         await model.sendSavedCommands()
+        await model.sendProposals()
     }
 
     /// Reads the Keychain only with Claude chosen, so Off touches no AI code.

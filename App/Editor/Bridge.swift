@@ -169,6 +169,20 @@ struct DependsRows: Codable, Equatable, Sendable { var rows: [DependsRow] }
 
 struct AIDependsRead: Codable, Equatable, Sendable {}
 
+/// A change an agent asks for, which waits for the user. A new note has an empty `base` and `digest`.
+struct AgentProposal: Codable, Equatable, Sendable {
+    var id: Int
+    var client: String
+    var why: String
+    var path: NoteID
+    var base: String
+    var digest: String
+    var text: String
+}
+
+struct AgentProposals: Codable, Equatable, Sendable { var list: [AgentProposal] }
+struct AgentDone: Codable, Equatable, Sendable { var ids: [Int] }
+
 struct AskRead: Codable, Equatable, Sendable { var question: String }
 
 /// A part of a note a question points at.
@@ -321,6 +335,7 @@ enum NativeToWeb: Equatable, Sendable {
     case commands(Commands)
     case savedCommands(SavedCommands)
     case showAuthorship(ShowAuthorship)
+    case agentProposals(AgentProposals)
     case bindings(Bindings)
     case showShortcuts
     case showPalette
@@ -374,6 +389,7 @@ enum WebToNative: Equatable, Sendable {
     case paletteClosed(PaletteClosed)
     case aiPrepare
     case aiDependsRead
+    case agentDone(AgentDone)
     case aiAskRead(AskRead)
     case aiAcrossRead(AcrossRead)
     case aiAcrossApply(AcrossApply)
@@ -506,6 +522,7 @@ extension NativeToWeb: Codable {
         case "commands": self = .commands(try Commands(from: decoder))
         case "savedCommands": self = .savedCommands(try SavedCommands(from: decoder))
         case "showAuthorship": self = .showAuthorship(try ShowAuthorship(from: decoder))
+        case "agentProposals": self = .agentProposals(try AgentProposals(from: decoder))
         case "bindings": self = .bindings(try Bindings(from: decoder))
         case "showShortcuts": self = .showShortcuts
         case "showPalette": self = .showPalette
@@ -565,6 +582,9 @@ extension NativeToWeb: Codable {
         case .showAuthorship(let payload):
             try container.encode("showAuthorship", forKey: .type)
             try payload.encode(to: encoder)
+        case .agentProposals(let payload):
+            try container.encode("agentProposals", forKey: .type)
+            try payload.encode(to: encoder)
         case .bindings(let payload):
             try container.encode("bindings", forKey: .type)
             try payload.encode(to: encoder)
@@ -611,6 +631,7 @@ extension WebToNative: Codable {
         case "aiDependsRead":
             _ = try decodeStrict(AIDependsRead.self, from: decoder, envelope: ["type"])
             self = .aiDependsRead
+        case "agentDone": self = .agentDone(try decodeStrict(AgentDone.self, from: decoder, envelope: ["type"]))
         case "aiAskRead": self = .aiAskRead(try decodeStrict(AskRead.self, from: decoder, envelope: ["type"]))
         case "aiAcrossRead": self = .aiAcrossRead(try decodeStrict(AcrossRead.self, from: decoder, envelope: ["type"]))
         case "aiAcrossApply": self = .aiAcrossApply(try decodeStrict(AcrossApply.self, from: decoder, envelope: ["type"]))
@@ -633,6 +654,7 @@ extension WebToNative: Codable {
         case .paletteClosed: "paletteClosed"
         case .aiPrepare: "aiPrepare"
         case .aiDependsRead: "aiDependsRead"
+        case .agentDone: "agentDone"
         case .aiAskRead: "aiAskRead"
         case .aiAcrossRead: "aiAcrossRead"
         case .aiAcrossApply: "aiAcrossApply"
@@ -653,6 +675,7 @@ extension WebToNative: Codable {
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
         case .listNotes, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .agentDone(let payload): try payload.encode(to: encoder)
         case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .aiAcrossRead(let payload): try payload.encode(to: encoder)
         case .aiAcrossApply(let payload): try payload.encode(to: encoder)

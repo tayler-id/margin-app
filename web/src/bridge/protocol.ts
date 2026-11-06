@@ -40,6 +40,17 @@ export interface AuthorshipSpan {
   source: AuthorshipSource;
 }
 
+/** A change an agent asks for, which waits for the user. A new note has an empty `base` and `digest`. */
+export interface AgentProposal {
+  id: number;
+  client: string;
+  why: string;
+  path: NoteId;
+  base: string;
+  digest: string;
+  text: string;
+}
+
 /** A note whose `depends:` needs a look. */
 export interface DependsRow {
   id: NoteId;
@@ -186,6 +197,7 @@ export type NativeToWeb =
   | { type: "commands"; list: NativeCommand[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
   | { type: "showAuthorship"; shown: boolean }
+  | { type: "agentProposals"; list: AgentProposal[] }
   /** The user's keybindings.json, which the page resolves against the table. The reply is ResolvedKeys. */
   | { type: "bindings"; bindings: Record<string, KeyChordRow[] | null> }
   /** Shows the shortcut sheet. */
@@ -217,6 +229,7 @@ export type WebToNative =
   /** Asks native for a run on `text`. `detail` is what the command asked the user. */
   | { type: "aiPrepare" }
   | { type: "aiDependsRead" }
+  | { type: "agentDone"; ids: number[] }
   | { type: "aiAskRead"; question: string }
   | { type: "aiAcrossRead"; ids: NoteId[] }
   | { type: "aiAcrossApply"; edits: AcrossEdit[] }
@@ -308,6 +321,11 @@ class Reader {
     return this.strings(key).map((item) => allowed.find((option) => option === item) ?? this.fail(`${key} must hold only ${allowed.join(", ")}`));
   }
 
+  numbers(key: string): number[] {
+    const value = this.take(key);
+    return Array.isArray(value) && value.every((item) => Number.isInteger(item) && item >= 0) ? value : this.fail(`${key} must be a list of whole numbers`);
+  }
+
   strings(key: string): string[] {
     const value = this.take(key);
     return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : this.fail(`${key} must be a list of strings`);
@@ -372,6 +390,10 @@ function acrossEdit(r: Reader): AcrossEdit {
   const edit: AcrossEdit = { id: r.string("id"), digest: r.string("digest"), text: r.string("text") };
   if (r.has("authorship")) edit.authorship = r.objects("authorship", authorshipSpan);
   return edit;
+}
+
+function agentProposal(r: Reader): AgentProposal {
+  return { id: r.wholeNumber("id"), client: r.string("client"), why: r.string("why"), path: r.string("path"), base: r.string("base"), digest: r.string("digest"), text: r.string("text") };
 }
 
 function savedCommand(r: Reader): SavedCommandRow {
@@ -463,6 +485,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, list: r.objects("list", savedCommand) });
     case "showAuthorship":
       return r.done({ type, shown: r.boolean("shown") });
+    case "agentProposals":
+      return r.done({ type, list: r.objects("list", agentProposal) });
     case "bindings":
       return r.done({ type, bindings: r.optionalLists("bindings", keyChord) });
     case "showShortcuts":
@@ -528,6 +552,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "aiAcrossUndo":
     case "aiDependsRead":
       return r.done({ type });
+    case "agentDone":
+      return r.done({ type, ids: r.numbers("ids") });
     case "aiAskRead":
       return r.done({ type, question: r.string("question") });
     case "aiAcrossRead":

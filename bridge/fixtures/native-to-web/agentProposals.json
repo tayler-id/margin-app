@@ -1,0 +1,14 @@
+{
+  "type": "agentProposals",
+  "list": [
+    {
+      "id": 1,
+      "client": "codex",
+      "why": "The date moved",
+      "path": "Plan.md",
+      "base": "Ship in May.\n",
+      "digest": "dp",
+      "text": "Ship in June.\n"
+    }
+  ]
+}

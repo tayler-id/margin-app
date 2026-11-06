@@ -46,6 +46,19 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var onKeysResolved: ((ResolvedKeys, String?) -> Void)?
     /// What agents did lately, newest last.
     var agentEvents: [AgentEvent] = []
+    /// What agents asked for, waiting for the user.
+    var agentProposals: [AgentProposal] = []
+    var nextProposal = 1
+
+    func sendProposals() async {
+        _ = try? await editor.send(.agentProposals(AgentProposals(list: agentProposals)))
+    }
+
+    /// The user has dealt with these, by applying them or rejecting them.
+    func finishProposals(_ ids: [Int]) async {
+        agentProposals.removeAll { ids.contains($0.id) }
+        await sendProposals()
+    }
 
     /// Where agents connect. Tests point it at a folder of their own.
     var agentSocket = URL.applicationSupportDirectory.appendingPathComponent("Margin/agent.sock").path
@@ -629,6 +642,17 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         var held: [AcrossHeld] = []
         for edit in edits {
             let name = edit.id.relativePath
+            // A proposed note has no bytes to check, so it only ever lands on an empty path.
+            if edit.digest.isEmpty {
+                if let reason = workspace.refusal(note: edit.id, text: edit.text) {
+                    held.append(AcrossHeld(id: edit.id, reason: reason))
+                } else if let undo = try? await store.createNote(edit.id, text: edit.text) {
+                    written.append(undo)
+                } else {
+                    held.append(AcrossHeld(id: edit.id, reason: "\(name) already exists, so Margin left it alone."))
+                }
+                continue
+            }
             guard let note = try? await store.read(edit.id) else {
                 held.append(AcrossHeld(id: edit.id, reason: "Margin could not read \(name)."))
                 continue
@@ -1227,6 +1251,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         self.store = store
         self.folder = folder
         lastAcross = []
+        agentProposals = []
         semanticBuild?.cancel()
         semantic = nil
         notesListed = false

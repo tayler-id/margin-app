@@ -1,7 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import { savedProblem } from "../commands/registry";
-import type { AcrossEdit, AcrossNotes, AcrossResult, AskNotes, DependsRow, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
-import { type AcrossHost, openAcross, proposeUpdate, undoAcross } from "./across";
+import type { AcrossEdit, AcrossNotes, AcrossResult, AgentProposal, AskNotes, DependsRow, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
+import { type AcrossHost, openAcross, proposeUpdate, reviewProposals, undoAcross } from "./across";
 import { openAsk } from "./ask";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
@@ -161,6 +161,21 @@ async function needsReview(view: EditorView, current: AIHost): Promise<void> {
   });
 }
 
+let waiting: readonly AgentProposal[] = [];
+
+/** What agents have asked for and the user has not yet settled. */
+export function setProposals(list: readonly AgentProposal[]): void {
+  waiting = list;
+}
+
+/** Opens the review of what agents sent. It needs no provider, so it works with AI off. */
+export function openProposals(): void {
+  const current = host;
+  if (!current) return;
+  const ids = waiting.map(({ id }) => id);
+  reviewProposals(acrossHost(current), waiting, () => current.post({ type: "agentDone", ids }));
+}
+
 /** Ends a run, after checking the reply when its command promised a shape. */
 export async function endRun(view: EditorView, end: { run: number; finish: AIFinishRow; usage?: AIUsageRow }): Promise<void> {
   const open = proposalOf(view.state);
@@ -182,6 +197,7 @@ export function runAI(view: EditorView, command: string): void {
   if (command === "ai.undoAcross") void undoAcross(acrossHost(current));
   else if (command === "ai.checkAgainst") void checkAgainst(view, current);
   else if (command === "ai.needsReview") void needsReview(view, current);
+  else if (command === "ai.reviewProposals") openProposals();
   else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.showNote(target) }, detail));
   else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));
   else if (question === undefined) void start(view, command);

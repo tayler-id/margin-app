@@ -229,7 +229,7 @@ A coding agent connects to Margin over MCP, on this Mac only (D31). Connections 
 | `propose_edit` | `path`, `find`, `replace`, `why`. `find` must match exactly once, or the answer is `stale` and the agent reads the note again |
 | `propose_note` | `title`, `text`, `why`, and a `folder` if it wants one |
 
-**What it cannot do.** Nothing an agent sends reaches a file without the user's Accept. A proposal for the open note opens in the note. Proposals for other notes wait in Change Across Notes' review, grouped by session. A note kept out of AI never appears, in results or by path. A path outside the notes folder is refused, and so is a symlink that leads out of it. A note's marked passages come back as `(protected)`.
+**What it cannot do.** Nothing an agent sends reaches a file without the user's Accept. Every proposal waits in the same review as Change Across Notes, for the open note too, so one write path checks every file's hash. A later edit from the same agent builds on its first, so the user reviews a note once. A button in the footer says how many wait, and Review Agent Proposals reaches them from ⌘J. Cancel keeps them, and Reject All drops them. A proposed note never lands on a path that exists. A folder switch drops the queue, and at most 50 wait. A note kept out of AI never appears, in results or by path. A path outside the notes folder is refused, and so is a symlink that leads out of it. A note's marked passages come back as `(protected)`. A `find` that matches only inside a passage answers `stale`, the same as no match, so an agent cannot test guesses at it.
 
 **Command line.** `margin search`, `read`, `list` and `propose` print JSON and exit non-zero with a reason, for an agent without MCP.
 

@@ -22,7 +22,7 @@ import { askDone, askText } from "./ai/ask";
 import { authorship, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { reviewInNote } from "./ai/review";
-import { connectAI, endRun, setClaude } from "./ai/run";
+import { connectAI, endRun, openProposals, setClaude, setProposals } from "./ai/run";
 import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
@@ -178,7 +178,21 @@ counts.className = "counts";
 const countsScope = document.createElement("span");
 countsScope.className = "counts-scope";
 const countsText = document.createElement("span");
+const proposalsButton = document.createElement("button");
+proposalsButton.className = "counts-proposals";
+proposalsButton.type = "button";
+proposalsButton.addEventListener("click", () => openProposals());
 counts.append(countsScope, countsText);
+
+/** Says how many proposals wait, and leaves the footer alone when none do. */
+function showProposalsButton(count: number): void {
+  if (count === 0) {
+    proposalsButton.remove();
+    return;
+  }
+  proposalsButton.textContent = `Review ${count} proposal${count === 1 ? "" : "s"}`;
+  counts.prepend(proposalsButton);
+}
 let countsTimer: ReturnType<typeof setTimeout> | undefined;
 let countsRun = 0;
 
@@ -568,6 +582,10 @@ connect((message: NativeToWeb) => {
     case "commands":
       setNativeCommands(message.list);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
+      return null;
+    case "agentProposals":
+      setProposals(message.list);
+      showProposalsButton(message.list.length);
       return null;
     case "showAuthorship":
       authorshipShown = message.shown;

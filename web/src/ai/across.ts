@@ -1,4 +1,4 @@
-import type { AcrossEdit, AcrossNotes, AcrossResult, AIClaudeState, AIContextRow, AIFinishRow, AuthorshipSource, WebToNative } from "../bridge/protocol";
+import type { AcrossEdit, AcrossNotes, AcrossResult, AgentProposal, AIClaudeState, AIContextRow, AIFinishRow, AuthorshipSource, WebToNative } from "../bridge/protocol";
 import { acceptedCount, acceptedSpans, acceptedText, acceptNote, type AcrossHunk, type AcrossReview, around, choose, rejectNote, reviewOf } from "./across-state";
 import { flagWords } from "./proposal";
 import { maskProtected, unmaskProtected } from "./protect";
@@ -29,6 +29,10 @@ interface Slot {
   passages: readonly string[];
   review?: AcrossReview;
   message?: string;
+  /** Who asked for it and why, when an agent did. */
+  asked?: string;
+  /** What wrote it, when that is not the run's own provider. */
+  author?: AuthorshipSource;
 }
 
 type Phase = "pick" | "asking" | "writing" | "review" | "finished";
@@ -83,13 +87,16 @@ class AcrossSheet {
     private readonly ask: string,
     private readonly title = ask,
     private readonly read: readonly AIContextRow[] = [],
+    private readonly label = "Change Across Notes",
+    /** Called with the proposals this sheet settled, when it reviews what agents sent. */
+    private readonly settled?: () => void,
   ) {
     this.sheet.setAttribute("role", "dialog");
     this.sheet.setAttribute("aria-modal", "true");
-    this.sheet.setAttribute("aria-label", "Change Across Notes");
+    this.sheet.setAttribute("aria-label", label);
     this.sheet.tabIndex = -1;
     const header = element("header", "");
-    header.append(element("h2", "", "Change Across Notes"), element("span", "across-ask", title));
+    header.append(element("h2", "", label), element("span", "across-ask", title));
     this.sheet.append(header, this.body, this.footer);
     this.backdrop.append(this.sheet);
     window.addEventListener("keydown", this.onKey, true);
@@ -107,6 +114,22 @@ class AcrossSheet {
     this.all = [id];
     this.ticked.add(id);
     await this.begin();
+  }
+
+  /** Goes straight to the review, for changes that already exist. */
+  proposals(list: readonly AgentProposal[]): void {
+    this.slots = list.map(({ client, why, path, base, digest, text }) => ({
+      id: path,
+      base,
+      digest,
+      masked: "",
+      passages: [],
+      review: reviewOf(path, base, digest, text),
+      asked: `${digest === "" ? "New note. " : ""}${client}: ${why}`,
+      author: { kind: "ai", provider: "agent", model: client, at: new Date().toISOString() },
+    }));
+    this.phase = "review";
+    this.draw();
   }
 
   /** Shows what happened to a set, with no list to review. */
@@ -289,7 +312,8 @@ class AcrossSheet {
       const head = element("div", "across-note-head");
       head.append(element("h3", "", slot.id));
       group.append(head);
-      const { review, message } = slot;
+      const { review, message, asked } = slot;
+      if (asked !== undefined) group.append(element("p", "across-line", asked));
       if (message !== undefined) group.append(element("p", "across-line", message));
       else if (review && review.hunks.length === 0) group.append(element("p", "across-line", "No changes"));
       else if (review) {
@@ -306,16 +330,22 @@ class AcrossSheet {
       for (const slot of this.slots) if (slot.review) slot.review = acceptNote(slot.review);
       this.draw();
     });
-    this.footer.append(button("Cancel", () => this.close()), all, apply);
+    const reject = button("Reject All", () => {
+      this.settled?.();
+      this.close();
+    });
+    this.footer.append(button("Cancel", () => this.close()), ...(this.settled ? [reject] : []), all, apply);
   }
 
   private async applyChosen(): Promise<void> {
-    const source = this.host.author();
-    const edits = this.slots.flatMap(({ review }): AcrossEdit[] => {
+    const fallback = this.host.author();
+    const edits = this.slots.flatMap(({ review, author }): AcrossEdit[] => {
       if (!review?.hunks.some(({ choice }) => choice === "accepted")) return [];
+      const source = author ?? fallback;
       return [{ id: review.id, digest: review.digest, text: acceptedText(review), authorship: acceptedSpans(review).map((span) => ({ ...span, source })) }];
     });
     const { applied, held } = await this.host.apply(edits);
+    this.settled?.();
     this.show([`Changed ${plural(applied.length, "note")}.`, ...held.map(({ reason }) => reason)]);
   }
 
@@ -346,6 +376,13 @@ function lines({ applied, held }: AcrossResult): readonly string[] {
 export function openAcross(host: AcrossHost, ask: string): void {
   live?.close();
   void new AcrossSheet(host, ask).pick();
+}
+
+/** What agents proposed, in the same review, where only Apply writes. `finish` says the user dealt with them. */
+export function reviewProposals(host: AcrossHost, list: readonly AgentProposal[], finish: () => void): void {
+  live?.close();
+  const clients = [...new Set(list.map(({ client }) => client))].join(", ");
+  new AcrossSheet(host, "", `From ${clients}`, [], "Agent Proposals", finish).proposals(list);
 }
 
 /** Runs one note through the same review, with what it depends on going along. */

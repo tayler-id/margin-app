@@ -27,6 +27,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("checkAgainst", "Check Against…"),
   row("ask", "Ask About Notes…"),
   row("needsReview", "Notes Needing Review"),
+  row("reviewProposals", "Review Agent Proposals"),
   row("across", "Change Across Notes…"),
   row("undoAcross", "Undo Change Across Notes"),
   row("menu", "AI Commands", [{ key: "j", mods: ["cmd"] }]),

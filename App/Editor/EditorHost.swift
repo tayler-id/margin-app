@@ -109,6 +109,7 @@ final class EditorContainerView: NSView {
     var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
     var onAIPrepare: (() async -> AIPrepared)?
+    var onAgentDone: (([Int]) -> Void)?
     var onDependsRead: (() async -> [DependsRow])?
     var onAskRead: ((String) async -> AskNotes)?
     var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
@@ -240,6 +241,8 @@ final class EditorContainerView: NSView {
             case .aiPrepare:
                 let reply = await onAIPrepare?() ?? AIPrepared(refusal: "AI is not ready yet.", context: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .agentDone(let done):
+                onAgentDone?(done.ids)
             case .aiDependsRead:
                 let reply = DependsRows(rows: await onDependsRead?() ?? [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
