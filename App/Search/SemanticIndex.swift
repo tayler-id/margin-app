@@ -82,7 +82,7 @@ actor SemanticIndex {
     func add(_ note: NoteID, text: String) {
         let hash = Self.hash(text)
         guard entries[note]?.hash != hash else { return }
-        let sections = AskPassages.sections(of: text).filter { !$0.text.isEmpty }.prefix(Self.sectionsPerNote)
+        let sections = AskPassages.sections(of: AskPassages.withoutProtected(text)).filter { !$0.text.isEmpty }.prefix(Self.sectionsPerNote)
         var passages: [Passage] = []
         for section in sections {
             guard let snippet = Snippet.make(body: section.text, query: "")?.text, !snippet.isEmpty, let vector = try? embedder.vector(for: section.text) else { continue }
@@ -93,6 +93,11 @@ actor SemanticIndex {
 
     func remove(_ note: NoteID) {
         entries[note] = nil
+    }
+
+    /// Drops what a saved index still holds for notes gone or kept out since it was written.
+    func keep(only notes: Set<NoteID>) {
+        entries = entries.filter { notes.contains($0.key) }
     }
 
     private static func closeness(_ a: [Float], _ b: [Float]) -> Float {

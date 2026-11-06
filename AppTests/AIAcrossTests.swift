@@ -169,6 +169,17 @@ final class AcrossModelTests: XCTestCase {
         XCTAssertEqual(try text("B.md"), "B later\n")
     }
 
+    func testANoteHeldBackCanBeRestoredOnceTheUserPutsItBack() async throws {
+        let read = await model.readAcross([a, b])
+        _ = await model.applyAcross(try edits(read))
+        try write("B.md", "B later\n")
+        _ = await model.undoAcross()
+        try write("B.md", "B new\n")
+        let second = await model.undoAcross()
+        XCTAssertEqual(second, AcrossResult(applied: [b], held: []))
+        XCTAssertEqual(try text("B.md"), "B old\n")
+    }
+
     func testASecondUndoHasNothingToDo() async throws {
         let read = await model.readAcross([a])
         _ = await model.applyAcross(try edits(read))

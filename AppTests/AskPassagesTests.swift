@@ -38,6 +38,12 @@ final class AskPassagesTests: XCTestCase {
         XCTAssertEqual(found.text, "pricing w1 w2")
     }
 
+    func testMarkedPassagesComeOutWhole() {
+        XCTAssertEqual(AskPassages.withoutProtected("a <!-- margin:protect -->one\n# Heading\ntwo<!-- /margin:protect --> b"), "a (protected) b")
+        XCTAssertEqual(AskPassages.withoutProtected("a <!-- margin:protect -->to the end"), "a (protected)")
+        XCTAssertEqual(AskPassages.withoutProtected("plain text"), "plain text")
+    }
+
     func testAHashInsideACodeFenceIsNotAHeading() throws {
         let note = "## Setup\n\n```sh\n# pricing comment\n```\n\nMore\n"
         let found = try XCTUnwrap(AskPassages.best(in: note, terms: ["pricing"], maxWords: 100))
@@ -93,6 +99,24 @@ final class AskModelTests: XCTestCase {
     func testTheFoldersInstructionsAreNamed() async {
         let found = await model.askNotes("pricing")
         XCTAssertEqual(found.context, [AIPreparedContext(title: "Project instructions", words: 3, bytes: 21)])
+    }
+
+    /// A heading or the word limit would cut a passage in two, and a half has no pair of marks for the page to find.
+    func testAPassageSplitByAHeadingNeverGoesOut() async throws {
+        try write("Mark.md", "## Pricing\n\nPricing <!-- margin:protect -->first half\n\n## Pricing again\n\npricing second half<!-- /margin:protect --> end\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Mark.md").path], rescan: false))
+        let found = await model.askNotes("pricing")
+        let text = found.passages.first { $0.id.relativePath == "Mark.md" }?.text ?? ""
+        XCTAssertTrue(text.contains("(protected)"), text)
+        XCTAssertFalse(text.contains("half"), text)
+    }
+
+    func testAPassageCutByTheWordLimitNeverGoesOut() async throws {
+        let words = (1...700).map { "w\($0)" }.joined(separator: " ")
+        try write("Mark.md", "pricing pricing pricing <!-- margin:protect -->\(words)<!-- /margin:protect -->\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Mark.md").path], rescan: false))
+        let found = await model.askNotes("pricing")
+        XCTAssertEqual(found.passages.first { $0.id.relativePath == "Mark.md" }?.text, "pricing pricing pricing (protected)")
     }
 
     func testAQuestionWithNoMatchFindsNothing() async {

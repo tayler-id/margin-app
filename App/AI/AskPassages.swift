@@ -8,6 +8,14 @@ enum AskPassages {
         "will", "its", "been", "there", "into", "than", "then", "some", "any", "all", "out", "too", "very", "just",
     ]
 
+    /// The text with each marked passage taken out whole, before anything cuts it. A heading or a
+    /// word limit inside a passage leaves halves with no pair of marks for the page to mask.
+    /// A mark with no end runs to the end, as in the page's `maskProtected`.
+    static func withoutProtected(_ text: String) -> String {
+        guard text.contains("margin:protect") else { return text }
+        return text.replacing(/<!-- margin:protect -->[\s\S]*?(?:<!-- \/margin:protect -->|\z)/, with: "(protected)")
+    }
+
     /// The question's words worth searching for, each once.
     static func terms(of question: String) -> [String] {
         var seen = Set<String>()

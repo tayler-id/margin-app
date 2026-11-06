@@ -6,7 +6,7 @@ import { openAsk } from "./ask";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
-import { addedDetails, maskProtected, onlyProtected, reshapedChanges, widenToPassages } from "./protect";
+import { addedDetails, maskProtected, onlyProtected, reshapedChanges, widenToPassages, withoutProtected } from "./protect";
 import { author, closeProposalIn, connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
 import { chooseNote, showChecks, showDepends, showFindings } from "./review";
 import { type AIScope, blockScope, scopeOf, wideScope } from "./scope";
@@ -144,7 +144,8 @@ async function checkAgainst(view: EditorView, current: AIHost): Promise<void> {
         view.dispatch({ effects: [openProposal.of({ run, from: head, to: head }), endProposal.of({ run, finish: { kind: "failed", reason: problem ?? "Margin could not read that note." } })] });
         return;
       }
-      void start(view, "ai.checkAgainst", text, { title: id, words: text.split(/\s+/).filter(Boolean).length, bytes: new TextEncoder().encode(text).length });
+      const sent = withoutProtected(text);
+      void start(view, "ai.checkAgainst", sent, { title: id, words: sent.split(/\s+/).filter(Boolean).length, bytes: new TextEncoder().encode(sent).length });
     });
   });
 }
@@ -155,7 +156,7 @@ async function needsReview(view: EditorView, current: AIHost): Promise<void> {
     if (dependency === undefined) return;
     void current.readAcross([dependency]).then(({ notes }) => {
       const text = notes[0]?.text;
-      if (text !== undefined) proposeUpdate(acrossHost(current), id, target, dependency, text);
+      if (text !== undefined) proposeUpdate(acrossHost(current), id, target, dependency, withoutProtected(text));
     });
   });
 }

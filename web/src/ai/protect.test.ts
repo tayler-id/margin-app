@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { maskProtected, onlyProtected, protectedChanges, protectedRanges, unmaskProtected, widenToPassages } from "./protect";
+import { withoutProtected, maskProtected, onlyProtected, protectedChanges, protectedRanges, unmaskProtected, widenToPassages } from "./protect";
 
 type Row = readonly [string, string, ReturnType<typeof protectedChanges>];
 
@@ -83,10 +83,6 @@ test("a passage comes back byte for byte", () => {
   expect(unmaskProtected(text, passages)).toBe(original);
 });
 
-test("an open marker with no close protects nothing", () => {
-  expect(maskProtected(`${open} and on`).passages).toEqual([]);
-});
-
 test("ranges name each passage in the text", () => {
   const text = `ab${open}x${close}cd`;
   expect(protectedRanges(text)).toEqual([{ from: 2, to: text.length - 2 }]);
@@ -123,4 +119,13 @@ test("text that is only placeholders has nothing to send", () => {
   expect(onlyProtected("  ⟦margin-protected-1⟧\n⟦margin-protected-2⟧ ")).toBe(true);
   expect(onlyProtected("word ⟦margin-protected-1⟧")).toBe(false);
   expect(onlyProtected("word")).toBe(false);
+});
+
+test("a mark with no end protects to the end of the text, since the user asked for it to stay", () => {
+  expect(maskProtected("open <!-- margin:protect -->secret and more").text).toBe("open ⟦margin-protected-1⟧");
+  expect(protectedRanges("a <!-- margin:protect -->b")).toEqual([{ from: 2, to: 26 }]);
+});
+
+test("text that goes along with a run has its marked passages taken out", () => {
+  expect(withoutProtected("a <!-- margin:protect -->secret<!-- /margin:protect --> b <!-- margin:protect -->more")).toBe("a (protected) b (protected)");
 });

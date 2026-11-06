@@ -71,17 +71,21 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// so typing and search never wait on it. Unchanged notes cost one hash.
     private func startSemanticIndex() {
         guard settings.semanticSearch, let folder, let store else { return }
-        let index = SemanticIndex(embedder: semanticEmbedder ?? ContextualEmbedder(), file: semanticFile ?? Self.semanticFile(for: folder))
+        // A rerun keeps the index it has, so search never goes empty while the rules are applied again.
+        let existing = semantic
+        let index = existing ?? SemanticIndex(embedder: semanticEmbedder ?? ContextualEmbedder(), file: semanticFile ?? Self.semanticFile(for: folder))
         semantic = index
         let ids = notes.filter { !$0.isPlaceholder }.map(\.id)
         semanticBuild?.cancel()
         semanticBuild = Task.detached(priority: .utility) {
-            await index.load()
+            if existing == nil { await index.load() }
             let workspace = AIWorkspace.read(root: folder)
+            // The path alone settles a kept-out folder, so those go before the first note is read.
+            await index.keep(only: Set(ids.filter { workspace.refusal(note: $0, text: "") == nil }))
             for id in ids {
                 if Task.isCancelled { return }
                 guard let note = try? await store.read(id) else { continue }
-                if workspace.refusal(note: id, text: note.text) == nil { await index.add(id, text: note.text) }
+                if workspace.refusal(note: id, text: note.text) == nil { await index.add(id, text: note.text) } else { await index.remove(id) }
             }
             await index.save()
         }
@@ -555,7 +559,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         var passages: [AskPassage] = []
         for id in ranked where room > 0 && passages.count < 8 {
             guard let note = try? await store.read(id), workspace.refusal(note: id, text: note.text) == nil,
-                  let found = AskPassages.best(in: note.text, terms: terms, maxWords: min(600, room)) else { continue }
+                  let found = AskPassages.best(in: AskPassages.withoutProtected(note.text), terms: terms, maxWords: min(600, room)) else { continue }
             room -= found.text.split(whereSeparator: \.isWhitespace).count
             passages.append(AskPassage(id: id, heading: found.heading, text: found.text))
         }
@@ -626,17 +630,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func undoAcross() async -> AcrossResult {
         guard let store else { return AcrossResult(applied: [], held: []) }
         await flush()
-        let records = lastAcross
-        lastAcross = []
         var restored: [NoteID] = []
         var held: [AcrossHeld] = []
-        for record in records {
+        var left: [AcrossUndo] = []
+        for record in lastAcross {
             if (try? await store.undo(record)) == true {
                 restored.append(record.note)
             } else {
+                left.append(record)
                 held.append(AcrossHeld(id: record.note, reason: "\(record.note.relativePath) changed since, so Margin left it alone."))
             }
         }
+        lastAcross = left
         if !restored.isEmpty {
             await apply(FolderEvents(paths: restored.map { store.root.appendingPathComponent($0.relativePath).path }, rescan: false), from: store)
         }
@@ -1038,6 +1043,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             for await events in watcher.events {
                 await self?.apply(events, from: store)
                 if events.rescan || events.paths.contains(where: { $0.contains("/.margin/commands/") }) { await self?.sendSavedCommands() }
+                if events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") }) { self?.startSemanticIndex() }
             }
         }
     }

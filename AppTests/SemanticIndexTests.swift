@@ -152,6 +152,15 @@ final class SemanticIndexTests: XCTestCase {
         XCTAssertEqual(count, 1)
     }
 
+    func testAMarkedPassageIsNeitherEmbeddedNorShown() async {
+        let embedder = WordEmbedder()
+        let semantic = index(embedder)
+        await semantic.add(plan, text: "<!-- margin:protect -->Secret words<!-- /margin:protect --> and pricing tiers\n")
+        XCTAssertFalse(embedder.calls.contains { $0.contains("Secret") })
+        let found = await semantic.search("pricing tiers")
+        XCTAssertEqual(found.first?.snippet, "(protected) and pricing tiers")
+    }
+
     func testAnEmbedderThatFailsLeavesTheNoteOut() async {
         struct Broken: TextEmbedder { func vector(for text: String) throws -> [Float] { throw URLError(.unknown) } }
         let semantic = SemanticIndex(embedder: Broken(), file: nil)
@@ -195,10 +204,19 @@ final class SemanticModelTests: XCTestCase {
         try Data(text.utf8).write(to: root.appendingPathComponent(path))
     }
 
+    /// The watcher can see the rules this test just wrote and restart the build, so one wait is not enough.
+    private func settled(_ model: AppModel) async {
+        var last: Task<Void, Never>?
+        while let build = model.semanticBuild, build != last {
+            last = build
+            await build.value
+        }
+    }
+
     private func turnOn() async throws {
         settings.semanticSearch = true
         try await model.choose(root, remember: false)
-        await model.semanticBuild?.value
+        await settled(model)
     }
 
     func testOffByDefault_nothingIsEmbeddedAndAQuestionMarkIsAnOrdinarySearch() async throws {
@@ -251,6 +269,45 @@ final class SemanticModelTests: XCTestCase {
         XCTAssertNil(model.semanticSnippet(NoteID(relativePath: "Plan.md")))
     }
 
+    /// Vectors saved last time must not outlive the rules, or a note kept out would still show its passage.
+    func testAReloadedIndexDropsNotesNowKeptOutAndNotesGone() async throws {
+        let file = root.appendingPathExtension("vectors.plist")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        model.semanticFile = file
+        try await turnOn()
+        await model.stopWatching()
+        try write("Team.md", "---\nai: false\n---\nAda writes code.\n")
+        try FileManager.default.removeItem(at: root.appendingPathComponent("Plan.md"))
+        let later = AppSettings(defaults: MemorySettings())
+        later.semanticSearch = true
+        let next = AppModel(editor: FakeEditor(), settings: later)
+        next.startDownload = { _ in }
+        next.snapshotsBase = root.appendingPathExtension("snapshots")
+        next.semanticEmbedder = WordEmbedder()
+        next.semanticFile = file
+        try await next.choose(root, remember: false)
+        await settled(next)
+        await next.search("?ada writes code pricing tiers")
+        XCTAssertEqual(next.results.map(\.id.relativePath), [])
+        XCTAssertNil(next.semanticSnippet(NoteID(relativePath: "Team.md")))
+        XCTAssertNil(next.semanticSnippet(NoteID(relativePath: "Plan.md")))
+        await next.stopWatching()
+    }
+
+    func testEditingTheRulesTakesANoteOutOfTheIndex() async throws {
+        try await turnOn()
+        await model.search("?ada writes code")
+        XCTAssertEqual(model.results.first?.id.relativePath, "Team.md")
+        try write(".margin/ai.json", #"{"exclude": ["Private", "Team.md"]}"#)
+        for _ in 0..<100 {
+            await settled(model)
+            await model.search("?ada writes code")
+            if !model.results.contains(where: { $0.id.relativePath == "Team.md" }) { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertFalse(model.results.contains { $0.id.relativePath == "Team.md" })
+    }
+
     func testTurningItOffDeletesTheVectors() async throws {
         let file = root.appendingPathExtension("vectors.plist")
         addTeardownBlock { try? FileManager.default.removeItem(at: file) }
@@ -264,7 +321,7 @@ final class SemanticModelTests: XCTestCase {
     func testTurningItOnBuildsTheIndex() async throws {
         try await model.choose(root, remember: false)
         await model.setSemanticSearch(true)
-        await model.semanticBuild?.value
+        await settled(model)
         await model.search("?pricing tiers")
         XCTAssertEqual(model.results.first?.id.relativePath, "Plan.md")
     }

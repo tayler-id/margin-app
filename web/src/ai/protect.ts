@@ -76,7 +76,8 @@ export interface Masked {
   passages: readonly string[];
 }
 
-const passage = /<!-- margin:protect -->[\s\S]*?<!-- \/margin:protect -->/g;
+/** A mark with no end runs to the end of the text, since leaving it open must not send what it was meant to keep. */
+const passage = /<!-- margin:protect -->[\s\S]*?(?:<!-- \/margin:protect -->|$)/g;
 const placeholder = (at: number) => `⟦margin-protected-${at}⟧`;
 
 /** What goes out: each marked passage becomes a placeholder, so none of it reaches a provider. */
@@ -87,6 +88,11 @@ export function maskProtected(text: string): Masked {
     return placeholder(passages.length);
   });
   return { text: masked, passages };
+}
+
+/** For text that goes along with a run and never comes back, so it needs no placeholder to restore. */
+export function withoutProtected(text: string): string {
+  return text.replace(passage, "(protected)");
 }
 
 export function unmaskProtected(text: string, passages: readonly string[]): string {

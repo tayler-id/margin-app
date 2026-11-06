@@ -9,14 +9,14 @@ const rows = [
 
 type Sent = { type: string; [key: string]: unknown };
 
-async function open(page: Page, found: unknown[] = rows): Promise<void> {
+async function open(page: Page, found: unknown[] = rows, spec = "Ships in June\n"): Promise<void> {
   await page.setViewportSize({ width: 760, height: 640 });
   await openEditorPage(page);
   await page.evaluate(
-    ({ found }) => {
+    ({ found, spec }) => {
       const margin = (window as unknown as { webkit: { messageHandlers: { margin: { postMessage(message: { type: string; ids?: string[] }): Promise<unknown> } } } }).webkit.messageHandlers.margin;
       const original = margin.postMessage;
-      const notes: Record<string, object> = { "Spec.md": { text: "Ships in June\n", digest: "ds" }, "Plan.md": { text: "Ships in May\n", digest: "dp" } };
+      const notes: Record<string, object> = { "Spec.md": { text: spec, digest: "ds" }, "Plan.md": { text: "Ships in May\n", digest: "dp" } };
       margin.postMessage = (message) => {
         const sent = original(message);
         if (message.type === "aiDependsRead") return Promise.resolve({ rows: found });
@@ -25,7 +25,7 @@ async function open(page: Page, found: unknown[] = rows): Promise<void> {
         return sent;
       };
     },
-    { found },
+    { found, spec },
   );
   await receive(page, { type: "openDocument", id: "A.md", epoch: 1, text: "Words\n", profile: "all" });
   await receive(page, { type: "setAI", enabled: true });
@@ -80,6 +80,13 @@ test("Propose Update opens the review for that note, carrying what it depends on
   await expect(sheet(page)).toContainText("Changed 1 note.");
   const [apply] = await sent(page, "aiAcrossApply");
   expect((apply?.edits as { id: string; text: string }[]).map(({ id, text }) => [id, text])).toEqual([["Plan.md", "Ships in June\n"]]);
+});
+
+test("a passage marked protected in the other note does not go", async ({ page }) => {
+  await open(page, rows, "Ships in June\n<!-- margin:protect -->Client name<!-- /margin:protect -->\n");
+  await needsReview(page);
+  await page.getByRole("combobox", { name: "Filter notes" }).press("Enter");
+  await expect.poll(async () => (await sent(page, "aiRun"))[0]?.detail).toBe("Update this note so it agrees with Spec. Change only what disagrees. Here is Spec:\n\nShips in June\n(protected)\n");
 });
 
 test("a missing dependency offers nothing to do", async ({ page }) => {

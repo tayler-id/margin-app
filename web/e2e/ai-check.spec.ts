@@ -7,7 +7,7 @@ const list = "- Names a date\n- Names a price\n";
 
 type Sent = { type: string; [key: string]: unknown };
 
-async function open(page: Page, options: { claude?: boolean; refused?: boolean } = {}): Promise<void> {
+async function open(page: Page, options: { claude?: boolean; refused?: boolean; list?: string } = {}): Promise<void> {
   await page.setViewportSize({ width: 700, height: 600 });
   await openEditorPage(page, { noteIds: ["A.md", "Checklists/Launch.md", "Style.md"] });
   await page.evaluate(
@@ -21,7 +21,7 @@ async function open(page: Page, options: { claude?: boolean; refused?: boolean }
         return Promise.resolve({ context: [], notes: [refused ? { id, problem: "Style.md is kept out of AI." } : { id, text: list, digest: "d" }] });
       };
     },
-    { list, refused: options.refused ?? false },
+    { list: options.list ?? list, refused: options.refused ?? false },
   );
   await receive(page, { type: "openDocument", id: "A.md", epoch: 1, text: note, profile: "all" });
   const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" };
@@ -61,6 +61,12 @@ test("the checklist's text goes with the run, and the draft is what it reads", a
   await open(page);
   await choose(page, "Style.md");
   await expect.poll(() => sent(page, "aiRun")).toEqual([{ type: "aiRun", run: 1, command: "ai.checkAgainst", scope: "note", text: note.trimEnd(), detail: list }]);
+});
+
+test("a passage marked protected in the checklist does not go", async ({ page }) => {
+  await open(page, { list: "- Names a date\n<!-- margin:protect -->Internal price<!-- /margin:protect -->\n" });
+  await choose(page, "Style.md");
+  await expect.poll(async () => (await sent(page, "aiRun"))[0]?.detail).toBe("- Names a date\n(protected)\n");
 });
 
 test("an item passing, failing and unsure each show as such", async ({ page }) => {
