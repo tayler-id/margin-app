@@ -82,6 +82,14 @@ struct NativeCommand: Codable, Equatable, Sendable {
 
 struct Commands: Codable, Equatable, Sendable { var list: [NativeCommand] }
 
+enum PaletteOutcome: String, Codable, Sendable { case nothing, page, native }
+
+/// What the palette did as it closed. `native` asks native to run the command `id`.
+struct PaletteClosed: Codable, Equatable, Sendable {
+    var ran: PaletteOutcome
+    var id: String?
+}
+
 /// The page's answer to renderHTML: the open note as one self-contained HTML document.
 struct RenderedHTML: Codable, Equatable, Sendable {
     var title: String
@@ -124,6 +132,7 @@ enum NativeToWeb: Equatable, Sendable {
     case runCommand(RunCommand)
     case commands(Commands)
     case showShortcuts
+    case showPalette
     case renderHTML
 }
 
@@ -164,6 +173,7 @@ enum WebToNative: Equatable, Sendable {
     case pasteImage(PasteImage)
     case perf(Perf)
     case listNotes
+    case paletteClosed(PaletteClosed)
 }
 
 /// The reply to flush. The page answers null when nothing is open.
@@ -275,6 +285,7 @@ extension NativeToWeb: Codable {
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
         case "commands": self = .commands(try Commands(from: decoder))
         case "showShortcuts": self = .showShortcuts
+        case "showPalette": self = .showPalette
         case "renderHTML": self = .renderHTML
         default: throw unknownType(type, in: decoder)
         }
@@ -323,6 +334,8 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .showShortcuts:
             try container.encode("showShortcuts", forKey: .type)
+        case .showPalette:
+            try container.encode("showPalette", forKey: .type)
         case .renderHTML:
             try container.encode("renderHTML", forKey: .type)
         }
@@ -339,6 +352,7 @@ extension WebToNative: Codable {
         case "openWikiLink": self = .openWikiLink(try decodeStrict(OpenWikiLink.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "perf": self = .perf(try decodeStrict(Perf.self, from: decoder, envelope: ["type"]))
+        case "paletteClosed": self = .paletteClosed(try decodeStrict(PaletteClosed.self, from: decoder, envelope: ["type"]))
         case "listNotes":
             _ = try decodeStrict(ListNotes.self, from: decoder, envelope: ["type"])
             self = .listNotes
@@ -355,6 +369,7 @@ extension WebToNative: Codable {
         case .pasteImage: "pasteImage"
         case .perf: "perf"
         case .listNotes: "listNotes"
+        case .paletteClosed: "paletteClosed"
         }
     }
 
@@ -369,6 +384,7 @@ extension WebToNative: Codable {
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
         case .listNotes: break
+        case .paletteClosed(let payload): try payload.encode(to: encoder)
         }
     }
 }

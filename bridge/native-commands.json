@@ -402,6 +402,21 @@
   {
     "defaultKeys" : [
       {
+        "key" : "a",
+        "mods" : [
+          "shift",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.showPalette",
+    "place" : "panel",
+    "title" : "Command Palette…"
+  },
+  {
+    "defaultKeys" : [
+      {
         "key" : "w",
         "mods" : [
           "cmd"

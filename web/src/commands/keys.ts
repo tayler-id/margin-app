@@ -70,6 +70,12 @@ export function chordLabel({ key, mods }: KeyChord): string {
   return `${mods.includes("fn") ? "fn " : ""}${written.join("")}${keyNames[key] ?? key.toUpperCase()}`;
 }
 
+/** One keycap per key, as the palette and the panel's keycaps draw a chord. */
+export function chordCaps({ key, mods }: KeyChord): readonly string[] {
+  const written = (["ctrl", "alt", "shift", "cmd"] as const).filter((mod) => mods.includes(mod)).map((mod) => glyphs[mod]);
+  return [...(mods.includes("fn") ? ["fn"] : []), ...written, keyNames[key] ?? key.toUpperCase()];
+}
+
 /** The name CodeMirror's keymap binds. */
 export function cmKey({ key, mods }: KeyChord): string {
   const names = (["ctrl", "cmd", "alt", "shift"] as const).filter((mod) => mods.includes(mod)).map((mod) => cmNames[mod]);

@@ -14,7 +14,7 @@ import AppKit
         for top in menu.items {
             for item in top.submenu?.items ?? [] {
                 guard let action = item.action else { continue }
-                let id = "native." + NSStringFromSelector(action).replacingOccurrences(of: ":", with: "")
+                let id = commandID(action)
                 let keys = chord(item).map { [$0] } ?? []
                 if let index = commands.firstIndex(where: { $0.id == id }) {
                     commands[index].defaultKeys += keys
@@ -24,6 +24,24 @@ import AppKit
             }
         }
         return commands + field
+    }
+
+    private static func commandID(_ action: Selector) -> String {
+        "native." + NSStringFromSelector(action).replacingOccurrences(of: ":", with: "")
+    }
+
+    /// Runs the item `id` names as a click on it would, unless it is disabled now.
+    @discardableResult
+    static func run(_ id: String, in menu: NSMenu) -> Bool {
+        for top in menu.items {
+            guard let submenu = top.submenu else { continue }
+            submenu.update()
+            for item in submenu.items where item.action.map(commandID) == id {
+                guard item.isEnabled, let action = item.action else { return false }
+                return NSApp.sendAction(action, to: item.target, from: item)
+            }
+        }
+        return false
     }
 
     /// An item's key equivalent as a chord, modifiers in the order ⌃⌥⇧⌘. An uppercase key implies Shift.

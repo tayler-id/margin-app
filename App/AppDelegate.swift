@@ -103,7 +103,9 @@ import OSLog
                     await self?.model.search(text)
                 }
                 if let find = self?.launchOptions.find { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "find", text: find))) }
-                if let command = self?.launchOptions.command { _ = try? await self?.editor.send(.runCommand(RunCommand(name: command))) }
+                if let command = self?.launchOptions.command {
+                    if command == "palette" { self?.showPalette(nil) } else { _ = try? await self?.editor.send(.runCommand(RunCommand(name: command))) }
+                }
             }
         }
         #endif
@@ -163,6 +165,14 @@ import OSLog
     }
 
     private func startModel() {
+        editor.onPaletteClosed = { [panel] closed in
+            panel.paletteClosed(restore: closed.ran != .page)
+            guard closed.ran == .native, let id = closed.id else { return }
+            // After this message's reply, since Export… and Print… hold the main thread in a sheet.
+            Task { @MainActor in
+                if let menu = NSApp.mainMenu { NativeCommands.run(id, in: menu) }
+            }
+        }
         editor.onSave = { [model] save in await model.save(save) }
         editor.onReloaded = { [model] in
             Task {
@@ -422,6 +432,13 @@ import OSLog
     /// ⌘/: the page shows the sheet from the command table.
     @objc func showShortcuts(_ sender: Any?) {
         Task { _ = try? await editor.send(.showShortcuts) }
+    }
+
+    /// ⌘⇧A: the page's field needs the keyboard, so the web view takes it first.
+    @objc func showPalette(_ sender: Any?) {
+        guard panel.isOpen else { return }
+        panel.giveKeysToPalette(editor.webView)
+        Task { _ = try? await editor.send(.showPalette) }
     }
 
     @objc func biggerText(_ sender: Any?) {

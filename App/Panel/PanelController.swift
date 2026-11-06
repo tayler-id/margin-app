@@ -379,6 +379,18 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         toast.onAction = nil
     }
 
+    /// ⌘⇧A: `page` takes the keyboard for the palette's field, and the panel remembers who had it.
+    func giveKeysToPalette(_ page: NSResponder) {
+        if beforePalette == nil { beforePalette = searchField.currentEditor() != nil ? searchField : panel.firstResponder }
+        panel.makeFirstResponder(page)
+    }
+
+    /// `restore` is false when a command ran in the page, which leaves the caret in the note.
+    func paletteClosed(restore: Bool) {
+        if restore, let beforePalette { panel.makeFirstResponder(beforePalette) }
+        beforePalette = nil
+    }
+
     func focusSearch() {
         panel.makeFirstResponder(searchField)
         searchField.currentEditor()?.selectAll(nil)
@@ -438,6 +450,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         }
     }
     private var tookFocus = false
+    private var beforePalette: NSResponder?
     private var fullScreenKeys: Any?
     private static let fKeyCode: UInt16 = 3
     private static let globeKeyCode: UInt16 = 63

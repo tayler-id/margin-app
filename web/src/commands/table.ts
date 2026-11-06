@@ -1,5 +1,8 @@
 import type { CommandId, CommandSpec, KeyChord, Mod } from "./keys";
 
+/** The sheet's and the palette's groups in reading order, the ones used most first. */
+export const groupOrder: readonly string[] = ["Note", "View", "Window", "Edit", "Search field", "Format", "Blocks", "Lists", "Links", "Find", "Margin"];
+
 const chord = (key: string, ...mods: Mod[]): KeyChord => ({ key, mods });
 
 function row(id: string, title: string, group: string, keys: readonly KeyChord[], extra: Pick<CommandSpec, "fixed" | "gesture"> = {}): CommandSpec {

@@ -61,6 +61,8 @@ import AppKit
         hideSyntax.keyEquivalentModifierMask = [.command, .shift]
         view.addItem(.separator())
         view.addItem(withTitle: "Keyboard Shortcuts", action: #selector(AppDelegate.showShortcuts(_:)), keyEquivalent: "/")
+        let palette = view.addItem(withTitle: "Command Palette…", action: #selector(AppDelegate.showPalette(_:)), keyEquivalent: "a")
+        palette.keyEquivalentModifierMask = [.command, .shift]
         main.addItem(submenu: view)
 
         let window = NSMenu(title: "Window")

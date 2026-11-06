@@ -51,6 +51,7 @@ final class BridgeFixtureTests: XCTestCase {
                 NativeCommand(id: "search.next", title: "Select the next note", place: .search, group: "Search field", defaultKeys: [KeyChord(key: "ArrowDown", mods: [])], fixed: true),
             ])),
             "showShortcuts": .showShortcuts,
+            "showPalette": .showPalette,
             "runCommand": .runCommand(RunCommand(name: "toggleBold")),
         ]
         XCTAssertEqual(try names(in: "native-to-web"), Set(expected.keys))
@@ -68,6 +69,7 @@ final class BridgeFixtureTests: XCTestCase {
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
+            "paletteClosed": .paletteClosed(PaletteClosed(ran: .native, id: "native.newNote")),
         ]
         XCTAssertEqual(try names(in: "web-to-native"), Set(expected.keys))
         for (name, message) in expected.sorted(by: { $0.key < $1.key }) {

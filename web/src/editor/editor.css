@@ -354,3 +354,91 @@ body {
 .sheet-done:focus-visible {
   background: var(--field-focus);
 }
+
+/* The ⌘⇧A palette, a dense list under one field, with a kicker over each place (SPEC "Commands"). */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 48px 16px 16px;
+  background: var(--scrim);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-height: min(420px, 100%);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--sheet-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: 13px;
+}
+
+.palette-input {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.palette-input::placeholder {
+  color: var(--secondary-label);
+}
+
+.palette-list {
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 6px 6px;
+}
+
+.palette-kicker {
+  padding: 10px 8px 3px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+.palette-row[aria-selected="true"] {
+  background: var(--chosen);
+}
+
+.palette-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-keys {
+  flex: none;
+}
+
+.palette-empty {
+  padding: 14px 8px;
+  color: var(--secondary-label);
+}

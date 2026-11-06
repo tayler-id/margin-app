@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
-import type { NativeCommand } from "../bridge/protocol";
+import { decodeNativeToWeb, type NativeCommand } from "../bridge/protocol";
 import { chordLabel } from "../commands/keys";
 import { resolved, setNativeCommands, setUserBindings } from "../commands/registry";
 import { sheetRows } from "../commands/sheet-rows";
@@ -82,6 +82,10 @@ test("a rebound heading gets a row of its own, since the six no longer share a p
 test("the sheet shows a rebind", () => {
   setUserBindings({ version: 1, bindings: { "editor.bold": [{ key: "j", mods: ["cmd"] }] } });
   expect(sheetRows()).toContainEqual({ group: "Format", action: "Bold", keys: "⌘J" });
+});
+
+test("what native publishes passes the page's strict decoder", () => {
+  expect(decodeNativeToWeb({ type: "commands", list: native })).toEqual({ type: "commands", list: native });
 });
 
 test("the default keys of both halves share no chord, and none is the text system's", () => {

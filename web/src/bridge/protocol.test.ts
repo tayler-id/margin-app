@@ -64,6 +64,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
     ],
   },
   showShortcuts: { type: "showShortcuts" },
+  showPalette: { type: "showPalette" },
 };
 
 const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T }> } = {
@@ -74,6 +75,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
+  paletteClosed: { type: "paletteClosed", ran: "native", id: "native.newNote" },
 };
 
 describe("bridge fixtures", () => {

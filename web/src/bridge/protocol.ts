@@ -11,6 +11,7 @@ export type SaveOutcome = (typeof saveOutcomes)[number];
 
 export const nativePlaces = ["panel", "search"] as const;
 export const keyMods = ["cmd", "shift", "alt", "ctrl", "fn"] as const;
+export const paletteOutcomes = ["nothing", "page", "native"] as const;
 
 /** A menu item or search field key, as the command table holds it. Native runs it. */
 export interface NativeCommand {
@@ -77,6 +78,8 @@ export type NativeToWeb =
   | { type: "commands"; list: NativeCommand[] }
   /** Shows the shortcut sheet. */
   | { type: "showShortcuts" }
+  /** Opens the command palette, or closes it when it is open. */
+  | { type: "showPalette" }
   /** A menu-driven editor command. `text` is the query for find and findAndReplace. */
   | { type: "runCommand"; name: string; text?: string };
 
@@ -88,7 +91,9 @@ export type WebToNative =
   | { type: "pasteImage"; mime: string; base64: string }
   | { type: "perf"; name: string; ms: number }
   /** `[[` completion asks for every note when its list opens. */
-  | { type: "listNotes" };
+  | { type: "listNotes" }
+  /** What the palette did as it closed. `native` asks native to run the command `id`. */
+  | { type: "paletteClosed"; ran: (typeof paletteOutcomes)[number]; id?: string };
 
 /** The reply to flush. Null when nothing is open. */
 export interface FlushResult {
@@ -292,6 +297,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "commands":
       return r.done({ type, list: r.objects("list", nativeCommand) });
     case "showShortcuts":
+    case "showPalette":
       return r.done({ type });
     case "runCommand": {
       const decoded: Extract<NativeToWeb, { type: "runCommand" }> = { type, name: r.string("name") };
@@ -320,6 +326,11 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
       return r.done({ type });
+    case "paletteClosed": {
+      const decoded: Extract<WebToNative, { type: "paletteClosed" }> = { type, ran: r.oneOf("ran", paletteOutcomes) };
+      if (r.has("id")) decoded.id = r.string("id");
+      return r.done(decoded);
+    }
     default:
       throw new BridgeError(`unknown web-to-native message type ${type}`);
   }

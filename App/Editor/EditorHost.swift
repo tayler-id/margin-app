@@ -105,6 +105,8 @@ final class EditorContainerView: NSView {
     var onOpenLink: ((String) -> Void)?
     /// A wikilink clicked in the preview, and whether a missing note should be made for it.
     var onOpenWikiLink: ((String, Bool) -> Void)?
+    /// The palette closed, saying what it ran.
+    var onPaletteClosed: ((PaletteClosed) -> Void)?
     /// Every note, for `[[` completion.
     var onListNotes: (() -> [NoteID])?
     /// Writes a pasted or dropped image and answers with its path from the notes root.
@@ -220,6 +222,8 @@ final class EditorContainerView: NSView {
                 } catch {
                     return (nil, error.localizedDescription)
                 }
+            case .paletteClosed(let closed):
+                onPaletteClosed?(closed)
             case .perf:
                 log.error("unhandled page message \(message.type, privacy: .public)")
             }

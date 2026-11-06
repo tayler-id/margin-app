@@ -15,7 +15,8 @@ import { openOutline, outlineInNote } from "./editor/outline";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
-import { editorKeymap } from "./editor/shortcuts";
+import { togglePalette } from "./editor/palette";
+import { editorKeymap, runEditorCommand } from "./editor/shortcuts";
 import { setNativeCommands } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
@@ -500,6 +501,20 @@ connect((message: NativeToWeb) => {
       return null;
     case "showShortcuts":
       toggleShortcutSheet(() => view.focus());
+      return null;
+    case "showPalette":
+      togglePalette({
+        places: new Set(panes.dataset.mode === "preview" ? ["panel", "search"] : ["panel", "search", "editor"]),
+        run: ({ id, owner }) => {
+          view.focus();
+          if (owner === "web") runEditorCommand(id, view);
+          void post(owner === "web" ? { type: "paletteClosed", ran: "page" } : { type: "paletteClosed", ran: "native", id });
+        },
+        dismiss: () => {
+          view.focus();
+          void post({ type: "paletteClosed", ran: "nothing" });
+        },
+      });
       return null;
     case "setSettings": {
       const { settings } = message;

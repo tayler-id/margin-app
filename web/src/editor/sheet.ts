@@ -1,7 +1,5 @@
 import { sheetRows } from "../commands/sheet-rows";
-
-/** The groups in reading order, the ones used most first. */
-const order = ["Note", "View", "Window", "Edit", "Search field", "Format", "Blocks", "Lists", "Links", "Find", "Margin"];
+import { groupOrder } from "../commands/table";
 
 let open: { close(): void } | undefined;
 
@@ -22,7 +20,7 @@ export function toggleShortcutSheet(restore: () => void): void {
     return;
   }
   const rows = sheetRows();
-  const groups = [...order.filter((group) => rows.some((row) => row.group === group)), ...new Set(rows.map((row) => row.group).filter((group) => !order.includes(group)))];
+  const groups = [...groupOrder.filter((group) => rows.some((row) => row.group === group)), ...new Set(rows.map((row) => row.group).filter((group) => !groupOrder.includes(group)))];
 
   const backdrop = element("div", "sheet-backdrop");
   const sheet = element("div", "sheet");

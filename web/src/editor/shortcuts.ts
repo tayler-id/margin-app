@@ -1,6 +1,6 @@
 import { deleteMarkupBackward } from "@codemirror/lang-markdown";
 import { type Extension, Prec } from "@codemirror/state";
-import { type Command, keymap } from "@codemirror/view";
+import { type Command, type EditorView, keymap } from "@codemirror/view";
 import { chordLabel, cmKey, type Resolution } from "../commands/keys";
 import { resolved } from "../commands/registry";
 import { editorCommands } from "../commands/table";
@@ -67,6 +67,11 @@ export const editorShortcuts: readonly Shortcut[] = editorCommands.map(({ id, ti
   group,
   ...runs[id],
 }));
+
+/** Runs a row of the table from the palette. */
+export function runEditorCommand(id: string, view: EditorView): void {
+  runs[id]?.run?.(view);
+}
 
 // Above CodeMirror's defaults, below the completion list's own keys, so Enter picks a completion.
 export function keymapFor({ keys }: Resolution): Extension {
