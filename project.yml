@@ -25,11 +25,27 @@ packages:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     exactVersion: 3.1.0
 targets:
+  MarginHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Helper
+    settings:
+      base:
+        PRODUCT_NAME: margin
+        PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin.helper
+        SKIP_INSTALL: YES
   Margin:
     type: application
     platform: macOS
     dependencies:
       - package: KeyboardShortcuts
+      - target: MarginHelper
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
     sources:
       - path: App
         excludes: [Resources/Web]

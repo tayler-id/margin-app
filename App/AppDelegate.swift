@@ -74,9 +74,15 @@ import OSLog
     }
     #endif
 
+    /// A socket left behind would look like a Margin that is listening.
+    func applicationWillTerminate(_ notification: Notification) {
+        model.closeAgents()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
         startModel()
+        if settings.agentsEnabled { model.setAgents(true) }
         startHotkey()
         statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [weak self] anchor in
             self?.willToggleFromStatusItem?()

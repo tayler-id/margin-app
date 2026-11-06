@@ -9,6 +9,8 @@ const banned = /\b(URLSession|NSURLSession|NSURLConnection|NWConnection|NWListen
 const remoteRead = /\b(?:Data|String)\(contentsOf:\s*URL\(string:\s*"https?:/;
 const otherHost = /"https?:\/\/(?!api\.anthropic\.com[/"])/;
 const claude = "App/AI/ClaudeProvider.swift";
+/** A Unix socket never leaves the Mac, so these two may open one, and nothing else. */
+const unixOnly = new Set(["App/Agents/AgentServer.swift", "Helper/main.swift"]);
 
 /** The line with comments gone, and again with strings blanked, walked so a // in a string stays a string. */
 function parts(line) {
@@ -51,6 +53,7 @@ export function lint(files) {
         const where = `${path}:${index + 1}`;
         if (path === claude) return otherHost.test(code) ? [`${where}: the Claude provider names a host other than api.anthropic.com`] : [];
         const found = banned.exec(bare);
+        if (found && unixOnly.has(path) && /\bsocket\(AF_UNIX,/.test(bare)) return [];
         if (found) return [`${where}: ${found[1] ?? found[2]} reaches the network outside ${claude} and App/Database/`];
         return remoteRead.test(code) ? [`${where}: reads a remote URL outside ${claude} and App/Database/`] : [];
       }),
@@ -59,7 +62,7 @@ export function lint(files) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const paths = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "App"], { cwd: root, encoding: "utf8" })
+  const paths = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "App", "Helper"], { cwd: root, encoding: "utf8" })
     .split("\n")
     .filter((path) => /\.(swift|m|mm|c|h)$/.test(path));
   const problems = lint(paths.map((path) => ({ path, text: readFileSync(join(root, path), "utf8") })));

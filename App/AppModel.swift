@@ -44,6 +44,33 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var bindingsFile: URL?
     /// What every command really has after a read of the file, and why the file was not used.
     var onKeysResolved: ((ResolvedKeys, String?) -> Void)?
+    /// Where agents connect. Tests point it at a folder of their own.
+    var agentSocket = URL.applicationSupportDirectory.appendingPathComponent("Margin/agent.sock").path
+    private var agents: AgentServer?
+
+    /// Opens or closes the socket. It exists only while Agents is on (SPEC "Agents").
+    func setAgents(_ on: Bool) {
+        settings.agentsEnabled = on
+        agents?.stop()
+        agents = nil
+        guard on else { return }
+        try? FileManager.default.createDirectory(at: URL(fileURLWithPath: agentSocket).deletingLastPathComponent(), withIntermediateDirectories: true)
+        let tools = AppAgentTools(model: self)
+        let server = AgentServer(path: agentSocket) { line, session in await AgentRPC.answer(line, session: session, tools: tools) }
+        do {
+            try server.start()
+            agents = server
+        } catch {
+            log.error("could not open the agent socket: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Closes the socket at quit, which leaves the setting as it was.
+    func closeAgents() {
+        agents?.stop()
+        agents = nil
+    }
+
     /// What turns text into vectors, and where the vectors live. Tests replace both.
     var semanticEmbedder: (any TextEmbedder)?
     var semanticFile: URL?

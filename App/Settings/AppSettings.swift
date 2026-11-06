@@ -127,6 +127,11 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue.rawValue, forKey: "claudeModel") }
     }
 
+    var agentsEnabled: Bool {
+        get { defaults.object(forKey: "agentsEnabled") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "agentsEnabled") }
+    }
+
     var semanticSearch: Bool {
         get { defaults.object(forKey: "semanticSearch") as? Bool ?? false }
         set { defaults.set(newValue, forKey: "semanticSearch") }

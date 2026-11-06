@@ -65,3 +65,18 @@ test("the Claude provider may name only Anthropic's host", () => {
   assert.deepEqual(flagged("App/AI/ClaudeProvider.swift", 'URL(string: "https://api.anthropic.com/v1/messages")\n'), []);
   assert.equal(flagged("App/AI/ClaudeProvider.swift", 'URL(string: "https://example.com/v1/messages")\n').length, 1);
 });
+
+test("the agent socket may open a Unix socket, which never leaves the Mac", () => {
+  assert.deepEqual(flagged("App/Agents/AgentServer.swift", "let fd = socket(AF_UNIX, SOCK_STREAM, 0)\n"), []);
+  assert.deepEqual(flagged("Helper/main.swift", "let fd = socket(AF_UNIX, SOCK_STREAM, 0)\n"), []);
+});
+
+test("the agent socket may open nothing else", () => {
+  assert.equal(flagged("App/Agents/AgentServer.swift", "let fd = socket(AF_INET, SOCK_STREAM, 0)\n").length, 1);
+  assert.equal(flagged("Helper/main.swift", "let session = URLSession.shared\n").length, 1);
+});
+
+test("a Unix socket anywhere else is still flagged", () => {
+  assert.equal(flagged("App/AppModel.swift", "let fd = socket(AF_UNIX, SOCK_STREAM, 0)\n").length, 1);
+});
+
