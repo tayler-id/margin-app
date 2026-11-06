@@ -1,6 +1,6 @@
 import { isolateHistory } from "@codemirror/commands";
 import { Annotation, ChangeSet, type ChangeDesc, type EditorState, Prec, StateEffect, StateField, type Transaction } from "@codemirror/state";
-import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { Decoration, EditorView, keymap, showTooltip, WidgetType } from "@codemirror/view";
 import type { AIClaudeState, AIFinishRow, AIUsageRow } from "../bridge/protocol";
 import { diffHunks } from "./diff";
 import { type ProtectedChange, type ProtectedKind, protectedChanges, protectedRanges, unmaskProtected } from "./protect";
@@ -32,7 +32,11 @@ export interface Proposal {
   /** How the reply sits in the note, when it does not rewrite `base`. */
   frame?: (reply: string) => string;
   /** What a hunk must show the user, when it does not rewrite `base`. */
-  flagsOf?: (insert: string) => readonly ProtectedChange[];
+  flagsOf?: (base: string, insert: string) => readonly ProtectedChange[];
+  /** Whether a finished reply has the shape its command promised. */
+  check?: (reply: string) => Promise<boolean>;
+  /** Shows the reply beside the text, to read and maybe insert, instead of as a change to review. */
+  popover?: boolean;
   status: ProposalStatus;
   message?: string;
   /** Claude's model and rates. Absent means the run stays on this Mac. */
@@ -49,7 +53,7 @@ export interface Proposal {
   editing?: number;
 }
 
-export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (insert: string) => readonly ProtectedChange[]; claude?: AIClaudeState; asking?: string; send?: () => void }>();
+export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean>; popover?: boolean; claude?: AIClaudeState; asking?: string; send?: () => void }>();
 export const growProposal = StateEffect.define<{ run: number; text: string }>();
 export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow; usage?: AIUsageRow }>();
 const sendProposal = StateEffect.define<null>();
@@ -102,7 +106,7 @@ function hunksOf(proposal: Proposal, partial: boolean): Hunk[] {
       baseTo: to,
       insert,
       state: overlaps(proposal.edits, start, end) ? "stale" : "pending",
-      flags: proposal.flagsOf ? proposal.flagsOf(insert) : protectedChanges(proposal.base.slice(from, to), insert),
+      flags: proposal.flagsOf ? proposal.flagsOf(proposal.base.slice(from, to), insert) : protectedChanges(proposal.base.slice(from, to), insert),
     };
   });
 }
@@ -154,7 +158,7 @@ export const proposalField = StateField.define<Proposal | null>({
     let next = value && tr.docChanged ? mapped(value, tr) : value;
     for (const effect of tr.effects) {
       if (effect.is(openProposal)) {
-        const { run, from, to, passages = [], frame, flagsOf, claude, asking, send } = effect.value;
+        const { run, from, to, passages = [], frame, flagsOf, check, popover, claude, asking, send } = effect.value;
         next = {
           run,
           from,
@@ -164,6 +168,8 @@ export const proposalField = StateField.define<Proposal | null>({
           passages,
           ...(frame ? { frame } : {}),
           ...(flagsOf ? { flagsOf } : {}),
+          ...(check ? { check } : {}),
+          ...(popover ? { popover } : {}),
           status: asking === undefined ? "writing" : "asking",
           ...(claude ? { claude } : {}),
           ...(asking === undefined ? {} : { asking }),
@@ -195,13 +201,19 @@ export const proposalField = StateField.define<Proposal | null>({
     }
     return next;
   },
-  provide: (field) =>
+  provide: (field) => [
     EditorView.decorations.compute([field], (state) => {
       const proposal = state.field(field);
-      if (!proposal) return Decoration.none;
+      if (!proposal || proposal.popover) return Decoration.none;
       const at = state.doc.lineAt(Math.min(proposal.to, state.doc.length)).to;
       return Decoration.set([Decoration.widget({ widget: new ProposalWidget(proposal), block: true, side: 1 }).range(at)]);
     }),
+    showTooltip.compute([field], (state) => {
+      const proposal = state.field(field);
+      if (!proposal?.popover) return null;
+      return { pos: proposal.to, above: false, create: (view) => ({ dom: new ProposalWidget(proposal).toDOM(view) }) };
+    }),
+  ],
 });
 
 const pendingIn = (proposal: Proposal) => proposal.hunks.filter(({ state }) => state === "pending");
@@ -324,7 +336,7 @@ function drawHunk(view: EditorView, proposal: Proposal, hunk: Hunk): HTMLElement
 }
 
 function drawBody(view: EditorView, proposal: Proposal): HTMLElement {
-  if (proposal.status === "writing") return element("div", "cm-proposal-text", unmaskProtected(proposal.reply, proposal.passages));
+  if (proposal.status === "writing" || proposal.popover) return element("div", "cm-proposal-text", unmaskProtected(proposal.reply, proposal.passages));
   if (proposal.sideBySide) {
     const both = element("div", "cm-proposal-both");
     both.append(element("div", "cm-proposal-before", proposal.base), element("div", "cm-proposal-after", replyOf(proposal)));
@@ -363,11 +375,11 @@ class ProposalWidget extends WidgetType {
 
   toDOM(view: EditorView): HTMLElement {
     const { proposal } = this;
-    const dom = element("section", "cm-proposal");
+    const dom = element("section", proposal.popover ? "cm-proposal cm-proposal-popover" : "cm-proposal");
     dom.setAttribute("role", "region");
     dom.setAttribute("aria-label", "AI proposal");
     const head = element("header", "cm-proposal-head");
-    head.append(element("span", "cm-proposal-kicker", statusWords[proposal.status]));
+    head.append(element("span", "cm-proposal-kicker", proposal.popover && proposal.status === "done" ? "Explanation" : statusWords[proposal.status]));
     if (proposal.status === "asking") {
       head.append(
         button("Send", "Send", () => {
@@ -378,6 +390,9 @@ class ProposalWidget extends WidgetType {
       );
     } else if (proposal.status === "writing") {
       head.append(button("Stop", "Stop", () => stopRun(view)));
+    } else if (proposal.popover) {
+      if (pendingIn(proposal).length > 0) head.append(button("Insert", "Insert", () => acceptAll(view)));
+      head.append(button("Close", "Close", () => discard(view)));
     } else {
       if (pendingIn(proposal).length > 0) head.append(button("Accept All", "Accept All", () => acceptAll(view)));
       if (proposal.hunks.length > 0) head.append(button("Side by Side", "Side by Side", () => view.dispatch({ effects: showSideBySide.of(null) })));

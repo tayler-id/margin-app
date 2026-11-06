@@ -459,6 +459,13 @@ body {
   white-space: pre-wrap;
 }
 
+.cm-proposal-popover {
+  width: min(420px, 80vw);
+  max-height: 260px;
+  margin: 4px 0 0;
+  overflow-y: auto;
+}
+
 .cm-proposal-head {
   display: flex;
   align-items: center;

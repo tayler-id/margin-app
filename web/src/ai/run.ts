@@ -1,10 +1,11 @@
 import type { EditorView } from "@codemirror/view";
-import type { AIClaudeState, AIContextRow, AIPrepared, WebToNative } from "../bridge/protocol";
-import { aiAsks, aiShapes } from "./commands";
+import type { AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
+import { parses } from "./check";
+import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
-import { addedDetails, maskProtected, onlyProtected, widenToPassages } from "./protect";
-import { connectCancel, endProposal, money, openProposal, stopRun } from "./proposal";
-import { scopeOf, wideScope } from "./scope";
+import { addedDetails, maskProtected, onlyProtected, reshapedChanges, widenToPassages } from "./protect";
+import { connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
+import { type AIScope, blockScope, scopeOf, wideScope } from "./scope";
 
 export interface AIHost {
   post(message: WebToNative): void;
@@ -45,6 +46,11 @@ export function openAIMenu(view: EditorView): void {
   if (!view.state.readOnly) host?.openMenu(view);
 }
 
+function scopeFor(state: EditorView["state"], reads: AIShape["reads"]): AIScope | null {
+  if (reads === undefined) return scopeOf(state);
+  return reads === "block" ? blockScope(state) : wideScope(state, reads);
+}
+
 /** The answer comes before the note is read, so what goes is what the note holds once it arrives. */
 async function start(view: EditorView, command: string, detail?: string): Promise<void> {
   const prepared = await host?.prepare();
@@ -52,14 +58,27 @@ async function start(view: EditorView, command: string, detail?: string): Promis
   const { refusal, context } = prepared;
   stopRun(view);
   const shape = aiShapes[command];
-  const scope = shape ? wideScope(view.state, shape.reads) : scopeOf(view.state);
+  const scope = scopeFor(view.state, shape?.reads);
+  if (scope === null) {
+    const { head } = view.state.selection.main;
+    view.dispatch({ effects: [openProposal.of({ run: nextRun, from: head, to: head }), endProposal.of({ run: nextRun, finish: { kind: "failed", reason: "Put the caret in a code block or equation." } })] });
+    nextRun += 1;
+    return;
+  }
   const { kind } = scope;
   const { from, to } = widenToPassages(view.state.doc.toString(), scope.from, scope.to);
   const { text: masked, passages } = maskProtected(view.state.sliceDoc(from, to));
   const text = shape?.lands === "title" ? firstWords(masked, titleWords) : masked;
   // New text changes nothing, so only what it adds to its source needs a second look. A title is one line the user reads whole.
-  const landing =
-    shape?.lands === "below" ? { ...below(view.state.doc.toString(), to), flagsOf: (insert: string) => addedDetails(text, insert) } : shape?.lands === "title" ? { ...titleLanding(view.state.doc.toString()), flagsOf: () => [] } : {};
+  const doc = view.state.doc.toString();
+  const landings = {
+    over: shape?.check ? { flagsOf: reshapedChanges } : {},
+    below: { ...below(doc, to), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
+    title: { ...titleLanding(doc), flagsOf: () => [] },
+    popover: { ...below(doc, to), flagsOf: () => [], popover: true },
+  };
+  const landing = landings[shape?.lands ?? "over"];
+  const check = shape?.check;
   const run = nextRun;
   nextRun += 1;
   const send = () => host?.post({ type: "aiRun", run, command, scope: kind, text, ...(detail === undefined ? {} : { detail }) });
@@ -70,11 +89,18 @@ async function start(view: EditorView, command: string, detail?: string): Promis
   }
   const words = text.split(/\s+/).filter(Boolean).length;
   const asks = kind !== "selection" || words > longSelection || context.length > 0;
-  const named = new Intl.ListFormat("en-US").format([`this ${kind}`, ...context.map(({ title }) => title)]);
+  const named = new Intl.ListFormat("en-US").format([`this ${scope.name ?? kind}`, ...context.map(({ title }) => title)]);
   const total = context.reduce((sum, row) => sum + row.words, words);
   const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, context, claude)}.` : undefined;
-  view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
+  view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(check ? { check: (reply: string) => parses(check, reply) } : {}), ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
+}
+
+/** Ends a run, after checking the reply when its command promised a shape. */
+export async function endRun(view: EditorView, end: { run: number; finish: AIFinishRow; usage?: AIUsageRow }): Promise<void> {
+  const open = proposalOf(view.state);
+  const good = open?.run !== end.run || end.finish.kind !== "done" || !open.check || (await open.check(open.reply));
+  view.dispatch({ effects: endProposal.of(good ? end : { ...end, finish: { kind: "failed", reason: "Did not parse" } }) });
 }
 
 /** Runs an AI command on the selection, the caret's section or the note, after any question it has. */

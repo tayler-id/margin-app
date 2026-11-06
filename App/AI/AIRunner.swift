@@ -20,6 +20,10 @@ enum AICommand {
         case "ai.notesToDraft": task = "Turn these rough notes into a clear draft in full sentences. Keep every fact and add none."
         case "ai.suggestHeadings": task = "Add Markdown headings where the topic changes, and change nothing else."
         case "ai.suggestTitle": task = "Suggest one short title for this note. Return only the title, on one line, with no Markdown."
+        case "ai.proseToTable": task = "Turn this into a Markdown table with a header row. Return only the table, with any heading it sits under."
+        case "ai.proseToChecklist": task = "Turn this into a Markdown task list, with one - [ ] item a line. Return only the list."
+        case "ai.proseToDiagram": task = "Draw this as a Mermaid diagram. Return only one fenced mermaid code block."
+        case "ai.explain": task = "Explain what this code or equation does, in a few plain sentences."
         default: task = nil
         }
         return task.map { AIRequest(instructions: instructions, context: [], task: $0, text: run.text) }

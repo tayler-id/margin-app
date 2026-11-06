@@ -130,6 +130,15 @@ test("Suggest Title sends a long note's first 1,000 words", async ({ page }) => 
   await expect.poll(async () => ((await runs(page)) as unknown as { text: string }[])[0]?.text.split(" ").length).toBe(1000);
 });
 
+test("a new capitalized word in new text is not called a changed name", async ({ page }) => {
+  await open(page, "We shipped 42 units\n");
+  await command(page, "Summarize");
+  await reply(page, "Overall, shipping went well.");
+  await expect(proposal(page)).not.toContainText("changed");
+  await acceptAll(page);
+  expect(await noteText(page)).toBe("We shipped 42 units\n\nOverall, shipping went well.\n");
+});
+
 test("a number the source held needs no second look, and one it did not is flagged", async ({ page }) => {
   await open(page, "We shipped 42 units\n");
   await command(page, "Summarize");

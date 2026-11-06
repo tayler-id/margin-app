@@ -1,11 +1,16 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import type { SyntaxNode } from "@lezer/common";
 
 export interface AIScope {
   kind: "selection" | "section" | "note";
+  /** What the Send bar calls it, when the kind says too little. */
+  name?: string;
   from: number;
   to: number;
 }
+
+const blockNames: Readonly<Record<string, string>> = { FencedCode: "code block", CodeBlock: "code block", BlockMath: "equation", InlineMath: "equation" };
 
 function headings(state: EditorState): { from: number; level: number }[] {
   const found: { from: number; level: number }[] = [];
@@ -23,6 +28,18 @@ function headings(state: EditorState): { from: number; level: number }[] {
 /** Up to the last character that is not white space, so the blank lines before a heading stay out of a run. */
 function trimmedEnd(state: EditorState, from: number, to: number): number {
   return from + state.sliceDoc(from, to).trimEnd().length;
+}
+
+/** The selection, or the code block or equation around the caret. Null when the caret is in neither. */
+export function blockScope(state: EditorState): AIScope | null {
+  const { main } = state.selection;
+  if (!main.empty) return scopeOf(state);
+  const tree = ensureSyntaxTree(state, main.head, 200) ?? syntaxTree(state);
+  for (let node: SyntaxNode | null = tree.resolveInner(main.head, 0); node; node = node.parent) {
+    const name = blockNames[node.name];
+    if (name !== undefined) return { kind: "section", name, from: node.from, to: node.to };
+  }
+  return null;
 }
 
 /** What a run reads when a section is too little for it. */

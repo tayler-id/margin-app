@@ -1,4 +1,5 @@
 import type { CommandId, CommandSpec, KeyChord } from "../commands/keys";
+import type { AICheck } from "./check";
 
 const row = (id: string, title: string, keys: readonly KeyChord[] = []): CommandSpec => ({ id: `ai.${id}` as CommandId, title, place: "editor", owner: "web", group: "AI", defaultKeys: keys });
 
@@ -18,15 +19,21 @@ export const aiCommands: readonly CommandSpec[] = [
   row("notesToDraft", "Notes to Draft"),
   row("suggestHeadings", "Suggest Headings"),
   row("suggestTitle", "Suggest Title"),
+  row("proseToTable", "Prose to Table"),
+  row("proseToChecklist", "Prose to Checklist"),
+  row("proseToDiagram", "Prose to Diagram"),
+  row("explain", "Explain"),
   row("menu", "AI Commands", [{ key: "j", mods: ["cmd"] }]),
 ];
 
 /** How a command differs from a rewrite of the selection, the caret's section or the note. */
 export interface AIShape {
-  /** "selectionOrNote" reads past the caret's section, and "note" also past a selection. */
-  reads: "selectionOrNote" | "note";
-  /** Where the reply goes: over what it read, below it, or on the title line. */
-  lands: "over" | "below" | "title";
+  /** "selectionOrNote" reads past the caret's section, "note" also past a selection, and "block" only the code or equation at the caret. */
+  reads?: "selectionOrNote" | "note" | "block";
+  /** Where the reply goes: over what it read, below it, on the title line, or in a popover that can insert it below. */
+  lands: "over" | "below" | "title" | "popover";
+  /** The shape the reply must have before the user is offered it. */
+  check?: AICheck;
 }
 
 export const aiShapes: Readonly<Record<string, AIShape>> = {
@@ -34,6 +41,10 @@ export const aiShapes: Readonly<Record<string, AIShape>> = {
   "ai.summarize": { reads: "selectionOrNote", lands: "below" },
   "ai.suggestHeadings": { reads: "selectionOrNote", lands: "over" },
   "ai.suggestTitle": { reads: "note", lands: "title" },
+  "ai.proseToTable": { lands: "over", check: "table" },
+  "ai.proseToChecklist": { lands: "over", check: "checklist" },
+  "ai.proseToDiagram": { lands: "below", check: "mermaid" },
+  "ai.explain": { reads: "block", lands: "popover" },
 };
 
 /** What a command asks before it runs. */

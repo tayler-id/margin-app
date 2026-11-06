@@ -123,6 +123,7 @@ export const theme = EditorView.theme({
   },
   // The [[ list. CodeMirror's base theme paints the chosen option blue; the editor's class twice
   // outranks it, so the chosen option sits on the neutral chosen surface instead.
+  "&.cm-editor .cm-tooltip.cm-proposal-popover": { border: "1px solid var(--hairline)", backgroundColor: "var(--sheet-surface)" },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete": {
     border: "1px solid var(--hairline)",
     borderRadius: "8px",

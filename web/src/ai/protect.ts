@@ -60,10 +60,15 @@ export function protectedChanges(base: string, insert: string): ProtectedChange[
   });
 }
 
-/** Details `insert` holds that the text it came from does not, for new text that changes nothing. */
+/** Details `insert` holds that the text it came from does not, for new text that changes nothing. New text starts sentences, so a capitalized word in it is no sign of a name. */
 export function addedDetails(source: string, insert: string): ProtectedChange[] {
   const [held, written] = [detailsIn(source), detailsIn(insert)];
-  return finders.flatMap(([kind]) => without(written.get(kind) ?? [], held.get(kind) ?? []).map((item) => ({ kind, before: "", after: item })));
+  return finders.filter(([kind]) => kind !== "name").flatMap(([kind]) => without(written.get(kind) ?? [], held.get(kind) ?? []).map((item) => ({ kind, before: "", after: item })));
+}
+
+/** What a reply that reshapes text changes. A table's headers and a list's first words are new capitals, not new names, but a name it lost still counts. */
+export function reshapedChanges(base: string, insert: string): ProtectedChange[] {
+  return protectedChanges(base, insert).filter(({ kind, before }) => kind !== "name" || before !== "");
 }
 
 export interface Masked {
