@@ -6,6 +6,42 @@ import SwiftUI
 /// What the Settings window shows and does. Native code fills it and acts on its callbacks.
 @MainActor @Observable final class SettingsModel {
     private(set) var shortcuts = ResolvedKeys(commands: [], conflicts: [], textSystem: [])
+    private(set) var ai = AIChoice.off
+    private(set) var claudeModel = ClaudeModel.opus
+    private(set) var hasAIKey = false
+    /// What the chosen provider needs, or nil when it is ready.
+    private(set) var aiSentence: String?
+    @ObservationIgnored var onAIChange: (AIChoice) -> Void = { _ in }
+    @ObservationIgnored var onClaudeModelChange: (ClaudeModel) -> Void = { _ in }
+    @ObservationIgnored var onSaveKey: (String) -> Void = { _ in }
+    @ObservationIgnored var onRemoveKey: () -> Void = {}
+
+    func show(ai choice: AIChoice, model: ClaudeModel, hasKey: Bool, sentence: String?) {
+        ai = choice
+        claudeModel = model
+        hasAIKey = hasKey
+        aiSentence = sentence
+    }
+
+    func setAI(_ choice: AIChoice) {
+        ai = choice
+        onAIChange(choice)
+    }
+
+    func setClaudeModel(_ model: ClaudeModel) {
+        claudeModel = model
+        onClaudeModelChange(model)
+    }
+
+    /// Hands the key straight to native, so this model never holds it.
+    func saveKey(_ key: String) {
+        onSaveKey(key)
+    }
+
+    func removeKey() {
+        onRemoveKey()
+    }
+
     @ObservationIgnored var onShortcutChange: (String, KeyBindingsFile.Change) -> Void = { _, _ in }
     @ObservationIgnored var onResetShortcuts: () -> Void = {}
 
@@ -164,7 +200,7 @@ struct SettingsView: View {
         Binding(get: { model.editor[keyPath: path] }, set: { model.change(make($0)) })
     }
 
-    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts" }
+    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", ai = "AI" }
     @State private var pane = Pane.general
 
     var body: some View {
@@ -180,6 +216,7 @@ struct SettingsView: View {
             switch pane {
             case .general: general
             case .shortcuts: ShortcutsPane(model: model)
+            case .ai: AIPane(model: model)
             }
         }
         .tint(Color(nsColor: .labelColor))

@@ -151,6 +151,28 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["**word**"].waitForExistence(timeout: 5) || app.panel.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS '**word**'")).firstMatch.waitForExistence(timeout: 5), "the new key formats the note")
     }
 
+    /// SPEC "AI": each choice turns on from the AI tab, and Claude asks for a key that stays out of the window.
+    @MainActor
+    func testEachAIChoiceTurnsOn() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "word\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        settings.radioButtons["AI"].click()
+        let choice = settings.descendants(matching: .any)["AIChoice"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "the AI tab shows the choice")
+        choice.click()
+        settings.menuItems["On this Mac"].click()
+        XCTAssertTrue(settings.descendants(matching: .any)["AISentence"].firstMatch.waitForExistence(timeout: 5), "On this Mac says what it needs or where the text stays")
+        choice.click()
+        settings.menuItems["Claude"].click()
+        XCTAssertTrue(settings.descendants(matching: .any)["AIKey"].firstMatch.waitForExistence(timeout: 5), "Claude asks for a key")
+        XCTAssertTrue(settings.descendants(matching: .any)["ClaudeModel"].firstMatch.exists, "Claude offers a model")
+        choice.click()
+        settings.menuItems["Off"].click()
+        XCTAssertTrue(settings.descendants(matching: .any)["AIKey"].firstMatch.waitForNonExistence(timeout: 5), "Off hides it")
+    }
+
     /// ⌘+ in the panel shows in Settings at once, even with Settings already open behind it.
     @MainActor
     func testTheTextSizeKeysShowInSettings() throws {

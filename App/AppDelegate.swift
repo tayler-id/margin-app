@@ -8,6 +8,7 @@ import OSLog
     let list = NoteListController()
     private let model: AppModel
     private let settings: AppSettings
+    private let ai: AIController
     private let loginItem: any LoginItem
     /// The panel probe's hook, so Debug and Release share one status item click handler.
     private var willToggleFromStatusItem: (() -> Void)?
@@ -31,6 +32,8 @@ import OSLog
         #endif
         let settings = AppSettings.forRun(isolated: isolated)
         self.settings = settings
+        // Isolated runs keep a key in memory, so a test never touches the user's Keychain.
+        ai = AIController(settings: settings, keys: isolated ? MemoryKeyStore() : KeychainStore())
         #if DEBUG || PERF_PROBES
         loginItem = isolated ? MemoryLoginItem() : SystemLoginItem()
         #else
@@ -186,6 +189,7 @@ import OSLog
             }
         }
         model.onKeysResolved = { [weak self] keys, problem in self?.show(keys, problem: problem) }
+        connectAI()
         settingsWindow.model.onShortcutChange = { [model] id, change in Task { await model.changeShortcut(id, change) } }
         settingsWindow.model.onResetShortcuts = { [model] in Task { await model.resetShortcuts() } }
         Task { [model] in
@@ -414,6 +418,7 @@ import OSLog
     /// ⌘,. The panel floats above other windows, so an unpinned one closes and leaves Settings in view.
     @objc func showSettings(_ sender: Any?) {
         if panel.isOpen, !panel.isPinned { panel.close() }
+        showAI()
         settingsWindow.model.show(editor: settings.editor)
         settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
         settingsWindow.model.show(hotkey: settings.hotkey)
@@ -444,6 +449,42 @@ import OSLog
     /// ⌘/: the page shows the sheet from the command table.
     @objc func showShortcuts(_ sender: Any?) {
         Task { _ = try? await editor.send(.showShortcuts) }
+    }
+
+    private static let aiLog = Logger(subsystem: "com.tayler.margin", category: "ai")
+
+    private func connectAI() {
+        let window = settingsWindow.model
+        window.onAIChange = { [weak self] choice in
+            self?.settings.aiChoice = choice
+            self?.showAI()
+        }
+        window.onClaudeModelChange = { [weak self] model in self?.settings.claudeModel = model }
+        window.onSaveKey = { [weak self] key in
+            do {
+                try self?.ai.saveKey(key)
+            } catch {
+                Self.aiLog.error("could not save the API key: \(String(describing: error), privacy: .public)")
+            }
+            self?.showAI()
+        }
+        window.onRemoveKey = { [weak self] in
+            do {
+                try self?.ai.removeKey()
+            } catch {
+                Self.aiLog.error("could not remove the API key: \(String(describing: error), privacy: .public)")
+            }
+            self?.showAI()
+        }
+    }
+
+    /// Reads the Keychain only with Claude chosen, so Off touches no AI code.
+    private func showAI() {
+        Task { [weak self] in
+            guard let self else { return }
+            let hasKey = settings.aiChoice == .claude && ai.hasKey
+            settingsWindow.model.show(ai: settings.aiChoice, model: settings.claudeModel, hasKey: hasKey, sentence: await ai.availabilitySentence())
+        }
     }
 
     private func show(_ keys: ResolvedKeys, problem: String?) {

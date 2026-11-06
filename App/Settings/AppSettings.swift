@@ -116,6 +116,17 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "lineNumbers") }
     }
 
+    /// Off until the user chooses otherwise (SPEC "AI").
+    var aiChoice: AIChoice {
+        get { (defaults.object(forKey: "aiChoice") as? String).flatMap(AIChoice.init(rawValue:)) ?? .off }
+        set { defaults.set(newValue.rawValue, forKey: "aiChoice") }
+    }
+
+    var claudeModel: ClaudeModel {
+        get { (defaults.object(forKey: "claudeModel") as? String).flatMap(ClaudeModel.init(rawValue:)) ?? .opus }
+        set { defaults.set(newValue.rawValue, forKey: "claudeModel") }
+    }
+
     var hideSyntax: Bool {
         get { defaults.object(forKey: "hideSyntax") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "hideSyntax") }

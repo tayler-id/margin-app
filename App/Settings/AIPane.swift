@@ -1,0 +1,56 @@
+import SwiftUI
+
+/// The AI tab of Settings: one choice, and what Claude needs (SPEC "AI").
+struct AIPane: View {
+    let model: SettingsModel
+    @State private var draft = ""
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("AI", selection: Binding(get: { model.ai }, set: { model.setAI($0) })) {
+                    Text("Off").tag(AIChoice.off)
+                    Text("On this Mac").tag(AIChoice.onDevice)
+                    Text("Claude").tag(AIChoice.claude)
+                }
+                .accessibilityIdentifier("AIChoice")
+                if let sentence = model.aiSentence {
+                    Text(sentence)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("AISentence")
+                }
+            }
+            if model.ai == .claude {
+                Section("Claude") {
+                    if model.hasAIKey {
+                        LabeledContent("API key") {
+                            HStack {
+                                Text("In your Keychain").foregroundStyle(.secondary)
+                                Button("Remove") { model.removeKey() }
+                                    .accessibilityIdentifier("RemoveAIKey")
+                            }
+                        }
+                    } else {
+                        HStack {
+                            SecureField("API key", text: $draft)
+                                .accessibilityIdentifier("AIKey")
+                            Button("Save") {
+                                model.saveKey(draft)
+                                draft = ""
+                            }
+                            .disabled(draft.isEmpty)
+                            .accessibilityIdentifier("SaveAIKey")
+                        }
+                    }
+                    Picker("Model", selection: Binding(get: { model.claudeModel }, set: { model.setClaudeModel($0) })) {
+                        Text("Opus 5.5").tag(ClaudeModel.opus)
+                        Text("Sonnet 5.5").tag(ClaudeModel.sonnet)
+                        Text("Haiku 5.5").tag(ClaudeModel.haiku)
+                    }
+                    .accessibilityIdentifier("ClaudeModel")
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
