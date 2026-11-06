@@ -52,6 +52,7 @@ export const theme = EditorView.theme({
     font: "14px -apple-system, sans-serif",
     outline: "none",
   },
+  ".cm-popover button[hidden]": { display: "none" },
   ".cm-popover button:hover": { backgroundColor: "var(--field-surface)" },
   '.cm-popover button[aria-pressed="true"]': { backgroundColor: "var(--chosen)", color: "var(--label)" },
   ".cm-popover .cm-popover-bold": { fontWeight: "700" },

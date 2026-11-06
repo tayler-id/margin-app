@@ -180,10 +180,11 @@ import OSLog
             }
         }
         editor.onSave = { [model] save in await model.save(save) }
-        editor.onReloaded = { [model] in
+        editor.onReloaded = { [weak self, model] in
             Task {
                 await model.sendSettings()
                 await model.sendCommands()
+                await self?.sendAIState()
                 await model.loadBindings()
                 await model.reopen()
             }
@@ -192,9 +193,10 @@ import OSLog
         connectAI()
         settingsWindow.model.onShortcutChange = { [model] id, change in Task { await model.changeShortcut(id, change) } }
         settingsWindow.model.onResetShortcuts = { [model] in Task { await model.resetShortcuts() } }
-        Task { [model] in
+        Task { [weak self, model] in
             await model.sendSettings()
             await model.sendCommands()
+            await self?.sendAIState()
             await model.loadBindings()
             if let file = model.bindingsFile {
                 try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -455,9 +457,13 @@ import OSLog
 
     private func connectAI() {
         let window = settingsWindow.model
+        let runner = AIRunner(provider: { [ai] in ai.provider() }, send: { [editor] in _ = try? await editor.send($0) })
+        editor.onAIRun = { run in Task { await runner.run(run) } }
+        editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in
             self?.settings.aiChoice = choice
             self?.showAI()
+            Task { [weak self] in await self?.sendAIState() }
         }
         window.onClaudeModelChange = { [weak self] model in self?.settings.claudeModel = model }
         window.onSaveKey = { [weak self] key in
@@ -476,6 +482,10 @@ import OSLog
             }
             self?.showAI()
         }
+    }
+
+    private func sendAIState() async {
+        _ = try? await editor.send(.setAI(SetAI(enabled: settings.aiChoice != .off)))
     }
 
     /// Reads the Keychain only with Claude chosen, so Off touches no AI code.

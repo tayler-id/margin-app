@@ -5,6 +5,8 @@ import { allCommands, resolved } from "../commands/registry";
 export interface PaletteActions {
   /** Which places' commands can run now. The editor's cannot while only the preview shows. */
   places: ReadonlySet<Place>;
+  /** Lists one group alone, as ⌘J does for AI. */
+  group?: string;
   run(row: PaletteRow): void;
   /** Esc, a click outside, or ⇧⌘P again. */
   dismiss(): void;
@@ -22,6 +24,35 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+/** One question over the panel. Enter answers it, and Esc or a click outside drops it. */
+export function askInPalette(question: string, answer: (text: string) => void, dismiss: () => void): void {
+  const backdrop = element("div", "palette-backdrop");
+  const palette = element("div", "palette");
+  const input = element("input", "palette-input");
+  input.type = "text";
+  input.placeholder = question;
+  input.spellcheck = false;
+  input.setAttribute("aria-label", question);
+  palette.append(input);
+  backdrop.append(palette);
+  const close = () => backdrop.remove();
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    event.preventDefault();
+    close();
+    if (event.key === "Enter" && input.value.trim() !== "") answer(input.value.trim());
+    else dismiss();
+  });
+  backdrop.addEventListener("mousedown", (event) => {
+    if (event.target !== backdrop) return;
+    event.preventDefault();
+    close();
+    dismiss();
+  });
+  document.body.append(backdrop);
+  input.focus();
 }
 
 /** ⇧⌘P: the command palette over the panel, or closes it when it is open. */
@@ -79,7 +110,8 @@ export function togglePalette(actions: PaletteActions): void {
     }
   };
   const render = () => {
-    rows = paletteRows(input.value, allCommands(), resolved(), actions.places);
+    const commands = allCommands().filter(({ group }) => actions.group === undefined || group === actions.group);
+    rows = paletteRows(input.value, commands, resolved(), actions.places);
     list.replaceChildren();
     input.removeAttribute("aria-activedescendant");
     if (rows.length === 0) list.append(element("div", "palette-empty", "No commands"));

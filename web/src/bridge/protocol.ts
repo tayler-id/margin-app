@@ -12,6 +12,19 @@ export type SaveOutcome = (typeof saveOutcomes)[number];
 export const nativePlaces = ["panel", "search"] as const;
 export const keyMods = ["cmd", "shift", "alt", "ctrl", "fn"] as const;
 export const paletteOutcomes = ["nothing", "page", "native"] as const;
+export const aiScopes = ["selection", "section", "note"] as const;
+export const aiFinishes = ["done", "cancelled", "length", "refused", "failed"] as const;
+
+export interface AIFinishRow {
+  kind: (typeof aiFinishes)[number];
+  reason?: string;
+}
+
+export interface AIUsageRow {
+  input: number;
+  output: number;
+  cacheRead: number;
+}
 
 export interface KeyChordRow {
   key: string;
@@ -96,6 +109,12 @@ export type NativeToWeb =
   | { type: "showPalette" }
   /** The panel closed with the palette open. Native has already taken the keyboard back. */
   | { type: "closePalette" }
+  /** Whether AI commands show. Off shows none. */
+  | { type: "setAI"; enabled: boolean }
+  /** More of a run's reply. */
+  | { type: "aiText"; run: number; text: string }
+  /** A run ended. */
+  | { type: "aiDone"; run: number; finish: AIFinishRow; usage?: AIUsageRow }
   /** A menu-driven editor command. `text` is the query for find and findAndReplace. */
   | { type: "runCommand"; name: string; text?: string };
 
@@ -109,7 +128,10 @@ export type WebToNative =
   /** `[[` completion asks for every note when its list opens. */
   | { type: "listNotes" }
   /** What the palette did as it closed. `native` asks native to run the command `id`. */
-  | { type: "paletteClosed"; ran: (typeof paletteOutcomes)[number]; id?: string };
+  | { type: "paletteClosed"; ran: (typeof paletteOutcomes)[number]; id?: string }
+  /** Asks native for a run on `text`. `detail` is what the command asked the user. */
+  | { type: "aiRun"; run: number; command: string; scope: (typeof aiScopes)[number]; text: string; detail?: string }
+  | { type: "aiCancel"; run: number };
 
 /** The reply to flush. Null when nothing is open. */
 export interface FlushResult {
@@ -329,6 +351,21 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "showPalette":
     case "closePalette":
       return r.done({ type });
+    case "setAI":
+      return r.done({ type, enabled: r.boolean("enabled") });
+    case "aiText":
+      return r.done({ type, run: r.wholeNumber("run"), text: r.string("text") });
+    case "aiDone": {
+      const finish = r.object("finish");
+      const row: AIFinishRow = { kind: finish.oneOf("kind", aiFinishes) };
+      if (finish.has("reason")) row.reason = finish.string("reason");
+      const decoded: Extract<NativeToWeb, { type: "aiDone" }> = { type, run: r.wholeNumber("run"), finish: finish.done(row) };
+      if (r.has("usage")) {
+        const usage = r.object("usage");
+        decoded.usage = usage.done({ input: usage.wholeNumber("input"), output: usage.wholeNumber("output"), cacheRead: usage.wholeNumber("cacheRead") });
+      }
+      return r.done(decoded);
+    }
     case "runCommand": {
       const decoded: Extract<NativeToWeb, { type: "runCommand" }> = { type, name: r.string("name") };
       if (r.has("text")) decoded.text = r.string("text");
@@ -361,6 +398,13 @@ export function decodeWebToNative(json: unknown): WebToNative {
       if (r.has("id")) decoded.id = r.string("id");
       return r.done(decoded);
     }
+    case "aiRun": {
+      const decoded: Extract<WebToNative, { type: "aiRun" }> = { type, run: r.wholeNumber("run"), command: r.string("command"), scope: r.oneOf("scope", aiScopes), text: r.string("text") };
+      if (r.has("detail")) decoded.detail = r.string("detail");
+      return r.done(decoded);
+    }
+    case "aiCancel":
+      return r.done({ type, run: r.wholeNumber("run") });
     default:
       throw new BridgeError(`unknown web-to-native message type ${type}`);
   }

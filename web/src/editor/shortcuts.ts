@@ -1,6 +1,8 @@
 import { deleteMarkupBackward } from "@codemirror/lang-markdown";
 import { type Extension, Prec } from "@codemirror/state";
 import { type Command, type EditorView, keymap } from "@codemirror/view";
+import { aiMenuId } from "../ai/commands";
+import { openAIMenu, runAI } from "../ai/run";
 import { chordLabel, cmKey, freedChords, type Resolution } from "../commands/keys";
 import { allCommands, resolved } from "../commands/registry";
 import { editorCommands } from "../commands/table";
@@ -68,9 +70,28 @@ export const editorShortcuts: readonly Shortcut[] = editorCommands.map(({ id, ti
   ...runs[id],
 }));
 
+/** An AI row runs on the note, and the menu row opens the list. */
+function runOf(id: string): Pick<Shortcut, "run" | "preventDefault"> | undefined {
+  if (id === aiMenuId) {
+    return {
+      run: (view) => {
+        openAIMenu(view);
+        return true;
+      },
+    };
+  }
+  if (!id.startsWith("ai.")) return runs[id];
+  return {
+    run: (view) => {
+      runAI(view, id);
+      return true;
+    },
+  };
+}
+
 /** Runs a row of the table from the palette. */
 export function runEditorCommand(id: string, view: EditorView): void {
-  runs[id]?.run?.(view);
+  runOf(id)?.run?.(view);
 }
 
 // Above CodeMirror's defaults, below the completion list's own keys, so Enter picks a completion.
@@ -78,8 +99,8 @@ export function keymapFor(resolution: Resolution): Extension {
   const { keys } = resolution;
   return Prec.high(
     keymap.of(
-      editorCommands.flatMap(({ id }) => {
-        const action = runs[id];
+      allCommands().flatMap(({ id }) => {
+        const action = runOf(id);
         if (!action?.run) return [];
         const { run, preventDefault = true } = action;
         return (keys.get(id) ?? []).map((chord) => ({ key: cmKey(chord), run, preventDefault }));

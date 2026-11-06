@@ -1,6 +1,7 @@
 import { type Completion, type CompletionContext, type CompletionResult, pickedCompletion } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
-import { keyLabel } from "../commands/registry";
+import { openAIMenu } from "../ai/run";
+import { aiEnabled, keyLabel } from "../commands/registry";
 import type { ExtensionName } from "../flavors/names";
 import { code, inside } from "./wikilinks";
 
@@ -10,6 +11,8 @@ export interface SlashItem {
   readonly keys?: string | undefined;
   /** The row shows only when the note's flavor has one of these. */
   needs?: readonly ExtensionName[];
+  /** Opens the list of AI commands rather than inserting, and shows only while AI is on. */
+  ai?: true;
   /** The caret lands between `before` and `after`. */
   before: string;
   after?: string;
@@ -38,12 +41,13 @@ export const slashItems: readonly SlashItem[] = [
   { title: "Math block", before: "$$\n", after: "\n$$" },
   { title: "Mermaid diagram", needs: ["mermaid"], before: "```mermaid\n", after: "\n```" },
   { title: "Callout", needs: ["callouts", "githubAlerts"], before: "> [!NOTE]\n> " },
+  { title: "AI…", ai: true, before: "" },
 ];
 
 /** The rows that `query` matches, ignoring case, among those the note's flavor can show. */
 export function slashRows(query: string, has: (name: ExtensionName) => boolean): readonly SlashItem[] {
   const wanted = query.toLowerCase();
-  return slashItems.filter(({ title, needs }) => (needs?.some(has) ?? true) && title.toLowerCase().includes(wanted));
+  return slashItems.filter(({ title, needs, ai }) => (needs?.some(has) ?? true) && (!ai || aiEnabled()) && title.toLowerCase().includes(wanted));
 }
 
 /** What a row puts in the note. A block after text on its line starts on a line of its own. */
@@ -61,6 +65,11 @@ interface SlashCompletion extends Completion {
 
 function apply(item: SlashItem) {
   return (view: EditorView, completion: Completion, from: number, to: number) => {
+    if (item.ai) {
+      view.dispatch({ changes: { from, to }, annotations: pickedCompletion.of(completion), userEvent: "input.complete" });
+      openAIMenu(view);
+      return;
+    }
     const line = view.state.doc.lineAt(from);
     const { insert, caret } = slashInsert(item, view.state.sliceDoc(line.from, from));
     view.dispatch({

@@ -15,9 +15,10 @@ import { openOutline, outlineInNote } from "./editor/outline";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
-import { closePalette, togglePalette } from "./editor/palette";
+import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { keymapFor, runEditorCommand } from "./editor/shortcuts";
-import { resolved, resolvedKeys, setNativeCommands, setUserBindings } from "./commands/registry";
+import { connectAI } from "./ai/run";
+import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -84,6 +85,37 @@ function settle(note: Opening, version: number, before: number, result: SaveResu
     showFailure(result.reason ?? "Margin could not write this note.");
   }
 }
+
+/** ⇧⌘P, or ⌘J with `group` set to AI. */
+function showPalette(group?: string): void {
+  togglePalette({
+    places: new Set(panes.dataset.mode === "preview" ? ["panel", "search"] : ["panel", "search", "editor"]),
+    ...(group === undefined ? {} : { group }),
+    run: ({ id, owner }) => {
+      view.focus();
+      if (owner === "web") runEditorCommand(id, view);
+      void post(owner === "web" ? { type: "paletteClosed", ran: "page" } : { type: "paletteClosed", ran: "native", id });
+    },
+    dismiss: () => {
+      view.focus();
+      void post({ type: "paletteClosed", ran: "nothing" });
+    },
+  });
+}
+
+connectAI({
+  post: (message) => void post(message),
+  openMenu: () => showPalette("AI"),
+  ask: (question, answer) =>
+    askInPalette(
+      question,
+      (text) => {
+        view.focus();
+        answer(text);
+      },
+      () => view.focus(),
+    ),
+});
 
 function saveNow(): void {
   if (current.id === "" || current.version === current.savedVersion) return;
@@ -512,18 +544,14 @@ connect((message: NativeToWeb) => {
       closePalette();
       return null;
     case "showPalette":
-      togglePalette({
-        places: new Set(panes.dataset.mode === "preview" ? ["panel", "search"] : ["panel", "search", "editor"]),
-        run: ({ id, owner }) => {
-          view.focus();
-          if (owner === "web") runEditorCommand(id, view);
-          void post(owner === "web" ? { type: "paletteClosed", ran: "page" } : { type: "paletteClosed", ran: "native", id });
-        },
-        dismiss: () => {
-          view.focus();
-          void post({ type: "paletteClosed", ran: "nothing" });
-        },
-      });
+      showPalette();
+      return null;
+    case "setAI":
+      setAIEnabled(message.enabled);
+      view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
+      return null;
+    case "aiText":
+    case "aiDone":
       return null;
     case "setSettings": {
       const { settings } = message;

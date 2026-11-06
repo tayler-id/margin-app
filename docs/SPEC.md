@@ -162,6 +162,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘P ⌥⌘C | Print, copy as HTML | Panel |
 | ⌥⇧⌘V | Paste as plain text | Editor |
 | ⇧⌘P | Open the command palette | Panel |
+| ⌘J | List the AI commands, while AI is on | Editor |
 | ⌘/ | Show the shortcut list | Panel |
 
 ### Commands
@@ -188,6 +189,8 @@ AI is off until the user turns it on. Settings holds one choice of Off, On this 
 
 - **On this Mac** runs Apple's on-device model through FoundationModels, with no account, and nothing leaves the Mac. Its window is 4,096 tokens for input and reply together, so it takes passages. A long section splits at headings, then paragraphs.
 - **Claude** calls the Anthropic Messages API with the user's own key, and takes whole notes. The key lives in the Keychain and nowhere else. The page never holds it and its content security policy does not change.
+
+**Ways in.** Rewrite, Shorten, Expand, Fix Grammar, Change Tone, Change Reading Level and Translate join the command table only while AI is on. ⌘J, the popover's AI button and the slash menu's AI row open one list of them. A command that needs a detail asks one question first.
 
 **Every change is a proposal.** A reply streams into a proposal drawn under the text it would change, and the note's text stays as it was. The user accepts, rejects or edits each hunk, ⌘↩ accepts all, and Esc discards. Accepting is one undo step. Stopping a reply keeps what arrived as a proposal marked Stopped. A hunk the user has since edited over goes stale and cannot be accepted.
 

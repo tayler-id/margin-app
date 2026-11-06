@@ -53,6 +53,9 @@ final class BridgeFixtureTests: XCTestCase {
             "bindings": .bindings(Bindings(bindings: ["editor.bold": [KeyChord(key: "j", mods: [.cmd])], "native.newNote": nil])),
             "showShortcuts": .showShortcuts,
             "showPalette": .showPalette,
+            "setAI": .setAI(SetAI(enabled: true)),
+            "aiText": .aiText(AIText(run: 7, text: "The ")),
+            "aiDone": .aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .refused, reason: "Claude declined this text."), usage: AIUsageRow(input: 120, output: 7, cacheRead: 40))),
             "closePalette": .closePalette,
             "runCommand": .runCommand(RunCommand(name: "toggleBold")),
         ]
@@ -72,6 +75,8 @@ final class BridgeFixtureTests: XCTestCase {
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
             "paletteClosed": .paletteClosed(PaletteClosed(ran: .native, id: "native.newNote")),
+            "aiRun": .aiRun(AIRun(run: 7, command: "ai.translate", scope: .selection, text: "teh note", detail: "French")),
+            "aiCancel": .aiCancel(AICancel(run: 7)),
         ]
         XCTAssertEqual(try names(in: "web-to-native"), Set(expected.keys))
         for (name, message) in expected.sorted(by: { $0.key < $1.key }) {

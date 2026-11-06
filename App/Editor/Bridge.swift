@@ -113,6 +113,45 @@ struct ResolvedKeys: Codable, Equatable, Sendable {
     var textSystem: [TextSystemLoss]
 }
 
+enum AIScopeKind: String, Codable, Sendable { case selection, section, note }
+
+/// The page asks for a run. `detail` is what a command asked the user, such as the language.
+struct AIRun: Codable, Equatable, Sendable {
+    var run: Int
+    var command: String
+    var scope: AIScopeKind
+    var text: String
+    var detail: String?
+}
+
+struct AICancel: Codable, Equatable, Sendable { var run: Int }
+struct AIText: Codable, Equatable, Sendable {
+    var run: Int
+    var text: String
+}
+
+enum AIFinishKind: String, Codable, Sendable { case done, cancelled, length, refused, failed }
+
+struct AIFinishRow: Codable, Equatable, Sendable {
+    var kind: AIFinishKind
+    var reason: String?
+}
+
+struct AIUsageRow: Codable, Equatable, Sendable {
+    var input: Int
+    var output: Int
+    var cacheRead: Int
+}
+
+struct AIDone: Codable, Equatable, Sendable {
+    var run: Int
+    var finish: AIFinishRow
+    var usage: AIUsageRow?
+}
+
+/// Whether the page shows AI commands. Off shows none.
+struct SetAI: Codable, Equatable, Sendable { var enabled: Bool }
+
 enum PaletteOutcome: String, Codable, Sendable { case nothing, page, native }
 
 /// What the palette did as it closed. `native` asks native to run the command `id`.
@@ -166,6 +205,9 @@ enum NativeToWeb: Equatable, Sendable {
     case showShortcuts
     case showPalette
     case closePalette
+    case aiText(AIText)
+    case aiDone(AIDone)
+    case setAI(SetAI)
     case renderHTML
 }
 
@@ -207,6 +249,8 @@ enum WebToNative: Equatable, Sendable {
     case perf(Perf)
     case listNotes
     case paletteClosed(PaletteClosed)
+    case aiRun(AIRun)
+    case aiCancel(AICancel)
 }
 
 /// The reply to flush. The page answers null when nothing is open.
@@ -321,6 +365,9 @@ extension NativeToWeb: Codable {
         case "showShortcuts": self = .showShortcuts
         case "showPalette": self = .showPalette
         case "closePalette": self = .closePalette
+        case "aiText": self = .aiText(try AIText(from: decoder))
+        case "aiDone": self = .aiDone(try AIDone(from: decoder))
+        case "setAI": self = .setAI(try SetAI(from: decoder))
         case "renderHTML": self = .renderHTML
         default: throw unknownType(type, in: decoder)
         }
@@ -376,6 +423,15 @@ extension NativeToWeb: Codable {
             try container.encode("showPalette", forKey: .type)
         case .closePalette:
             try container.encode("closePalette", forKey: .type)
+        case .aiText(let payload):
+            try container.encode("aiText", forKey: .type)
+            try payload.encode(to: encoder)
+        case .aiDone(let payload):
+            try container.encode("aiDone", forKey: .type)
+            try payload.encode(to: encoder)
+        case .setAI(let payload):
+            try container.encode("setAI", forKey: .type)
+            try payload.encode(to: encoder)
         case .renderHTML:
             try container.encode("renderHTML", forKey: .type)
         }
@@ -393,6 +449,8 @@ extension WebToNative: Codable {
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "perf": self = .perf(try decodeStrict(Perf.self, from: decoder, envelope: ["type"]))
         case "paletteClosed": self = .paletteClosed(try decodeStrict(PaletteClosed.self, from: decoder, envelope: ["type"]))
+        case "aiRun": self = .aiRun(try decodeStrict(AIRun.self, from: decoder, envelope: ["type"]))
+        case "aiCancel": self = .aiCancel(try decodeStrict(AICancel.self, from: decoder, envelope: ["type"]))
         case "listNotes":
             _ = try decodeStrict(ListNotes.self, from: decoder, envelope: ["type"])
             self = .listNotes
@@ -410,6 +468,8 @@ extension WebToNative: Codable {
         case .perf: "perf"
         case .listNotes: "listNotes"
         case .paletteClosed: "paletteClosed"
+        case .aiRun: "aiRun"
+        case .aiCancel: "aiCancel"
         }
     }
 
@@ -425,6 +485,8 @@ extension WebToNative: Codable {
         case .perf(let payload): try payload.encode(to: encoder)
         case .listNotes: break
         case .paletteClosed(let payload): try payload.encode(to: encoder)
+        case .aiRun(let payload): try payload.encode(to: encoder)
+        case .aiCancel(let payload): try payload.encode(to: encoder)
         }
     }
 }

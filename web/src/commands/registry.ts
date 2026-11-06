@@ -1,14 +1,16 @@
 import type { KeyChordRow, NativeCommand, ResolvedKeys } from "../bridge/protocol";
 import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resolution, resolveKeys, type UserBindings } from "./keys";
+import { aiCommands } from "../ai/commands";
 import { editorCommands, groupOrder } from "./table";
 
 let native: readonly CommandSpec[] = [];
+let aiOn = false;
 let user: UserBindings = { version: 1, bindings: {} };
 let current: Resolution | undefined;
 
 /** Every command, in the order the sheet and the palette list them. */
 export function allCommands(): readonly CommandSpec[] {
-  return [...native, ...editorCommands];
+  return [...native, ...editorCommands, ...(aiOn ? aiCommands : [])];
 }
 
 export function resolved(): Resolution {
@@ -20,6 +22,16 @@ export function resolved(): Resolution {
 export function setNativeCommands(list: readonly NativeCommand[]): void {
   native = list.map(({ id, title, place, group, defaultKeys, fixed }) => ({ id: id as CommandId, title, place, owner: "native", group, defaultKeys, ...(fixed ? { fixed } : {}) }));
   current = undefined;
+}
+
+/** AI's rows join the table only while AI is on, so Off shows none and binds no key. */
+export function setAIEnabled(on: boolean): void {
+  aiOn = on;
+  current = undefined;
+}
+
+export function aiEnabled(): boolean {
+  return aiOn;
 }
 
 export function setUserBindings(next: UserBindings): void {

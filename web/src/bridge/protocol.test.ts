@@ -67,6 +67,9 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   showShortcuts: { type: "showShortcuts" },
   showPalette: { type: "showPalette" },
   closePalette: { type: "closePalette" },
+  setAI: { type: "setAI", enabled: true },
+  aiText: { type: "aiText", run: 7, text: "The " },
+  aiDone: { type: "aiDone", run: 7, finish: { kind: "refused", reason: "Claude declined this text." }, usage: { input: 120, output: 7, cacheRead: 40 } },
 };
 
 const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T }> } = {
@@ -78,6 +81,8 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
   paletteClosed: { type: "paletteClosed", ran: "native", id: "native.newNote" },
+  aiRun: { type: "aiRun", run: 7, command: "ai.translate", scope: "selection", text: "teh note", detail: "French" },
+  aiCancel: { type: "aiCancel", run: 7 },
 };
 
 describe("bridge fixtures", () => {

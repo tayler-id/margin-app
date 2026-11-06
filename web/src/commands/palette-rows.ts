@@ -28,7 +28,7 @@ export function paletteRows(query: string, commands: readonly CommandSpec[], res
   const words = fold(query).split(/\s+/).filter(Boolean);
   const offered = commands.filter(({ id, title, fixed }) => {
     const folded = fold(title);
-    return !fixed && id !== "native.showPalette" && words.every((word) => folded.includes(word));
+    return !fixed && id !== "native.showPalette" && id !== "ai.menu" && words.every((word) => folded.includes(word));
   });
   return kickers.flatMap(([place, kicker]) =>
     places.has(place)

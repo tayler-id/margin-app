@@ -1,7 +1,8 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import { type Command, type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
-import { keyLabel } from "../commands/registry";
+import { openAIMenu } from "../ai/run";
+import { aiEnabled, keyLabel } from "../commands/registry";
 import { toggleInline, toggleLink } from "./format";
 import { notProse } from "./slash";
 import { inside } from "./wikilinks";
@@ -68,6 +69,7 @@ class Popover {
   private readonly buttons: { format: Format; button: HTMLButtonElement }[];
   private open = false;
   private shownAt = 0;
+  private readonly ai = document.createElement("button");
   /** Set while the mouse is down in the text, so only a mouse selection shows the popover. */
   private armed = false;
   private tipTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,7 +94,13 @@ class Popover {
     this.tip.className = "cm-popover-tip";
     this.tip.hidden = true;
     this.buttons = formats.map((format) => ({ format, button: this.button(format) }));
-    this.dom.append(...this.buttons.map(({ button }) => button), this.tip);
+    this.ai.type = "button";
+    this.ai.className = "cm-popover-ai";
+    this.ai.textContent = "AI";
+    this.ai.setAttribute("aria-label", "AI");
+    this.ai.addEventListener("mousedown", (event) => event.preventDefault());
+    this.ai.addEventListener("click", () => openAIMenu(view));
+    this.dom.append(...this.buttons.map(({ button }) => button), this.ai, this.tip);
     view.dom.append(this.dom);
     view.dom.ownerDocument.addEventListener("mouseup", this.mouseUp);
     view.scrollDOM.addEventListener("scroll", this.scrolled);
@@ -144,6 +152,7 @@ class Popover {
     const { main } = state.selection;
     if (main.empty || state.readOnly || inside(state, main.from, notProse) || inside(state, main.to, notProse)) return;
     this.open = true;
+    this.ai.hidden = !aiEnabled();
     this.shownAt = this.view.scrollDOM.scrollTop;
     this.dom.hidden = false;
     this.refresh();
