@@ -158,11 +158,27 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘⇧L | Toggle the task checkbox on the current line | Editor |
 | ⌘F ⌥⌘F ⌘G ⇧⌘G ⌘E | Find, replace, next, previous, use selection | Editor |
 | ⌘⇧O | Outline | Editor |
-| ⌘⇧M | Hide or show Markdown syntax away from the caret | Panel |
 | ⌘+ ⌘- ⌘0 | Font size | Panel |
 | ⌘P ⌥⌘C | Print, copy as HTML | Panel |
 | ⌥⇧⌘V | Paste as plain text | Editor |
+| ⌘⇧A | Open the command palette | Panel |
 | ⌘/ | Show the shortcut list | Panel |
+
+### Commands
+
+Every action with a key, and every action the palette can run, is one row in one table. The page's rows live in `web/src/commands/table.ts`. Native publishes its menu items and search field keys to the page in a `commands {list}` message when the page says `ready`. A row holds an id, a title, a place (panel, search or editor), an owner (native or web, which is who runs it), the ⌘/ sheet's group and its default keys. The ⌘/ sheet, the palette, the slash menu's keycaps, the popover's tooltips and the Shortcuts pane read this table and no list of their own.
+
+A row marked fixed shows on the sheet only. Enter in a list, Tab, Esc, ⌘-click and `[[` act on where the caret is, so the palette cannot run them and nobody rebinds them.
+
+`resolveKeys` turns the table and the user's bindings into what each chord does, as a pure function with table tests.
+
+- Two commands collide when they share a chord and a place, or when one of them is a panel command, since a menu takes a key before the page sees it. Search and editor rows never collide, because only one of them has focus.
+- A panel command keeps a chord it shares with a search or editor command. Within a place, a chord the user set beats a default, and otherwise the earlier row wins. Every collision is reported with both ids, and neither command changes on its own.
+- An editor command on a chord macOS's text system binds loses to the text system, and the result names it. `web/src/commands/text-system.ts` holds those chords, and its test checks them against `StandardKeyBinding.dict` on this Mac. ⌘⇧A is not one of them.
+
+⌘⇧A opens the command palette over the panel. Typing filters titles, ignoring case and diacritics as search does, ↑ and ↓ move on the neutral `--chosen` surface, Enter runs the command, each row shows its keys as keycaps, rows group under the kickers Panel, Search field and Editor, and Esc closes it and returns focus. The page runs a web command itself and asks native to run a native one through its menu item.
+
+User bindings live in `~/Library/Application Support/Margin/keybindings.json`, as `{"version": 1, "bindings": {"<command id>": [{"key": "b", "mods": ["cmd"]}]}}`, where `null` unbinds a command. Margin reads the file at launch and when it changes. A file that fails to parse keeps the defaults and Settings shows the reason. The Shortcuts pane in Settings lists every command that is not fixed with a recorder, names both commands in a collision, and writes the file.
 
 ### Out of scope for v1
 
