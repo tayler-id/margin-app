@@ -109,6 +109,7 @@ final class EditorContainerView: NSView {
     var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
     var onAIPrepare: (() async -> AIPrepared)?
+    var onAskRead: ((String) async -> AskNotes)?
     var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
     var onAcrossApply: (([AcrossEdit]) async -> AcrossResult)?
     var onAcrossUndo: (() async -> AcrossResult)?
@@ -237,6 +238,9 @@ final class EditorContainerView: NSView {
                 onPaletteClosed?(closed)
             case .aiPrepare:
                 let reply = await onAIPrepare?() ?? AIPrepared(refusal: "AI is not ready yet.", context: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .aiAskRead(let read):
+                let reply = await onAskRead?(read.question) ?? AskNotes(passages: [], context: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .aiAcrossRead(let read):
                 let reply = await onAcrossRead?(read.ids) ?? AcrossNotes(notes: [], context: [])

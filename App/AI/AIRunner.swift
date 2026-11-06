@@ -16,6 +16,7 @@ enum AICommand {
         case "ai.changeReadingLevel": task = detail.isEmpty ? nil : "Change the reading level to: \(detail)."
         case "ai.translate": task = detail.isEmpty ? nil : "Translate this into \(detail)."
         case "ai.across": task = detail.isEmpty ? nil : detail
+        case "ai.ask": task = detail.isEmpty ? nil : "Answer this question using only the notes given. After each claim, cite its note as [[Note#Heading]] followed by a short exact quote in double quotes. If the notes do not answer it, say so. Question: \(detail)"
         case "ai.outline": task = "Write a Markdown outline of this as a nested bullet list. Return only the outline."
         case "ai.summarize": task = "Summarize this in one short paragraph. Return only the summary."
         case "ai.notesToDraft": task = "Turn these rough notes into a clear draft in full sentences. Keep every fact and add none."

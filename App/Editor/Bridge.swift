@@ -155,6 +155,21 @@ struct AIRun: Codable, Equatable, Sendable {
     var note: NoteID?
 }
 
+struct AskRead: Codable, Equatable, Sendable { var question: String }
+
+/// A part of a note a question points at.
+struct AskPassage: Codable, Equatable, Sendable {
+    var id: NoteID
+    var heading: String?
+    var text: String
+}
+
+/// The reply to aiAskRead.
+struct AskNotes: Codable, Equatable, Sendable {
+    var passages: [AskPassage]
+    var context: [AIPreparedContext]
+}
+
 /// Notes chosen for a change across notes.
 struct AcrossRead: Codable, Equatable, Sendable { var ids: [NoteID] }
 
@@ -344,6 +359,7 @@ enum WebToNative: Equatable, Sendable {
     case listNotes
     case paletteClosed(PaletteClosed)
     case aiPrepare
+    case aiAskRead(AskRead)
     case aiAcrossRead(AcrossRead)
     case aiAcrossApply(AcrossApply)
     case aiAcrossUndo
@@ -577,6 +593,7 @@ extension WebToNative: Codable {
         case "aiPrepare":
             _ = try decodeStrict(AIPrepare.self, from: decoder, envelope: ["type"])
             self = .aiPrepare
+        case "aiAskRead": self = .aiAskRead(try decodeStrict(AskRead.self, from: decoder, envelope: ["type"]))
         case "aiAcrossRead": self = .aiAcrossRead(try decodeStrict(AcrossRead.self, from: decoder, envelope: ["type"]))
         case "aiAcrossApply": self = .aiAcrossApply(try decodeStrict(AcrossApply.self, from: decoder, envelope: ["type"]))
         case "aiAcrossUndo":
@@ -597,6 +614,7 @@ extension WebToNative: Codable {
         case .listNotes: "listNotes"
         case .paletteClosed: "paletteClosed"
         case .aiPrepare: "aiPrepare"
+        case .aiAskRead: "aiAskRead"
         case .aiAcrossRead: "aiAcrossRead"
         case .aiAcrossApply: "aiAcrossApply"
         case .aiAcrossUndo: "aiAcrossUndo"
@@ -616,6 +634,7 @@ extension WebToNative: Codable {
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
         case .listNotes, .aiPrepare, .aiAcrossUndo: break
+        case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .aiAcrossRead(let payload): try payload.encode(to: encoder)
         case .aiAcrossApply(let payload): try payload.encode(to: encoder)
         case .paletteClosed(let payload): try payload.encode(to: encoder)

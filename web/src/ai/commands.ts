@@ -23,6 +23,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("proseToChecklist", "Prose to Checklist"),
   row("proseToDiagram", "Prose to Diagram"),
   row("explain", "Explain"),
+  row("ask", "Ask About Notes…"),
   row("across", "Change Across Notes…"),
   row("undoAcross", "Undo Change Across Notes"),
   row("menu", "AI Commands", [{ key: "j", mods: ["cmd"] }]),
@@ -54,5 +55,6 @@ export const aiAsks: Readonly<Record<string, string>> = {
   "ai.changeTone": "Which tone?",
   "ai.changeReadingLevel": "Which reading level?",
   "ai.translate": "Into which language?",
+  "ai.ask": "What do you want to know?",
   "ai.across": "What should change?",
 };

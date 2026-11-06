@@ -1,7 +1,8 @@
 import type { EditorView } from "@codemirror/view";
 import { savedProblem } from "../commands/registry";
-import type { AcrossEdit, AcrossNotes, AcrossResult, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
+import type { AcrossEdit, AcrossNotes, AcrossResult, AskNotes, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
 import { type AcrossHost, openAcross, undoAcross } from "./across";
+import { openAsk } from "./ask";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
@@ -18,6 +19,9 @@ export interface AIHost {
   /** Asks one question over the panel, and answers with what the user typed. */
   ask(question: string, answer: (text: string) => void): void;
   notes(): Promise<readonly string[]>;
+  askRead(question: string): Promise<AskNotes>;
+  /** Opens a note by a wiki link's target. */
+  openNote(target: string): void;
   readAcross(ids: readonly string[]): Promise<AcrossNotes>;
   applyAcross(edits: readonly AcrossEdit[]): Promise<AcrossResult>;
   undoAcross(): Promise<AcrossResult>;
@@ -135,6 +139,7 @@ export function runAI(view: EditorView, command: string): void {
   const current = host;
   if (!current) return;
   if (command === "ai.undoAcross") void undoAcross(acrossHost(current));
+  else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.openNote(target) }, detail));
   else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));
   else if (question === undefined) void start(view, command);
   else current.ask(question, (detail) => void start(view, command, detail));

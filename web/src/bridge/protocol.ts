@@ -39,6 +39,19 @@ export interface AuthorshipSpan {
   source: AuthorshipSource;
 }
 
+/** A part of a note a question points at. */
+export interface AskPassage {
+  id: NoteId;
+  heading?: string;
+  text: string;
+}
+
+/** The reply to aiAskRead. */
+export interface AskNotes {
+  passages: AskPassage[];
+  context: AIContextRow[];
+}
+
 /** One note's accepted text, with the digest of the bytes it was made from. */
 export interface AcrossEdit {
   id: NoteId;
@@ -194,6 +207,7 @@ export type WebToNative =
   | { type: "paletteClosed"; ran: (typeof paletteOutcomes)[number]; id?: string }
   /** Asks native for a run on `text`. `detail` is what the command asked the user. */
   | { type: "aiPrepare" }
+  | { type: "aiAskRead"; question: string }
   | { type: "aiAcrossRead"; ids: NoteId[] }
   | { type: "aiAcrossApply"; edits: AcrossEdit[] }
   | { type: "aiAcrossUndo" }
@@ -503,6 +517,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "aiPrepare":
     case "aiAcrossUndo":
       return r.done({ type });
+    case "aiAskRead":
+      return r.done({ type, question: r.string("question") });
     case "aiAcrossRead":
       return r.done({ type, ids: r.strings("ids") });
     case "aiAcrossApply":
@@ -588,6 +604,17 @@ export interface AIPrepared {
 
 function contextRow(row: Reader): AIContextRow {
   return { title: row.string("title"), words: row.wholeNumber("words"), bytes: row.wholeNumber("bytes") };
+}
+
+export function decodeAskNotes(json: unknown): AskNotes {
+  if (!isFields(json)) throw new BridgeError("aiAskRead reply must be an object");
+  const r = new Reader(json, "aiAskRead reply");
+  const passages = r.objects("passages", (row) => {
+    const passage: AskPassage = { id: row.string("id"), text: row.string("text") };
+    if (row.has("heading")) passage.heading = row.string("heading");
+    return passage;
+  });
+  return r.done({ passages, context: r.objects("context", contextRow) });
 }
 
 export function decodeAcrossNotes(json: unknown): AcrossNotes {

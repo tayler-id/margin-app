@@ -18,6 +18,8 @@ function host() {
     openMenu: () => (menus += 1),
     ask: () => {},
     notes: () => Promise.resolve([]),
+    askRead: () => Promise.resolve({ passages: [], context: [] }),
+    openNote: () => {},
     readAcross: () => Promise.resolve({ notes: [], context: [] }),
     applyAcross: () => Promise.resolve({ applied: [], held: [] }),
     undoAcross: () => Promise.resolve({ applied: [], held: [] }),

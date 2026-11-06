@@ -448,6 +448,34 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return .ready(workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? [])
     }
 
+    /// The passages a question points at, best first, from notes the folder's rules let through.
+    /// On this Mac they stay inside one window, since a split would answer each half alone.
+    func askNotes(_ question: String) async -> AskNotes {
+        guard let folder, let store else { return AskNotes(passages: [], context: []) }
+        await flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        let terms = AskPassages.terms(of: question)
+        var hits: [NoteID: Int] = [:]
+        var order: [NoteID] = []
+        for term in terms {
+            for meta in await index.search(term) {
+                if hits[meta.id] == nil { order.append(meta.id) }
+                hits[meta.id, default: 0] += 1
+            }
+        }
+        let ranked = order.enumerated().sorted { (hits[$0.element] ?? 0, $1.offset) > (hits[$1.element] ?? 0, $0.offset) }.map(\.element)
+        var room = settings.aiChoice == .claude ? 6000 : 1100
+        var passages: [AskPassage] = []
+        for id in ranked where room > 0 && passages.count < 8 {
+            guard let note = try? await store.read(id), workspace.refusal(note: id, text: note.text) == nil,
+                  let found = AskPassages.best(in: note.text, terms: terms, maxWords: min(600, room)) else { continue }
+            room -= found.text.split(whereSeparator: \.isWhitespace).count
+            passages.append(AskPassage(id: id, heading: found.heading, text: found.text))
+        }
+        let context = workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? []
+        return AskNotes(passages: passages, context: AIPreparation.ready(context).reply.context)
+    }
+
     /// The chosen notes as they stand, for a change across notes. Each is checked against the
     /// folder's rules here, so a note kept out of AI never reaches the page for sending.
     func readAcross(_ ids: [NoteID]) async -> AcrossNotes {

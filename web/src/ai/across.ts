@@ -33,16 +33,16 @@ interface Slot {
 
 type Phase = "pick" | "asking" | "writing" | "review" | "finished";
 
-const plural = (count: number, word: string) => `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : "s"}`;
+export const plural = (count: number, word: string) => `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : "s"}`;
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+export function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 }
 
-function button(label: string, run: () => void, name = label): HTMLButtonElement {
+export function button(label: string, run: () => void, name = label): HTMLButtonElement {
   const node = element("button", "sheet-done", label);
   node.type = "button";
   node.setAttribute("aria-label", name);

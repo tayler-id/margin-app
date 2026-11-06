@@ -1,0 +1,20 @@
+{
+  "passages": [
+    {
+      "id": "Plan.md",
+      "heading": "Pricing",
+      "text": "## Pricing\n\nTiers start at 9."
+    },
+    {
+      "id": "Team.md",
+      "text": "Ada writes."
+    }
+  ],
+  "context": [
+    {
+      "title": "Project instructions",
+      "words": 3,
+      "bytes": 21
+    }
+  ]
+}
