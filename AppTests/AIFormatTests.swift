@@ -25,6 +25,31 @@ final class AIFormatTests: XCTestCase {
         XCTAssertEqual(properties["sure"]?["enum"] as? [String], ["high", "medium", "low"])
     }
 
+    func testChecksAskClaudeForTheirSchema() throws {
+        let config = try XCTUnwrap(body(.checks)["output_config"] as? [String: Any])
+        let schema = try XCTUnwrap((config["format"] as? [String: Any])?["schema"] as? [String: Any])
+        XCTAssertEqual(schema["required"] as? [String], ["checks"])
+        let items = try XCTUnwrap(((schema["properties"] as? [String: Any])?["checks"] as? [String: Any])?["items"] as? [String: Any])
+        XCTAssertEqual(items["required"] as? [String], ["item", "status", "quote", "explanation"])
+        XCTAssertEqual(((items["properties"] as? [String: [String: Any]])?["status"])?["enum"] as? [String], ["pass", "fail", "cannotTell"])
+    }
+
+    func testCheckAgainstCarriesTheChecklist() throws {
+        let request = try XCTUnwrap(AICommand.request(for: AIRun(run: 7, command: "ai.checkAgainst", scope: .note, text: "words", detail: "- Names a date")))
+        XCTAssertEqual(request.format, .checks)
+        XCTAssertEqual(request.task, "Check this draft against each item of the checklist or style note below. Mark each pass, fail or cannotTell, and quote the exact words from the draft that show it. A thing the draft leaves out has no quote. Checklist: - Names a date")
+    }
+
+    func testCheckAgainstNeedsAChecklist() {
+        XCTAssertNil(AICommand.request(for: AIRun(run: 7, command: "ai.checkAgainst", scope: .note, text: "words", detail: "  ")))
+    }
+
+    func testGeneratedChecksEncodeAsThePageReadsThem() throws {
+        let checks = AIChecks(checks: [AIChecks.Item(item: "I", status: "pass", quote: "Q", explanation: "E")])
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(checks)) as? NSDictionary)
+        XCTAssertEqual(json, ["checks": [["item": "I", "status": "pass", "quote": "Q", "explanation": "E"]]] as NSDictionary)
+    }
+
     func testAPlainRunAsksForNoSchema() throws {
         let config = try XCTUnwrap(body(nil)["output_config"] as? [String: Any])
         XCTAssertNil(config["format"])

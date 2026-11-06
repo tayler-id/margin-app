@@ -45,7 +45,7 @@ struct AIContextNote: Sendable, Equatable {
 
 /// The JSON a reply must be, for a command that lists rather than writes.
 enum AIFormat: Sendable, Equatable {
-    case findings
+    case findings, checks
 
     private static func strict(_ properties: [String: Any], required: [String]) -> [String: Any] {
         ["type": "object", "properties": properties, "required": required, "additionalProperties": false]
@@ -53,6 +53,13 @@ enum AIFormat: Sendable, Equatable {
 
     var schema: [String: Any] {
         let text: [String: Any] = ["type": "string"]
+        if self == .checks {
+            let item = Self.strict(
+                ["item": text, "status": ["type": "string", "enum": ["pass", "fail", "cannotTell"]], "quote": text, "explanation": text],
+                required: ["item", "status", "quote", "explanation"]
+            )
+            return Self.strict(["checks": ["type": "array", "items": item]], required: ["checks"])
+        }
         let item = Self.strict(
             [
                 "kind": ["type": "string", "enum": ["assumption", "undefinedTerm", "contradiction", "duplicate", "counterargument", "noAcceptance", "needsEvidence"]],

@@ -8,7 +8,7 @@ import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
 import { addedDetails, maskProtected, onlyProtected, reshapedChanges, widenToPassages } from "./protect";
 import { author, closeProposalIn, connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
-import { showFindings } from "./review";
+import { chooseNote, showChecks, showFindings } from "./review";
 import { type AIScope, blockScope, scopeOf, wideScope } from "./scope";
 
 export interface AIHost {
@@ -22,7 +22,9 @@ export interface AIHost {
   notes(): Promise<readonly string[]>;
   askRead(question: string): Promise<AskNotes>;
   /** Opens a note by a wiki link's target. */
-  openNote(target: string): void;
+  showNote(target: string): void;
+  /** The open note's id. */
+  openNote(): string;
   readAcross(ids: readonly string[]): Promise<AcrossNotes>;
   applyAcross(edits: readonly AcrossEdit[]): Promise<AcrossResult>;
   undoAcross(): Promise<AcrossResult>;
@@ -82,10 +84,11 @@ function scopeFor(state: EditorView["state"], reads: AIShape["reads"]): AIScope 
 }
 
 /** The answer comes before the note is read, so what goes is what the note holds once it arrives. */
-async function start(view: EditorView, command: string, detail?: string): Promise<void> {
+async function start(view: EditorView, command: string, detail?: string, read?: AIContextRow): Promise<void> {
   const prepared = await host?.prepare();
   if (prepared === undefined) return;
-  const { refusal, context } = prepared;
+  const { refusal } = prepared;
+  const context = [...prepared.context, ...(read ? [read] : [])];
   stopRun(view);
   const shape = aiShapes[command];
   const scope = scopeFor(view.state, shape?.reads);
@@ -106,7 +109,7 @@ async function start(view: EditorView, command: string, detail?: string): Promis
     below: { ...below(doc, to), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
     title: { ...titleLanding(doc), flagsOf: () => [] },
     popover: { ...below(doc, to), flagsOf: () => [], popover: true },
-    list: { from: view.state.selection.main.head, to: view.state.selection.main.head, frame: () => "", popover: true, onDone: showFindings },
+    list: { from: view.state.selection.main.head, to: view.state.selection.main.head, frame: () => "", popover: true, onDone: command === "ai.checkAgainst" ? showChecks : showFindings },
   };
   const landing = landings[shape?.lands ?? "over"];
   const check = shape?.check;
@@ -125,6 +128,24 @@ async function start(view: EditorView, command: string, detail?: string): Promis
   const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, context, claude)}.` : undefined;
   view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(check ? { check: (reply: string) => parses(check, reply) } : {}), ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
+}
+
+/** Asks which note to check against, reads it under the folder's rules, and runs it over the open one. */
+async function checkAgainst(view: EditorView, current: AIHost): Promise<void> {
+  const open = current.openNote();
+  chooseNote(view, (await current.notes()).filter((id) => id !== open), (id) => {
+    void current.readAcross([id]).then(({ notes }) => {
+      const [{ text, problem } = { text: undefined, problem: "Margin could not read that note." }] = notes;
+      if (text === undefined) {
+        const { head } = view.state.selection.main;
+        const run = nextRun;
+        nextRun += 1;
+        view.dispatch({ effects: [openProposal.of({ run, from: head, to: head }), endProposal.of({ run, finish: { kind: "failed", reason: problem ?? "Margin could not read that note." } })] });
+        return;
+      }
+      void start(view, "ai.checkAgainst", text, { title: id, words: text.split(/\s+/).filter(Boolean).length, bytes: new TextEncoder().encode(text).length });
+    });
+  });
 }
 
 /** Ends a run, after checking the reply when its command promised a shape. */
@@ -146,7 +167,8 @@ export function runAI(view: EditorView, command: string): void {
   const current = host;
   if (!current) return;
   if (command === "ai.undoAcross") void undoAcross(acrossHost(current));
-  else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.openNote(target) }, detail));
+  else if (command === "ai.checkAgainst") void checkAgainst(view, current);
+  else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.showNote(target) }, detail));
   else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));
   else if (question === undefined) void start(view, command);
   else current.ask(question, (detail) => void start(view, command, detail));

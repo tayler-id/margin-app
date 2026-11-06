@@ -24,6 +24,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("proseToDiagram", "Prose to Diagram"),
   row("explain", "Explain"),
   row("reviewDraft", "Review Draft"),
+  row("checkAgainst", "Check Against…"),
   row("ask", "Ask About Notes…"),
   row("across", "Change Across Notes…"),
   row("undoAcross", "Undo Change Across Notes"),
@@ -50,6 +51,7 @@ export const aiShapes: Readonly<Record<string, AIShape>> = {
   "ai.proseToDiagram": { lands: "below", check: "mermaid" },
   "ai.explain": { reads: "block", lands: "popover" },
   "ai.reviewDraft": { reads: "note", lands: "list" },
+  "ai.checkAgainst": { reads: "note", lands: "list" },
 };
 
 /** What a command asks before it runs. */

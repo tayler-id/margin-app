@@ -53,20 +53,25 @@ import Foundation
 
     /// A real structured reply, since a schema a model refuses shows up nowhere else.
     static func checkFindings(_ name: String, _ provider: some AIProvider) async throws {
+        try await checkStructured("\(name) findings", provider, .findings, key: "findings", task: "Find claims that need evidence in this draft. Quote the exact words.")
+        try await checkStructured("\(name) checks", provider, .checks, key: "checks", task: "Check this draft against: - Names a date. Mark it pass, fail or cannotTell.")
+    }
+
+    static func checkStructured(_ name: String, _ provider: some AIProvider, _ format: AIFormat, key: String, task: String) async throws {
         if await provider.availability() != nil { return }
-        var call = AIRequest(instructions: request.instructions, context: [], task: "Find claims that need evidence in this draft. Quote the exact words.", text: "Our app is the fastest on the market and everyone loves it.")
-        call.format = .findings
+        var call = AIRequest(instructions: request.instructions, context: [], task: task, text: "Our app is the fastest on the market and everyone loves it.")
+        call.format = format
         var reply = ""
         var finished: AIEvent?
         for try await event in provider.stream(call) {
             if case .text(let text) = event { reply += text } else { finished = event }
         }
         let parsed = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? [String: Any]
-        guard case .finished(.done, _)? = finished, parsed?["findings"] is [Any] else {
-            print("\(name) findings: FAILED, \(String(describing: finished)), \(reply.prefix(200))")
+        guard case .finished(.done, _)? = finished, parsed?[key] is [Any] else {
+            print("\(name): FAILED, \(String(describing: finished)), \(reply.prefix(200))")
             exit(1)
         }
-        print("\(name) findings: ok, \(reply.prefix(240))")
+        print("\(name): ok, \(reply.prefix(240))")
     }
 
     static func main() async throws {

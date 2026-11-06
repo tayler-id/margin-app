@@ -21,6 +21,9 @@ enum AICommand {
         case "ai.reviewDraft":
             task = "Review this draft. Find unclear assumptions, undefined terms, contradictions, duplicate explanations, missing counterarguments, requirements without acceptance criteria and claims that need evidence. Quote the exact words from the draft for each."
             format = .findings
+        case "ai.checkAgainst":
+            task = detail.isEmpty ? nil : "Check this draft against each item of the checklist or style note below. Mark each pass, fail or cannotTell, and quote the exact words from the draft that show it. A thing the draft leaves out has no quote. Checklist: \(detail)"
+            format = .checks
         case "ai.outline": task = "Write a Markdown outline of this as a nested bullet list. Return only the outline."
         case "ai.summarize": task = "Summarize this in one short paragraph. Return only the summary."
         case "ai.notesToDraft": task = "Turn these rough notes into a clear draft in full sentences. Keep every fact and add none."

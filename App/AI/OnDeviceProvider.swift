@@ -60,12 +60,34 @@ extension OnDeviceBackend {
             if #available(macOS 26.4, *), let count = try? await SystemLanguageModel.default.tokenCount(for: text) { return count }
             return OnDeviceProvider.estimate(text)
         },
-        structured: { _, instructions, prompt in
+        structured: { format, instructions, prompt in
             let session = LanguageModelSession(instructions: instructions)
-            let reply = try await session.respond(to: prompt, generating: AIFindings.self)
-            return String(decoding: try JSONEncoder().encode(reply.content), as: UTF8.self)
+            switch format {
+            case .findings:
+                let reply = try await session.respond(to: prompt, generating: AIFindings.self)
+                return String(decoding: try JSONEncoder().encode(reply.content), as: UTF8.self)
+            case .checks:
+                let reply = try await session.respond(to: prompt, generating: AIChecks.self)
+                return String(decoding: try JSONEncoder().encode(reply.content), as: UTF8.self)
+            }
         }
     )
+}
+
+/// What the on-device model fills in for Check Against. The page checks each quote against the note.
+@Generable struct AIChecks: Codable, Sendable {
+    @Generable struct Item: Codable, Sendable {
+        @Guide(description: "The checklist item, in its own words")
+        var item: String
+        @Guide(description: "One of pass, fail, cannotTell")
+        var status: String
+        @Guide(description: "The exact words from the draft that show it, or nothing when the draft leaves it out")
+        var quote: String
+        @Guide(description: "Why, in one sentence")
+        var explanation: String
+    }
+
+    var checks: [Item]
 }
 
 /// Runs a request on Apple's model (SPEC "AI"). Nothing leaves the Mac.
