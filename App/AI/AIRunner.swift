@@ -30,7 +30,11 @@ enum AICommand {
     private let log: AILog
     private let now: () -> Date
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init) {
+    /// The folder's rules for this run. Native holds the decision, whatever the page showed.
+    private let prepare: () async -> AIPreparation
+
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping () async -> AIPreparation = { .ready([]) }) {
+        self.prepare = prepare
         self.provider = provider
         self.send = send
         self.describe = describe
@@ -47,11 +51,27 @@ enum AICommand {
     /// Returns when the run has ended. The page gets exactly one aiDone for it.
     func run(_ run: AIRun) async {
         guard let provider = provider() else { return await finish(run.run, .failed("AI is off in Settings."), nil) }
-        guard let request = AICommand.request(for: run) else { return await finish(run.run, .failed("Margin does not know that command."), nil) }
-        if let reason = await provider.availability() { return await finish(run.run, .failed(reason.sentence), nil) }
+        guard var request = AICommand.request(for: run) else { return await finish(run.run, .failed("Margin does not know that command."), nil) }
         let token = UUID()
         tokens[run.run] = token
         running.insert(run.run)
+        let refusal: String?
+        switch await prepare() {
+        case .refused(let reason): refusal = reason
+        case .ready(let notes):
+            request.context = notes
+            refusal = await provider.availability()?.sentence
+        }
+        // A cancel or a dead page during those checks has already ended this run.
+        guard tokens[run.run] == token, running.contains(run.run) else {
+            if tokens[run.run] == token { tokens[run.run] = nil }
+            return
+        }
+        if let refusal {
+            tokens[run.run] = nil
+            running.remove(run.run)
+            return await finish(run.run, .failed(refusal), nil)
+        }
         scopes[run.run] = run.scope
         let task = Task { [weak self] in
             do {

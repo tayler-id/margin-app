@@ -36,7 +36,7 @@ enum AIEvent: Sendable, Equatable {
     case finished(AIFinish, AIUsage?)
 }
 
-/// A note given as context, which M26 fills.
+/// Text that goes with a run, such as the folder's `.margin/ai.md`.
 struct AIContextNote: Sendable, Equatable {
     let title: String
     let text: String
@@ -44,7 +44,7 @@ struct AIContextNote: Sendable, Equatable {
 
 struct AIRequest: Sendable, Equatable {
     let instructions: String
-    let context: [AIContextNote]
+    var context: [AIContextNote]
     let task: String
     let text: String
 }

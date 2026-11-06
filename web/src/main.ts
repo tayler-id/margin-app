@@ -3,7 +3,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { decodeAIPrepared, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -107,6 +107,13 @@ function showPalette(group?: string): void {
 
 connectAI({
   post: (message) => void post(message),
+  prepare: async () => {
+    try {
+      return decodeAIPrepared(await post({ type: "aiPrepare" }));
+    } catch {
+      return { refusal: "Margin could not check this folder's AI rules.", context: [] };
+    }
+  },
   openMenu: () => showPalette("AI"),
   ask: (question, answer) =>
     askInPalette(

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import type { WebToNative } from "../bridge/protocol";
 import { proposal } from "./proposal";
 import { connectAI, openAIMenu, runAI } from "./run";
@@ -12,7 +12,7 @@ afterEach(() => view.destroy());
 function host() {
   const posted: WebToNative[] = [];
   let menus = 0;
-  connectAI({ post: (message) => posted.push(message), openMenu: () => (menus += 1), ask: () => {} });
+  connectAI({ post: (message) => posted.push(message), prepare: () => Promise.resolve({ context: [] }), openMenu: () => (menus += 1), ask: () => {} });
   return { posted, menus: () => menus };
 }
 
@@ -30,9 +30,9 @@ test("a read-only note runs nothing and opens no list, whatever key asked", () =
   expect(menus()).toBe(0);
 });
 
-test("a note that can change runs", () => {
+test("a note that can change runs", async () => {
   const { posted } = host();
   open(false);
   runAI(view, "ai.rewrite");
-  expect(posted.map(({ type }) => type)).toEqual(["aiRun"]);
+  await vi.waitFor(() => expect(posted.map(({ type }) => type)).toEqual(["aiRun"]));
 });

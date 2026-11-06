@@ -464,12 +464,14 @@ import OSLog
             provider: { [ai] in ai.provider() },
             send: { [editor] in _ = try? await editor.send($0) },
             describe: { [settings] in (settings.aiChoice.rawValue, settings.aiChoice == .claude ? settings.claudeModel : nil) },
-            log: AILog(file: aiLogFile)
+            log: AILog(file: aiLogFile),
+            prepare: { [model] in await model.aiPreparation() }
         )
         window.onShowAILog = { [aiLogFile] in
             if let aiLogFile { NSWorkspace.shared.activateFileViewerSelecting([aiLogFile]) }
         }
         editor.onPageGone = { Task { await runner.pageGone() } }
+        editor.onAIPrepare = { [model] in await model.aiPreparation().reply }
         editor.onAIRun = { run in Task { await runner.run(run) } }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in

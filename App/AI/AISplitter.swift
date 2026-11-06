@@ -7,10 +7,13 @@ struct AIPiece: Equatable, Sendable {
 }
 
 enum AISplitter {
+    /// 1,500 words leaves the 4,096-token window room for the reply.
+    static let maxWords = 1500
+
     /// The text in order, at headings and then paragraphs, each piece under `maxWords`, so every
     /// character comes back when the pieces join. Nil when a paragraph alone is over it, which no
-    /// split can help. 1,500 words leaves the 4,096-token window room for the reply.
-    static func pieces(of text: String, maxWords: Int = 1500) -> [AIPiece]? {
+    /// split can help.
+    static func pieces(of text: String, maxWords: Int = maxWords) -> [AIPiece]? {
         var pieces: [AIPiece] = []
         var body = ""
         var gap = ""
@@ -36,7 +39,7 @@ enum AISplitter {
         words(in: text) > maxWords
     }
 
-    private static func words(in text: String) -> Int {
+    static func words(in text: String) -> Int {
         text.split(whereSeparator: \.isWhitespace).count
     }
 

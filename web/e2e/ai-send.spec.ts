@@ -5,9 +5,9 @@ import { openEditorPage, receive } from "./editor-page";
 const text = "# One\n\nFirst section here with some words\n\n# Two\n\nSecond\n";
 const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2 }, pricesDate: "2026-10-06" };
 
-async function open(page: Page, withClaude: boolean): Promise<void> {
+async function open(page: Page, withClaude: boolean, aiPrepared?: unknown): Promise<void> {
   await page.setViewportSize({ width: 700, height: 600 });
-  await openEditorPage(page);
+  await openEditorPage(page, aiPrepared === undefined ? {} : { aiPrepared });
   await receive(page, { type: "openDocument", id: "A.md", epoch: 1, text, profile: "all" });
   await receive(page, { type: "setAI", enabled: true, ...(withClaude ? { claude } : {}) });
   await page.locator(".cm-line").first().waitFor();
@@ -86,6 +86,43 @@ test("a selection over 1,000 words shows the bar", async ({ page }) => {
   await page.keyboard.press("Shift+Meta+ArrowDown");
   await rewrite(page);
   await expect(proposal(page)).toContainText("Claude gets this selection, 1,500 words");
+  expect(await runs(page)).toEqual([]);
+});
+
+const instructions = { context: [{ title: "Project instructions", words: 40, bytes: 400000 }] };
+
+test("the bar names the folder's instructions, counts their words and prices them as input", async ({ page }) => {
+  await open(page, true, instructions);
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Claude gets this section and Project instructions, 48 words, an estimated cost of about $0.40.");
+  expect(await runs(page)).toEqual([]);
+});
+
+// D25: before Claude gets more than the selection, the bar shows.
+test("a short selection shows the bar when instructions would go with it", async ({ page }) => {
+  await open(page, true, instructions);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+Meta+ArrowRight");
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Claude gets this selection and Project instructions");
+  expect(await runs(page)).toEqual([]);
+});
+
+test("a note kept out of AI says why and sends nothing, on either provider", async ({ page }) => {
+  for (const withClaude of [true, false]) {
+    await open(page, withClaude, { refusal: "Private is kept out of AI by .margin/ai.json.", context: [] });
+    await rewrite(page);
+    await expect(proposal(page)).toContainText("Private is kept out of AI by .margin/ai.json.");
+    await expect(proposal(page).getByRole("button", { name: "Send" })).toHaveCount(0);
+    expect(await runs(page)).toEqual([]);
+  }
+});
+
+test("when native does not answer, the run stops and sends nothing", async ({ page }) => {
+  await open(page, true, "not a reply");
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Margin could not check this folder's AI rules.");
   expect(await runs(page)).toEqual([]);
 });
 

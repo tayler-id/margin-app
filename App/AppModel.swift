@@ -434,6 +434,17 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         bindingsWatcher = nil
     }
 
+    /// Whether the open note may go to AI. Each run reads the rules fresh, and typing `ai: false`
+    /// counts at once, so the flush comes first.
+    func aiPreparation() async -> AIPreparation {
+        guard let folder, let store, let openNote else { return .refused("Open a note first.") }
+        await flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        guard let note = try? await store.read(openNote) else { return .refused("Margin could not read this note.") }
+        if let reason = workspace.refusal(note: openNote, text: note.text) { return .refused(reason) }
+        return .ready(workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? [])
+    }
+
     /// Native's rows of the command table. The page keeps them until it reloads.
     func sendCommands() async {
         _ = try? await editor.send(.commands(Commands(list: NativeCommands.all())))

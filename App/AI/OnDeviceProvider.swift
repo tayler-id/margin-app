@@ -60,7 +60,9 @@ struct OnDeviceProvider: AIProvider {
         let hasClaudeKey = hasClaudeKey
         return AsyncThrowingStream { continuation in
             let task = Task {
-                guard let pieces = AISplitter.pieces(of: request.text) else {
+                // Context repeats in every piece, so it comes out of each piece's room.
+                let room = AISplitter.maxWords - request.context.reduce(0) { $0 + AISplitter.words(in: $1.text) }
+                guard let pieces = AISplitter.pieces(of: request.text, maxWords: room) else {
                     let tail = hasClaudeKey() ? ". Choose Claude in Settings for this one." : ""
                     continuation.yield(.finished(.failed("Too long for the on-device model\(tail)"), nil))
                     continuation.finish()

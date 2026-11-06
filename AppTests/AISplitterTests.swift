@@ -80,10 +80,10 @@ final class LongTextTests: XCTestCase {
         )
     }
 
-    private func collect(_ provider: OnDeviceProvider, _ text: String) async throws -> (text: String, finish: AIEvent?) {
+    private func collect(_ provider: OnDeviceProvider, _ text: String, context: [AIContextNote] = []) async throws -> (text: String, finish: AIEvent?) {
         var reply = ""
         var last: AIEvent?
-        for try await event in provider.stream(AIRequest(instructions: "Edit.", context: [], task: "Fix.", text: text)) {
+        for try await event in provider.stream(AIRequest(instructions: "Edit.", context: context, task: "Fix.", text: text)) {
             if case .text(let piece) = event { reply += piece } else { last = event }
         }
         return (reply, last)
@@ -106,6 +106,31 @@ final class LongTextTests: XCTestCase {
         let calls = LockedCount()
         _ = try await collect(OnDeviceProvider(backend: windowed(calls)), "short note\n")
         XCTAssertEqual(calls.value, 1)
+    }
+
+    private func words(_ count: Int) -> String {
+        (0..<count).map { "w\($0)" }.joined(separator: " ")
+    }
+
+    /// The instructions repeat in each piece, so they come out of the 1,500 words a piece may hold.
+    func testContextLeavesLessRoomInEachPiece() async throws {
+        let calls = LockedCount()
+        let text = "\(words(700))\n\n\(words(700))\n"
+        _ = try await collect(OnDeviceProvider(backend: windowed(calls)), text, context: [AIContextNote(title: "Project instructions", text: words(200))])
+        XCTAssertEqual(calls.value, 2)
+    }
+
+    func testContextThatFillsTheWindowSaysSo() async throws {
+        let calls = LockedCount()
+        let (reply, finish) = try await collect(OnDeviceProvider(backend: windowed(calls)), "short note\n", context: [AIContextNote(title: "Project instructions", text: words(1500))])
+        XCTAssertEqual(reply, "")
+        XCTAssertEqual(finish, .finished(.failed("Too long for the on-device model"), nil))
+        XCTAssertEqual(calls.value, 0)
+    }
+
+    func testThePromptCarriesTheContextBeforeTheTask() {
+        let request = AIRequest(instructions: "Edit.", context: [AIContextNote(title: "Project instructions", text: "Write plainly.")], task: "Fix.", text: "words")
+        XCTAssertEqual(OnDeviceProvider.prompt(for: request), "Project instructions:\nWrite plainly.\n\nFix.\n\nwords")
     }
 
     func testAPieceThatCannotSplitSaysSo() async throws {

@@ -251,6 +251,7 @@ struct PasteImage: Codable, Equatable, Sendable {
 
 /// `[[` completion asks for every note when its list opens. The message carries nothing else.
 struct ListNotes: Codable, Equatable, Sendable {}
+struct AIPrepare: Codable, Equatable, Sendable {}
 
 struct Perf: Codable, Equatable, Sendable {
     var name: String
@@ -266,6 +267,7 @@ enum WebToNative: Equatable, Sendable {
     case perf(Perf)
     case listNotes
     case paletteClosed(PaletteClosed)
+    case aiPrepare
     case aiRun(AIRun)
     case aiCancel(AICancel)
 }
@@ -294,6 +296,19 @@ struct PasteImageResult: Codable, Equatable, Sendable { var relativePath: String
 
 /// The reply to listNotes: every note in the notes folder, sorted by path.
 struct NoteListResult: Codable, Equatable, Sendable { var ids: [NoteID] }
+
+struct AIPreparedContext: Codable, Equatable, Sendable {
+    var title: String
+    var words: Int
+    var bytes: Int
+}
+
+/// The reply to aiPrepare. `refusal` says why the note stays out of AI, and `context` names what
+/// would go with the run, so the page can show both before anything leaves.
+struct AIPrepared: Codable, Equatable, Sendable {
+    var refusal: String?
+    var context: [AIPreparedContext]
+}
 
 private enum TypeKey: String, CodingKey { case type }
 
@@ -471,6 +486,9 @@ extension WebToNative: Codable {
         case "listNotes":
             _ = try decodeStrict(ListNotes.self, from: decoder, envelope: ["type"])
             self = .listNotes
+        case "aiPrepare":
+            _ = try decodeStrict(AIPrepare.self, from: decoder, envelope: ["type"])
+            self = .aiPrepare
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -485,6 +503,7 @@ extension WebToNative: Codable {
         case .perf: "perf"
         case .listNotes: "listNotes"
         case .paletteClosed: "paletteClosed"
+        case .aiPrepare: "aiPrepare"
         case .aiRun: "aiRun"
         case .aiCancel: "aiCancel"
         }
@@ -500,7 +519,7 @@ extension WebToNative: Codable {
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes: break
+        case .listNotes, .aiPrepare: break
         case .paletteClosed(let payload): try payload.encode(to: encoder)
         case .aiRun(let payload): try payload.encode(to: encoder)
         case .aiCancel(let payload): try payload.encode(to: encoder)

@@ -108,6 +108,7 @@ final class EditorContainerView: NSView {
     /// The page is about to go, or has gone, with whatever it was running.
     var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
+    var onAIPrepare: (() async -> AIPrepared)?
     var onAIRun: ((AIRun) -> Void)?
     var onAICancel: ((AICancel) -> Void)?
     /// The palette closed, saying what it ran.
@@ -231,6 +232,9 @@ final class EditorContainerView: NSView {
                 }
             case .paletteClosed(let closed):
                 onPaletteClosed?(closed)
+            case .aiPrepare:
+                let reply = await onAIPrepare?() ?? AIPrepared(refusal: "AI is not ready yet.", context: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .aiRun(let run):
                 onAIRun?(run)
             case .aiCancel(let cancel):

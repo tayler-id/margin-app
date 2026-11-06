@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   decodeApplyResult,
   decodeFlushResult,
-  decodeNoteListResult,
+  decodeAIPrepared, decodeNoteListResult,
   decodeRenderedHTML,
   decodeNativeToWeb,
   decodePasteImageResult,
@@ -80,6 +80,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
+  aiPrepare: { type: "aiPrepare" },
   paletteClosed: { type: "paletteClosed", ran: "native", id: "native.newNote" },
   aiRun: { type: "aiRun", run: 7, command: "ai.translate", scope: "selection", text: "teh note", detail: "French" },
   aiCancel: { type: "aiCancel", run: 7 },
@@ -111,11 +112,13 @@ describe("bridge fixtures", () => {
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
     expect(decodeApplyResult(fixture("replies/applyExternalText-refused.json"))).toEqual({ applied: false, reason: "unsaved" });
     expect(decodeNoteListResult(fixture("replies/listNotes.json"))).toEqual({ ids: ["Groceries.md", "Journal/Café.md"] });
+    expect(decodeAIPrepared(fixture("replies/aiPrepare.json"))).toEqual({ context: [{ title: "Project instructions", words: 40, bytes: 240 }] });
+    expect(decodeAIPrepared(fixture("replies/aiPrepare-refused.json"))).toEqual({ refusal: "Private is kept out of AI by .margin/ai.json.", context: [] });
     expect(decodeRenderedHTML(fixture("replies/renderHTML.json"))).toEqual({
       title: "Café",
       html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Café</title></head><body><article class="preview"><h1>Café</h1></article></body></html>',
     });
-    expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"]);
+    expect(fixtureNames("replies")).toEqual(["aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"]);
   });
 });
 

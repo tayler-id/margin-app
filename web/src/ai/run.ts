@@ -1,5 +1,5 @@
 import type { EditorView } from "@codemirror/view";
-import type { AIClaudeState, WebToNative } from "../bridge/protocol";
+import type { AIClaudeState, AIContextRow, AIPrepared, WebToNative } from "../bridge/protocol";
 import { aiAsks } from "./commands";
 import { maskProtected, onlyProtected, widenToPassages } from "./protect";
 import { connectCancel, endProposal, money, openProposal, stopRun } from "./proposal";
@@ -7,6 +7,8 @@ import { scopeOf } from "./scope";
 
 export interface AIHost {
   post(message: WebToNative): void;
+  /** Native's answer on whether this note may go, and what would go with it. */
+  prepare(): Promise<AIPrepared>;
   /** The list of AI commands, which ⌘J, the popover and the slash menu all open. */
   openMenu(view: EditorView): void;
   /** Asks one question over the panel, and answers with what the user typed. */
@@ -24,10 +26,11 @@ export function setClaude(next: AIClaudeState | undefined): void {
   claude = next;
 }
 
-/** What a rewrite of `text` should cost: as many tokens out as in, at four bytes a token. */
-function estimate(text: string, { rates }: AIClaudeState): string {
+/** What a rewrite of `text` should cost: as many tokens out as in, at four bytes a token. Context only goes in. */
+function estimate(text: string, context: readonly AIContextRow[], { rates }: AIClaudeState): string {
   const tokens = new TextEncoder().encode(text).length / 4;
-  return money((tokens * rates.input + tokens * rates.output) / 1_000_000);
+  const read = context.reduce((sum, { bytes }) => sum + bytes, 0) / 4;
+  return money(((tokens + read) * rates.input + tokens * rates.output) / 1_000_000);
 }
 
 export function connectAI(next: AIHost): void {
@@ -39,7 +42,11 @@ export function openAIMenu(view: EditorView): void {
   if (!view.state.readOnly) host?.openMenu(view);
 }
 
-function start(view: EditorView, command: string, detail?: string): void {
+/** The answer comes before the note is read, so what goes is what the note holds once it arrives. */
+async function start(view: EditorView, command: string, detail?: string): Promise<void> {
+  const prepared = await host?.prepare();
+  if (prepared === undefined) return;
+  const { refusal, context } = prepared;
   stopRun(view);
   const scope = scopeOf(view.state);
   const { kind } = scope;
@@ -48,13 +55,16 @@ function start(view: EditorView, command: string, detail?: string): void {
   const run = nextRun;
   nextRun += 1;
   const send = () => host?.post({ type: "aiRun", run, command, scope: kind, text, ...(detail === undefined ? {} : { detail }) });
-  if (onlyProtected(text)) {
-    view.dispatch({ effects: [openProposal.of({ run, from, to, passages }), endProposal.of({ run, finish: { kind: "failed", reason: "This text is protected, so it stays out of AI." } })] });
+  const stops = refusal ?? (onlyProtected(text) ? "This text is protected, so it stays out of AI." : undefined);
+  if (stops !== undefined) {
+    view.dispatch({ effects: [openProposal.of({ run, from, to, passages }), endProposal.of({ run, finish: { kind: "failed", reason: stops } })] });
     return;
   }
   const words = text.split(/\s+/).filter(Boolean).length;
-  const asks = kind !== "selection" || words > longSelection;
-  const asking = claude && asks ? `Claude gets this ${kind}, ${words.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, claude)}.` : undefined;
+  const asks = kind !== "selection" || words > longSelection || context.length > 0;
+  const named = new Intl.ListFormat("en-US").format([`this ${kind}`, ...context.map(({ title }) => title)]);
+  const total = context.reduce((sum, row) => sum + row.words, words);
+  const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, context, claude)}.` : undefined;
   view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
 }
@@ -63,6 +73,6 @@ function start(view: EditorView, command: string, detail?: string): void {
 export function runAI(view: EditorView, command: string): void {
   if (view.state.readOnly) return;
   const question = aiAsks[command];
-  if (question === undefined) start(view, command);
-  else host?.ask(question, (detail) => start(view, command, detail));
+  if (question === undefined) void start(view, command);
+  else host?.ask(question, (detail) => void start(view, command, detail));
 }

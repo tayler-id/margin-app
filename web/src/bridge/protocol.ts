@@ -137,6 +137,7 @@ export type WebToNative =
   /** What the palette did as it closed. `native` asks native to run the command `id`. */
   | { type: "paletteClosed"; ran: (typeof paletteOutcomes)[number]; id?: string }
   /** Asks native for a run on `text`. `detail` is what the command asked the user. */
+  | { type: "aiPrepare" }
   | { type: "aiRun"; run: number; command: string; scope: (typeof aiScopes)[number]; text: string; detail?: string }
   | { type: "aiCancel"; run: number };
 
@@ -410,6 +411,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "perf":
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
+    case "aiPrepare":
       return r.done({ type });
     case "paletteClosed": {
       const decoded: Extract<WebToNative, { type: "paletteClosed" }> = { type, ran: r.oneOf("ran", paletteOutcomes) };
@@ -472,6 +474,27 @@ export function decodeNoteListResult(json: unknown): NoteListResult {
   if (!isFields(json)) throw new BridgeError("listNotes reply must be an object");
   const r = new Reader(json, "listNotes reply");
   return r.done({ ids: r.strings("ids") });
+}
+
+/** What would go with a run besides the note's own text. */
+export interface AIContextRow {
+  title: string;
+  words: number;
+  bytes: number;
+}
+
+/** The reply to aiPrepare: why the note stays out of AI, or what goes along with it. */
+export interface AIPrepared {
+  refusal?: string;
+  context: AIContextRow[];
+}
+
+export function decodeAIPrepared(json: unknown): AIPrepared {
+  if (!isFields(json)) throw new BridgeError("aiPrepare reply must be an object");
+  const r = new Reader(json, "aiPrepare reply");
+  const decoded: AIPrepared = { context: r.objects("context", (row) => ({ title: row.string("title"), words: row.wholeNumber("words"), bytes: row.wholeNumber("bytes") })) };
+  if (r.has("refusal")) decoded.refusal = r.string("refusal");
+  return r.done(decoded);
 }
 
 export function decodePasteImageResult(json: unknown): PasteImageResult {

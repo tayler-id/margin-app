@@ -74,6 +74,7 @@ final class BridgeFixtureTests: XCTestCase {
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
+            "aiPrepare": .aiPrepare,
             "paletteClosed": .paletteClosed(PaletteClosed(ran: .native, id: "native.newNote")),
             "aiRun": .aiRun(AIRun(run: 7, command: "ai.translate", scope: .selection, text: "teh note", detail: "French")),
             "aiCancel": .aiCancel(AICancel(run: 7)),
@@ -85,9 +86,11 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
         try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
+        try assertFixture("replies/aiPrepare.json", decodesTo: AIPrepared(context: [AIPreparedContext(title: "Project instructions", words: 40, bytes: 240)]))
+        try assertFixture("replies/aiPrepare-refused.json", decodesTo: AIPrepared(refusal: "Private is kept out of AI by .margin/ai.json.", context: []))
         let cmdJ = KeyChord(key: "j", mods: [.cmd])
         let down = KeyChord(key: "ArrowDown", mods: [])
         try assertFixture("replies/bindings.json", decodesTo: ResolvedKeys(
