@@ -122,7 +122,7 @@ enum AICommand {
         case .failed(let reason): row = AIFinishRow(kind: .failed, reason: reason)
         }
         record(run, row.kind, usage)
-        await send(.aiDone(AIDone(run: run, finish: row, usage: usage.map { AIUsageRow(input: $0.input, output: $0.output, cacheRead: $0.cacheRead) })))
+        await send(.aiDone(AIDone(run: run, finish: row, usage: usage.map { AIUsageRow(input: $0.input, output: $0.output, cacheRead: $0.cacheRead, cacheWrite: $0.cacheWrite) })))
     }
 
     /// A run that never started sent nothing, so only a run with a scope goes in the log.
@@ -131,7 +131,7 @@ enum AICommand {
         let (name, model) = describe()
         log.append(AILogEntry(
             time: now().formatted(.iso8601), provider: name, model: model?.rawValue, scope: scope,
-            input: usage?.input ?? 0, output: usage?.output ?? 0, cacheRead: usage?.cacheRead ?? 0,
+            input: usage?.input ?? 0, output: usage?.output ?? 0, cacheRead: usage?.cacheRead ?? 0, cacheWrite: usage?.cacheWrite ?? 0,
             cost: model.flatMap { model in usage.map { (AIPrices.cost($0, model: model) * 100_000).rounded() / 100_000 } }, finish: finish
         ))
     }

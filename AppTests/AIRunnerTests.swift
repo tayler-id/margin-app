@@ -22,6 +22,11 @@ final class AIRunnerTests: XCTestCase {
         ])
     }
 
+    func testACacheWriteReachesThePage() async {
+        await runner(FakeProvider(unavailable: nil, events: [.finished(.done, AIUsage(input: 3, output: 2, cacheRead: 1, cacheWrite: 900))])).run(run())
+        XCTAssertEqual(sent, [.aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .done), usage: AIUsageRow(input: 3, output: 2, cacheRead: 1, cacheWrite: 900)))])
+    }
+
     func testEachFinishReachesThePage() async {
         for (finish, row) in [
             (AIFinish.length, AIFinishRow(kind: .length)),

@@ -26,10 +26,37 @@ import Foundation
         return true
     }
 
+    /// Two calls that share a context past the 512-token minimum, so the second reads it from
+    /// the cache. A prefix that shifts between runs fails here with no other sign.
+    static func checkCache(_ provider: some AIProvider) async throws {
+        let context = [AIContextNote(title: "Project instructions", text: String(repeating: "Write short plain sentences for engineers. ", count: 200))]
+        var reads = 0
+        for task in ["Fix the spelling.", "Fix the grammar."] {
+            var finished: AIEvent?
+            let call = AIRequest(instructions: request.instructions, context: context, task: task, text: request.text)
+            for try await event in provider.stream(call) {
+                if case .text = event { continue }
+                finished = event
+            }
+            guard case .finished(.done, let usage?)? = finished else {
+                print("Claude cache: FAILED, \(String(describing: finished))")
+                exit(1)
+            }
+            print("Claude cache: \(usage.input) in, \(usage.cacheWrite) written, \(usage.cacheRead) read")
+            reads = usage.cacheRead
+        }
+        guard reads > 0 else {
+            print("Claude cache: FAILED, cache_read_input_tokens was 0 on the second call")
+            exit(1)
+        }
+    }
+
     static func main() async throws {
         _ = try await check("on this Mac", OnDeviceProvider(backend: .system))
         if let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] {
-            _ = try await check("Claude", ClaudeProvider(keys: MemoryKeyStore(key)))
+            let claude = ClaudeProvider(keys: MemoryKeyStore(key))
+            _ = try await check("Claude", claude)
+            try await checkCache(claude)
         } else {
             print("Claude: skipped, no ANTHROPIC_API_KEY, and this call spends money")
         }

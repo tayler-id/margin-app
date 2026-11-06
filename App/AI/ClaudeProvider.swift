@@ -11,6 +11,7 @@ struct ClaudeReply {
     private var input = 0
     private var output = 0
     private var cacheRead = 0
+    private var cacheWrite = 0
     private var stop: String?
     private var finished = false
 
@@ -21,6 +22,7 @@ struct ClaudeReply {
             let usage = (json["message"] as? [String: Any])?["usage"] as? [String: Any]
             input = usage?["input_tokens"] as? Int ?? 0
             cacheRead = usage?["cache_read_input_tokens"] as? Int ?? 0
+            cacheWrite = usage?["cache_creation_input_tokens"] as? Int ?? 0
         case "content_block_delta":
             if let text = (json["delta"] as? [String: Any])?["text"] as? String { return [.text(text)] }
         case "message_delta":
@@ -28,7 +30,7 @@ struct ClaudeReply {
             output = (json["usage"] as? [String: Any])?["output_tokens"] as? Int ?? output
         case "message_stop":
             finished = true
-            return [.finished(finish, AIUsage(input: input, output: output, cacheRead: cacheRead))]
+            return [.finished(finish, AIUsage(input: input, output: output, cacheRead: cacheRead, cacheWrite: cacheWrite))]
         case "error":
             finished = true
             return [.finished(Self.finish(forErrorType: (json["error"] as? [String: Any])?["type"] as? String), nil)]
@@ -113,13 +115,29 @@ struct ClaudeProvider: AIProvider {
         built.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         built.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
         built.setValue("application/json", forHTTPHeaderField: "content-type")
-        let body: [String: Any] = [
-            "model": model.rawValue, "max_tokens": 64000, "stream": true, "thinking": ["type": "adaptive"],
-            "output_config": ["effort": "medium"], "fallbacks": "default", "system": request.instructions,
-            "messages": [["role": "user", "content": OnDeviceProvider.prompt(for: request)]],
-        ]
-        built.httpBody = try JSONSerialization.data(withJSONObject: body)
+        built.httpBody = try JSONSerialization.data(withJSONObject: requestBody(for: request, model: model))
         return built
+    }
+
+    /// What stays the same from run to run comes first, so a later run reads it from Claude's
+    /// cache, and what changes follows the one mark. Anything that varies before the mark, such as
+    /// a timestamp, ends every cache hit with no error.
+    static func requestBody(for request: AIRequest, model: ClaudeModel) -> [String: Any] {
+        let mark = ["type": "ephemeral"]
+        var system: [String: Any] = ["type": "text", "text": request.instructions]
+        var content: [[String: Any]] = []
+        if request.context.isEmpty {
+            system["cache_control"] = mark
+        } else {
+            let notes = request.context.map { "\($0.title):\n\($0.text)" }.joined(separator: "\n\n")
+            content.append(["type": "text", "text": notes, "cache_control": mark])
+        }
+        content.append(["type": "text", "text": "\(request.text)\n\n\(request.task)"])
+        return [
+            "model": model.rawValue, "max_tokens": 64000, "stream": true, "thinking": ["type": "adaptive"],
+            "output_config": ["effort": "medium"], "fallbacks": "default", "system": [system],
+            "messages": [["role": "user", "content": content]],
+        ]
     }
 
     private static func message(in body: Data) -> String? {

@@ -3,7 +3,7 @@ import { openEditorPage, receive } from "./editor-page";
 
 // SPEC "AI": the user sees what leaves the Mac before it leaves.
 const text = "# One\n\nFirst section here with some words\n\n# Two\n\nSecond\n";
-const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2 }, pricesDate: "2026-10-06" };
+const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" };
 
 async function open(page: Page, withClaude: boolean, aiPrepared?: unknown): Promise<void> {
   await page.setViewportSize({ width: 700, height: 600 });
@@ -91,10 +91,10 @@ test("a selection over 1,000 words shows the bar", async ({ page }) => {
 
 const instructions = { context: [{ title: "Project instructions", words: 40, bytes: 400000 }] };
 
-test("the bar names the folder's instructions, counts their words and prices them as input", async ({ page }) => {
+test("the bar names the folder's instructions, counts their words and prices them as a cache write", async ({ page }) => {
   await open(page, true, instructions);
   await rewrite(page);
-  await expect(proposal(page)).toContainText("Claude gets this section and Project instructions, 48 words, an estimated cost of about $0.40.");
+  await expect(proposal(page)).toContainText("Claude gets this section and Project instructions, 48 words, an estimated cost of about $0.50.");
   expect(await runs(page)).toEqual([]);
 });
 
@@ -138,15 +138,24 @@ test("after a Claude run the tokens and estimated cost show, with the price tabl
   await rewrite(page);
   await proposal(page).getByRole("button", { name: "Send" }).click();
   await receive(page, { type: "aiText", run: 1, text: "# One\n\nFirst section here with fewer words" });
-  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" }, usage: { input: 1200, output: 300, cacheRead: 100 } });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" }, usage: { input: 1200, output: 300, cacheRead: 100, cacheWrite: 0 } });
   await expect(proposal(page)).toContainText("1,300 tokens in, 300 out, about $0.01. An estimate from prices of 2026-10-06.");
+});
+
+test("tokens written to Claude's cache count as tokens in, at the write price", async ({ page }) => {
+  await open(page, true);
+  await rewrite(page);
+  await proposal(page).getByRole("button", { name: "Send" }).click();
+  await receive(page, { type: "aiText", run: 1, text: "# One\n\nFirst section here with fewer words" });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" }, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 100000 } });
+  await expect(proposal(page)).toContainText("100,000 tokens in, 0 out, about $0.50.");
 });
 
 test("a large run shows dollars and cents", async ({ page }) => {
   await open(page, true);
   await rewrite(page);
   await proposal(page).getByRole("button", { name: "Send" }).click();
-  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" }, usage: { input: 100000, output: 50000, cacheRead: 0 } });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" }, usage: { input: 100000, output: 50000, cacheRead: 0, cacheWrite: 0 } });
   await expect(proposal(page)).toContainText("100,000 tokens in, 50,000 out, about $1.40.");
 });
 

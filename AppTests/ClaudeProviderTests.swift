@@ -191,8 +191,9 @@ final class ClaudeProviderTests: XCTestCase {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(built.httpBody)) as? NSDictionary)
         XCTAssertEqual(body, [
             "model": "claude-opus-5-5", "max_tokens": 64000, "stream": true, "thinking": ["type": "adaptive"],
-            "output_config": ["effort": "medium"], "fallbacks": "default", "system": "You edit prose.",
-            "messages": [["role": "user", "content": "Fix the grammar.\n\nteh note"]],
+            "output_config": ["effort": "medium"], "fallbacks": "default",
+            "system": [["type": "text", "text": "You edit prose.", "cache_control": ["type": "ephemeral"]]],
+            "messages": [["role": "user", "content": [["type": "text", "text": "teh note\n\nFix the grammar."]]]],
         ] as NSDictionary)
     }
 
@@ -282,5 +283,69 @@ final class SSEParserTests: XCTestCase {
 
     func testAPartialLineWithNoDataIsDropped() {
         XCTAssertEqual(parse("event: only"), [])
+    }
+}
+
+/// The cache keys on the exact bytes the API renders, system first, up to the mark.
+final class ClaudeCacheTests: XCTestCase {
+    private let rules = [AIContextNote(title: "Project instructions", text: "Write for engineers.")]
+
+    private func built(task: String = "Fix the grammar.", text: String = "the note", context: [AIContextNote]) throws -> Data {
+        try XCTUnwrap(ClaudeProvider.urlRequest(for: AIRequest(instructions: "You edit prose.", context: context, task: task, text: text), key: "k", model: .opus).httpBody)
+    }
+
+    private func blocks(_ body: Data) throws -> [[String: Any]] {
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let system = try XCTUnwrap(json["system"] as? [[String: Any]])
+        let messages = try XCTUnwrap(json["messages"] as? [[String: Any]])
+        return try system + XCTUnwrap(messages.first?["content"] as? [[String: Any]])
+    }
+
+    private func upToTheMark(_ body: Data) throws -> Data {
+        let all = try blocks(body)
+        let mark = try XCTUnwrap(all.firstIndex { $0["cache_control"] != nil })
+        return try JSONSerialization.data(withJSONObject: Array(all[...mark]), options: .sortedKeys)
+    }
+
+    func testTwoTasksShareEveryByteUpToTheMark() throws {
+        let first = try built(task: "Fix the grammar.", text: "one note", context: rules)
+        let second = try built(task: "Make this shorter.", text: "another", context: rules)
+        XCTAssertEqual(try upToTheMark(first), try upToTheMark(second))
+        XCTAssertNotEqual(first, second)
+    }
+
+    func testChangedInstructionsChangeWhatIsCached() throws {
+        let other = [AIContextNote(title: "Project instructions", text: "Write for lawyers.")]
+        XCTAssertNotEqual(try upToTheMark(built(context: rules)), try upToTheMark(built(context: other)))
+    }
+
+    func testTheContextComesFirstAndTheTaskLast() throws {
+        let texts = try blocks(built(context: rules)).map { $0["text"] as? String }
+        XCTAssertEqual(texts, ["You edit prose.", "Project instructions:\nWrite for engineers.", "the note\n\nFix the grammar."])
+    }
+
+    func testTheMarkSitsOnTheLastThingThatStaysTheSame() throws {
+        let marks = try blocks(built(context: rules)).map { $0["cache_control"] as? [String: String] }
+        XCTAssertEqual(marks, [nil, ["type": "ephemeral"], nil])
+    }
+
+    func testEveryNoteGoesInTheCachedBlockInOrder() throws {
+        let notes = rules + [AIContextNote(title: "Plan.md", text: "Ship in May.")]
+        let texts = try blocks(built(context: notes)).map { $0["text"] as? String }
+        XCTAssertEqual(texts[1], "Project instructions:\nWrite for engineers.\n\nPlan.md:\nShip in May.")
+    }
+
+    func testARequestHasOneMark() throws {
+        for context in [rules, []] {
+            let body = try XCTUnwrap(String(data: built(context: context), encoding: .utf8))
+            XCTAssertEqual(body.components(separatedBy: "cache_control").count - 1, 1)
+        }
+    }
+
+    func testAWriteToTheCacheCounts() {
+        var reply = ClaudeReply()
+        _ = reply.handle(SSEEvent(name: "message_start", data: #"{"type":"message_start","message":{"usage":{"input_tokens":12,"cache_creation_input_tokens":900,"cache_read_input_tokens":40,"output_tokens":1}}}"#))
+        _ = reply.handle(SSEEvent(name: "message_delta", data: #"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}"#))
+        XCTAssertEqual(reply.handle(SSEEvent(name: "message_stop", data: #"{"type":"message_stop"}"#)), [.finished(.done, AIUsage(input: 12, output: 7, cacheRead: 40, cacheWrite: 900))])
     }
 }

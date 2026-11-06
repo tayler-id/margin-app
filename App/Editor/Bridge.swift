@@ -141,6 +141,7 @@ struct AIUsageRow: Codable, Equatable, Sendable {
     var input: Int
     var output: Int
     var cacheRead: Int
+    var cacheWrite = 0
 }
 
 struct AIDone: Codable, Equatable, Sendable {

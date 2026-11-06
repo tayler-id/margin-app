@@ -26,11 +26,11 @@ export function setClaude(next: AIClaudeState | undefined): void {
   claude = next;
 }
 
-/** What a rewrite of `text` should cost: as many tokens out as in, at four bytes a token. Context only goes in. */
+/** What a rewrite of `text` should cost: as many tokens out as in, at four bytes a token. Context only goes in, and a first run writes it to the cache. */
 function estimate(text: string, context: readonly AIContextRow[], { rates }: AIClaudeState): string {
   const tokens = new TextEncoder().encode(text).length / 4;
   const read = context.reduce((sum, { bytes }) => sum + bytes, 0) / 4;
-  return money(((tokens + read) * rates.input + tokens * rates.output) / 1_000_000);
+  return money((tokens * rates.input + read * rates.cacheWrite + tokens * rates.output) / 1_000_000);
 }
 
 export function connectAI(next: AIHost): void {

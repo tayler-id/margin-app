@@ -335,9 +335,10 @@ export const money = (dollars: number) => (dollars < 0.01 ? "under $0.01" : `abo
 function whereItWent({ claude, usage }: Proposal): string | null {
   if (!claude) return "Stays on this Mac";
   if (!usage) return null;
-  const { input, output, cacheRead } = usage;
-  const dollars = (input * claude.rates.input + output * claude.rates.output + cacheRead * claude.rates.cacheRead) / 1_000_000;
-  return `${(input + cacheRead).toLocaleString("en-US")} tokens in, ${output.toLocaleString("en-US")} out, ${money(dollars)}. An estimate from prices of ${claude.pricesDate}.`;
+  const { input, output, cacheRead, cacheWrite } = usage;
+  const { rates } = claude;
+  const dollars = (input * rates.input + output * rates.output + cacheRead * rates.cacheRead + cacheWrite * rates.cacheWrite) / 1_000_000;
+  return `${(input + cacheRead + cacheWrite).toLocaleString("en-US")} tokens in, ${output.toLocaleString("en-US")} out, ${money(dollars)}. An estimate from prices of ${claude.pricesDate}.`;
 }
 
 class ProposalWidget extends WidgetType {

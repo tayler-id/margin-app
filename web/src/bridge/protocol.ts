@@ -18,7 +18,7 @@ export const aiFinishes = ["done", "cancelled", "length", "refused", "failed"] a
 /** Dollars per million tokens, from a table dated `pricesDate`. */
 export interface AIClaudeState {
   model: string;
-  rates: { input: number; output: number; cacheRead: number };
+  rates: { input: number; output: number; cacheRead: number; cacheWrite: number };
   pricesDate: string;
 }
 
@@ -31,6 +31,7 @@ export interface AIUsageRow {
   input: number;
   output: number;
   cacheRead: number;
+  cacheWrite: number;
 }
 
 export interface KeyChordRow {
@@ -366,7 +367,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
         const rates = claude.object("rates");
         decoded.claude = claude.done({
           model: claude.string("model"),
-          rates: rates.done({ input: rates.number("input"), output: rates.number("output"), cacheRead: rates.number("cacheRead") }),
+          rates: rates.done({ input: rates.number("input"), output: rates.number("output"), cacheRead: rates.number("cacheRead"), cacheWrite: rates.number("cacheWrite") }),
           pricesDate: claude.string("pricesDate"),
         });
       }
@@ -381,7 +382,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       const decoded: Extract<NativeToWeb, { type: "aiDone" }> = { type, run: r.wholeNumber("run"), finish: finish.done(row) };
       if (r.has("usage")) {
         const usage = r.object("usage");
-        decoded.usage = usage.done({ input: usage.wholeNumber("input"), output: usage.wholeNumber("output"), cacheRead: usage.wholeNumber("cacheRead") });
+        decoded.usage = usage.done({ input: usage.wholeNumber("input"), output: usage.wholeNumber("output"), cacheRead: usage.wholeNumber("cacheRead"), cacheWrite: usage.wholeNumber("cacheWrite") });
       }
       return r.done(decoded);
     }

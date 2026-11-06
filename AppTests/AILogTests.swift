@@ -84,18 +84,31 @@ final class AILogTests: XCTestCase {
         XCTAssertEqual(AIPrices.cost(AIUsage(input: 0, output: 1_000_000, cacheRead: 0), model: .opus), 20, accuracy: 0.0001)
         XCTAssertEqual(AIPrices.cost(AIUsage(input: 0, output: 0, cacheRead: 1_000_000), model: .opus), 0.2, accuracy: 0.0001)
         XCTAssertEqual(AIPrices.cost(AIUsage(input: 1200, output: 300, cacheRead: 100), model: .opus), 0.01082, accuracy: 0.000001)
+        XCTAssertEqual(AIPrices.cost(AIUsage(input: 0, output: 0, cacheRead: 0, cacheWrite: 1_000_000), model: .opus), 5, accuracy: 0.0001)
+    }
+
+    /// Haiku's higher rate starts at 100K prompt tokens, and a cache write is prompt tokens too.
+    func testACacheWriteCountsTowardHaikusLimit() {
+        XCTAssertEqual(AIPrices.cost(AIUsage(input: 1, output: 0, cacheRead: 0, cacheWrite: 100_000), model: .haiku), (0.5 + 100_000 * 0.625) / 1_000_000, accuracy: 0.0000001)
     }
 
     func testAClaudeRunWritesItsLiteralFields() async throws {
         await runner(FakeProvider(unavailable: nil, events: [.text("reply"), .finished(.done, AIUsage(input: 1200, output: 300, cacheRead: 100))])).run(run())
         XCTAssertEqual(try lines(), [
-            #"{"cacheRead":100,"cost":0.01082,"finish":"done","input":1200,"model":"claude-opus-5-5","output":300,"provider":"claude","scope":"section","time":"2027-01-15T08:00:00Z"}"#,
+            #"{"cacheRead":100,"cacheWrite":0,"cost":0.01082,"finish":"done","input":1200,"model":"claude-opus-5-5","output":300,"provider":"claude","scope":"section","time":"2027-01-15T08:00:00Z"}"#,
+        ])
+    }
+
+    func testACacheWriteReachesTheLogAndItsCost() async throws {
+        await runner(FakeProvider(unavailable: nil, events: [.finished(.done, AIUsage(input: 0, output: 0, cacheRead: 0, cacheWrite: 1000))])).run(run())
+        XCTAssertEqual(try lines(), [
+            #"{"cacheRead":0,"cacheWrite":1000,"cost":0.005,"finish":"done","input":0,"model":"claude-opus-5-5","output":0,"provider":"claude","scope":"section","time":"2027-01-15T08:00:00Z"}"#,
         ])
     }
 
     func testAnOnDeviceRunHasNoModelAndNoCost() async throws {
         await runner(FakeProvider(unavailable: nil, events: [.finished(.done, AIUsage(input: 75, output: 27, cacheRead: 0))]), name: "onDevice", model: nil).run(run(.selection))
-        XCTAssertEqual(try lines(), [#"{"cacheRead":0,"finish":"done","input":75,"output":27,"provider":"onDevice","scope":"selection","time":"2027-01-15T08:00:00Z"}"#])
+        XCTAssertEqual(try lines(), [#"{"cacheRead":0,"cacheWrite":0,"finish":"done","input":75,"output":27,"provider":"onDevice","scope":"selection","time":"2027-01-15T08:00:00Z"}"#])
     }
 
     func testNoNoteTextReachesTheLogOrAReason() async throws {

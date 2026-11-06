@@ -4,6 +4,15 @@ struct AIRates: Codable, Equatable, Sendable {
     var input: Double
     var output: Double
     var cacheRead: Double
+    /// A five-minute cache write costs 1.25 times input on every model here.
+    var cacheWrite: Double
+
+    init(input: Double, output: Double, cacheRead: Double) {
+        self.input = input
+        self.output = output
+        self.cacheRead = cacheRead
+        cacheWrite = input * 1.25
+    }
 }
 
 /// Dollars per million tokens, from the table dated `date`, so a cost is an estimate and says so.
@@ -21,8 +30,8 @@ enum AIPrices {
     }
 
     static func cost(_ usage: AIUsage, model: ClaudeModel) -> Double {
-        let rates = rates(for: model, promptTokens: usage.input + usage.cacheRead)
-        return (Double(usage.input) * rates.input + Double(usage.output) * rates.output + Double(usage.cacheRead) * rates.cacheRead) / 1_000_000
+        let rates = rates(for: model, promptTokens: usage.input + usage.cacheRead + usage.cacheWrite)
+        return (Double(usage.input) * rates.input + Double(usage.output) * rates.output + Double(usage.cacheRead) * rates.cacheRead + Double(usage.cacheWrite) * rates.cacheWrite) / 1_000_000
     }
 }
 
@@ -35,6 +44,7 @@ struct AILogEntry: Codable, Equatable, Sendable {
     var input: Int
     var output: Int
     var cacheRead: Int
+    var cacheWrite: Int
     var cost: Double?
     var finish: AIFinishKind
 }

@@ -23,6 +23,7 @@ struct AIUsage: Sendable, Equatable {
     let input: Int
     let output: Int
     let cacheRead: Int
+    var cacheWrite = 0
 }
 
 enum AIFinish: Sendable, Equatable {

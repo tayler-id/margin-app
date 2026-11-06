@@ -55,7 +55,7 @@ final class BridgeFixtureTests: XCTestCase {
             "showPalette": .showPalette,
             "setAI": .setAI(SetAI(enabled: true, claude: AIClaudeState(model: "claude-opus-5-5", rates: AIRates(input: 4, output: 20, cacheRead: 0.2), pricesDate: "2026-10-06"))),
             "aiText": .aiText(AIText(run: 7, text: "The ")),
-            "aiDone": .aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .refused, reason: "Claude declined this text."), usage: AIUsageRow(input: 120, output: 7, cacheRead: 40))),
+            "aiDone": .aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .refused, reason: "Claude declined this text."), usage: AIUsageRow(input: 120, output: 7, cacheRead: 40, cacheWrite: 900))),
             "closePalette": .closePalette,
             "runCommand": .runCommand(RunCommand(name: "toggleBold")),
         ]
