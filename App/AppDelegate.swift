@@ -167,10 +167,14 @@ import OSLog
         editor.onReloaded = { [model] in
             Task {
                 await model.sendSettings()
+                await model.sendCommands()
                 await model.reopen()
             }
         }
-        Task { [model] in await model.sendSettings() }
+        Task { [model] in
+            await model.sendSettings()
+            await model.sendCommands()
+        }
         editor.onListNotes = { [model] in model.noteIDs }
         editor.onPasteImage = { [model] image in try await model.pasteImage(image) }
         editor.onOpenNote = { [model] path in Task { await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) } }
@@ -415,10 +419,9 @@ import OSLog
         panel.togglePin()
     }
 
-    /// ⌘/: the page shows the sheet, with the menu's and the search field's keys beside its own.
+    /// ⌘/: the page shows the sheet from the command table.
     @objc func showShortcuts(_ sender: Any?) {
-        let rows = ShortcutSheet.nativeRows()
-        Task { _ = try? await editor.send(.showShortcuts(ShowShortcuts(shortcuts: rows))) }
+        Task { _ = try? await editor.send(.showShortcuts) }
     }
 
     @objc func biggerText(_ sender: Any?) {

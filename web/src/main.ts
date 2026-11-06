@@ -16,6 +16,7 @@ import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
 import { editorKeymap } from "./editor/shortcuts";
+import { setNativeCommands } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -494,8 +495,11 @@ connect((message: NativeToWeb) => {
       return null;
     case "renderHTML":
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
+    case "commands":
+      setNativeCommands(message.list);
+      return null;
     case "showShortcuts":
-      toggleShortcutSheet(message.shortcuts, () => view.focus());
+      toggleShortcutSheet(() => view.focus());
       return null;
     case "setSettings": {
       const { settings } = message;

@@ -59,14 +59,28 @@ struct NoteMoved: Codable, Equatable, Sendable {
 
 struct SetMode: Codable, Equatable, Sendable { var mode: EditorMode }
 struct SetSettings: Codable, Equatable, Sendable { var settings: EditorSettings }
-/// One line of the shortcut sheet: the keys as menus write them, what they do, and where they work.
-struct ShortcutRow: Codable, Equatable, Sendable {
-    var keys: String
-    var action: String
-    var place: String
+enum KeyMod: String, Codable, Sendable { case cmd, shift, alt, ctrl, fn }
+
+struct KeyChord: Codable, Equatable, Sendable {
+    var key: String
+    var mods: [KeyMod]
 }
 
-struct ShowShortcuts: Codable, Equatable, Sendable { var shortcuts: [ShortcutRow] }
+enum CommandPlace: String, Codable, Sendable { case panel, search }
+
+/// A menu item or a search field key, as the page's command table holds it. Native runs it.
+struct NativeCommand: Codable, Equatable, Sendable {
+    var id: String
+    var title: String
+    var place: CommandPlace
+    /// The ⌘/ sheet's group.
+    var group: String
+    var defaultKeys: [KeyChord]
+    /// True for a key that acts on where the caret is: it shows on the sheet only and keeps its key.
+    var fixed: Bool?
+}
+
+struct Commands: Codable, Equatable, Sendable { var list: [NativeCommand] }
 
 /// The page's answer to renderHTML: the open note as one self-contained HTML document.
 struct RenderedHTML: Codable, Equatable, Sendable {
@@ -108,7 +122,8 @@ enum NativeToWeb: Equatable, Sendable {
     case setMode(SetMode)
     case setSettings(SetSettings)
     case runCommand(RunCommand)
-    case showShortcuts(ShowShortcuts)
+    case commands(Commands)
+    case showShortcuts
     case renderHTML
 }
 
@@ -258,7 +273,8 @@ extension NativeToWeb: Codable {
         case "setMode": self = .setMode(try SetMode(from: decoder))
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
-        case "showShortcuts": self = .showShortcuts(try ShowShortcuts(from: decoder))
+        case "commands": self = .commands(try Commands(from: decoder))
+        case "showShortcuts": self = .showShortcuts
         case "renderHTML": self = .renderHTML
         default: throw unknownType(type, in: decoder)
         }
@@ -302,9 +318,11 @@ extension NativeToWeb: Codable {
         case .runCommand(let payload):
             try container.encode("runCommand", forKey: .type)
             try payload.encode(to: encoder)
-        case .showShortcuts(let payload):
-            try container.encode("showShortcuts", forKey: .type)
+        case .commands(let payload):
+            try container.encode("commands", forKey: .type)
             try payload.encode(to: encoder)
+        case .showShortcuts:
+            try container.encode("showShortcuts", forKey: .type)
         case .renderHTML:
             try container.encode("renderHTML", forKey: .type)
         }

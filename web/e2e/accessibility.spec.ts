@@ -25,6 +25,7 @@ test("the note text has a name, and so does every control in the find bar, the o
   await receive(page, { type: "runCommand", name: "outline" });
   expect(await unnamed(page)).toEqual([]);
   await page.keyboard.press("Escape");
-  await receive(page, { type: "showShortcuts", shortcuts: [{ keys: "⌘L", action: "Find Notes", place: "Panel" }] });
+  await receive(page, { type: "commands", list: [{ id: "native.focusSearch", title: "Find Notes", place: "panel", group: "Panel", defaultKeys: [{ key: "l", mods: ["cmd"] }] }] });
+  await receive(page, { type: "showShortcuts" });
   expect(await unnamed(page)).toEqual([]);
 });

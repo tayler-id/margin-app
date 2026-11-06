@@ -59,6 +59,9 @@ unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narr
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))$(if $(REPEAT), -test-iterations $(REPEAT)) $(TEST_LIMITS)
 
+native-commands: ## Rewrites bridge/native-commands.json from the menu and the search field's keys
+	TEST_RUNNER_UPDATE_NATIVE_COMMANDS=1 $(MAKE) unit ONLY=ShortcutSheetTests/testTheSnapshotIsWhatNativePublishes
+
 spec: ## Runs the vendored CommonMark and cmark-gfm spec examples through the profiles and prints pass counts
 	cd web && npx vitest run src/flavors/spec.test.ts --silent=false
 

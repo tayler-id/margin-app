@@ -45,10 +45,12 @@ final class BridgeFixtureTests: XCTestCase {
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
                 profile: .github, fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true))),
             "renderHTML": .renderHTML,
-            "showShortcuts": .showShortcuts(ShowShortcuts(shortcuts: [
-                ShortcutRow(keys: "⌘L", action: "Find Notes", place: "Panel"),
-                ShortcutRow(keys: "↑ ↓", action: "Move the list selection", place: "Search field"),
+            "commands": .commands(Commands(list: [
+                NativeCommand(id: "native.focusSearch", title: "Find Notes", place: .panel, group: "Note", defaultKeys: [KeyChord(key: "l", mods: [.cmd])]),
+                NativeCommand(id: "native.exportNote", title: "Export…", place: .panel, group: "Note", defaultKeys: []),
+                NativeCommand(id: "search.next", title: "Select the next note", place: .search, group: "Search field", defaultKeys: [KeyChord(key: "ArrowDown", mods: [])], fixed: true),
             ])),
+            "showShortcuts": .showShortcuts,
             "runCommand": .runCommand(RunCommand(name: "toggleBold")),
         ]
         XCTAssertEqual(try names(in: "native-to-web"), Set(expected.keys))

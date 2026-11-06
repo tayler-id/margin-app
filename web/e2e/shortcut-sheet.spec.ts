@@ -2,12 +2,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { checkEdits } from "./edit-cases";
 import { openEditorPage, receive } from "./editor-page";
 
+type Mod = "cmd" | "shift" | "alt" | "ctrl" | "fn";
+const command = (title: string, group: string, ...defaultKeys: { key: string; mods: Mod[] }[]) => ({ id: `native.${title}`, title, place: "panel", group, defaultKeys });
+
 const native = [
-  { keys: "⌘N", action: "New Note", place: "Note" },
-  { keys: "⌘L", action: "Find Notes", place: "Note" },
-  { keys: "⌘/", action: "Keyboard Shortcuts", place: "View" },
-  { keys: "↑ ↓", action: "Move the list selection", place: "Search field" },
-  { keys: "⌘Q", action: "Quit Margin", place: "Margin" },
+  command("New Note", "Note", { key: "n", mods: ["cmd"] }),
+  command("Find Notes", "Note", { key: "l", mods: ["cmd"] }),
+  command("Keyboard Shortcuts", "View", { key: "/", mods: ["cmd"] }),
+  { ...command("Select the next note", "Search field", { key: "ArrowDown", mods: [] }), place: "search", fixed: true },
+  command("Quit Margin", "Margin", { key: "q", mods: ["cmd"] }),
 ];
 
 const editorGroups: [string, string[]][] = [
@@ -38,7 +41,8 @@ async function openSheet(page: Page): Promise<void> {
   );
   await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "line", profile: "all" });
   await page.locator(".cm-content").focus();
-  await receive(page, { type: "showShortcuts", shortcuts: native });
+  await receive(page, { type: "commands", list: native });
+  await receive(page, { type: "showShortcuts" });
 }
 
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard Shortcuts" });
@@ -50,18 +54,20 @@ test("⌘/ shows every shortcut in groups by task, each row an action then its k
   const rows = (index: number) => sheet(page).locator("section").nth(index).locator(".sheet-row");
   await expect(rows(0)).toHaveText(["New Note⌘N", "Find Notes⌘L"]);
   await expect(rows(1)).toHaveText(["Keyboard Shortcuts⌘/"]);
-  await expect(rows(2)).toHaveText(["Move the list selection↑ ↓"]);
+  await expect(rows(2)).toHaveText(["Select the next note↓"]);
   for (const [index, [, expected]] of editorGroups.entries()) await expect(rows(index + 3)).toHaveText(expected);
   await expect(rows(editorGroups.length + 3)).toHaveText(["Quit Margin⌘Q"]);
 });
 
-const manyRows = Array.from({ length: 30 }, (_, at) => ({ keys: "⇧⌘M", action: `Native action ${at}`, place: ["Note", "View", "Window", "Edit"][at % 4] ?? "Note" }));
+const groups = ["Note", "View", "Window", "Edit"];
+const manyRows = Array.from({ length: 30 }, (_, at) => command(`Native action ${at}`, groups[at % groups.length] ?? "Note", { key: `F${at + 1}`, mods: ["shift", "cmd"] }));
 
 async function openWith(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
   await openEditorPage(page);
   await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "line", profile: "all" });
-  await receive(page, { type: "showShortcuts", shortcuts: manyRows });
+  await receive(page, { type: "commands", list: manyRows });
+  await receive(page, { type: "showShortcuts" });
 }
 
 const sectionLefts = (page: Page) =>
@@ -93,7 +99,8 @@ test("a long keys cell stays on one line beside its action", async ({ page }) =>
   await page.setViewportSize({ width: 512, height: 540 });
   await openEditorPage(page);
   await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "line", profile: "all" });
-  await receive(page, { type: "showShortcuts", shortcuts: [{ keys: "⌃⌘F fn F ⇧⌘F", action: "Enter Full Screen", place: "Window" }] });
+  await receive(page, { type: "commands", list: [command("Enter Full Screen", "Window", { key: "f", mods: ["ctrl", "cmd"] }, { key: "f", mods: ["fn"] }, { key: "f", mods: ["shift", "cmd"] })] });
+  await receive(page, { type: "showShortcuts" });
   const height = await sheet(page).locator(".sheet-row").first().evaluate((node) => node.getBoundingClientRect().height);
   expect(height).toBeLessThanOrEqual(22);
 });
@@ -102,7 +109,8 @@ test("an action too long for its row cuts off on one line and keeps its keys in 
   await page.setViewportSize({ width: 300, height: 540 });
   await openEditorPage(page);
   await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "line", profile: "all" });
-  await receive(page, { type: "showShortcuts", shortcuts: [{ keys: "⌘N", action: "An action with far more words than one row of this sheet can ever hold", place: "Note" }] });
+  await receive(page, { type: "commands", list: [command("An action with far more words than one row of this sheet can ever hold", "Note", { key: "n", mods: ["cmd"] })] });
+  await receive(page, { type: "showShortcuts" });
   const row = sheet(page).locator(".sheet-row").first();
   const read = await row.evaluate((node) => {
     const keys = node.querySelector(".sheet-keys");
@@ -165,14 +173,14 @@ test("Esc, Done, a click outside, or ⌘/ again close the sheet, and Esc goes no
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toBeHidden();
   expect(await page.evaluate(() => (window as unknown as { escapePrevented?: boolean }).escapePrevented)).toBe(true);
-  await receive(page, { type: "showShortcuts", shortcuts: native });
+  await receive(page, { type: "showShortcuts" });
   await sheet(page).getByRole("button", { name: "Done" }).click();
   await expect(sheet(page)).toBeHidden();
-  await receive(page, { type: "showShortcuts", shortcuts: native });
+  await receive(page, { type: "showShortcuts" });
   await page.mouse.click(4, 4);
   await expect(sheet(page)).toBeHidden();
-  await receive(page, { type: "showShortcuts", shortcuts: native });
-  await receive(page, { type: "showShortcuts", shortcuts: native });
+  await receive(page, { type: "showShortcuts" });
+  await receive(page, { type: "showShortcuts" });
   await expect(sheet(page)).toBeHidden();
   await expect(page.locator(".cm-content")).toBeFocused();
 });

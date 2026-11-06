@@ -1,0 +1,519 @@
+[
+  {
+    "defaultKeys" : [
+      {
+        "key" : ",",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Margin",
+    "id" : "native.showSettings",
+    "place" : "panel",
+    "title" : "Settings…"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "q",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Margin",
+    "id" : "native.terminate",
+    "place" : "panel",
+    "title" : "Quit Margin"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "z",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Edit",
+    "id" : "native.undo",
+    "place" : "panel",
+    "title" : "Undo"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "z",
+        "mods" : [
+          "shift",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Edit",
+    "id" : "native.redo",
+    "place" : "panel",
+    "title" : "Redo"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "x",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Edit",
+    "id" : "native.cut",
+    "place" : "panel",
+    "title" : "Cut"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "c",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Edit",
+    "id" : "native.copy",
+    "place" : "panel",
+    "title" : "Copy"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "v",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Edit",
+    "id" : "native.paste",
+    "place" : "panel",
+    "title" : "Paste"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "v",
+        "mods" : [
+          "alt",
+          "shift",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Edit",
+    "id" : "native.pasteAsPlainText",
+    "place" : "panel",
+    "title" : "Paste and Match Style"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "a",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Edit",
+    "id" : "native.selectAll",
+    "place" : "panel",
+    "title" : "Select All"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "c",
+        "mods" : [
+          "alt",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Edit",
+    "id" : "native.copyAsHTML",
+    "place" : "panel",
+    "title" : "Copy as HTML"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "n",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Note",
+    "id" : "native.newNote",
+    "place" : "panel",
+    "title" : "New Note"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "r",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Note",
+    "id" : "native.renameNote",
+    "place" : "panel",
+    "title" : "Rename Note"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "Backspace",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Note",
+    "id" : "native.trashNote",
+    "place" : "panel",
+    "title" : "Move to Trash"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "p",
+        "mods" : [
+          "alt",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Note",
+    "id" : "native.togglePinNote",
+    "place" : "panel",
+    "title" : "Pin Note"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "r",
+        "mods" : [
+          "shift",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Note",
+    "id" : "native.revealNote",
+    "place" : "panel",
+    "title" : "Reveal in Finder"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "l",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Note",
+    "id" : "native.focusSearch",
+    "place" : "panel",
+    "title" : "Find Notes"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "Enter",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Note",
+    "id" : "native.createFromSearch",
+    "place" : "panel",
+    "title" : "Create Note from Search"
+  },
+  {
+    "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.exportNote",
+    "place" : "panel",
+    "title" : "Export…"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "p",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Note",
+    "id" : "native.printNote",
+    "place" : "panel",
+    "title" : "Print…"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "\\",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.toggleList",
+    "place" : "panel",
+    "title" : "Show or Hide Note List"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "1",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.showEditor",
+    "place" : "panel",
+    "title" : "Editor"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "2",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.showEditorAndPreview",
+    "place" : "panel",
+    "title" : "Editor and Preview"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "3",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.showPreview",
+    "place" : "panel",
+    "title" : "Preview"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "+",
+        "mods" : [
+          "cmd"
+        ]
+      },
+      {
+        "key" : "=",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.biggerText",
+    "place" : "panel",
+    "title" : "Bigger"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "-",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.smallerText",
+    "place" : "panel",
+    "title" : "Smaller"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "0",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.actualSizeText",
+    "place" : "panel",
+    "title" : "Actual Size"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "m",
+        "mods" : [
+          "shift",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.toggleHideSyntax",
+    "place" : "panel",
+    "title" : "Hide Markdown Syntax"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "/",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.showShortcuts",
+    "place" : "panel",
+    "title" : "Keyboard Shortcuts"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "w",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Window",
+    "id" : "native.closePanel",
+    "place" : "panel",
+    "title" : "Close Panel"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "p",
+        "mods" : [
+          "shift",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Window",
+    "id" : "native.togglePin",
+    "place" : "panel",
+    "title" : "Pin Panel"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "f",
+        "mods" : [
+          "ctrl",
+          "cmd"
+        ]
+      },
+      {
+        "key" : "f",
+        "mods" : [
+          "fn"
+        ]
+      },
+      {
+        "key" : "f",
+        "mods" : [
+          "shift",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Window",
+    "id" : "native.toggleFullScreen",
+    "place" : "panel",
+    "title" : "Enter Full Screen"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "ArrowDown",
+        "mods" : [
+
+        ]
+      }
+    ],
+    "fixed" : true,
+    "group" : "Search field",
+    "id" : "search.next",
+    "place" : "search",
+    "title" : "Select the next note"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "ArrowUp",
+        "mods" : [
+
+        ]
+      }
+    ],
+    "fixed" : true,
+    "group" : "Search field",
+    "id" : "search.previous",
+    "place" : "search",
+    "title" : "Select the previous note"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "Enter",
+        "mods" : [
+
+        ]
+      }
+    ],
+    "fixed" : true,
+    "group" : "Search field",
+    "id" : "search.open",
+    "place" : "search",
+    "title" : "Open the note, or create one"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "Escape",
+        "mods" : [
+
+        ]
+      }
+    ],
+    "fixed" : true,
+    "group" : "Search field",
+    "id" : "search.clear",
+    "place" : "search",
+    "title" : "Clear the search, then close the panel"
+  }
+]

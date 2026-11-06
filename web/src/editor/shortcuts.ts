@@ -68,11 +68,6 @@ export const editorShortcuts: readonly Shortcut[] = editorCommands.map(({ id, ti
   ...runs[id],
 }));
 
-/** The sheet's rows, with the six heading keys on one row. */
-export const sheetShortcuts: readonly Shortcut[] = editorShortcuts
-  .filter(({ action }) => !/^Heading [2-6]$/.test(action))
-  .map((row) => (row.action === "Heading 1" ? { ...row, keys: "⌥⌘1–6", action: "Heading 1 to 6" } : row));
-
 // Above CodeMirror's defaults, below the completion list's own keys, so Enter picks a completion.
 export function keymapFor({ keys }: Resolution): Extension {
   return Prec.high(

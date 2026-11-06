@@ -1,0 +1,8 @@
+{
+  "type": "commands",
+  "list": [
+    { "id": "native.focusSearch", "title": "Find Notes", "place": "panel", "group": "Note", "defaultKeys": [{ "key": "l", "mods": ["cmd"] }] },
+    { "id": "native.exportNote", "title": "Export…", "place": "panel", "group": "Note", "defaultKeys": [] },
+    { "id": "search.next", "title": "Select the next note", "place": "search", "group": "Search field", "defaultKeys": [{ "key": "ArrowDown", "mods": [] }], "fixed": true }
+  ]
+}

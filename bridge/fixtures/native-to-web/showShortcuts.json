@@ -1,7 +1,1 @@
-{
-  "type": "showShortcuts",
-  "shortcuts": [
-    { "keys": "⌘L", "action": "Find Notes", "place": "Panel" },
-    { "keys": "↑ ↓", "action": "Move the list selection", "place": "Search field" }
-  ]
-}
+{ "type": "showShortcuts" }

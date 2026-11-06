@@ -9,6 +9,19 @@ export type FontFamily = (typeof fontFamilies)[number];
 export const saveOutcomes = ["written", "unchanged", "stale", "readOnly", "failed"] as const;
 export type SaveOutcome = (typeof saveOutcomes)[number];
 
+export const nativePlaces = ["panel", "search"] as const;
+export const keyMods = ["cmd", "shift", "alt", "ctrl", "fn"] as const;
+
+/** A menu item or search field key, as the command table holds it. Native runs it. */
+export interface NativeCommand {
+  id: string;
+  title: string;
+  place: (typeof nativePlaces)[number];
+  group: string;
+  defaultKeys: { key: string; mods: (typeof keyMods)[number][] }[];
+  fixed?: boolean;
+}
+
 export interface TextSelection {
   anchor: number;
   head: number;
@@ -26,13 +39,6 @@ export interface EditorSettings {
   remoteImages: boolean;
   /** Hides Markdown marks away from the caret. */
   hideSyntax: boolean;
-}
-
-/** One line of the shortcut sheet: the keys as menus write them, what they do, and where they work. */
-export interface ShortcutRow {
-  keys: string;
-  action: string;
-  place: string;
 }
 
 export type NativeToWeb =
@@ -67,8 +73,10 @@ export type NativeToWeb =
   | { type: "setSettings"; settings: EditorSettings }
   /** Asks for the open note as one self-contained HTML document, for copy, export and print. */
   | { type: "renderHTML" }
-  /** Shows the shortcut sheet, with native's own shortcuts for the page to list beside the editor's. */
-  | { type: "showShortcuts"; shortcuts: ShortcutRow[] }
+  /** Native's menu items and search field keys, sent when the page says ready. */
+  | { type: "commands"; list: NativeCommand[] }
+  /** Shows the shortcut sheet. */
+  | { type: "showShortcuts" }
   /** A menu-driven editor command. `text` is the query for find and findAndReplace. */
   | { type: "runCommand"; name: string; text?: string };
 
@@ -161,6 +169,10 @@ class Reader {
     return allowed.find((option) => option === value) ?? this.fail(`${key} must be one of ${allowed.join(", ")}`);
   }
 
+  someOf<T extends string>(key: string, allowed: readonly T[]): T[] {
+    return this.strings(key).map((item) => allowed.find((option) => option === item) ?? this.fail(`${key} must hold only ${allowed.join(", ")}`));
+  }
+
   strings(key: string): string[] {
     const value = this.take(key);
     return Array.isArray(value) && value.every((item) => typeof item === "string") ? value : this.fail(`${key} must be a list of strings`);
@@ -199,6 +211,18 @@ function isFields(value: unknown): value is Fields {
 function message(json: unknown, direction: string): { type: string; reader: Reader } {
   if (!isFields(json) || typeof json.type !== "string") throw new BridgeError(`${direction} message must be an object with a string type`);
   return { type: json.type, reader: new Reader(json, json.type) };
+}
+
+function nativeCommand(r: Reader): NativeCommand {
+  const decoded: NativeCommand = {
+    id: r.string("id"),
+    title: r.string("title"),
+    place: r.oneOf("place", nativePlaces),
+    group: r.string("group"),
+    defaultKeys: r.objects("defaultKeys", (chord) => ({ key: chord.string("key"), mods: chord.someOf("mods", keyMods) })),
+  };
+  if (r.has("fixed")) decoded.fixed = r.boolean("fixed");
+  return decoded;
 }
 
 function settings(r: Reader): EditorSettings {
@@ -265,8 +289,10 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, settings: settings(r.object("settings")) });
     case "renderHTML":
       return r.done({ type });
+    case "commands":
+      return r.done({ type, list: r.objects("list", nativeCommand) });
     case "showShortcuts":
-      return r.done({ type, shortcuts: r.objects("shortcuts", (row) => ({ keys: row.string("keys"), action: row.string("action"), place: row.string("place") })) });
+      return r.done({ type });
     case "runCommand": {
       const decoded: Extract<NativeToWeb, { type: "runCommand" }> = { type, name: r.string("name") };
       if (r.has("text")) decoded.text = r.string("text");

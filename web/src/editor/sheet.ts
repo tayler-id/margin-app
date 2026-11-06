@@ -1,5 +1,4 @@
-import type { ShortcutRow } from "../bridge/protocol";
-import { sheetShortcuts } from "./shortcuts";
+import { sheetRows } from "../commands/sheet-rows";
 
 /** The groups in reading order, the ones used most first. */
 const order = ["Note", "View", "Window", "Edit", "Search field", "Format", "Blocks", "Lists", "Links", "Find", "Margin"];
@@ -14,17 +13,16 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
 }
 
 /**
- * ⌘/: shows the shortcut sheet over the panel, or closes it when it is open. Native's rows come
- * from its menu and search field; the editor's come from the table its keymap is built from.
- * Esc, Done and a click outside close it, and `restore` puts focus back.
+ * ⌘/: shows the shortcut sheet over the panel, or closes it when it is open. Its rows are the
+ * command table's. Esc, Done and a click outside close it, and `restore` puts focus back.
  */
-export function toggleShortcutSheet(native: readonly ShortcutRow[], restore: () => void): void {
+export function toggleShortcutSheet(restore: () => void): void {
   if (open) {
     open.close();
     return;
   }
-  const rows = [...native, ...sheetShortcuts.map(({ keys, action, group }) => ({ keys, action, place: group }))];
-  const places = [...order.filter((place) => rows.some((row) => row.place === place)), ...new Set(rows.map((row) => row.place).filter((place) => !order.includes(place)))];
+  const rows = sheetRows();
+  const groups = [...order.filter((group) => rows.some((row) => row.group === group)), ...new Set(rows.map((row) => row.group).filter((group) => !order.includes(group)))];
 
   const backdrop = element("div", "sheet-backdrop");
   const sheet = element("div", "sheet");
@@ -38,10 +36,10 @@ export function toggleShortcutSheet(native: readonly ShortcutRow[], restore: () 
   header.append(element("h2", "", "Keyboard Shortcuts"), done);
   const body = element("div", "sheet-body");
   sheet.append(header, body);
-  for (const place of places) {
+  for (const group of groups) {
     const section = element("section", "");
-    section.append(element("h3", "", place));
-    for (const row of rows.filter((candidate) => candidate.place === place)) {
+    section.append(element("h3", "", group));
+    for (const row of rows.filter((candidate) => candidate.group === group)) {
       const line = element("div", "sheet-row");
       line.append(element("span", "sheet-action", row.action), element("kbd", "sheet-keys", row.keys));
       section.append(line);

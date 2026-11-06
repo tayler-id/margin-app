@@ -373,6 +373,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var panelExpanded = false
 
     /// Sends the settings to the page, at launch and after the page reloads.
+    /// Native's rows of the command table. The page keeps them until it reloads.
+    func sendCommands() async {
+        _ = try? await editor.send(.commands(Commands(list: NativeCommands.all())))
+    }
+
     func sendSettings() async {
         _ = try? await editor.send(.setSettings(SetSettings(settings: editorSettings)))
     }

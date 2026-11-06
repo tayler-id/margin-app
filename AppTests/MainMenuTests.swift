@@ -29,7 +29,7 @@ final class MainMenuTests: XCTestCase {
     func testPasteAndMatchStyleSendsPasteAsPlainText() throws {
         let edit = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Edit" }?.submenu)
         let item = try XCTUnwrap(edit.items.first { $0.title == "Paste and Match Style" })
-        XCTAssertEqual(ShortcutSheet.written(item), "⌥⇧⌘V")
+        XCTAssertEqual(NativeCommands.chord(item), KeyChord(key: "v", mods: [.alt, .shift, .cmd]))
         let action = try XCTUnwrap(item.action)
         XCTAssertEqual(action, NSSelectorFromString("pasteAsPlainText:"))
         XCTAssertTrue(WKWebView().responds(to: action), "the editor's web view answers \(action)")

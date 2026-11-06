@@ -55,13 +55,15 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   },
   runCommand: { type: "runCommand", name: "toggleBold" },
   renderHTML: { type: "renderHTML" },
-  showShortcuts: {
-    type: "showShortcuts",
-    shortcuts: [
-      { keys: "⌘L", action: "Find Notes", place: "Panel" },
-      { keys: "↑ ↓", action: "Move the list selection", place: "Search field" },
+  commands: {
+    type: "commands",
+    list: [
+      { id: "native.focusSearch", title: "Find Notes", place: "panel", group: "Note", defaultKeys: [{ key: "l", mods: ["cmd"] }] },
+      { id: "native.exportNote", title: "Export…", place: "panel", group: "Note", defaultKeys: [] },
+      { id: "search.next", title: "Select the next note", place: "search", group: "Search field", defaultKeys: [{ key: "ArrowDown", mods: [] }], fixed: true },
     ],
   },
+  showShortcuts: { type: "showShortcuts" },
 };
 
 const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T }> } = {
@@ -108,10 +110,15 @@ describe("bridge fixtures", () => {
   });
 });
 
-test("a shortcut row with a field native does not send is refused", () => {
-  expect(() => decodeNativeToWeb({ type: "showShortcuts", shortcuts: [{ keys: "⌘L", action: "Find Notes", place: "Panel", color: "red" }] })).toThrow(
-    "showShortcuts.shortcuts[0]: unknown field color",
-  );
+const row = { id: "native.focusSearch", title: "Find Notes", place: "panel", group: "Note", defaultKeys: [{ key: "l", mods: ["cmd"] }] };
+
+test("a command with a field native does not send is refused", () => {
+  expect(() => decodeNativeToWeb({ type: "commands", list: [{ ...row, color: "red" }] })).toThrow("commands.list[0]: unknown field color");
+});
+
+test("a command with a place or a modifier the table does not know is refused", () => {
+  expect(() => decodeNativeToWeb({ type: "commands", list: [{ ...row, place: "editor" }] })).toThrow("commands.list[0]: place must be one of panel, search");
+  expect(() => decodeNativeToWeb({ type: "commands", list: [{ ...row, defaultKeys: [{ key: "l", mods: ["hyper"] }] }] })).toThrow("mods must hold only cmd, shift, alt, ctrl, fn");
 });
 
 test("runCommand carries a find query when native gives one", () => {
