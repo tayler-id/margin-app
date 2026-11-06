@@ -68,6 +68,30 @@ final class FullScreenKeysTests: XCTestCase {
         XCTAssertEqual(told.count, 4, "closing a panel that was not full says nothing")
     }
 
+    /// The owner's report of 2026-11-06: a panel closed while full came back the size of the screen,
+    /// no longer full screen, with the line limit on again.
+    func testAPanelClosedWhileFullOpensAtTheSizeItLeft() async {
+        let panel = openPanel()
+        panel.toggleExpanded()
+        await panel.close().value
+        panel.open(below: nil)
+        XCTAssertEqual(panel.panel.frame.size, resting.size)
+        XCTAssertFalse(panel.isExpanded)
+    }
+
+    /// A drag while full is not a size to come back to.
+    func testADragWhileFullKeepsTheSizeThePanelLeft() async {
+        let panel = openPanel()
+        var kept: [CGSize] = []
+        panel.rememberSize = { kept.append($0) }
+        panel.toggleExpanded()
+        panel.panel.delegate?.windowDidEndLiveResize?(Notification(name: NSWindow.didEndLiveResizeNotification, object: panel.panel))
+        XCTAssertEqual(kept, [])
+        await panel.close().value
+        panel.open(below: nil)
+        XCTAssertEqual(panel.panel.frame.size, resting.size)
+    }
+
     /// The panel takes the key, so the page never types an "f" and the menu never toggles it back.
     func testThePanelConsumesBothKeys() throws {
         let panel = openPanel()

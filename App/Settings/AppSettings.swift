@@ -102,10 +102,10 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue.rawValue, forKey: "fontFamily") }
     }
 
-    /// Characters per line, 72 until the user changes it. Nil is off, stored as 0 so it stays off.
+    /// Characters per line, off until the user turns it on, so the text fills the editor at any panel size. Off is stored as 0.
     var maxLineWidth: Int? {
         get {
-            guard let stored = defaults.object(forKey: "maxLineWidth") as? Int else { return 72 }
+            guard let stored = defaults.object(forKey: "maxLineWidth") as? Int else { return nil }
             return stored > 0 ? stored : nil
         }
         set { defaults.set(newValue ?? 0, forKey: "maxLineWidth") }

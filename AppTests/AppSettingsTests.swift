@@ -33,7 +33,7 @@ final class AppSettingsTests: XCTestCase {
     }
 
     func testEditorSettingsStartAtTheSpecsDefaults() {
-        XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true))
+        XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true))
     }
 
     func testEachEditorSettingIsKeptAndALineWidthTurnedOffStaysOff() {

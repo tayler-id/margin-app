@@ -118,11 +118,12 @@ final class SettingsUITests: XCTestCase {
         let settings = openSettings(app)
         settings.popUpButtons["FontFamily"].click()
         settings.menuItems["Monospaced"].click()
+        settings.descendants(matching: .any)["LimitLineWidth"].firstMatch.click()
         let width = settings.descendants(matching: .any)["LineWidth"].firstMatch
         for _ in 0..<6 { width.descendants(matching: .incrementArrow).firstMatch.exists ? width.descendants(matching: .decrementArrow).firstMatch.click() : width.typeKey(.downArrow, modifierFlags: []) }
         backToThePanel(app, from: settings)
         let after = app.panel.screenshot()
-        for (name, shot) in [("system 72", before), ("monospaced narrower", after)] {
+        for (name, shot) in [("system full width", before), ("monospaced narrower", after)] {
             let attachment = XCTAttachment(screenshot: shot)
             attachment.name = name
             attachment.lifetime = .keepAlways

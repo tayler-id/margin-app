@@ -381,6 +381,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(field.stringValue, "A", "the header's Rename edits the open note's title")
         for action in [EditorHeader.Action.copyHTML, .export, .print, .trash] { header.onAction?(action) }
         XCTAssertEqual(passedOn, [.copyHTML, .export, .print, .trash], "the rest go to the app delegate")
+        await model.change(.maxLineWidth(72))
         panel.screenFrame = { _ in NSRect(x: 0, y: 0, width: 1440, height: 875) }
         header.onAction?(.fullScreen)
         XCTAssertTrue(panel.isExpanded, "Enter Full Screen in the note menu grows the panel")
@@ -1137,11 +1138,13 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(sizes().last, 15)
         editor.sent = []
         await sized.sendSettings()
-        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true)))])
+        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true)))])
     }
 
     /// A panel that fills the screen drops the line width for the page alone, and the kept one comes back.
     func testFullScreenFillsTheWidthWithoutChangingTheKeptLineWidth() async {
+        await model.change(.maxLineWidth(72))
+        editor.sent = []
         let widths = { [editor] in
             editor.sent.compactMap { message -> Int?? in
                 if case .setSettings(let settings) = message { .some(settings.settings.maxLineWidth) } else { nil }
@@ -1155,6 +1158,7 @@ final class AppModelTests: XCTestCase {
 
     /// While full, a setting changed in Settings keeps the page's text at the full width.
     func testASettingChangedWhileFullKeepsTheFullWidth() async {
+        await model.change(.maxLineWidth(72))
         await model.setPanelExpanded(true)
         editor.sent = []
         await model.change(.lineNumbers(true))
@@ -1178,7 +1182,7 @@ final class AppModelTests: XCTestCase {
     /// A setting changed in Settings reaches the open note at once.
     func testAnEditorSettingReachesThePageAtOnce() async {
         await model.change(.lineNumbers(true))
-        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: 72, lineNumbers: true, spellCheck: true, remoteImages: true, hideSyntax: true)))])
+        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: true, spellCheck: true, remoteImages: true, hideSyntax: true)))])
         XCTAssertEqual(editor.reloads, [])
     }
 

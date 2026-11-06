@@ -169,7 +169,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         panel.onToggleFullScreen = { [weak self] in self?.toggleExpanded() }
         panel.isExpanded = { [weak self] in self?.isExpanded ?? false }
         let watcher = ResizeWatcher { [weak self] in
-            guard let self else { return }
+            guard let self, !isExpanded else { return }
             rememberedSize = panel.frame.size
             endedResize()
         }
@@ -496,6 +496,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             panel.setFrame(back, display: true, animate: animate)
         } else if let screen = screenFrame(panel) {
             expandedFrom = panel.frame
+            rememberedSize = panel.frame.size
             panel.setFrame(screen, display: true, animate: animate)
         }
         log.notice("panel frame \(NSStringFromRect(self.panel.frame), privacy: .public), expanded \(self.isExpanded, privacy: .public)")

@@ -29,7 +29,7 @@ make release     # signed Release build at build/DerivedData/Build/Products/Rele
 
 ⌘, or Settings… in the status item menu opens Settings:
 - the notes folder and the global shortcut, ⌃⌥N until you record another
-- the default Markdown flavor, the editor font and size, a line width limit of 72 characters or none, line numbers, spell check, and remote images in the preview
+- the default Markdown flavor, the editor font and size, an optional line width limit, line numbers, spell check, and remote images in the preview
 - the attachments folder's name, and `.mdx`, `.rmd`, `.qmd` or `.txt` files listed beside `.md`
 - launch at login, which the first launch from /Applications turns on once
 
