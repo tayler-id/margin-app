@@ -1,0 +1,246 @@
+import XCTest
+@testable import Margin
+
+@MainActor
+final class AgentToolsTests: XCTestCase {
+    private var root: URL!
+    private var outside: URL!
+    private var editor: FakeEditor!
+    private var model: AppModel!
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("AgentToolsTests-\(UUID().uuidString)").resolvingSymlinksInPath()
+        outside = root.appendingPathExtension("outside")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Private"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Work"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".margin"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try write("Plan.md", "# Plan\n\n## Pricing\n\nPricing tiers start at nine.\n\n### Detail\n\nMore.\n")
+        try write("Work/Roadmap.md", "Pricing comes first.\n")
+        try write("Private/Secret.md", "Secret pricing tiers.\n")
+        try write("Out.md", "---\nai: false\n---\nOut pricing tiers.\n")
+        try write("Marked.md", "Open words.\n<!-- margin:protect -->zebra code 42<!-- /margin:protect -->\nMore open words.\n")
+        try write(".margin/ai.json", #"{"exclude": ["Private"]}"#)
+        try write(".margin/ai.md", "Write for engineers.\n")
+        try Data("outside words\n".utf8).write(to: outside.appendingPathComponent("Away.md"))
+        try FileManager.default.createSymbolicLink(at: root.appendingPathComponent("Link.md"), withDestinationURL: outside.appendingPathComponent("Away.md"))
+        editor = FakeEditor()
+        model = AppModel(editor: editor, settings: AppSettings(defaults: MemorySettings()))
+        model.startDownload = { _ in }
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        try await model.choose(root, remember: false)
+    }
+
+    override func tearDown() async throws {
+        await model.stopWatching()
+        for folder in [root!, outside!, root.appendingPathExtension("snapshots")] { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    private func write(_ path: String, _ text: String) throws {
+        try Data(text.utf8).write(to: root.appendingPathComponent(path))
+    }
+
+    private func call(_ tool: String, _ arguments: [String: String] = [:]) async -> AgentResult {
+        await AppAgentTools(model: model).call(tool, arguments, client: "test")
+    }
+
+    private func json(_ result: AgentResult, file: StaticString = #filePath, line: UInt = #line) throws -> [String: Any] {
+        guard case .text(let text) = result else {
+            XCTFail("\(result)", file: file, line: line)
+            return [:]
+        }
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any], file: file, line: line)
+    }
+
+    private func paths(_ result: AgentResult, _ key: String, file: StaticString = #filePath, line: UInt = #line) throws -> [String] {
+        let rows = try XCTUnwrap(json(result, file: file, line: line)[key] as? [[String: Any]], file: file, line: line)
+        return rows.compactMap { $0["path"] as? String }
+    }
+
+    func testSearchFindsNotesWithTheirTitleAndALine() async throws {
+        let result = await call("search_notes", ["query": "tiers"])
+        let found = try json(result)
+        let rows = try XCTUnwrap(found["notes"] as? [[String: String]])
+        XCTAssertEqual(rows, [["path": "Plan.md", "title": "Plan", "line": "Pricing tiers start at nine."]])
+    }
+
+    func testAKeptOutNoteNeverAppearsInSearch() async throws {
+        let result = await call("search_notes", ["query": "pricing"])
+        let found = try paths(result, "notes")
+        XCTAssertEqual(Set(found), ["Plan.md", "Work/Roadmap.md"])
+    }
+
+    /// Searching for a protected word must not show that a note holds it.
+    func testSearchDoesNotAnswerForAProtectedWord() async throws {
+        let result = await call("search_notes", ["query": "zebra"])
+        let found = try paths(result, "notes")
+        XCTAssertEqual(found, [])
+    }
+
+    func testATitleCountsAsAMatch() async throws {
+        try write("Work/Agenda.md", "Nothing here.\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Work/Agenda.md").path], rescan: false))
+        let result = await call("search_notes", ["query": "agenda"])
+        XCTAssertEqual(try paths(result, "notes"), ["Work/Agenda.md"])
+    }
+
+    func testSearchStopsAtFifty() async throws {
+        let names = (1...60).map { "Work/Many \($0).md" }
+        for name in names { try write(name, "Pricing again.\n") }
+        await model.apply(FolderEvents(paths: names.map { root.appendingPathComponent($0).path }, rescan: false))
+        let result = await call("search_notes", ["query": "again"])
+        XCTAssertEqual(try paths(result, "notes").count, 50)
+    }
+
+    func testSearchNeedsAQuery() async {
+        let result = await call("search_notes")
+        XCTAssertEqual(result, .failure("search_notes needs a query."))
+    }
+
+    func testListNamesEveryNoteAgentsMaySee() async throws {
+        let result = await call("list_notes")
+        let found = try paths(result, "notes")
+        XCTAssertEqual(found, ["Marked.md", "Plan.md", "Work/Roadmap.md"])
+    }
+
+    func testListNarrowsToAFolder() async throws {
+        let result = await call("list_notes", ["folder": "Work"])
+        let found = try paths(result, "notes")
+        XCTAssertEqual(found, ["Work/Roadmap.md"])
+    }
+
+    func testAFolderListsWhatIsInsideItToo() async throws {
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Work/Deep"), withIntermediateDirectories: true)
+        try write("Work/Deep/Note.md", "Words.\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Work/Deep/Note.md").path], rescan: false))
+        let result = await call("list_notes", ["folder": "Work"])
+        XCTAssertEqual(try paths(result, "notes"), ["Work/Deep/Note.md", "Work/Roadmap.md"])
+    }
+
+    func testAKeptOutFolderListsNothing() async throws {
+        let result = await call("list_notes", ["folder": "Private"])
+        let found = try paths(result, "notes")
+        XCTAssertEqual(found, [])
+    }
+
+    func testReadGivesTheNotesText() async {
+        let result = await call("read_note", ["path": "Work/Roadmap.md"])
+        XCTAssertEqual(result, .text("Pricing comes first.\n"))
+    }
+
+    func testReadSeesWhatTheUserJustTyped() async {
+        await model.open(NoteID(relativePath: "Plan.md"))
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, version: 1, text: "Typed just now\n")
+        let result = await call("read_note", ["path": "Plan.md"])
+        XCTAssertEqual(result, .text("Typed just now\n"))
+    }
+
+    func testAMarkedPassageComesBackAsProtected() async {
+        let result = await call("read_note", ["path": "Marked.md"])
+        XCTAssertEqual(result, .text("Open words.\n(protected)\nMore open words.\n"))
+    }
+
+    func testAKeptOutNoteRefusesByPath_whichever_wayItIsKeptOut() async {
+        let folder = await call("read_note", ["path": "Private/Secret.md"])
+        XCTAssertEqual(folder, .failure("Private is kept out of AI by .margin/ai.json."))
+        let optedOut = await call("read_note", ["path": "Out.md"])
+        XCTAssertEqual(optedOut, .failure("This note says ai: false, so it stays out of AI."))
+    }
+
+    func testAPathOutOfTheFolderIsRefused() async {
+        for path in ["../outside/Away.md", "/etc/hosts", "Work/../../Away.md", "."] {
+            let result = await call("read_note", ["path": path])
+            XCTAssertEqual(result, .failure("That path is outside the notes folder."), path)
+        }
+    }
+
+    func testASymlinkOutOfTheFolderIsRefused() async {
+        let result = await call("read_note", ["path": "Link.md"])
+        XCTAssertEqual(result, .failure("That path is outside the notes folder."))
+    }
+
+    func testMargingsOwnFilesAreNotNotes() async {
+        let result = await call("read_note", ["path": ".margin/ai.md"])
+        XCTAssertEqual(result, .failure("No note at .margin/ai.md."))
+    }
+
+    func testAMissingNoteSaysSo() async {
+        let result = await call("read_note", ["path": "Gone.md"])
+        XCTAssertEqual(result, .failure("No note at Gone.md."))
+    }
+
+    func testReadNeedsAPath() async {
+        let result = await call("read_note")
+        XCTAssertEqual(result, .failure("read_note needs a path."))
+    }
+
+    func testOutlineListsHeadingsWithTheirLevels() async throws {
+        let result = await call("outline", ["path": "Plan.md"])
+        let found = try XCTUnwrap(json(result)["headings"] as? [[String: AnyHashable]])
+        XCTAssertEqual(found, [["level": 1, "text": "Plan"], ["level": 2, "text": "Pricing"], ["level": 3, "text": "Detail"]])
+    }
+
+    func testOutlineKeepsToTheSameRules() async {
+        let result = await call("outline", ["path": "Private/Secret.md"])
+        XCTAssertEqual(result, .failure("Private is kept out of AI by .margin/ai.json."))
+    }
+
+    func testAHeadingInsideAMarkedPassageStaysOut() async throws {
+        try write("Work/Hidden.md", "# Open\n\n<!-- margin:protect -->\n# Hidden plan\n<!-- /margin:protect -->\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Work/Hidden.md").path], rescan: false))
+        let result = await call("outline", ["path": "Work/Hidden.md"])
+        let found = try XCTUnwrap(json(result)["headings"] as? [[String: AnyHashable]])
+        XCTAssertEqual(found, [["level": 1, "text": "Open"]])
+    }
+
+    /// The file may be what keeps a note out, so a broken one stops every tool.
+    func testABrokenRulesFilePausesEveryTool() async throws {
+        try write(".margin/ai.json", "not json")
+        let paused = AgentResult.failure("AI is paused for this folder. .margin/ai.json is not valid JSON.")
+        for (tool, arguments) in [("search_notes", ["query": "pricing"]), ("list_notes", [:]), ("read_note", ["path": "Plan.md"]), ("outline", ["path": "Plan.md"])] as [(String, [String: String])] {
+            let result = await call(tool, arguments)
+            XCTAssertEqual(result, paused, tool)
+        }
+    }
+
+    /// An update waits on the index, so another can finish inside it. The first must not write back a list that lacks the second's note.
+    func testTwoFolderUpdatesAtOnceKeepEachOthersNotes() async throws {
+        var nested = false
+        model.whileDelivering = { [self] step in
+            guard step == .indexed, !nested else { return }
+            nested = true
+            try? write("Work/Late.md", "Late.\n")
+            await model.apply(FolderEvents(paths: [root.appendingPathComponent("Work/Late.md").path], rescan: false))
+        }
+        try write("Work/Roadmap.md", "Changed.\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Work/Roadmap.md").path], rescan: false))
+        XCTAssertTrue(model.notes.contains { $0.id.relativePath == "Work/Late.md" })
+    }
+
+    func testAnUnknownToolSaysSo() async {
+        let result = await call("delete_everything")
+        XCTAssertEqual(result, .failure("Margin does not know that tool."))
+    }
+
+    func testEachCallLeavesAnEvent() async {
+        _ = await call("read_note", ["path": "Plan.md"])
+        _ = await call("read_note", ["path": "Private/Secret.md"])
+        XCTAssertEqual(model.agentEvents.map(\.tool), ["read_note", "read_note"])
+        XCTAssertEqual(model.agentEvents.map(\.note), ["Plan.md", "Private/Secret.md"])
+        XCTAssertEqual(model.agentEvents.map(\.outcome), [.ok, .refused])
+        XCTAssertEqual(model.agentEvents.first?.client, "test")
+    }
+
+    func testTheEventListStaysShort() async {
+        for _ in 0..<120 { _ = await call("list_notes") }
+        XCTAssertEqual(model.agentEvents.count, 100)
+    }
+
+    func testACallThroughTheProtocolReachesTheNote() async throws {
+        let session = AgentSession()
+        let line = Data(#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_note","arguments":{"path":"Work/Roadmap.md"}}}"#.utf8)
+        let answer = await AgentRPC.answer(line, session: session, tools: AppAgentTools(model: model))
+        let reply = try XCTUnwrap(answer)
+        XCTAssertTrue(String(decoding: reply, as: UTF8.self).contains("Pricing comes first."))
+    }
+}

@@ -44,6 +44,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var bindingsFile: URL?
     /// What every command really has after a read of the file, and why the file was not used.
     var onKeysResolved: ((ResolvedKeys, String?) -> Void)?
+    /// What agents did lately, newest last.
+    var agentEvents: [AgentEvent] = []
+
     /// Where agents connect. Tests point it at a folder of their own.
     var agentSocket = URL.applicationSupportDirectory.appendingPathComponent("Margin/agent.sock").path
     private var agents: AgentServer?
@@ -1190,14 +1193,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 await semantic?.remove(id)
             }
             await followPins(gone: gone, candidates: changes.updated.map(\.meta.id), store: store)
-            var byID = Dictionary(notes.filter { !gone.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for note in changes.updated {
-                byID[note.meta.id] = note.meta
                 await index.update(note.meta, text: note.text)
                 await refreshSemantic(note.meta.id, text: note.text)
             }
             await reached(.indexed)
             guard self.store === store else { return }
+            // Built after the last await, or a list from before it would drop what another update added.
+            var byID = Dictionary(notes.filter { !gone.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            for note in changes.updated { byID[note.meta.id] = note.meta }
             notes = Array(byID.values)
             let updated = changes.updated.map(\.meta.id)
             await refreshPinInodes(of: updated, store: store)

@@ -33,6 +33,8 @@ targets:
     settings:
       base:
         PRODUCT_NAME: margin
+        # This disk ignores case, so a module called margin would answer to `import Margin`.
+        PRODUCT_MODULE_NAME: MarginHelper
         PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin.helper
         SKIP_INSTALL: YES
   Margin:

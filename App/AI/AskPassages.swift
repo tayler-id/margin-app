@@ -36,6 +36,13 @@ enum AskPassages {
         return found.map { ($0.heading, $0.lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
+    /// The note's headings with their levels, skipping any in a code fence.
+    static func headings(of text: String) -> [(level: Int, text: String)] {
+        sections(of: text).compactMap { section in
+            section.heading.map { (section.text.prefix { $0 == "#" }.count, $0) }
+        }
+    }
+
     private static func hits(of terms: [String], in text: String) -> Int {
         let lowered = text.lowercased()
         return terms.reduce(0) { $0 + lowered.components(separatedBy: $1).count - 1 }
