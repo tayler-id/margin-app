@@ -355,7 +355,7 @@ body {
   background: var(--field-focus);
 }
 
-/* The ⌘⇧A palette, a dense list under one field, with a kicker over each place (SPEC "Commands"). */
+/* The ⇧⌘P palette, a dense list under one field, with a kicker over each place (SPEC "Commands"). */
 .palette-backdrop {
   position: fixed;
   inset: 0;

@@ -49,7 +49,8 @@ test("the table holds exactly the chords this Mac's text system binds", () => {
   expect([...new Set(live)].sort()).toEqual([...textSystemChords].sort());
 });
 
-test("macOS binds nothing to ⌘⇧A, the palette's key", () => {
+test("macOS binds nothing to ⇧⌘P or ⌃⌘P, the palette's key and Pin Panel's", () => {
   expect(live).toContain("cmd+ArrowLeft");
-  expect(live).not.toContain("shift+cmd+a");
+  expect(live).not.toContain("shift+cmd+p");
+  expect(live).not.toContain("ctrl+cmd+p");
 });

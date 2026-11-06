@@ -9,7 +9,7 @@ final class PaletteUITests: XCTestCase {
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
         XCTAssertTrue(app.noteRows.firstMatch.waitForExistence(timeout: 5), "the list shows the note")
-        app.typeKey("a", modifierFlags: [.command, .shift])
+        app.typeKey("p", modifierFlags: [.command, .shift])
         let field = app.comboBoxes["Command"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the palette opened")
         app.typeText("show or hide")

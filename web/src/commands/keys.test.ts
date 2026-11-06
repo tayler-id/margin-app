@@ -82,10 +82,10 @@ test("an editor command on a text system chord loses to the text system, and the
   expect(result.textSystem).toEqual([{ chord: left, id: "move" }]);
 });
 
-test("⌘⇧A is free of the text system, so the palette can have it anywhere", () => {
-  const palette = chord("a", "cmd", "shift");
+test("⇧⌘P is free of the text system, so the palette can have it anywhere", () => {
+  const palette = chord("p", "cmd", "shift");
   const result = resolveKeys([spec("palette", "editor", palette)], none);
-  expect(Object.fromEntries(result.bound)).toEqual({ "editor:shift+cmd+a": "palette" });
+  expect(Object.fromEntries(result.bound)).toEqual({ "editor:shift+cmd+p": "palette" });
   expect(result.textSystem).toEqual([]);
 });
 

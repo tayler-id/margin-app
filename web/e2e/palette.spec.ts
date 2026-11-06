@@ -5,7 +5,7 @@ import { openEditorPage, receive } from "./editor-page";
 const native = [
   { id: "native.newNote", title: "New Note", place: "panel", group: "Note", defaultKeys: [{ key: "n", mods: ["cmd"] }] },
   { id: "native.exportNote", title: "Export…", place: "panel", group: "Note", defaultKeys: [] },
-  { id: "native.showPalette", title: "Command Palette…", place: "panel", group: "View", defaultKeys: [{ key: "a", mods: ["shift", "cmd"] }] },
+  { id: "native.showPalette", title: "Command Palette…", place: "panel", group: "View", defaultKeys: [{ key: "p", mods: ["shift", "cmd"] }] },
   { id: "search.next", title: "Select the next note", place: "search", group: "Search field", defaultKeys: [{ key: "ArrowDown", mods: [] }], fixed: true },
 ];
 
@@ -102,7 +102,7 @@ test("Esc closes it, tells native and puts the caret back", async ({ page }) => 
   expect(await closes(page)).toEqual([{ type: "paletteClosed", ran: "nothing" }]);
 });
 
-test("a click outside closes it, and ⌘⇧A again closes it", async ({ page }) => {
+test("a click outside closes it, and ⇧⌘P again closes it", async ({ page }) => {
   await openPalette(page);
   await page.mouse.click(4, 490);
   await expect(palette(page)).toBeHidden();

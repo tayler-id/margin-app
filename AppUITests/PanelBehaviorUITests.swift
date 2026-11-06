@@ -31,9 +31,9 @@ final class PanelBehaviorUITests: XCTestCase {
         clickOutside(app)
         sleep(1)
         XCTAssertTrue(app.panel.exists, "a pinned panel stays open")
-        app.typeKey("p", modifierFlags: [.command, .shift])
+        app.typeKey("p", modifierFlags: [.command, .control])
         clickOutside(app)
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "⌘⇧P unpinned it")
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "⌃⌘P unpinned it")
     }
 
     @MainActor

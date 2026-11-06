@@ -41,7 +41,7 @@ Snapshots go to a folder per notes folder under `~/Library/Application Support/M
 
 ## Shortcuts
 
-⌘/ shows the full list inside the panel, ⌘⇧A searches every command, and Settings, Shortcuts changes any key. The ones you will use most:
+⌘/ shows the full list inside the panel, ⇧⌘P searches every command, and Settings, Shortcuts changes any key. The ones you will use most:
 
 | Keys | Action |
 | --- | --- |
@@ -57,7 +57,7 @@ Snapshots go to a folder per notes folder under `~/Library/Application Support/M
 | ⌘F, ⌥⌘F | Find, find and replace |
 | ⌘⇧O | Outline |
 | ⌘B ⌘I ⌘K | Bold, italic, link |
-| ⌘⇧P | Pin the panel open |
+| ⌃⌘P | Pin the panel open |
 | ⌘, | Settings |
 | ⌥⇧⌘V | Paste as plain text |
 | ⌘W, Esc | Close the panel |

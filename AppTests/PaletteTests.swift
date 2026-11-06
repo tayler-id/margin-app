@@ -35,7 +35,14 @@ final class PaletteTests: XCTestCase {
     func testThePaletteHasItsKeyInTheMenu() throws {
         let command = try XCTUnwrap(NativeCommands.all().first { $0.id == "native.showPalette" })
         XCTAssertEqual(command.title, "Command Palette…")
-        XCTAssertEqual(command.defaultKeys, [KeyChord(key: "a", mods: [.shift, .cmd])])
+        XCTAssertEqual(command.defaultKeys, [KeyChord(key: "p", mods: [.shift, .cmd])])
+    }
+
+    /// The owner chose ⇧⌘P for the palette, which was Pin Panel's key, so Pin Panel sits beside Pin Note.
+    func testPinPanelMovedToControlCommandP() throws {
+        let command = try XCTUnwrap(NativeCommands.all().first { $0.id == "native.togglePin" })
+        XCTAssertEqual(command.title, "Pin Panel")
+        XCTAssertEqual(command.defaultKeys, [KeyChord(key: "p", mods: [.ctrl, .cmd])])
     }
 
     func testRunningACommandSendsItsMenuItemsAction() {
@@ -81,7 +88,7 @@ final class PaletteTests: XCTestCase {
         XCTAssertNil(panel.searchField.currentEditor())
     }
 
-    /// ⌘⇧A closing the palette must not record the page as where the keyboard came from.
+    /// ⇧⌘P closing the palette must not record the page as where the keyboard came from.
     func testASecondOpenKeepsWhereTheKeyboardCameFrom() {
         let panel = openPanel()
         let page = NSTextView()

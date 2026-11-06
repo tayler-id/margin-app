@@ -6,7 +6,7 @@ export interface PaletteActions {
   /** Which places' commands can run now. The editor's cannot while only the preview shows. */
   places: ReadonlySet<Place>;
   run(row: PaletteRow): void;
-  /** Esc, a click outside, or ⌘⇧A again. */
+  /** Esc, a click outside, or ⇧⌘P again. */
   dismiss(): void;
 }
 
@@ -24,7 +24,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
-/** ⌘⇧A: the command palette over the panel, or closes it when it is open. */
+/** ⇧⌘P: the command palette over the panel, or closes it when it is open. */
 export function togglePalette(actions: PaletteActions): void {
   if (open) {
     open.dismiss();

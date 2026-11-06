@@ -61,14 +61,14 @@ import AppKit
         hideSyntax.keyEquivalentModifierMask = [.command, .shift]
         view.addItem(.separator())
         view.addItem(withTitle: "Keyboard Shortcuts", action: #selector(AppDelegate.showShortcuts(_:)), keyEquivalent: "/")
-        let palette = view.addItem(withTitle: "Command Palette…", action: #selector(AppDelegate.showPalette(_:)), keyEquivalent: "a")
+        let palette = view.addItem(withTitle: "Command Palette…", action: #selector(AppDelegate.showPalette(_:)), keyEquivalent: "p")
         palette.keyEquivalentModifierMask = [.command, .shift]
         main.addItem(submenu: view)
 
         let window = NSMenu(title: "Window")
         window.addItem(withTitle: "Close Panel", action: #selector(AppDelegate.closePanel(_:)), keyEquivalent: "w")
         let pin = window.addItem(withTitle: "Pin Panel", action: #selector(AppDelegate.togglePin(_:)), keyEquivalent: "p")
-        pin.keyEquivalentModifierMask = [.command, .shift]
+        pin.keyEquivalentModifierMask = [.control, .command]
         let fullScreen = window.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         fullScreen.keyEquivalentModifierMask = [.control, .command]
         // AppKit keeps an Fn mask on this action alone. At run time it also turns the first item

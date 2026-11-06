@@ -8,7 +8,7 @@ const spec = (id: string, title: string, place: Place, keys: KeyChord[] = [], ex
 const commands = [
   spec("native.newNote", "New Note", "panel", [chord("n", "cmd")]),
   spec("native.exportNote", "Export…", "panel"),
-  spec("native.showPalette", "Command Palette…", "panel", [chord("a", "cmd", "shift")]),
+  spec("native.showPalette", "Command Palette…", "panel", [chord("p", "cmd", "shift")]),
   spec("search.next", "Select the next note", "search", [chord("ArrowDown")], { fixed: true }),
   spec("editor.bold", "Bold", "editor", [chord("b", "cmd")]),
   spec("editor.fence", "Fenced code block", "editor", [chord("k", "cmd", "shift")]),

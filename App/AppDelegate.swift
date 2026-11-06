@@ -436,7 +436,7 @@ import OSLog
         Task { await model.togglePin(id) }
     }
 
-    /// ⌘⇧P.
+    /// ⌃⌘P.
     @objc func togglePin(_ sender: Any?) {
         panel.togglePin()
     }
@@ -452,7 +452,7 @@ import OSLog
         settingsWindow.model.show(shortcuts: keys, problem: problem)
     }
 
-    /// ⌘⇧A: the page's field needs the keyboard, so the web view takes it first.
+    /// ⇧⌘P: the page's field needs the keyboard, so the web view takes it first.
     @objc func showPalette(_ sender: Any?) {
         guard panel.isOpen else { return }
         panel.giveKeysToPalette(editor.webView)

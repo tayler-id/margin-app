@@ -18,7 +18,7 @@ The model is Notational Velocity and nvALT. One field both searches and creates.
 - Press the global hotkey to toggle the panel from any app. The default is ⌃⌥N. Settings can change it.
 - The panel opens with the search field focused and the last open note visible. The first frame appears within the budget in "Performance budgets".
 - Esc closes the panel, with four exceptions. If the search field has text, Esc clears it first. If the in-note find bar or the outline is open, Esc closes it first. If the `[[` completion list is open, Esc closes the list first. If the shortcut sheet is open, Esc closes the sheet first.
-- Clicking outside the panel closes it, unless the panel is pinned. ⌘⇧P or the pin glyph toggles pinning. A pinned panel stays open until Esc, ⌘W, the hotkey or the icon closes it.
+- Clicking outside the panel closes it, unless the panel is pinned. ⌃⌘P or the pin glyph toggles pinning. A pinned panel stays open until Esc, ⌘W, the hotkey or the icon closes it.
 - The panel appears over full-screen apps and on every Space.
 - Drag the panel's bottom corners to resize it. Margin remembers the size. Minimum 480 by 360 points. Default 760 by 540.
 - Right-click the status item for a menu with New Note, Open Notes Folder in Finder, Browse Snapshots…, Settings…, Launch at Login, and Quit Margin. The first launch from /Applications turns launch at login on, once. Turned off in Settings or the menu, it stays off.
@@ -142,7 +142,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘\ | Show or hide the note list | Panel |
 | ⌘1 ⌘2 ⌘3 | Editor, split, preview | Panel |
 | ⌘⇧M | Hide or show Markdown syntax away from the caret | Panel |
-| ⌘⇧P | Pin or unpin the panel | Panel |
+| ⌃⌘P | Pin or unpin the panel | Panel |
 | ⌥⌘P | Pin or unpin the selected note | Panel |
 | ⌘⇧F, ⌃⌘F, Globe-F | Fill the screen with the panel, or put it back | Panel |
 | ⌘W, Esc | Close the panel (Esc rules above) | Panel |
@@ -161,7 +161,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘+ ⌘- ⌘0 | Font size | Panel |
 | ⌘P ⌥⌘C | Print, copy as HTML | Panel |
 | ⌥⇧⌘V | Paste as plain text | Editor |
-| ⌘⇧A | Open the command palette | Panel |
+| ⇧⌘P | Open the command palette | Panel |
 | ⌘/ | Show the shortcut list | Panel |
 
 ### Commands
@@ -174,9 +174,9 @@ A row marked fixed shows on the sheet only. Enter in a list, Tab, Esc, ⌘-click
 
 - Two commands collide when they share a chord and a place, or when one of them is a panel command, since a menu takes a key before the page sees it. Search and editor rows never collide, because only one of them has focus.
 - A panel command keeps a chord it shares with a search or editor command. Within a place, a chord the user set beats a default, and otherwise the earlier row wins. Every collision is reported with both ids, and neither command changes on its own.
-- An editor command on a chord macOS's text system binds loses to the text system, and the result names it. `web/src/commands/text-system.ts` holds those chords, and its test checks them against `StandardKeyBinding.dict` on this Mac. ⌘⇧A is not one of them.
+- An editor command on a chord macOS's text system binds loses to the text system, and the result names it. `web/src/commands/text-system.ts` holds those chords, and its test checks them against `StandardKeyBinding.dict` on this Mac. ⇧⌘P and ⌃⌘P are not among them.
 
-⌘⇧A opens the command palette over the panel. Typing filters titles, ignoring case and diacritics as search does, ↑ and ↓ move on the neutral `--chosen` surface, Enter runs the command, each row shows its keys as keycaps, rows group under the kickers Panel, Search field and Editor, and Esc closes it and returns focus. The page runs a web command itself and asks native to run a native one through its menu item.
+⇧⌘P opens the command palette over the panel. Typing filters titles, ignoring case and diacritics as search does, ↑ and ↓ move on the neutral `--chosen` surface, Enter runs the command, each row shows its keys as keycaps, rows group under the kickers Panel, Search field and Editor, and Esc closes it and returns focus. The page runs a web command itself and asks native to run a native one through its menu item.
 
 User bindings live in `~/Library/Application Support/Margin/keybindings.json`, as `{"version": 1, "bindings": {"<command id>": [{"key": "b", "mods": ["cmd"]}]}}`, where `null` unbinds a command. Margin reads the file at launch and when it changes. A file that fails to parse keeps the defaults and Settings shows the reason. An edit moves a file that does not parse to `keybindings.json.bad` before it writes, since it may be the user's own work. An isolated run keeps its file in a temp folder.
 
@@ -424,7 +424,7 @@ Rendering runs on the next animation frame after a change, never on every keystr
 - `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this.
 - Open and close animate with a short fade and 4-point slide (`PanelMotion`), 0.15 s in and 0.12 s out, skipped when Reduce Motion is on. The panel's content is an `NSVisualEffectView` behind the window, and the window itself is clear.
 - Closing the panel flushes the open note before it orders out, waiting at most 200 ms. A page that has not answered by then keeps flushing after the panel is gone, up to 2 s a step, so a stuck web view never keeps the panel on screen.
-- A click in another app closes the panel unless it is pinned. ⌘⇧P or the pin glyph beside the search field pins it; the glyph is filled and in the label color while pinned. ⌘W closes the panel, and Esc that neither the search field nor the page takes closes it.
+- A click in another app closes the panel unless it is pinned. ⌃⌘P or the pin glyph beside the search field pins it; the glyph is filled and in the label color while pinned. ⌘W closes the panel, and Esc that neither the search field nor the page takes closes it.
 - The panel opens at the size the user last resized it to, never under its minimum. Debug runs with `-MarginNotesRoot`, as tests and `make shot` use, remember a resize only while they run.
 
 ### Panel anatomy

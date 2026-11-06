@@ -402,7 +402,7 @@
   {
     "defaultKeys" : [
       {
-        "key" : "a",
+        "key" : "p",
         "mods" : [
           "shift",
           "cmd"
@@ -433,7 +433,7 @@
       {
         "key" : "p",
         "mods" : [
-          "shift",
+          "ctrl",
           "cmd"
         ]
       }

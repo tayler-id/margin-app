@@ -226,7 +226,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     /// has not answered by then keeps flushing after the panel is gone, up to 2 s a step.
     static let flushWait: Duration = .milliseconds(200)
 
-    /// The pin glyph beside the search field. ⌘⇧P toggles it too.
+    /// The pin glyph beside the search field. ⌃⌘P toggles it too.
     let pinButton = NSButton()
     private(set) var isPinned = false
 
@@ -379,7 +379,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         toast.onAction = nil
     }
 
-    /// ⌘⇧A: `page` takes the keyboard for the palette's field, and the panel remembers who had it.
+    /// ⇧⌘P: `page` takes the keyboard for the palette's field, and the panel remembers who had it.
     func giveKeysToPalette(_ page: NSView) {
         if beforePalette == nil { beforePalette = searchField.currentEditor() != nil ? searchField : panel.firstResponder }
         palettePage = page
