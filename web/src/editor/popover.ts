@@ -1,6 +1,7 @@
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import { type Command, type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { keyLabel } from "../commands/registry";
 import { toggleInline, toggleLink } from "./format";
 import { notProse } from "./slash";
 import { inside } from "./wikilinks";
@@ -15,7 +16,7 @@ export interface Box {
 interface Format {
   node: string;
   name: string;
-  keys: string;
+  readonly keys: string;
   glyph: string;
   run: Command;
 }
@@ -23,12 +24,19 @@ interface Format {
 const linkGlyph =
   '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.5 9.5l3-3"/><path d="M7 4.5l1-1a3 3 0 0 1 4.5 4.5l-1 1"/><path d="M9 11.5l-1 1a3 3 0 0 1-4.5-4.5l1-1"/></svg>';
 
-const formats: readonly Format[] = [
-  { node: "StrongEmphasis", name: "Bold", keys: "⌘B", glyph: "B", run: toggleInline("**") },
-  { node: "Emphasis", name: "Italic", keys: "⌘I", glyph: "I", run: toggleInline("*") },
-  { node: "Strikethrough", name: "Strikethrough", keys: "⇧⌘X", glyph: "S", run: toggleInline("~~") },
-  { node: "InlineCode", name: "Code", keys: "⇧⌘C", glyph: "&lt;/&gt;", run: toggleInline("`") },
-  { node: "Link", name: "Link", keys: "⌘K", glyph: linkGlyph, run: toggleLink },
+const format = (command: string, row: Omit<Format, "keys">): Format => ({
+  ...row,
+  get keys() {
+    return keyLabel(command) ?? "";
+  },
+});
+
+export const formats: readonly Format[] = [
+  format("editor.bold", { node: "StrongEmphasis", name: "Bold", glyph: "B", run: toggleInline("**") }),
+  format("editor.italic", { node: "Emphasis", name: "Italic", glyph: "I", run: toggleInline("*") }),
+  format("editor.strikethrough", { node: "Strikethrough", name: "Strikethrough", glyph: "S", run: toggleInline("~~") }),
+  format("editor.inlineCode", { node: "InlineCode", name: "Code", glyph: "&lt;/&gt;", run: toggleInline("`") }),
+  format("editor.link", { node: "Link", name: "Link", glyph: linkGlyph, run: toggleLink }),
 ];
 
 const gap = 8;

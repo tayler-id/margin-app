@@ -1,0 +1,39 @@
+import type { CommandId, CommandSpec, KeyChord, Mod } from "./keys";
+
+const chord = (key: string, ...mods: Mod[]): KeyChord => ({ key, mods });
+
+function row(id: string, title: string, group: string, keys: readonly KeyChord[], extra: Pick<CommandSpec, "fixed" | "gesture"> = {}): CommandSpec {
+  return { id: `editor.${id}` as CommandId, title, place: "editor", owner: "web", group, defaultKeys: keys, ...extra };
+}
+
+const fixed = { fixed: true } as const;
+const headings = [1, 2, 3, 4, 5, 6].map((level) => row(`heading${level}`, `Heading ${level}`, "Blocks", [chord(String(level), "cmd", "alt")]));
+
+/** Every command the editor runs, in the order the shortcut sheet lists each group. */
+export const editorCommands: readonly CommandSpec[] = [
+  row("continueList", "Continue a list or quote", "Lists", [chord("Enter")], fixed),
+  row("removeMark", "Remove a list or quote mark", "Lists", [chord("Backspace")], fixed),
+  row("nest", "Nest a list item", "Lists", [chord("Tab")], fixed),
+  row("unnest", "Unnest a list item", "Lists", [chord("Tab", "shift")], fixed),
+  row("bold", "Bold", "Format", [chord("b", "cmd")]),
+  row("italic", "Italic", "Format", [chord("i", "cmd")]),
+  row("strikethrough", "Strikethrough", "Format", [chord("x", "cmd", "shift")]),
+  row("inlineCode", "Inline code", "Format", [chord("c", "cmd", "shift")]),
+  row("link", "Link", "Links", [chord("k", "cmd")]),
+  ...headings,
+  row("paragraph", "Paragraph", "Blocks", [chord("0", "cmd", "alt")]),
+  row("bulletList", "Bullet list", "Blocks", [chord("8", "cmd", "shift")]),
+  row("numberedList", "Numbered list", "Blocks", [chord("7", "cmd", "shift")]),
+  row("taskItem", "Task item", "Blocks", [chord("t", "cmd", "shift")]),
+  row("toggleCheckbox", "Toggle the checkbox", "Blocks", [chord("l", "cmd", "shift")]),
+  row("fence", "Fenced code block", "Blocks", [chord("k", "cmd", "shift")]),
+  row("find", "Find", "Find", [chord("f", "cmd")]),
+  row("findReplace", "Find and replace", "Find", [chord("f", "cmd", "alt")]),
+  row("findNext", "Find next", "Find", [chord("g", "cmd")]),
+  row("findPrevious", "Find previous", "Find", [chord("g", "cmd", "shift")]),
+  row("useSelection", "Use selection for find", "Find", [chord("e", "cmd")]),
+  row("outline", "Outline", "Find", [chord("o", "cmd", "shift")]),
+  row("closeFind", "Close find or outline", "Find", [chord("Escape")], fixed),
+  row("openLink", "Open a link", "Links", [], { fixed: true, gesture: "⌘-click" }),
+  row("wikilink", "Link to a note", "Links", [], { fixed: true, gesture: "[[" }),
+];

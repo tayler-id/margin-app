@@ -1,6 +1,9 @@
 import { deleteMarkupBackward } from "@codemirror/lang-markdown";
-import { Prec } from "@codemirror/state";
+import { type Extension, Prec } from "@codemirror/state";
 import { type Command, keymap } from "@codemirror/view";
+import { chordLabel, cmKey, type Resolution } from "../commands/keys";
+import { resolved } from "../commands/registry";
+import { editorCommands } from "../commands/table";
 import { closeFind, findNext, findPrevious, openFind, useSelection } from "./find";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 import { continueList, indentListItems, outdentListItems } from "./lists";
@@ -29,39 +32,41 @@ const editing =
   (view) =>
     !view.state.readOnly && command(view);
 
-const headings: Shortcut[] = [1, 2, 3, 4, 5, 6].map((level) => ({ key: `Mod-Alt-${level}`, keys: `⌥⌘${level}`, action: `Heading ${level}`, group: "Blocks", run: setHeading(level) }));
+/** What each command in the table runs. Rows of the table that are not here are gestures. */
+const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> = {
+  "editor.continueList": { run: editing(continueList), preventDefault: false },
+  "editor.removeMark": { run: editing(deleteMarkupBackward), preventDefault: false },
+  "editor.nest": { run: indentListItems },
+  "editor.unnest": { run: outdentListItems },
+  "editor.bold": { run: toggleInline("**") },
+  "editor.italic": { run: toggleInline("*") },
+  "editor.strikethrough": { run: toggleInline("~~") },
+  "editor.inlineCode": { run: toggleInline("`") },
+  "editor.link": { run: toggleLink },
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [`editor.heading${level}`, { run: setHeading(level) }])),
+  "editor.paragraph": { run: setHeading(0) },
+  "editor.bulletList": { run: toggleList("bullet") },
+  "editor.numberedList": { run: toggleList("ordered") },
+  "editor.taskItem": { run: toggleList("task") },
+  "editor.toggleCheckbox": { run: toggleTaskBox },
+  "editor.fence": { run: toggleFence },
+  "editor.find": { run: (view) => openFind(view, false) },
+  "editor.findReplace": { run: (view) => openFind(view, true) },
+  "editor.findNext": { run: findNext },
+  "editor.findPrevious": { run: findPrevious },
+  "editor.useSelection": { run: useSelection },
+  "editor.outline": { run: openOutline },
+  "editor.closeFind": { run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
+};
 
-/**
- * Every key the editor binds, in the order the shortcut sheet lists each group. The editor's
- * keymap is built from this table and nothing else, so the sheet cannot miss a key.
- */
-export const editorShortcuts: readonly Shortcut[] = [
-  { key: "Enter", keys: "↩", action: "Continue a list or quote", group: "Lists", run: editing(continueList), preventDefault: false },
-  { key: "Backspace", keys: "⌫", action: "Remove a list or quote mark", group: "Lists", run: editing(deleteMarkupBackward), preventDefault: false },
-  { key: "Tab", keys: "Tab", action: "Nest a list item", group: "Lists", run: indentListItems },
-  { key: "Shift-Tab", keys: "⇧Tab", action: "Unnest a list item", group: "Lists", run: outdentListItems },
-  { key: "Mod-b", keys: "⌘B", action: "Bold", group: "Format", run: toggleInline("**") },
-  { key: "Mod-i", keys: "⌘I", action: "Italic", group: "Format", run: toggleInline("*") },
-  { key: "Mod-Shift-x", keys: "⇧⌘X", action: "Strikethrough", group: "Format", run: toggleInline("~~") },
-  { key: "Mod-Shift-c", keys: "⇧⌘C", action: "Inline code", group: "Format", run: toggleInline("`") },
-  { key: "Mod-k", keys: "⌘K", action: "Link", group: "Links", run: toggleLink },
-  ...headings,
-  { key: "Mod-Alt-0", keys: "⌥⌘0", action: "Paragraph", group: "Blocks", run: setHeading(0) },
-  { key: "Mod-Shift-8", keys: "⇧⌘8", action: "Bullet list", group: "Blocks", run: toggleList("bullet") },
-  { key: "Mod-Shift-7", keys: "⇧⌘7", action: "Numbered list", group: "Blocks", run: toggleList("ordered") },
-  { key: "Mod-Shift-t", keys: "⇧⌘T", action: "Task item", group: "Blocks", run: toggleList("task") },
-  { key: "Mod-Shift-l", keys: "⇧⌘L", action: "Toggle the checkbox", group: "Blocks", run: toggleTaskBox },
-  { key: "Mod-Shift-k", keys: "⇧⌘K", action: "Fenced code block", group: "Blocks", run: toggleFence },
-  { key: "Mod-f", keys: "⌘F", action: "Find", group: "Find", run: (view) => openFind(view, false) },
-  { key: "Mod-Alt-f", keys: "⌥⌘F", action: "Find and replace", group: "Find", run: (view) => openFind(view, true) },
-  { key: "Mod-g", keys: "⌘G", action: "Find next", group: "Find", run: findNext },
-  { key: "Mod-Shift-g", keys: "⇧⌘G", action: "Find previous", group: "Find", run: findPrevious },
-  { key: "Mod-e", keys: "⌘E", action: "Use selection for find", group: "Find", run: useSelection },
-  { key: "Mod-Shift-o", keys: "⇧⌘O", action: "Outline", group: "Find", run: openOutline },
-  { key: "Escape", keys: "Esc", action: "Close find or outline", group: "Find", run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
-  { keys: "⌘-click", action: "Open a link", group: "Links" },
-  { keys: "[[", action: "Link to a note", group: "Links" },
-];
+/** The command table with each row's command, as the shortcut sheet lists it. */
+export const editorShortcuts: readonly Shortcut[] = editorCommands.map(({ id, title, group, defaultKeys: [chord], gesture }) => ({
+  ...(chord ? { key: cmKey(chord) } : {}),
+  keys: gesture ?? (chord ? chordLabel(chord) : ""),
+  action: title,
+  group,
+  ...runs[id],
+}));
 
 /** The sheet's rows, with the six heading keys on one row. */
 export const sheetShortcuts: readonly Shortcut[] = editorShortcuts
@@ -69,6 +74,17 @@ export const sheetShortcuts: readonly Shortcut[] = editorShortcuts
   .map((row) => (row.action === "Heading 1" ? { ...row, keys: "⌥⌘1–6", action: "Heading 1 to 6" } : row));
 
 // Above CodeMirror's defaults, below the completion list's own keys, so Enter picks a completion.
-export const editorKeymap = Prec.high(
-  keymap.of(editorShortcuts.flatMap(({ key, run, preventDefault }) => (key && run ? [{ key, run, preventDefault: preventDefault ?? true }] : []))),
-);
+export function keymapFor({ keys }: Resolution): Extension {
+  return Prec.high(
+    keymap.of(
+      editorCommands.flatMap(({ id }) => {
+        const action = runs[id];
+        if (!action?.run) return [];
+        const { run, preventDefault = true } = action;
+        return (keys.get(id) ?? []).map((chord) => ({ key: cmKey(chord), run, preventDefault }));
+      }),
+    ),
+  );
+}
+
+export const editorKeymap = keymapFor(resolved());

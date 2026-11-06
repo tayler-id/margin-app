@@ -1,11 +1,13 @@
 import { type Completion, type CompletionContext, type CompletionResult, pickedCompletion } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
+import { keyLabel } from "../commands/registry";
 import type { ExtensionName } from "../flavors/names";
 import { code, inside } from "./wikilinks";
 
 export interface SlashItem {
   title: string;
-  keys?: string;
+  /** The keys of the command that does the same, read from the registry. */
+  readonly keys?: string | undefined;
   /** The row shows only when the note's flavor has one of these. */
   needs?: readonly ExtensionName[];
   /** The caret lands between `before` and `after`. */
@@ -13,16 +15,23 @@ export interface SlashItem {
   after?: string;
 }
 
+const keyed = (command: string, row: Omit<SlashItem, "keys">): SlashItem => ({
+  ...row,
+  get keys() {
+    return keyLabel(command);
+  },
+});
+
 /** The slash menu's rows, in order, SPEC "Editor typography" U17. */
 export const slashItems: readonly SlashItem[] = [
-  { title: "Heading 1", keys: "⌥⌘1", before: "# " },
-  { title: "Heading 2", keys: "⌥⌘2", before: "## " },
-  { title: "Heading 3", keys: "⌥⌘3", before: "### " },
-  { title: "Bullet list", keys: "⇧⌘8", before: "- " },
-  { title: "Numbered list", keys: "⇧⌘7", before: "1. " },
-  { title: "Task", keys: "⇧⌘T", before: "- [ ] " },
+  keyed("editor.heading1", { title: "Heading 1", before: "# " }),
+  keyed("editor.heading2", { title: "Heading 2", before: "## " }),
+  keyed("editor.heading3", { title: "Heading 3", before: "### " }),
+  keyed("editor.bulletList", { title: "Bullet list", before: "- " }),
+  keyed("editor.numberedList", { title: "Numbered list", before: "1. " }),
+  keyed("editor.taskItem", { title: "Task", before: "- [ ] " }),
   { title: "Quote", before: "> " },
-  { title: "Code block", keys: "⇧⌘K", before: "```\n", after: "\n```" },
+  keyed("editor.fence", { title: "Code block", before: "```\n", after: "\n```" }),
   { title: "Table", before: "| ", after: " |  |\n| --- | --- |\n|  |  |" },
   { title: "Divider", before: "---\n\n" },
   { title: "Image", before: "![](", after: ")" },
