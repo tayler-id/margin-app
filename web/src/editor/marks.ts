@@ -17,7 +17,11 @@ export interface Mark {
 /** The hideable marks in `ranges`, in document order. Nothing here can change the document. */
 export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; to: number }[], remoteImages = false): Mark[] {
   const marks: Mark[] = [];
-  const add = (from: number, to: number, kind: MarkKind) => marks.push({ from, to, kind, line: doc.lineAt(from).number });
+  const oneLine = (from: number, to: number) => doc.lineAt(from).number === doc.lineAt(to).number;
+  // A plugin may not replace a line break, so a mark that crosses one stays in view.
+  const add = (from: number, to: number, kind: MarkKind) => {
+    if (oneLine(from, to)) marks.push({ from, to, kind, line: doc.lineAt(from).number });
+  };
   const spaceAfter = (at: number) => (doc.sliceString(at, at + 1) === " " ? 1 : 0);
   for (const { from, to } of ranges) {
     tree.iterate({
@@ -68,7 +72,7 @@ export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; 
           // Brackets with no target, like [TOC], are text the note means to show.
           const link = node.node;
           const [open, close] = link.getChildren("LinkMark");
-          if (open && close && (link.getChild("URL") || link.getChild("LinkLabel"))) {
+          if (open && close && (link.getChild("URL") || link.getChild("LinkLabel")) && oneLine(close.from, link.to)) {
             add(open.from, open.to, "linkTarget");
             add(close.from, link.to, "linkTarget");
           }

@@ -132,3 +132,17 @@ test("hiddenMarks shows the lines it is told to, for find's matches", () => {
   const { state, marks } = parsed(three, EditorSelection.single(1));
   expect(hiddenMarks(marks, state.selection, state.doc, new Set([5])).map(({ line }) => line)).toEqual([3, 3]);
 });
+
+// A plugin may not replace a line break (M12b-P1-1).
+for (const text of ["![a diagram of\nthe flow](flow.png)", '[docs](https://x.test "first\nsecond")', '![a](b.png "first\nsecond")', "a *b\nc* d", "a [b\nc](d.md) e"]) {
+  test(`no mark crosses a line break in ${JSON.stringify(text)}`, () => {
+    const { state, marks } = parsed(text);
+    const crossing = marks.filter(({ from, to }) => state.doc.lineAt(from).number !== state.doc.lineAt(to).number);
+    expect(crossing.map(({ from, to, kind }) => [kind, text.slice(from, to)])).toEqual([]);
+  });
+}
+
+test("a link whose target crosses a line keeps both its halves in view", () => {
+  const text = '[docs](https://x.test "first\nsecond")';
+  expect(read(text, parsed(text).marks)).toEqual([]);
+});

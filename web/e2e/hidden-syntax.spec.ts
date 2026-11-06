@@ -244,3 +244,19 @@ test("with the setting off nothing hides", async ({ page }) => {
   expect((await lines(page))[0]).toBe("# Title");
   expect((await lines(page))[2]).toContain("**bold**");
 });
+
+// M12b-P1-1: alt text and a link title can run onto a second line, and a plugin may not replace a
+// line break. The note still has to render, with marks elsewhere hidden.
+for (const [name, text] of [
+  ["an image's alt text", "![a diagram of\nthe flow](flow.png)"],
+  ["a link's title", '[docs](https://x.test "first\nsecond")'],
+] as const) {
+  test(`${name} on two lines leaves the note rendering and other marks hidden`, async ({ page }) => {
+    const failures: string[] = [];
+    page.on("pageerror", (error) => failures.push(error.message));
+    page.on("console", (message) => { if (message.type() === "error") failures.push(message.text()); });
+    await open(page, `Top\n\n${text}\n\nA **bold** word\n`);
+    await expect(page.locator(".cm-line").filter({ hasText: "bold" })).toHaveText("A bold word");
+    expect(failures).toEqual([]);
+  });
+}
