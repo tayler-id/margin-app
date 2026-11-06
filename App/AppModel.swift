@@ -395,6 +395,23 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         onKeysResolved?(resolved, problem)
     }
 
+    /// One edit from the Shortcuts pane, which shows the result once the page has resolved it.
+    func changeShortcut(_ id: String, _ change: KeyBindingsFile.Change) async {
+        guard let bindingsFile else { return }
+        do {
+            try KeyBindingsFile.apply(change, to: id, in: bindingsFile)
+        } catch {
+            log.error("could not write keybindings.json: \(String(describing: error), privacy: .public)")
+        }
+        await loadBindings()
+    }
+
+    func resetShortcuts() async {
+        guard let bindingsFile else { return }
+        try? FileManager.default.removeItem(at: bindingsFile)
+        await loadBindings()
+    }
+
     /// Reads the file again each time something changes it.
     func watchBindings() {
         guard let bindingsFile, let watcher = FolderWatcher(root: bindingsFile.deletingLastPathComponent()) else { return }

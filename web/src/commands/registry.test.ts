@@ -77,6 +77,16 @@ test("the bindings reply has the fields native's strict decoder expects", () => 
   expect(reply.commands.map(({ id }) => id)).not.toContain("editor.openLink");
 });
 
+test("the bindings reply lists commands in the sheet's group order", () => {
+  setNativeCommands([
+    { id: "native.terminate", title: "Quit", place: "panel", group: "Margin", defaultKeys: [] },
+    { id: "native.newNote", title: "New Note", place: "panel", group: "Note", defaultKeys: [] },
+  ]);
+  const ids = resolvedKeys().commands.map(({ id }) => id);
+  expect(ids[0]).toBe("native.newNote");
+  expect(ids.at(-1)).toBe("native.terminate");
+});
+
 test("the slash menu's keycaps follow a rebind and an unbind", () => {
   const row = (title: string) => slashItems.find((item) => item.title === title);
   expect(row("Heading 1")?.keys).toBe("⌥⌘1");

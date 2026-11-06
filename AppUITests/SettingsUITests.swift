@@ -132,6 +132,25 @@ final class SettingsUITests: XCTestCase {
         XCTAssertNotEqual(before.pngRepresentation, after.pngRepresentation, "the panel looks different")
     }
 
+    /// SPEC "Commands": the Shortcuts tab rebinds Bold, and the new key formats in the editor.
+    @MainActor
+    func testRebindingBoldInSettingsChangesTheKeyInTheEditor() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "word\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        settings.radioButtons["Shortcuts"].click()
+        let field = settings.descendants(matching: .any)["Shortcut-editor.bold"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the Bold row is there")
+        field.click()
+        app.typeKey("j", modifierFlags: .command)
+        backToThePanel(app, from: settings)
+        app.typeKey(XCUIKeyboardKey.tab.rawValue, modifierFlags: [])
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey("j", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["**word**"].waitForExistence(timeout: 5) || app.panel.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS '**word**'")).firstMatch.waitForExistence(timeout: 5), "the new key formats the note")
+    }
+
     /// ⌘+ in the panel shows in Settings at once, even with Settings already open behind it.
     @MainActor
     func testTheTextSizeKeysShowInSettings() throws {

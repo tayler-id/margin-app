@@ -178,7 +178,9 @@ A row marked fixed shows on the sheet only. Enter in a list, Tab, Esc, ⌘-click
 
 ⌘⇧A opens the command palette over the panel. Typing filters titles, ignoring case and diacritics as search does, ↑ and ↓ move on the neutral `--chosen` surface, Enter runs the command, each row shows its keys as keycaps, rows group under the kickers Panel, Search field and Editor, and Esc closes it and returns focus. The page runs a web command itself and asks native to run a native one through its menu item.
 
-User bindings live in `~/Library/Application Support/Margin/keybindings.json`, as `{"version": 1, "bindings": {"<command id>": [{"key": "b", "mods": ["cmd"]}]}}`, where `null` unbinds a command. Margin reads the file at launch and when it changes. A file that fails to parse keeps the defaults and Settings shows the reason. The Shortcuts pane in Settings lists every command that is not fixed with a recorder, names both commands in a collision, and writes the file.
+User bindings live in `~/Library/Application Support/Margin/keybindings.json`, as `{"version": 1, "bindings": {"<command id>": [{"key": "b", "mods": ["cmd"]}]}}`, where `null` unbinds a command. Margin reads the file at launch and when it changes. A file that fails to parse keeps the defaults and Settings shows the reason. An edit moves a file that does not parse to `keybindings.json.bad` before it writes, since it may be the user's own work. An isolated run keeps its file in a temp folder.
+
+Settings has two panes, General and Shortcuts, under a segmented control. The Shortcuts pane lists every command that is not fixed, by group, with a filter that ignores case and diacritics. A click on a command's keys records the next chord. Esc cancels, Delete alone unbinds, and a plain key is not a shortcut, so it needs ⌘, ⌃ or ⌥. A chord records the key under the Shift, since AppKit reports ⇧8 as `*` and the keymap and the menu match `8`. Reset beside a changed command takes it back to its default, and Reset All removes the file. The pane names both commands in a collision and says when macOS keeps a key.
 
 ### Out of scope for v1
 

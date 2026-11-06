@@ -1,6 +1,6 @@
 import type { KeyChordRow, NativeCommand, ResolvedKeys } from "../bridge/protocol";
 import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resolution, resolveKeys, type UserBindings } from "./keys";
-import { editorCommands } from "./table";
+import { editorCommands, groupOrder } from "./table";
 
 let native: readonly CommandSpec[] = [];
 let user: UserBindings = { version: 1, bindings: {} };
@@ -29,12 +29,18 @@ export function setUserBindings(next: UserBindings): void {
 
 const row = ({ key, mods }: KeyChord): KeyChordRow => ({ key, mods: [...mods] });
 
+const groupRank = ({ group }: CommandSpec) => {
+  const at = groupOrder.indexOf(group);
+  return at < 0 ? groupOrder.length : at;
+};
+
 /** What native needs after bindings change: every command's real keys, and what went wrong. */
 export function resolvedKeys(): ResolvedKeys {
   const { keys, conflicts, textSystem } = resolved();
   return {
     commands: allCommands()
       .filter(({ gesture }) => !gesture)
+      .sort((one, other) => groupRank(one) - groupRank(other))
       .map(({ id, title, place, group, defaultKeys, fixed }) => ({ id, title, place, group, keys: (keys.get(id) ?? []).map(row), defaultKeys: defaultKeys.map(row), ...(fixed ? { fixed } : {}) })),
     conflicts: conflicts.map(({ chord, ids }) => ({ chord: row(chord), ids: [...ids] })),
     textSystem: textSystem.map(({ chord, id }) => ({ chord: row(chord), id })),

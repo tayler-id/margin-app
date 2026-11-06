@@ -6,6 +6,43 @@ import SwiftUI
 /// What the Settings window shows and does. Native code fills it and acts on its callbacks.
 @MainActor @Observable final class SettingsModel {
     private(set) var shortcuts = ResolvedKeys(commands: [], conflicts: [], textSystem: [])
+    @ObservationIgnored var onShortcutChange: (String, KeyBindingsFile.Change) -> Void = { _, _ in }
+    @ObservationIgnored var onResetShortcuts: () -> Void = {}
+
+    func changeShortcut(_ id: String, _ change: KeyBindingsFile.Change) {
+        onShortcutChange(id, change)
+    }
+
+    func resetShortcuts() {
+        onResetShortcuts()
+    }
+
+    /// The commands a user can rebind, by group in the page's order. `query` ignores case and diacritics.
+    func shortcutGroups(matching query: String) -> [(name: String, commands: [ResolvedCommand])] {
+        let wanted = query.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespaces)
+        var groups: [(name: String, commands: [ResolvedCommand])] = []
+        for command in shortcuts.commands where command.fixed != true {
+            let title = command.title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            guard wanted.isEmpty || title.contains(wanted) else { continue }
+            if let at = groups.firstIndex(where: { $0.name == command.group }) {
+                groups[at].commands.append(command)
+            } else {
+                groups.append((command.group, [command]))
+            }
+        }
+        return groups
+    }
+
+    /// One sentence for each key that does not do what the pane shows.
+    var shortcutWarnings: [String] {
+        let title = { [shortcuts] (id: String) in shortcuts.commands.first { $0.id == id }?.title ?? id }
+        let conflicts = shortcuts.conflicts.map { conflict -> String in
+            let titles = conflict.ids.map(title)
+            guard titles.count > 2, let last = titles.last else { return "\(conflict.chord.label) is on both \(titles.joined(separator: " and "))." }
+            return "\(conflict.chord.label) is on \(titles.dropLast().joined(separator: ", ")) and \(last)."
+        }
+        return conflicts + shortcuts.textSystem.map { "macOS keeps \($0.chord.label) in the editor, so it does not run \(title($0.id))." }
+    }
     /// Why keybindings.json is not in use.
     private(set) var shortcutsProblem: String?
     /// The notes folder, nil before the first run picks one.
@@ -127,7 +164,31 @@ struct SettingsView: View {
         Binding(get: { model.editor[keyPath: path] }, set: { model.change(make($0)) })
     }
 
+    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts" }
+    @State private var pane = Pane.general
+
     var body: some View {
+        VStack(spacing: 0) {
+            Picker("Settings pane", selection: $pane) {
+                ForEach(Pane.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 12)
+            .accessibilityIdentifier("SettingsPane")
+            switch pane {
+            case .general: general
+            case .shortcuts: ShortcutsPane(model: model)
+            }
+        }
+        .tint(Color(nsColor: .labelColor))
+        .focusEffectDisabled()
+        .frame(width: 480)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var general: some View {
         Form {
             Section {
                 LabeledContent("Notes folder") {
@@ -143,11 +204,6 @@ struct SettingsView: View {
                             .disabled(model.folder == nil)
                             .accessibilityIdentifier("ShowNotesFolder")
                     }
-                }
-                if let problem = model.shortcutsProblem {
-                    Label(problem, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.primary)
-                        .accessibilityIdentifier("ShortcutsProblem")
                 }
                 if let problem = model.folderProblem {
                     Label(problem, systemImage: "exclamationmark.triangle")
@@ -220,10 +276,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .tint(Color(nsColor: .labelColor))
-        .focusEffectDisabled()
-        .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

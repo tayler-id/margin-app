@@ -41,7 +41,8 @@ import OSLog
         model = AppModel(editor: editor, settings: settings)
         // Isolated runs, tests among them, keep pins in memory and never touch the user's pins.json.
         model.pins = PinStore(file: isolated ? nil : PinStore.standardFile)
-        model.bindingsFile = isolated ? nil : KeyBindingsFile.standardFile
+        // An isolated run gets a file of its own, so the Shortcuts pane works in the e2e suite.
+        model.bindingsFile = isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/keybindings.json") : KeyBindingsFile.standardFile
         super.init()
         if !isolated {
             panel.rememberedSize = settings.panelSize
@@ -184,6 +185,8 @@ import OSLog
             }
         }
         model.onKeysResolved = { [weak self] keys, problem in self?.show(keys, problem: problem) }
+        settingsWindow.model.onShortcutChange = { [model] id, change in Task { await model.changeShortcut(id, change) } }
+        settingsWindow.model.onResetShortcuts = { [model] in Task { await model.resetShortcuts() } }
         Task { [model] in
             await model.sendSettings()
             await model.sendCommands()
