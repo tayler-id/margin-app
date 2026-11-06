@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openEditorPage, receive } from "./editor-page";
+import { openEditorPage, receive, scrollToEnd } from "./editor-page";
 
 // WebKit scrolls toward the caret when the editor takes focus, and the caret of a note opened and
 // then scrolled sits off screen, so the text moved a line under the pointer on the first click.
@@ -12,10 +12,7 @@ async function openScrolled(page: Page, hide = false, text = note): Promise<void
   await receive(page, { type: "setSettings", settings: settings(hide) });
   await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text, profile: "all" });
   await page.locator(".cm-line").first().waitFor();
-  await page.locator(".cm-scroller").evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-  });
-  await page.locator(".cm-line", { hasText: "more" }).waitFor();
+  await scrollToEnd(page, "more");
   await page.waitForTimeout(150);
 }
 
@@ -82,10 +79,7 @@ for (const [name, focus] of [["first", false], ["later", true]] as const) {
     await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: note, profile: "all" });
     await page.locator(".cm-line").first().waitFor();
     if (focus) await page.locator(".cm-content").focus();
-    await page.locator(".cm-scroller").evaluate((node) => {
-      node.scrollTop = node.scrollHeight;
-    });
-    await page.locator(".cm-line", { hasText: "more" }).waitFor();
+    await scrollToEnd(page, "more");
     await page.waitForTimeout(150);
     const box = await wordBox(page, "word");
     await page.keyboard.down("Shift");

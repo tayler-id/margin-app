@@ -130,6 +130,72 @@ final class ShortcutsPaneTests: XCTestCase {
         XCTAssertEqual(KeyBindingsFile.read(file), .bindings(["editor.bold": [cmdJ]]))
     }
 
+    /// M13-P2-1: Reset All must not be the way a hand-written file disappears.
+    func testResetAllMovesABrokenFileAsideRatherThanDeletingIt() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("{ my notes".utf8).write(to: file)
+        try KeyBindingsFile.removeAll(in: file)
+        XCTAssertEqual(KeyBindingsFile.read(file), .missing)
+        XCTAssertEqual(try String(contentsOf: file.appendingPathExtension("bad"), encoding: .utf8), "{ my notes")
+    }
+
+    /// M13-P2-2: a second broken file keeps the first one's copy.
+    func testASecondBrokenFileLeavesTheFirstCopyAlone() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("first".utf8).write(to: file)
+        try KeyBindingsFile.apply(.keys([cmdJ]), to: "editor.bold", in: file)
+        try Data("second".utf8).write(to: file)
+        try KeyBindingsFile.apply(.keys([cmdJ]), to: "editor.bold", in: file)
+        XCTAssertEqual(try String(contentsOf: file.appendingPathExtension("bad"), encoding: .utf8), "first")
+        XCTAssertEqual(try String(contentsOf: file.appendingPathExtension("bad2"), encoding: .utf8), "second")
+    }
+
+    /// M13-P2-3: an uppercase letter is Shift to the menu and plain to the page, so it reads as one thing.
+    func testAHandWrittenKeyReadsTheSameInTheMenuAndThePage() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"version": 1, "bindings": {"editor.bold": [{"key": "B", "mods": ["cmd"]}]}}"#.utf8).write(to: file)
+        XCTAssertEqual(KeyBindingsFile.read(file), .bindings(["editor.bold": [cmdB]]))
+    }
+
+    func testAKeyNameNobodyKnowsSaysSo() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"version": 1, "bindings": {"editor.bold": [{"key": "return", "mods": ["cmd"]}]}}"#.utf8).write(to: file)
+        XCTAssertEqual(KeyBindingsFile.read(file), .broken("keybindings.json has a bad value at bindings.editor.bold."))
+    }
+
+    /// M13-P2-7: recording takes only the Settings window's keys, and a click elsewhere ends it.
+    func testRecordingLeavesOtherWindowsKeysAlone() throws {
+        var ended: [KeyBindingsFile.Change?] = []
+        let session = ChordSession(window: NSWindow()) { ended.append($0) }
+        let event = try press(38, "j", .command)
+        XCTAssertTrue(session.key(event) === event, "a key in another window passes through")
+        XCTAssertTrue(ended.isEmpty)
+    }
+
+    func testRecordingEndsWithAChordAClearOrEsc() throws {
+        var ended: [KeyBindingsFile.Change?] = []
+        let session = ChordSession(window: nil) { ended.append($0) }
+        XCTAssertNil(session.key(try press(38, "j", .command)))
+        XCTAssertNil(session.key(try press(51, "\u{7F}")))
+        XCTAssertNil(session.key(try press(53, "\u{1B}")))
+        XCTAssertEqual(ended, [.keys([cmdJ]), .unbind, nil])
+    }
+
+    func testAPlainKeyIsSwallowedAndRecordingGoesOn() throws {
+        var ended: [KeyBindingsFile.Change?] = []
+        let session = ChordSession(window: nil) { ended.append($0) }
+        XCTAssertNil(session.key(try press(38, "j")))
+        XCTAssertTrue(ended.isEmpty)
+    }
+
+    func testAClickEndsRecordingAndStillLands() throws {
+        var ended: [KeyBindingsFile.Change?] = []
+        let session = ChordSession(window: nil) { ended.append($0) }
+        let click = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        XCTAssertTrue(session.click(click) === click)
+        XCTAssertEqual(ended, [nil])
+    }
+
     func testAChangeWritesTheFileAndReadsItBack() async throws {
         let editor = FakeEditor()
         editor.bindingsReply = ResolvedKeys(commands: [], conflicts: [], textSystem: [])

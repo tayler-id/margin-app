@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { extname, join, normalize } from "node:path";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 export const webRoot = join(import.meta.dirname, "..", "..", "App", "Resources", "Web");
 export const origin = "https://margin.test";
@@ -70,6 +70,19 @@ export async function openEditorPage(
 
 export function sent(page: Page): Promise<unknown[]> {
   return page.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent);
+}
+
+/**
+ * Scrolls the editor to its end until `text` is drawn. openDocument scrolls to the caret in
+ * CodeMirror's next measure, which on a busy Mac lands after this scroll and undoes it.
+ */
+export async function scrollToEnd(page: Page, text: string): Promise<void> {
+  await expect(async () => {
+    await page.locator(".cm-scroller").evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+    });
+    await page.locator(".cm-line", { hasText: text }).first().waitFor({ timeout: 500 });
+  }).toPass({ timeout: 15000 });
 }
 
 export function receive(page: Page, message: unknown): Promise<unknown> {

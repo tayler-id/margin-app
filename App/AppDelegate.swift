@@ -167,6 +167,7 @@ import OSLog
     }
 
     private func startModel() {
+        panel.onClosedOverPalette = { [editor] in Task { _ = try? await editor.send(.closePalette) } }
         editor.onPaletteClosed = { [panel] closed in
             panel.paletteClosed(restore: closed.ran != .page)
             guard closed.ran == .native, let id = closed.id else { return }

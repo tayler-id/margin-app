@@ -380,15 +380,19 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
 
     /// ⌘⇧A: `page` takes the keyboard for the palette's field, and the panel remembers who had it.
-    func giveKeysToPalette(_ page: NSResponder) {
+    func giveKeysToPalette(_ page: NSView) {
         if beforePalette == nil { beforePalette = searchField.currentEditor() != nil ? searchField : panel.firstResponder }
+        palettePage = page
         panel.makeFirstResponder(page)
     }
 
-    /// `restore` is false when a command ran in the page, which leaves the caret in the note.
+    /// `restore` is false when a command ran in the page, which leaves the caret in the note. A menu
+    /// key can move the keyboard while the palette is open, and that move stands.
     func paletteClosed(restore: Bool) {
-        if restore, let beforePalette { panel.makeFirstResponder(beforePalette) }
+        let pageHasKeys = palettePage.map { (panel.firstResponder as? NSView)?.isDescendant(of: $0) == true } ?? false
+        if restore, pageHasKeys, let beforePalette { panel.makeFirstResponder(beforePalette) }
         beforePalette = nil
+        palettePage = nil
     }
 
     func focusSearch() {
@@ -451,6 +455,9 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
     private var tookFocus = false
     private var beforePalette: NSResponder?
+    private var palettePage: NSView?
+    /// The panel closed with the palette open. A page in an ordered-out panel may never hear of it.
+    var onClosedOverPalette: (() -> Void)?
     private var fullScreenKeys: Any?
     private static let fKeyCode: UInt16 = 3
     private static let globeKeyCode: UInt16 = 63
@@ -540,6 +547,10 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             stopWatchingOutsideClicks()
             stopWatchingFullScreenKeys()
             expandedFrom = nil
+            if beforePalette != nil {
+                paletteClosed(restore: false)
+                onClosedOverPalette?()
+            }
             orderOut(panel)
             if tookFocus {
                 tookFocus = false

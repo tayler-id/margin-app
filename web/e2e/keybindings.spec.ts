@@ -69,6 +69,69 @@ test("a panel command taking an editor key frees the editor's keymap of it", asy
   await expect(firstLine(page)).toHaveText("word");
 });
 
+// M13-P1-1: CodeMirror's default keymap sits under the table's, so a chord the table freed fell through to it.
+test("a freed key does nothing, though CodeMirror's defaults bind it to delete the line", async ({ page }) => {
+  await open(page, "keep this line\nand this one\n");
+  await page.keyboard.press("ArrowDown");
+  await receive(page, { type: "bindings", bindings: { "editor.fence": null } });
+  await page.keyboard.press("Meta+Shift+k");
+  await expect(page.locator(".cm-line")).toHaveText(["keep this line", "and this one", ""]);
+});
+
+test("a key moved to another command's chord frees the old chord too", async ({ page }) => {
+  await open(page, "keep this line\n");
+  await receive(page, { type: "bindings", bindings: { "editor.fence": [cmdJ] } });
+  await page.keyboard.press("Meta+Shift+k");
+  await expect(firstLine(page)).toHaveText("keep this line");
+});
+
+test("an unbound Select All or Undo leaves those keys doing nothing in the note", async ({ page }) => {
+  await open(page, "word\n");
+  const selectAll = { id: "native.selectAll", title: "Select All", place: "panel", group: "Edit", defaultKeys: [{ key: "a", mods: ["cmd"] }] };
+  const undo = { id: "native.undo", title: "Undo", place: "panel", group: "Edit", defaultKeys: [{ key: "z", mods: ["cmd"] }] };
+  await receive(page, { type: "commands", list: [selectAll, undo] });
+  await receive(page, { type: "bindings", bindings: { "native.selectAll": null, "native.undo": null } });
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("x");
+  await page.keyboard.press("Meta+z");
+  await expect(firstLine(page)).toHaveText("xword");
+  await page.keyboard.press("Meta+a");
+  expect(await page.evaluate(() => String(window.getSelection()))).toBe("");
+});
+
+test("a key still bound in the menu is left to the menu, so its default keeps working", async ({ page }) => {
+  await open(page, "word\n");
+  await receive(page, { type: "commands", list: [{ id: "native.undo", title: "Undo", place: "panel", group: "Edit", defaultKeys: [{ key: "z", mods: ["cmd"] }] }] });
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.type("x");
+  await expect(firstLine(page)).toHaveText("xword");
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Meta+z");
+  await expect(firstLine(page)).toHaveText("word");
+});
+
+test("a text system key is never blocked, so ⌘⌫ still deletes to the start of the line in the note", async ({ page }) => {
+  await open(page, "word\n");
+  await receive(page, { type: "commands", list: [{ id: "native.trashNote", title: "Move to Trash", place: "panel", group: "Note", defaultKeys: [{ key: "Backspace", mods: ["cmd"] }] }] });
+  await receive(page, { type: "bindings", bindings: { "native.trashNote": null } });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Meta+ArrowRight");
+  await page.keyboard.press("Meta+Backspace");
+  await expect(firstLine(page)).toHaveText("");
+});
+
+test("the palette closes when native says so, and says nothing back", async ({ page }) => {
+  await open(page);
+  await receive(page, { type: "showPalette" });
+  await expect(page.getByRole("dialog", { name: "Commands" })).toBeVisible();
+  await receive(page, { type: "closePalette" });
+  await expect(page.getByRole("dialog", { name: "Commands" })).toBeHidden();
+  await receive(page, { type: "closePalette" });
+  const closes = await page.evaluate(() => (window as unknown as { __sent: { type: string }[] }).__sent.filter(({ type }) => type === "paletteClosed"));
+  expect(closes).toEqual([]);
+});
+
 test("the sheet shows a rebind", async ({ page }) => {
   await open(page);
   await receive(page, { type: "bindings", bindings: { "editor.bold": [cmdJ] } });

@@ -15,7 +15,7 @@ import { openOutline, outlineInNote } from "./editor/outline";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
-import { togglePalette } from "./editor/palette";
+import { closePalette, togglePalette } from "./editor/palette";
 import { keymapFor, runEditorCommand } from "./editor/shortcuts";
 import { resolved, resolvedKeys, setNativeCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
@@ -507,6 +507,9 @@ connect((message: NativeToWeb) => {
       return resolvedKeys();
     case "showShortcuts":
       toggleShortcutSheet(() => view.focus());
+      return null;
+    case "closePalette":
+      closePalette();
       return null;
     case "showPalette":
       togglePalette({

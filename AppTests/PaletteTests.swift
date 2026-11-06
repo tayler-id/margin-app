@@ -93,6 +93,36 @@ final class PaletteTests: XCTestCase {
         XCTAssertNotNil(panel.searchField.currentEditor())
     }
 
+    /// M13-P2-5: ⌘L while the palette is open moves the keyboard, and the page's close must not undo it.
+    func testAMoveWhileThePaletteIsOpenStands() {
+        let panel = openPanel()
+        let page = NSTextView()
+        let other = NSTextView()
+        panel.panel.contentView?.addSubview(page)
+        panel.panel.contentView?.addSubview(other)
+        panel.focusSearch()
+        panel.giveKeysToPalette(page)
+        panel.panel.makeFirstResponder(other)
+        panel.paletteClosed(restore: true)
+        XCTAssertTrue(panel.panel.firstResponder === other)
+    }
+
+    /// M13-P2-4: a page in an ordered-out panel may never see a blur, so native closes the palette itself.
+    func testThePanelClosingOverThePaletteTellsThePageAndForgetsTheKeyboard() async {
+        let panel = openPanel()
+        let page = NSTextView()
+        panel.panel.contentView?.addSubview(page)
+        var told = 0
+        panel.onClosedOverPalette = { told += 1 }
+        panel.focusSearch()
+        panel.giveKeysToPalette(page)
+        await panel.close().value
+        XCTAssertEqual(told, 1)
+        panel.open(below: nil)
+        await panel.close().value
+        XCTAssertEqual(told, 1, "a close with no palette open says nothing")
+    }
+
     func testThePagesCloseReachesTheHost() async throws {
         let host = EditorHost(webRoot: FileManager.default.temporaryDirectory.appendingPathComponent("no-web-\(UUID().uuidString)"))
         var closed: [PaletteClosed] = []

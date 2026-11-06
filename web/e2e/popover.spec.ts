@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openEditorPage, receive } from "./editor-page";
+import { openEditorPage, receive, scrollToEnd } from "./editor-page";
 
 // SPEC "Editor typography", selection popover (U18).
 const text = "First line of text\n\nA word to select here\n\n`code` and more\n\nLast line";
@@ -209,10 +209,7 @@ test("it sits in the right place when the editor starts lower on the page", asyn
 
 test("a scroll hides it", async ({ page }) => {
   await open(page, `${"Filler line\n\n".repeat(60)}A word to select here`, { height: 300 });
-  await page.locator(".cm-scroller").evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-  });
-  await line(page, "word").waitFor();
+  await scrollToEnd(page, "word");
   await drag(page, "word");
   await expect(popover(page)).toBeVisible();
   await page.locator(".cm-scroller").evaluate((node) => {
@@ -223,10 +220,7 @@ test("a scroll hides it", async ({ page }) => {
 
 test("a scroll event that moved nothing leaves it open", async ({ page }) => {
   await open(page, `${"Filler line\n\n".repeat(60)}A word to select here`, { height: 300 });
-  await page.locator(".cm-scroller").evaluate((node) => {
-    node.scrollTop = node.scrollHeight;
-  });
-  await line(page, "word").waitFor();
+  await scrollToEnd(page, "word");
   await drag(page, "word");
   await expect(popover(page)).toBeVisible();
   await page.locator(".cm-scroller").evaluate((node) => node.dispatchEvent(new Event("scroll")));

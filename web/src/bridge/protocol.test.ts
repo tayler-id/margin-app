@@ -66,6 +66,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   bindings: { type: "bindings", bindings: { "editor.bold": [{ key: "j", mods: ["cmd"] }], "native.newNote": null } },
   showShortcuts: { type: "showShortcuts" },
   showPalette: { type: "showPalette" },
+  closePalette: { type: "closePalette" },
 };
 
 const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T }> } = {

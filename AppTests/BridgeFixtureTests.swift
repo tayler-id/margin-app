@@ -53,6 +53,7 @@ final class BridgeFixtureTests: XCTestCase {
             "bindings": .bindings(Bindings(bindings: ["editor.bold": [KeyChord(key: "j", mods: [.cmd])], "native.newNote": nil])),
             "showShortcuts": .showShortcuts,
             "showPalette": .showPalette,
+            "closePalette": .closePalette,
             "runCommand": .runCommand(RunCommand(name: "toggleBold")),
         ]
         XCTAssertEqual(try names(in: "native-to-web"), Set(expected.keys))

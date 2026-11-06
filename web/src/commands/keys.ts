@@ -105,6 +105,23 @@ function better(one: Claim, other: Claim): number {
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
+/**
+ * The default keys no command holds now. CodeMirror's own keymap sits under the table's, so one of
+ * these would fall through to it, and ⇧⌘K there deletes the line. A text system key stays out,
+ * since macOS keeps it in the editor whatever the table says.
+ */
+export function freedChords(specs: readonly CommandSpec[], { bound }: Resolution): readonly KeyChord[] {
+  const held = new Set([...bound.keys()].map((slot) => slot.slice(slot.indexOf(":") + 1)));
+  const freed = new Map<string, KeyChord>();
+  for (const { defaultKeys } of specs) {
+    for (const chord of defaultKeys) {
+      const name = chordName(chord);
+      if (!held.has(name) && !textSystemChords.has(name) && !chord.mods.includes("fn")) freed.set(name, chord);
+    }
+  }
+  return [...freed.values()];
+}
+
 /** What each chord does, given the table and the user's bindings. SPEC "Commands" gives the rules. */
 export function resolveKeys(specs: readonly CommandSpec[], user: UserBindings): Resolution {
   const claims = specs.flatMap((spec, row) => claimsOf(spec, row, user));

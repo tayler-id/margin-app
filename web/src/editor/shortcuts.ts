@@ -1,8 +1,8 @@
 import { deleteMarkupBackward } from "@codemirror/lang-markdown";
 import { type Extension, Prec } from "@codemirror/state";
 import { type Command, type EditorView, keymap } from "@codemirror/view";
-import { chordLabel, cmKey, type Resolution } from "../commands/keys";
-import { resolved } from "../commands/registry";
+import { chordLabel, cmKey, freedChords, type Resolution } from "../commands/keys";
+import { allCommands, resolved } from "../commands/registry";
 import { editorCommands } from "../commands/table";
 import { closeFind, findNext, findPrevious, openFind, useSelection } from "./find";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
@@ -74,7 +74,8 @@ export function runEditorCommand(id: string, view: EditorView): void {
 }
 
 // Above CodeMirror's defaults, below the completion list's own keys, so Enter picks a completion.
-export function keymapFor({ keys }: Resolution): Extension {
+export function keymapFor(resolution: Resolution): Extension {
+  const { keys } = resolution;
   return Prec.high(
     keymap.of(
       editorCommands.flatMap(({ id }) => {
@@ -82,7 +83,7 @@ export function keymapFor({ keys }: Resolution): Extension {
         if (!action?.run) return [];
         const { run, preventDefault = true } = action;
         return (keys.get(id) ?? []).map((chord) => ({ key: cmKey(chord), run, preventDefault }));
-      }),
+      }).concat(freedChords(allCommands(), resolution).map((chord) => ({ key: cmKey(chord), run: () => true, preventDefault: true }))),
     ),
   );
 }

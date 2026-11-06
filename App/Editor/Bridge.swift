@@ -165,6 +165,7 @@ enum NativeToWeb: Equatable, Sendable {
     case bindings(Bindings)
     case showShortcuts
     case showPalette
+    case closePalette
     case renderHTML
 }
 
@@ -319,6 +320,7 @@ extension NativeToWeb: Codable {
         case "bindings": self = .bindings(try Bindings(from: decoder))
         case "showShortcuts": self = .showShortcuts
         case "showPalette": self = .showPalette
+        case "closePalette": self = .closePalette
         case "renderHTML": self = .renderHTML
         default: throw unknownType(type, in: decoder)
         }
@@ -372,6 +374,8 @@ extension NativeToWeb: Codable {
             try container.encode("showShortcuts", forKey: .type)
         case .showPalette:
             try container.encode("showPalette", forKey: .type)
+        case .closePalette:
+            try container.encode("closePalette", forKey: .type)
         case .renderHTML:
             try container.encode("renderHTML", forKey: .type)
         }

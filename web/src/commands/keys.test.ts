@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chordLabel, chordName, cmKey, type CommandId, type CommandSpec, type KeyChord, type Mod, type Place, resolveKeys, type UserBindings } from "./keys";
+import { chordLabel, chordName, cmKey, freedChords, type CommandId, type CommandSpec, type KeyChord, type Mod, type Place, resolveKeys, type UserBindings } from "./keys";
 
 const chord = (key: string, ...mods: Mod[]): KeyChord => ({ key, mods });
 const spec = (id: string, place: Place, ...defaultKeys: KeyChord[]): CommandSpec => ({ id: id as CommandId, title: id, place, owner: place === "editor" ? "web" : "native", group: "Test", defaultKeys });
@@ -93,6 +93,29 @@ test("a panel command on a text system chord keeps it, as ⌘⌫ does in the lis
   const result = resolveKeys([spec("trash", "panel", chord("Backspace", "cmd"))], none);
   expect(Object.fromEntries(result.bound)).toEqual({ "panel:cmd+Backspace": "trash" });
   expect(result.textSystem).toEqual([]);
+});
+
+test("a default key nothing holds any more is freed, whether it moved or was unbound", () => {
+  const specs = [spec("bold", "editor", cmdB), spec("italic", "editor", chord("i", "cmd"))];
+  const freed = (bindings: UserBindings["bindings"]) => freedChords(specs, resolveKeys(specs, user(bindings))).map(chordName);
+  expect(freed({})).toEqual([]);
+  expect(freed({ bold: null })).toEqual(["cmd+b"]);
+  expect(freed({ bold: [cmdJ] })).toEqual(["cmd+b"]);
+  expect(freed({ bold: [cmdJ], italic: [cmdB] })).toEqual(["cmd+i"]);
+});
+
+test("a default key another command took is not freed", () => {
+  const specs = [spec("bold", "editor", cmdB), spec("jump", "panel", cmdJ)];
+  expect(freedChords(specs, resolveKeys(specs, user({ bold: null, jump: [cmdB] })))).toEqual([cmdJ]);
+});
+
+test("a fixed row, a text system key and a Globe key are never freed", () => {
+  const specs = [
+    { ...spec("list", "editor", chord("Enter")), fixed: true as const },
+    spec("trash", "panel", chord("Backspace", "cmd")),
+    spec("full", "panel", chord("f", "fn")),
+  ];
+  expect(freedChords(specs, resolveKeys(specs, user({ list: null, trash: null, full: null })))).toEqual([]);
 });
 
 for (const [input, name, label, cm] of [

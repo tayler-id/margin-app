@@ -378,7 +378,6 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var rescans = 0
     private var panelExpanded = false
 
-    /// Sends the settings to the page, at launch and after the page reloads.
     /// Reads keybindings.json and tells the page, whose answer is what every command really has.
     /// A broken file sends no bindings, so keys that were working go back to their defaults.
     func loadBindings() async {
@@ -408,7 +407,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     func resetShortcuts() async {
         guard let bindingsFile else { return }
-        try? FileManager.default.removeItem(at: bindingsFile)
+        do {
+            try KeyBindingsFile.removeAll(in: bindingsFile)
+        } catch {
+            log.error("could not reset keybindings.json: \(String(describing: error), privacy: .public)")
+        }
         await loadBindings()
     }
 
@@ -436,6 +439,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.commands(Commands(list: NativeCommands.all())))
     }
 
+    /// Sends the settings to the page, at launch and after the page reloads.
     func sendSettings() async {
         _ = try? await editor.send(.setSettings(SetSettings(settings: editorSettings)))
     }

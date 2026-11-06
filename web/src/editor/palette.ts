@@ -10,7 +10,12 @@ export interface PaletteActions {
   dismiss(): void;
 }
 
-let open: { dismiss(): void } | undefined;
+let open: { dismiss(): void; close(): void } | undefined;
+
+/** Closes the palette without telling native, which asked for this. */
+export function closePalette(): void {
+  open?.close();
+}
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -125,5 +130,5 @@ export function togglePalette(actions: PaletteActions): void {
   document.body.append(backdrop);
   render();
   input.focus();
-  open = { dismiss };
+  open = { dismiss, close };
 }

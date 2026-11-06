@@ -94,6 +94,8 @@ export type NativeToWeb =
   | { type: "showShortcuts" }
   /** Opens the command palette, or closes it when it is open. */
   | { type: "showPalette" }
+  /** The panel closed with the palette open. Native has already taken the keyboard back. */
+  | { type: "closePalette" }
   /** A menu-driven editor command. `text` is the query for find and findAndReplace. */
   | { type: "runCommand"; name: string; text?: string };
 
@@ -325,6 +327,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, bindings: r.optionalLists("bindings", keyChord) });
     case "showShortcuts":
     case "showPalette":
+    case "closePalette":
       return r.done({ type });
     case "runCommand": {
       const decoded: Extract<NativeToWeb, { type: "runCommand" }> = { type, name: r.string("name") };

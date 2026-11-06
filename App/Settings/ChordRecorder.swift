@@ -35,13 +35,42 @@ enum ChordRecorder {
     }
 }
 
+/// One recording. It takes keys only from `window`, since other Margin windows keep working, and
+/// `finish` gets what changed, or nil for no change.
+@MainActor final class ChordSession {
+    private let window: NSWindow?
+    private let finish: (KeyBindingsFile.Change?) -> Void
+
+    init(window: NSWindow?, finish: @escaping (KeyBindingsFile.Change?) -> Void) {
+        self.window = window
+        self.finish = finish
+    }
+
+    func key(_ event: NSEvent) -> NSEvent? {
+        guard event.window === window else { return event }
+        switch ChordRecorder.capture(event) {
+        case .chord(let chord): finish(.keys([chord]))
+        case .clear: finish(.unbind)
+        case .cancel: finish(nil)
+        case .ignore: break
+        }
+        return nil
+    }
+
+    /// A click anywhere ends the recording and still lands.
+    func click(_ event: NSEvent) -> NSEvent? {
+        finish(nil)
+        return event
+    }
+}
+
 /// A command's keys. A click records the next chord, and Esc or a click elsewhere leaves it as it was.
 struct ChordField: View {
     let command: ResolvedCommand
     let change: (KeyBindingsFile.Change) -> Void
-    @State private var monitor: Any?
+    @State private var monitors: [Any] = []
 
-    private var recording: Bool { monitor != nil }
+    private var recording: Bool { !monitors.isEmpty }
     private var edited: Bool { command.keys != command.defaultKeys }
 
     var body: some View {
@@ -54,7 +83,7 @@ struct ChordField: View {
                     .accessibilityLabel("Reset \(command.title)")
                     .accessibilityIdentifier("Reset-\(command.id)")
             }
-            Button(action: toggle) {
+            Button(action: start) {
                 Text(recording ? "Type a shortcut" : command.keys.isEmpty ? "None" : command.keys.map(\.label).joined(separator: " "))
                     .foregroundStyle(recording || command.keys.isEmpty ? .secondary : .primary)
                     .font(.system(size: 12))
@@ -66,31 +95,21 @@ struct ChordField: View {
         .onDisappear(perform: stop)
     }
 
-    private func toggle() {
-        if recording { stop() } else { start() }
-    }
-
     private func start() {
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            switch ChordRecorder.capture(event) {
-            case .chord(let chord):
-                stop()
-                change(.keys([chord]))
-            case .clear:
-                stop()
-                change(.unbind)
-            case .cancel:
-                stop()
-            case .ignore:
-                break
-            }
-            return nil
+        stop()
+        let session = ChordSession(window: NSApp.keyWindow) { result in
+            stop()
+            if let result { change(result) }
         }
+        monitors = [
+            NSEvent.addLocalMonitorForEvents(matching: .keyDown) { session.key($0) },
+            NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { session.click($0) },
+        ].compactMap(\.self)
     }
 
     private func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
     }
 }
 
