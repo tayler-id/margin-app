@@ -22,6 +22,13 @@ export interface AIClaudeState {
   pricesDate: string;
 }
 
+/** A file in `.margin/commands/`. `problem` says why it cannot run. */
+export interface SavedCommandRow {
+  id: string;
+  title: string;
+  problem?: string;
+}
+
 export interface AIFinishRow {
   kind: (typeof aiFinishes)[number];
   reason?: string;
@@ -109,6 +116,7 @@ export type NativeToWeb =
   | { type: "renderHTML" }
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
+  | { type: "savedCommands"; list: SavedCommandRow[] }
   /** The user's keybindings.json, which the page resolves against the table. The reply is ResolvedKeys. */
   | { type: "bindings"; bindings: Record<string, KeyChordRow[] | null> }
   /** Shows the shortcut sheet. */
@@ -276,6 +284,12 @@ function keyChord(r: Reader): KeyChordRow {
   return { key: r.string("key"), mods: r.someOf("mods", keyMods) };
 }
 
+function savedCommand(r: Reader): SavedCommandRow {
+  const row: SavedCommandRow = { id: r.string("id"), title: r.string("title") };
+  if (r.has("problem")) row.problem = r.string("problem");
+  return row;
+}
+
 function nativeCommand(r: Reader): NativeCommand {
   const decoded: NativeCommand = {
     id: r.string("id"),
@@ -354,6 +368,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type });
     case "commands":
       return r.done({ type, list: r.objects("list", nativeCommand) });
+    case "savedCommands":
+      return r.done({ type, list: r.objects("list", savedCommand) });
     case "bindings":
       return r.done({ type, bindings: r.optionalLists("bindings", keyChord) });
     case "showShortcuts":

@@ -445,6 +445,22 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return .ready(workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? [])
     }
 
+    /// The folder's saved commands. With AI off nothing here runs.
+    func sendSavedCommands() async {
+        guard settings.aiChoice != .off else { return }
+        let list = await savedCommands()
+        _ = try? await editor.send(.savedCommands(SavedCommands(list: list.map(\.row))))
+    }
+
+    private func savedCommands() async -> [AISavedCommand] {
+        guard let folder else { return [] }
+        return await Task.detached { AISavedCommand.read(root: folder) }.value
+    }
+
+    func savedCommand(_ id: String) async -> AISavedCommand? {
+        await savedCommands().first { $0.id == id }
+    }
+
     /// Native's rows of the command table. The page keeps them until it reloads.
     func sendCommands() async {
         _ = try? await editor.send(.commands(Commands(list: NativeCommands.all())))
@@ -809,6 +825,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         watching = Task { [weak self] in
             for await events in watcher.events {
                 await self?.apply(events, from: store)
+                if events.rescan || events.paths.contains(where: { $0.contains("/.margin/commands/") }) { await self?.sendSavedCommands() }
             }
         }
     }
@@ -966,6 +983,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             log.error("could not prune snapshots: \(String(describing: error), privacy: .public)")
         }
         await watch(folder, store: store)
+        await sendSavedCommands()
         do {
             let scanned = try await store.scan()
             await reached(.folderScanned)

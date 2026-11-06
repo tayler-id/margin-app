@@ -19,7 +19,7 @@ import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { keymapFor, runEditorCommand } from "./editor/shortcuts";
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { connectAI, endRun, setClaude } from "./ai/run";
-import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setUserBindings } from "./commands/registry";
+import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -542,6 +542,10 @@ connect((message: NativeToWeb) => {
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
     case "commands":
       setNativeCommands(message.list);
+      view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
+      return null;
+    case "savedCommands":
+      setSavedCommands(message.list);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
     case "bindings":

@@ -29,6 +29,8 @@ struct LaunchOptions: Equatable, Sendable {
     var search: String?
     /// Runs this editor command once the panel is open, for make shot.
     var command: String?
+    /// Turns AI on with a provider that always answers this, for tests.
+    var aiReply: String?
     /// Where the cold launch probe writes the time from main to the page's ready. Perf builds.
     var launchProbeOutput: URL?
     /// Where the open probe writes how long each note of 9 MB or more in the notes folder takes to open. Perf builds.
@@ -69,6 +71,9 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginCommand"), arguments.indices.contains(flag + 1) {
             command = arguments[flag + 1]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginAIReply"), arguments.indices.contains(flag + 1) {
+            aiReply = arguments[flag + 1]
         }
         if let flag = arguments.firstIndex(of: "-MarginLaunchProbe"), arguments.indices.contains(flag + 1) {
             launchProbeOutput = URL(fileURLWithPath: arguments[flag + 1])

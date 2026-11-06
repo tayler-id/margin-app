@@ -1,16 +1,18 @@
-import type { KeyChordRow, NativeCommand, ResolvedKeys } from "../bridge/protocol";
+import type { KeyChordRow, NativeCommand, ResolvedKeys, SavedCommandRow } from "../bridge/protocol";
 import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resolution, resolveKeys, type UserBindings } from "./keys";
 import { aiCommands } from "../ai/commands";
 import { editorCommands, groupOrder } from "./table";
 
 let native: readonly CommandSpec[] = [];
 let aiOn = false;
+let saved: readonly SavedCommandRow[] = [];
 let user: UserBindings = { version: 1, bindings: {} };
 let current: Resolution | undefined;
 
 /** Every command, in the order the sheet and the palette list them. */
 export function allCommands(): readonly CommandSpec[] {
-  return [...native, ...editorCommands, ...(aiOn ? aiCommands : [])];
+  const yours = saved.map(({ id, title }): CommandSpec => ({ id: id as CommandId, title, place: "editor", owner: "web", group: "AI", defaultKeys: [] }));
+  return [...native, ...editorCommands, ...(aiOn ? [...aiCommands, ...yours] : [])];
 }
 
 export function resolved(): Resolution {
@@ -23,6 +25,15 @@ export function setNativeCommands(list: readonly NativeCommand[]): void {
   native = list.map(({ id, title, place, group, defaultKeys, fixed }) => ({ id: id as CommandId, title, place, owner: "native", group, defaultKeys, ...(fixed ? { fixed } : {}) }));
   current = undefined;
 }
+
+/** The notes folder's saved commands, which change with the folder and its files. */
+export function setSavedCommands(list: readonly SavedCommandRow[]): void {
+  saved = list;
+  current = undefined;
+}
+
+/** Why a saved command cannot run. */
+export const savedProblem = (id: string) => saved.find((row) => row.id === id)?.problem;
 
 /** AI's rows join the table only while AI is on, so Off shows none and binds no key. */
 export function setAIEnabled(on: boolean): void {

@@ -51,6 +51,7 @@ final class BridgeFixtureTests: XCTestCase {
                 NativeCommand(id: "search.next", title: "Select the next note", place: .search, group: "Search field", defaultKeys: [KeyChord(key: "ArrowDown", mods: [])], fixed: true),
             ])),
             "bindings": .bindings(Bindings(bindings: ["editor.bold": [KeyChord(key: "j", mods: [.cmd])], "native.newNote": nil])),
+            "savedCommands": .savedCommands(SavedCommands(list: [SavedCommandRow(id: "ai.saved.Haiku.md", title: "Make a Haiku"), SavedCommandRow(id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title.")])),
             "showShortcuts": .showShortcuts,
             "showPalette": .showPalette,
             "setAI": .setAI(SetAI(enabled: true, claude: AIClaudeState(model: "claude-opus-5-5", rates: AIRates(input: 4, output: 20, cacheRead: 0.2), pricesDate: "2026-10-06"))),

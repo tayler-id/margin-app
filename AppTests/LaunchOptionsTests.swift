@@ -79,6 +79,8 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginMode", "sideways"]).mode)
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginFind", "two words"]).find, "two words")
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginFind"]).find)
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginAIReply", "A reply"]).aiReply, "A reply")
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginAIReply"]).aiReply)
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginCommand", "outline"]).command, "outline")
         XCTAssertNil(LaunchOptions(arguments: ["Margin"]).command)
         let probes = LaunchOptions(arguments: ["Margin", "-MarginLaunchProbe", "/tmp/launch.json", "-MarginOpenProbe", "/tmp/open.json", "-MarginOpen", "Big.md"])

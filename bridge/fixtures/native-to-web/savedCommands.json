@@ -1,0 +1,14 @@
+{
+  "type": "savedCommands",
+  "list": [
+    {
+      "id": "ai.saved.Haiku.md",
+      "title": "Make a Haiku"
+    },
+    {
+      "id": "ai.saved.Bad.md",
+      "title": "Bad.md (broken)",
+      "problem": "Bad.md has no prompt under its title."
+    }
+  ]
+}

@@ -67,6 +67,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   showShortcuts: { type: "showShortcuts" },
   showPalette: { type: "showPalette" },
   closePalette: { type: "closePalette" },
+  savedCommands: { type: "savedCommands", list: [{ id: "ai.saved.Haiku.md", title: "Make a Haiku" }, { id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title." }] },
   setAI: { type: "setAI", enabled: true, claude: { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" } },
   aiText: { type: "aiText", run: 7, text: "The " },
   aiDone: { type: "aiDone", run: 7, finish: { kind: "refused", reason: "Claude declined this text." }, usage: { input: 120, output: 7, cacheRead: 40, cacheWrite: 900 } },

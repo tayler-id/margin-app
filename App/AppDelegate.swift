@@ -35,7 +35,16 @@ import OSLog
         let settings = AppSettings.forRun(isolated: isolated)
         self.settings = settings
         // Isolated runs keep a key in memory, so a test never touches the user's Keychain.
-        ai = AIController(settings: settings, keys: isolated ? MemoryKeyStore() : KeychainStore())
+        #if DEBUG || PERF_PROBES
+        if let reply = LaunchOptions(arguments: CommandLine.arguments).aiReply, isolated {
+            settings.aiChoice = .onDevice
+            ai = AIController(settings: settings, keys: MemoryKeyStore(), makeOnDevice: { FakeProvider(events: [.text(reply), .finished(.done, nil)]) })
+        } else {
+            ai = AIController(settings: settings, keys: isolated ? MemoryKeyStore() : KeychainStore())
+        }
+        #else
+        ai = AIController(settings: settings, keys: KeychainStore())
+        #endif
         aiLogFile = isolated ? nil : AILog.standardFile
         #if DEBUG || PERF_PROBES
         loginItem = isolated ? MemoryLoginItem() : SystemLoginItem()
@@ -465,7 +474,8 @@ import OSLog
             send: { [editor] in _ = try? await editor.send($0) },
             describe: { [settings] in (settings.aiChoice.rawValue, settings.aiChoice == .claude ? settings.claudeModel : nil) },
             log: AILog(file: aiLogFile),
-            prepare: { [model] in await model.aiPreparation() }
+            prepare: { [model] in await model.aiPreparation() },
+            saved: { [model] in await model.savedCommand($0) }
         )
         window.onShowAILog = { [aiLogFile] in
             if let aiLogFile { NSWorkspace.shared.activateFileViewerSelecting([aiLogFile]) }
@@ -505,6 +515,7 @@ import OSLog
 
     private func sendAIState() async {
         _ = try? await editor.send(.setAI(.state(choice: settings.aiChoice, model: settings.claudeModel)))
+        await model.sendSavedCommands()
     }
 
     /// Reads the Keychain only with Claude chosen, so Off touches no AI code.

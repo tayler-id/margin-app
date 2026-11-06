@@ -1,4 +1,5 @@
 import type { EditorView } from "@codemirror/view";
+import { savedProblem } from "../commands/registry";
 import type { AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
@@ -82,7 +83,7 @@ async function start(view: EditorView, command: string, detail?: string): Promis
   const run = nextRun;
   nextRun += 1;
   const send = () => host?.post({ type: "aiRun", run, command, scope: kind, text, ...(detail === undefined ? {} : { detail }) });
-  const stops = refusal ?? (onlyProtected(text) ? "This text is protected, so it stays out of AI." : undefined);
+  const stops = refusal ?? savedProblem(command) ?? (onlyProtected(text) ? "This text is protected, so it stays out of AI." : undefined);
   if (stops !== undefined) {
     view.dispatch({ effects: [openProposal.of({ run, from, to, passages }), endProposal.of({ run, finish: { kind: "failed", reason: stops } })] });
     return;

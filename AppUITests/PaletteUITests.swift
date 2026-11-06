@@ -17,4 +17,33 @@ final class PaletteUITests: XCTestCase {
         XCTAssertFalse(field.waitForExistence(timeout: 1), "the palette closed")
         XCTAssertTrue(app.noteRows.firstMatch.waitForNonExistence(timeout: 5), "Show or Hide Note List ran")
     }
+
+    /// SPEC "AI": a file in `.margin/commands/` runs through the real folder, bridge and provider seam.
+    @MainActor
+    func testASavedCommandRunsFromThePalette() throws {
+        let command = Data("# Make a Haiku\n\nTurn this into a haiku.\n".utf8)
+        let app = try launchMargin(
+            notes: [(path: "Plan.md", text: "Words\n", modified: Date())],
+            arguments: ["-MarginAIReply", "Short words"],
+            files: [(path: ".margin/commands/Haiku.md", data: command)]
+        )
+        let root = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last))
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        app.noteRows.firstMatch.click()
+        app.typeKey("j", modifierFlags: .command)
+        let field = app.comboBoxes["Command"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the palette opened")
+        app.typeText("Make a Haiku")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.buttons["Accept All"].waitForExistence(timeout: 5), "the reply came back as a proposal")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Plan.md"), encoding: .utf8), "Words\n", "nothing changes before Accept")
+        app.buttons["Accept All"].click()
+        let written = expectation(description: "the note holds the reply")
+        Task {
+            while (try? String(contentsOf: root.appendingPathComponent("Plan.md"), encoding: .utf8)) != "Short words\n" { try await Task.sleep(for: .milliseconds(100)) }
+            written.fulfill()
+        }
+        wait(for: [written], timeout: 10)
+    }
 }

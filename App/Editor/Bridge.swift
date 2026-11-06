@@ -82,6 +82,15 @@ struct NativeCommand: Codable, Equatable, Sendable {
 
 struct Commands: Codable, Equatable, Sendable { var list: [NativeCommand] }
 
+/// A file in `.margin/commands/`. `problem` says why it cannot run.
+struct SavedCommandRow: Codable, Equatable, Sendable {
+    var id: String
+    var title: String
+    var problem: String?
+}
+
+struct SavedCommands: Codable, Equatable, Sendable { var list: [SavedCommandRow] }
+
 /// The user's keybindings.json. A nil value unbinds that command.
 struct Bindings: Codable, Equatable, Sendable { var bindings: [String: [KeyChord]?] }
 
@@ -219,6 +228,7 @@ enum NativeToWeb: Equatable, Sendable {
     case setSettings(SetSettings)
     case runCommand(RunCommand)
     case commands(Commands)
+    case savedCommands(SavedCommands)
     case bindings(Bindings)
     case showShortcuts
     case showPalette
@@ -394,6 +404,7 @@ extension NativeToWeb: Codable {
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
         case "commands": self = .commands(try Commands(from: decoder))
+        case "savedCommands": self = .savedCommands(try SavedCommands(from: decoder))
         case "bindings": self = .bindings(try Bindings(from: decoder))
         case "showShortcuts": self = .showShortcuts
         case "showPalette": self = .showPalette
@@ -446,6 +457,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .commands(let payload):
             try container.encode("commands", forKey: .type)
+            try payload.encode(to: encoder)
+        case .savedCommands(let payload):
+            try container.encode("savedCommands", forKey: .type)
             try payload.encode(to: encoder)
         case .bindings(let payload):
             try container.encode("bindings", forKey: .type)

@@ -41,9 +41,12 @@ enum AICommand {
 
     /// The folder's rules for this run. Native holds the decision, whatever the page showed.
     private let prepare: () async -> AIPreparation
+    /// A saved command by its id, read fresh, so an edit to its file counts at once.
+    private let saved: (String) async -> AISavedCommand?
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping () async -> AIPreparation = { .ready([]) }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping () async -> AIPreparation = { .ready([]) }, saved: @escaping (String) async -> AISavedCommand? = { _ in nil }) {
         self.prepare = prepare
+        self.saved = saved
         self.provider = provider
         self.send = send
         self.describe = describe
@@ -60,26 +63,20 @@ enum AICommand {
     /// Returns when the run has ended. The page gets exactly one aiDone for it.
     func run(_ run: AIRun) async {
         guard let provider = provider() else { return await finish(run.run, .failed("AI is off in Settings."), nil) }
-        guard var request = AICommand.request(for: run) else { return await finish(run.run, .failed("Margin does not know that command."), nil) }
         let token = UUID()
         tokens[run.run] = token
         running.insert(run.run)
-        let refusal: String?
-        switch await prepare() {
-        case .refused(let reason): refusal = reason
-        case .ready(let notes):
-            request.context = notes
-            refusal = await provider.availability()?.sentence
-        }
+        let checked = await request(for: run, provider)
         // A cancel or a dead page during those checks has already ended this run.
         guard tokens[run.run] == token, running.contains(run.run) else {
             if tokens[run.run] == token { tokens[run.run] = nil }
             return
         }
-        if let refusal {
+        guard case .success(let request) = checked else {
             tokens[run.run] = nil
             running.remove(run.run)
-            return await finish(run.run, .failed(refusal), nil)
+            if case .failure(let refusal) = checked { await finish(run.run, .failed(refusal.reason), nil) }
+            return
         }
         scopes[run.run] = run.scope
         let task = Task { [weak self] in
@@ -102,6 +99,24 @@ enum AICommand {
         tasks[run.run] = nil
         running.remove(run.run)
         scopes[run.run] = nil
+    }
+
+    private struct Refusal: Error { let reason: String }
+
+    /// What goes to the provider, or why nothing may.
+    private func request(for run: AIRun, _ provider: any AIProvider) async -> Result<AIRequest, Refusal> {
+        var built = AICommand.request(for: run)
+        if run.command.hasPrefix(AISavedCommand.prefix), let command = await saved(run.command) {
+            if let problem = command.problem { return .failure(Refusal(reason: problem)) }
+            built = AIRequest(instructions: AICommand.instructions, context: [], task: command.prompt, text: run.text)
+        }
+        guard var request = built else { return .failure(Refusal(reason: "Margin does not know that command.")) }
+        switch await prepare() {
+        case .refused(let reason): return .failure(Refusal(reason: reason))
+        case .ready(let notes): request.context = notes
+        }
+        if let reason = await provider.availability() { return .failure(Refusal(reason: reason.sentence)) }
+        return .success(request)
     }
 
     /// The page died or reloaded, so it cannot stop its own runs and will number new ones from 1
