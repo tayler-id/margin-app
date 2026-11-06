@@ -10,7 +10,7 @@ import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
 import { renderDocument } from "./export";
 import { resolveImages } from "./preview/images";
-import { countText } from "./editor/counts";
+import { countInSlices } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
@@ -107,7 +107,7 @@ const scheduler = new SaveScheduler(saveNow);
 const states = new StateCache<EditorState>(20, (state) => state.doc.length, 4 * 1024 * 1024);
 
 // The footer counts words, characters and reading time for the note, or for the selection. It
-// counts after typing pauses, since counting a long note on every keystroke would eat the budget.
+// counts after typing pauses, in slices, since counting a long note at once freezes the page.
 const counts = document.createElement("footer");
 counts.className = "counts";
 const countsScope = document.createElement("span");
@@ -115,20 +115,26 @@ countsScope.className = "counts-scope";
 const countsText = document.createElement("span");
 counts.append(countsScope, countsText);
 let countsTimer: ReturnType<typeof setTimeout> | undefined;
+let countsRun = 0;
 
 const plural = (count: number, noun: string) => `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
 
-function renderCounts(): void {
+async function renderCounts(): Promise<void> {
+  const run = ++countsRun;
   const { from, to } = view.state.selection.main;
   const selected = to > from;
-  const { words, characters, readingMinutes } = countText(selected ? view.state.sliceDoc(from, to) : view.state.doc.toString());
+  const text = selected ? view.state.doc.slice(from, to) : view.state.doc;
+  const counted = await countInSlices(text.iterLines(), () => new Promise((resume) => setTimeout(resume)), () => run !== countsRun);
+  if (!counted) return;
+  const { words, characters, readingMinutes } = counted;
   countsScope.textContent = selected ? "Selection" : "";
   countsText.textContent = [plural(words, "word"), plural(characters, "character"), ...(words > 0 ? [`${readingMinutes} min read`] : [])].join(" · ");
 }
 
 function showCounts(): void {
   clearTimeout(countsTimer);
-  countsTimer = setTimeout(renderCounts, 150);
+  countsRun += 1;
+  countsTimer = setTimeout(() => void renderCounts(), 150);
 }
 
 const countsFollow = EditorView.updateListener.of((update) => {
