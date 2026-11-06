@@ -16,8 +16,8 @@ import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
 import { togglePalette } from "./editor/palette";
-import { editorKeymap, runEditorCommand } from "./editor/shortcuts";
-import { setNativeCommands } from "./commands/registry";
+import { keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { resolved, resolvedKeys, setNativeCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -164,6 +164,7 @@ function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
 
 /** Line numbers and spell check live in every note's state, so a cached state takes them again on open. */
 let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "remoteImages"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, remoteImages: false };
+const keySlot = new Compartment();
 const gutterSlot = new Compartment();
 const spellSlot = new Compartment();
 const hideSlot = new Compartment();
@@ -228,7 +229,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
     extensions: [
       history(),
       drawSelection(),
-      editorKeymap,
+      keySlot.of(keymapFor(resolved())),
       steadyFirstClick,
       // An image on the clipboard wins over a URL that came with it.
       images,
@@ -402,7 +403,7 @@ connect((message: NativeToWeb) => {
       const cached = states.get(message.id);
       if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
         view.setState(cached);
-        view.dispatch({ effects: [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), imageSlot.reconfigure(imagesFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
+        view.dispatch({ effects: [keySlot.reconfigure(keymapFor(resolved())), gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), imageSlot.reconfigure(imagesFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
         if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
       } else {
         view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
@@ -498,7 +499,12 @@ connect((message: NativeToWeb) => {
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
     case "commands":
       setNativeCommands(message.list);
+      view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
+    case "bindings":
+      setUserBindings({ version: 1, bindings: message.bindings });
+      view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
+      return resolvedKeys();
     case "showShortcuts":
       toggleShortcutSheet(() => view.focus());
       return null;

@@ -1,11 +1,16 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { formats } from "../editor/popover";
 import { editorShortcuts } from "../editor/shortcuts";
 import { slashItems } from "../editor/slash";
-import { keyLabel, setUserBindings } from "./registry";
+import { keyLabel, resolvedKeys, setNativeCommands, setUserBindings } from "./registry";
 import { editorCommands } from "./table";
 
-afterEach(() => setUserBindings({ version: 1, bindings: {} }));
+afterEach(() => {
+  setNativeCommands([]);
+  setUserBindings({ version: 1, bindings: {} });
+});
 
 /** The table as `editorShortcuts` held it by hand before M13.1, so the move changes nothing. */
 const before: readonly (readonly [string | undefined, string, string, string, boolean?])[] = [
@@ -56,6 +61,20 @@ test("a row's label reads the registry", () => {
   expect(keyLabel("editor.bold")).toBe("⌘J");
   setUserBindings({ version: 1, bindings: { "editor.bold": null } });
   expect(keyLabel("editor.bold")).toBeUndefined();
+});
+
+test("the bindings reply has the fields native's strict decoder expects", () => {
+  const fixture = JSON.parse(readFileSync(join(__dirname, "../../../bridge/fixtures/replies/bindings.json"), "utf8")) as { commands: Record<string, unknown>[]; conflicts: Record<string, unknown>[]; textSystem: Record<string, unknown>[] };
+  setNativeCommands([{ id: "search.next", title: "Next", place: "search", group: "Search field", defaultKeys: [{ key: "ArrowDown", mods: [] }], fixed: true }]);
+  setUserBindings({ version: 1, bindings: { "editor.italic": [{ key: "b", mods: ["cmd"] }], "editor.link": [{ key: "ArrowLeft", mods: ["cmd"] }] } });
+  const reply = resolvedKeys();
+  const fields = (row: object | undefined) => Object.keys(row ?? {}).sort();
+  expect(fields(reply)).toEqual(["commands", "conflicts", "textSystem"]);
+  expect(fields(reply.commands.find(({ id }) => id === "search.next"))).toEqual(fields(fixture.commands[1]));
+  expect(fields(reply.commands.find(({ id }) => id === "editor.bold"))).toEqual(fields(fixture.commands[2]));
+  expect(fields(reply.conflicts[0])).toEqual(fields(fixture.conflicts[0]));
+  expect(fields(reply.textSystem[0])).toEqual(fields(fixture.textSystem[0]));
+  expect(reply.commands.map(({ id }) => id)).not.toContain("editor.openLink");
 });
 
 test("the slash menu's keycaps follow a rebind and an unbind", () => {

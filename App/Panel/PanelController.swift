@@ -456,18 +456,22 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     private static let globeKeyCode: UInt16 = 63
     var isExpanded: Bool { expandedFrom != nil }
 
-    /// Globe-F alone, ⌃⌘F or ⌘⇧F. One more modifier makes it some other shortcut.
-    static func isFullScreenKey(_ event: NSEvent) -> Bool {
-        guard event.charactersIgnoringModifiers?.lowercased() == "f" else { return false }
+    /// Globe-F, ⌃⌘F and ⌘⇧F until keybindings.json says otherwise.
+    var fullScreenChords = [KeyChord(key: "f", mods: [.ctrl, .cmd]), KeyChord(key: "f", mods: [.fn]), KeyChord(key: "f", mods: [.shift, .cmd])]
+
+    /// One more modifier makes it some other shortcut.
+    func isFullScreenKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
-        return flags == .function || flags == [.control, .command] || flags == [.command, .shift]
+        let mods = [(NSEvent.ModifierFlags.control, KeyMod.ctrl), (.option, .alt), (.shift, .shift), (.command, .cmd), (.function, .fn)].filter { flags.contains($0.0) }.map(\.1)
+        let letter = event.charactersIgnoringModifiers?.lowercased()
+        return fullScreenChords.contains { $0.key == letter && Set($0.mods) == Set(mods) }
     }
 
     /// Takes Globe-F and ⌃⌘F ahead of the page and the menus, and returns any other key. A held key
     /// repeats, and a repeat is swallowed so the panel does not flicker and the page types nothing.
     func takeFullScreenKey(_ event: NSEvent) -> NSEvent? {
         trace(event)
-        guard event.window === panel, Self.isFullScreenKey(event) else { return event }
+        guard event.window === panel, isFullScreenKey(event) else { return event }
         if !event.isARepeat {
             log.notice("full screen from a key")
             toggleExpanded()

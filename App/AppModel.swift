@@ -39,6 +39,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// which changes its inode, so saves and outside changes read it again. A path with no file
     /// keeps the inode it had, since a note in the middle of a move is found by that inode.
     private var pinInodes: [NoteID: Int] = [:]
+    /// keybindings.json. Nil in tests and isolated runs, which keep the default keys.
+    var bindingsFile: URL?
+    /// What every command really has after a read of the file, and why the file was not used.
+    var onKeysResolved: ((ResolvedKeys, String?) -> Void)?
+    private var bindingsWatcher: FolderWatcher?
+    private var watchingBindings: Task<Void, Never>?
     /// Saved pins whose notes the folder has not listed. A scan can miss notes on a volume that
     /// lists late, so these stay in the file and come back with their notes.
     private var heldPins: [NoteID] = []
@@ -373,6 +379,41 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var panelExpanded = false
 
     /// Sends the settings to the page, at launch and after the page reloads.
+    /// Reads keybindings.json and tells the page, whose answer is what every command really has.
+    /// A broken file sends no bindings, so keys that were working go back to their defaults.
+    func loadBindings() async {
+        var bindings: [String: [KeyChord]?] = [:]
+        var problem: String?
+        if let bindingsFile {
+            switch KeyBindingsFile.read(bindingsFile) {
+            case .missing: break
+            case .bindings(let read): bindings = read
+            case .broken(let reason): problem = reason
+            }
+        }
+        guard let reply = try? await editor.send(.bindings(Bindings(bindings: bindings))), let resolved = try? decodeReply(ResolvedKeys.self, from: reply) else { return }
+        onKeysResolved?(resolved, problem)
+    }
+
+    /// Reads the file again each time something changes it.
+    func watchBindings() {
+        guard let bindingsFile, let watcher = FolderWatcher(root: bindingsFile.deletingLastPathComponent()) else { return }
+        bindingsWatcher = watcher
+        let name = bindingsFile.lastPathComponent
+        watchingBindings = Task { [weak self] in
+            for await events in watcher.events where events.rescan || events.paths.contains(where: { ($0 as NSString).lastPathComponent == name }) {
+                await self?.loadBindings()
+            }
+        }
+    }
+
+    func stopWatchingBindings() async {
+        bindingsWatcher?.stop()
+        watchingBindings?.cancel()
+        await watchingBindings?.value
+        bindingsWatcher = nil
+    }
+
     /// Native's rows of the command table. The page keeps them until it reloads.
     func sendCommands() async {
         _ = try? await editor.send(.commands(Commands(list: NativeCommands.all())))

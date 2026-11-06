@@ -1,5 +1,5 @@
-import type { NativeCommand } from "../bridge/protocol";
-import { chordLabel, type CommandId, type CommandSpec, type Resolution, resolveKeys, type UserBindings } from "./keys";
+import type { KeyChordRow, NativeCommand, ResolvedKeys } from "../bridge/protocol";
+import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resolution, resolveKeys, type UserBindings } from "./keys";
 import { editorCommands } from "./table";
 
 let native: readonly CommandSpec[] = [];
@@ -25,6 +25,20 @@ export function setNativeCommands(list: readonly NativeCommand[]): void {
 export function setUserBindings(next: UserBindings): void {
   user = next;
   current = undefined;
+}
+
+const row = ({ key, mods }: KeyChord): KeyChordRow => ({ key, mods: [...mods] });
+
+/** What native needs after bindings change: every command's real keys, and what went wrong. */
+export function resolvedKeys(): ResolvedKeys {
+  const { keys, conflicts, textSystem } = resolved();
+  return {
+    commands: allCommands()
+      .filter(({ gesture }) => !gesture)
+      .map(({ id, title, place, group, defaultKeys, fixed }) => ({ id, title, place, group, keys: (keys.get(id) ?? []).map(row), defaultKeys: defaultKeys.map(row), ...(fixed ? { fixed } : {}) })),
+    conflicts: conflicts.map(({ chord, ids }) => ({ chord: row(chord), ids: [...ids] })),
+    textSystem: textSystem.map(({ chord, id }) => ({ chord: row(chord), id })),
+  };
 }
 
 /** The first key a command really has, as Mac menus write it, or undefined when it has none. */

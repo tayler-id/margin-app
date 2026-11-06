@@ -44,14 +44,45 @@ import AppKit
         return false
     }
 
+    /// Puts each command's real keys on its menu items. A command whose keys are already there is
+    /// left alone, since AppKit rewrites the full screen items at run time. A menu item holds one
+    /// key, so a command with more keys than items gets a hidden item for each extra one.
+    static func apply(_ resolved: ResolvedKeys, to menu: NSMenu) {
+        let items = menu.items.flatMap { top in (top.submenu?.items ?? []).map { (menu: top.submenu, item: $0) } }
+        for command in resolved.commands where command.place == .panel {
+            let own = items.filter { $0.item.action.map(commandID) == command.id }
+            guard let first = own.first, Set(own.compactMap { chord($0.item) }) != Set(command.keys) else { continue }
+            for (at, entry) in own.enumerated() { set(at < command.keys.count ? command.keys[at] : nil, on: entry.item) }
+            for extra in command.keys.dropFirst(own.count) {
+                let item = NSMenuItem(title: first.item.title, action: first.item.action, keyEquivalent: "")
+                item.target = first.item.target
+                item.isHidden = true
+                item.allowsKeyEquivalentWhenHidden = true
+                set(extra, on: item)
+                first.menu?.addItem(item)
+            }
+        }
+    }
+
+    private static let keyNames = ["\r": "Enter", "\u{8}": "Backspace", "\u{7F}": "Backspace", "\u{1B}": "Escape", "\t": "Tab"]
+    private static let mods: [(NSEvent.ModifierFlags, KeyMod)] = [(.control, .ctrl), (.option, .alt), (.shift, .shift), (.command, .cmd), (.function, .fn)]
+
+    private static func set(_ chord: KeyChord?, on item: NSMenuItem) {
+        guard let chord else {
+            item.keyEquivalent = ""
+            item.keyEquivalentModifierMask = []
+            return
+        }
+        item.keyEquivalent = ["Enter": "\r", "Backspace": "\u{8}", "Escape": "\u{1B}", "Tab": "\t"][chord.key] ?? chord.key
+        item.keyEquivalentModifierMask = NSEvent.ModifierFlags(mods.filter { chord.mods.contains($0.1) }.map(\.0))
+    }
+
     /// An item's key equivalent as a chord, modifiers in the order ⌃⌥⇧⌘. An uppercase key implies Shift.
     static func chord(_ item: NSMenuItem) -> KeyChord? {
         let key = item.keyEquivalent
         guard !key.isEmpty else { return nil }
         var flags = item.keyEquivalentModifierMask
         if key.count == 1, let character = key.first, character.isUppercase { flags.insert(.shift) }
-        let names = ["\r": "Enter", "\u{8}": "Backspace", "\u{7F}": "Backspace", "\u{1B}": "Escape", "\t": "Tab"]
-        let mods: [(NSEvent.ModifierFlags, KeyMod)] = [(.control, .ctrl), (.option, .alt), (.shift, .shift), (.command, .cmd), (.function, .fn)]
-        return KeyChord(key: names[key] ?? key.lowercased(), mods: mods.filter { flags.contains($0.0) }.map(\.1))
+        return KeyChord(key: keyNames[key] ?? key.lowercased(), mods: mods.filter { flags.contains($0.0) }.map(\.1))
     }
 }

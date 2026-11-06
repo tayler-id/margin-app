@@ -61,12 +61,12 @@ struct SetMode: Codable, Equatable, Sendable { var mode: EditorMode }
 struct SetSettings: Codable, Equatable, Sendable { var settings: EditorSettings }
 enum KeyMod: String, Codable, Sendable { case cmd, shift, alt, ctrl, fn }
 
-struct KeyChord: Codable, Equatable, Sendable {
+struct KeyChord: Codable, Hashable, Sendable {
     var key: String
     var mods: [KeyMod]
 }
 
-enum CommandPlace: String, Codable, Sendable { case panel, search }
+enum CommandPlace: String, Codable, Sendable { case panel, search, editor }
 
 /// A menu item or a search field key, as the page's command table holds it. Native runs it.
 struct NativeCommand: Codable, Equatable, Sendable {
@@ -81,6 +81,37 @@ struct NativeCommand: Codable, Equatable, Sendable {
 }
 
 struct Commands: Codable, Equatable, Sendable { var list: [NativeCommand] }
+
+/// The user's keybindings.json. A nil value unbinds that command.
+struct Bindings: Codable, Equatable, Sendable { var bindings: [String: [KeyChord]?] }
+
+/// A command as the Shortcuts pane lists it, with the keys it really has.
+struct ResolvedCommand: Codable, Equatable, Sendable {
+    var id: String
+    var title: String
+    var place: CommandPlace
+    var group: String
+    var keys: [KeyChord]
+    var defaultKeys: [KeyChord]
+    var fixed: Bool?
+}
+
+struct KeyConflict: Codable, Equatable, Sendable {
+    var chord: KeyChord
+    var ids: [String]
+}
+
+struct TextSystemLoss: Codable, Equatable, Sendable {
+    var chord: KeyChord
+    var id: String
+}
+
+/// The page's answer to bindings, after the rules in SPEC "Commands".
+struct ResolvedKeys: Codable, Equatable, Sendable {
+    var commands: [ResolvedCommand]
+    var conflicts: [KeyConflict]
+    var textSystem: [TextSystemLoss]
+}
 
 enum PaletteOutcome: String, Codable, Sendable { case nothing, page, native }
 
@@ -131,6 +162,7 @@ enum NativeToWeb: Equatable, Sendable {
     case setSettings(SetSettings)
     case runCommand(RunCommand)
     case commands(Commands)
+    case bindings(Bindings)
     case showShortcuts
     case showPalette
     case renderHTML
@@ -284,6 +316,7 @@ extension NativeToWeb: Codable {
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
         case "commands": self = .commands(try Commands(from: decoder))
+        case "bindings": self = .bindings(try Bindings(from: decoder))
         case "showShortcuts": self = .showShortcuts
         case "showPalette": self = .showPalette
         case "renderHTML": self = .renderHTML
@@ -331,6 +364,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .commands(let payload):
             try container.encode("commands", forKey: .type)
+            try payload.encode(to: encoder)
+        case .bindings(let payload):
+            try container.encode("bindings", forKey: .type)
             try payload.encode(to: encoder)
         case .showShortcuts:
             try container.encode("showShortcuts", forKey: .type)

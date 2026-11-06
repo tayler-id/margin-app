@@ -25,6 +25,8 @@ final class FakeEditor: EditorChannel {
     var refusal = ApplyResult.Refusal.unsaved
     /// Runs while applyExternalText is in flight, like a user who opens another note just then.
     var whileApplying: (@MainActor () async -> Void)?
+    /// What the page answers to bindings.
+    var bindingsReply: ResolvedKeys?
     /// Runs while openDocument is in flight, like a page that saves the moment it shows a note.
     var whileOpening: (@MainActor () async -> Void)?
 
@@ -45,6 +47,7 @@ final class FakeEditor: EditorChannel {
             }
             return try JSONSerialization.jsonObject(with: JSONEncoder().encode(ApplyResult(applied: applies, reason: applies ? nil : refusal)))
         }
+        if case .bindings = message, let bindingsReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bindingsReply)) }
         if message == .renderHTML, let renderReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderReply)) }
         if case .closeDocument = message, let closeReply {
             self.closeReply = nil

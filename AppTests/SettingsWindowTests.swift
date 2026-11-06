@@ -13,6 +13,16 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(model.folderPath, "/Volumes/Stick/Notes")
     }
 
+    /// SPEC "Commands": a broken keybindings.json says why in Settings, and a good one clears it.
+    func testSettingsShowsWhyTheShortcutsFileWasNotUsed() {
+        let model = SettingsModel()
+        let none = ResolvedKeys(commands: [], conflicts: [], textSystem: [])
+        model.show(shortcuts: none, problem: "keybindings.json is not valid JSON.")
+        XCTAssertEqual(model.shortcutsProblem, "keybindings.json is not valid JSON.")
+        model.show(shortcuts: none, problem: nil)
+        XCTAssertNil(model.shortcutsProblem)
+    }
+
     /// U19: Show in Finder opens the notes folder, and does nothing before one is chosen.
     func testShowInFinderOpensTheNotesFolder() {
         let model = SettingsModel()

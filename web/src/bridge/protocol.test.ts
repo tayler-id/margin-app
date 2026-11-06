@@ -63,6 +63,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
       { id: "search.next", title: "Select the next note", place: "search", group: "Search field", defaultKeys: [{ key: "ArrowDown", mods: [] }], fixed: true },
     ],
   },
+  bindings: { type: "bindings", bindings: { "editor.bold": [{ key: "j", mods: ["cmd"] }], "native.newNote": null } },
   showShortcuts: { type: "showShortcuts" },
   showPalette: { type: "showPalette" },
 };
@@ -108,11 +109,17 @@ describe("bridge fixtures", () => {
       title: "Café",
       html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Café</title></head><body><article class="preview"><h1>Café</h1></article></body></html>',
     });
-    expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"]);
+    expect(fixtureNames("replies")).toEqual(["applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"]);
   });
 });
 
 const row = { id: "native.focusSearch", title: "Find Notes", place: "panel", group: "Note", defaultKeys: [{ key: "l", mods: ["cmd"] }] };
+
+test("bindings with a bad chord are refused, and null is an unbind", () => {
+  expect(() => decodeNativeToWeb({ type: "bindings", bindings: { "editor.bold": [{ key: "b", mods: ["hyper"] }] } })).toThrow("mods must hold only");
+  expect(() => decodeNativeToWeb({ type: "bindings", bindings: { "editor.bold": "cmd+b" } })).toThrow("list must be a list");
+  expect(decodeNativeToWeb({ type: "bindings", bindings: { "editor.bold": null } })).toEqual({ type: "bindings", bindings: { "editor.bold": null } });
+});
 
 test("a command with a field native does not send is refused", () => {
   expect(() => decodeNativeToWeb({ type: "commands", list: [{ ...row, color: "red" }] })).toThrow("commands.list[0]: unknown field color");

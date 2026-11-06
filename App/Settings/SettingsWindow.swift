@@ -5,6 +5,9 @@ import SwiftUI
 
 /// What the Settings window shows and does. Native code fills it and acts on its callbacks.
 @MainActor @Observable final class SettingsModel {
+    private(set) var shortcuts = ResolvedKeys(commands: [], conflicts: [], textSystem: [])
+    /// Why keybindings.json is not in use.
+    private(set) var shortcutsProblem: String?
     /// The notes folder, nil before the first run picks one.
     var folder: URL?
     /// Why the folder just chosen cannot be used.
@@ -92,6 +95,11 @@ import SwiftUI
         onLaunchAtLoginChange(on)
     }
 
+    func show(shortcuts keys: ResolvedKeys, problem: String?) {
+        shortcuts = keys
+        shortcutsProblem = problem
+    }
+
     func show(launchAtLogin on: Bool) {
         launchAtLogin = on
     }
@@ -135,6 +143,11 @@ struct SettingsView: View {
                             .disabled(model.folder == nil)
                             .accessibilityIdentifier("ShowNotesFolder")
                     }
+                }
+                if let problem = model.shortcutsProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("ShortcutsProblem")
                 }
                 if let problem = model.folderProblem {
                     Label(problem, systemImage: "exclamationmark.triangle")

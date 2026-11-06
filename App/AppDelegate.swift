@@ -41,6 +41,7 @@ import OSLog
         model = AppModel(editor: editor, settings: settings)
         // Isolated runs, tests among them, keep pins in memory and never touch the user's pins.json.
         model.pins = PinStore(file: isolated ? nil : PinStore.standardFile)
+        model.bindingsFile = isolated ? nil : KeyBindingsFile.standardFile
         super.init()
         if !isolated {
             panel.rememberedSize = settings.panelSize
@@ -178,12 +179,19 @@ import OSLog
             Task {
                 await model.sendSettings()
                 await model.sendCommands()
+                await model.loadBindings()
                 await model.reopen()
             }
         }
+        model.onKeysResolved = { [weak self] keys, problem in self?.show(keys, problem: problem) }
         Task { [model] in
             await model.sendSettings()
             await model.sendCommands()
+            await model.loadBindings()
+            if let file = model.bindingsFile {
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            }
+            model.watchBindings()
         }
         editor.onListNotes = { [model] in model.noteIDs }
         editor.onPasteImage = { [model] image in try await model.pasteImage(image) }
@@ -432,6 +440,12 @@ import OSLog
     /// ⌘/: the page shows the sheet from the command table.
     @objc func showShortcuts(_ sender: Any?) {
         Task { _ = try? await editor.send(.showShortcuts) }
+    }
+
+    private func show(_ keys: ResolvedKeys, problem: String?) {
+        if let menu = NSApp.mainMenu { NativeCommands.apply(keys, to: menu) }
+        if let fullScreen = keys.commands.first(where: { $0.id == "native.toggleFullScreen" }) { panel.fullScreenChords = fullScreen.keys }
+        settingsWindow.model.show(shortcuts: keys, problem: problem)
     }
 
     /// ⌘⇧A: the page's field needs the keyboard, so the web view takes it first.

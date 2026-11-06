@@ -1,0 +1,9 @@
+{
+  "commands": [
+    { "id": "native.newNote", "title": "New Note", "place": "panel", "group": "Note", "keys": [], "defaultKeys": [{ "key": "n", "mods": ["cmd"] }] },
+    { "id": "search.next", "title": "Select the next note", "place": "search", "group": "Search field", "keys": [{ "key": "ArrowDown", "mods": [] }], "defaultKeys": [{ "key": "ArrowDown", "mods": [] }], "fixed": true },
+    { "id": "editor.bold", "title": "Bold", "place": "editor", "group": "Format", "keys": [{ "key": "j", "mods": ["cmd"] }], "defaultKeys": [{ "key": "b", "mods": ["cmd"] }] }
+  ],
+  "conflicts": [{ "chord": { "key": "j", "mods": ["cmd"] }, "ids": ["editor.bold", "editor.italic"] }],
+  "textSystem": [{ "chord": { "key": "ArrowLeft", "mods": ["cmd"] }, "id": "editor.link" }]
+}

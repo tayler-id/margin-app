@@ -13,14 +13,26 @@ export const nativePlaces = ["panel", "search"] as const;
 export const keyMods = ["cmd", "shift", "alt", "ctrl", "fn"] as const;
 export const paletteOutcomes = ["nothing", "page", "native"] as const;
 
+export interface KeyChordRow {
+  key: string;
+  mods: (typeof keyMods)[number][];
+}
+
 /** A menu item or search field key, as the command table holds it. Native runs it. */
 export interface NativeCommand {
   id: string;
   title: string;
   place: (typeof nativePlaces)[number];
   group: string;
-  defaultKeys: { key: string; mods: (typeof keyMods)[number][] }[];
+  defaultKeys: KeyChordRow[];
   fixed?: boolean;
+}
+
+/** The page's answer to bindings: what every command really has after the rules in SPEC "Commands". */
+export interface ResolvedKeys {
+  commands: { id: string; title: string; place: "panel" | "search" | "editor"; group: string; keys: KeyChordRow[]; defaultKeys: KeyChordRow[]; fixed?: boolean }[];
+  conflicts: { chord: KeyChordRow; ids: string[] }[];
+  textSystem: { chord: KeyChordRow; id: string }[];
 }
 
 export interface TextSelection {
@@ -76,6 +88,8 @@ export type NativeToWeb =
   | { type: "renderHTML" }
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
+  /** The user's keybindings.json, which the page resolves against the table. The reply is ResolvedKeys. */
+  | { type: "bindings"; bindings: Record<string, KeyChordRow[] | null> }
   /** Shows the shortcut sheet. */
   | { type: "showShortcuts" }
   /** Opens the command palette, or closes it when it is open. */
@@ -194,6 +208,13 @@ class Reader {
     });
   }
 
+  /** An object of lists of objects, where null stands for no list. */
+  optionalLists<T>(key: string, item: (reader: Reader) => T): Record<string, T[] | null> {
+    const value = this.take(key);
+    if (!isFields(value)) return this.fail(`${key} must be an object`);
+    return Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, entry === null ? null : new Reader({ list: entry }, `${this.name}.${key}.${name}`).objects("list", item)]));
+  }
+
   object(key: string): Reader {
     const value = this.take(key);
     return isFields(value) ? new Reader(value, `${this.name}.${key}`) : this.fail(`${key} must be an object`);
@@ -218,13 +239,17 @@ function message(json: unknown, direction: string): { type: string; reader: Read
   return { type: json.type, reader: new Reader(json, json.type) };
 }
 
+function keyChord(r: Reader): KeyChordRow {
+  return { key: r.string("key"), mods: r.someOf("mods", keyMods) };
+}
+
 function nativeCommand(r: Reader): NativeCommand {
   const decoded: NativeCommand = {
     id: r.string("id"),
     title: r.string("title"),
     place: r.oneOf("place", nativePlaces),
     group: r.string("group"),
-    defaultKeys: r.objects("defaultKeys", (chord) => ({ key: chord.string("key"), mods: chord.someOf("mods", keyMods) })),
+    defaultKeys: r.objects("defaultKeys", keyChord),
   };
   if (r.has("fixed")) decoded.fixed = r.boolean("fixed");
   return decoded;
@@ -296,6 +321,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type });
     case "commands":
       return r.done({ type, list: r.objects("list", nativeCommand) });
+    case "bindings":
+      return r.done({ type, bindings: r.optionalLists("bindings", keyChord) });
     case "showShortcuts":
     case "showPalette":
       return r.done({ type });

@@ -50,6 +50,7 @@ final class BridgeFixtureTests: XCTestCase {
                 NativeCommand(id: "native.exportNote", title: "Export…", place: .panel, group: "Note", defaultKeys: []),
                 NativeCommand(id: "search.next", title: "Select the next note", place: .search, group: "Search field", defaultKeys: [KeyChord(key: "ArrowDown", mods: [])], fixed: true),
             ])),
+            "bindings": .bindings(Bindings(bindings: ["editor.bold": [KeyChord(key: "j", mods: [.cmd])], "native.newNote": nil])),
             "showShortcuts": .showShortcuts,
             "showPalette": .showPalette,
             "runCommand": .runCommand(RunCommand(name: "toggleBold")),
@@ -78,9 +79,20 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "applyExternalText-refused", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
         try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
+        let cmdJ = KeyChord(key: "j", mods: [.cmd])
+        let down = KeyChord(key: "ArrowDown", mods: [])
+        try assertFixture("replies/bindings.json", decodesTo: ResolvedKeys(
+            commands: [
+                ResolvedCommand(id: "native.newNote", title: "New Note", place: .panel, group: "Note", keys: [], defaultKeys: [KeyChord(key: "n", mods: [.cmd])]),
+                ResolvedCommand(id: "search.next", title: "Select the next note", place: .search, group: "Search field", keys: [down], defaultKeys: [down], fixed: true),
+                ResolvedCommand(id: "editor.bold", title: "Bold", place: .editor, group: "Format", keys: [cmdJ], defaultKeys: [KeyChord(key: "b", mods: [.cmd])]),
+            ],
+            conflicts: [KeyConflict(chord: cmdJ, ids: ["editor.bold", "editor.italic"])],
+            textSystem: [TextSystemLoss(chord: KeyChord(key: "ArrowLeft", mods: [.cmd]), id: "editor.link")]
+        ))
         try assertFixture("replies/applyExternalText.json", decodesTo: ApplyResult(applied: true))
         try assertFixture("replies/applyExternalText-refused.json", decodesTo: ApplyResult(applied: false, reason: .unsaved))
         try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n"))
