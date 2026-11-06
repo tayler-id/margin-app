@@ -1,7 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
-import { EditorView, getPanel, type Panel, showPanel, type ViewUpdate } from "@codemirror/view";
-import { findAll } from "./highlight";
+import { EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
+import { jumpListPanel } from "./list-panel";
 
 export interface Heading {
   level: number;
@@ -65,99 +65,23 @@ export function openOutline(view: EditorView): boolean {
   return true;
 }
 
-let outlines = 0;
-
-/**
- * The outline above the editor: a filter and the note's headings, indented by level. Typing
- * filters the headings, ignoring case and diacritics, the arrow keys choose one, and Enter or a
- * click puts the caret at the end of its text. Esc closes the outline and leaves the caret where it was.
- */
+/** The note's headings above the editor. A jump puts the caret at the end of a heading's text. */
 function createOutline(view: EditorView): Panel {
-  outlines += 1;
-  const listId = `cm-outline-list-${outlines}`;
-  let headings = headingsOf(view.state);
-  let shown = headings;
-  let chosen = 0;
-
-  const filter = document.createElement("input");
-  filter.type = "text";
-  filter.placeholder = "Jump to heading";
-  filter.spellcheck = false;
-  filter.setAttribute("role", "combobox");
-  filter.setAttribute("aria-label", "Jump to heading");
-  filter.setAttribute("aria-controls", listId);
-  filter.setAttribute("aria-expanded", "true");
-  const list = document.createElement("ul");
-  list.id = listId;
-  list.setAttribute("role", "listbox");
-  list.setAttribute("aria-label", "Headings");
-  const empty = document.createElement("div");
-  empty.className = "cm-outline-empty";
-  const dom = document.createElement("div");
-  dom.className = "cm-outline";
-  dom.append(filter, list, empty);
-
-  const jump = (heading: Heading | undefined) => {
-    if (!heading) return;
-    view.dispatch({
-      selection: EditorSelection.cursor(heading.end),
-      effects: [showOutline.of(false), EditorView.scrollIntoView(heading.end, { y: "start", yMargin: 24 })],
-    });
-    view.focus();
-  };
-
-  const render = () => {
-    list.replaceChildren(
-      ...shown.map((heading, index) => {
-        const item = document.createElement("li");
-        item.setAttribute("role", "option");
-        item.setAttribute("aria-selected", String(index === chosen));
-        item.dataset.level = String(heading.level);
-        item.style.paddingLeft = `${8 + (heading.level - 1) * 14}px`;
-        item.textContent = heading.text;
-        item.addEventListener("mousedown", (event) => event.preventDefault());
-        item.addEventListener("click", () => jump(heading));
-        return item;
-      }),
-    );
-    empty.textContent = headings.length === 0 ? "No headings" : shown.length === 0 ? "No matching headings" : "";
-    empty.hidden = shown.length > 0;
-    list.children[chosen]?.scrollIntoView({ block: "nearest" });
-  };
-
-  const refilter = () => {
-    const query = filter.value;
-    shown = query === "" ? headings : headings.filter((heading) => findAll(heading.text, query).length > 0);
-    chosen = Math.min(chosen, Math.max(shown.length - 1, 0));
-    render();
-  };
-
-  filter.addEventListener("input", () => {
-    chosen = 0;
-    refilter();
-  });
-  filter.addEventListener("keydown", (event) => {
-    let handled = true;
-    if (event.key === "ArrowDown") chosen = Math.min(chosen + 1, shown.length - 1);
-    else if (event.key === "ArrowUp") chosen = Math.max(chosen - 1, 0);
-    else if (event.key === "Enter") jump(shown[chosen]);
-    else if (event.key === "Escape") closeOutline(view);
-    else handled = false;
-    if (!handled) return;
-    event.preventDefault();
-    if (event.key.startsWith("Arrow")) render();
-  });
-  render();
-
-  return {
-    dom,
-    top: true,
-    update(update: ViewUpdate) {
-      if (!update.docChanged) return;
-      headings = headingsOf(update.state);
-      refilter();
+  return jumpListPanel<Heading>(view, {
+    placeholder: "Jump to heading",
+    label: "Headings",
+    rows: headingsOf,
+    none: "No headings",
+    noMatch: "No matching headings",
+    jump: (heading) => {
+      view.dispatch({
+        selection: EditorSelection.cursor(heading.end),
+        effects: [showOutline.of(false), EditorView.scrollIntoView(heading.end, { y: "start", yMargin: 24 })],
+      });
+      view.focus();
     },
-  };
+    close: () => closeOutline(view),
+  });
 }
 
 /** The outline's state. Its keys are rows of the table in shortcuts.ts. */

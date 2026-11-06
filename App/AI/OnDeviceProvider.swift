@@ -7,6 +7,26 @@ struct OnDeviceBackend: Sendable {
     /// The reply so far, longer with each element, as the framework streams it.
     var respond: @Sendable (_ instructions: String, _ prompt: String) -> AsyncThrowingStream<String, Error>
     var tokens: @Sendable (String) async -> Int
+    /// A reply in the shape `AIFormat` names, as JSON.
+    var structured: @Sendable (_ format: AIFormat, _ instructions: String, _ prompt: String) async throws -> String = { _, _, _ in "{}" }
+}
+
+/// What the on-device model fills in for Review Draft. The page checks each one against the note.
+@Generable struct AIFindings: Codable, Sendable {
+    @Generable struct Item: Codable, Sendable {
+        @Guide(description: "One of assumption, undefinedTerm, contradiction, duplicate, counterargument, noAcceptance, needsEvidence")
+        var kind: String
+        @Guide(description: "A short name for the problem")
+        var title: String
+        @Guide(description: "The exact words from the draft")
+        var quote: String
+        @Guide(description: "Why this is a problem, in one sentence")
+        var explanation: String
+        @Guide(description: "One of high, medium, low")
+        var sure: String
+    }
+
+    var findings: [Item]
 }
 
 extension OnDeviceBackend {
@@ -39,6 +59,11 @@ extension OnDeviceBackend {
         tokens: { text in
             if #available(macOS 26.4, *), let count = try? await SystemLanguageModel.default.tokenCount(for: text) { return count }
             return OnDeviceProvider.estimate(text)
+        },
+        structured: { _, instructions, prompt in
+            let session = LanguageModelSession(instructions: instructions)
+            let reply = try await session.respond(to: prompt, generating: AIFindings.self)
+            return String(decoding: try JSONEncoder().encode(reply.content), as: UTF8.self)
         }
     )
 }
@@ -60,6 +85,10 @@ struct OnDeviceProvider: AIProvider {
         let hasClaudeKey = hasClaudeKey
         return AsyncThrowingStream { continuation in
             let task = Task {
+                if let format = request.format {
+                    await Self.runStructured(format, request, backend, continuation)
+                    return
+                }
                 // Context repeats in every piece, so it comes out of each piece's room.
                 let room = AISplitter.maxWords - request.context.reduce(0) { $0 + AISplitter.words(in: $1.text) }
                 guard let pieces = AISplitter.pieces(of: request.text, maxWords: room) else {
@@ -89,6 +118,25 @@ struct OnDeviceProvider: AIProvider {
                 continuation.finish()
             }
             continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// A review reads the draft whole, so it cannot go piece by piece.
+    private static func runStructured(_ format: AIFormat, _ request: AIRequest, _ backend: OnDeviceBackend, _ continuation: AsyncThrowingStream<AIEvent, Error>.Continuation) async {
+        defer { continuation.finish() }
+        let room = AISplitter.maxWords - request.context.reduce(0) { $0 + AISplitter.words(in: $1.text) }
+        guard AISplitter.words(in: request.text) <= room else {
+            continuation.yield(.finished(.failed("Too long for the on-device model"), nil))
+            return
+        }
+        let sent = prompt(for: request)
+        do {
+            let reply = try await backend.structured(format, request.instructions, sent)
+            continuation.yield(.text(reply))
+            let usage = await AIUsage(input: backend.tokens("\(request.instructions)\n\(sent)"), output: backend.tokens(reply), cacheRead: 0)
+            continuation.yield(.finished(.done, usage))
+        } catch {
+            continuation.yield(.finished(finish(for: error), nil))
         }
     }
 

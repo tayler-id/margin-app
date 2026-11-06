@@ -7,6 +7,7 @@ enum AICommand {
     static func request(for run: AIRun) -> AIRequest? {
         let detail = run.detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let task: String?
+        var format: AIFormat?
         switch run.command {
         case "ai.rewrite": task = "Rewrite this so it reads better."
         case "ai.shorten": task = "Make this shorter."
@@ -17,6 +18,9 @@ enum AICommand {
         case "ai.translate": task = detail.isEmpty ? nil : "Translate this into \(detail)."
         case "ai.across": task = detail.isEmpty ? nil : detail
         case "ai.ask": task = detail.isEmpty ? nil : "Answer this question using only the notes given. After each claim, cite its note as [[Note#Heading]] followed by a short exact quote in double quotes. If the notes do not answer it, say so. Question: \(detail)"
+        case "ai.reviewDraft":
+            task = "Review this draft. Find unclear assumptions, undefined terms, contradictions, duplicate explanations, missing counterarguments, requirements without acceptance criteria and claims that need evidence. Quote the exact words from the draft for each."
+            format = .findings
         case "ai.outline": task = "Write a Markdown outline of this as a nested bullet list. Return only the outline."
         case "ai.summarize": task = "Summarize this in one short paragraph. Return only the summary."
         case "ai.notesToDraft": task = "Turn these rough notes into a clear draft in full sentences. Keep every fact and add none."
@@ -28,7 +32,7 @@ enum AICommand {
         case "ai.explain": task = "Explain what this code or equation does, in a few plain sentences."
         default: task = nil
         }
-        return task.map { AIRequest(instructions: instructions, context: [], task: $0, text: run.text) }
+        return task.map { AIRequest(instructions: instructions, context: [], task: $0, text: run.text, format: format) }
     }
 }
 

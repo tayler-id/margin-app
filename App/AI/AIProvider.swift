@@ -43,11 +43,34 @@ struct AIContextNote: Sendable, Equatable {
     let text: String
 }
 
+/// The JSON a reply must be, for a command that lists rather than writes.
+enum AIFormat: Sendable, Equatable {
+    case findings
+
+    private static func strict(_ properties: [String: Any], required: [String]) -> [String: Any] {
+        ["type": "object", "properties": properties, "required": required, "additionalProperties": false]
+    }
+
+    var schema: [String: Any] {
+        let text: [String: Any] = ["type": "string"]
+        let item = Self.strict(
+            [
+                "kind": ["type": "string", "enum": ["assumption", "undefinedTerm", "contradiction", "duplicate", "counterargument", "noAcceptance", "needsEvidence"]],
+                "title": text, "quote": text, "explanation": text,
+                "sure": ["type": "string", "enum": ["high", "medium", "low"]],
+            ],
+            required: ["kind", "title", "quote", "explanation", "sure"]
+        )
+        return Self.strict(["findings": ["type": "array", "items": item]], required: ["findings"])
+    }
+}
+
 struct AIRequest: Sendable, Equatable {
     let instructions: String
     var context: [AIContextNote]
     let task: String
     let text: String
+    var format: AIFormat?
 }
 
 protocol AIProvider: Sendable {

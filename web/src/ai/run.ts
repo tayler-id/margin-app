@@ -7,7 +7,8 @@ import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
 import { addedDetails, maskProtected, onlyProtected, reshapedChanges, widenToPassages } from "./protect";
-import { author, connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
+import { author, closeProposalIn, connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
+import { showFindings } from "./review";
 import { type AIScope, blockScope, scopeOf, wideScope } from "./scope";
 
 export interface AIHost {
@@ -105,6 +106,7 @@ async function start(view: EditorView, command: string, detail?: string): Promis
     below: { ...below(doc, to), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
     title: { ...titleLanding(doc), flagsOf: () => [] },
     popover: { ...below(doc, to), flagsOf: () => [], popover: true },
+    list: { from: view.state.selection.main.head, to: view.state.selection.main.head, frame: () => "", popover: true, onDone: showFindings },
   };
   const landing = landings[shape?.lands ?? "over"];
   const check = shape?.check;
@@ -128,7 +130,12 @@ async function start(view: EditorView, command: string, detail?: string): Promis
 /** Ends a run, after checking the reply when its command promised a shape. */
 export async function endRun(view: EditorView, end: { run: number; finish: AIFinishRow; usage?: AIUsageRow }): Promise<void> {
   const open = proposalOf(view.state);
-  const good = open?.run !== end.run || end.finish.kind !== "done" || !open.check || (await open.check(open.reply));
+  const ours = open?.run === end.run && end.finish.kind === "done";
+  if (ours && open.onDone?.(view, open.reply)) {
+    closeProposalIn(view);
+    return;
+  }
+  const good = !ours || (open.onDone === undefined && (!open.check || (await open.check(open.reply))));
   view.dispatch({ effects: endProposal.of(good ? end : { ...end, finish: { kind: "failed", reason: "Did not parse" } }) });
 }
 

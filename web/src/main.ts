@@ -21,6 +21,7 @@ import { acrossDone, acrossText } from "./ai/across";
 import { askDone, askText } from "./ai/ask";
 import { authorship, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
+import { reviewInNote } from "./ai/review";
 import { connectAI, endRun, setClaude } from "./ai/run";
 import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
@@ -292,6 +293,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       steadyFirstClick,
       proposal,
       authorship,
+      reviewInNote,
       // An image on the clipboard wins over a URL that came with it.
       images,
       urlPaste,

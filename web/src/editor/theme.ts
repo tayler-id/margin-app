@@ -191,6 +191,8 @@ export const theme = EditorView.theme({
   "&.cm-editor .cm-outline li": { padding: "2px 8px", borderRadius: "5px", cursor: "default", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   "&.cm-editor .cm-outline li[data-level='1']": { fontWeight: "600" },
   "&.cm-editor .cm-outline li[aria-selected='true']": { backgroundColor: "var(--chosen)" },
+  "&.cm-editor .cm-list-kicker": { color: "var(--secondary-label)", fontSize: "10px", fontWeight: "700", letterSpacing: "0.04em", textTransform: "uppercase" },
+  "&.cm-editor .cm-list-detail": { color: "var(--secondary-label)", fontSize: "12px" },
   "&.cm-editor .cm-outline-empty": { padding: "2px 8px", color: "var(--secondary-label)" },
   "&.cm-editor .cm-outline-empty[hidden]": { display: "none" },
 });

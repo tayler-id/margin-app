@@ -23,6 +23,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("proseToChecklist", "Prose to Checklist"),
   row("proseToDiagram", "Prose to Diagram"),
   row("explain", "Explain"),
+  row("reviewDraft", "Review Draft"),
   row("ask", "Ask About Notes…"),
   row("across", "Change Across Notes…"),
   row("undoAcross", "Undo Change Across Notes"),
@@ -33,8 +34,8 @@ export const aiCommands: readonly CommandSpec[] = [
 export interface AIShape {
   /** "selectionOrNote" reads past the caret's section, "note" also past a selection, and "block" only the code or equation at the caret. */
   reads?: "selectionOrNote" | "note" | "block";
-  /** Where the reply goes: over what it read, below it, on the title line, or in a popover that can insert it below. */
-  lands: "over" | "below" | "title" | "popover";
+  /** Where the reply goes: over what it read, below it, on the title line, in a popover that can insert it below, or in a list above the note. */
+  lands: "over" | "below" | "title" | "popover" | "list";
   /** The shape the reply must have before the user is offered it. */
   check?: AICheck;
 }
@@ -48,6 +49,7 @@ export const aiShapes: Readonly<Record<string, AIShape>> = {
   "ai.proseToChecklist": { lands: "over", check: "checklist" },
   "ai.proseToDiagram": { lands: "below", check: "mermaid" },
   "ai.explain": { reads: "block", lands: "popover" },
+  "ai.reviewDraft": { reads: "note", lands: "list" },
 };
 
 /** What a command asks before it runs. */

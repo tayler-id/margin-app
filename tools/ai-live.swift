@@ -51,12 +51,32 @@ import Foundation
         }
     }
 
+    /// A real structured reply, since a schema a model refuses shows up nowhere else.
+    static func checkFindings(_ name: String, _ provider: some AIProvider) async throws {
+        if await provider.availability() != nil { return }
+        var call = AIRequest(instructions: request.instructions, context: [], task: "Find claims that need evidence in this draft. Quote the exact words.", text: "Our app is the fastest on the market and everyone loves it.")
+        call.format = .findings
+        var reply = ""
+        var finished: AIEvent?
+        for try await event in provider.stream(call) {
+            if case .text(let text) = event { reply += text } else { finished = event }
+        }
+        let parsed = (try? JSONSerialization.jsonObject(with: Data(reply.utf8))) as? [String: Any]
+        guard case .finished(.done, _)? = finished, parsed?["findings"] is [Any] else {
+            print("\(name) findings: FAILED, \(String(describing: finished)), \(reply.prefix(200))")
+            exit(1)
+        }
+        print("\(name) findings: ok, \(reply.prefix(240))")
+    }
+
     static func main() async throws {
         _ = try await check("on this Mac", OnDeviceProvider(backend: .system))
+        try await checkFindings("on this Mac", OnDeviceProvider(backend: .system))
         if let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"] {
             let claude = ClaudeProvider(keys: MemoryKeyStore(key))
             _ = try await check("Claude", claude)
             try await checkCache(claude)
+            try await checkFindings("Claude", claude)
         } else {
             print("Claude: skipped, no ANTHROPIC_API_KEY, and this call spends money")
         }
