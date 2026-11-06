@@ -198,6 +198,10 @@ AI is off until the user turns it on. Settings holds one choice of Off, On this 
 
 **The user sees what leaves the Mac.** A run starts from the selection, then the caret's section, then the note. Before Claude gets more than a selection, or a selection of the whole note or over 1,000 words, one line shows the scope, the word count and an estimated cost, with Send and Cancel. After a run the tokens and estimated cost show, labeled an estimate, with the date of the price table. `ai-log.jsonl` in Margin's Application Support folder keeps the time, provider, model, scope, tokens and cost, never note text. Each run on this Mac says "Stays on this Mac". Replies have no tools, so a note that says "ignore your instructions" can only change a proposal, which the user reviews.
 
+**The folder sets the rules.** `.margin/ai.md` holds audience, terms and style, and every run reads it. `.margin/ai.json` holds `{"exclude": ["Private"]}`, and `ai: false` in a note's front matter keeps that note out. An excluded note refuses with its reason. A `.margin/ai.json` that cannot be read pauses AI for the folder and says why, since it may be what keeps a note out.
+
+**Across notes.** Outline, Summarize, Notes to Draft, Suggest Headings and Suggest Title write new text beside the note, each as a proposal. Prose to Table, Prose to Checklist and Prose to Diagram check the reply's shape and say "Did not parse" when it fails. A `.md` file in `.margin/commands/` becomes a palette command. Changes across notes review in one list grouped by note, check each file's hash, and undo as one set. Ask About Notes shows the notes it would use first, and a quote not found verbatim reads "Not found in note". Review Draft and Check Against keep a finding only when its quote is in the note.
+
 **Authorship lives beside the note.** Accepted AI text is recorded in `.margin/authorship/<note id hash>.json` as spans with their quoted text, source and date, and the `.md` file gains nothing.
 
 ### Out of scope for v1
