@@ -46,24 +46,41 @@ extension OnDeviceBackend {
 /// Runs a request on Apple's model (SPEC "AI"). Nothing leaves the Mac.
 struct OnDeviceProvider: AIProvider {
     let backend: OnDeviceBackend
+    /// Asked only when a piece cannot fit, so a run that fits never touches the Keychain.
+    var hasClaudeKey: @Sendable () -> Bool = { false }
 
     func availability() async -> AIUnavailable? {
         backend.availability()
     }
 
+    /// One session per piece, since a session's transcript counts against its window. The replies
+    /// join in order, and a failure keeps what arrived.
     func stream(_ request: AIRequest) -> AsyncThrowingStream<AIEvent, Error> {
-        let prompt = Self.prompt(for: request)
         let backend = backend
+        let hasClaudeKey = hasClaudeKey
         return AsyncThrowingStream { continuation in
             let task = Task {
-                var sent = ""
+                guard let pieces = AISplitter.pieces(of: request.text) else {
+                    let tail = hasClaudeKey() ? ". Choose Claude in Settings for this one." : ""
+                    continuation.yield(.finished(.failed("Too long for the on-device model\(tail)"), nil))
+                    continuation.finish()
+                    return
+                }
+                var (input, output) = (0, 0)
                 do {
-                    for try await reply in backend.respond(request.instructions, prompt) where reply.count > sent.count {
-                        continuation.yield(.text(String(reply.dropFirst(sent.count))))
-                        sent = reply
+                    for piece in pieces {
+                        let part = AIRequest(instructions: request.instructions, context: request.context, task: request.task, text: piece.body)
+                        let prompt = Self.prompt(for: part)
+                        var sent = ""
+                        for try await reply in backend.respond(request.instructions, prompt) where reply.count > sent.count {
+                            continuation.yield(.text(String(reply.dropFirst(sent.count))))
+                            sent = reply
+                        }
+                        if !piece.gap.isEmpty { continuation.yield(.text(piece.gap)) }
+                        input += await backend.tokens("\(request.instructions)\n\(prompt)")
+                        output += await backend.tokens(sent)
                     }
-                    let usage = await AIUsage(input: backend.tokens("\(request.instructions)\n\(prompt)"), output: backend.tokens(sent), cacheRead: 0)
-                    continuation.yield(.finished(.done, usage))
+                    continuation.yield(.finished(.done, AIUsage(input: input, output: output, cacheRead: 0)))
                 } catch {
                     continuation.yield(.finished(Self.finish(for: error), nil))
                 }

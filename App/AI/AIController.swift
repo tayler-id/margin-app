@@ -10,12 +10,12 @@ import Foundation
     init(
         settings: AppSettings,
         keys: any KeyStore,
-        makeOnDevice: @escaping () -> any AIProvider = { OnDeviceProvider(backend: .system) },
+        makeOnDevice: (() -> any AIProvider)? = nil,
         makeClaude: @escaping (any KeyStore, ClaudeModel) -> any AIProvider = { ClaudeProvider(keys: $0, model: $1) }
     ) {
         self.settings = settings
         self.keys = keys
-        self.makeOnDevice = makeOnDevice
+        self.makeOnDevice = makeOnDevice ?? { [keys] in OnDeviceProvider(backend: .system, hasClaudeKey: { keys.read() != nil }) }
         self.makeClaude = makeClaude
     }
 
