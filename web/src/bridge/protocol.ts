@@ -39,6 +39,34 @@ export interface AuthorshipSpan {
   source: AuthorshipSource;
 }
 
+/** One note's accepted text, with the digest of the bytes it was made from. */
+export interface AcrossEdit {
+  id: NoteId;
+  digest: string;
+  text: string;
+  authorship?: AuthorshipSpan[];
+}
+
+/** One note as it stands, or why it stays out. */
+export interface AcrossNote {
+  id: NoteId;
+  text?: string;
+  digest?: string;
+  problem?: string;
+}
+
+/** The reply to aiAcrossRead. */
+export interface AcrossNotes {
+  notes: AcrossNote[];
+  context: AIContextRow[];
+}
+
+/** The reply to aiAcrossApply and aiAcrossUndo. */
+export interface AcrossResult {
+  applied: NoteId[];
+  held: { id: NoteId; reason: string }[];
+}
+
 /** A file in `.margin/commands/`. `problem` says why it cannot run. */
 export interface SavedCommandRow {
   id: string;
@@ -166,7 +194,10 @@ export type WebToNative =
   | { type: "paletteClosed"; ran: (typeof paletteOutcomes)[number]; id?: string }
   /** Asks native for a run on `text`. `detail` is what the command asked the user. */
   | { type: "aiPrepare" }
-  | { type: "aiRun"; run: number; command: string; scope: (typeof aiScopes)[number]; text: string; detail?: string }
+  | { type: "aiAcrossRead"; ids: NoteId[] }
+  | { type: "aiAcrossApply"; edits: AcrossEdit[] }
+  | { type: "aiAcrossUndo" }
+  | { type: "aiRun"; run: number; command: string; scope: (typeof aiScopes)[number]; text: string; detail?: string; note?: NoteId }
   | { type: "aiCancel"; run: number };
 
 /** The reply to flush. Null when nothing is open. */
@@ -311,6 +342,12 @@ function authorshipSpan(r: Reader): AuthorshipSpan {
   if (held.has("model")) source.model = held.string("model");
   if (held.has("at")) source.at = held.string("at");
   return { from: r.wholeNumber("from"), to: r.wholeNumber("to"), quote: r.string("quote"), source: held.done(source) };
+}
+
+function acrossEdit(r: Reader): AcrossEdit {
+  const edit: AcrossEdit = { id: r.string("id"), digest: r.string("digest"), text: r.string("text") };
+  if (r.has("authorship")) edit.authorship = r.objects("authorship", authorshipSpan);
+  return edit;
 }
 
 function savedCommand(r: Reader): SavedCommandRow {
@@ -464,7 +501,12 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
     case "aiPrepare":
+    case "aiAcrossUndo":
       return r.done({ type });
+    case "aiAcrossRead":
+      return r.done({ type, ids: r.strings("ids") });
+    case "aiAcrossApply":
+      return r.done({ type, edits: r.objects("edits", acrossEdit) });
     case "paletteClosed": {
       const decoded: Extract<WebToNative, { type: "paletteClosed" }> = { type, ran: r.oneOf("ran", paletteOutcomes) };
       if (r.has("id")) decoded.id = r.string("id");
@@ -473,6 +515,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "aiRun": {
       const decoded: Extract<WebToNative, { type: "aiRun" }> = { type, run: r.wholeNumber("run"), command: r.string("command"), scope: r.oneOf("scope", aiScopes), text: r.string("text") };
       if (r.has("detail")) decoded.detail = r.string("detail");
+      if (r.has("note")) decoded.note = r.string("note");
       return r.done(decoded);
     }
     case "aiCancel":
@@ -543,10 +586,33 @@ export interface AIPrepared {
   context: AIContextRow[];
 }
 
+function contextRow(row: Reader): AIContextRow {
+  return { title: row.string("title"), words: row.wholeNumber("words"), bytes: row.wholeNumber("bytes") };
+}
+
+export function decodeAcrossNotes(json: unknown): AcrossNotes {
+  if (!isFields(json)) throw new BridgeError("aiAcrossRead reply must be an object");
+  const r = new Reader(json, "aiAcrossRead reply");
+  const notes = r.objects("notes", (row) => {
+    const note: AcrossNote = { id: row.string("id") };
+    if (row.has("text")) note.text = row.string("text");
+    if (row.has("digest")) note.digest = row.string("digest");
+    if (row.has("problem")) note.problem = row.string("problem");
+    return note;
+  });
+  return r.done({ notes, context: r.objects("context", contextRow) });
+}
+
+export function decodeAcrossResult(json: unknown): AcrossResult {
+  if (!isFields(json)) throw new BridgeError("across reply must be an object");
+  const r = new Reader(json, "across reply");
+  return r.done({ applied: r.strings("applied"), held: r.objects("held", (row) => ({ id: row.string("id"), reason: row.string("reason") })) });
+}
+
 export function decodeAIPrepared(json: unknown): AIPrepared {
   if (!isFields(json)) throw new BridgeError("aiPrepare reply must be an object");
   const r = new Reader(json, "aiPrepare reply");
-  const decoded: AIPrepared = { context: r.objects("context", (row) => ({ title: row.string("title"), words: row.wholeNumber("words"), bytes: row.wholeNumber("bytes") })) };
+  const decoded: AIPrepared = { context: r.objects("context", contextRow) };
   if (r.has("refusal")) decoded.refusal = r.string("refusal");
   return r.done(decoded);
 }

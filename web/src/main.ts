@@ -3,7 +3,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAIPrepared, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -17,6 +17,7 @@ import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { acrossDone, acrossText } from "./ai/across";
 import { authorship, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { connectAI, endRun, setClaude } from "./ai/run";
@@ -116,6 +117,11 @@ connectAI({
     }
   },
   openMenu: () => showPalette("AI"),
+  notes: listNotes,
+  readAcross: async (ids) => decodeAcrossNotes(await post({ type: "aiAcrossRead", ids: [...ids] })),
+  applyAcross: async (edits) => decodeAcrossResult(await post({ type: "aiAcrossApply", edits: [...edits] })),
+  undoAcross: async () => decodeAcrossResult(await post({ type: "aiAcrossUndo" })),
+  focus: () => view.focus(),
   ask: (question, answer) =>
     askInPalette(
       question,
@@ -583,9 +589,10 @@ connect((message: NativeToWeb) => {
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
     case "aiText":
-      view.dispatch({ effects: growProposal.of({ run: message.run, text: message.text }) });
+      if (!acrossText(message.run, message.text)) view.dispatch({ effects: growProposal.of({ run: message.run, text: message.text }) });
       return null;
     case "aiDone":
+      if (acrossDone(message.run, message.finish)) return null;
       void endRun(view, { run: message.run, finish: message.finish, ...(message.usage ? { usage: message.usage } : {}) });
       return null;
     case "setSettings": {

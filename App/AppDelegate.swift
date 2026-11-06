@@ -482,7 +482,7 @@ import OSLog
             send: { [editor] in _ = try? await editor.send($0) },
             describe: { [settings] in (settings.aiChoice.rawValue, settings.aiChoice == .claude ? settings.claudeModel : nil) },
             log: AILog(file: aiLogFile),
-            prepare: { [model] in await model.aiPreparation() },
+            prepare: { [model] in await model.aiPreparation(for: $0) },
             saved: { [model] in await model.savedCommand($0) }
         )
         window.onShowAILog = { [aiLogFile] in
@@ -490,6 +490,9 @@ import OSLog
         }
         editor.onPageGone = { Task { await runner.pageGone() } }
         editor.onAIPrepare = { [model] in await model.aiPreparation().reply }
+        editor.onAcrossRead = { [model] in await model.readAcross($0) }
+        editor.onAcrossApply = { [model] in await model.applyAcross($0) }
+        editor.onAcrossUndo = { [model] in await model.undoAcross() }
         editor.onAIRun = { run in Task { await runner.run(run) } }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in

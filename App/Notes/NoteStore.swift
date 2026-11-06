@@ -115,7 +115,7 @@ actor NoteStore {
     }
 
     /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see it.
-    private func coordinatedRead(_ url: URL) throws -> Data {
+    func coordinatedRead(_ url: URL) throws -> Data {
         var coordination: NSError?
         var read: Result<Data, any Error> = .failure(CocoaError(.fileReadUnknown))
         NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: [], error: &coordination) { url in
@@ -444,15 +444,19 @@ actor NoteStore {
         let url = try url(for: update.note)
         let disk = try coordinatedRead(url)
         guard TextCodec.digest(disk) == update.digest else { return false }
-        if let snapshots {
-            do {
-                try snapshots.snapshotIfDue(update.note, previous: disk)
-            } catch {
-                Logger(subsystem: "com.tayler.margin", category: "snapshots").error("no snapshot of \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
-            }
-        }
+        keepSnapshot(of: update.note, previous: disk)
         try replace(url, with: TextCodec.encode(update.text, as: update.shape))
         return true
+    }
+
+    func keepSnapshot(of id: NoteID, previous: Data) {
+        if let snapshots {
+            do {
+                try snapshots.snapshotIfDue(id, previous: previous)
+            } catch {
+                Logger(subsystem: "com.tayler.margin", category: "snapshots").error("no snapshot of \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+        }
     }
 
     enum SaveOutcome: Equatable, Sendable {
@@ -500,7 +504,7 @@ actor NoteStore {
     /// The file for `id`. Ids arrive from the page, and an empty one names the root itself, which
     /// replaceItemAt would swap for a file. So every name must be plain and the deepest existing
     /// part of the path must resolve, through symlinks, to a place inside the root.
-    private func url(for id: NoteID) throws -> URL {
+    func url(for id: NoteID) throws -> URL {
         let path = id.relativePath
         let names = path.split(separator: "/", omittingEmptySubsequences: false)
         guard !path.isEmpty, names.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw UnsafeNoteID(relativePath: path) }
@@ -517,7 +521,7 @@ actor NoteStore {
 
     /// Writes a temporary file in the same folder, then swaps it in with replaceItemAt, which
     /// keeps the original's creation date, Finder tags and extended attributes.
-    private func replace(_ url: URL, with data: Data) throws {
+    func replace(_ url: URL, with data: Data) throws {
         let folder = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var coordination: NSError?

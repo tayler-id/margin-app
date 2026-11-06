@@ -12,7 +12,17 @@ afterEach(() => view.destroy());
 function host() {
   const posted: WebToNative[] = [];
   let menus = 0;
-  connectAI({ post: (message) => posted.push(message), prepare: () => Promise.resolve({ context: [] }), openMenu: () => (menus += 1), ask: () => {} });
+  connectAI({
+    post: (message) => posted.push(message),
+    prepare: () => Promise.resolve({ context: [] }),
+    openMenu: () => (menus += 1),
+    ask: () => {},
+    notes: () => Promise.resolve([]),
+    readAcross: () => Promise.resolve({ notes: [], context: [] }),
+    applyAcross: () => Promise.resolve({ applied: [], held: [] }),
+    undoAcross: () => Promise.resolve({ applied: [], held: [] }),
+    focus: () => {},
+  });
   return { posted, menus: () => menus };
 }
 

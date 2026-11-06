@@ -225,7 +225,7 @@ function closeIfSettled(view: EditorView): void {
 }
 
 /** What wrote the text, for the note's authorship record. */
-function author({ claude }: Proposal): AuthorshipSource {
+export function author(claude?: AIClaudeState): AuthorshipSource {
   const at = new Date().toISOString();
   return claude ? { kind: "ai", provider: "claude", model: claude.model, at } : { kind: "ai", provider: "onDevice", model: "SystemLanguageModel", at };
 }
@@ -237,7 +237,7 @@ export function acceptHunk(view: EditorView, id: number): void {
   view.dispatch({
     changes: { from: hunk.from, to: hunk.to, insert: hunk.insert },
     effects: markHunk.of({ id, state: "accepted" }),
-    annotations: [isolateHistory.of("full"), accepting.of(true), aiWritten.of(author(proposal))],
+    annotations: [isolateHistory.of("full"), accepting.of(true), aiWritten.of(author(proposal.claude))],
     userEvent: "input.ai",
   });
   closeIfSettled(view);
@@ -258,7 +258,7 @@ export function acceptAll(view: EditorView): boolean {
   view.dispatch({
     changes: clear.map(({ from, to, insert }) => ({ from, to, insert })),
     effects: clear.length === pending.length ? closeProposal.of(null) : clear.map(({ id }) => markHunk.of({ id, state: "accepted" })),
-    annotations: [isolateHistory.of("full"), accepting.of(true), aiWritten.of(author(proposal))],
+    annotations: [isolateHistory.of("full"), accepting.of(true), aiWritten.of(author(proposal.claude))],
     userEvent: "input.ai",
   });
   return true;
@@ -287,7 +287,7 @@ function discard(view: EditorView): boolean {
   return true;
 }
 
-const flagWords: Readonly<Record<ProtectedKind, string>> = { number: "Number", date: "Date", url: "Link", code: "Code", name: "Name", requirement: "Requirement" };
+export const flagWords: Readonly<Record<ProtectedKind, string>> = { number: "Number", date: "Date", url: "Link", code: "Code", name: "Name", requirement: "Requirement" };
 
 const statusWords: Readonly<Record<ProposalStatus, string>> = { asking: "Before this leaves your Mac", writing: "Writing", done: "Proposal", stopped: "Stopped", short: "Reply cut short", refused: "Declined", failed: "Could not finish" };
 

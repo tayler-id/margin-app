@@ -151,7 +151,49 @@ struct AIRun: Codable, Equatable, Sendable {
     var scope: AIScopeKind
     var text: String
     var detail: String?
+    /// The note this text came from, when it is not the open one.
+    var note: NoteID?
 }
+
+/// Notes chosen for a change across notes.
+struct AcrossRead: Codable, Equatable, Sendable { var ids: [NoteID] }
+
+/// One note as it stands, or why it stays out.
+struct AcrossNote: Codable, Equatable, Sendable {
+    var id: NoteID
+    var text: String?
+    var digest: String?
+    var problem: String?
+}
+
+/// The reply to aiAcrossRead.
+struct AcrossNotes: Codable, Equatable, Sendable {
+    var notes: [AcrossNote]
+    var context: [AIPreparedContext]
+}
+
+/// One note's accepted text, with the digest of the bytes it was made from.
+struct AcrossEdit: Codable, Equatable, Sendable {
+    var id: NoteID
+    var digest: String
+    var text: String
+    var authorship: [AuthorshipSpan]?
+}
+
+struct AcrossApply: Codable, Equatable, Sendable { var edits: [AcrossEdit] }
+
+struct AcrossHeld: Codable, Equatable, Sendable {
+    var id: NoteID
+    var reason: String
+}
+
+/// The reply to aiAcrossApply and aiAcrossUndo.
+struct AcrossResult: Codable, Equatable, Sendable {
+    var applied: [NoteID]
+    var held: [AcrossHeld]
+}
+
+struct AIAcrossUndo: Codable, Equatable, Sendable {}
 
 struct AICancel: Codable, Equatable, Sendable { var run: Int }
 struct AIText: Codable, Equatable, Sendable {
@@ -302,6 +344,9 @@ enum WebToNative: Equatable, Sendable {
     case listNotes
     case paletteClosed(PaletteClosed)
     case aiPrepare
+    case aiAcrossRead(AcrossRead)
+    case aiAcrossApply(AcrossApply)
+    case aiAcrossUndo
     case aiRun(AIRun)
     case aiCancel(AICancel)
 }
@@ -532,6 +577,11 @@ extension WebToNative: Codable {
         case "aiPrepare":
             _ = try decodeStrict(AIPrepare.self, from: decoder, envelope: ["type"])
             self = .aiPrepare
+        case "aiAcrossRead": self = .aiAcrossRead(try decodeStrict(AcrossRead.self, from: decoder, envelope: ["type"]))
+        case "aiAcrossApply": self = .aiAcrossApply(try decodeStrict(AcrossApply.self, from: decoder, envelope: ["type"]))
+        case "aiAcrossUndo":
+            _ = try decodeStrict(AIAcrossUndo.self, from: decoder, envelope: ["type"])
+            self = .aiAcrossUndo
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -547,6 +597,9 @@ extension WebToNative: Codable {
         case .listNotes: "listNotes"
         case .paletteClosed: "paletteClosed"
         case .aiPrepare: "aiPrepare"
+        case .aiAcrossRead: "aiAcrossRead"
+        case .aiAcrossApply: "aiAcrossApply"
+        case .aiAcrossUndo: "aiAcrossUndo"
         case .aiRun: "aiRun"
         case .aiCancel: "aiCancel"
         }
@@ -562,7 +615,9 @@ extension WebToNative: Codable {
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .aiPrepare: break
+        case .listNotes, .aiPrepare, .aiAcrossUndo: break
+        case .aiAcrossRead(let payload): try payload.encode(to: encoder)
+        case .aiAcrossApply(let payload): try payload.encode(to: encoder)
         case .paletteClosed(let payload): try payload.encode(to: encoder)
         case .aiRun(let payload): try payload.encode(to: encoder)
         case .aiCancel(let payload): try payload.encode(to: encoder)

@@ -1,0 +1,20 @@
+{
+  "notes": [
+    {
+      "id": "A.md",
+      "text": "Acme\n",
+      "digest": "abc123"
+    },
+    {
+      "id": "Private/B.md",
+      "problem": "Private is kept out of AI by .margin/ai.json."
+    }
+  ],
+  "context": [
+    {
+      "title": "Project instructions",
+      "words": 3,
+      "bytes": 21
+    }
+  ]
+}

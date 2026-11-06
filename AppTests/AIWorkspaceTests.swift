@@ -130,7 +130,7 @@ final class AIPreparationTests: XCTestCase {
 
     func testARefusedRunReachesNoProviderAndSaysWhy() async {
         let provider = RecordingProvider()
-        let ai = AIRunner(provider: { provider }, send: { [weak self] in self?.sent.append($0) }, prepare: { .refused("Private is kept out of AI by .margin/ai.json.") })
+        let ai = AIRunner(provider: { provider }, send: { [weak self] in self?.sent.append($0) }, prepare: { _ in .refused("Private is kept out of AI by .margin/ai.json.") })
         await ai.run(run)
         XCTAssertEqual(sent, [.aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .failed, reason: "Private is kept out of AI by .margin/ai.json.")))])
         XCTAssertEqual(provider.requests.value, [])
@@ -139,7 +139,7 @@ final class AIPreparationTests: XCTestCase {
     func testTheProjectsNotesGoWithTheRequest() async throws {
         let provider = RecordingProvider()
         let project = AIContextNote(title: "Project instructions", text: "Write for engineers.")
-        await AIRunner(provider: { provider }, send: { _ in }, prepare: { .ready([project]) }).run(run)
+        await AIRunner(provider: { provider }, send: { _ in }, prepare: { _ in .ready([project]) }).run(run)
         XCTAssertEqual(provider.requests.value.first?.context, [project])
     }
 
@@ -172,7 +172,7 @@ final class AIPreparationTests: XCTestCase {
     func testACancelDuringTheChecksStopsTheRun() async {
         let provider = RecordingProvider()
         let gate = Gate()
-        let ai = AIRunner(provider: { provider }, send: { [weak self] in self?.sent.append($0) }, prepare: { await gate.wait(); return .ready([]) })
+        let ai = AIRunner(provider: { provider }, send: { [weak self] in self?.sent.append($0) }, prepare: { _ in await gate.wait(); return .ready([]) })
         let running = Task { await ai.run(run) }
         await gate.reached()
         await ai.cancel(AICancel(run: 7))
@@ -185,7 +185,7 @@ final class AIPreparationTests: XCTestCase {
     func testAPageThatDiesDuringTheChecksStopsTheRun() async {
         let provider = RecordingProvider()
         let gate = Gate()
-        let ai = AIRunner(provider: { provider }, send: { [weak self] in self?.sent.append($0) }, prepare: { await gate.wait(); return .ready([]) })
+        let ai = AIRunner(provider: { provider }, send: { [weak self] in self?.sent.append($0) }, prepare: { _ in await gate.wait(); return .ready([]) })
         let running = Task { await ai.run(run) }
         await gate.reached()
         await ai.pageGone()
@@ -196,7 +196,7 @@ final class AIPreparationTests: XCTestCase {
     }
 
     func testARefusalBeatsAProviderThatCannotRun() async {
-        let ai = AIRunner(provider: { RecordingProvider(unavailable: .noKey) }, send: { [weak self] in self?.sent.append($0) }, prepare: { .refused("kept out") })
+        let ai = AIRunner(provider: { RecordingProvider(unavailable: .noKey) }, send: { [weak self] in self?.sent.append($0) }, prepare: { _ in .refused("kept out") })
         await ai.run(run)
         XCTAssertEqual(sent, [.aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .failed, reason: "kept out")))])
     }

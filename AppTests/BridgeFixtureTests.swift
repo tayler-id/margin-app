@@ -79,8 +79,11 @@ final class BridgeFixtureTests: XCTestCase {
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
             "aiPrepare": .aiPrepare,
+            "aiAcrossRead": .aiAcrossRead(AcrossRead(ids: [NoteID(relativePath: "A.md"), cafe])),
+            "aiAcrossApply": .aiAcrossApply(AcrossApply(edits: [AcrossEdit(id: NoteID(relativePath: "A.md"), digest: "abc123", text: "Apex ships\n", authorship: [AuthorshipSpan(from: 0, to: 4, quote: "Apex", source: AuthorshipSource(kind: .ai, provider: "onDevice", model: "SystemLanguageModel", at: "2026-11-06T12:00:00.000Z"))])])),
+            "aiAcrossUndo": .aiAcrossUndo,
             "paletteClosed": .paletteClosed(PaletteClosed(ran: .native, id: "native.newNote")),
-            "aiRun": .aiRun(AIRun(run: 7, command: "ai.translate", scope: .selection, text: "teh note", detail: "French")),
+            "aiRun": .aiRun(AIRun(run: 7, command: "ai.translate", scope: .selection, text: "teh note", detail: "French", note: NoteID(relativePath: "A.md"))),
             "aiCancel": .aiCancel(AICancel(run: 7)),
         ]
         XCTAssertEqual(try names(in: "web-to-native"), Set(expected.keys))
@@ -90,9 +93,11 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
         try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
+        try assertFixture("replies/aiAcrossRead.json", decodesTo: AcrossNotes(notes: [AcrossNote(id: NoteID(relativePath: "A.md"), text: "Acme\n", digest: "abc123"), AcrossNote(id: NoteID(relativePath: "Private/B.md"), problem: "Private is kept out of AI by .margin/ai.json.")], context: [AIPreparedContext(title: "Project instructions", words: 3, bytes: 21)]))
+        try assertFixture("replies/aiAcrossResult.json", decodesTo: AcrossResult(applied: [NoteID(relativePath: "A.md")], held: [AcrossHeld(id: NoteID(relativePath: "B.md"), reason: "B.md changed on disk, so Margin left it alone.")]))
         try assertFixture("replies/aiPrepare.json", decodesTo: AIPrepared(context: [AIPreparedContext(title: "Project instructions", words: 40, bytes: 240)]))
         try assertFixture("replies/aiPrepare-refused.json", decodesTo: AIPrepared(refusal: "Private is kept out of AI by .margin/ai.json.", context: []))
         let cmdJ = KeyChord(key: "j", mods: [.cmd])

@@ -109,6 +109,9 @@ final class EditorContainerView: NSView {
     var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
     var onAIPrepare: (() async -> AIPrepared)?
+    var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
+    var onAcrossApply: (([AcrossEdit]) async -> AcrossResult)?
+    var onAcrossUndo: (() async -> AcrossResult)?
     var onAIRun: ((AIRun) -> Void)?
     var onAICancel: ((AICancel) -> Void)?
     /// The palette closed, saying what it ran.
@@ -234,6 +237,15 @@ final class EditorContainerView: NSView {
                 onPaletteClosed?(closed)
             case .aiPrepare:
                 let reply = await onAIPrepare?() ?? AIPrepared(refusal: "AI is not ready yet.", context: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .aiAcrossRead(let read):
+                let reply = await onAcrossRead?(read.ids) ?? AcrossNotes(notes: [], context: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .aiAcrossApply(let apply):
+                let reply = await onAcrossApply?(apply.edits) ?? AcrossResult(applied: [], held: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .aiAcrossUndo:
+                let reply = await onAcrossUndo?() ?? AcrossResult(applied: [], held: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .aiRun(let run):
                 onAIRun?(run)

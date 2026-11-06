@@ -355,6 +355,145 @@ body {
   background: var(--field-focus);
 }
 
+/* A change across notes: one list, with hairlines between notes and no boxes around them. */
+.across {
+  width: min(720px, 100%);
+  height: min(560px, 100%);
+}
+
+.across header {
+  gap: 12px;
+}
+
+.across-ask {
+  overflow: hidden;
+  color: var(--secondary-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.across-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 16px;
+}
+
+.across-footer {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 10px 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.across-filter {
+  box-sizing: border-box;
+  width: 100%;
+  height: 26px;
+  margin-bottom: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.across-filter:focus {
+  background: var(--field-focus);
+}
+
+.across-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  outline: none;
+}
+
+.across-row:hover,
+.across-row:focus-visible,
+.across-row[aria-checked="true"] {
+  background: var(--field-focus);
+}
+
+.across-row[aria-checked="true"] {
+  font-weight: 600;
+}
+
+.across-check {
+  flex: none;
+  width: 14px;
+}
+
+.across-line {
+  margin: 6px 0;
+  color: var(--secondary-label);
+}
+
+.across-note {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.across-note:last-child {
+  border-bottom: 0;
+}
+
+.across-note-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.across-note-head h3 {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  color: var(--label);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+}
+
+.across-hunk {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 4px 0;
+}
+
+.across-change {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+.across-context {
+  color: var(--secondary-label);
+}
+
+.across-accepted .across-change {
+  font-weight: 600;
+}
+
+.across-rejected .across-change {
+  opacity: 0.45;
+}
+
 /* The ⇧⌘P palette, a dense list under one field, with a kicker over each place (SPEC "Commands"). */
 .palette-backdrop {
   position: fixed;

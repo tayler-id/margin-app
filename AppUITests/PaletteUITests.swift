@@ -46,4 +46,42 @@ final class PaletteUITests: XCTestCase {
         }
         wait(for: [written], timeout: 10)
     }
+
+    /// SPEC "AI": one Undo restores every note of a change across notes, through the real store.
+    @MainActor
+    func testOneUndoRestoresAChangeAcrossNotes() throws {
+        let app = try launchMargin(
+            notes: [(path: "A.md", text: "first text\n", modified: Date()), (path: "B.md", text: "second text\n", modified: Date())],
+            arguments: ["-MarginAIReply", "same reply"]
+        )
+        let root = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last))
+        let read = { (name: String) in try String(contentsOf: root.appendingPathComponent(name), encoding: .utf8) }
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        app.noteRows.firstMatch.click()
+        app.typeKey("j", modifierFlags: .command)
+        let field = app.comboBoxes["Command"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the palette opened")
+        app.typeText("Change Across")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Make these the same")
+        app.typeKey(.return, modifierFlags: [])
+        for name in ["A.md", "B.md"] {
+            let row = app.checkBoxes[name]
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(name) is listed")
+            row.click()
+        }
+        app.buttons["Review 2 notes"].click()
+        XCTAssertTrue(app.buttons["Accept All"].waitForExistence(timeout: 10), "both replies came back")
+        XCTAssertEqual(try read("A.md"), "first text\n", "nothing changes before Apply")
+        app.buttons["Accept All"].click()
+        app.buttons["Apply 4 changes"].click()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5), "the set was applied")
+        XCTAssertEqual(try read("A.md"), "same reply\n")
+        XCTAssertEqual(try read("B.md"), "same reply\n")
+        app.buttons["Undo"].click()
+        XCTAssertTrue(app.staticTexts["Restored 2 notes."].waitForExistence(timeout: 5), "the set was undone")
+        XCTAssertEqual(try read("A.md"), "first text\n")
+        XCTAssertEqual(try read("B.md"), "second text\n")
+    }
 }

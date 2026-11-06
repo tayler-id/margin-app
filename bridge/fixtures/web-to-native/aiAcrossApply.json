@@ -1,0 +1,23 @@
+{
+  "type": "aiAcrossApply",
+  "edits": [
+    {
+      "id": "A.md",
+      "digest": "abc123",
+      "text": "Apex ships\n",
+      "authorship": [
+        {
+          "from": 0,
+          "to": 4,
+          "quote": "Apex",
+          "source": {
+            "kind": "ai",
+            "provider": "onDevice",
+            "model": "SystemLanguageModel",
+            "at": "2026-11-06T12:00:00.000Z"
+          }
+        }
+      ]
+    }
+  ]
+}

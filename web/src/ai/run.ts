@@ -1,11 +1,12 @@
 import type { EditorView } from "@codemirror/view";
 import { savedProblem } from "../commands/registry";
-import type { AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
+import type { AcrossEdit, AcrossNotes, AcrossResult, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
+import { type AcrossHost, openAcross, undoAcross } from "./across";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
 import { addedDetails, maskProtected, onlyProtected, reshapedChanges, widenToPassages } from "./protect";
-import { connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
+import { author, connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
 import { type AIScope, blockScope, scopeOf, wideScope } from "./scope";
 
 export interface AIHost {
@@ -16,6 +17,11 @@ export interface AIHost {
   openMenu(view: EditorView): void;
   /** Asks one question over the panel, and answers with what the user typed. */
   ask(question: string, answer: (text: string) => void): void;
+  notes(): Promise<readonly string[]>;
+  readAcross(ids: readonly string[]): Promise<AcrossNotes>;
+  applyAcross(edits: readonly AcrossEdit[]): Promise<AcrossResult>;
+  undoAcross(): Promise<AcrossResult>;
+  focus(): void;
 }
 
 let host: AIHost | undefined;
@@ -41,6 +47,24 @@ function estimate(text: string, context: readonly AIContextRow[], { rates }: AIC
 export function connectAI(next: AIHost): void {
   host = next;
   connectCancel((run) => next.post({ type: "aiCancel", run }));
+}
+
+function acrossHost(next: AIHost): AcrossHost {
+  return {
+    post: (message) => next.post(message),
+    notes: () => next.notes(),
+    read: (ids) => next.readAcross(ids),
+    apply: (edits) => next.applyAcross(edits),
+    undo: () => next.undoAcross(),
+    nextRun: () => {
+      nextRun += 1;
+      return nextRun - 1;
+    },
+    restore: () => next.focus(),
+    author: () => author(claude),
+    estimate,
+    claude: () => claude,
+  };
 }
 
 export function openAIMenu(view: EditorView): void {
@@ -108,6 +132,10 @@ export async function endRun(view: EditorView, end: { run: number; finish: AIFin
 export function runAI(view: EditorView, command: string): void {
   if (view.state.readOnly) return;
   const question = aiAsks[command];
-  if (question === undefined) void start(view, command);
-  else host?.ask(question, (detail) => void start(view, command, detail));
+  const current = host;
+  if (!current) return;
+  if (command === "ai.undoAcross") void undoAcross(acrossHost(current));
+  else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));
+  else if (question === undefined) void start(view, command);
+  else current.ask(question, (detail) => void start(view, command, detail));
 }

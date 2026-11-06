@@ -15,6 +15,7 @@ enum AICommand {
         case "ai.changeTone": task = detail.isEmpty ? nil : "Change the tone to: \(detail)."
         case "ai.changeReadingLevel": task = detail.isEmpty ? nil : "Change the reading level to: \(detail)."
         case "ai.translate": task = detail.isEmpty ? nil : "Translate this into \(detail)."
+        case "ai.across": task = detail.isEmpty ? nil : detail
         case "ai.outline": task = "Write a Markdown outline of this as a nested bullet list. Return only the outline."
         case "ai.summarize": task = "Summarize this in one short paragraph. Return only the summary."
         case "ai.notesToDraft": task = "Turn these rough notes into a clear draft in full sentences. Keep every fact and add none."
@@ -40,11 +41,11 @@ enum AICommand {
     private let now: () -> Date
 
     /// The folder's rules for this run. Native holds the decision, whatever the page showed.
-    private let prepare: () async -> AIPreparation
+    private let prepare: (NoteID?) async -> AIPreparation
     /// A saved command by its id, read fresh, so an edit to its file counts at once.
     private let saved: (String) async -> AISavedCommand?
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping () async -> AIPreparation = { .ready([]) }, saved: @escaping (String) async -> AISavedCommand? = { _ in nil }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping (NoteID?) async -> AIPreparation = { _ in .ready([]) }, saved: @escaping (String) async -> AISavedCommand? = { _ in nil }) {
         self.prepare = prepare
         self.saved = saved
         self.provider = provider
@@ -111,7 +112,7 @@ enum AICommand {
             built = AIRequest(instructions: AICommand.instructions, context: [], task: command.prompt, text: run.text)
         }
         guard var request = built else { return .failure(Refusal(reason: "Margin does not know that command.")) }
-        switch await prepare() {
+        switch await prepare(run.note) {
         case .refused(let reason): return .failure(Refusal(reason: reason))
         case .ready(let notes): request.context = notes
         }

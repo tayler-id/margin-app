@@ -44,6 +44,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// What every command really has after a read of the file, and why the file was not used.
     var onKeysResolved: ((ResolvedKeys, String?) -> Void)?
     private var bindingsWatcher: FolderWatcher?
+    /// What the last change across notes wrote, for its one undo.
+    private var lastAcross: [AcrossUndo] = []
     private var watchingBindings: Task<Void, Never>?
     /// Saved pins whose notes the folder has not listed. A scan can miss notes on a volume that
     /// lists late, so these stay in the file and come back with their notes.
@@ -437,13 +439,93 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Whether the open note may go to AI. Each run reads the rules fresh, and typing `ai: false`
     /// counts at once, so the flush comes first.
-    func aiPreparation() async -> AIPreparation {
-        guard let folder, let store, let openNote else { return .refused("Open a note first.") }
+    func aiPreparation(for chosen: NoteID? = nil) async -> AIPreparation {
+        guard let folder, let store, let id = chosen ?? openNote else { return .refused("Open a note first.") }
         await flush()
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
-        guard let note = try? await store.read(openNote) else { return .refused("Margin could not read this note.") }
-        if let reason = workspace.refusal(note: openNote, text: note.text) { return .refused(reason) }
+        guard let note = try? await store.read(id) else { return .refused("Margin could not read this note.") }
+        if let reason = workspace.refusal(note: id, text: note.text) { return .refused(reason) }
         return .ready(workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? [])
+    }
+
+    /// The chosen notes as they stand, for a change across notes. Each is checked against the
+    /// folder's rules here, so a note kept out of AI never reaches the page for sending.
+    func readAcross(_ ids: [NoteID]) async -> AcrossNotes {
+        guard let folder, let store else { return AcrossNotes(notes: [], context: []) }
+        await flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        var notes: [AcrossNote] = []
+        for id in ids {
+            guard let note = try? await store.read(id) else {
+                notes.append(AcrossNote(id: id, problem: "Margin could not read this note."))
+                continue
+            }
+            if let reason = workspace.refusal(note: id, text: note.text) ?? note.readOnlyReason {
+                notes.append(AcrossNote(id: id, problem: reason))
+            } else {
+                notes.append(AcrossNote(id: id, text: note.text, digest: note.diskDigest.hex))
+            }
+        }
+        let context = workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? []
+        return AcrossNotes(notes: notes, context: AIPreparation.ready(context).reply.context)
+    }
+
+    /// Writes each accepted note over the bytes it was made from, and holds back any that changed.
+    /// The rules are checked again, since the page chose the list. One undo covers what was written.
+    func applyAcross(_ edits: [AcrossEdit]) async -> AcrossResult {
+        guard let folder, let store else { return AcrossResult(applied: [], held: []) }
+        await flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        var written: [AcrossUndo] = []
+        var held: [AcrossHeld] = []
+        for edit in edits {
+            let name = edit.id.relativePath
+            guard let note = try? await store.read(edit.id) else {
+                held.append(AcrossHeld(id: edit.id, reason: "Margin could not read \(name)."))
+                continue
+            }
+            if let reason = workspace.refusal(note: edit.id, text: note.text) {
+                held.append(AcrossHeld(id: edit.id, reason: reason))
+                continue
+            }
+            do {
+                guard let undo = try await store.change(edit.id, to: edit.text, ifStill: Digest(hex: edit.digest)) else {
+                    held.append(AcrossHeld(id: edit.id, reason: "\(name) changed on disk, so Margin left it alone."))
+                    continue
+                }
+                written.append(undo)
+                if let spans = edit.authorship { await record(((await store.authorship(of: edit.id)) ?? []) + spans, of: edit.id, in: store) }
+            } catch {
+                log.error("could not change \(name, privacy: .public): \(String(describing: error), privacy: .public)")
+                held.append(AcrossHeld(id: edit.id, reason: "Margin could not write \(name)."))
+            }
+        }
+        if !written.isEmpty {
+            lastAcross = written
+            await apply(FolderEvents(paths: written.map { store.root.appendingPathComponent($0.note.relativePath).path }, rescan: false), from: store)
+        }
+        return AcrossResult(applied: written.map(\.note), held: held)
+    }
+
+    /// Restores every note of the last change across notes, except one changed since.
+    func undoAcross() async -> AcrossResult {
+        guard let store else { return AcrossResult(applied: [], held: []) }
+        await flush()
+        let records = lastAcross
+        lastAcross = []
+        var restored: [NoteID] = []
+        var held: [AcrossHeld] = []
+        for record in records {
+            if (try? await store.undo(record)) == true {
+                restored.append(record.note)
+            } else {
+                held.append(AcrossHeld(id: record.note, reason: "\(record.note.relativePath) changed since, so Margin left it alone."))
+            }
+        }
+        if !restored.isEmpty {
+            await apply(FolderEvents(paths: restored.map { store.root.appendingPathComponent($0.relativePath).path }, rescan: false), from: store)
+        }
+        return AcrossResult(applied: restored, held: held)
     }
 
     /// The folder's saved commands. With AI off nothing here runs.
@@ -988,6 +1070,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         )
         self.store = store
         self.folder = folder
+        lastAcross = []
         notesListed = false
         openNote = nil
         pinned = []
