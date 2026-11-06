@@ -25,13 +25,21 @@ enum AICommand {
 @MainActor final class AIRunner {
     private let provider: () -> (any AIProvider)?
     private let send: (NativeToWeb) async -> Void
+    /// The provider's name and Claude's model, for the log.
+    private let describe: () -> (name: String, model: ClaudeModel?)
+    private let log: AILog
+    private let now: () -> Date
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init) {
         self.provider = provider
         self.send = send
+        self.describe = describe
+        self.log = log
+        self.now = now
     }
 
     private var running: Set<Int> = []
+    private var scopes: [Int: AIScopeKind] = [:]
     private var tasks: [Int: Task<Void, Never>] = [:]
 
     /// Returns when the run has ended. The page gets exactly one aiDone for it.
@@ -40,6 +48,7 @@ enum AICommand {
         guard let request = AICommand.request(for: run) else { return await finish(run.run, .failed("Margin does not know that command."), nil) }
         if let reason = await provider.availability() { return await finish(run.run, .failed(reason.sentence), nil) }
         running.insert(run.run)
+        scopes[run.run] = run.scope
         let task = Task { [weak self] in
             do {
                 for try await event in provider.stream(request) {
@@ -57,11 +66,13 @@ enum AICommand {
         await task.value
         tasks[run.run] = nil
         running.remove(run.run)
+        scopes[run.run] = nil
     }
 
     func cancel(_ cancel: AICancel) async {
         guard running.remove(cancel.run) != nil else { return }
         tasks[cancel.run]?.cancel()
+        record(cancel.run, .cancelled, nil)
         await send(.aiDone(AIDone(run: cancel.run, finish: AIFinishRow(kind: .cancelled))))
     }
 
@@ -74,6 +85,18 @@ enum AICommand {
         case .refused(let reason): row = AIFinishRow(kind: .refused, reason: reason)
         case .failed(let reason): row = AIFinishRow(kind: .failed, reason: reason)
         }
+        record(run, row.kind, usage)
         await send(.aiDone(AIDone(run: run, finish: row, usage: usage.map { AIUsageRow(input: $0.input, output: $0.output, cacheRead: $0.cacheRead) })))
+    }
+
+    /// A run that never started sent nothing, so only a run with a scope goes in the log.
+    private func record(_ run: Int, _ finish: AIFinishKind, _ usage: AIUsage?) {
+        guard let scope = scopes.removeValue(forKey: run) else { return }
+        let (name, model) = describe()
+        log.append(AILogEntry(
+            time: now().formatted(.iso8601), provider: name, model: model?.rawValue, scope: scope,
+            input: usage?.input ?? 0, output: usage?.output ?? 0, cacheRead: usage?.cacheRead ?? 0,
+            cost: model.flatMap { model in usage.map { (AIPrices.cost($0, model: model) * 100_000).rounded() / 100_000 } }, finish: finish
+        ))
     }
 }

@@ -149,8 +149,25 @@ struct AIDone: Codable, Equatable, Sendable {
     var usage: AIUsageRow?
 }
 
-/// Whether the page shows AI commands. Off shows none.
-struct SetAI: Codable, Equatable, Sendable { var enabled: Bool }
+struct AIClaudeState: Codable, Equatable, Sendable {
+    var model: String
+    var rates: AIRates
+    var pricesDate: String
+}
+
+/// Whether the page shows AI commands, and what it needs to say what a Claude run costs. Off shows none.
+struct SetAI: Codable, Equatable, Sendable {
+    var enabled: Bool
+    var claude: AIClaudeState?
+
+    static func state(choice: AIChoice, model: ClaudeModel) -> SetAI {
+        switch choice {
+        case .off: SetAI(enabled: false)
+        case .onDevice: SetAI(enabled: true)
+        case .claude: SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date))
+        }
+    }
+}
 
 enum PaletteOutcome: String, Codable, Sendable { case nothing, page, native }
 

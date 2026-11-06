@@ -18,7 +18,7 @@ import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { keymapFor, runEditorCommand } from "./editor/shortcuts";
 import { endProposal, growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
-import { connectAI } from "./ai/run";
+import { connectAI, setClaude } from "./ai/run";
 import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
@@ -551,13 +551,14 @@ connect((message: NativeToWeb) => {
       return null;
     case "setAI":
       setAIEnabled(message.enabled);
+      setClaude(message.claude);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
     case "aiText":
       view.dispatch({ effects: growProposal.of({ run: message.run, text: message.text }) });
       return null;
     case "aiDone":
-      view.dispatch({ effects: endProposal.of({ run: message.run, finish: message.finish }) });
+      view.dispatch({ effects: endProposal.of({ run: message.run, finish: message.finish, ...(message.usage ? { usage: message.usage } : {}) }) });
       return null;
     case "setSettings": {
       const { settings } = message;

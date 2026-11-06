@@ -1,0 +1,97 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openEditorPage, receive } from "./editor-page";
+
+// SPEC "AI": the user sees what leaves the Mac before it leaves.
+const text = "# One\n\nFirst section here with some words\n\n# Two\n\nSecond\n";
+const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2 }, pricesDate: "2026-10-06" };
+
+async function open(page: Page, withClaude: boolean): Promise<void> {
+  await page.setViewportSize({ width: 700, height: 600 });
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "A.md", epoch: 1, text, profile: "all" });
+  await receive(page, { type: "setAI", enabled: true, ...(withClaude ? { claude } : {}) });
+  await page.locator(".cm-line").first().waitFor();
+  await page.locator(".cm-content").focus();
+}
+
+async function rewrite(page: Page): Promise<void> {
+  await page.keyboard.press("Meta+j");
+  await page.getByRole("dialog", { name: "Commands" }).locator(".palette-row", { hasText: "Rewrite" }).click();
+  await expect(proposal(page)).toBeVisible();
+}
+
+const proposal = (page: Page) => page.getByRole("region", { name: "AI proposal" });
+const runs = (page: Page) => page.evaluate(() => (window as unknown as { __sent: { type: string }[] }).__sent.filter(({ type }) => type === "aiRun"));
+
+test("before Claude gets a section, one line shows the scope, the words and the cost, and nothing has gone", async ({ page }) => {
+  await open(page, true);
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Claude gets this section, 8 words, under $0.01.");
+  expect(await runs(page)).toEqual([]);
+});
+
+test("Cancel on the bar sends nothing and closes it", async ({ page }) => {
+  await open(page, true);
+  await rewrite(page);
+  await proposal(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(proposal(page)).toHaveCount(0);
+  expect(await runs(page)).toEqual([]);
+});
+
+test("Esc on the bar sends nothing either", async ({ page }) => {
+  await open(page, true);
+  await rewrite(page);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Escape");
+  await expect(proposal(page)).toHaveCount(0);
+  expect(await runs(page)).toEqual([]);
+});
+
+test("Send sends it, and the proposal starts writing", async ({ page }) => {
+  await open(page, true);
+  await rewrite(page);
+  await proposal(page).getByRole("button", { name: "Send" }).click();
+  await expect(proposal(page)).toContainText("Writing");
+  expect(await runs(page)).toEqual([{ type: "aiRun", run: 1, command: "ai.rewrite", scope: "section", text: "# One\n\nFirst section here with some words" }]);
+});
+
+test("a selection goes to Claude with no bar, since the user chose exactly that text", async ({ page }) => {
+  await open(page, true);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+Meta+ArrowRight");
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Writing");
+  expect(await runs(page)).toHaveLength(1);
+});
+
+test("on this Mac there is no bar, and the proposal says the text stays", async ({ page }) => {
+  await open(page, false);
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Stays on this Mac");
+  expect(await runs(page)).toHaveLength(1);
+});
+
+test("after a Claude run the tokens and estimated cost show, with the price table's date", async ({ page }) => {
+  await open(page, true);
+  await rewrite(page);
+  await proposal(page).getByRole("button", { name: "Send" }).click();
+  await receive(page, { type: "aiText", run: 1, text: "# One\n\nFirst section here with fewer words" });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" }, usage: { input: 1200, output: 300, cacheRead: 100 } });
+  await expect(proposal(page)).toContainText("1,300 tokens in, 300 out, about $0.01. An estimate from prices of 2026-10-06.");
+});
+
+test("a large run shows dollars and cents", async ({ page }) => {
+  await open(page, true);
+  await rewrite(page);
+  await proposal(page).getByRole("button", { name: "Send" }).click();
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" }, usage: { input: 100000, output: 50000, cacheRead: 0 } });
+  await expect(proposal(page)).toContainText("100,000 tokens in, 50,000 out, about $1.40.");
+});
+
+test("a Claude proposal never says it stayed on this Mac", async ({ page }) => {
+  await open(page, true);
+  await rewrite(page);
+  await proposal(page).getByRole("button", { name: "Send" }).click();
+  await expect(proposal(page)).not.toContainText("Stays on this Mac");
+});

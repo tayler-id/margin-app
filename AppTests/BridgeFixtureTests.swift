@@ -53,7 +53,7 @@ final class BridgeFixtureTests: XCTestCase {
             "bindings": .bindings(Bindings(bindings: ["editor.bold": [KeyChord(key: "j", mods: [.cmd])], "native.newNote": nil])),
             "showShortcuts": .showShortcuts,
             "showPalette": .showPalette,
-            "setAI": .setAI(SetAI(enabled: true)),
+            "setAI": .setAI(SetAI(enabled: true, claude: AIClaudeState(model: "claude-opus-5-5", rates: AIRates(input: 4, output: 20, cacheRead: 0.2), pricesDate: "2026-10-06"))),
             "aiText": .aiText(AIText(run: 7, text: "The ")),
             "aiDone": .aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .refused, reason: "Claude declined this text."), usage: AIUsageRow(input: 120, output: 7, cacheRead: 40))),
             "closePalette": .closePalette,

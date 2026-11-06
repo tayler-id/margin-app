@@ -1,7 +1,7 @@
 import { isolateHistory } from "@codemirror/commands";
 import { Annotation, ChangeSet, type ChangeDesc, type EditorState, Prec, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
-import type { AIFinishRow } from "../bridge/protocol";
+import type { AIClaudeState, AIFinishRow, AIUsageRow } from "../bridge/protocol";
 import { diffHunks } from "./diff";
 import { type ProtectedChange, type ProtectedKind, protectedChanges, protectedRanges, unmaskProtected } from "./protect";
 
@@ -19,7 +19,7 @@ export interface Hunk {
   flags: readonly ProtectedChange[];
 }
 
-export type ProposalStatus = "writing" | "done" | "stopped" | "short" | "refused" | "failed";
+export type ProposalStatus = "asking" | "writing" | "done" | "stopped" | "short" | "refused" | "failed";
 
 export interface Proposal {
   run: number;
@@ -31,6 +31,12 @@ export interface Proposal {
   passages: readonly string[];
   status: ProposalStatus;
   message?: string;
+  /** Claude's model and rates. Absent means the run stays on this Mac. */
+  claude?: AIClaudeState;
+  /** What the user is asked before anything leaves, and what sends it. */
+  asking?: string;
+  send?: () => void;
+  usage?: AIUsageRow;
   hunks: readonly Hunk[];
   /** Every edit to the note since the run started, and where the text began then, so a hunk knows where it landed. */
   edits: ChangeDesc;
@@ -39,9 +45,10 @@ export interface Proposal {
   editing?: number;
 }
 
-export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[] }>();
+export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; claude?: AIClaudeState; asking?: string; send?: () => void }>();
 export const growProposal = StateEffect.define<{ run: number; text: string }>();
-export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow }>();
+export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow; usage?: AIUsageRow }>();
+const sendProposal = StateEffect.define<null>();
 const stopProposal = StateEffect.define<null>();
 const markHunk = StateEffect.define<{ id: number; state: Hunk["state"] }>();
 const reviseHunk = StateEffect.define<{ id: number; insert: string }>();
@@ -137,13 +144,32 @@ export const proposalField = StateField.define<Proposal | null>({
     let next = value && tr.docChanged ? mapped(value, tr) : value;
     for (const effect of tr.effects) {
       if (effect.is(openProposal)) {
-        const { run, from, to, passages = [] } = effect.value;
-        next = { run, from, to, base: tr.state.sliceDoc(from, to), reply: "", passages, status: "writing", hunks: [], edits: ChangeSet.empty(tr.state.doc.length), origin: from, sideBySide: false };
+        const { run, from, to, passages = [], claude, asking, send } = effect.value;
+        next = {
+          run,
+          from,
+          to,
+          base: tr.state.sliceDoc(from, to),
+          reply: "",
+          passages,
+          status: asking === undefined ? "writing" : "asking",
+          ...(claude ? { claude } : {}),
+          ...(asking === undefined ? {} : { asking }),
+          ...(send ? { send } : {}),
+          hunks: [],
+          edits: ChangeSet.empty(tr.state.doc.length),
+          origin: from,
+          sideBySide: false,
+        };
       } else if (effect.is(closeProposal)) {
         next = null;
       } else if (next) {
         if (effect.is(growProposal) && effect.value.run === next.run && next.status === "writing") next = { ...next, reply: next.reply + effect.value.text };
-        if (effect.is(endProposal) && effect.value.run === next.run) next = ended(next, effect.value.finish);
+        if (effect.is(endProposal) && effect.value.run === next.run) {
+          next = ended(next, effect.value.finish);
+          if (effect.value.usage) next = { ...next, usage: effect.value.usage };
+        }
+        if (effect.is(sendProposal)) next = { ...next, status: "writing" };
         if (effect.is(stopProposal) && next.status === "writing") next = settled(next, "stopped");
         if (effect.is(showSideBySide)) next = { ...next, sideBySide: !next.sideBySide };
         if (effect.is(staleProposal)) next = { ...next, hunks: next.hunks.map((hunk) => (hunk.state === "pending" ? { ...hunk, state: "stale" } : hunk)) };
@@ -230,7 +256,7 @@ function discard(view: EditorView): boolean {
 
 const flagWords: Readonly<Record<ProtectedKind, string>> = { number: "Number", date: "Date", url: "Link", code: "Code", name: "Name", requirement: "Requirement" };
 
-const statusWords: Readonly<Record<ProposalStatus, string>> = { writing: "Writing", done: "Proposal", stopped: "Stopped", short: "Reply cut short", refused: "Declined", failed: "Could not finish" };
+const statusWords: Readonly<Record<ProposalStatus, string>> = { asking: "Before this leaves your Mac", writing: "Writing", done: "Proposal", stopped: "Stopped", short: "Reply cut short", refused: "Declined", failed: "Could not finish" };
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -301,6 +327,17 @@ function drawBody(view: EditorView, proposal: Proposal): HTMLElement {
   return body;
 }
 
+export const money = (dollars: number) => (dollars < 0.01 ? "under $0.01" : `about $${dollars.toFixed(2)}`);
+
+/** The line under a proposal: that the text stayed, or what the run cost. */
+function whereItWent({ claude, usage }: Proposal): string | null {
+  if (!claude) return "Stays on this Mac";
+  if (!usage) return null;
+  const { input, output, cacheRead } = usage;
+  const dollars = (input * claude.rates.input + output * claude.rates.output + cacheRead * claude.rates.cacheRead) / 1_000_000;
+  return `${(input + cacheRead).toLocaleString("en-US")} tokens in, ${output.toLocaleString("en-US")} out, ${money(dollars)}. An estimate from prices of ${claude.pricesDate}.`;
+}
+
 class ProposalWidget extends WidgetType {
   constructor(private readonly proposal: Proposal) {
     super();
@@ -317,7 +354,15 @@ class ProposalWidget extends WidgetType {
     dom.setAttribute("aria-label", "AI proposal");
     const head = element("header", "cm-proposal-head");
     head.append(element("span", "cm-proposal-kicker", statusWords[proposal.status]));
-    if (proposal.status === "writing") {
+    if (proposal.status === "asking") {
+      head.append(
+        button("Send", "Send", () => {
+          view.dispatch({ effects: sendProposal.of(null) });
+          proposal.send?.();
+        }),
+        button("Cancel", "Cancel", () => discard(view)),
+      );
+    } else if (proposal.status === "writing") {
       head.append(button("Stop", "Stop", () => stopRun(view)));
     } else {
       if (pendingIn(proposal).length > 0) head.append(button("Accept All", "Accept All", () => acceptAll(view)));
@@ -326,7 +371,13 @@ class ProposalWidget extends WidgetType {
     }
     dom.append(head);
     if (proposal.message) dom.append(element("p", "cm-proposal-message", proposal.message));
+    if (proposal.asking !== undefined && proposal.status === "asking") {
+      dom.append(element("p", "cm-proposal-message", proposal.asking));
+      return dom;
+    }
     dom.append(drawBody(view, proposal));
+    const where = whereItWent(proposal);
+    if (where) dom.append(element("p", "cm-proposal-usage", where));
     return dom;
   }
 

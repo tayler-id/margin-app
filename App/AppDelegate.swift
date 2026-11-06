@@ -9,6 +9,8 @@ import OSLog
     private let model: AppModel
     private let settings: AppSettings
     private let ai: AIController
+    /// Nil in an isolated run, whose runs go in no log.
+    private let aiLogFile: URL?
     private let loginItem: any LoginItem
     /// The panel probe's hook, so Debug and Release share one status item click handler.
     private var willToggleFromStatusItem: (() -> Void)?
@@ -34,6 +36,7 @@ import OSLog
         self.settings = settings
         // Isolated runs keep a key in memory, so a test never touches the user's Keychain.
         ai = AIController(settings: settings, keys: isolated ? MemoryKeyStore() : KeychainStore())
+        aiLogFile = isolated ? nil : AILog.standardFile
         #if DEBUG || PERF_PROBES
         loginItem = isolated ? MemoryLoginItem() : SystemLoginItem()
         #else
@@ -457,7 +460,15 @@ import OSLog
 
     private func connectAI() {
         let window = settingsWindow.model
-        let runner = AIRunner(provider: { [ai] in ai.provider() }, send: { [editor] in _ = try? await editor.send($0) })
+        let runner = AIRunner(
+            provider: { [ai] in ai.provider() },
+            send: { [editor] in _ = try? await editor.send($0) },
+            describe: { [settings] in (settings.aiChoice.rawValue, settings.aiChoice == .claude ? settings.claudeModel : nil) },
+            log: AILog(file: aiLogFile)
+        )
+        window.onShowAILog = { [aiLogFile] in
+            if let aiLogFile { NSWorkspace.shared.activateFileViewerSelecting([aiLogFile]) }
+        }
         editor.onAIRun = { run in Task { await runner.run(run) } }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in
@@ -465,7 +476,10 @@ import OSLog
             self?.showAI()
             Task { [weak self] in await self?.sendAIState() }
         }
-        window.onClaudeModelChange = { [weak self] model in self?.settings.claudeModel = model }
+        window.onClaudeModelChange = { [weak self] model in
+            self?.settings.claudeModel = model
+            Task { [weak self] in await self?.sendAIState() }
+        }
         window.onSaveKey = { [weak self] key in
             do {
                 try self?.ai.saveKey(key)
@@ -485,7 +499,7 @@ import OSLog
     }
 
     private func sendAIState() async {
-        _ = try? await editor.send(.setAI(SetAI(enabled: settings.aiChoice != .off)))
+        _ = try? await editor.send(.setAI(.state(choice: settings.aiChoice, model: settings.claudeModel)))
     }
 
     /// Reads the Keychain only with Claude chosen, so Off touches no AI code.

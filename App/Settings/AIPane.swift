@@ -20,6 +20,14 @@ struct AIPane: View {
                         .accessibilityIdentifier("AISentence")
                 }
             }
+            if model.ai != .off {
+                Section {
+                    LabeledContent("What each run sent") {
+                        Button("Show AI Log") { model.showAILog() }
+                            .accessibilityIdentifier("ShowAILog")
+                    }
+                }
+            }
             if model.ai == .claude {
                 Section("Claude") {
                     if model.hasAIKey {

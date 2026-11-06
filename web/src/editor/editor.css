@@ -504,6 +504,12 @@ body {
   margin-left: 2px;
 }
 
+.cm-proposal-usage {
+  margin: 6px 0 0;
+  color: var(--secondary-label);
+  font-size: 11px;
+}
+
 .cm-proposal-ins {
   border-radius: 3px;
   background: var(--chosen);

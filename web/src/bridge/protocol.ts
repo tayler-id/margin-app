@@ -15,6 +15,13 @@ export const paletteOutcomes = ["nothing", "page", "native"] as const;
 export const aiScopes = ["selection", "section", "note"] as const;
 export const aiFinishes = ["done", "cancelled", "length", "refused", "failed"] as const;
 
+/** Dollars per million tokens, from a table dated `pricesDate`. */
+export interface AIClaudeState {
+  model: string;
+  rates: { input: number; output: number; cacheRead: number };
+  pricesDate: string;
+}
+
 export interface AIFinishRow {
   kind: (typeof aiFinishes)[number];
   reason?: string;
@@ -110,7 +117,7 @@ export type NativeToWeb =
   /** The panel closed with the palette open. Native has already taken the keyboard back. */
   | { type: "closePalette" }
   /** Whether AI commands show. Off shows none. */
-  | { type: "setAI"; enabled: boolean }
+  | { type: "setAI"; enabled: boolean; claude?: AIClaudeState }
   /** More of a run's reply. */
   | { type: "aiText"; run: number; text: string }
   /** A run ended. */
@@ -351,8 +358,19 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "showPalette":
     case "closePalette":
       return r.done({ type });
-    case "setAI":
-      return r.done({ type, enabled: r.boolean("enabled") });
+    case "setAI": {
+      const decoded: Extract<NativeToWeb, { type: "setAI" }> = { type, enabled: r.boolean("enabled") };
+      if (r.has("claude")) {
+        const claude = r.object("claude");
+        const rates = claude.object("rates");
+        decoded.claude = claude.done({
+          model: claude.string("model"),
+          rates: rates.done({ input: rates.number("input"), output: rates.number("output"), cacheRead: rates.number("cacheRead") }),
+          pricesDate: claude.string("pricesDate"),
+        });
+      }
+      return r.done(decoded);
+    }
     case "aiText":
       return r.done({ type, run: r.wholeNumber("run"), text: r.string("text") });
     case "aiDone": {

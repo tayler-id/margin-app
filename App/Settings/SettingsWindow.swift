@@ -15,6 +15,11 @@ import SwiftUI
     @ObservationIgnored var onClaudeModelChange: (ClaudeModel) -> Void = { _ in }
     @ObservationIgnored var onSaveKey: (String) -> Void = { _ in }
     @ObservationIgnored var onRemoveKey: () -> Void = {}
+    @ObservationIgnored var onShowAILog: () -> Void = {}
+
+    func showAILog() {
+        onShowAILog()
+    }
 
     func show(ai choice: AIChoice, model: ClaudeModel, hasKey: Bool, sentence: String?) {
         ai = choice
