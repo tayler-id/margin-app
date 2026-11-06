@@ -20,6 +20,12 @@ struct AIPane: View {
                         .accessibilityIdentifier("AISentence")
                 }
             }
+            Section {
+                Toggle("Find notes by meaning", isOn: Binding(get: { model.semanticSearch }, set: { model.setSemanticSearch($0) }))
+                    .accessibilityIdentifier("SemanticSearch")
+                Text("Type ? in the search field. It runs on this Mac, and notes kept out of AI stay out.")
+                    .foregroundStyle(.secondary)
+            }
             if model.ai != .off {
                 Section {
                     LabeledContent("What each run sent") {

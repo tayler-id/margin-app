@@ -1,0 +1,127 @@
+import CryptoKit
+import Foundation
+import NaturalLanguage
+
+/// Turns text into a unit vector. Tests pass their own, so no model loads in a test.
+protocol TextEmbedder: Sendable {
+    func vector(for text: String) throws -> [Float]
+}
+
+/// Apple's on-device model, loaded on first use. `spikes/semantic` measured it at about 16 MB
+/// and 20 ms a note. It reads only the first 256 tokens of what it is given.
+final class ContextualEmbedder: TextEmbedder, @unchecked Sendable {
+    private let lock = NSLock()
+    private var model: NLContextualEmbedding?
+
+    private struct Unavailable: Error {}
+
+    private func loaded() throws -> NLContextualEmbedding {
+        if let model { return model }
+        guard let made = NLContextualEmbedding(language: .english), made.hasAvailableAssets else { throw Unavailable() }
+        try made.load()
+        model = made
+        return made
+    }
+
+    func vector(for text: String) throws -> [Float] {
+        try lock.withLock {
+            let model = try loaded()
+            // Each result holds its buffers until the pool drains, which cost 150 MB over 500 notes in the spike.
+            return try autoreleasepool {
+                let result = try model.embeddingResult(for: text, language: .english)
+                var sum = [Double](repeating: 0, count: model.dimension)
+                var tokens = 0.0
+                result.enumerateTokenVectors(in: text.startIndex..<text.endIndex) { vector, _ in
+                    for (at, value) in vector.enumerated() { sum[at] += value }
+                    tokens += 1
+                    return true
+                }
+                let mean = sum.map { Float($0 / max(tokens, 1)) }
+                let length = sqrt(mean.reduce(0) { $0 + $1 * $1 })
+                return length == 0 ? mean : mean.map { $0 / length }
+            }
+        }
+    }
+}
+
+/// Finds notes by meaning rather than by their words (SPEC "Search"). Each section of a note gets
+/// one vector, kept with the hash of the note's text, so unchanged notes cost nothing next time.
+actor SemanticIndex {
+    struct Match: Equatable, Sendable {
+        let note: NoteID
+        let snippet: String
+    }
+
+    private struct Passage: Codable {
+        let snippet: String
+        let vector: [Float]
+    }
+
+    private struct Entry: Codable {
+        let hash: String
+        let passages: [Passage]
+    }
+
+    private static let sectionsPerNote = 16
+
+    private let embedder: any TextEmbedder
+    private let file: URL?
+    private var entries: [NoteID: Entry] = [:]
+
+    init(embedder: any TextEmbedder, file: URL?) {
+        self.embedder = embedder
+        self.file = file
+    }
+
+    var count: Int { entries.values.reduce(0) { $0 + $1.passages.count } }
+
+    private static func hash(_ text: String) -> String {
+        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func add(_ note: NoteID, text: String) {
+        let hash = Self.hash(text)
+        guard entries[note]?.hash != hash else { return }
+        let sections = AskPassages.sections(of: text).filter { !$0.text.isEmpty }.prefix(Self.sectionsPerNote)
+        var passages: [Passage] = []
+        for section in sections {
+            guard let snippet = Snippet.make(body: section.text, query: "")?.text, !snippet.isEmpty, let vector = try? embedder.vector(for: section.text) else { continue }
+            passages.append(Passage(snippet: snippet, vector: vector))
+        }
+        entries[note] = passages.isEmpty ? nil : Entry(hash: hash, passages: passages)
+    }
+
+    func remove(_ note: NoteID) {
+        entries[note] = nil
+    }
+
+    private static func closeness(_ a: [Float], _ b: [Float]) -> Float {
+        zip(a, b).reduce(0) { $0 + $1.0 * $1.1 }
+    }
+
+    /// The notes nearest the query, each at its best passage.
+    func search(_ query: String, limit: Int = 20) -> [Match] {
+        guard let vector = try? embedder.vector(for: query) else { return [] }
+        let best = entries.compactMap { note, entry -> (match: Match, score: Float)? in
+            let scored = entry.passages.map { (passage: $0, score: Self.closeness(vector, $0.vector)) }
+            return scored.max { $0.score < $1.score }.map { (Match(note: note, snippet: $0.passage.snippet), $0.score) }
+        }
+        return best.sorted { ($0.score, $1.match.note.relativePath) > ($1.score, $0.match.note.relativePath) }.prefix(limit).map(\.match)
+    }
+
+    func save() {
+        guard let file, let data = try? PropertyListEncoder().encode(entries.reduce(into: [String: Entry]()) { $0[$1.key.relativePath] = $1.value }) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    func load() {
+        guard let file, let data = try? Data(contentsOf: file), let saved = try? PropertyListDecoder().decode([String: Entry].self, from: data) else { return }
+        entries = saved.reduce(into: [:]) { $0[NoteID(relativePath: $1.key)] = $1.value }
+    }
+
+    func clear() {
+        entries = [:]
+        if let file { try? FileManager.default.removeItem(at: file) }
+    }
+}

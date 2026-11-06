@@ -127,6 +127,11 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue.rawValue, forKey: "claudeModel") }
     }
 
+    var semanticSearch: Bool {
+        get { defaults.object(forKey: "semanticSearch") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "semanticSearch") }
+    }
+
     var hideSyntax: Bool {
         get { defaults.object(forKey: "hideSyntax") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "hideSyntax") }

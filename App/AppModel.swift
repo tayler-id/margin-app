@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 import OSLog
 
@@ -43,6 +44,60 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var bindingsFile: URL?
     /// What every command really has after a read of the file, and why the file was not used.
     var onKeysResolved: ((ResolvedKeys, String?) -> Void)?
+    /// What turns text into vectors, and where the vectors live. Tests replace both.
+    var semanticEmbedder: (any TextEmbedder)?
+    var semanticFile: URL?
+    private(set) var semanticBuild: Task<Void, Never>?
+    private var semantic: SemanticIndex?
+    private var semanticPassages: [NoteID: String] = [:]
+
+    func semanticSnippet(_ id: NoteID) -> String? { semanticPassages[id] }
+
+    func setSemanticSearch(_ on: Bool) async {
+        settings.semanticSearch = on
+        if on {
+            startSemanticIndex()
+        } else {
+            semanticBuild?.cancel()
+            await semanticBuild?.value
+            semanticBuild = nil
+            await semantic?.clear()
+            semantic = nil
+            semanticPassages = [:]
+        }
+    }
+
+    /// Fills the index in the background from what the folder's rules let through, at low priority,
+    /// so typing and search never wait on it. Unchanged notes cost one hash.
+    private func startSemanticIndex() {
+        guard settings.semanticSearch, let folder, let store else { return }
+        let index = SemanticIndex(embedder: semanticEmbedder ?? ContextualEmbedder(), file: semanticFile ?? Self.semanticFile(for: folder))
+        semantic = index
+        let ids = notes.filter { !$0.isPlaceholder }.map(\.id)
+        semanticBuild?.cancel()
+        semanticBuild = Task.detached(priority: .utility) {
+            await index.load()
+            let workspace = AIWorkspace.read(root: folder)
+            for id in ids {
+                if Task.isCancelled { return }
+                guard let note = try? await store.read(id) else { continue }
+                if workspace.refusal(note: id, text: note.text) == nil { await index.add(id, text: note.text) }
+            }
+            await index.save()
+        }
+    }
+
+    private static func semanticFile(for folder: URL) -> URL {
+        let name = SHA256.hash(data: Data(folder.standardizedFileURL.path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        return URL.applicationSupportDirectory.appendingPathComponent("Margin/Semantic/\(name).plist")
+    }
+
+    private func refreshSemantic(_ id: NoteID, text: String) async {
+        guard let semantic, let folder else { return }
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        if workspace.refusal(note: id, text: text) == nil { await semantic.add(id, text: text) } else { await semantic.remove(id) }
+    }
+
     private var bindingsWatcher: FolderWatcher?
     /// What the last change across notes wrote, for its one undo.
     private var lastAcross: [AcrossUndo] = []
@@ -169,6 +224,16 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     func search(_ text: String) async {
         query = text
+        semanticPassages = [:]
+        if text.hasPrefix("?"), text.count > 1, let semantic {
+            let matches = await semantic.search(String(text.dropFirst()))
+            guard query == text else { return }
+            semanticPassages = Dictionary(matches.map { ($0.note, $0.snippet) }, uniquingKeysWith: { first, _ in first })
+            let byID = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            results = matches.compactMap { byID[$0.note] }.filter { inScope($0) }
+            onResultsChanged?()
+            return
+        }
         // A folder that went away takes its scope with it.
         if let scope, !folders.contains(scope) { self.scope = nil }
         let found = text.isEmpty ? Self.pinnedFirst(Self.newestFirst(notes), pinned: Set(pinned)) : await index.search(text)
@@ -1065,12 +1130,16 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let gone = Set(notes.filter { note in
                 changes.gone.contains { note.id.relativePath == $0 || note.id.relativePath.hasPrefix($0 + "/") }
             }.map(\.id))
-            for id in gone { await index.remove(id) }
+            for id in gone {
+                await index.remove(id)
+                await semantic?.remove(id)
+            }
             await followPins(gone: gone, candidates: changes.updated.map(\.meta.id), store: store)
             var byID = Dictionary(notes.filter { !gone.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for note in changes.updated {
                 byID[note.meta.id] = note.meta
                 await index.update(note.meta, text: note.text)
+                await refreshSemantic(note.meta.id, text: note.text)
             }
             await reached(.indexed)
             guard self.store === store else { return }
@@ -1099,6 +1168,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         self.store = store
         self.folder = folder
         lastAcross = []
+        semanticBuild?.cancel()
+        semantic = nil
         notesListed = false
         openNote = nil
         pinned = []
@@ -1121,6 +1192,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await search(query)
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
             await index.build(root: folder, notes: notes)
+            startSemanticIndex()
             if !query.isEmpty { await search(query) }
         } catch {
             log.error("could not scan \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")

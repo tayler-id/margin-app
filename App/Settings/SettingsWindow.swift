@@ -9,6 +9,7 @@ import SwiftUI
     private(set) var ai = AIChoice.off
     private(set) var claudeModel = ClaudeModel.opus
     private(set) var hasAIKey = false
+    private(set) var semanticSearch = false
     /// What the chosen provider needs, or nil when it is ready.
     private(set) var aiSentence: String?
     @ObservationIgnored var onAIChange: (AIChoice) -> Void = { _ in }
@@ -16,6 +17,16 @@ import SwiftUI
     @ObservationIgnored var onSaveKey: (String) -> Void = { _ in }
     @ObservationIgnored var onRemoveKey: () -> Void = {}
     @ObservationIgnored var onShowAILog: () -> Void = {}
+    @ObservationIgnored var onSemanticChange: (Bool) -> Void = { _ in }
+
+    func show(semanticSearch on: Bool) {
+        semanticSearch = on
+    }
+
+    func setSemanticSearch(_ on: Bool) {
+        semanticSearch = on
+        onSemanticChange(on)
+    }
 
     func showAILog() {
         onShowAILog()

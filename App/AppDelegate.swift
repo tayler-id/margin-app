@@ -437,6 +437,7 @@ import OSLog
         settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
+        settingsWindow.model.show(semanticSearch: settings.semanticSearch)
         settingsWindow.show()
     }
 
@@ -485,6 +486,7 @@ import OSLog
             prepare: { [model] in await model.aiPreparation(for: $0) },
             saved: { [model] in await model.savedCommand($0) }
         )
+        window.onSemanticChange = { [model] on in Task { await model.setSemanticSearch(on) } }
         window.onShowAILog = { [aiLogFile] in
             if let aiLogFile { NSWorkspace.shared.activateFileViewerSelecting([aiLogFile]) }
         }

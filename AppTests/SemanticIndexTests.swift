@@ -1,0 +1,271 @@
+import XCTest
+@testable import Margin
+
+/// A vector from word counts, so two texts sharing words sit close and every result can be worked out by hand.
+final class WordEmbedder: TextEmbedder, @unchecked Sendable {
+    private let lock = NSLock()
+    private var seen: [String] = []
+    var calls: [String] { lock.withLock { seen } }
+
+    func vector(for text: String) throws -> [Float] {
+        lock.withLock { seen.append(text) }
+        var vector = [Float](repeating: 0, count: 64)
+        for word in text.lowercased().split(whereSeparator: { !$0.isLetter }) {
+            vector[word.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 63 }] += 1
+        }
+        let length = sqrt(vector.reduce(0) { $0 + $1 * $1 })
+        return length == 0 ? vector : vector.map { $0 / length }
+    }
+}
+
+final class SemanticIndexTests: XCTestCase {
+    private let plan = NoteID(relativePath: "Plan.md")
+    private let team = NoteID(relativePath: "Team.md")
+
+    private func index(_ embedder: WordEmbedder = WordEmbedder(), file: URL? = nil) -> SemanticIndex {
+        SemanticIndex(embedder: embedder, file: file)
+    }
+
+    func testTheClosestPassageComesFirst_withItsOwnLine() async {
+        let semantic = index()
+        await semantic.add(plan, text: "# Plan\n\n## Pricing\n\nPricing tiers start at nine.\n\n## Launch\n\nWe launch in May.\n")
+        await semantic.add(team, text: "Ada writes the code.\n")
+        let found = await semantic.search("what are the pricing tiers")
+        XCTAssertEqual(found.first, SemanticIndex.Match(note: plan, snippet: "Pricing tiers start at nine."))
+    }
+
+    func testANoteShowsOnceAtItsBestPassage() async {
+        let semantic = index()
+        await semantic.add(plan, text: "## One\n\nPricing tiers here.\n\n## Two\n\nPricing tiers there too, and pricing.\n")
+        let found = await semantic.search("pricing tiers")
+        XCTAssertEqual(found.map(\.note), [plan])
+    }
+
+    func testTheLimitHolds() async {
+        let semantic = index()
+        for number in 0..<5 { await semantic.add(NoteID(relativePath: "\(number).md"), text: "Pricing tiers\n") }
+        let found = await semantic.search("pricing", limit: 2)
+        XCTAssertEqual(found.count, 2)
+    }
+
+    func testAnEmptyIndexFindsNothing() async {
+        let found = await index().search("pricing")
+        XCTAssertEqual(found, [])
+    }
+
+    func testTheSameTextIsNotEmbeddedTwice() async {
+        let embedder = WordEmbedder()
+        let semantic = index(embedder)
+        await semantic.add(plan, text: "Pricing tiers\n")
+        let first = embedder.calls.count
+        await semantic.add(plan, text: "Pricing tiers\n")
+        XCTAssertEqual(embedder.calls.count, first)
+    }
+
+    func testChangedTextReplacesTheOldPassages() async {
+        let semantic = index()
+        await semantic.add(plan, text: "Pricing tiers\n")
+        await semantic.add(plan, text: "Launch dates\n")
+        let found = await semantic.search("launch dates")
+        XCTAssertEqual(found, [SemanticIndex.Match(note: plan, snippet: "Launch dates")])
+        let count = await semantic.count
+        XCTAssertEqual(count, 1)
+    }
+
+    func testARemovedNoteStopsMatching() async {
+        let semantic = index()
+        await semantic.add(plan, text: "Pricing tiers\n")
+        await semantic.remove(plan)
+        let found = await semantic.search("pricing tiers")
+        XCTAssertEqual(found, [])
+    }
+
+    func testANoteWithNoBodyAddsNothing() async {
+        let semantic = index()
+        await semantic.add(plan, text: "\n\n")
+        let count = await semantic.count
+        XCTAssertEqual(count, 0)
+    }
+
+    func testAVeryLongNoteKeepsItsFirstSixteenSections() async {
+        let semantic = index()
+        await semantic.add(plan, text: (1...40).map { "## Part \($0)\n\nWords \($0)\n" }.joined(separator: "\n"))
+        let count = await semantic.count
+        XCTAssertEqual(count, 16)
+    }
+
+    func testAnIndexSavesAndLoads_withoutEmbeddingAgain() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("SemanticIndexTests-\(UUID().uuidString)/index.plist")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let first = index(file: file)
+        await first.add(plan, text: "Pricing tiers\n")
+        await first.save()
+        let embedder = WordEmbedder()
+        let second = index(embedder, file: file)
+        await second.load()
+        await second.add(plan, text: "Pricing tiers\n")
+        XCTAssertEqual(embedder.calls, [])
+        let found = await second.search("pricing tiers")
+        XCTAssertEqual(found.map(\.note), [plan])
+    }
+
+    func testABrokenFileLoadsAsEmpty() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("SemanticIndexTests-\(UUID().uuidString).plist")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        try Data("not a plist".utf8).write(to: file)
+        let semantic = index(file: file)
+        await semantic.load()
+        let count = await semantic.count
+        XCTAssertEqual(count, 0)
+    }
+
+    func testClearingRemovesTheFile() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("SemanticIndexTests-\(UUID().uuidString).plist")
+        let semantic = index(file: file)
+        await semantic.add(plan, text: "Pricing tiers\n")
+        await semantic.save()
+        await semantic.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        let count = await semantic.count
+        XCTAssertEqual(count, 0)
+    }
+
+    /// The model's assets may not be ready on the first pass, so a note that failed gets another go.
+    func testANoteThatFailedIsTriedAgain() async {
+        final class FailsOnce: TextEmbedder, @unchecked Sendable {
+            let words = WordEmbedder()
+            private let lock = NSLock()
+            private var failed = false
+            func vector(for text: String) throws -> [Float] {
+                let first = lock.withLock { () -> Bool in
+                    defer { failed = true }
+                    return !failed
+                }
+                if first { throw URLError(.unknown) }
+                return try words.vector(for: text)
+            }
+        }
+        let semantic = SemanticIndex(embedder: FailsOnce(), file: nil)
+        await semantic.add(plan, text: "Pricing\n")
+        await semantic.add(plan, text: "Pricing\n")
+        let count = await semantic.count
+        XCTAssertEqual(count, 1)
+    }
+
+    func testAnEmbedderThatFailsLeavesTheNoteOut() async {
+        struct Broken: TextEmbedder { func vector(for text: String) throws -> [Float] { throw URLError(.unknown) } }
+        let semantic = SemanticIndex(embedder: Broken(), file: nil)
+        await semantic.add(plan, text: "Pricing\n")
+        let found = await semantic.search("pricing")
+        XCTAssertEqual(found, [])
+    }
+}
+
+@MainActor
+final class SemanticModelTests: XCTestCase {
+    private var root: URL!
+    private var settings: AppSettings!
+    private var model: AppModel!
+    private let embedder = WordEmbedder()
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("SemanticModelTests-\(UUID().uuidString)").resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Private"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".margin"), withIntermediateDirectories: true)
+        try write("Plan.md", "Pricing tiers start at nine.\n")
+        try write("Team.md", "Ada writes code.\n")
+        try write("Private/Secret.md", "Pricing tiers secret.\n")
+        try write("Out.md", "---\nai: false\n---\nPricing tiers out.\n")
+        try write(".margin/ai.json", #"{"exclude": ["Private"]}"#)
+        settings = AppSettings(defaults: MemorySettings())
+        model = AppModel(editor: FakeEditor(), settings: settings)
+        model.startDownload = { _ in }
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        model.semanticEmbedder = embedder
+        model.semanticFile = nil
+    }
+
+    override func tearDown() async throws {
+        await model.stopWatching()
+        try? FileManager.default.removeItem(at: root)
+        try? FileManager.default.removeItem(at: root.appendingPathExtension("snapshots"))
+    }
+
+    private func write(_ path: String, _ text: String) throws {
+        try Data(text.utf8).write(to: root.appendingPathComponent(path))
+    }
+
+    private func turnOn() async throws {
+        settings.semanticSearch = true
+        try await model.choose(root, remember: false)
+        await model.semanticBuild?.value
+    }
+
+    func testOffByDefault_nothingIsEmbeddedAndAQuestionMarkIsAnOrdinarySearch() async throws {
+        XCTAssertFalse(settings.semanticSearch)
+        try await model.choose(root, remember: false)
+        await model.search("?pricing")
+        XCTAssertEqual(embedder.calls, [])
+    }
+
+    func testAQuestionMarkSearchesByMeaning_andShowsThePassage() async throws {
+        try await turnOn()
+        await model.search("?what are the pricing tiers")
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["Plan.md", "Team.md"])
+        XCTAssertEqual(model.semanticSnippet(NoteID(relativePath: "Plan.md")), "Pricing tiers start at nine.")
+    }
+
+    func testExactSearchStaysOneKeyAway() async throws {
+        try await turnOn()
+        await model.search("?pricing")
+        await model.search("pricing")
+        XCTAssertEqual(model.results.map(\.id.relativePath).sorted(), ["Out.md", "Plan.md", "Private/Secret.md"])
+        XCTAssertNil(model.semanticSnippet(NoteID(relativePath: "Plan.md")))
+    }
+
+    func testNotesKeptOutOfAIAreNeverEmbedded() async throws {
+        try await turnOn()
+        XCTAssertFalse(embedder.calls.contains { $0.contains("secret") || $0.contains("out.") })
+    }
+
+    func testAChangedNoteUpdatesTheIndex() async throws {
+        try await turnOn()
+        try write("Team.md", "Launch dates in May.\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Team.md").path], rescan: false))
+        await model.search("?launch dates")
+        XCTAssertEqual(model.results.first?.id.relativePath, "Team.md")
+    }
+
+    func testANoteThatOptsOutLaterLeavesTheIndex() async throws {
+        try await turnOn()
+        try write("Team.md", "---\nai: false\n---\nAda writes code.\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Team.md").path], rescan: false))
+        await model.search("?ada writes code")
+        XCTAssertFalse(model.results.contains { $0.id.relativePath == "Team.md" })
+    }
+
+    func testTurningItOffClearsTheIndex() async throws {
+        try await turnOn()
+        await model.setSemanticSearch(false)
+        await model.search("?pricing")
+        XCTAssertNil(model.semanticSnippet(NoteID(relativePath: "Plan.md")))
+    }
+
+    func testTurningItOffDeletesTheVectors() async throws {
+        let file = root.appendingPathExtension("vectors.plist")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        model.semanticFile = file
+        try await turnOn()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        await model.setSemanticSearch(false)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testTurningItOnBuildsTheIndex() async throws {
+        try await model.choose(root, remember: false)
+        await model.setSemanticSearch(true)
+        await model.semanticBuild?.value
+        await model.search("?pricing tiers")
+        XCTAssertEqual(model.results.first?.id.relativePath, "Plan.md")
+    }
+}

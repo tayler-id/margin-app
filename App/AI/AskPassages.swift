@@ -14,7 +14,7 @@ enum AskPassages {
         return question.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count >= 3 && !common.contains($0) && seen.insert($0).inserted }
     }
 
-    private static func sections(of text: String) -> [(heading: String?, text: String)] {
+    static func sections(of text: String) -> [(heading: String?, text: String)] {
         var found: [(heading: String?, lines: [Substring])] = [(nil, [])]
         var fenced = false
         for line in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {

@@ -50,7 +50,10 @@ import AppKit
     model.onResultsChanged = { [weak model, weak list] in
         guard let model, let list else { return }
         let store = model.store
-        list.snippet = { meta, query in await store?.snippet(meta.id, query: query) }
+        list.snippet = { [weak model] meta, query in
+            if let passage = await model?.semanticSnippet(meta.id) { return Snippet(text: passage, highlights: []) }
+            return await store?.snippet(meta.id, query: query)
+        }
         list.showFolders(model.folders, scope: model.scope, root: model.folder)
         list.pinned = Set(model.pinned)
         list.show(model.results, query: model.query, total: model.notesListed ? model.scopedTotal : nil)
