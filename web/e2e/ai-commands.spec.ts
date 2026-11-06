@@ -68,7 +68,7 @@ test("⌘J lists only the AI commands, and running one reads the caret's section
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Meta+j");
-  await expect(palette(page).getByRole("option")).toHaveText(["Rewrite", "Shorten", "Expand", "Fix Grammar", "Change Tone…", "Change Reading Level…", "Translate…", "Write Outline", "Summarize", "Notes to Draft", "Suggest Headings", "Suggest Title", "Prose to Table", "Prose to Checklist", "Prose to Diagram", "Explain", "Review Draft", "Check Against…", "Ask About Notes…", "Change Across Notes…", "Undo Change Across Notes"]);
+  await expect(palette(page).getByRole("option")).toHaveText(["Rewrite", "Shorten", "Expand", "Fix Grammar", "Change Tone…", "Change Reading Level…", "Translate…", "Write Outline", "Summarize", "Notes to Draft", "Suggest Headings", "Suggest Title", "Prose to Table", "Prose to Checklist", "Prose to Diagram", "Explain", "Review Draft", "Check Against…", "Ask About Notes…", "Notes Needing Review", "Change Across Notes…", "Undo Change Across Notes"]);
   await page.keyboard.press("Enter");
   expect(await runs(page)).toEqual([{ type: "aiRun", run: 1, command: "ai.rewrite", scope: "section", text: "# One\n\nFirst section here" }]);
 });

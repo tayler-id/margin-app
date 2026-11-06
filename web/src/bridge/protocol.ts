@@ -15,6 +15,7 @@ export const paletteOutcomes = ["nothing", "page", "native"] as const;
 export const aiScopes = ["selection", "section", "note"] as const;
 export const aiFinishes = ["done", "cancelled", "length", "refused", "failed"] as const;
 export const authorshipKinds = ["ai", "you", "unknown"] as const;
+export const dependsStates = ["changed", "missing"] as const;
 
 /** Dollars per million tokens, from a table dated `pricesDate`. */
 export interface AIClaudeState {
@@ -37,6 +38,14 @@ export interface AuthorshipSpan {
   to: number;
   quote: string;
   source: AuthorshipSource;
+}
+
+/** A note whose `depends:` needs a look. */
+export interface DependsRow {
+  id: NoteId;
+  target: string;
+  dependency?: NoteId;
+  state: (typeof dependsStates)[number];
 }
 
 /** A part of a note a question points at. */
@@ -207,6 +216,7 @@ export type WebToNative =
   | { type: "paletteClosed"; ran: (typeof paletteOutcomes)[number]; id?: string }
   /** Asks native for a run on `text`. `detail` is what the command asked the user. */
   | { type: "aiPrepare" }
+  | { type: "aiDependsRead" }
   | { type: "aiAskRead"; question: string }
   | { type: "aiAcrossRead"; ids: NoteId[] }
   | { type: "aiAcrossApply"; edits: AcrossEdit[] }
@@ -516,6 +526,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "listNotes":
     case "aiPrepare":
     case "aiAcrossUndo":
+    case "aiDependsRead":
       return r.done({ type });
     case "aiAskRead":
       return r.done({ type, question: r.string("question") });
@@ -604,6 +615,18 @@ export interface AIPrepared {
 
 function contextRow(row: Reader): AIContextRow {
   return { title: row.string("title"), words: row.wholeNumber("words"), bytes: row.wholeNumber("bytes") };
+}
+
+export function decodeDependsRows(json: unknown): DependsRow[] {
+  if (!isFields(json)) throw new BridgeError("aiDependsRead reply must be an object");
+  const r = new Reader(json, "aiDependsRead reply");
+  const rows = r.objects("rows", (item) => {
+    const row: DependsRow = { id: item.string("id"), target: item.string("target"), state: item.oneOf("state", dependsStates) };
+    if (item.has("dependency")) row.dependency = item.string("dependency");
+    return row;
+  });
+  r.done({});
+  return rows;
 }
 
 export function decodeAskNotes(json: unknown): AskNotes {

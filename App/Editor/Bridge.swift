@@ -155,6 +155,20 @@ struct AIRun: Codable, Equatable, Sendable {
     var note: NoteID?
 }
 
+/// A note whose `depends:` needs a look.
+struct DependsRow: Codable, Equatable, Sendable {
+    enum State: String, Codable, Sendable { case changed, missing }
+    var id: NoteID
+    var target: String
+    var dependency: NoteID?
+    var state: State
+}
+
+/// The reply to aiDependsRead.
+struct DependsRows: Codable, Equatable, Sendable { var rows: [DependsRow] }
+
+struct AIDependsRead: Codable, Equatable, Sendable {}
+
 struct AskRead: Codable, Equatable, Sendable { var question: String }
 
 /// A part of a note a question points at.
@@ -359,6 +373,7 @@ enum WebToNative: Equatable, Sendable {
     case listNotes
     case paletteClosed(PaletteClosed)
     case aiPrepare
+    case aiDependsRead
     case aiAskRead(AskRead)
     case aiAcrossRead(AcrossRead)
     case aiAcrossApply(AcrossApply)
@@ -593,6 +608,9 @@ extension WebToNative: Codable {
         case "aiPrepare":
             _ = try decodeStrict(AIPrepare.self, from: decoder, envelope: ["type"])
             self = .aiPrepare
+        case "aiDependsRead":
+            _ = try decodeStrict(AIDependsRead.self, from: decoder, envelope: ["type"])
+            self = .aiDependsRead
         case "aiAskRead": self = .aiAskRead(try decodeStrict(AskRead.self, from: decoder, envelope: ["type"]))
         case "aiAcrossRead": self = .aiAcrossRead(try decodeStrict(AcrossRead.self, from: decoder, envelope: ["type"]))
         case "aiAcrossApply": self = .aiAcrossApply(try decodeStrict(AcrossApply.self, from: decoder, envelope: ["type"]))
@@ -614,6 +632,7 @@ extension WebToNative: Codable {
         case .listNotes: "listNotes"
         case .paletteClosed: "paletteClosed"
         case .aiPrepare: "aiPrepare"
+        case .aiDependsRead: "aiDependsRead"
         case .aiAskRead: "aiAskRead"
         case .aiAcrossRead: "aiAcrossRead"
         case .aiAcrossApply: "aiAcrossApply"
@@ -633,7 +652,7 @@ extension WebToNative: Codable {
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .aiPrepare, .aiAcrossUndo: break
+        case .listNotes, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
         case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .aiAcrossRead(let payload): try payload.encode(to: encoder)
         case .aiAcrossApply(let payload): try payload.encode(to: encoder)

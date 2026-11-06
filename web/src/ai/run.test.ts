@@ -19,6 +19,7 @@ function host() {
     ask: () => {},
     notes: () => Promise.resolve([]),
     askRead: () => Promise.resolve({ passages: [], context: [] }),
+    dependsRead: () => Promise.resolve([]),
     showNote: () => {},
     openNote: () => "",
     readAcross: () => Promise.resolve({ notes: [], context: [] }),

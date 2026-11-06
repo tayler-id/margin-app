@@ -3,7 +3,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -121,6 +121,7 @@ connectAI({
   openMenu: () => showPalette("AI"),
   notes: listNotes,
   askRead: async (question) => decodeAskNotes(await post({ type: "aiAskRead", question })),
+  dependsRead: async () => decodeDependsRows(await post({ type: "aiDependsRead" })),
   showNote: (target) => void post({ type: "openWikiLink", target, create: false }),
   openNote: () => current.id,
   readAcross: async (ids) => decodeAcrossNotes(await post({ type: "aiAcrossRead", ids: [...ids] })),

@@ -1,5 +1,6 @@
 import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
 import { EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
+import type { DependsRow } from "../bridge/protocol";
 import { type JumpRow, jumpListPanel } from "../editor/list-panel";
 import { type Check, type Finding, locate, readChecks, readFindings } from "./findings";
 
@@ -10,6 +11,8 @@ interface ReviewItem {
   quote: string;
   /** Whether the row stays once its quote is gone, as a checklist item does. */
   stays: boolean;
+  /** What choosing the row does, instead of going to its quote. */
+  act?: () => void;
 }
 
 interface Review {
@@ -47,14 +50,15 @@ const reviewField = StateField.define<Review | null>({
 interface ReviewRow extends JumpRow {
   /** Where its quote sits now. Absent when it has none. */
   place?: { from: number; to: number };
+  act?: () => void;
 }
 
 function rowsOf(state: EditorState): ReviewRow[] {
   const doc = state.doc.toString();
-  return (state.field(reviewField)?.items ?? []).flatMap(({ title, kicker, detail, quote, stays }): ReviewRow[] => {
+  return (state.field(reviewField)?.items ?? []).flatMap(({ title, kicker, detail, quote, stays, act }): ReviewRow[] => {
     const place = locate(doc, quote);
     if (!place && !stays) return [];
-    return [{ text: title, kicker, detail, ...(place ? { place } : {}) }];
+    return [{ text: title, kicker, detail, ...(place ? { place } : {}), ...(act ? { act } : {}) }];
   });
 }
 
@@ -76,7 +80,11 @@ function createReview(view: EditorView): Panel {
       if (dropped === 0) return "";
       return dropped === 1 ? "1 finding dropped, since its quote is not in the note" : `${dropped} findings dropped, since their quotes are not in the note`;
     },
-    jump: ({ place }) => {
+    jump: ({ place, act }) => {
+      if (act) {
+        closeReview(view);
+        act();
+      }
       if (!place) return;
       view.dispatch({ selection: EditorSelection.range(place.from, place.to), effects: [setReview.of(null), EditorView.scrollIntoView(place.from, { y: "center" })] });
       view.focus();
@@ -105,6 +113,19 @@ export function showChecks(view: EditorView, reply: string): boolean {
   const items = checks.map(({ item, status, explanation, quote }) => ({ title: item, kicker: statusWords[status], detail: explanation, quote, stays: true }));
   open(view, { label: "Checks", placeholder: "Filter checks", none: "No items to check", noMatch: "No matching items", items, dropped: 0 });
   return true;
+}
+
+/** The notes `depends:` flags. Choosing a changed one proposes its update. */
+export function showDepends(view: EditorView, rows: readonly DependsRow[], update: (row: DependsRow) => void): void {
+  const items = rows.map((row) => ({
+    title: row.id,
+    kicker: row.state === "changed" ? "Changed" : "Missing",
+    detail: row.state === "changed" ? `Propose an update from ${row.target}` : `${row.target} is not in this folder`,
+    quote: "",
+    stays: true,
+    ...(row.state === "changed" ? { act: () => update(row) } : {}),
+  }));
+  open(view, { label: "Notes to review", placeholder: "Filter notes", none: "No notes need review", noMatch: "No matching notes", items, dropped: 0 });
 }
 
 interface Choice {

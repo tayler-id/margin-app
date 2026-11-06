@@ -81,13 +81,15 @@ class AcrossSheet {
   constructor(
     private readonly host: AcrossHost,
     private readonly ask: string,
+    private readonly title = ask,
+    private readonly read: readonly AIContextRow[] = [],
   ) {
     this.sheet.setAttribute("role", "dialog");
     this.sheet.setAttribute("aria-modal", "true");
     this.sheet.setAttribute("aria-label", "Change Across Notes");
     this.sheet.tabIndex = -1;
     const header = element("header", "");
-    header.append(element("h2", "", "Change Across Notes"), element("span", "across-ask", ask));
+    header.append(element("h2", "", "Change Across Notes"), element("span", "across-ask", title));
     this.sheet.append(header, this.body, this.footer);
     this.backdrop.append(this.sheet);
     window.addEventListener("keydown", this.onKey, true);
@@ -98,6 +100,13 @@ class AcrossSheet {
   async pick(): Promise<void> {
     this.all = await this.host.notes();
     this.draw();
+  }
+
+  /** Skips the list, for a note already chosen. */
+  async only(id: string): Promise<void> {
+    this.all = [id];
+    this.ticked.add(id);
+    await this.begin();
   }
 
   /** Shows what happened to a set, with no list to review. */
@@ -180,7 +189,7 @@ class AcrossSheet {
 
   private async begin(): Promise<void> {
     const { notes, context } = await this.host.read(this.all.filter((id) => this.ticked.has(id)));
-    this.context = context;
+    this.context = [...context, ...this.read];
     this.slots = notes.map(({ id, text, digest, problem }) => {
       const { text: masked, passages } = maskProtected(text ?? "");
       return { id, base: text ?? "", digest: digest ?? "", masked, passages, ...(problem === undefined ? {} : { message: problem }) };
@@ -337,6 +346,13 @@ function lines({ applied, held }: AcrossResult): readonly string[] {
 export function openAcross(host: AcrossHost, ask: string): void {
   live?.close();
   void new AcrossSheet(host, ask).pick();
+}
+
+/** Runs one note through the same review, with what it depends on going along. */
+export function proposeUpdate(host: AcrossHost, id: string, target: string, dependency: string, text: string): void {
+  live?.close();
+  const read = [{ title: dependency, words: text.split(/\s+/).filter(Boolean).length, bytes: new TextEncoder().encode(text).length }];
+  void new AcrossSheet(host, `Update this note so it agrees with ${target}. Change only what disagrees. Here is ${target}:\n\n${text}`, `Update from ${target}`, read).only(id);
 }
 
 /** Restores the last set, for the command that reaches it after its sheet has closed. */

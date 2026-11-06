@@ -1,0 +1,15 @@
+{
+  "rows": [
+    {
+      "id": "Plan.md",
+      "target": "Spec",
+      "dependency": "Spec.md",
+      "state": "changed"
+    },
+    {
+      "id": "Old.md",
+      "target": "Gone",
+      "state": "missing"
+    }
+  ]
+}

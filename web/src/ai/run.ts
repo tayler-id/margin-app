@@ -1,14 +1,14 @@
 import type { EditorView } from "@codemirror/view";
 import { savedProblem } from "../commands/registry";
-import type { AcrossEdit, AcrossNotes, AcrossResult, AskNotes, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
-import { type AcrossHost, openAcross, undoAcross } from "./across";
+import type { AcrossEdit, AcrossNotes, AcrossResult, AskNotes, DependsRow, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
+import { type AcrossHost, openAcross, proposeUpdate, undoAcross } from "./across";
 import { openAsk } from "./ask";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
 import { addedDetails, maskProtected, onlyProtected, reshapedChanges, widenToPassages } from "./protect";
 import { author, closeProposalIn, connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
-import { chooseNote, showChecks, showFindings } from "./review";
+import { chooseNote, showChecks, showDepends, showFindings } from "./review";
 import { type AIScope, blockScope, scopeOf, wideScope } from "./scope";
 
 export interface AIHost {
@@ -21,6 +21,7 @@ export interface AIHost {
   ask(question: string, answer: (text: string) => void): void;
   notes(): Promise<readonly string[]>;
   askRead(question: string): Promise<AskNotes>;
+  dependsRead(): Promise<readonly DependsRow[]>;
   /** Opens a note by a wiki link's target. */
   showNote(target: string): void;
   /** The open note's id. */
@@ -148,6 +149,17 @@ async function checkAgainst(view: EditorView, current: AIHost): Promise<void> {
   });
 }
 
+/** Lists the notes `depends:` flags, and proposes an update to the one the user chooses. */
+async function needsReview(view: EditorView, current: AIHost): Promise<void> {
+  showDepends(view, await current.dependsRead(), ({ id, target, dependency }) => {
+    if (dependency === undefined) return;
+    void current.readAcross([dependency]).then(({ notes }) => {
+      const text = notes[0]?.text;
+      if (text !== undefined) proposeUpdate(acrossHost(current), id, target, dependency, text);
+    });
+  });
+}
+
 /** Ends a run, after checking the reply when its command promised a shape. */
 export async function endRun(view: EditorView, end: { run: number; finish: AIFinishRow; usage?: AIUsageRow }): Promise<void> {
   const open = proposalOf(view.state);
@@ -168,6 +180,7 @@ export function runAI(view: EditorView, command: string): void {
   if (!current) return;
   if (command === "ai.undoAcross") void undoAcross(acrossHost(current));
   else if (command === "ai.checkAgainst") void checkAgainst(view, current);
+  else if (command === "ai.needsReview") void needsReview(view, current);
   else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.showNote(target) }, detail));
   else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));
   else if (question === undefined) void start(view, command);

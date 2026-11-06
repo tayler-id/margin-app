@@ -513,6 +513,28 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return .ready(workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? [])
     }
 
+    /// Notes whose `depends:` names a note written after them, or a note that is gone. The dates on
+    /// disk say which came later, so accepting an update clears a row with no record to keep.
+    func needsReview() async -> [DependsRow] {
+        guard let folder, let store else { return [] }
+        await flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        var rows: [DependsRow] = []
+        for meta in await index.search("depends").sorted(by: { $0.id.relativePath < $1.id.relativePath }) {
+            guard let note = try? await store.read(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
+            for target in AIDepends.targets(in: note.text) {
+                // A note kept out of AI reads as missing, since its text would go with the update.
+                guard let id = LinkRoute.wikilink(target, among: notes), let found = notes.first(where: { $0.id == id }),
+                      let text = try? await store.read(id).text, workspace.refusal(note: id, text: text) == nil else {
+                    rows.append(DependsRow(id: meta.id, target: target, state: .missing))
+                    continue
+                }
+                if found.modified > meta.modified { rows.append(DependsRow(id: meta.id, target: target, dependency: id, state: .changed)) }
+            }
+        }
+        return rows
+    }
+
     /// The passages a question points at, best first, from notes the folder's rules let through.
     /// On this Mac they stay inside one window, since a split would answer each half alone.
     func askNotes(_ question: String) async -> AskNotes {

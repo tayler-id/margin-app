@@ -492,6 +492,7 @@ import OSLog
         }
         editor.onPageGone = { Task { await runner.pageGone() } }
         editor.onAIPrepare = { [model] in await model.aiPreparation().reply }
+        editor.onDependsRead = { [model] in await model.needsReview() }
         editor.onAskRead = { [model] in await model.askNotes($0) }
         editor.onAcrossRead = { [model] in await model.readAcross($0) }
         editor.onAcrossApply = { [model] in await model.applyAcross($0) }

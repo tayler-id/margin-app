@@ -79,6 +79,7 @@ final class BridgeFixtureTests: XCTestCase {
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
             "aiPrepare": .aiPrepare,
+            "aiDependsRead": .aiDependsRead,
             "aiAskRead": .aiAskRead(AskRead(question: "What are the tiers?")),
             "aiAcrossRead": .aiAcrossRead(AcrossRead(ids: [NoteID(relativePath: "A.md"), cafe])),
             "aiAcrossApply": .aiAcrossApply(AcrossApply(edits: [AcrossEdit(id: NoteID(relativePath: "A.md"), digest: "abc123", text: "Apex ships\n", authorship: [AuthorshipSpan(from: 0, to: 4, quote: "Apex", source: AuthorshipSource(kind: .ai, provider: "onDevice", model: "SystemLanguageModel", at: "2026-11-06T12:00:00.000Z"))])])),
@@ -94,9 +95,10 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "renderHTML", "save", "save-failed"])
         try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
+        try assertFixture("replies/aiDependsRead.json", decodesTo: DependsRows(rows: [DependsRow(id: NoteID(relativePath: "Plan.md"), target: "Spec", dependency: NoteID(relativePath: "Spec.md"), state: .changed), DependsRow(id: NoteID(relativePath: "Old.md"), target: "Gone", state: .missing)]))
         try assertFixture("replies/aiAskRead.json", decodesTo: AskNotes(passages: [AskPassage(id: NoteID(relativePath: "Plan.md"), heading: "Pricing", text: "## Pricing\n\nTiers start at 9."), AskPassage(id: NoteID(relativePath: "Team.md"), text: "Ada writes.")], context: [AIPreparedContext(title: "Project instructions", words: 3, bytes: 21)]))
         try assertFixture("replies/aiAcrossRead.json", decodesTo: AcrossNotes(notes: [AcrossNote(id: NoteID(relativePath: "A.md"), text: "Acme\n", digest: "abc123"), AcrossNote(id: NoteID(relativePath: "Private/B.md"), problem: "Private is kept out of AI by .margin/ai.json.")], context: [AIPreparedContext(title: "Project instructions", words: 3, bytes: 21)]))
         try assertFixture("replies/aiAcrossResult.json", decodesTo: AcrossResult(applied: [NoteID(relativePath: "A.md")], held: [AcrossHeld(id: NoteID(relativePath: "B.md"), reason: "B.md changed on disk, so Margin left it alone.")]))
