@@ -25,6 +25,13 @@ function trimmedEnd(state: EditorState, from: number, to: number): number {
   return from + state.sliceDoc(from, to).trimEnd().length;
 }
 
+/** What a run reads when a section is too little for it. */
+export function wideScope(state: EditorState, reads: "selectionOrNote" | "note"): AIScope {
+  const scope = scopeOf(state);
+  if (reads === "selectionOrNote" && scope.kind === "selection") return scope;
+  return { kind: "note", from: 0, to: trimmedEnd(state, 0, state.doc.length) };
+}
+
 /** What a run reads: the selection, then the caret's section, then the note. */
 export function scopeOf(state: EditorState): AIScope {
   const { main } = state.selection;

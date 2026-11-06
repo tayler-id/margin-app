@@ -15,6 +15,11 @@ enum AICommand {
         case "ai.changeTone": task = detail.isEmpty ? nil : "Change the tone to: \(detail)."
         case "ai.changeReadingLevel": task = detail.isEmpty ? nil : "Change the reading level to: \(detail)."
         case "ai.translate": task = detail.isEmpty ? nil : "Translate this into \(detail)."
+        case "ai.outline": task = "Write a Markdown outline of this as a nested bullet list. Return only the outline."
+        case "ai.summarize": task = "Summarize this in one short paragraph. Return only the summary."
+        case "ai.notesToDraft": task = "Turn these rough notes into a clear draft in full sentences. Keep every fact and add none."
+        case "ai.suggestHeadings": task = "Add Markdown headings where the topic changes, and change nothing else."
+        case "ai.suggestTitle": task = "Suggest one short title for this note. Return only the title, on one line, with no Markdown."
         default: task = nil
         }
         return task.map { AIRequest(instructions: instructions, context: [], task: $0, text: run.text) }

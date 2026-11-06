@@ -29,6 +29,10 @@ export interface Proposal {
   reply: string;
   /** What marked passages went out as placeholders for. */
   passages: readonly string[];
+  /** How the reply sits in the note, when it does not rewrite `base`. */
+  frame?: (reply: string) => string;
+  /** What a hunk must show the user, when it does not rewrite `base`. */
+  flagsOf?: (insert: string) => readonly ProtectedChange[];
   status: ProposalStatus;
   message?: string;
   /** Claude's model and rates. Absent means the run stays on this Mac. */
@@ -45,7 +49,7 @@ export interface Proposal {
   editing?: number;
 }
 
-export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; claude?: AIClaudeState; asking?: string; send?: () => void }>();
+export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (insert: string) => readonly ProtectedChange[]; claude?: AIClaudeState; asking?: string; send?: () => void }>();
 export const growProposal = StateEffect.define<{ run: number; text: string }>();
 export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow; usage?: AIUsageRow }>();
 const sendProposal = StateEffect.define<null>();
@@ -72,10 +76,15 @@ function overlaps(changes: ChangeDesc, from: number, to: number): boolean {
 }
 
 /** The reply with the ending the text had, since a model drops or adds a final newline as it likes. */
-const replyOf = ({ reply, passages, base }: Proposal) => unmaskProtected(reply.trimEnd(), passages) + base.slice(base.trimEnd().length);
+function replyOf({ reply, passages, base, frame }: Proposal): string {
+  const text = unmaskProtected(reply.trimEnd(), passages);
+  return frame ? frame(text) : text + base.slice(base.trimEnd().length);
+}
 
 /** The reply's hunks, placed where they sit in the note now. A partial reply says nothing about the text it never reached. */
 function hunksOf(proposal: Proposal, partial: boolean): Hunk[] {
+  // A framed reply is the whole of the change, so no reply means no change.
+  if (proposal.frame && proposal.reply.trim() === "") return [];
   const found = diffHunks(proposal.base, replyOf(proposal));
   const last = found.at(-1);
   if (partial && last && last.to >= proposal.base.trimEnd().length && last.insert === "") found.pop();
@@ -93,7 +102,7 @@ function hunksOf(proposal: Proposal, partial: boolean): Hunk[] {
       baseTo: to,
       insert,
       state: overlaps(proposal.edits, start, end) ? "stale" : "pending",
-      flags: protectedChanges(proposal.base.slice(from, to), insert),
+      flags: proposal.flagsOf ? proposal.flagsOf(insert) : protectedChanges(proposal.base.slice(from, to), insert),
     };
   });
 }
@@ -145,7 +154,7 @@ export const proposalField = StateField.define<Proposal | null>({
     let next = value && tr.docChanged ? mapped(value, tr) : value;
     for (const effect of tr.effects) {
       if (effect.is(openProposal)) {
-        const { run, from, to, passages = [], claude, asking, send } = effect.value;
+        const { run, from, to, passages = [], frame, flagsOf, claude, asking, send } = effect.value;
         next = {
           run,
           from,
@@ -153,6 +162,8 @@ export const proposalField = StateField.define<Proposal | null>({
           base: tr.state.sliceDoc(from, to),
           reply: "",
           passages,
+          ...(frame ? { frame } : {}),
+          ...(flagsOf ? { flagsOf } : {}),
           status: asking === undefined ? "writing" : "asking",
           ...(claude ? { claude } : {}),
           ...(asking === undefined ? {} : { asking }),

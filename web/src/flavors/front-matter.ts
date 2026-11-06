@@ -2,11 +2,18 @@ import { load } from "js-yaml";
 import type { MarkdownIt, StateBlock } from "markdown-it";
 import { profileNames, type ProfileName } from "./names";
 
+const fence = /^(---|\+\+\+)[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*(?:\r?\n|$)/;
+
 /** The front matter at the very top of a note: YAML between `---` lines or TOML between `+++` lines. */
 function split(text: string): { kind: "yaml" | "toml"; body: string } | null {
-  const match = /^(---|\+\+\+)[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*(?:\r?\n|$)/.exec(text);
+  const match = fence.exec(text);
   if (!match) return null;
   return { kind: match[1] === "---" ? "yaml" : "toml", body: match[2] ?? "" };
+}
+
+/** Where the front matter at the top of a note ends, or 0 when it has none. */
+export function frontMatterEnd(text: string): number {
+  return fence.exec(text)?.[0].length ?? 0;
 }
 
 /** The profile a note's front matter names with `flavor:`, or `fallback` when it names none Margin knows. */

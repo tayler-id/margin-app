@@ -58,6 +58,11 @@ final class AIRunnerTests: XCTestCase {
     func testEachCommandHasItsTaskAndTheTextGoesOutAsWritten() throws {
         for (command, detail, task) in [
             ("ai.rewrite", nil, "Rewrite this so it reads better."),
+            ("ai.outline", nil, "Write a Markdown outline of this as a nested bullet list. Return only the outline."),
+            ("ai.summarize", nil, "Summarize this in one short paragraph. Return only the summary."),
+            ("ai.notesToDraft", nil, "Turn these rough notes into a clear draft in full sentences. Keep every fact and add none."),
+            ("ai.suggestHeadings", nil, "Add Markdown headings where the topic changes, and change nothing else."),
+            ("ai.suggestTitle", nil, "Suggest one short title for this note. Return only the title, on one line, with no Markdown."),
             ("ai.shorten", nil, "Make this shorter."),
             ("ai.expand", nil, "Expand this with more detail."),
             ("ai.fixGrammar", nil, "Fix the spelling and grammar."),

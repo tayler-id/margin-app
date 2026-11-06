@@ -1,9 +1,10 @@
 import type { EditorView } from "@codemirror/view";
 import type { AIClaudeState, AIContextRow, AIPrepared, WebToNative } from "../bridge/protocol";
-import { aiAsks } from "./commands";
-import { maskProtected, onlyProtected, widenToPassages } from "./protect";
+import { aiAsks, aiShapes } from "./commands";
+import { below, firstWords, titleLanding } from "./landing";
+import { addedDetails, maskProtected, onlyProtected, widenToPassages } from "./protect";
 import { connectCancel, endProposal, money, openProposal, stopRun } from "./proposal";
-import { scopeOf } from "./scope";
+import { scopeOf, wideScope } from "./scope";
 
 export interface AIHost {
   post(message: WebToNative): void;
@@ -19,6 +20,8 @@ let host: AIHost | undefined;
 let nextRun = 1;
 /** Past this many words a selection is no longer a passage the user read, so Claude's bar shows. */
 const longSelection = 1000;
+/** A title needs the start of a note, and this much fits the on-device model in one call. */
+const titleWords = 1000;
 let claude: AIClaudeState | undefined;
 
 /** Which provider a run goes to, and what Claude costs. Undefined means on this Mac. */
@@ -48,10 +51,15 @@ async function start(view: EditorView, command: string, detail?: string): Promis
   if (prepared === undefined) return;
   const { refusal, context } = prepared;
   stopRun(view);
-  const scope = scopeOf(view.state);
+  const shape = aiShapes[command];
+  const scope = shape ? wideScope(view.state, shape.reads) : scopeOf(view.state);
   const { kind } = scope;
   const { from, to } = widenToPassages(view.state.doc.toString(), scope.from, scope.to);
-  const { text, passages } = maskProtected(view.state.sliceDoc(from, to));
+  const { text: masked, passages } = maskProtected(view.state.sliceDoc(from, to));
+  const text = shape?.lands === "title" ? firstWords(masked, titleWords) : masked;
+  // New text changes nothing, so only what it adds to its source needs a second look. A title is one line the user reads whole.
+  const landing =
+    shape?.lands === "below" ? { ...below(view.state.doc.toString(), to), flagsOf: (insert: string) => addedDetails(text, insert) } : shape?.lands === "title" ? { ...titleLanding(view.state.doc.toString()), flagsOf: () => [] } : {};
   const run = nextRun;
   nextRun += 1;
   const send = () => host?.post({ type: "aiRun", run, command, scope: kind, text, ...(detail === undefined ? {} : { detail }) });
@@ -65,7 +73,7 @@ async function start(view: EditorView, command: string, detail?: string): Promis
   const named = new Intl.ListFormat("en-US").format([`this ${kind}`, ...context.map(({ title }) => title)]);
   const total = context.reduce((sum, row) => sum + row.words, words);
   const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, context, claude)}.` : undefined;
-  view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
+  view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
 }
 

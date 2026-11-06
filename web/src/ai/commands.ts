@@ -13,8 +13,28 @@ export const aiCommands: readonly CommandSpec[] = [
   row("changeTone", "Change Tone…"),
   row("changeReadingLevel", "Change Reading Level…"),
   row("translate", "Translate…"),
+  row("outline", "Write Outline"),
+  row("summarize", "Summarize"),
+  row("notesToDraft", "Notes to Draft"),
+  row("suggestHeadings", "Suggest Headings"),
+  row("suggestTitle", "Suggest Title"),
   row("menu", "AI Commands", [{ key: "j", mods: ["cmd"] }]),
 ];
+
+/** How a command differs from a rewrite of the selection, the caret's section or the note. */
+export interface AIShape {
+  /** "selectionOrNote" reads past the caret's section, and "note" also past a selection. */
+  reads: "selectionOrNote" | "note";
+  /** Where the reply goes: over what it read, below it, or on the title line. */
+  lands: "over" | "below" | "title";
+}
+
+export const aiShapes: Readonly<Record<string, AIShape>> = {
+  "ai.outline": { reads: "selectionOrNote", lands: "below" },
+  "ai.summarize": { reads: "selectionOrNote", lands: "below" },
+  "ai.suggestHeadings": { reads: "selectionOrNote", lands: "over" },
+  "ai.suggestTitle": { reads: "note", lands: "title" },
+};
 
 /** What a command asks before it runs. */
 export const aiAsks: Readonly<Record<string, string>> = {

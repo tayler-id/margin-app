@@ -60,6 +60,12 @@ export function protectedChanges(base: string, insert: string): ProtectedChange[
   });
 }
 
+/** Details `insert` holds that the text it came from does not, for new text that changes nothing. */
+export function addedDetails(source: string, insert: string): ProtectedChange[] {
+  const [held, written] = [detailsIn(source), detailsIn(insert)];
+  return finders.flatMap(([kind]) => without(written.get(kind) ?? [], held.get(kind) ?? []).map((item) => ({ kind, before: "", after: item })));
+}
+
 export interface Masked {
   text: string;
   passages: readonly string[];
