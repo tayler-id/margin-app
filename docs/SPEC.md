@@ -212,6 +212,29 @@ AI is off until the user turns it on. Settings holds one choice of Off, On this 
 
 **Authorship lives beside the note.** Accepted AI text is recorded in `.margin/authorship/<note id hash>.json` as spans with their quoted text, source and date, and the `.md` file gains nothing.
 
+### Agents
+
+A coding agent connects to Margin over MCP, on this Mac only (D31). Connections stay off until the user turns on Agents in Settings. An agent can search and read notes, and each edit it makes arrives as a proposal the user accepts or rejects. Margin opens no TCP port.
+
+**How it connects.** `Margin.app/Contents/Helpers/margin` is a helper an agent starts. `margin mcp` speaks MCP on stdin and stdout, one JSON-RPC message a line, and answers with the client's `protocolVersion`. It passes each message to the running app over a Unix socket at `~/Library/Application Support/Margin/agent.sock`, mode 0600, which exists only while Agents is on. The helper starts Margin in the background when it is not running, and says so when Agents is off. A socket path past the 104 bytes `sun_path` holds refuses with its reason. The helper lives outside `Contents/MacOS` because APFS here ignores case, so `margin` would be `Margin`, the app.
+
+**Tools.** Six, the same over MCP and the command line. The first four carry `readOnlyHint`, which lets an agent run them with no approval of its own.
+
+| Tool | What it does |
+| --- | --- |
+| `search_notes` | Exact search over the index, with each note's path, title and snippet |
+| `list_notes` | Every note's path and title, in a folder or all of them |
+| `read_note` | A note's text |
+| `outline` | A note's headings |
+| `propose_edit` | `path`, `find`, `replace`, `why`. `find` must match exactly once, or the answer is `stale` and the agent reads the note again |
+| `propose_note` | `title`, `text`, `why`, and a `folder` if it wants one |
+
+**What it cannot do.** Nothing an agent sends reaches a file without the user's Accept. A proposal for the open note opens in the note. Proposals for other notes wait in Change Across Notes' review, grouped by session. A note kept out of AI never appears, in results or by path. A path outside the notes folder is refused, and so is a symlink that leads out of it. A note's marked passages come back as `(protected)`.
+
+**Command line.** `margin search`, `read`, `list` and `propose` print JSON and exit non-zero with a reason, for an agent without MCP.
+
+**Settings.** An Agents pane holds the switch, a copy button with the setup for Claude Code, Codex and any MCP client, and the recent events, so the user sees what each agent read and proposed. It says plainly that the switch is not a security boundary: notes are plain files, and an agent can read them from disk with no connection at all. What the connection adds is search, structure and reviewed edits.
+
 ### Out of scope for v1
 
 Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
