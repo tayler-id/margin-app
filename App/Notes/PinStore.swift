@@ -20,7 +20,22 @@ import OSLog
 
     init(file: URL?) {
         self.file = file
-        contents = file.flatMap { try? JSONDecoder().decode(Contents.self, from: Data(contentsOf: $0)) } ?? Contents()
+        contents = file.flatMap(Self.read) ?? Contents()
+    }
+
+    /// A file that does not decode holds other folders' pins, so it moves to pins.json.bad and the
+    /// next save cannot overwrite it.
+    private static func read(_ file: URL) -> Contents? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        do {
+            return try JSONDecoder().decode(Contents.self, from: data)
+        } catch {
+            let aside = file.appendingPathExtension("bad")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: file, to: aside)
+            Logger(subsystem: "com.tayler.margin", category: "pins").error("moved an unreadable pins file aside: \(String(describing: error), privacy: .public)")
+            return nil
+        }
     }
 
     /// A notes folder's key: the SHA-256 of its standardized path, in hex.

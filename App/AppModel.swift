@@ -35,8 +35,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var pins = PinStore(file: nil)
     /// The open folder's pinned notes, which an empty search lists first.
     private(set) var pinned: [NoteID] = []
-    /// Each pinned note's inode, so a move outside Margin keeps its pin.
+    /// Each pinned note's inode, so a move outside Margin keeps its pin. A save replaces the file,
+    /// which changes its inode, so saves and outside changes read it again.
     private var pinInodes: [NoteID: Int] = [:]
+    /// Saved pins whose notes the folder has not listed. A scan can miss notes on a volume that
+    /// lists late, so these stay in the file and come back with their notes.
+    private var heldPins: [NoteID] = []
 
     func togglePin(_ id: NoteID) async {
         guard let store else { return }
@@ -47,7 +51,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     private func savePins() {
-        if let folder { pins.set(pinned, in: folder) }
+        if let folder { pins.set(pinned + heldPins, in: folder) }
     }
 
     private func rememberPinInodes(_ store: NoteStore) async {
@@ -60,19 +64,34 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let listed = Set(notes.map(\.id))
         let saved = pins.pins(in: folder)
         pinned = saved.filter(listed.contains)
-        if pinned != saved { savePins() }
+        heldPins = saved.filter { !listed.contains($0) }
+        await rememberPinInodes(store)
+    }
+
+    private func refreshPinInodes(of notes: [NoteID], store: NoteStore) async {
+        for id in notes where pinned.contains(id) { pinInodes[id] = await store.inode(id) }
+    }
+
+    private func restoreHeldPins(store: NoteStore) async {
+        let listed = Set(notes.map(\.id))
+        let back = heldPins.filter(listed.contains)
+        guard !back.isEmpty else { return }
+        heldPins.removeAll(where: back.contains)
+        pinned += back
         await rememberPinInodes(store)
     }
 
     /// A pinned note whose path went away keeps its pin at the path its inode turned up at, and
-    /// loses it otherwise, as when it went to the Trash.
+    /// loses it otherwise, as when it went to the Trash. A move's two paths can arrive in separate
+    /// batches, so the whole folder is the last place it looks.
     private func followPins(gone: Set<NoteID>, candidates: [NoteID], store: NoteStore) async {
         let lost = pinned.filter(gone.contains)
         guard !lost.isEmpty else { return }
+        let everyNote = (try? await store.scan())?.map(\.id) ?? []
         for id in lost {
             var moved: NoteID?
             if let wanted = pinInodes[id] {
-                for candidate in candidates where await store.inode(candidate) == wanted {
+                for candidate in candidates + everyNote where await store.inode(candidate) == wanted {
                     moved = candidate
                     break
                 }
@@ -607,6 +626,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             switch try await store.write(id, text: save.text, version: save.version, at: now()) {
             case .written(_, let copy):
                 log.notice("saved \(id.relativePath, privacy: .public) version \(save.version)")
+                await refreshPinInodes(of: [id], store: store)
                 if let copy { await keptDiskVersion(of: id, as: copy) }
                 return SaveResult(outcome: .written)
             case .unchanged: return SaveResult(outcome: .unchanged)
@@ -811,6 +831,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await reached(.indexed)
             guard self.store === store else { return }
             notes = scanned
+            await restoreHeldPins(store: store)
             if let open = openNote {
                 await openNoteLeft(open, gone: !kept.contains(open), candidates: scanned.map(\.id).filter { !before.contains($0) })
             }
@@ -832,6 +853,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             guard self.store === store else { return }
             notes = Array(byID.values)
             let updated = changes.updated.map(\.meta.id)
+            await refreshPinInodes(of: updated, store: store)
+            await restoreHeldPins(store: store)
             if let open = openNote {
                 let isGone = changes.gone.contains { open.relativePath == $0 || open.relativePath.hasPrefix($0 + "/") }
                 await openNoteLeft(open, gone: isGone, candidates: updated)

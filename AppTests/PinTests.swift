@@ -85,6 +85,78 @@ final class PinTests: XCTestCase {
         XCTAssertEqual(try file(), expected(["Fruit/Apple.md"]))
     }
 
+    /// A save replaces the file, which gives it a new inode (M12-P1-1).
+    func testAPinFollowsARenameAfterMarginSavedTheNote() async throws {
+        let id = NoteID(relativePath: "A.md")
+        await model.open(id)
+        await model.togglePin(id)
+        await model.save(Save(id: id, epoch: model.epoch, version: 1, text: "edited\n"))
+        _ = await model.rename(id, to: "Apple")
+        XCTAssertEqual(try file(), expected(["Apple.md"]))
+    }
+
+    func testAPinFollowsAMoveOutsideMarginAfterMarginSavedTheNote() async throws {
+        let id = NoteID(relativePath: "A.md")
+        await model.open(id)
+        await model.togglePin(id)
+        await model.save(Save(id: id, epoch: model.epoch, version: 1, text: "edited\n"))
+        try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Apple.md"))
+        await model.apply(FolderEvents(paths: ["A.md", "Apple.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        XCTAssertEqual(try file(), expected(["Apple.md"]))
+    }
+
+    /// The watcher reports a move's two paths in separate batches when a save's event lands between.
+    func testAPinFollowsAMoveWhoseNewPathArrivesInALaterBatch() async throws {
+        await model.togglePin(NoteID(relativePath: "A.md"))
+        try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Apple.md"))
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("A.md").path], rescan: false))
+        XCTAssertEqual(try file(), expected(["Apple.md"]))
+    }
+
+    func testAPinFollowsAMoveAfterAnotherAppReplacedTheFile() async throws {
+        await model.togglePin(NoteID(relativePath: "A.md"))
+        let note = root.appendingPathComponent("A.md")
+        let replacement = root.appendingPathComponent(".A.new")
+        try Data("from another app\n".utf8).write(to: replacement)
+        _ = try FileManager.default.replaceItemAt(note, withItemAt: replacement)
+        await model.apply(FolderEvents(paths: [note.path], rescan: false))
+        try FileManager.default.moveItem(at: note, to: root.appendingPathComponent("Apple.md"))
+        await model.apply(FolderEvents(paths: ["A.md", "Apple.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        XCTAssertEqual(try file(), expected(["Apple.md"]))
+    }
+
+    /// A first scan can miss notes on a volume that lists late, and that must not cost their pins
+    /// (M12-P1-2).
+    func testAScanThatMissesANoteKeepsItsPinUntilTheNoteIsBack() async throws {
+        PinStore(file: pinsFile).set(["A.md", "B.md"].map(NoteID.init(relativePath:)), in: root)
+        let aside = root.appendingPathExtension("aside")
+        try FileManager.default.moveItem(at: root.appendingPathComponent("B.md"), to: aside)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PinTests-\(UUID().uuidString)"))
+        let next = AppModel(editor: FakeEditor(), settings: AppSettings(defaults: defaults))
+        next.startDownload = { _ in }
+        next.snapshotsBase = root.appendingPathExtension("snapshots")
+        next.pins = PinStore(file: pinsFile)
+        try await next.choose(root, remember: false)
+        XCTAssertEqual(next.pinned, [NoteID(relativePath: "A.md")], "the list shows what it can")
+        XCTAssertEqual(try file(), expected(["A.md", "B.md"]), "opening the folder wrote nothing away")
+        await next.togglePin(NoteID(relativePath: "C.md"))
+        XCTAssertEqual(try file(), expected(["A.md", "C.md", "B.md"]), "and neither did the next pin")
+        try FileManager.default.moveItem(at: aside, to: root.appendingPathComponent("B.md"))
+        await next.apply(FolderEvents(paths: [root.appendingPathComponent("B.md").path], rescan: false))
+        XCTAssertEqual(next.pinned, ["A.md", "C.md", "B.md"].map(NoteID.init(relativePath:)), "the pin came back with the note")
+    }
+
+    /// A file Margin cannot read holds other folders' pins, so it is kept, not overwritten (M12-P1-3).
+    func testABrokenPinsFileMovesAsideBeforeAnythingWritesOverIt() throws {
+        let broken = Data("{\"roots\": {\"abc\": [\"A.md\"".utf8)
+        try broken.write(to: pinsFile)
+        let store = PinStore(file: pinsFile)
+        XCTAssertEqual(store.pins(in: root), [])
+        store.set([NoteID(relativePath: "B.md")], in: root)
+        XCTAssertEqual(try file(), expected(["B.md"]))
+        XCTAssertEqual(try Data(contentsOf: pinsFile.appendingPathExtension("bad")), broken, "the broken bytes survive")
+    }
+
     func testANoteInTheTrashLeavesThePins() async throws {
         await model.togglePin(NoteID(relativePath: "A.md"))
         await model.togglePin(NoteID(relativePath: "B.md"))
