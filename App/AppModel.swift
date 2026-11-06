@@ -510,7 +510,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         do {
             let note = try await store.read(id)
             epoch += 1
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason)))
+            let authorship = await store.authorship(of: id)
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason, authorship: authorship)))
             // A reloaded page starts in edit mode.
             if mode != .edit { _ = try? await editor.send(.setMode(SetMode(mode: mode))) }
         } catch {

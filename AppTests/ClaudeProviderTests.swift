@@ -127,6 +127,12 @@ final class ClaudeProviderTests: XCTestCase {
         XCTAssertEqual(seen, [.text("The "), .text("note"), .finished(.failed("Claude is busy. Try again soon."), nil)])
     }
 
+    /// A 403 is a good key without permission, so sending the user back to their key would mislead.
+    func testA403SaysWhatTheKeyMayNotDo() async throws {
+        let seen = try await events(.init(status: 403, body: #"{"type":"error","error":{"type":"permission_error","message":"Your key cannot use this model."}}"#))
+        XCTAssertEqual(seen, [.finished(.failed("Claude refused this key: Your key cannot use this model."), nil)])
+    }
+
     func testA401NamesTheKey() async throws {
         let seen = try await events(.init(status: 401, body: #"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#))
         XCTAssertEqual(seen, [.finished(.failed("Claude did not accept this API key. Check it in Settings."), nil)])

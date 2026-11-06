@@ -147,7 +147,8 @@ struct ClaudeProvider: AIProvider {
 
     static func finish(status: Int, retryAfter: String?, message: String?) -> AIFinish {
         switch status {
-        case 401, 403: .failed("Claude did not accept this API key. Check it in Settings.")
+        case 401: .failed("Claude did not accept this API key. Check it in Settings.")
+        case 403: .failed("Claude refused this key: \(message ?? "it may not do this.")")
         case 402: .failed("Your Anthropic account needs attention.")
         case 413: .failed("This text is too long to send.")
         case 429: .failed(retryAfter.map { "Claude is rate limited. Try again in \($0) seconds." } ?? "Claude is rate limited. Try again soon.")

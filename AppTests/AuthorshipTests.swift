@@ -167,6 +167,14 @@ final class AuthorshipModelTests: XCTestCase {
         XCTAssertEqual(records.count, 1)
     }
 
+    /// A reloaded page holds nothing, so the record comes back with the note.
+    func testReopeningSendsTheRecord() async throws {
+        await model.save(Save(id: note, epoch: model.epoch, version: 1, text: "one dos\n", authorship: [span]))
+        await model.reopen()
+        let opened = editor.sent.compactMap { if case .openDocument(let document) = $0 { document } else { nil } }.last
+        XCTAssertEqual(opened?.authorship, [span])
+    }
+
     func testAFlushCarriesTheRecord() async throws {
         editor.flushReply = FlushResult(id: note, epoch: model.epoch, version: 1, text: "one dos\n", authorship: [span])
         await model.flush()

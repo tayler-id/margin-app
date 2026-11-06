@@ -85,6 +85,17 @@ final class AIControllerTests: XCTestCase {
         XCTAssertFalse(ai.hasKey)
     }
 
+    /// A key copied from a wrapped line or a web page can carry a break or an invisible character,
+    /// and Claude refuses the whole key for it. A key holds only printable ASCII.
+    func testAKeyLosesAnythingThatCannotBePartOfOne() throws {
+        for pasted in ["sk-ant-\nplanted-key-0123456789", "sk-ant- planted-key-0123456789", "sk-ant-\u{200B}planted-key-0123456789", "sk-ant-p\u{200D}lanted-key-0123456789", "\u{FEFF}sk-ant-planted-key-\u{A0}0123456789\r\n"] {
+            let ai = controller()
+            try ai.saveKey(pasted)
+            XCTAssertEqual(keys.read(), key, pasted)
+            try keys.delete()
+        }
+    }
+
     func testABlankKeyIsNotSaved() throws {
         try controller().saveKey("   \n")
         XCTAssertNil(keys.read())

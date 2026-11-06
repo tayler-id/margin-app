@@ -37,8 +37,9 @@ import Foundation
     var hasKey: Bool { keys.read() != nil }
 
     func saveKey(_ key: String) throws {
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { try keys.write(trimmed) }
+        // A wrapped line or a web page can add a break or an invisible character, and one of those fails the whole key.
+        let cleaned = String(String.UnicodeScalarView(key.unicodeScalars.filter { (33...126).contains($0.value) }))
+        if !cleaned.isEmpty { try keys.write(cleaned) }
     }
 
     func removeKey() throws {
