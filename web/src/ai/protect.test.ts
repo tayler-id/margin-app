@@ -1,0 +1,93 @@
+import { expect, test } from "vitest";
+import { maskProtected, protectedChanges, protectedRanges, unmaskProtected } from "./protect";
+
+type Row = readonly [string, string, ReturnType<typeof protectedChanges>];
+
+const rows: readonly Row[] = [
+  // Numbers.
+  ["420 dollars", "430 dollars", [{ kind: "number", before: "420", after: "430" }]],
+  ["3.5 percent", "3.6 percent", [{ kind: "number", before: "3.5", after: "3.6" }]],
+  ["1,200 users", "1,300 users", [{ kind: "number", before: "1,200", after: "1,300" }]],
+  ["up 15%", "up 20%", [{ kind: "number", before: "15%", after: "20%" }]],
+  ["took 3 days", "took some days", [{ kind: "number", before: "3", after: null }]],
+  ["took days", "took 3 days", [{ kind: "number", before: "", after: "3" }]],
+  ["420 dollars", "420 dollars exactly", []],
+  ["1 2 3", "3 2 1", []],
+  // Dates.
+  ["on 2026-11-06", "on 2026-11-07", [{ kind: "date", before: "2026-11-06", after: "2026-11-07" }]],
+  ["by 11/6/2026", "by 11/7/2026", [{ kind: "date", before: "11/6/2026", after: "11/7/2026" }]],
+  ["on March 3", "on March 4", [{ kind: "date", before: "March 3", after: "March 4" }]],
+  ["on Mar 3, 2026", "on Mar 3, 2027", [{ kind: "date", before: "Mar 3, 2026", after: "Mar 3, 2027" }]],
+  ["on Friday", "on Monday", [{ kind: "date", before: "Friday", after: "Monday" }]],
+  ["on friday", "on Friday", []],
+  // URLs.
+  ["see https://a.com/x", "see https://a.com/y", [{ kind: "url", before: "https://a.com/x", after: "https://a.com/y" }]],
+  ["see http://a.com", "see the site", [{ kind: "url", before: "http://a.com", after: null }]],
+  ["[a](https://a.com)", "[b](https://a.com)", []],
+  // Inline code.
+  ["run `make check`", "run `make test`", [{ kind: "code", before: "`make check`", after: "`make test`" }]],
+  ["call `foo`", "call foo", [{ kind: "code", before: "`foo`", after: null }]],
+  ["`a` and `b`", "`b` and `a`", []],
+  // Names.
+  ["ask Alice today", "ask Bob today", [{ kind: "name", before: "Alice", after: "Bob" }]],
+  ["Alice", "Bob", [{ kind: "name", before: "Alice", after: "Bob" }]],
+  ["for Acme Corp now", "for the firm now", [{ kind: "name", before: "Acme Corp", after: null }]],
+  ["The plan", "A plan", []],
+  ["This is it", "That is it", []],
+  ["we leaves", "we leave", []],
+  ["ok", "OK", []],
+  // Requirements.
+  ["you must sign", "you should sign", [{ kind: "requirement", before: "must", after: null }]],
+  ["it shall run", "it will run", [{ kind: "requirement", before: "shall", after: null }]],
+  ["a key is required", "a key helps", [{ kind: "requirement", before: "required", after: null }]],
+  ["you should sign", "you must sign", [{ kind: "requirement", before: "", after: "must" }]],
+  ["MUST run", "must run", []],
+  // Nothing protected.
+  ["teh note", "the note", []],
+  ["a long sentence", "a short one", []],
+];
+
+for (const [before, after, changes] of rows) {
+  test(`${JSON.stringify(before)} to ${JSON.stringify(after)}`, () => {
+    expect(protectedChanges(before, after)).toEqual(changes);
+  });
+}
+
+test("the table holds at least 30 pairs", () => {
+  expect(rows.length).toBeGreaterThanOrEqual(30);
+});
+
+test("a number inside a date, a URL or inline code counts once, as that", () => {
+  expect(protectedChanges("on 2026-11-06", "on 2026-11-06")).toEqual([]);
+  expect(protectedChanges("`v2`", "`v3`").map(({ kind }) => kind)).toEqual(["code"]);
+  expect(protectedChanges("https://a.com/2", "https://a.com/3").map(({ kind }) => kind)).toEqual(["url"]);
+  expect(protectedChanges("2026-11-06", "2026-11-07").map(({ kind }) => kind)).toEqual(["date"]);
+});
+
+const open = "<!-- margin:protect -->";
+const close = "<!-- /margin:protect -->";
+
+test("a marked passage goes out as a placeholder, and nothing of it is sent", () => {
+  const { text, passages } = maskProtected(`Before\n${open}\nSecret 42\n${close}\nAfter`);
+  expect(text).toBe("Before\n⟦margin-protected-1⟧\nAfter");
+  expect(passages).toEqual([`${open}\nSecret 42\n${close}`]);
+});
+
+test("two passages each get their own placeholder", () => {
+  expect(maskProtected(`${open}a${close} and ${open}b${close}`).text).toBe("⟦margin-protected-1⟧ and ⟦margin-protected-2⟧");
+});
+
+test("a passage comes back byte for byte", () => {
+  const original = `Before\n${open}\nSecret 42  \n\n${close}\nAfter`;
+  const { text, passages } = maskProtected(original);
+  expect(unmaskProtected(text, passages)).toBe(original);
+});
+
+test("an open marker with no close protects nothing", () => {
+  expect(maskProtected(`${open} and on`).passages).toEqual([]);
+});
+
+test("ranges name each passage in the text", () => {
+  const text = `ab${open}x${close}cd`;
+  expect(protectedRanges(text)).toEqual([{ from: 2, to: text.length - 2 }]);
+});

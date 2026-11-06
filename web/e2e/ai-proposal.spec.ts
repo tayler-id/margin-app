@@ -30,8 +30,8 @@ test("a reply streams into the proposal and the note's text does not change", as
   await open(page);
   await startRun(page);
   await expect(doc(page)).toHaveText("one two three four five six seven");
-  await reply(page, "one 2 ");
-  await expect(proposal(page)).toContainText("one 2");
+  await reply(page, "one dos ");
+  await expect(proposal(page)).toContainText("one dos");
   await expect(doc(page)).toHaveText("one two three four five six seven");
   await reply(page, "three four five six seven");
   await done(page);
@@ -41,10 +41,10 @@ test("a reply streams into the proposal and the note's text does not change", as
 test("Esc stops a run, keeps what arrived marked Stopped, and the note stays as it was", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "one 2 three");
+  await reply(page, "one dos three");
   await page.keyboard.press("Escape");
   await expect(proposal(page)).toContainText("Stopped");
-  await expect(proposal(page)).toContainText("2");
+  await expect(proposal(page)).toContainText("dos");
   await expect(doc(page)).toHaveText("one two three four five six seven");
   expect(await sent(page, "aiCancel")).toEqual([{ type: "aiCancel", run: 1 }]);
   await done(page, "cancelled");
@@ -55,7 +55,7 @@ test("Esc stops a run, keeps what arrived marked Stopped, and the note stays as 
 test("text that arrives after a stop is dropped", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "one 2");
+  await reply(page, "one dos");
   await page.keyboard.press("Escape");
   await reply(page, " late");
   await expect(proposal(page)).not.toContainText("late");
@@ -64,7 +64,7 @@ test("text that arrives after a stop is dropped", async ({ page }) => {
 test("Esc on a finished proposal discards it and leaves the note", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "one 2 three four five six seven");
+  await reply(page, "one dos three four five six seven");
   await done(page);
   await page.keyboard.press("Escape");
   await expect(proposal(page)).toHaveCount(0);
@@ -83,20 +83,20 @@ test("a failure says why, and a click on Discard clears it", async ({ page }) =>
 test("a stopped partial reply leaves the rest of the text alone when accepted", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "one 2 three");
+  await reply(page, "one dos three");
   await page.keyboard.press("Escape");
   await proposal(page).getByRole("button", { name: "Accept All" }).click();
-  await expect(doc(page)).toHaveText("one 2 three four five six seven");
+  await expect(doc(page)).toHaveText("one dos three four five six seven");
 });
 
 test("accepting one hunk of three puts that change alone in the note, and one ⌘Z takes it back", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "1 two three 4 five six 7");
+  await reply(page, "uno two three cuatro five six siete");
   await done(page);
   await expect(proposal(page).getByRole("button", { name: /^Accept change/ })).toHaveCount(3);
   await proposal(page).getByRole("button", { name: "Accept change 2" }).click();
-  await expect(doc(page)).toHaveText("one two three 4 five six seven");
+  await expect(doc(page)).toHaveText("one two three cuatro five six seven");
   await page.locator(".cm-content").focus();
   await page.keyboard.press("Meta+z");
   await expect(doc(page)).toHaveText("one two three four five six seven");
@@ -119,20 +119,20 @@ test("one accept does not merge into the typing before it in undo", async ({ pag
 test("rejecting a hunk leaves the note and the other hunks", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "1 two three 4 five six 7");
+  await reply(page, "uno two three cuatro five six siete");
   await done(page);
   await proposal(page).getByRole("button", { name: "Reject change 1" }).click();
   await proposal(page).getByRole("button", { name: "Accept change 3" }).click();
-  await expect(doc(page)).toHaveText("one two three four five six 7");
+  await expect(doc(page)).toHaveText("one two three four five six siete");
 });
 
 test("Accept All takes every pending hunk in one undo step and closes the proposal", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "1 two three 4 five six 7");
+  await reply(page, "uno two three cuatro five six siete");
   await done(page);
   await proposal(page).getByRole("button", { name: "Accept All" }).click();
-  await expect(doc(page)).toHaveText("1 two three 4 five six 7");
+  await expect(doc(page)).toHaveText("uno two three cuatro five six siete");
   await expect(proposal(page)).toHaveCount(0);
   await page.locator(".cm-content").focus();
   await page.keyboard.press("Meta+z");
@@ -142,17 +142,17 @@ test("Accept All takes every pending hunk in one undo step and closes the propos
 test("⌘↩ accepts all", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "1 two three four five six seven");
+  await reply(page, "uno two three four five six seven");
   await done(page);
   await page.locator(".cm-content").focus();
   await page.keyboard.press("Meta+Enter");
-  await expect(doc(page)).toHaveText("1 two three four five six seven");
+  await expect(doc(page)).toHaveText("uno two three four five six seven");
 });
 
 test("Edit changes what a hunk would insert", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "1 two three four five six seven");
+  await reply(page, "uno two three four five six seven");
   await done(page);
   await proposal(page).getByRole("button", { name: "Edit change 1" }).click();
   await proposal(page).getByRole("textbox", { name: "Edit change 1" }).fill("uno");
@@ -164,17 +164,17 @@ test("Edit changes what a hunk would insert", async ({ page }) => {
 test("Side by Side shows both versions", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "1 two three four five six seven");
+  await reply(page, "uno two three four five six seven");
   await done(page);
   await proposal(page).getByRole("button", { name: "Side by Side" }).click();
   await expect(proposal(page).locator(".cm-proposal-before")).toHaveText("one two three four five six seven");
-  await expect(proposal(page).locator(".cm-proposal-after")).toHaveText("1 two three four five six seven");
+  await expect(proposal(page).locator(".cm-proposal-after")).toHaveText("uno two three four five six seven");
 });
 
 test("an insertion sits on the chosen surface and a deletion is struck through in the secondary color", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "1 two three four five six seven");
+  await reply(page, "uno two three four five six seven");
   await done(page);
   const seen = await page.evaluate(() => {
     const probe = document.createElement("div");
@@ -196,7 +196,7 @@ test("an insertion sits on the chosen surface and a deletion is struck through i
 });
 
 // M25.8: the note can change under a proposal.
-async function readyProposal(page: Page, note = text, replyText = "1 two three 4 five six 7"): Promise<void> {
+async function readyProposal(page: Page, note = text, replyText = "uno two three cuatro five six siete"): Promise<void> {
   await open(page, note);
   await startRun(page);
   await reply(page, replyText);
@@ -237,7 +237,7 @@ test("typing right beside a hunk leaves it pending, and it still lands in the ri
   await page.keyboard.type("!");
   await expect(doc(page)).toHaveText("one two three !four five six seven");
   await proposal(page).getByRole("button", { name: "Accept change 2" }).click();
-  await expect(doc(page)).toHaveText("one two three !4 five six seven");
+  await expect(doc(page)).toHaveText("one two three !cuatro five six seven");
 });
 
 test("Accept All leaves a stale hunk alone", async ({ page }) => {
@@ -245,7 +245,7 @@ test("Accept All leaves a stale hunk alone", async ({ page }) => {
   await caretAfter(page, "fo");
   await page.keyboard.type("x");
   await proposal(page).getByRole("button", { name: "Accept All" }).click();
-  await expect(doc(page)).toHaveText("1 two three foxur five six 7");
+  await expect(doc(page)).toHaveText("uno two three foxur five six siete");
 });
 
 test("typing above the text while the reply is still writing moves the hunks with it", async ({ page }) => {
@@ -255,20 +255,20 @@ test("typing above the text while the reply is still writing moves the hunks wit
   await page.keyboard.press("Shift+Meta+ArrowRight");
   await page.keyboard.press("Meta+j");
   await page.getByRole("dialog", { name: "Commands" }).locator(".palette-row", { hasText: "Rewrite" }).click();
-  await reply(page, "one 2 three");
+  await reply(page, "one dos three");
   await page.locator(".cm-content").focus();
   await page.keyboard.press("Meta+ArrowUp");
   await page.keyboard.type("new ");
   await done(page);
   await proposal(page).getByRole("button", { name: "Accept change 1" }).click();
   await expect(page.locator(".cm-content .cm-line").nth(0)).toHaveText("new top line");
-  await expect(page.locator(".cm-content .cm-line").nth(2)).toHaveText("one 2 three");
+  await expect(page.locator(".cm-content .cm-line").nth(2)).toHaveText("one dos three");
 });
 
 test("an edit inside the text while the reply is writing stales the hunk it lands on", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "1 two three four five six seven");
+  await reply(page, "uno two three four five six seven");
   await page.locator(".cm-content").focus();
   await page.keyboard.press("Meta+ArrowUp");
   await page.keyboard.press("ArrowRight");
@@ -290,7 +290,7 @@ test("a note changed on disk stales every hunk", async ({ page }) => {
 test("switching notes stops a run that is writing, and text for it goes nowhere", async ({ page }) => {
   await open(page);
   await startRun(page);
-  await reply(page, "one 2");
+  await reply(page, "one dos");
   await receive(page, { type: "openDocument", id: "B.md", epoch: 2, text: "other note\n", profile: "all" });
   await reply(page, " late");
   await expect(doc(page)).toHaveText("other note");
@@ -305,4 +305,53 @@ test("a new run replaces the proposal", async ({ page }) => {
   await page.getByRole("dialog", { name: "Commands" }).locator(".palette-row", { hasText: "Shorten" }).click();
   await expect(proposal(page)).toContainText("Writing");
   await expect(proposal(page)).toHaveCount(1);
+});
+
+// M25.9: code checks protected details, not the model.
+test("a hunk that changes a number says so, and Accept All leaves it pending", async ({ page }) => {
+  await open(page, "teh flight cost 420 dollars\n");
+  await startRun(page);
+  await reply(page, "the flight cost 430 dollars");
+  await done(page);
+  await expect(proposal(page)).toContainText("Number changed");
+  await proposal(page).getByRole("button", { name: "Accept All" }).click();
+  await expect(doc(page)).toHaveText("the flight cost 420 dollars");
+  await expect(proposal(page)).toHaveCount(1);
+  await proposal(page).getByRole("button", { name: /^Accept change/ }).click();
+  await expect(doc(page)).toHaveText("the flight cost 430 dollars");
+  await expect(proposal(page)).toHaveCount(0);
+});
+
+// Plain words, so no protected-detail flag holds the passage back and only the hunk guard can.
+const guarded = "keep this\n\n<!-- margin:protect -->\nprivate words  \n<!-- /margin:protect -->\n\nfix teh rest\n";
+
+test("a marked passage goes out as a placeholder and comes back byte for byte", async ({ page }) => {
+  await open(page, guarded);
+  await startRun(page);
+  const [run] = (await sent(page, "aiRun")) as unknown as { text: string }[];
+  expect(run?.text).toBe("keep this\n\n⟦margin-protected-1⟧\n\nfix teh rest\n");
+  await reply(page, "keep this\n\n⟦margin-protected-1⟧\n\nfix the rest");
+  await expect(proposal(page)).toContainText("private words");
+  await expect(proposal(page)).not.toContainText("margin-protected");
+  await done(page);
+  await proposal(page).getByRole("button", { name: "Side by Side" }).click();
+  await expect(proposal(page).locator(".cm-proposal-after")).toContainText("private words");
+  await expect(proposal(page).locator(".cm-proposal-after")).not.toContainText("margin-protected");
+  await proposal(page).getByRole("button", { name: "Accept All" }).click();
+  await expect(page.locator(".cm-content")).toContainText("private words");
+  await expect(page.locator(".cm-content")).toContainText("fix the rest");
+  const text = await page.evaluate(async () => {
+    const reply = (await (window as unknown as { margin: { receive(m: unknown): Promise<{ text: string } | null> } }).margin.receive({ type: "flush" })) as { text: string } | null;
+    return reply?.text;
+  });
+  expect(text).toBe(guarded.replace("teh", "the"));
+});
+
+test("a reply that drops a marked passage cannot touch it", async ({ page }) => {
+  await open(page, guarded);
+  await startRun(page);
+  await reply(page, "keep this\n\nfix the rest");
+  await done(page);
+  await proposal(page).getByRole("button", { name: "Accept All" }).click();
+  await expect(page.locator(".cm-content")).toContainText("private words");
 });

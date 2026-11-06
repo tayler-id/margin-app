@@ -88,6 +88,14 @@ test("another run's text and end change nothing", () => {
   expect(proposalOf(view.state)?.status).toBe("writing");
 });
 
+test("a selection's final newline stays, though a reply rarely ends with one", () => {
+  open("one two\n");
+  propose("uno two");
+  expect(proposalOf(view.state)?.hunks.map(({ insert }) => insert)).toEqual(["uno"]);
+  acceptHunk(view, 1);
+  expect(text()).toBe("uno two\n");
+});
+
 test("a reply's final newline does not count as a change", () => {
   open("one two");
   propose("one two\n");

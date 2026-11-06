@@ -1,6 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import type { WebToNative } from "../bridge/protocol";
 import { aiAsks } from "./commands";
+import { maskProtected } from "./protect";
 import { connectCancel, openProposal, stopRun } from "./proposal";
 import { scopeOf } from "./scope";
 
@@ -27,8 +28,9 @@ export function openAIMenu(view: EditorView): void {
 function start(view: EditorView, command: string, detail?: string): void {
   stopRun(view);
   const { kind, from, to } = scopeOf(view.state);
-  view.dispatch({ effects: openProposal.of({ run: nextRun, from, to }) });
-  host?.post({ type: "aiRun", run: nextRun, command, scope: kind, text: view.state.sliceDoc(from, to), ...(detail === undefined ? {} : { detail }) });
+  const { text, passages } = maskProtected(view.state.sliceDoc(from, to));
+  view.dispatch({ effects: openProposal.of({ run: nextRun, from, to, passages }) });
+  host?.post({ type: "aiRun", run: nextRun, command, scope: kind, text, ...(detail === undefined ? {} : { detail }) });
   nextRun += 1;
 }
 

@@ -1,0 +1,88 @@
+export type ProtectedKind = "number" | "date" | "url" | "code" | "name" | "requirement";
+
+export interface ProtectedChange {
+  kind: ProtectedKind;
+  before: string;
+  after: string | null;
+}
+
+const months = "Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?";
+const days = "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday";
+
+/** Each kind in the order it claims text, so a number inside a date counts as the date. */
+const finders: readonly (readonly [ProtectedKind, RegExp])[] = [
+  ["code", /`[^`\n]+`/g],
+  ["url", /https?:\/\/[^\s)>\]]+/g],
+  ["date", new RegExp(String.raw`\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b|\b(?:${months})\.? \d{1,2}(?:st|nd|rd|th)?(?:,? \d{4})?\b|\b(?:${days})\b`, "gi")],
+  ["requirement", /\b(?:must|shall|required)\b/gi],
+  ["number", /\b\d+(?:[.,]\d+)*%?/g],
+  ["name", /\b[A-Z][a-z]+(?: [A-Z][a-z]+)*/g],
+];
+
+/** Capitalized words that start sentences and name nothing. */
+const plainWords = new Set(
+  "the a an this that these those it its we i you they he she his her our your their in on at to for of and or but if so as by with from when while then there here what which who how why is are was were be been has have had do does did not no yes".split(" "),
+);
+
+const isName = (word: string) => !word.split(" ").every((part) => plainWords.has(part.toLowerCase()));
+
+/** Every protected detail in `text`, with a claimed span blanked so a later kind cannot see inside it. */
+function detailsIn(text: string): Map<ProtectedKind, string[]> {
+  const found = new Map<ProtectedKind, string[]>();
+  let rest = text;
+  for (const [kind, pattern] of finders) {
+    const matches = (rest.match(pattern) ?? []).filter((match) => kind !== "name" || isName(match));
+    found.set(kind, matches);
+    rest = rest.replace(pattern, (match) => " ".repeat(match.length));
+  }
+  return found;
+}
+
+/** `list` without one of each item in `other`, ignoring case, so friday and Friday are the same word. */
+function without(list: readonly string[], other: readonly string[]): string[] {
+  const left = other.map((item) => item.toLowerCase());
+  return list.filter((item) => {
+    const at = left.indexOf(item.toLowerCase());
+    if (at < 0) return true;
+    left.splice(at, 1);
+    return false;
+  });
+}
+
+/** What a hunk changes among the details a model must not touch unnoticed (SPEC "AI"). */
+export function protectedChanges(base: string, insert: string): ProtectedChange[] {
+  const [before, after] = [detailsIn(base), detailsIn(insert)];
+  return finders.flatMap(([kind]) => {
+    const removed = without(before.get(kind) ?? [], after.get(kind) ?? []);
+    const added = without(after.get(kind) ?? [], before.get(kind) ?? []);
+    const paired = removed.map((item, at) => ({ kind, before: item, after: added[at] ?? null }));
+    return [...paired, ...added.slice(removed.length).map((item) => ({ kind, before: "", after: item }))];
+  });
+}
+
+export interface Masked {
+  text: string;
+  passages: readonly string[];
+}
+
+const passage = /<!-- margin:protect -->[\s\S]*?<!-- \/margin:protect -->/g;
+const placeholder = (at: number) => `⟦margin-protected-${at}⟧`;
+
+/** What goes out: each marked passage becomes a placeholder, so none of it reaches a provider. */
+export function maskProtected(text: string): Masked {
+  const passages: string[] = [];
+  const masked = text.replace(passage, (match) => {
+    passages.push(match);
+    return placeholder(passages.length);
+  });
+  return { text: masked, passages };
+}
+
+export function unmaskProtected(text: string, passages: readonly string[]): string {
+  return passages.reduce((result, original, at) => result.replace(placeholder(at + 1), () => original), text);
+}
+
+/** Where the marked passages sit, so no hunk can touch one, whatever the reply did with its placeholder. */
+export function protectedRanges(text: string): readonly { from: number; to: number }[] {
+  return [...text.matchAll(passage)].map((match) => ({ from: match.index, to: match.index + match[0].length }));
+}

@@ -3,6 +3,7 @@ import { Annotation, ChangeSet, type ChangeDesc, type EditorState, Prec, StateEf
 import { Decoration, EditorView, keymap, WidgetType } from "@codemirror/view";
 import type { AIFinishRow } from "../bridge/protocol";
 import { diffHunks } from "./diff";
+import { type ProtectedChange, type ProtectedKind, protectedChanges, protectedRanges, unmaskProtected } from "./protect";
 
 export interface Hunk {
   id: number;
@@ -14,6 +15,8 @@ export interface Hunk {
   baseTo: number;
   insert: string;
   state: "pending" | "accepted" | "rejected" | "stale";
+  /** Protected details it changes. Accept All leaves a flagged hunk for the user to accept alone. */
+  flags: readonly ProtectedChange[];
 }
 
 export type ProposalStatus = "writing" | "done" | "stopped" | "short" | "refused" | "failed";
@@ -24,6 +27,8 @@ export interface Proposal {
   to: number;
   base: string;
   reply: string;
+  /** What marked passages went out as placeholders for. */
+  passages: readonly string[];
   status: ProposalStatus;
   message?: string;
   hunks: readonly Hunk[];
@@ -34,7 +39,7 @@ export interface Proposal {
   editing?: number;
 }
 
-export const openProposal = StateEffect.define<{ run: number; from: number; to: number }>();
+export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[] }>();
 export const growProposal = StateEffect.define<{ run: number; text: string }>();
 export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow }>();
 const stopProposal = StateEffect.define<null>();
@@ -59,12 +64,17 @@ function overlaps(changes: ChangeDesc, from: number, to: number): boolean {
   return hit;
 }
 
+/** The reply with the ending the text had, since a model drops or adds a final newline as it likes. */
+const replyOf = ({ reply, passages, base }: Proposal) => unmaskProtected(reply.trimEnd(), passages) + base.slice(base.trimEnd().length);
+
 /** The reply's hunks, placed where they sit in the note now. A partial reply says nothing about the text it never reached. */
 function hunksOf(proposal: Proposal, partial: boolean): Hunk[] {
-  const found = diffHunks(proposal.base, proposal.reply.trimEnd());
+  const found = diffHunks(proposal.base, replyOf(proposal));
   const last = found.at(-1);
-  if (partial && last && last.to === proposal.base.length && last.insert === "") found.pop();
-  return found.map(({ from, to, insert }, at) => {
+  if (partial && last && last.to >= proposal.base.trimEnd().length && last.insert === "") found.pop();
+  const guarded = protectedRanges(proposal.base);
+  const allowed = found.filter(({ from, to }) => !guarded.some((range) => from <= range.to && to >= range.from));
+  return allowed.map(({ from, to, insert }, at) => {
     const [start, end] = [proposal.origin + from, proposal.origin + to];
     const landed = proposal.edits.mapPos(start, 1);
     return {
@@ -75,6 +85,7 @@ function hunksOf(proposal: Proposal, partial: boolean): Hunk[] {
       baseTo: to,
       insert,
       state: overlaps(proposal.edits, start, end) ? "stale" : "pending",
+      flags: protectedChanges(proposal.base.slice(from, to), insert),
     };
   });
 }
@@ -126,8 +137,8 @@ export const proposalField = StateField.define<Proposal | null>({
     let next = value && tr.docChanged ? mapped(value, tr) : value;
     for (const effect of tr.effects) {
       if (effect.is(openProposal)) {
-        const { run, from, to } = effect.value;
-        next = { run, from, to, base: tr.state.sliceDoc(from, to), reply: "", status: "writing", hunks: [], edits: ChangeSet.empty(tr.state.doc.length), origin: from, sideBySide: false };
+        const { run, from, to, passages = [] } = effect.value;
+        next = { run, from, to, base: tr.state.sliceDoc(from, to), reply: "", passages, status: "writing", hunks: [], edits: ChangeSet.empty(tr.state.doc.length), origin: from, sideBySide: false };
       } else if (effect.is(closeProposal)) {
         next = null;
       } else if (next) {
@@ -179,14 +190,15 @@ function reject(view: EditorView, id: number): void {
   closeIfSettled(view);
 }
 
-/** Every pending hunk, in one undo step. */
+/** Every pending hunk that changes no protected detail, in one undo step. Flagged hunks stay for the user. */
 export function acceptAll(view: EditorView): boolean {
   const proposal = view.state.field(proposalField, false);
   if (!proposal || proposal.status === "writing") return false;
   const pending = pendingIn(proposal);
+  const clear = pending.filter(({ flags }) => flags.length === 0);
   view.dispatch({
-    changes: pending.map(({ from, to, insert }) => ({ from, to, insert })),
-    effects: closeProposal.of(null),
+    changes: clear.map(({ from, to, insert }) => ({ from, to, insert })),
+    effects: clear.length === pending.length ? closeProposal.of(null) : clear.map(({ id }) => markHunk.of({ id, state: "accepted" })),
     annotations: [isolateHistory.of("full"), accepting.of(true)],
     userEvent: "input.ai",
   });
@@ -215,6 +227,8 @@ function discard(view: EditorView): boolean {
   view.dispatch({ effects: closeProposal.of(null) });
   return true;
 }
+
+const flagWords: Readonly<Record<ProtectedKind, string>> = { number: "Number", date: "Date", url: "Link", code: "Code", name: "Name", requirement: "Requirement" };
 
 const statusWords: Readonly<Record<ProposalStatus, string>> = { writing: "Writing", done: "Proposal", stopped: "Stopped", short: "Reply cut short", refused: "Declined", failed: "Could not finish" };
 
@@ -264,14 +278,17 @@ function drawHunk(view: EditorView, proposal: Proposal, hunk: Hunk): HTMLElement
     holder.append(actions);
   }
   if (hunk.state === "stale") holder.append(element("span", "cm-proposal-note", "Text changed"));
+  if (hunk.state === "pending") {
+    for (const kind of new Set(hunk.flags.map((flag) => flag.kind))) holder.append(element("span", "cm-proposal-flag", `! ${flagWords[kind]} changed`));
+  }
   return holder;
 }
 
 function drawBody(view: EditorView, proposal: Proposal): HTMLElement {
-  if (proposal.status === "writing") return element("div", "cm-proposal-text", proposal.reply);
+  if (proposal.status === "writing") return element("div", "cm-proposal-text", unmaskProtected(proposal.reply, proposal.passages));
   if (proposal.sideBySide) {
     const both = element("div", "cm-proposal-both");
-    both.append(element("div", "cm-proposal-before", proposal.base), element("div", "cm-proposal-after", proposal.reply.trimEnd()));
+    both.append(element("div", "cm-proposal-before", proposal.base), element("div", "cm-proposal-after", replyOf(proposal)));
     return both;
   }
   const body = element("div", "cm-proposal-text");
