@@ -75,6 +75,7 @@ actor NoteStore {
         else { return nil }
         known[moved] = known[id]
         known[id] = nil
+        moveAuthorship(from: id, to: moved)
         return moved
     }
 
@@ -384,6 +385,7 @@ actor NoteStore {
         guard file != path.lastPathComponent else { return id }
         let renamed = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
         try move(source, to: try url(for: renamed))
+        moveAuthorship(from: id, to: renamed)
         known[renamed] = known[id]
         known[id] = nil
         departed.insert(id)

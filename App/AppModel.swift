@@ -232,7 +232,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private func closeForSwitch() async -> Bool {
         guard let id = openNote else { return true }
         guard let result = await within(.seconds(2), "closeDocument", { try await self.requestClose(id) }) ?? nil else { return true }
-        let saved = await save(Save(id: result.id, epoch: result.epoch, version: result.version, text: result.text))
+        let saved = await save(Save(id: result.id, epoch: result.epoch, version: result.version, text: result.text, authorship: result.authorship))
         guard saved.outcome != .failed else {
             log.error("kept \(id.relativePath, privacy: .public) open, because the text typed before the folder switch could not be saved")
             await reopen()
@@ -264,7 +264,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             epoch += 1
             downloading = nil
             let terms = Query(query).terms.map(\.text)
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason)))
+            let authorship = await store.authorship(of: id)
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
             log.notice("opened \(id.relativePath, privacy: .public)")
             onOpened?(id)
         } catch let missing as NotDownloaded {
@@ -725,14 +726,27 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 log.notice("saved \(id.relativePath, privacy: .public) version \(save.version)")
                 await refreshPinInodes(of: [id], store: store)
                 if let copy { await keptDiskVersion(of: id, as: copy) }
+                await record(save.authorship, of: id, in: store)
                 return SaveResult(outcome: .written)
-            case .unchanged: return SaveResult(outcome: .unchanged)
+            case .unchanged:
+                await record(save.authorship, of: id, in: store)
+                return SaveResult(outcome: .unchanged)
             case .stale: return SaveResult(outcome: .stale)
             case .readOnly: return SaveResult(outcome: .readOnly, reason: "This note is open read-only, so Margin did not save it.")
             }
         } catch {
             log.error("could not save \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
             return SaveResult(outcome: .failed, reason: error.localizedDescription)
+        }
+    }
+
+    /// The record is a convenience beside the note, so a failure here never fails the save.
+    private func record(_ spans: [AuthorshipSpan]?, of id: NoteID, in store: NoteStore) async {
+        guard let spans else { return }
+        do {
+            try await store.setAuthorship(spans, of: id)
+        } catch {
+            log.error("could not write authorship of \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -774,7 +788,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return SaveResult(outcome: .failed, reason: "The editor did not answer, so Margin could not save the last changes.")
         }
         guard let result = answered else { return nil }
-        let saved = await save(Save(id: result.id, epoch: result.epoch, version: result.version, text: result.text))
+        let saved = await save(Save(id: result.id, epoch: result.epoch, version: result.version, text: result.text, authorship: result.authorship))
         let report = SaveReport(epoch: result.epoch, version: result.version, outcome: saved.outcome, reason: saved.reason)
         _ = await within(timeout, "saveReport") { _ = try await self.editor.send(.saveReport(report)) }
         return saved

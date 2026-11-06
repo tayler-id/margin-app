@@ -26,6 +26,25 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var hideSyntax: Bool
 }
 
+/// Who wrote a passage (D26).
+struct AuthorshipSource: Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Sendable { case ai, you, unknown }
+    var kind: Kind
+    var provider: String?
+    var model: String?
+    var at: String?
+}
+
+/// A passage with its text, so it can find its place again after an edit outside Margin.
+struct AuthorshipSpan: Codable, Equatable, Sendable {
+    var from: Int
+    var to: Int
+    var quote: String
+    var source: AuthorshipSource
+}
+
+struct ShowAuthorship: Codable, Equatable, Sendable { var shown: Bool }
+
 struct OpenDocument: Codable, Equatable, Sendable {
     var id: NoteID
     /// Counts openings, so native can drop a save from an earlier opening of the same note.
@@ -37,6 +56,7 @@ struct OpenDocument: Codable, Equatable, Sendable {
     var highlightTerms: [String]?
     /// Why the note is read-only, shown as a banner. Nil when it can be edited.
     var readOnly: String?
+    var authorship: [AuthorshipSpan]?
 }
 
 struct ApplyExternalText: Codable, Equatable, Sendable {
@@ -229,6 +249,7 @@ enum NativeToWeb: Equatable, Sendable {
     case runCommand(RunCommand)
     case commands(Commands)
     case savedCommands(SavedCommands)
+    case showAuthorship(ShowAuthorship)
     case bindings(Bindings)
     case showShortcuts
     case showPalette
@@ -246,6 +267,8 @@ struct Save: Codable, Equatable, Sendable {
     var epoch: Int
     var version: Int
     var text: String
+    /// Nil for a note with no record. An empty list clears one.
+    var authorship: [AuthorshipSpan]?
 }
 
 struct OpenLink: Codable, Equatable, Sendable { var href: String }
@@ -289,6 +312,7 @@ struct FlushResult: Codable, Equatable, Sendable {
     var epoch: Int
     var version: Int
     var text: String
+    var authorship: [AuthorshipSpan]?
 }
 
 /// The reply to applyExternalText, with the reason when the page refused it.
@@ -405,6 +429,7 @@ extension NativeToWeb: Codable {
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
         case "commands": self = .commands(try Commands(from: decoder))
         case "savedCommands": self = .savedCommands(try SavedCommands(from: decoder))
+        case "showAuthorship": self = .showAuthorship(try ShowAuthorship(from: decoder))
         case "bindings": self = .bindings(try Bindings(from: decoder))
         case "showShortcuts": self = .showShortcuts
         case "showPalette": self = .showPalette
@@ -460,6 +485,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .savedCommands(let payload):
             try container.encode("savedCommands", forKey: .type)
+            try payload.encode(to: encoder)
+        case .showAuthorship(let payload):
+            try container.encode("showAuthorship", forKey: .type)
             try payload.encode(to: encoder)
         case .bindings(let payload):
             try container.encode("bindings", forKey: .type)

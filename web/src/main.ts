@@ -3,7 +3,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { decodeAIPrepared, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAIPrepared, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -17,6 +17,7 @@ import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { authorship, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { connectAI, endRun, setClaude } from "./ai/run";
 import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setUserBindings } from "./commands/registry";
@@ -132,7 +133,7 @@ function saveNow(): void {
   const { version, savedVersion: before } = note;
   note.savedVersion = version;
   note.inFlight += 1;
-  post({ type: "save", id: note.id, epoch: note.epoch, version, text: view.state.doc.toString() })
+  post({ type: "save", id: note.id, epoch: note.epoch, version, text: view.state.doc.toString(), ...record() })
     .then((reply) => decodeSaveResult(reply))
     .catch((error: unknown): SaveResult => ({ outcome: "failed", reason: error instanceof Error ? error.message : String(error) }))
     .then((result) => {
@@ -142,6 +143,14 @@ function saveNow(): void {
 }
 
 const scheduler = new SaveScheduler(saveNow);
+
+let authorshipShown = false;
+
+/** The note's record, for a save. A note with none sends nothing, so native writes nothing. */
+function record(): { authorship?: AuthorshipSpan[] } {
+  const spans = savedAuthorship(view.state);
+  return spans ? { authorship: spans } : {};
+}
 
 /** Editor states of recently open notes, so undo history survives switching notes. */
 // Undo history outlives a note switch for the most recent notes, up to 4 million characters of
@@ -273,6 +282,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       keySlot.of(keymapFor(resolved())),
       steadyFirstClick,
       proposal,
+      authorship,
       // An image on the clipboard wins over a URL that came with it.
       images,
       urlPaste,
@@ -451,6 +461,7 @@ connect((message: NativeToWeb) => {
       } else {
         view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
       }
+      view.dispatch({ effects: [showAuthorship.of(authorshipShown), ...(message.authorship ? [restoreAuthorship.of(reanchor(message.authorship, message.text))] : [])] });
       showBanner(message.readOnly);
       showCounts();
       // Blocks are kept by their HTML, and an image's path depends on the note's folder.
@@ -474,7 +485,7 @@ connect((message: NativeToWeb) => {
       flushed = { note: current, version: current.version, before: current.savedVersion };
       current.savedVersion = current.version;
       current.inFlight += 1;
-      return { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString() };
+      return { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString(), ...record() };
     }
     case "notice":
       showToast(message.text);
@@ -489,7 +500,7 @@ connect((message: NativeToWeb) => {
       if (message.id !== current.id) return null;
       scheduler.cancel();
       // Text typed since the last save goes back with the reply, so native can write it before the note leaves.
-      const unsaved = current.version === current.savedVersion ? null : { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString() };
+      const unsaved = current.version === current.savedVersion ? null : { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString(), ...record() };
       // Undo brings the note back from the Trash with the same text, so its undo history waits here.
       states.set(current.id, view.state);
       current = { id: "", epoch: current.epoch, version: 0, savedVersion: 0, inFlight: 0 };
@@ -515,7 +526,8 @@ connect((message: NativeToWeb) => {
       deleted.remove();
       if (change) {
         // Kept out of undo, or ⌘Z would bring back the old text and autosave it over the outside edit.
-        view.dispatch({ changes: change, effects: staleProposal.of(null), annotations: Transaction.addToHistory.of(false) });
+        const spans = savedAuthorship(view.state);
+        view.dispatch({ changes: change, effects: [staleProposal.of(null), ...(spans ? [restoreAuthorship.of(reanchor(spans, message.text))] : [])], annotations: Transaction.addToHistory.of(false) });
         current.savedVersion = current.version;
         scheduler.cancel();
       }
@@ -543,6 +555,10 @@ connect((message: NativeToWeb) => {
     case "commands":
       setNativeCommands(message.list);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
+      return null;
+    case "showAuthorship":
+      authorshipShown = message.shown;
+      view.dispatch({ effects: showAuthorship.of(message.shown) });
       return null;
     case "savedCommands":
       setSavedCommands(message.list);

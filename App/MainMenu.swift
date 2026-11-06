@@ -59,6 +59,7 @@ import AppKit
         view.addItem(.separator())
         let hideSyntax = view.addItem(withTitle: "Hide Markdown Syntax", action: #selector(AppDelegate.toggleHideSyntax(_:)), keyEquivalent: "m")
         hideSyntax.keyEquivalentModifierMask = [.command, .shift]
+        view.addItem(withTitle: "Show Authorship", action: #selector(AppDelegate.toggleAuthorship(_:)), keyEquivalent: "")
         view.addItem(.separator())
         view.addItem(withTitle: "Keyboard Shortcuts", action: #selector(AppDelegate.showShortcuts(_:)), keyEquivalent: "/")
         let palette = view.addItem(withTitle: "Command Palette…", action: #selector(AppDelegate.showPalette(_:)), keyEquivalent: "p")

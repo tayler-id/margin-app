@@ -14,12 +14,29 @@ export const keyMods = ["cmd", "shift", "alt", "ctrl", "fn"] as const;
 export const paletteOutcomes = ["nothing", "page", "native"] as const;
 export const aiScopes = ["selection", "section", "note"] as const;
 export const aiFinishes = ["done", "cancelled", "length", "refused", "failed"] as const;
+export const authorshipKinds = ["ai", "you", "unknown"] as const;
 
 /** Dollars per million tokens, from a table dated `pricesDate`. */
 export interface AIClaudeState {
   model: string;
   rates: { input: number; output: number; cacheRead: number; cacheWrite: number };
   pricesDate: string;
+}
+
+/** Who wrote a passage (D26). */
+export interface AuthorshipSource {
+  kind: (typeof authorshipKinds)[number];
+  provider?: string;
+  model?: string;
+  at?: string;
+}
+
+/** A passage with its text, so it can find its place again after an edit outside Margin. */
+export interface AuthorshipSpan {
+  from: number;
+  to: number;
+  quote: string;
+  source: AuthorshipSource;
 }
 
 /** A file in `.margin/commands/`. `problem` says why it cannot run. */
@@ -95,6 +112,7 @@ export type NativeToWeb =
       highlightTerms?: string[];
       /** Why the note is read-only, shown as a banner. Absent when it can be edited. */
       readOnly?: string;
+      authorship?: AuthorshipSpan[];
     }
   | { type: "applyExternalText"; id: NoteId; text: string }
   | { type: "flush" }
@@ -117,6 +135,7 @@ export type NativeToWeb =
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
+  | { type: "showAuthorship"; shown: boolean }
   /** The user's keybindings.json, which the page resolves against the table. The reply is ResolvedKeys. */
   | { type: "bindings"; bindings: Record<string, KeyChordRow[] | null> }
   /** Shows the shortcut sheet. */
@@ -136,7 +155,7 @@ export type NativeToWeb =
 
 export type WebToNative =
   | { type: "ready"; bundleHash: string }
-  | { type: "save"; id: NoteId; epoch: number; version: number; text: string }
+  | { type: "save"; id: NoteId; epoch: number; version: number; text: string; authorship?: AuthorshipSpan[] }
   | { type: "openLink"; href: string }
   | { type: "openWikiLink"; target: string; create: boolean }
   | { type: "pasteImage"; mime: string; base64: string }
@@ -156,6 +175,7 @@ export interface FlushResult {
   epoch: number;
   version: number;
   text: string;
+  authorship?: AuthorshipSpan[];
 }
 
 /** The reply to save. `reason` says why a save failed or was refused. */
@@ -284,6 +304,15 @@ function keyChord(r: Reader): KeyChordRow {
   return { key: r.string("key"), mods: r.someOf("mods", keyMods) };
 }
 
+function authorshipSpan(r: Reader): AuthorshipSpan {
+  const held = r.object("source");
+  const source: AuthorshipSource = { kind: held.oneOf("kind", authorshipKinds) };
+  if (held.has("provider")) source.provider = held.string("provider");
+  if (held.has("model")) source.model = held.string("model");
+  if (held.has("at")) source.at = held.string("at");
+  return { from: r.wholeNumber("from"), to: r.wholeNumber("to"), quote: r.string("quote"), source: held.done(source) };
+}
+
 function savedCommand(r: Reader): SavedCommandRow {
   const row: SavedCommandRow = { id: r.string("id"), title: r.string("title") };
   if (r.has("problem")) row.problem = r.string("problem");
@@ -334,6 +363,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       if (r.has("scrollTop")) decoded.scrollTop = r.number("scrollTop");
       if (r.has("highlightTerms")) decoded.highlightTerms = r.strings("highlightTerms");
       if (r.has("readOnly")) decoded.readOnly = r.string("readOnly");
+      if (r.has("authorship")) decoded.authorship = r.objects("authorship", authorshipSpan);
       return r.done(decoded);
     }
     case "applyExternalText":
@@ -370,6 +400,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, list: r.objects("list", nativeCommand) });
     case "savedCommands":
       return r.done({ type, list: r.objects("list", savedCommand) });
+    case "showAuthorship":
+      return r.done({ type, shown: r.boolean("shown") });
     case "bindings":
       return r.done({ type, bindings: r.optionalLists("bindings", keyChord) });
     case "showShortcuts":
@@ -417,8 +449,11 @@ export function decodeWebToNative(json: unknown): WebToNative {
   switch (type) {
     case "ready":
       return r.done({ type, bundleHash: r.string("bundleHash") });
-    case "save":
-      return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), version: r.wholeNumber("version"), text: r.string("text") });
+    case "save": {
+      const decoded: Extract<WebToNative, { type: "save" }> = { type, id: r.string("id"), epoch: r.wholeNumber("epoch"), version: r.wholeNumber("version"), text: r.string("text") };
+      if (r.has("authorship")) decoded.authorship = r.objects("authorship", authorshipSpan);
+      return r.done(decoded);
+    }
     case "openLink":
       return r.done({ type, href: r.string("href") });
     case "openWikiLink":
@@ -451,7 +486,9 @@ export function decodeFlushResult(json: unknown): FlushResult | null {
   if (json === null) return null;
   if (!isFields(json)) throw new BridgeError("flush reply must be an object or null");
   const r = new Reader(json, "flush reply");
-  return r.done({ id: r.string("id"), epoch: r.wholeNumber("epoch"), version: r.wholeNumber("version"), text: r.string("text") });
+  const decoded: FlushResult = { id: r.string("id"), epoch: r.wholeNumber("epoch"), version: r.wholeNumber("version"), text: r.string("text") };
+  if (r.has("authorship")) decoded.authorship = r.objects("authorship", authorshipSpan);
+  return r.done(decoded);
 }
 
 export function decodeSaveResult(json: unknown): SaveResult {

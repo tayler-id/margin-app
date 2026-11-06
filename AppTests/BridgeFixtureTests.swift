@@ -8,6 +8,7 @@ final class BridgeFixtureTests: XCTestCase {
         .appendingPathComponent("bridge/fixtures")
 
     private let cafe = NoteID(relativePath: "Journal/Café.md")
+    private let aiSpan = AuthorshipSpan(from: 4, to: 7, quote: "dos", source: AuthorshipSource(kind: .ai, provider: "claude", model: "claude-opus-5-5", at: "2026-11-06T12:00:00.000Z"))
 
     private func names(in directory: String) throws -> Set<String> {
         let files = try FileManager.default.contentsOfDirectory(atPath: fixtures.appendingPathComponent(directory).path)
@@ -31,7 +32,8 @@ final class BridgeFixtureTests: XCTestCase {
             "openDocument": .openDocument(OpenDocument(
                 id: cafe, epoch: 3, text: "# Café\n\nShip the panel.\n", profile: .github,
                 selection: TextSelection(anchor: 2, head: 6), scrollTop: 120, highlightTerms: ["cafe", "panel"],
-                readOnly: "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only."
+                readOnly: "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only.",
+                authorship: [aiSpan]
             )),
             "applyExternalText": .applyExternalText(ApplyExternalText(id: cafe, text: "Edited in vim\n")),
             "flush": .flush,
@@ -51,6 +53,7 @@ final class BridgeFixtureTests: XCTestCase {
                 NativeCommand(id: "search.next", title: "Select the next note", place: .search, group: "Search field", defaultKeys: [KeyChord(key: "ArrowDown", mods: [])], fixed: true),
             ])),
             "bindings": .bindings(Bindings(bindings: ["editor.bold": [KeyChord(key: "j", mods: [.cmd])], "native.newNote": nil])),
+            "showAuthorship": .showAuthorship(ShowAuthorship(shown: true)),
             "savedCommands": .savedCommands(SavedCommands(list: [SavedCommandRow(id: "ai.saved.Haiku.md", title: "Make a Haiku"), SavedCommandRow(id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title.")])),
             "showShortcuts": .showShortcuts,
             "showPalette": .showPalette,
@@ -69,7 +72,7 @@ final class BridgeFixtureTests: XCTestCase {
     func testWebToNativeFixtures() throws {
         let expected: [String: WebToNative] = [
             "ready": .ready(Ready(bundleHash: "a9b6ca1120bb76954ad5bcf7a1d78f6aec728a807dfcfbe656a728b728faafb1")),
-            "save": .save(Save(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n")),
+            "save": .save(Save(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [aiSpan, AuthorshipSpan(from: 8, to: 12, quote: "TRES", source: AuthorshipSource(kind: .you))])),
             "openLink": .openLink(OpenLink(href: "https://commonmark.org/help/")),
             "openWikiLink": .openWikiLink(OpenWikiLink(target: "Groceries", create: true)),
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
@@ -105,7 +108,7 @@ final class BridgeFixtureTests: XCTestCase {
         ))
         try assertFixture("replies/applyExternalText.json", decodesTo: ApplyResult(applied: true))
         try assertFixture("replies/applyExternalText-refused.json", decodesTo: ApplyResult(applied: false, reason: .unsaved))
-        try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n"))
+        try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [aiSpan]))
         try assertFixture("replies/pasteImage.json", decodesTo: PasteImageResult(relativePath: "attachments/2026-10-25 14.20.03.png"))
         try assertFixture("replies/save.json", decodesTo: SaveResult(outcome: .written))
         try assertFixture("replies/save-failed.json", decodesTo: SaveResult(outcome: .failed, reason: "The disk is full."))

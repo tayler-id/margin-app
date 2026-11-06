@@ -28,6 +28,9 @@ function fixtureNames(dir: string): string[] {
     .sort();
 }
 
+const aiSpan = { from: 4, to: 7, quote: "dos", source: { kind: "ai", provider: "claude", model: "claude-opus-5-5", at: "2026-11-06T12:00:00.000Z" } } as const;
+const youSpan = { from: 8, to: 12, quote: "TRES", source: { kind: "you" } } as const;
+
 const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T }> } = {
   openDocument: {
     type: "openDocument",
@@ -39,6 +42,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
     scrollTop: 120,
     highlightTerms: ["cafe", "panel"],
     readOnly: "Margin can only edit UTF-8 and UTF-16 files, so this one is open read-only.",
+    authorship: [{ ...aiSpan }],
   },
   applyExternalText: { type: "applyExternalText", id: "Journal/Café.md", text: "Edited in vim\n" },
   flush: { type: "flush" },
@@ -67,6 +71,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   showShortcuts: { type: "showShortcuts" },
   showPalette: { type: "showPalette" },
   closePalette: { type: "closePalette" },
+  showAuthorship: { type: "showAuthorship", shown: true },
   savedCommands: { type: "savedCommands", list: [{ id: "ai.saved.Haiku.md", title: "Make a Haiku" }, { id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title." }] },
   setAI: { type: "setAI", enabled: true, claude: { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" } },
   aiText: { type: "aiText", run: 7, text: "The " },
@@ -75,7 +80,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
 
 const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T }> } = {
   ready: { type: "ready", bundleHash: "a9b6ca1120bb76954ad5bcf7a1d78f6aec728a807dfcfbe656a728b728faafb1" },
-  save: { type: "save", id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n" },
+  save: { type: "save", id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [{ ...aiSpan }, { ...youSpan }] },
   openLink: { type: "openLink", href: "https://commonmark.org/help/" },
   openWikiLink: { type: "openWikiLink", target: "Groceries", create: true },
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
@@ -105,7 +110,7 @@ describe("bridge fixtures", () => {
   });
 
   test("replies decode to their literal values", () => {
-    expect(decodeFlushResult(fixture("replies/flush.json"))).toEqual({ id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n" });
+    expect(decodeFlushResult(fixture("replies/flush.json"))).toEqual({ id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [aiSpan] });
     expect(decodeFlushResult(fixture("replies/flush-empty.json"))).toBeNull();
     expect(decodePasteImageResult(fixture("replies/pasteImage.json"))).toEqual({ relativePath: "attachments/2026-10-25 14.20.03.png" });
     expect(decodeSaveResult(fixture("replies/save.json"))).toEqual({ outcome: "written" });

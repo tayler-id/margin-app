@@ -461,6 +461,14 @@ import OSLog
     }
 
     /// ⌘/: the page shows the sheet from the command table.
+    private var showsAuthorship = false
+
+    @objc func toggleAuthorship(_ sender: Any?) {
+        showsAuthorship.toggle()
+        let shown = showsAuthorship
+        Task { _ = try? await editor.send(.showAuthorship(ShowAuthorship(shown: shown))) }
+    }
+
     @objc func showShortcuts(_ sender: Any?) {
         Task { _ = try? await editor.send(.showShortcuts) }
     }
@@ -515,6 +523,8 @@ import OSLog
 
     private func sendAIState() async {
         _ = try? await editor.send(.setAI(.state(choice: settings.aiChoice, model: settings.claudeModel)))
+        // A reloaded page starts with it off, so the menu's check mark would lie.
+        _ = try? await editor.send(.showAuthorship(ShowAuthorship(shown: showsAuthorship)))
         await model.sendSavedCommands()
     }
 
@@ -641,6 +651,7 @@ extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleLaunchAtLogin(_:)) { menuItem.state = loginItem.isEnabled ? .on : .off }
         if menuItem.action == #selector(toggleHideSyntax(_:)) { menuItem.state = settings.hideSyntax ? .on : .off }
+        if menuItem.action == #selector(toggleAuthorship(_:)) { menuItem.state = showsAuthorship ? .on : .off }
         if menuItem.action == #selector(togglePinNote(_:)) {
             let id = list.selectedNote ?? model.openNote
             menuItem.title = id.map(model.pinned.contains) == true ? "Unpin Note" : "Pin Note"

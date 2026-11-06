@@ -459,6 +459,10 @@ body {
   white-space: pre-wrap;
 }
 
+.cm-ai-text {
+  color: var(--secondary-label);
+}
+
 .cm-proposal-popover {
   width: min(420px, 80vw);
   max-height: 260px;

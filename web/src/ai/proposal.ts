@@ -1,7 +1,8 @@
 import { isolateHistory } from "@codemirror/commands";
 import { Annotation, ChangeSet, type ChangeDesc, type EditorState, Prec, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, keymap, showTooltip, WidgetType } from "@codemirror/view";
-import type { AIClaudeState, AIFinishRow, AIUsageRow } from "../bridge/protocol";
+import type { AIClaudeState, AIFinishRow, AIUsageRow, AuthorshipSource } from "../bridge/protocol";
+import { aiWritten } from "./authorship";
 import { diffHunks } from "./diff";
 import { type ProtectedChange, type ProtectedKind, protectedChanges, protectedRanges, unmaskProtected } from "./protect";
 
@@ -223,13 +224,20 @@ function closeIfSettled(view: EditorView): void {
   if (proposal && proposal.status !== "writing" && proposal.hunks.length > 0 && pendingIn(proposal).length === 0) view.dispatch({ effects: closeProposal.of(null) });
 }
 
+/** What wrote the text, for the note's authorship record. */
+function author({ claude }: Proposal): AuthorshipSource {
+  const at = new Date().toISOString();
+  return claude ? { kind: "ai", provider: "claude", model: claude.model, at } : { kind: "ai", provider: "onDevice", model: "SystemLanguageModel", at };
+}
+
 export function acceptHunk(view: EditorView, id: number): void {
-  const hunk = view.state.field(proposalField)?.hunks.find((candidate) => candidate.id === id);
-  if (hunk?.state !== "pending" || view.state.readOnly) return;
+  const proposal = view.state.field(proposalField);
+  const hunk = proposal?.hunks.find((candidate) => candidate.id === id);
+  if (!proposal || hunk?.state !== "pending" || view.state.readOnly) return;
   view.dispatch({
     changes: { from: hunk.from, to: hunk.to, insert: hunk.insert },
     effects: markHunk.of({ id, state: "accepted" }),
-    annotations: [isolateHistory.of("full"), accepting.of(true)],
+    annotations: [isolateHistory.of("full"), accepting.of(true), aiWritten.of(author(proposal))],
     userEvent: "input.ai",
   });
   closeIfSettled(view);
@@ -250,7 +258,7 @@ export function acceptAll(view: EditorView): boolean {
   view.dispatch({
     changes: clear.map(({ from, to, insert }) => ({ from, to, insert })),
     effects: clear.length === pending.length ? closeProposal.of(null) : clear.map(({ id }) => markHunk.of({ id, state: "accepted" })),
-    annotations: [isolateHistory.of("full"), accepting.of(true)],
+    annotations: [isolateHistory.of("full"), accepting.of(true), aiWritten.of(author(proposal))],
     userEvent: "input.ai",
   });
   return true;

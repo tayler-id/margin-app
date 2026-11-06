@@ -387,6 +387,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "View",
+    "id" : "native.toggleAuthorship",
+    "place" : "panel",
+    "title" : "Show Authorship"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "/",
         "mods" : [
