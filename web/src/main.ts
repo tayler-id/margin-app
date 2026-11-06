@@ -17,6 +17,7 @@ import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { endProposal, growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { connectAI } from "./ai/run";
 import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
@@ -263,6 +264,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       drawSelection(),
       keySlot.of(keymapFor(resolved())),
       steadyFirstClick,
+      proposal,
       // An image on the clipboard wins over a URL that came with it.
       images,
       urlPaste,
@@ -423,6 +425,7 @@ function showFailure(reason: string | undefined): void {
 connect((message: NativeToWeb) => {
   switch (message.type) {
     case "openDocument": {
+      stopRun(view);
       scheduler.cancel();
       if (current.id !== "") states.set(current.id, view.state);
       current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0, inFlight: 0 };
@@ -504,7 +507,7 @@ connect((message: NativeToWeb) => {
       deleted.remove();
       if (change) {
         // Kept out of undo, or ⌘Z would bring back the old text and autosave it over the outside edit.
-        view.dispatch({ changes: change, annotations: Transaction.addToHistory.of(false) });
+        view.dispatch({ changes: change, effects: staleProposal.of(null), annotations: Transaction.addToHistory.of(false) });
         current.savedVersion = current.version;
         scheduler.cancel();
       }
@@ -551,7 +554,10 @@ connect((message: NativeToWeb) => {
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
     case "aiText":
+      view.dispatch({ effects: growProposal.of({ run: message.run, text: message.text }) });
+      return null;
     case "aiDone":
+      view.dispatch({ effects: endProposal.of({ run: message.run, finish: message.finish }) });
       return null;
     case "setSettings": {
       const { settings } = message;

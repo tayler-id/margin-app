@@ -615,7 +615,9 @@ extension AppDelegate: NSMenuItemValidation {
             menuItem.title = id.map(model.pinned.contains) == true ? "Unpin Note" : "Pin Note"
             return id != nil
         }
-        return menuItem.action != #selector(trashNote(_:)) || (panel.isOpen && panel.listOrSearchHasFocus)
+        // Both belong to the list and the search field, and the editor has its own ⌘⌫ and ⌘↩.
+        let fieldOnly = [#selector(trashNote(_:)), #selector(createFromSearch(_:))]
+        return !fieldOnly.contains(menuItem.action ?? #selector(trashNote(_:))) || (panel.isOpen && panel.listOrSearchHasFocus)
     }
 }
 

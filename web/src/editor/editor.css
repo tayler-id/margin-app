@@ -442,3 +442,144 @@ body {
   padding: 14px 8px;
   color: var(--secondary-label);
 }
+
+/* An AI proposal under the text it would change (SPEC "AI"). Insertions sit on --chosen and deletions
+   are struck through, so the two read apart in greyscale. */
+.cm-proposal {
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--sheet-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: var(--text-size);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.cm-proposal-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  white-space: normal;
+}
+
+.cm-proposal-kicker {
+  margin-right: auto;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cm-proposal-button {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  outline: none;
+}
+
+.cm-proposal-button:hover,
+.cm-proposal-button:focus-visible {
+  background: var(--field-focus);
+}
+
+.cm-proposal-message {
+  margin: 0 0 6px;
+  color: var(--secondary-label);
+  font-size: 13px;
+}
+
+.cm-proposal-del + .cm-proposal-ins {
+  margin-left: 2px;
+}
+
+.cm-proposal-ins {
+  border-radius: 3px;
+  background: var(--chosen);
+  text-decoration: none;
+}
+
+.cm-proposal-del {
+  color: var(--secondary-label);
+  text-decoration: line-through;
+}
+
+.cm-proposal-actions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 3px;
+  vertical-align: 1px;
+}
+
+.cm-proposal-actions .cm-proposal-button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--secondary-label);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.cm-proposal-actions .cm-proposal-button:hover,
+.cm-proposal-actions .cm-proposal-button:focus-visible {
+  background: var(--field-focus);
+  color: var(--label);
+}
+
+.cm-proposal-rejected ins {
+  display: none;
+}
+
+.cm-proposal-rejected del,
+.cm-proposal-accepted del {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cm-proposal-accepted del {
+  display: none;
+}
+
+.cm-proposal-accepted ins {
+  background: none;
+}
+
+.cm-proposal-note {
+  margin-left: 4px;
+  color: var(--secondary-label);
+  font-size: 11px;
+}
+
+.cm-proposal-edit {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.cm-proposal-both {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.cm-proposal-before {
+  color: var(--secondary-label);
+}

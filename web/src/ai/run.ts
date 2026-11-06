@@ -1,6 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import type { WebToNative } from "../bridge/protocol";
 import { aiAsks } from "./commands";
+import { connectCancel, openProposal, stopRun } from "./proposal";
 import { scopeOf } from "./scope";
 
 export interface AIHost {
@@ -16,6 +17,7 @@ let nextRun = 1;
 
 export function connectAI(next: AIHost): void {
   host = next;
+  connectCancel((run) => next.post({ type: "aiCancel", run }));
 }
 
 export function openAIMenu(view: EditorView): void {
@@ -23,7 +25,9 @@ export function openAIMenu(view: EditorView): void {
 }
 
 function start(view: EditorView, command: string, detail?: string): void {
+  stopRun(view);
   const { kind, from, to } = scopeOf(view.state);
+  view.dispatch({ effects: openProposal.of({ run: nextRun, from, to }) });
   host?.post({ type: "aiRun", run: nextRun, command, scope: kind, text: view.state.sliceDoc(from, to), ...(detail === undefined ? {} : { detail }) });
   nextRun += 1;
 }
