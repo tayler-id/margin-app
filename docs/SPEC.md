@@ -182,9 +182,24 @@ User bindings live in `~/Library/Application Support/Margin/keybindings.json`, a
 
 Settings has two panes, General and Shortcuts, under a segmented control. The Shortcuts pane lists every command that is not fixed, by group, with a filter that ignores case and diacritics. A click on a command's keys records the next chord. Esc cancels, Delete alone unbinds, and a plain key is not a shortcut, so it needs ⌘, ⌃ or ⌥. A chord records the key under the Shift, since AppKit reports ⇧8 as `*` and the keymap and the menu match `8`. Reset beside a changed command takes it back to its default, and Reset All removes the file. The pane names both commands in a collision and says when macOS keeps a key.
 
+### AI
+
+AI is off until the user turns it on. Settings holds one choice of Off, On this Mac or Claude. With Off, no AI command shows and no AI code runs.
+
+- **On this Mac** runs Apple's on-device model through FoundationModels, with no account, and nothing leaves the Mac. Its window is 4,096 tokens for input and reply together, so it takes passages. A long section splits at headings, then paragraphs.
+- **Claude** calls the Anthropic Messages API with the user's own key, and takes whole notes. The key lives in the Keychain and nowhere else. The page never holds it and its content security policy does not change.
+
+**Every change is a proposal.** A reply streams into a proposal drawn under the text it would change, and the note's text stays as it was. The user accepts, rejects or edits each hunk, ⌘↩ accepts all, and Esc discards. Accepting is one undo step. Stopping a reply keeps what arrived as a proposal marked Stopped. A hunk the user has since edited over goes stale and cannot be accepted.
+
+**Code checks protected details, not the model.** `protectedChanges` compares each hunk's text for numbers, dates, URLs, inline code, names and the words must, shall and required. A hunk that changes one shows a glyph and a word such as "Number changed", and Accept All skips it until the user accepts it alone. Text between `<!-- margin:protect -->` and `<!-- /margin:protect -->` goes out as a placeholder and comes back unchanged.
+
+**The user sees what leaves the Mac.** A run starts from the selection, then the caret's section, then the note. Before Claude gets more than the selection, one line shows the scope, the word count and an estimated cost, with Send and Cancel. After a run the tokens and estimated cost show, labeled an estimate, with the date of the price table. `ai-log.jsonl` in Margin's Application Support folder keeps the time, provider, model, scope, tokens and cost, never note text. Each run on this Mac says "Stays on this Mac". Replies have no tools, so a note that says "ignore your instructions" can only change a proposal, which the user reviews.
+
+**Authorship lives beside the note.** Accepted AI text is recorded in `.margin/authorship/<note id hash>.json` as spans with their quoted text, source and date, and the `.md` file gains nothing.
+
 ### Out of scope for v1
 
-Accounts, a sync service, collaboration, an iPhone app, plugins, AI features, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
+Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
 
 ## Markdown flavors
 

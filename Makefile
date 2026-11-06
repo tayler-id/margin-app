@@ -32,11 +32,12 @@ build: ## xcodegen generate plus a Debug build
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug build
 
-check: ## Tool tests, deps, typecheck, design lint, flavors doc staleness, Vitest, Playwright WebKit and Swift unit tests
+check: ## Tool tests, deps, typecheck, design and network lints, flavors doc staleness, Vitest, Playwright WebKit and Swift unit tests
 	node tools/plant.mjs --check-clean
 	node --test 'tools/*.test.mjs'
 	node tools/check-deps.mjs
 	node tools/lint-design.mjs
+	node tools/lint-network.mjs
 	cd web && npx tsc --noEmit -p .
 	cd web && npx tsc --noEmit -p e2e
 	cd web && npx vitest run
