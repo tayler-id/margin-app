@@ -95,6 +95,33 @@ final class PinTests: XCTestCase {
         XCTAssertEqual(try file(), expected(["Apple.md"]))
     }
 
+    /// A rename saves the open note first, and that save's file event can land while the note moves.
+    func testAnEventFromTheLastSaveLandingDuringARenameKeepsThePin() async throws {
+        let id = NoteID(relativePath: "A.md")
+        let old = root.appendingPathComponent("A.md")
+        let new = root.appendingPathComponent("Apple.md")
+        await model.togglePin(id)
+        model.whileDelivering = { [weak model] step in
+            guard step == .indexed else { return }
+            model?.whileDelivering = nil
+            try? FileManager.default.moveItem(at: old, to: new)
+        }
+        await model.apply(FolderEvents(paths: [old.path], rescan: false))
+        await model.apply(FolderEvents(paths: [old.path, new.path], rescan: false))
+        XCTAssertEqual(try file(), expected(["Apple.md"]))
+    }
+
+    /// Pinning reads every pin's inode, and one of those notes can have moved with its event still on the way.
+    func testPinningANoteBetweenAMoveAndItsEventKeepsTheMovedPin() async throws {
+        let old = root.appendingPathComponent("A.md")
+        let new = root.appendingPathComponent("Apple.md")
+        await model.togglePin(NoteID(relativePath: "A.md"))
+        try FileManager.default.moveItem(at: old, to: new)
+        await model.togglePin(NoteID(relativePath: "B.md"))
+        await model.apply(FolderEvents(paths: [old.path, new.path], rescan: false))
+        XCTAssertEqual(try file(), expected(["Apple.md", "B.md"]))
+    }
+
     func testAPinFollowsAMoveOutsideMarginAfterMarginSavedTheNote() async throws {
         let id = NoteID(relativePath: "A.md")
         await model.open(id)

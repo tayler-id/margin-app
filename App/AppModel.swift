@@ -36,7 +36,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// The open folder's pinned notes, which an empty search lists first.
     private(set) var pinned: [NoteID] = []
     /// Each pinned note's inode, so a move outside Margin keeps its pin. A save replaces the file,
-    /// which changes its inode, so saves and outside changes read it again.
+    /// which changes its inode, so saves and outside changes read it again. A path with no file
+    /// keeps the inode it had, since a note in the middle of a move is found by that inode.
     private var pinInodes: [NoteID: Int] = [:]
     /// Saved pins whose notes the folder has not listed. A scan can miss notes on a volume that
     /// lists late, so these stay in the file and come back with their notes.
@@ -56,7 +57,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     private func rememberPinInodes(_ store: NoteStore) async {
         var inodes: [NoteID: Int] = [:]
-        for id in pinned { inodes[id] = await store.inode(id) }
+        for id in pinned { inodes[id] = await store.inode(id) ?? pinInodes[id] }
         pinInodes = inodes
     }
 
@@ -69,7 +70,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     private func refreshPinInodes(of notes: [NoteID], store: NoteStore) async {
-        for id in notes where pinned.contains(id) { pinInodes[id] = await store.inode(id) }
+        for id in notes where pinned.contains(id) {
+            if let inode = await store.inode(id) { pinInodes[id] = inode }
+        }
     }
 
     private func restoreHeldPins(store: NoteStore) async {
