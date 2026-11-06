@@ -28,7 +28,10 @@ function trimmedEnd(state: EditorState, from: number, to: number): number {
 /** What a run reads: the selection, then the caret's section, then the note. */
 export function scopeOf(state: EditorState): AIScope {
   const { main } = state.selection;
-  if (!main.empty) return { kind: "selection", from: main.from, to: main.to };
+  if (!main.empty) {
+    const whole = main.from === 0 && main.to >= trimmedEnd(state, 0, state.doc.length);
+    return { kind: whole ? "note" : "selection", from: main.from, to: main.to };
+  }
   const all = headings(state);
   const current = all.filter(({ from }) => from <= main.head).at(-1);
   if (!current) return { kind: "note", from: 0, to: trimmedEnd(state, 0, state.doc.length) };

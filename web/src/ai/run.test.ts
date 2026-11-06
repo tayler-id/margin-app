@@ -1,0 +1,38 @@
+// @vitest-environment happy-dom
+import { EditorState } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { afterEach, expect, test } from "vitest";
+import type { WebToNative } from "../bridge/protocol";
+import { proposal } from "./proposal";
+import { connectAI, openAIMenu, runAI } from "./run";
+
+let view: EditorView;
+afterEach(() => view.destroy());
+
+function host() {
+  const posted: WebToNative[] = [];
+  let menus = 0;
+  connectAI({ post: (message) => posted.push(message), openMenu: () => (menus += 1), ask: () => {} });
+  return { posted, menus: () => menus };
+}
+
+function open(readOnly: boolean): void {
+  view = new EditorView({ state: EditorState.create({ doc: "one two", extensions: [proposal, EditorState.readOnly.of(readOnly)] }), parent: document.body });
+}
+
+// A key the user bound to an AI command reaches runAI with no list in between.
+test("a read-only note runs nothing and opens no list, whatever key asked", () => {
+  const { posted, menus } = host();
+  open(true);
+  runAI(view, "ai.rewrite");
+  openAIMenu(view);
+  expect(posted).toEqual([]);
+  expect(menus()).toBe(0);
+});
+
+test("a note that can change runs", () => {
+  const { posted } = host();
+  open(false);
+  runAI(view, "ai.rewrite");
+  expect(posted.map(({ type }) => type)).toEqual(["aiRun"]);
+});

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { maskProtected, protectedChanges, protectedRanges, unmaskProtected } from "./protect";
+import { maskProtected, onlyProtected, protectedChanges, protectedRanges, unmaskProtected, widenToPassages } from "./protect";
 
 type Row = readonly [string, string, ReturnType<typeof protectedChanges>];
 
@@ -90,4 +90,37 @@ test("an open marker with no close protects nothing", () => {
 test("ranges name each passage in the text", () => {
   const text = `ab${open}x${close}cd`;
   expect(protectedRanges(text)).toEqual([{ from: 2, to: text.length - 2 }]);
+});
+
+// M25-P1-1: a slice that starts inside a passage holds no marker, so looking at the slice alone sent the text.
+const note = `before ${open}\nsecret line\n${close} after`;
+const passageFrom = note.indexOf(open);
+const passageTo = note.indexOf(close) + close.length;
+
+for (const [name, from, to, widened] of [
+  ["a range outside every passage", 0, 3, [0, 3]],
+  ["a range inside a passage", note.indexOf("secret"), note.indexOf("secret") + 6, [passageFrom, passageTo]],
+  ["a range that starts inside and ends after", note.indexOf("secret"), note.length, [passageFrom, note.length]],
+  ["a range that starts before and ends inside", 0, note.indexOf("secret") + 3, [0, passageTo]],
+  ["a range around the whole passage", 0, note.length, [0, note.length]],
+] as const) {
+  test(`${name} widens to whole passages`, () => {
+    expect(widenToPassages(note, from, to)).toEqual({ from: widened[0], to: widened[1] });
+  });
+}
+
+test("a range touching only a passage's edge stays as it is", () => {
+  expect(widenToPassages(note, 0, passageFrom)).toEqual({ from: 0, to: passageFrom });
+});
+
+test("a widened slice masks, so none of the passage goes out", () => {
+  const { from, to } = widenToPassages(note, note.indexOf("secret"), note.indexOf("secret") + 6);
+  expect(maskProtected(note.slice(from, to)).text).toBe("⟦margin-protected-1⟧");
+});
+
+test("text that is only placeholders has nothing to send", () => {
+  expect(onlyProtected("⟦margin-protected-1⟧")).toBe(true);
+  expect(onlyProtected("  ⟦margin-protected-1⟧\n⟦margin-protected-2⟧ ")).toBe(true);
+  expect(onlyProtected("word ⟦margin-protected-1⟧")).toBe(false);
+  expect(onlyProtected("word")).toBe(false);
 });

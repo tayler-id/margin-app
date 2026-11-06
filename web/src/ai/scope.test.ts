@@ -19,6 +19,12 @@ test("a selection is the scope, whatever section it sits in", () => {
   expect(scope(note, at("First"), at("First") + 5)).toEqual({ kind: "selection", text: "First" });
 });
 
+test("a selection of the whole note is the note, so Claude's Send bar still shows", () => {
+  expect(scope(note, 0, note.length).kind).toBe("note");
+  expect(scope(note, 0, note.trimEnd().length).kind).toBe("note");
+  expect(scope(note, 1, note.length).kind).toBe("selection");
+});
+
 test("with no selection, the caret's section runs to the next heading at its level or above", () => {
   expect(scope(note, at("First"))).toEqual({ kind: "section", text: "# One\n\nFirst section\n\n## One A\n\nNested" });
 });

@@ -355,3 +355,44 @@ test("a reply that drops a marked passage cannot touch it", async ({ page }) => 
   await proposal(page).getByRole("button", { name: "Accept All" }).click();
   await expect(page.locator(".cm-content")).toContainText("private words");
 });
+
+// M25-P1-1: the markers can sit outside the slice a run reads.
+test("a selection inside a marked passage sends nothing and says why", async ({ page }) => {
+  await open(page, guarded);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+Meta+ArrowRight");
+  await page.keyboard.press("Meta+j");
+  await page.getByRole("dialog", { name: "Commands" }).locator(".palette-row", { hasText: "Rewrite" }).click();
+  await expect(proposal(page)).toContainText("This text is protected, so it stays out of AI.");
+  expect(await sent(page, "aiRun")).toEqual([]);
+});
+
+test("a section that starts inside a passage takes the whole passage, as a placeholder", async ({ page }) => {
+  const note = "<!-- margin:protect -->\n# Inside\n\nprivate words\n<!-- /margin:protect -->\n\nafter this\n";
+  await open(page, note);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Meta+j");
+  await page.getByRole("dialog", { name: "Commands" }).locator(".palette-row", { hasText: "Rewrite" }).click();
+  await expect(proposal(page)).toBeVisible();
+  const [run] = (await sent(page, "aiRun")) as unknown as { text: string }[];
+  expect(run?.text).not.toContain("private words");
+  expect(run?.text).toContain("⟦margin-protected-1⟧");
+});
+
+// M25-P2-1.
+test("a read-only note offers no AI", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 600 });
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "A.md", epoch: 1, text, profile: "all", readOnly: "Margin can only edit UTF-8 and UTF-16 files." });
+  await receive(page, { type: "setAI", enabled: true });
+  await page.locator(".cm-line").first().waitFor();
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Meta+j");
+  await expect(page.getByRole("dialog", { name: "Commands" })).toHaveCount(0);
+  await receive(page, { type: "showPalette" });
+  await expect(page.getByRole("dialog", { name: "Commands" }).locator(".palette-row", { hasText: "Rewrite" })).toHaveCount(0);
+});

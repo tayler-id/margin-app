@@ -88,6 +88,46 @@ final class AIRunnerTests: XCTestCase {
         XCTAssertEqual(sent.filter { if case .aiDone = $0 { true } else { false } }, [.aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .cancelled)))])
     }
 
+    /// M25-P1-2: a page that died cannot cancel its own runs, and it will number new ones from 1 again.
+    func testThePageGoingAwayStopsEveryRunAndTellsNobody() async throws {
+        let hanging = HangingProvider()
+        let ai = runner(hanging)
+        let running = Task { await ai.run(run()) }
+        await hanging.started.wait()
+        sent = []
+        await ai.pageGone()
+        await running.value
+        XCTAssertEqual(sent, [], "the page that would hear it is gone")
+    }
+
+    func testAnOldRunEndingCannotClearANewRunWithTheSameNumber() async throws {
+        let first = HangingProvider()
+        let second = HangingProvider()
+        var provider: any AIProvider = first
+        let ai = AIRunner(provider: { provider }, send: { [weak self] in self?.sent.append($0) })
+        let old = Task { await ai.run(run()) }
+        await first.started.wait()
+        await ai.pageGone()
+        provider = second
+        let new = Task { await ai.run(run()) }
+        await second.started.wait()
+        await old.value
+        sent = []
+        await ai.cancel(AICancel(run: 7))
+        await new.value
+        XCTAssertEqual(sent, [.aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .cancelled)))], "Stop still reaches the new run")
+    }
+
+    func testTheHostSaysWhenThePageGoes() {
+        let host = EditorHost(webRoot: FileManager.default.temporaryDirectory.appendingPathComponent("no-web-\(UUID().uuidString)"))
+        var gone = 0
+        host.onPageGone = { gone += 1 }
+        host.webViewWebContentProcessDidTerminate(host.webView)
+        XCTAssertEqual(gone, 1, "the web process died")
+        host.reload(remoteImages: true)
+        XCTAssertEqual(gone, 2, "a reload loses the page's runs too")
+    }
+
     func testCancellingARunThatEndedDoesNothing() async {
         let ai = runner(FakeProvider(unavailable: nil, events: [.finished(.done, nil)]))
         await ai.run(run())

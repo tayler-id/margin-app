@@ -32,3 +32,36 @@ test("reads past a comment, and past a word that only contains a banned name", (
 test("sees a call after code on the same line, and a trailing comment does not hide it", () => {
   assert.equal(flagged("App/Notes/Note.swift", "let a = 1; let s = URLSession.shared // fine\n").length, 1);
 });
+
+// M25-P2-3.
+test("a // inside a string does not hide the rest of the line", () => {
+  assert.equal(flagged("App/Notes/Note.swift", 'let s = "https://a"; _ = URLSession.shared\n').length, 1);
+});
+
+test("a block comment on one line is skipped", () => {
+  assert.deepEqual(flagged("App/Notes/Note.swift", "/* URLSession stays out */ let a = 1\n"), []);
+});
+
+for (const [name, line] of [
+  ["NSURLSession", "let s = NSURLSession.sharedSession()"],
+  ["NSURLConnection", "NSURLConnection(request: r, delegate: nil)"],
+  ["NWListener", "let l = try NWListener(using: .tcp)"],
+  ["NWBrowser", "let b = NWBrowser(for: d, using: .tcp)"],
+  ["CFSocket", "let s = CFSocketCreate(nil, 0, 0, 0, 0, nil, nil)"],
+  ["getaddrinfo", "getaddrinfo(host, nil, &hints, &result)"],
+  ["a remote URL read as data", 'let d = try Data(contentsOf: URL(string: "https://x")!)'],
+  ["a remote URL read as a string", 'let d = try String(contentsOf: URL(string: "http://x")!, encoding: .utf8)'],
+]) {
+  test(`flags ${name} in the app`, () => {
+    assert.equal(flagged("App/AppModel.swift", `${line}\n`).length, 1);
+  });
+}
+
+test("reading a local file as data is fine", () => {
+  assert.deepEqual(flagged("App/Notes/Note.swift", "let d = try Data(contentsOf: file)\n"), []);
+});
+
+test("the Claude provider may name only Anthropic's host", () => {
+  assert.deepEqual(flagged("App/AI/ClaudeProvider.swift", 'URL(string: "https://api.anthropic.com/v1/messages")\n'), []);
+  assert.equal(flagged("App/AI/ClaudeProvider.swift", 'URL(string: "https://example.com/v1/messages")\n').length, 1);
+});

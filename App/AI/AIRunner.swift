@@ -40,6 +40,8 @@ enum AICommand {
 
     private var running: Set<Int> = []
     private var scopes: [Int: AIScopeKind] = [:]
+    /// Which call owns a run number, so an old run ending cannot clear a new one with the same number.
+    private var tokens: [Int: UUID] = [:]
     private var tasks: [Int: Task<Void, Never>] = [:]
 
     /// Returns when the run has ended. The page gets exactly one aiDone for it.
@@ -47,6 +49,8 @@ enum AICommand {
         guard let provider = provider() else { return await finish(run.run, .failed("AI is off in Settings."), nil) }
         guard let request = AICommand.request(for: run) else { return await finish(run.run, .failed("Margin does not know that command."), nil) }
         if let reason = await provider.availability() { return await finish(run.run, .failed(reason.sentence), nil) }
+        let token = UUID()
+        tokens[run.run] = token
         running.insert(run.run)
         scopes[run.run] = run.scope
         let task = Task { [weak self] in
@@ -59,14 +63,26 @@ enum AICommand {
                     }
                 }
             } catch {
-                await self?.finish(run.run, .failed(error.localizedDescription), nil)
+                if !Task.isCancelled { await self?.finish(run.run, .failed(error.localizedDescription), nil) }
             }
         }
         tasks[run.run] = task
         await task.value
+        guard tokens[run.run] == token else { return }
+        tokens[run.run] = nil
         tasks[run.run] = nil
         running.remove(run.run)
         scopes[run.run] = nil
+    }
+
+    /// The page died or reloaded, so it cannot stop its own runs and will number new ones from 1
+    /// again. Every run stops here, and nothing is sent, since no page is left to hear it.
+    func pageGone() async {
+        for run in running { record(run, .cancelled, nil) }
+        running.removeAll()
+        tasks.values.forEach { $0.cancel() }
+        tasks.removeAll()
+        tokens.removeAll()
     }
 
     func cancel(_ cancel: AICancel) async {

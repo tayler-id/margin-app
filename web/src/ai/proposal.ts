@@ -80,7 +80,8 @@ function hunksOf(proposal: Proposal, partial: boolean): Hunk[] {
   const last = found.at(-1);
   if (partial && last && last.to >= proposal.base.trimEnd().length && last.insert === "") found.pop();
   const guarded = protectedRanges(proposal.base);
-  const allowed = found.filter(({ from, to }) => !guarded.some((range) => from <= range.to && to >= range.from));
+  // A placeholder the reply repeated is still in a hunk here, and it must never reach the note.
+  const allowed = found.filter(({ from, to, insert }) => !guarded.some((range) => from <= range.to && to >= range.from) && !insert.includes("⟦margin-protected-"));
   return allowed.map(({ from, to, insert }, at) => {
     const [start, end] = [proposal.origin + from, proposal.origin + to];
     const landed = proposal.edits.mapPos(start, 1);
@@ -201,7 +202,7 @@ function closeIfSettled(view: EditorView): void {
 
 export function acceptHunk(view: EditorView, id: number): void {
   const hunk = view.state.field(proposalField)?.hunks.find((candidate) => candidate.id === id);
-  if (hunk?.state !== "pending") return;
+  if (hunk?.state !== "pending" || view.state.readOnly) return;
   view.dispatch({
     changes: { from: hunk.from, to: hunk.to, insert: hunk.insert },
     effects: markHunk.of({ id, state: "accepted" }),
@@ -219,8 +220,9 @@ function reject(view: EditorView, id: number): void {
 /** Every pending hunk that changes no protected detail, in one undo step. Flagged hunks stay for the user. */
 export function acceptAll(view: EditorView): boolean {
   const proposal = view.state.field(proposalField, false);
-  if (!proposal || proposal.status === "writing") return false;
+  if (!proposal || proposal.status === "writing" || view.state.readOnly) return false;
   const pending = pendingIn(proposal);
+  if (pending.length === 0) return false;
   const clear = pending.filter(({ flags }) => flags.length === 0);
   view.dispatch({
     changes: clear.map(({ from, to, insert }) => ({ from, to, insert })),

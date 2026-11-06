@@ -53,6 +53,41 @@ test("typing right after Accept All is a separate undo step", () => {
   expect(text()).toBe("NOTE");
 });
 
+// M25-P2-1: a read-only note must stay as it opened.
+test("a read-only note refuses Accept and Accept All", () => {
+  view = new EditorView({ state: EditorState.create({ doc: "one two", extensions: [history(), proposal, EditorState.readOnly.of(true)] }), parent: document.body });
+  // Plain words, so a protected-detail flag cannot be what holds the hunk back.
+  propose("one dos");
+  acceptHunk(view, 1);
+  acceptAll(view);
+  expect(text()).toBe("one two");
+});
+
+// M25-P2-6: a reply that repeats a placeholder must not write it into the note.
+test("a hunk that would insert a placeholder is dropped", () => {
+  open("one <!-- margin:protect -->x<!-- /margin:protect --> two");
+  view.dispatch({ effects: openProposal.of({ run: 1, from: 0, to: view.state.doc.length, passages: ["<!-- margin:protect -->x<!-- /margin:protect -->"] }) });
+  view.dispatch({ effects: growProposal.of({ run: 1, text: "uno ⟦margin-protected-1⟧ two ⟦margin-protected-1⟧" }) });
+  view.dispatch({ effects: endProposal.of({ run: 1, finish: { kind: "done" } }) });
+  expect(proposalOf(view.state)?.hunks.map(({ insert }) => insert)).toEqual(["uno"]);
+});
+
+// M25-P3-3: Accept All with nothing to accept must not throw the proposal away.
+test("Accept All with every hunk stale leaves the proposal open", () => {
+  open("one two three");
+  propose("one 2 three");
+  view.dispatch({ changes: { from: 5, insert: "x" }, userEvent: "input.type" });
+  expect(acceptAll(view)).toBe(false);
+  expect(proposalOf(view.state)).not.toBeNull();
+});
+
+test("Accept All on the Send bar does nothing", () => {
+  open("one two");
+  view.dispatch({ effects: openProposal.of({ run: 1, from: 0, to: 7, asking: "Claude gets this note", send: () => {} }) });
+  expect(acceptAll(view)).toBe(false);
+  expect(proposalOf(view.state)?.status).toBe("asking");
+});
+
 test("a stale hunk refuses Accept, whoever asks", () => {
   open("one two three");
   propose("one 2 three");

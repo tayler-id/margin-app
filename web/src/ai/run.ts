@@ -1,8 +1,8 @@
 import type { EditorView } from "@codemirror/view";
 import type { AIClaudeState, WebToNative } from "../bridge/protocol";
 import { aiAsks } from "./commands";
-import { maskProtected } from "./protect";
-import { connectCancel, money, openProposal, stopRun } from "./proposal";
+import { maskProtected, onlyProtected, widenToPassages } from "./protect";
+import { connectCancel, endProposal, money, openProposal, stopRun } from "./proposal";
 import { scopeOf } from "./scope";
 
 export interface AIHost {
@@ -15,6 +15,8 @@ export interface AIHost {
 
 let host: AIHost | undefined;
 let nextRun = 1;
+/** Past this many words a selection is no longer a passage the user read, so Claude's bar shows. */
+const longSelection = 1000;
 let claude: AIClaudeState | undefined;
 
 /** Which provider a run goes to, and what Claude costs. Undefined means on this Mac. */
@@ -34,24 +36,32 @@ export function connectAI(next: AIHost): void {
 }
 
 export function openAIMenu(view: EditorView): void {
-  host?.openMenu(view);
+  if (!view.state.readOnly) host?.openMenu(view);
 }
 
 function start(view: EditorView, command: string, detail?: string): void {
   stopRun(view);
-  const { kind, from, to } = scopeOf(view.state);
+  const scope = scopeOf(view.state);
+  const { kind } = scope;
+  const { from, to } = widenToPassages(view.state.doc.toString(), scope.from, scope.to);
   const { text, passages } = maskProtected(view.state.sliceDoc(from, to));
   const run = nextRun;
   nextRun += 1;
   const send = () => host?.post({ type: "aiRun", run, command, scope: kind, text, ...(detail === undefined ? {} : { detail }) });
+  if (onlyProtected(text)) {
+    view.dispatch({ effects: [openProposal.of({ run, from, to, passages }), endProposal.of({ run, finish: { kind: "failed", reason: "This text is protected, so it stays out of AI." } })] });
+    return;
+  }
   const words = text.split(/\s+/).filter(Boolean).length;
-  const asking = claude && kind !== "selection" ? `Claude gets this ${kind}, ${words.toLocaleString("en-US")} words, ${estimate(text, claude)}.` : undefined;
+  const asks = kind !== "selection" || words > longSelection;
+  const asking = claude && asks ? `Claude gets this ${kind}, ${words.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, claude)}.` : undefined;
   view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
 }
 
 /** Runs an AI command on the selection, the caret's section or the note, after any question it has. */
 export function runAI(view: EditorView, command: string): void {
+  if (view.state.readOnly) return;
   const question = aiAsks[command];
   if (question === undefined) start(view, command);
   else host?.ask(question, (detail) => start(view, command, detail));

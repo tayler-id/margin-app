@@ -31,6 +31,41 @@ final class AILogTests: XCTestCase {
         AIRun(run: 7, command: "ai.rewrite", scope: scope, text: planted)
     }
 
+    /// M25-P2-4: D25 says a planted key reaches neither the log nor any bridge message.
+    func testAPlantedKeyReachesNoBridgeMessageAndNoLogLine() async throws {
+        let key = "sk-ant-planted-key-0123456789"
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubResponse.self]
+        let provider = ClaudeProvider(keys: MemoryKeyStore(key), session: URLSession(configuration: configuration))
+        var sent: [NativeToWeb] = []
+        let replies: [StubResponse.Reply] = [
+            .init(body: """
+            event: content_block_delta
+            data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"The note"}}
+
+            event: message_delta
+            data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}
+
+            event: message_stop
+            data: {"type":"message_stop"}
+
+
+            """),
+            .init(status: 400, body: #"{"type":"error","error":{"type":"invalid_request_error","message":"bad key \#(key)"}}"#),
+        ]
+        for reply in replies {
+            StubResponse.reply = reply
+            let ai = AIRunner(provider: { provider }, send: { sent.append($0) }, describe: { ("claude", .opus) }, log: AILog(file: file), now: { Date() })
+            await ai.run(run())
+        }
+        sent.append(.setAI(.state(choice: .claude, model: .opus)))
+        XCTAssertGreaterThan(sent.count, 3)
+        let messages = try sent.map { try XCTUnwrap(String(data: JSONEncoder().encode($0), encoding: .utf8)) }.joined()
+        XCTAssertTrue(messages.contains("The note"), "the messages were read")
+        XCTAssertFalse(messages.contains(key))
+        XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains(key))
+    }
+
     func testAPricesTableHasItsDateAndEachModel() {
         XCTAssertEqual(AIPrices.date, "2026-10-06")
         XCTAssertEqual(AIPrices.rates(for: .opus), AIRates(input: 4, output: 20, cacheRead: 0.2))

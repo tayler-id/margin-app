@@ -7,6 +7,8 @@ export interface PaletteActions {
   places: ReadonlySet<Place>;
   /** Lists one group alone, as ⌘J does for AI. */
   group?: string;
+  /** A group that cannot run now, as AI cannot on a read-only note. */
+  without?: string;
   run(row: PaletteRow): void;
   /** Esc, a click outside, or ⇧⌘P again. */
   dismiss(): void;
@@ -110,7 +112,7 @@ export function togglePalette(actions: PaletteActions): void {
     }
   };
   const render = () => {
-    const commands = allCommands().filter(({ group }) => actions.group === undefined || group === actions.group);
+    const commands = allCommands().filter(({ group }) => (actions.group === undefined || group === actions.group) && group !== actions.without);
     rows = paletteRows(input.value, commands, resolved(), actions.places);
     list.replaceChildren();
     input.removeAttribute("aria-activedescendant");

@@ -92,6 +92,7 @@ function showPalette(group?: string): void {
   togglePalette({
     places: new Set(panes.dataset.mode === "preview" ? ["panel", "search"] : ["panel", "search", "editor"]),
     ...(group === undefined ? {} : { group }),
+    ...(view.state.readOnly ? { without: "AI" } : {}),
     run: ({ id, owner }) => {
       view.focus();
       if (owner === "web") runEditorCommand(id, view);

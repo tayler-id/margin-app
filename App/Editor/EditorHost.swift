@@ -105,6 +105,8 @@ final class EditorContainerView: NSView {
     var onOpenLink: ((String) -> Void)?
     /// A wikilink clicked in the preview, and whether a missing note should be made for it.
     var onOpenWikiLink: ((String, Bool) -> Void)?
+    /// The page is about to go, or has gone, with whatever it was running.
+    var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
     var onAIRun: ((AIRun) -> Void)?
     var onAICancel: ((AICancel) -> Void)?
@@ -128,6 +130,7 @@ final class EditorContainerView: NSView {
     /// The page is gone with its process, so it is not ready until it loads again and says so.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         log.error("the editor's web content process died; reloading the page")
+        onPageGone?()
         loadedBundleHash = nil
         reloading = true
         webView.load(URLRequest(url: page))
@@ -175,6 +178,7 @@ final class EditorContainerView: NSView {
     }
 
     func reload(remoteImages: Bool) {
+        onPageGone?()
         scheme.remoteImages = remoteImages
         loadedBundleHash = nil
         reloading = true

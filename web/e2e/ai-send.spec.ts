@@ -26,7 +26,7 @@ const runs = (page: Page) => page.evaluate(() => (window as unknown as { __sent:
 test("before Claude gets a section, one line shows the scope, the words and the cost, and nothing has gone", async ({ page }) => {
   await open(page, true);
   await rewrite(page);
-  await expect(proposal(page)).toContainText("Claude gets this section, 8 words, under $0.01.");
+  await expect(proposal(page)).toContainText("Claude gets this section, 8 words, an estimated cost of under $0.01.");
   expect(await runs(page)).toEqual([]);
 });
 
@@ -63,6 +63,30 @@ test("a selection goes to Claude with no bar, since the user chose exactly that 
   await rewrite(page);
   await expect(proposal(page)).toContainText("Writing");
   expect(await runs(page)).toHaveLength(1);
+});
+
+// M25-P2-2: a selection is exactly what the user chose, until it is the whole note or a long stretch of it.
+test("selecting the whole note still shows the bar", async ({ page }) => {
+  await open(page, true);
+  await page.keyboard.press("Meta+a");
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Claude gets this note");
+  expect(await runs(page)).toEqual([]);
+});
+
+test("a selection over 1,000 words shows the bar", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 600 });
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "A.md", epoch: 1, text: `first\n\n${"word word word word word\n".repeat(300)}`, profile: "all" });
+  await receive(page, { type: "setAI", enabled: true, claude });
+  await page.locator(".cm-line").first().waitFor();
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+Meta+ArrowDown");
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Claude gets this selection, 1,500 words");
+  expect(await runs(page)).toEqual([]);
 });
 
 test("on this Mac there is no bar, and the proposal says the text stays", async ({ page }) => {

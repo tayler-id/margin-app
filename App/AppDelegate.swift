@@ -469,6 +469,7 @@ import OSLog
         window.onShowAILog = { [aiLogFile] in
             if let aiLogFile { NSWorkspace.shared.activateFileViewerSelecting([aiLogFile]) }
         }
+        editor.onPageGone = { Task { await runner.pageGone() } }
         editor.onAIRun = { run in Task { await runner.run(run) } }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in
@@ -485,6 +486,8 @@ import OSLog
                 try self?.ai.saveKey(key)
             } catch {
                 Self.aiLog.error("could not save the API key: \(String(describing: error), privacy: .public)")
+                self?.showAI(problem: "Margin could not save the key in your Keychain.")
+                return
             }
             self?.showAI()
         }
@@ -503,11 +506,12 @@ import OSLog
     }
 
     /// Reads the Keychain only with Claude chosen, so Off touches no AI code.
-    private func showAI() {
+    private func showAI(problem: String? = nil) {
         Task { [weak self] in
             guard let self else { return }
             let hasKey = settings.aiChoice == .claude && ai.hasKey
-            settingsWindow.model.show(ai: settings.aiChoice, model: settings.claudeModel, hasKey: hasKey, sentence: await ai.availabilitySentence())
+            let sentence = if let problem { problem } else { await ai.availabilitySentence() }
+            settingsWindow.model.show(ai: settings.aiChoice, model: settings.claudeModel, hasKey: hasKey, sentence: sentence)
         }
     }
 

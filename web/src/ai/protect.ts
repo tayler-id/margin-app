@@ -86,3 +86,22 @@ export function unmaskProtected(text: string, passages: readonly string[]): stri
 export function protectedRanges(text: string): readonly { from: number; to: number }[] {
   return [...text.matchAll(passage)].map((match) => ({ from: match.index, to: match.index + match[0].length }));
 }
+
+/**
+ * The range grown to hold every passage it overlaps, since a slice that starts inside one holds no
+ * marker, and its text would go out as plain words.
+ */
+export function widenToPassages(doc: string, from: number, to: number): { from: number; to: number } {
+  let [start, end] = [from, to];
+  for (const range of protectedRanges(doc)) {
+    if (range.from >= end || range.to <= start) continue;
+    start = Math.min(start, range.from);
+    end = Math.max(end, range.to);
+  }
+  return { from: start, to: end };
+}
+
+/** A run with nothing but placeholders has nothing to send. */
+export function onlyProtected(text: string): boolean {
+  return text.trim() !== "" && text.replace(/⟦margin-protected-\d+⟧/g, "").trim() === "";
+}
