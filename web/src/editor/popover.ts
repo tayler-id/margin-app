@@ -67,6 +67,7 @@ class Popover {
   private readonly tip = document.createElement("div");
   private readonly buttons: { format: Format; button: HTMLButtonElement }[];
   private open = false;
+  private shownAt = 0;
   /** Set while the mouse is down in the text, so only a mouse selection shows the popover. */
   private armed = false;
   private tipTimer: ReturnType<typeof setTimeout> | undefined;
@@ -78,7 +79,10 @@ class Popover {
     setTimeout(() => this.show(), 0);
   };
 
-  private readonly scrolled = () => this.hide();
+  /** WebKit also sends scroll events that moved nothing, one of them just after a first click. */
+  private readonly scrolled = () => {
+    if (this.view.scrollDOM.scrollTop !== this.shownAt) this.hide();
+  };
 
   constructor(private readonly view: EditorView) {
     this.dom.className = "cm-popover";
@@ -140,6 +144,7 @@ class Popover {
     const { main } = state.selection;
     if (main.empty || state.readOnly || inside(state, main.from, notProse) || inside(state, main.to, notProse)) return;
     this.open = true;
+    this.shownAt = this.view.scrollDOM.scrollTop;
     this.dom.hidden = false;
     this.refresh();
   }

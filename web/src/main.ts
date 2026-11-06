@@ -16,6 +16,7 @@ import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
 import { editorKeymap } from "./editor/shortcuts";
+import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
@@ -226,6 +227,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       history(),
       drawSelection(),
       editorKeymap,
+      steadyFirstClick,
       // An image on the clipboard wins over a URL that came with it.
       images,
       urlPaste,

@@ -221,6 +221,19 @@ test("a scroll hides it", async ({ page }) => {
   await expect(popover(page)).toBeHidden();
 });
 
+test("a scroll event that moved nothing leaves it open", async ({ page }) => {
+  await open(page, `${"Filler line\n\n".repeat(60)}A word to select here`, { height: 300 });
+  await page.locator(".cm-scroller").evaluate((node) => {
+    node.scrollTop = node.scrollHeight;
+  });
+  await line(page, "word").waitFor();
+  await drag(page, "word");
+  await expect(popover(page)).toBeVisible();
+  await page.locator(".cm-scroller").evaluate((node) => node.dispatchEvent(new Event("scroll")));
+  await page.waitForTimeout(100);
+  await expect(popover(page)).toBeVisible();
+});
+
 test("it sits 8 px above the selection, centered on it", async ({ page }) => {
   await open(page);
   await drag(page, "select");
