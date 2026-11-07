@@ -152,6 +152,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘⇧X | Strikethrough | Editor |
 | ⌘⇧C | Inline code | Editor |
 | ⌘⇧K | Fenced code block | Editor |
+| ⌘⇧↩ | Run the ` ```sql ` block at the caret | Editor |
 | ⌘K | Link | Editor |
 | ⌥⌘1 to ⌥⌘6, ⌥⌘0 | Heading level, paragraph | Editor |
 | ⌘⇧8 ⌘⇧7 ⌘⇧T | Bullet list, numbered list, task item | Editor |
@@ -258,11 +259,11 @@ A note's ` ```sql ` blocks are its schema (D19). Margin reads the dialect's own 
 
 ### Databases
 
-Margin runs a note's ` ```sql ` blocks against a database the user set up (D27 to D29). A statement runs only when the user presses ⌘↩ or Run in a block, never on open, from the preview, or from an AI reply.
+Margin runs a note's ` ```sql ` blocks against a database the user set up (D27 to D29). A statement runs only when the user presses ⌘⇧↩ or Run in a block, never on open, from the preview, or from an AI reply.
 
 **Connections.** `connections.json` in Application Support, mode 0600, lists them with no secrets. Each password lives in the Keychain under `com.tayler.margin.database` and the connection's id, so a rename leaves it in place. A note names a connection with `connection: staging` in front matter, and that name resolves only against connections on this Mac, so a shared note carries no server. A damaged file stays as it is, and nothing writes over it.
 
-**Read-only first.** A new connection is read-only, and the database enforces it: `SQLITE_OPEN_READONLY` with `PRAGMA query_only` and no attached files, since `VACUUM INTO` otherwise writes a copy from a read-only connection, `default_transaction_read_only` in PostgreSQL, and `SET SESSION TRANSACTION READ ONLY` in MySQL. A classifier decides when to ask, never what is safe. It counts an unknown statement as a write, and the server still enforces read-only.
+**Read-only first.** A new connection is read-only, and the database enforces it: `SQLITE_OPEN_READONLY` with `PRAGMA query_only` and no attached files, since `VACUUM INTO` otherwise writes a copy from a read-only connection, `default_transaction_read_only` in PostgreSQL, and `SET SESSION TRANSACTION READ ONLY` in MySQL. A classifier decides when to ask, never what is safe. It counts an unknown statement as a write, and the server still enforces read-only. A run nobody confirmed in the sheet opens the connection read-only even where writes are on, so a statement the classifier misjudges still cannot write.
 
 | Environment | Writes by default | Before a write runs |
 | --- | --- | --- |

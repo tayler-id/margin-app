@@ -793,3 +793,58 @@ body {
 .cm-proposal-before {
   color: var(--secondary-label);
 }
+
+/* D28's sheet: what would run, and where. */
+.run-sheet-body {
+  padding: 4px 20px 12px;
+}
+
+.run-sheet-target {
+  margin: 0 0 8px;
+  color: var(--secondary-label);
+}
+
+.run-sheet-operations {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+
+.run-sheet-effects {
+  margin: 0 0 12px;
+}
+
+.run-sheet-name {
+  display: block;
+  color: var(--secondary-label);
+}
+
+.run-sheet-name input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--label);
+  background: var(--field-surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  outline: none;
+}
+
+.run-sheet-name input:focus {
+  background: var(--field-focus);
+}
+
+.run-sheet-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+
+.run-sheet-footer button:disabled {
+  color: var(--tertiary-label);
+}

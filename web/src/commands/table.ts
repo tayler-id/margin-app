@@ -30,6 +30,7 @@ export const editorCommands: readonly CommandSpec[] = [
   row("taskItem", "Task item", "Blocks", [chord("t", "cmd", "shift")]),
   row("toggleCheckbox", "Toggle the checkbox", "Blocks", [chord("l", "cmd", "shift")]),
   row("fence", "Fenced code block", "Blocks", [chord("k", "cmd", "shift")]),
+  row("runQuery", "Run SQL block", "Blocks", [chord("Enter", "cmd", "shift")]),
   row("find", "Find", "Find", [chord("f", "cmd")]),
   row("findReplace", "Find and replace", "Find", [chord("f", "cmd", "alt")]),
   row("findNext", "Find next", "Find", [chord("g", "cmd")]),

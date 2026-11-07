@@ -200,6 +200,15 @@ struct AskPassage: Codable, Equatable, Sendable {
     var text: String
 }
 
+struct QueryTargetRead: Codable, Equatable, Sendable { var connection: String }
+struct RunQuery: Codable, Equatable, Sendable {
+    var connection: String
+    var sql: String
+    /// The user answered the sheet. Without this the run is read-only, whatever the connection allows.
+    var confirmed: Bool
+}
+struct CancelQuery: Codable, Equatable, Sendable { var connection: String }
+
 /// The reply to aiAskRead.
 struct AskNotes: Codable, Equatable, Sendable {
     var passages: [AskPassage]
@@ -399,6 +408,9 @@ enum WebToNative: Equatable, Sendable {
     case aiDependsRead
     case agentDone(AgentDone)
     case aiAskRead(AskRead)
+    case queryTarget(QueryTargetRead)
+    case runQuery(RunQuery)
+    case cancelQuery(CancelQuery)
     case aiAcrossRead(AcrossRead)
     case aiAcrossApply(AcrossApply)
     case aiAcrossUndo
@@ -641,6 +653,9 @@ extension WebToNative: Codable {
             self = .aiDependsRead
         case "agentDone": self = .agentDone(try decodeStrict(AgentDone.self, from: decoder, envelope: ["type"]))
         case "aiAskRead": self = .aiAskRead(try decodeStrict(AskRead.self, from: decoder, envelope: ["type"]))
+        case "queryTarget": self = .queryTarget(try decodeStrict(QueryTargetRead.self, from: decoder, envelope: ["type"]))
+        case "runQuery": self = .runQuery(try decodeStrict(RunQuery.self, from: decoder, envelope: ["type"]))
+        case "cancelQuery": self = .cancelQuery(try decodeStrict(CancelQuery.self, from: decoder, envelope: ["type"]))
         case "aiAcrossRead": self = .aiAcrossRead(try decodeStrict(AcrossRead.self, from: decoder, envelope: ["type"]))
         case "aiAcrossApply": self = .aiAcrossApply(try decodeStrict(AcrossApply.self, from: decoder, envelope: ["type"]))
         case "aiAcrossUndo":
@@ -664,6 +679,9 @@ extension WebToNative: Codable {
         case .aiDependsRead: "aiDependsRead"
         case .agentDone: "agentDone"
         case .aiAskRead: "aiAskRead"
+        case .queryTarget: "queryTarget"
+        case .runQuery: "runQuery"
+        case .cancelQuery: "cancelQuery"
         case .aiAcrossRead: "aiAcrossRead"
         case .aiAcrossApply: "aiAcrossApply"
         case .aiAcrossUndo: "aiAcrossUndo"
@@ -685,6 +703,9 @@ extension WebToNative: Codable {
         case .listNotes, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
         case .agentDone(let payload): try payload.encode(to: encoder)
         case .aiAskRead(let payload): try payload.encode(to: encoder)
+        case .queryTarget(let payload): try payload.encode(to: encoder)
+        case .runQuery(let payload): try payload.encode(to: encoder)
+        case .cancelQuery(let payload): try payload.encode(to: encoder)
         case .aiAcrossRead(let payload): try payload.encode(to: encoder)
         case .aiAcrossApply(let payload): try payload.encode(to: encoder)
         case .paletteClosed(let payload): try payload.encode(to: encoder)

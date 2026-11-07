@@ -57,6 +57,20 @@ export function sqlOf(text: string, fallback: Dialect): { dialect: Dialect; prob
   return { dialect: fallback, problem: `Margin does not know the SQL dialect "${String(value)}", so it checks this note as ${dialectName(fallback)}.` };
 }
 
+/** The connection a note names with `connection: staging`, which means something only on this Mac. */
+export function connectionOf(text: string): string | undefined {
+  const front = split(text);
+  if (!front) return undefined;
+  if (front.kind === "toml") return /^connection[ \t]*=[ \t]*["']([^"'\n]+)["'][ \t]*$/m.exec(front.body)?.[1];
+  try {
+    const data = load(front.body);
+    const value = typeof data === "object" && data !== null ? (data as Record<string, unknown>).connection : undefined;
+    return typeof value === "string" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Front matter on the first line renders nothing. */
 function frontMatterBlock(state: StateBlock, start: number, end: number, silent: boolean): boolean {
   if (start !== 0 || state.blkIndent !== 0) return false;

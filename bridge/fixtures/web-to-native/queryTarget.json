@@ -1,0 +1,4 @@
+{
+  "type": "queryTarget",
+  "connection": "staging"
+}

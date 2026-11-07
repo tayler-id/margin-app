@@ -1,3 +1,5 @@
+import type { QueryTarget } from "../schema/run-plan";
+
 export type NoteId = string;
 
 export const profiles = ["commonmark", "github", "obsidian", "pandoc", "multimarkdown", "all"] as const;
@@ -233,6 +235,11 @@ export type WebToNative =
   | { type: "aiDependsRead" }
   | { type: "agentDone"; ids: number[] }
   | { type: "aiAskRead"; question: string }
+  /** Asks what a note's `connection:` means on this Mac. */
+  | { type: "queryTarget"; connection: string }
+  /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
+  | { type: "runQuery"; connection: string; sql: string; confirmed: boolean }
+  | { type: "cancelQuery"; connection: string }
   | { type: "aiAcrossRead"; ids: NoteId[] }
   | { type: "aiAcrossApply"; edits: AcrossEdit[] }
   | { type: "aiAcrossUndo" }
@@ -321,6 +328,13 @@ class Reader {
 
   someOf<T extends string>(key: string, allowed: readonly T[]): T[] {
     return this.strings(key).map((item) => allowed.find((option) => option === item) ?? this.fail(`${key} must hold only ${allowed.join(", ")}`));
+  }
+
+  /** Rows of text, where a null is a database NULL. */
+  grid(key: string): (string | null)[][] {
+    const value = this.take(key);
+    const fits = Array.isArray(value) && value.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === "string" || cell === null));
+    return fits ? (value as (string | null)[][]) : this.fail(`${key} must be rows of text`);
   }
 
   numbers(key: string): number[] {
@@ -559,6 +573,11 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, ids: r.numbers("ids") });
     case "aiAskRead":
       return r.done({ type, question: r.string("question") });
+    case "queryTarget":
+    case "cancelQuery":
+      return r.done({ type, connection: r.string("connection") });
+    case "runQuery":
+      return r.done({ type, connection: r.string("connection"), sql: r.string("sql"), confirmed: r.boolean("confirmed") });
     case "aiAcrossRead":
       return r.done({ type, ids: r.strings("ids") });
     case "aiAcrossApply":
@@ -656,6 +675,34 @@ export function decodeDependsRows(json: unknown): DependsRow[] {
   });
   r.done({});
   return rows;
+}
+
+const environments = ["development", "test", "production"] as const;
+
+/** The reply to queryTarget. Null means no connection of that name on this Mac. */
+export function decodeQueryTarget(json: unknown): QueryTarget | null {
+  if (!isFields(json)) throw new BridgeError("queryTarget reply must be an object");
+  const r = new Reader(json, "queryTarget reply");
+  if (!r.has("target")) return r.done(null);
+  const row = r.object("target");
+  return r.done(row.done({ name: row.string("name"), engine: row.string("engine"), environment: row.oneOf("environment", environments), allowWrites: row.boolean("allowWrites") }));
+}
+
+export interface QueryReply {
+  columns: string[];
+  rows: (string | null)[][];
+  truncated: boolean;
+  affected?: number;
+  failure?: string;
+}
+
+export function decodeQueryReply(json: unknown): QueryReply {
+  if (!isFields(json)) throw new BridgeError("runQuery reply must be an object");
+  const r = new Reader(json, "runQuery reply");
+  const reply: QueryReply = { columns: r.strings("columns"), rows: r.grid("rows"), truncated: r.boolean("truncated") };
+  if (r.has("affected")) reply.affected = r.wholeNumber("affected");
+  if (r.has("failure")) reply.failure = r.string("failure");
+  return r.done(reply);
 }
 
 export function decodeAskNotes(json: unknown): AskNotes {

@@ -35,6 +35,7 @@ const before: readonly (readonly [string | undefined, string, string, string, bo
   ["Mod-Shift-t", "⇧⌘T", "Task item", "Blocks"],
   ["Mod-Shift-l", "⇧⌘L", "Toggle the checkbox", "Blocks"],
   ["Mod-Shift-k", "⇧⌘K", "Fenced code block", "Blocks"],
+  ["Mod-Shift-Enter", "⇧⌘↩", "Run SQL block", "Blocks", false],
   ["Mod-f", "⌘F", "Find", "Find"],
   ["Mod-Alt-f", "⌥⌘F", "Find and replace", "Find"],
   ["Mod-g", "⌘G", "Find next", "Find"],

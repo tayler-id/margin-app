@@ -500,6 +500,10 @@ import OSLog
 
     private func startDatabases() {
         let window = settingsWindow.model
+        let runner = DatabaseRunner(store: databases.store)
+        editor.onQueryTarget = { runner.target(named: $0) }
+        editor.onRunQuery = { await runner.run($0) }
+        editor.onCancelQuery = { name in Task { await runner.cancel(name) } }
         let showAll = { [databases] in
             let found = databases.connections()
             window.show(connections: found.list, problem: found.problem)

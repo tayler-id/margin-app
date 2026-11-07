@@ -3,7 +3,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -12,6 +12,7 @@ import { renderDocument } from "./export";
 import { resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
+import { connectQuery } from "./editor/query";
 import { schemaCheck, schemaDefault } from "./editor/schema";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
@@ -110,6 +111,14 @@ function showPalette(group?: string): void {
     },
   });
 }
+
+connectQuery({
+  target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
+  run: async (connection, sql, confirmed) => decodeQueryReply(await post({ type: "runQuery", connection, sql, confirmed })),
+  notice: (text) => showToast(text),
+  show: (reply) => showToast(reply.failure ?? `${reply.rows.length} ${reply.rows.length === 1 ? "row" : "rows"}`),
+  focus: () => view.focus(),
+});
 
 connectAI({
   post: (message) => void post(message),

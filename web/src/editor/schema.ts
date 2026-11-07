@@ -1,10 +1,12 @@
 import { Facet, StateEffect, StateField, type Extension } from "@codemirror/state";
-import { Decoration, EditorView, ViewPlugin, hoverTooltip, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { sqlOf } from "../flavors/front-matter";
+import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { connectionOf, sqlOf } from "../flavors/front-matter";
+import { sqlBlocks } from "../schema/blocks";
 import { defaultDialect, type Dialect } from "../schema/dialects";
 import type { SchemaModel, Statement } from "../schema/model";
 import { parseSchema } from "../schema/parse";
 import { checkSchema } from "../schema/rules";
+import { runSqlBlock } from "./query";
 
 export interface SchemaMark {
   from: number;
@@ -50,14 +52,48 @@ export function schemaDefault(dialect: Dialect): Extension {
   return fallbackDialect.of(dialect);
 }
 
-const setMarks = StateEffect.define<readonly SchemaMark[]>();
+const setMarks = StateEffect.define<{ found: readonly SchemaMark[]; runnable: readonly number[] }>();
 
 interface Decorated {
   marks: DecorationSet;
   lines: DecorationSet;
+  buttons: DecorationSet;
 }
 
-function decorate(state: EditorView["state"], found: readonly SchemaMark[]): Decorated {
+/** A block's Run, at the end of its opening fence. It puts the caret in the block and runs what ⌘↩ runs. */
+class RunButton extends WidgetType {
+  constructor(readonly body: number) {
+    super();
+  }
+
+  override eq(other: RunButton): boolean {
+    return other.body === this.body;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cm-query-run";
+    button.textContent = "Run";
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      view.dispatch({ selection: { anchor: this.body } });
+      runSqlBlock(view);
+    });
+    return button;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/** The start of each block's body, when the note names a connection to run it on. */
+function runnableBlocks(note: string): number[] {
+  return connectionOf(note) ? sqlBlocks(note).map(({ from }) => from) : [];
+}
+
+function decorate(state: EditorView["state"], found: readonly SchemaMark[], runnable: readonly number[]): Decorated {
   const strongest = new Map<number, SchemaMark["severity"]>();
   const length = state.doc.length;
   const inside = found.filter(({ from, to }) => to <= length && from < to);
@@ -69,17 +105,18 @@ function decorate(state: EditorView["state"], found: readonly SchemaMark[]): Dec
   return {
     marks: Decoration.set(inside.map((mark) => Decoration.mark({ class: "cm-schema-mark", found: mark }).range(mark.from, mark.to)), true),
     lines: Decoration.set([...strongest].map(([line, severity]) => Decoration.line({ class: `cm-schema-line cm-schema-line-${severity}` }).range(line)), true),
+    buttons: Decoration.set(runnable.filter((body) => body > 0 && body <= length).map((body) => Decoration.widget({ widget: new RunButton(body), side: 1 }).range(body - 1)), true),
   };
 }
 
 const decorations = StateField.define<Decorated>({
-  create: () => ({ marks: Decoration.none, lines: Decoration.none }),
+  create: () => ({ marks: Decoration.none, lines: Decoration.none, buttons: Decoration.none }),
   update(value, transaction) {
-    for (const effect of transaction.effects) if (effect.is(setMarks)) return decorate(transaction.state, effect.value);
+    for (const effect of transaction.effects) if (effect.is(setMarks)) return decorate(transaction.state, effect.value.found, effect.value.runnable);
     if (!transaction.docChanged) return value;
-    return { marks: value.marks.map(transaction.changes), lines: value.lines.map(transaction.changes) };
+    return { marks: value.marks.map(transaction.changes), lines: value.lines.map(transaction.changes), buttons: value.buttons.map(transaction.changes) };
   },
-  provide: (field) => [EditorView.decorations.from(field, ({ marks }) => marks), EditorView.decorations.from(field, ({ lines }) => lines)],
+  provide: (field) => [EditorView.decorations.from(field, ({ marks }) => marks), EditorView.decorations.from(field, ({ lines }) => lines), EditorView.decorations.from(field, ({ buttons }) => buttons)],
 });
 
 /** Runs the check after the delay, so a keystroke never waits on it. */
@@ -102,11 +139,12 @@ const checker = ViewPlugin.fromClass(
 
     run(): void {
       const { state } = this.view;
+      const note = state.doc.toString();
       const start = performance.now();
-      const found = schemaMarks(state.doc.toString(), state.facet(fallbackDialect));
+      const found = schemaMarks(note, state.facet(fallbackDialect));
       performance.measure("schema-check", { start });
       performance.clearMeasures("schema-check");
-      this.view.dispatch({ effects: setMarks.of(found) });
+      this.view.dispatch({ effects: setMarks.of({ found, runnable: runnableBlocks(note) }) });
     }
 
     destroy(): void {

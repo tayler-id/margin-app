@@ -1,0 +1,17 @@
+{
+  "columns": [
+    "id",
+    "title"
+  ],
+  "rows": [
+    [
+      "1",
+      "First"
+    ],
+    [
+      "2",
+      null
+    ]
+  ],
+  "truncated": false
+}

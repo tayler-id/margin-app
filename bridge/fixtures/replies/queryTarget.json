@@ -1,0 +1,8 @@
+{
+  "target": {
+    "name": "staging",
+    "engine": "sqlite",
+    "environment": "production",
+    "allowWrites": true
+  }
+}

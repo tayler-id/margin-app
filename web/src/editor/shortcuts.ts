@@ -11,6 +11,7 @@ import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTa
 import { continueList, indentListItems, outdentListItems } from "./lists";
 import { closeOutline, openOutline } from "./outline";
 import { closePopover } from "./popover";
+import { runSqlBlock } from "./query";
 
 export interface Shortcut {
   /** The CodeMirror key name the keymap binds. Rows without one describe a mouse action or a typed trigger. */
@@ -52,6 +53,8 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.taskItem": { run: toggleList("task") },
   "editor.toggleCheckbox": { run: toggleTaskBox },
   "editor.fence": { run: toggleFence },
+  // Outside a block this declines, so the key stays with whatever else wants it.
+  "editor.runQuery": { run: runSqlBlock, preventDefault: false },
   "editor.find": { run: (view) => openFind(view, false) },
   "editor.findReplace": { run: (view) => openFind(view, true) },
   "editor.findNext": { run: findNext },

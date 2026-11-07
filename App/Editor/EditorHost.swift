@@ -112,6 +112,9 @@ final class EditorContainerView: NSView {
     var onAgentDone: (([Int]) -> Void)?
     var onDependsRead: (() async -> [DependsRow])?
     var onAskRead: ((String) async -> AskNotes)?
+    var onQueryTarget: ((String) async -> QueryTargetReply)?
+    var onRunQuery: ((RunQuery) async -> QueryReply)?
+    var onCancelQuery: ((String) -> Void)?
     var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
     var onAcrossApply: (([AcrossEdit]) async -> AcrossResult)?
     var onAcrossUndo: (() async -> AcrossResult)?
@@ -249,6 +252,15 @@ final class EditorContainerView: NSView {
             case .aiAskRead(let read):
                 let reply = await onAskRead?(read.question) ?? AskNotes(passages: [], context: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .queryTarget(let read):
+                let reply = await onQueryTarget?(read.connection) ?? QueryTargetReply()
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .runQuery(let query):
+                let reply = await onRunQuery?(query) ?? QueryReply(failure: "Margin could not run this.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .cancelQuery(let cancel):
+                onCancelQuery?(cancel.connection)
+                return (nil, nil)
             case .aiAcrossRead(let read):
                 let reply = await onAcrossRead?(read.ids) ?? AcrossNotes(notes: [], context: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
