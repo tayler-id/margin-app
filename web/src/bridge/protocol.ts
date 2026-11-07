@@ -158,6 +158,8 @@ export interface EditorSettings {
   remoteImages: boolean;
   /** Hides Markdown marks away from the caret. */
   hideSyntax: boolean;
+  /** The SQL dialect for notes whose front matter names none. */
+  sqlDialect: string;
 }
 
 export type NativeToWeb =
@@ -423,6 +425,7 @@ function settings(r: Reader): EditorSettings {
     spellCheck: r.boolean("spellCheck"),
     remoteImages: r.boolean("remoteImages"),
     hideSyntax: r.boolean("hideSyntax"),
+    sqlDialect: r.string("sqlDialect"),
   };
   if (r.has("maxLineWidth")) decoded.maxLineWidth = r.wholeNumber("maxLineWidth");
   return r.done(decoded);

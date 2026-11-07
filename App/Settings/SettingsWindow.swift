@@ -158,6 +158,7 @@ import SwiftUI
         case .spellCheck(let on): editor.spellCheck = on
         case .remoteImages(let on): editor.remoteImages = on
         case .hideSyntax(let on): editor.hideSyntax = on
+        case .sqlDialect(let dialect): editor.sqlDialect = dialect
         }
         onEditorChange(setting)
     }
@@ -296,6 +297,10 @@ struct SettingsView: View {
                     ForEach(Self.flavors, id: \.profile) { Text($0.name).tag($0.profile) }
                 }
                 .accessibilityIdentifier("DefaultFlavor")
+                Picker("Default SQL dialect", selection: setting(\.sqlDialect, { .sqlDialect($0) })) {
+                    ForEach(SQLDialect.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .accessibilityIdentifier("DefaultSQLDialect")
                 Picker("Font", selection: setting(\.fontFamily, { .fontFamily($0) })) {
                     Text("System").tag(FontFamily.system)
                     Text("Monospaced").tag(FontFamily.monospaced)

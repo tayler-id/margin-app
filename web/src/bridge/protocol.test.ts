@@ -55,7 +55,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   setMode: { type: "setMode", mode: "split" },
   setSettings: {
     type: "setSettings",
-    settings: { profile: "github", fontFamily: "monospaced", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true },
+    settings: { profile: "github", fontFamily: "monospaced", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true, sqlDialect: "postgresql 16" },
   },
   runCommand: { type: "runCommand", name: "toggleBold" },
   renderHTML: { type: "renderHTML" },

@@ -7,6 +7,13 @@ enum Profile: String, Codable, Sendable { case commonmark, github, obsidian, pan
 
 enum FontFamily: String, Codable, Sendable { case system, monospaced, serif }
 
+/// The dialect for notes whose front matter names none (SPEC "Schema blocks").
+enum SQLDialect: String, Codable, CaseIterable, Sendable {
+    case postgresql13 = "postgresql 13", postgresql14 = "postgresql 14", postgresql15 = "postgresql 15", postgresql16 = "postgresql 16", postgresql17 = "postgresql 17"
+
+    var title: String { rawValue.replacingOccurrences(of: "postgresql", with: "PostgreSQL") }
+}
+
 struct TextSelection: Codable, Equatable, Sendable {
     var anchor: Int
     var head: Int
@@ -24,6 +31,7 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var remoteImages: Bool
     /// Hides Markdown marks away from the caret.
     var hideSyntax: Bool
+    var sqlDialect = SQLDialect.postgresql17
 }
 
 /// Who wrote a passage (D26).

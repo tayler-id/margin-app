@@ -1,6 +1,7 @@
 import { load } from "js-yaml";
 import type { MarkdownIt, StateBlock } from "markdown-it";
 import { profileNames, type ProfileName } from "./names";
+import { dialectName, parseDialect, type Dialect } from "../schema/dialects";
 
 const fence = /^(---|\+\+\+)[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*(?:\r?\n|$)/;
 
@@ -33,6 +34,27 @@ export function profileOf(text: string, fallback: ProfileName): ProfileName {
   }
   const name = typeof flavor === "string" ? flavor.toLowerCase() : "";
   return (profileNames as readonly string[]).includes(name) ? (name as ProfileName) : fallback;
+}
+
+/** The note's SQL dialect, from `sql: postgresql 16`. */
+export function sqlOf(text: string, fallback: Dialect): { dialect: Dialect; problem?: string } {
+  const front = split(text);
+  if (!front) return { dialect: fallback };
+  let value: unknown;
+  if (front.kind === "yaml") {
+    try {
+      const data = load(front.body);
+      value = typeof data === "object" && data !== null ? (data as Record<string, unknown>).sql : undefined;
+    } catch {
+      return { dialect: fallback };
+    }
+  } else {
+    value = /^sql[ \t]*=[ \t]*["']?([^"'\n]+?)["']?[ \t]*$/m.exec(front.body)?.[1];
+  }
+  if (value === undefined || value === null) return { dialect: fallback };
+  const found = typeof value === "string" ? parseDialect(value) : undefined;
+  if (found) return { dialect: found };
+  return { dialect: fallback, problem: `Margin does not know the SQL dialect "${String(value)}", so it checks this note as ${dialectName(fallback)}.` };
 }
 
 /** Front matter on the first line renders nothing. */

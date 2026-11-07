@@ -34,12 +34,12 @@ final class MemorySettings: SettingsStorage {
 
     /// One editor setting the user changed in Settings.
     enum EditorSetting: Equatable, Sendable {
-        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool)
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), sqlDialect(SQLDialect)
     }
 
     /// Every editor setting, as the page receives them.
     var editor: EditorSettings {
-        EditorSettings(profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck, remoteImages: remoteImages, hideSyntax: hideSyntax)
+        EditorSettings(profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck, remoteImages: remoteImages, hideSyntax: hideSyntax, sqlDialect: sqlDialect)
     }
 
     func apply(_ setting: EditorSetting) {
@@ -52,6 +52,7 @@ final class MemorySettings: SettingsStorage {
         case .spellCheck(let on): spellCheck = on
         case .remoteImages(let on): remoteImages = on
         case .hideSyntax(let on): hideSyntax = on
+        case .sqlDialect(let dialect): sqlDialect = dialect
         }
     }
 
@@ -140,6 +141,11 @@ final class MemorySettings: SettingsStorage {
     var hideSyntax: Bool {
         get { defaults.object(forKey: "hideSyntax") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "hideSyntax") }
+    }
+
+    var sqlDialect: SQLDialect {
+        get { defaults.string(forKey: "sqlDialect").flatMap(SQLDialect.init(rawValue:)) ?? .postgresql17 }
+        set { defaults.set(newValue.rawValue, forKey: "sqlDialect") }
     }
 
     var spellCheck: Bool {

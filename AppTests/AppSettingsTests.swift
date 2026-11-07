@@ -36,6 +36,19 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true))
     }
 
+    func testTheDefaultSQLDialectStartsAtTheNewestAndIsKept() {
+        let storage = MemorySettings()
+        XCTAssertEqual(AppSettings(defaults: storage).editor.sqlDialect, .postgresql17)
+        AppSettings(defaults: storage).apply(.sqlDialect(.postgresql15))
+        XCTAssertEqual(AppSettings(defaults: storage).editor.sqlDialect, .postgresql15)
+    }
+
+    func testASavedDialectMarginDoesNotHoldFallsBackToTheNewest() {
+        let storage = MemorySettings()
+        storage.set("oracle 19", forKey: "sqlDialect")
+        XCTAssertEqual(AppSettings(defaults: storage).editor.sqlDialect, .postgresql17)
+    }
+
     func testEachEditorSettingIsKeptAndALineWidthTurnedOffStaysOff() {
         let storage = MemorySettings()
         for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false), .hideSyntax(false)] {

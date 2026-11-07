@@ -8,6 +8,7 @@
     "lineNumbers": false,
     "spellCheck": true,
     "remoteImages": true,
-    "hideSyntax": true
+    "hideSyntax": true,
+    "sqlDialect": "postgresql 16"
   }
 }

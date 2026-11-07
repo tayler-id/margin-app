@@ -1,0 +1,110 @@
+import { describe, expect, test } from "vitest";
+import { sqlOf } from "../flavors/front-matter";
+import { defaultDialect, dialectName, firstVersion, hasFeature, hasType, parseDialect, type Dialect } from "./dialects";
+
+const version = (text: string): number | undefined => parseDialect(text)?.version;
+const dialect = (text: string): Dialect => {
+  const found = parseDialect(text);
+  if (!found) throw new Error(`no dialect for ${text}`);
+  return found;
+};
+
+describe("parseDialect", () => {
+  test("reads a name and a version", () => {
+    expect(parseDialect("postgresql 16")).toMatchObject({ id: "postgresql", version: 16, maxIdentifier: 63 });
+  });
+
+  test("ignores case and takes postgres for postgresql", () => {
+    expect(version("PostgreSQL 13")).toBe(13);
+    expect(version("postgres 15")).toBe(15);
+    expect(version("  postgresql   14 ")).toBe(14);
+  });
+
+  test("a name alone means the newest version", () => {
+    expect(version("postgresql")).toBe(17);
+  });
+
+  test("refuses versions and names Margin does not hold", () => {
+    expect(parseDialect("postgresql 12")).toBeUndefined();
+    expect(parseDialect("postgresql 18")).toBeUndefined();
+    expect(parseDialect("postgresql 16.2")).toBeUndefined();
+    expect(parseDialect("oracle 19")).toBeUndefined();
+    expect(parseDialect("")).toBeUndefined();
+  });
+
+  test("names itself as a person would write it", () => {
+    expect(dialectName(dialect("postgresql 16"))).toBe("PostgreSQL 16");
+  });
+});
+
+describe("features", () => {
+  test("NULLS NOT DISTINCT starts at PostgreSQL 15", () => {
+    expect(hasFeature(dialect("postgresql 14"), "nullsNotDistinct")).toBe(false);
+    expect(hasFeature(dialect("postgresql 15"), "nullsNotDistinct")).toBe(true);
+    expect(firstVersion(dialect("postgresql 13"), "nullsNotDistinct")).toBe(15);
+  });
+
+  test("column compression and multiranges start at PostgreSQL 14", () => {
+    expect(hasFeature(dialect("postgresql 13"), "columnCompression")).toBe(false);
+    expect(hasFeature(dialect("postgresql 14"), "columnCompression")).toBe(true);
+    expect(hasFeature(dialect("postgresql 13"), "multirange")).toBe(false);
+    expect(hasFeature(dialect("postgresql 17"), "multirange")).toBe(true);
+  });
+});
+
+describe("types", () => {
+  const newest = defaultDialect;
+
+  test("knows the built-in types and their aliases, in any case", () => {
+    for (const name of ["bigint", "int8", "INTEGER", "int", "text", "character varying", "varchar", "double precision", "timestamptz", "timestamp with time zone", "time without time zone", "jsonb", "uuid", "numeric", "decimal", "bytea", "tstzrange"]) {
+      expect(hasType(newest, name), name).toBe(true);
+    }
+  });
+
+  test("knows an array by its element type", () => {
+    expect(hasType(newest, "text[]")).toBe(true);
+    expect(hasType(newest, "int[][]")).toBe(true);
+  });
+
+  test("a type that came later is missing from an older version", () => {
+    expect(hasType(dialect("postgresql 13"), "int4multirange")).toBe(false);
+    expect(hasType(dialect("postgresql 14"), "int4multirange")).toBe(true);
+  });
+
+  test("does not know a name that is no built-in type", () => {
+    expect(hasType(newest, "mood")).toBe(false);
+    expect(hasType(newest, "strng")).toBe(false);
+  });
+});
+
+describe("sqlOf", () => {
+  const fallback = dialect("postgresql 15");
+
+  test("reads the key from YAML front matter", () => {
+    expect(sqlOf("---\ntitle: x\nsql: postgresql 16\n---\nBody\n", fallback)).toEqual({ dialect: dialect("postgresql 16") });
+  });
+
+  test("reads the key from TOML front matter", () => {
+    expect(sqlOf('+++\nsql = "postgresql 14"\n+++\nBody\n', fallback)).toEqual({ dialect: dialect("postgresql 14") });
+  });
+
+  test("a note without the key takes the default", () => {
+    expect(sqlOf("---\ntitle: x\n---\nBody\n", fallback)).toEqual({ dialect: fallback });
+    expect(sqlOf("Body\n", fallback)).toEqual({ dialect: fallback });
+  });
+
+  test("a dialect Margin does not know falls back and says so", () => {
+    expect(sqlOf("---\nsql: oracle 19\n---\n", fallback)).toEqual({
+      dialect: fallback,
+      problem: 'Margin does not know the SQL dialect "oracle 19", so it checks this note as PostgreSQL 15.',
+    });
+  });
+
+  test("a value that is not text says so too", () => {
+    expect(sqlOf("---\nsql: 16\n---\n", fallback).problem).toBe('Margin does not know the SQL dialect "16", so it checks this note as PostgreSQL 15.');
+  });
+
+  test("front matter that does not parse takes the default without a word", () => {
+    expect(sqlOf("---\nsql: [\n---\n", fallback)).toEqual({ dialect: fallback });
+  });
+});

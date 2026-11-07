@@ -79,10 +79,12 @@ final class SettingsWindowTests: XCTestCase {
         model.change(.maxLineWidth(64))
         model.change(.spellCheck(true))
         model.change(.hideSyntax(false))
+        model.change(.sqlDialect(.postgresql14))
         XCTAssertEqual(model.editor.maxLineWidth, 64)
         XCTAssertEqual(model.editor.spellCheck, true)
         XCTAssertEqual(model.editor.hideSyntax, false)
-        XCTAssertEqual(told, [.maxLineWidth(64), .spellCheck(true), .hideSyntax(false)])
+        XCTAssertEqual(model.editor.sqlDialect, .postgresql14)
+        XCTAssertEqual(told, [.maxLineWidth(64), .spellCheck(true), .hideSyntax(false), .sqlDialect(.postgresql14)])
     }
 
     /// A file change reaches native once, and a name that cannot be a folder says why instead.
