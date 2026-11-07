@@ -23,6 +23,14 @@ describe("schemaMarks", () => {
     expect(read(sql("SELECT * FROM users;\nGRANT SELECT ON users TO app;"))).toEqual([]);
   });
 
+  test("a block that only alters a table is schema", () => {
+    expect(read(sql("ALTER TABLE t ADD COLUMN a strng;")).map(([text]) => text)).toEqual(["t", "strng"]);
+  });
+
+  test("a block that only drops things is no schema", () => {
+    expect(read(sql("DROP TABLE t;"))).toEqual([]);
+  });
+
   test("a statement Margin keeps as written gets a note on its first line", () => {
     const note = sql("CREATE TABLE a (id int);\nGRANT SELECT\n  ON a TO app;");
     expect(read(note)).toEqual([["GRANT SELECT", "info", "Not checked"]]);

@@ -15,8 +15,10 @@ export interface Dialect {
 const versions = [13, 14, 15, 16, 17] as const;
 
 const everyVersion = `bigint int8 bigserial serial8 bit varbit boolean bool box bytea char character cidr circle date decimal float float4 float8 inet int int2 int4 integer
-  interval json jsonb jsonpath line lseg macaddr macaddr8 money name numeric oid path pg_lsn pg_snapshot point polygon real regclass regproc regtype serial serial2 serial4
+  interval json jsonb jsonpath line lseg macaddr macaddr8 money name numeric oid path pg_lsn pg_snapshot point polygon real serial serial2 serial4
   smallint smallserial text time timestamp timestamptz timetz tsquery tsvector txid_snapshot uuid varchar xml
+  bpchar cid int2vector oidvector pg_node_tree refcursor tid xid xid8
+  regclass regcollation regconfig regdictionary regnamespace regoper regoperator regproc regprocedure regrole regtype
   int4range int8range numrange tsrange tstzrange daterange`.split(/\s+/);
 
 const everyVersionPhrases = ["bit varying", "character varying", "double precision", "time with time zone", "time without time zone", "timestamp with time zone", "timestamp without time zone"];

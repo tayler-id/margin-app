@@ -4,6 +4,14 @@ import { placedConstraints, primaryKeyOf } from "./walk";
 
 const columns = (count: number): string => `${count} column${count === 1 ? "" : "s"}`;
 
+const textTypes = new Set(["text", "character varying", "character", "bpchar"]);
+
+/** Types a foreign key can join with no cast. Text types share a form on disk. */
+function family(type: string): string {
+  const name = canonicalType(type.replace(/^(?:public|pg_catalog)\./i, ""));
+  return textTypes.has(name) ? "text" : name;
+}
+
 export const foreignKeyTypes: Rule = {
   id: "foreign-key-types",
   run(model) {
@@ -20,7 +28,7 @@ export const foreignKeyTypes: Rule = {
       constraint.columns.forEach((reference, index) => {
         const own = table.columns.find(({ key }) => key === reference.key);
         const other = target.columns.find(({ key }) => key === references[index]?.key);
-        if (!own || !other || canonicalType(own.type) === canonicalType(other.type)) return;
+        if (!own || !other || family(own.type) === family(other.type)) return;
         found.push({ rule: "foreign-key-types", severity: "warning", evidence: "structural", category: "type", title: `${own.name} is ${own.type}, and ${target.name}.${other.name} is ${other.type}`, explanation: "A foreign key's columns should match the types they reference, or joins on them cast every row.", span: reference.span });
       });
     }

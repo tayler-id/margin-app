@@ -20,7 +20,7 @@ const strength: Readonly<Record<SchemaMark["severity"], number>> = { error: 2, w
 /** Long enough that typing never runs the check, and short enough to feel like it follows the text. */
 const checkDelay = 400;
 
-const hasSchema = ({ statements }: SchemaModel): boolean => statements.some(({ kind }) => kind === "table" || kind === "index" || kind === "addConstraint" || kind === "enum");
+const hasSchema = ({ statements }: SchemaModel): boolean => statements.some(({ kind }) => kind === "table" || kind === "index" || kind === "alter" || kind === "enum");
 
 /** A statement Margin keeps as written can run for pages, so only its first line is marked. */
 function firstLine(note: string, one: Statement): { from: number; to: number } {

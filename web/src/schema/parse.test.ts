@@ -185,6 +185,12 @@ describe("columns", () => {
     expect(table("CREATE TABLE t (a text COMPRESSION lz4 NOT NULL);").columns[0]).toMatchObject({ extra: "COMPRESSION lz4", notNull: true });
   });
 
+  test("EXCLUDE is a constraint before USING or a paren, and a column otherwise", () => {
+    expect(lines("CREATE TABLE t (r tstzrange, EXCLUDE (r WITH &&));")).toEqual(["table t [r tstzrange; exclude (r WITH &&)]"]);
+    expect(lines("CREATE TABLE t (r tstzrange, EXCLUDE USING gist (r WITH &&));")).toEqual(["table t [r tstzrange; exclude USING gist (r WITH &&)]"]);
+    expect(lines("CREATE TABLE t (r int, exclude boolean);")).toEqual(["table t [r int; exclude boolean]"]);
+  });
+
   test("a phrase that goes wrong on its last word is not that phrase", () => {
     expect(table("CREATE TABLE t (a timestamp WITH TIME x);").columns[0]).toMatchObject({ type: "timestamp", extra: "WITH TIME x" });
   });
@@ -297,6 +303,10 @@ describe("sqlBlocks", () => {
 
   test("a sql fence shown inside another fence stays text", () => {
     expect(texts("````md\n```sql\na\n```\n````\n")).toEqual([]);
+  });
+
+  test("reads a note with CRLF line endings", () => {
+    expect(texts("```sql\r\na\r\n```\r\n")).toEqual(["a\r\n"]);
   });
 
   test("an unclosed fence runs to the end of the note", () => {

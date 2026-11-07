@@ -248,13 +248,13 @@ margin propose --new --title <text> --why <text> [--folder <folder>] < text
 
 ### Schema blocks
 
-A note's ` ```sql ` blocks are its schema (D19). Margin reads the dialect's own `CREATE TABLE`, `CREATE INDEX`, `ALTER TABLE ... ADD CONSTRAINT`, `CREATE TYPE ... AS ENUM` and `COMMENT ON`. It keeps every other statement as written and marks it "Not checked". The `.md` file stays the source, and nothing Margin cannot read is ever dropped.
+A note's ` ```sql ` blocks are its schema (D19). Margin reads the dialect's own `CREATE TABLE`, `CREATE INDEX`, `ALTER TABLE ... ADD`, `CREATE TYPE ... AS ENUM`, `DROP` and `COMMENT ON`. It keeps every other statement as written and marks it "Not checked". The `.md` file stays the source, and nothing Margin cannot read is ever dropped.
 
 **Dialect.** `sql: postgresql 16` in front matter picks the dialect and version, and Settings sets the default. An unknown dialect falls back to the default and says so. PostgreSQL 13 to 17 come first, each with its types, the first version of each feature, and its 63-byte identifier limit.
 
 **One note, one schema.** All of a note's ` ```sql ` blocks parse into one model in note order, so a table in one block can reference a table in another. Every element keeps its span in note offsets. A block in a note with no schema statement shows nothing.
 
-**Diagnostics.** The editor marks problems inside ` ```sql ` blocks only, with a neutral dotted underline, a gutter glyph, and a tooltip that leads with Error, Warning or Note, so they read in greyscale. Each structural rule names what it found: a missing table or column, a foreign key whose types differ from what it references, a duplicate name, a name past the dialect's limit, a type the dialect lacks, and a feature newer than the note's version. They run after the lint delay, off the keystroke path.
+**Diagnostics.** The editor marks problems inside ` ```sql ` blocks only, with a neutral dotted underline, a gutter glyph, and a tooltip that leads with Error, Warning or Note, so they read in greyscale. Each structural rule names what it found: a missing table or column, a foreign key whose types differ from what it references, a duplicate name, a name past the dialect's limit, a type the dialect lacks, and a feature newer than the note's version. They run after the lint delay, off the keystroke path. A rule stays quiet when the note cannot settle the question, because a false alarm costs more than a miss. A table an unread `ALTER TABLE` touches is not checked for columns, a note with `CREATE EXTENSION` may hold any type, a schema the note never touches lives elsewhere, and a block inside a list or quote is not read yet.
 
 ### Out of scope for v1
 

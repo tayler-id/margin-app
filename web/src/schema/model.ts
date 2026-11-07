@@ -47,6 +47,8 @@ export interface Table {
   constraints: readonly Constraint[];
   /** What follows the column list, as written. */
   options?: string;
+  /** A second `CREATE` of this name changes nothing when it says this. */
+  ifNotExists?: true;
   span: Span;
 }
 
@@ -67,13 +69,16 @@ export interface Index {
   include?: readonly NameRef[];
   nullsNotDistinct?: boolean;
   nullsNotDistinctSpan?: Span;
+  ifNotExists?: true;
   span: Span;
 }
 
 export type Statement =
   | { kind: "table"; table: Table; span: Span }
   | { kind: "index"; index: Index; span: Span }
-  | { kind: "addConstraint"; table: NameRef; constraint: Constraint; span: Span }
+  /** `ALTER TABLE ... ADD`, for one or more columns and constraints. */
+  | { kind: "alter"; table: NameRef; columns: readonly Column[]; constraints: readonly Constraint[]; span: Span }
+  | { kind: "drop"; what: "table" | "index" | "type"; names: readonly NameRef[]; span: Span }
   | { kind: "enum"; name: string; key: NameKey; nameSpan: Span; values: readonly string[]; span: Span }
   | { kind: "comment"; target: string; text: string; span: Span }
   | { kind: "query"; text: string; span: Span }
@@ -84,6 +89,6 @@ export type Statement =
 export interface SchemaModel {
   dialect: Dialect;
   statements: readonly Statement[];
-  /** Each table once, the first of its name, with every ALTER TABLE's constraint added. */
+  /** Each table once, the first of its name since any drop, with what every ALTER TABLE adds. */
   tables: ReadonlyMap<NameKey, Table>;
 }

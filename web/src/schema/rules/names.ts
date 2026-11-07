@@ -1,7 +1,7 @@
 import { dialectName } from "../dialects";
 import type { Span } from "../model";
 import type { Finding, Rule } from "./rule";
-import { placedConstraints, tablesIn } from "./walk";
+import { columnsIn, placedConstraints, tablesIn } from "./walk";
 
 const encoder = new TextEncoder();
 
@@ -17,10 +17,8 @@ export const longName: Rule = {
       if (longest <= limit) return;
       found.push({ rule: "long-name", severity: "warning", evidence: "structural", category: "name", title: `This name is ${longest} bytes, and ${dialectName(model.dialect)} keeps ${limit}`, explanation: "PostgreSQL cuts a longer name without an error, so two long names can become one.", span });
     };
-    for (const table of tablesIn(model)) {
-      check(table.name, table.nameSpan);
-      for (const column of table.columns) check(column.name, column.nameSpan);
-    }
+    for (const table of tablesIn(model)) check(table.name, table.nameSpan);
+    for (const column of columnsIn(model)) check(column.name, column.nameSpan);
     for (const { constraint } of placedConstraints(model)) if (constraint.name) check(constraint.name.name, constraint.name.span);
     for (const one of model.statements) {
       if (one.kind === "index" && one.index.name) check(one.index.name.name, one.index.name.span);

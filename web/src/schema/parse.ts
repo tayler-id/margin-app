@@ -296,10 +296,17 @@ function column(cursor: Cursor, constraints: Constraint[]): Column {
   return read;
 }
 
+/** `exclude` is no reserved word, so a column can have that name, and a constraint goes on with USING or a paren. */
+function atTableConstraint(cursor: Cursor): boolean {
+  const word = cursor.peek()?.upper ?? "";
+  if (word === "EXCLUDE") return cursor.isWord("USING", 1) || cursor.isPunct("(", 1);
+  return tableConstraintStart.has(word);
+}
+
 function createTable(cursor: Cursor, span: Span): Statement {
-  cursor.accept("IF", "NOT", "EXISTS");
+  const ifNotExists = cursor.accept("IF", "NOT", "EXISTS");
   const self = cursor.name();
-  const shape = { name: self.name, key: self.key, nameSpan: self.span, span };
+  const shape = { name: self.name, key: self.key, nameSpan: self.span, span, ...(ifNotExists ? { ifNotExists: true as const } : {}) };
   if (cursor.isWord("AS")) throw new Unread("A table built from a query.");
   if (cursor.accept("PARTITION", "OF")) {
     const table: Table = { ...shape, columns: [], constraints: [], options: `PARTITION OF ${cursor.until(() => false)}` };
@@ -310,7 +317,7 @@ function createTable(cursor: Cursor, span: Span): Statement {
   cursor.expectPunct("(");
   while (!cursor.isPunct(")")) {
     if (cursor.done) throw new Unread("A ( is never closed.");
-    if (tableConstraintStart.has(cursor.peek()?.upper ?? "")) constraints.push(tableConstraint(cursor));
+    if (atTableConstraint(cursor)) constraints.push(tableConstraint(cursor));
     else if (cursor.isWord("LIKE")) throw new Unread("A table copied with LIKE.");
     else columns.push(column(cursor, constraints));
     if (!cursor.acceptPunct(",")) break;
@@ -339,7 +346,7 @@ function indexPart(cursor: Cursor): IndexPart {
 
 function createIndex(cursor: Cursor, unique: boolean, span: Span): Statement {
   cursor.accept("CONCURRENTLY");
-  cursor.accept("IF", "NOT", "EXISTS");
+  const ifNotExists = cursor.accept("IF", "NOT", "EXISTS");
   const name = cursor.isWord("ON") ? undefined : cursor.name();
   cursor.expect("ON");
   cursor.accept("ONLY");
@@ -351,6 +358,7 @@ function createIndex(cursor: Cursor, unique: boolean, span: Span): Statement {
   while (cursor.acceptPunct(","));
   cursor.expectPunct(")");
   const index: Index = { table, parts, unique, span };
+  if (ifNotExists) index.ifNotExists = true;
   if (name) index.name = name;
   if (method) index.method = method;
   if (cursor.accept("INCLUDE")) index.include = cursor.list();
@@ -405,11 +413,33 @@ function alter(cursor: Cursor, span: Span): Statement {
   cursor.accept("IF", "EXISTS");
   cursor.accept("ONLY");
   const table = cursor.name();
-  if (!cursor.isWord("ADD") || !cursor.isWord("CONSTRAINT", 1)) throw new Unread("Margin reads ADD CONSTRAINT only.");
-  cursor.next();
-  const constraint = tableConstraint(cursor);
-  if (!cursor.done) throw new Unread("More after the constraint than Margin reads.");
-  return { kind: "addConstraint", table, constraint, span };
+  const columns: Column[] = [];
+  const constraints: Constraint[] = [];
+  do {
+    if (!cursor.accept("ADD")) throw new Unread("Margin reads ADD only.");
+    if (atTableConstraint(cursor)) constraints.push(tableConstraint(cursor));
+    else {
+      cursor.accept("COLUMN");
+      cursor.accept("IF", "NOT", "EXISTS");
+      columns.push(column(cursor, constraints));
+    }
+  } while (cursor.acceptPunct(","));
+  if (!cursor.done) throw new Unread("More after the ALTER than Margin reads.");
+  return { kind: "alter", table, columns, constraints, span };
+}
+
+function drop(cursor: Cursor, span: Span): Statement {
+  cursor.expect("DROP");
+  const what = cursor.accept("TABLE") ? "table" : cursor.accept("INDEX") ? "index" : cursor.accept("TYPE") ? "type" : undefined;
+  if (!what) throw new Unread("Margin does not read this statement yet.");
+  cursor.accept("CONCURRENTLY");
+  cursor.accept("IF", "EXISTS");
+  const names: NameRef[] = [];
+  do names.push(cursor.name());
+  while (cursor.acceptPunct(","));
+  if (!cursor.accept("CASCADE")) cursor.accept("RESTRICT");
+  if (!cursor.done) throw new Unread("More after the DROP than Margin reads.");
+  return { kind: "drop", what, names, span };
 }
 
 function comment(cursor: Cursor, span: Span): Statement {
@@ -430,6 +460,7 @@ function statement(tokens: readonly Token[], source: string, span: Span): Statem
   try {
     if (cursor.isWord("CREATE")) return create(cursor, span);
     if (cursor.isWord("ALTER") && cursor.isWord("TABLE", 1)) return alter(cursor, span);
+    if (cursor.isWord("DROP")) return drop(cursor, span);
     if (cursor.isWord("COMMENT")) return comment(cursor, span);
     if (queryWords.has(tokens[0]?.upper ?? "")) return { kind: "query", text: source.slice(span.from, span.to), span };
   } catch (error) {
@@ -478,16 +509,17 @@ export function parseStatements(source: string, from = 0, to = source.length): S
   return found;
 }
 
-/** Every `ALTER TABLE ... ADD CONSTRAINT` joins its table, wherever in the note it sits. */
+/** Each table as the note leaves it. What an `ALTER TABLE` adds joins its table, wherever in the note it sits. */
 function tablesOf(statements: readonly Statement[]): ReadonlyMap<NameKey, Table> {
   const tables = new Map<NameKey, Table>();
   for (const one of statements) {
     if (one.kind === "table" && !tables.has(one.table.key)) tables.set(one.table.key, one.table);
+    if (one.kind === "drop" && one.what === "table") for (const { key } of one.names) tables.delete(key);
   }
   for (const one of statements) {
-    if (one.kind !== "addConstraint") continue;
+    if (one.kind !== "alter") continue;
     const table = tables.get(one.table.key);
-    if (table) tables.set(one.table.key, { ...table, constraints: [...table.constraints, one.constraint] });
+    if (table) tables.set(one.table.key, { ...table, columns: [...table.columns, ...one.columns], constraints: [...table.constraints, ...one.constraints] });
   }
   return tables;
 }

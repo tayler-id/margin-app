@@ -1,7 +1,7 @@
 import { dialectName, firstVersion, hasFeature, hasType, typeArrivesLater, type Feature } from "../dialects";
 import type { NameKey, SchemaModel, Span } from "../model";
 import type { Finding, Rule } from "./rule";
-import { declaredUnread, placedConstraints, tablesIn } from "./walk";
+import { columnsIn, declaredUnread, placedConstraints } from "./walk";
 
 export const unknownType: Rule = {
   id: "unknown-type",
@@ -22,11 +22,9 @@ export const unknownType: Rule = {
       return answer;
     };
     const found: Finding[] = [];
-    for (const table of tablesIn(model)) {
-      for (const { type, typeSpan } of table.columns) {
-        if (fine(type)) continue;
-        found.push({ rule: "unknown-type", severity: "warning", evidence: "structural", category: "type", title: `${dialectName(model.dialect)} has no type ${type}`, explanation: "No built-in type or type in this note has this name.", span: typeSpan });
-      }
+    for (const { type, typeSpan } of columnsIn(model)) {
+      if (fine(type)) continue;
+      found.push({ rule: "unknown-type", severity: "warning", evidence: "structural", category: "type", title: `${dialectName(model.dialect)} has no type ${type}`, explanation: "No built-in type or type in this note has this name.", span: typeSpan });
     }
     return found;
   },
@@ -51,13 +49,11 @@ export const newerFeature: Rule = {
       if (one.kind === "index") needs("nullsNotDistinct", "NULLS NOT DISTINCT", one.index.nullsNotDistinctSpan);
     }
     const arrivals = new Map<string, number | undefined>();
-    for (const table of tablesIn(model)) {
-      for (const { type, typeSpan, extra, span } of table.columns) {
-        if (!arrivals.has(type)) arrivals.set(type, typeArrivesLater(model.dialect, type));
-        const first = arrivals.get(type);
-        if (first !== undefined) found.push(finding(model, type, first, typeSpan));
-        if (extra && /\bCOMPRESSION\b/i.test(extra)) needs("columnCompression", "COMPRESSION", span);
-      }
+    for (const { type, typeSpan, extra, span } of columnsIn(model)) {
+      if (!arrivals.has(type)) arrivals.set(type, typeArrivesLater(model.dialect, type));
+      const first = arrivals.get(type);
+      if (first !== undefined) found.push(finding(model, type, first, typeSpan));
+      if (extra && /\bCOMPRESSION\b/i.test(extra)) needs("columnCompression", "COMPRESSION", span);
     }
     return found;
   },

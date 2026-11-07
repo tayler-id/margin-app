@@ -36,8 +36,10 @@ export function describeStatement(one: Statement): string {
       const list = parts.map(({ text, column }) => (column ? `col:${text}` : `expr:${text}`)).join(",");
       return [`${unique ? "unique " : ""}index ${name?.name ?? "(unnamed)"} on ${table.name}`, method ? `using ${method}` : "", `(${list})`, include ? `include ${names(include)}` : "", nullsNotDistinct ? "nulls not distinct" : "", where ? `where ${where}` : ""].filter(Boolean).join(" ");
     }
-    case "addConstraint":
-      return `alter ${one.table.name} add ${constraint(one.constraint)}`;
+    case "alter":
+      return `alter ${one.table.name} add ${[...one.columns.map(({ name, type }) => `${name} ${type}`), ...one.constraints.map(constraint)].join("; ")}`;
+    case "drop":
+      return `drop ${one.what} ${names(one.names)}`;
     case "enum":
       return `enum ${one.name} (${one.values.join("|")})`;
     case "comment":

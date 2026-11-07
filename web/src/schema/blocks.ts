@@ -20,7 +20,7 @@ export function sqlBlocks(note: string): SqlBlock[] {
     const newline = note.indexOf("\n", at);
     const end = newline === -1 ? note.length : newline;
     const next = end + 1;
-    const line = note.slice(at, end);
+    const line = note.slice(at, note[end - 1] === "\r" ? end - 1 : end);
     if (fence) {
       const marker = fence.marker;
       const trimmed = line.trim();

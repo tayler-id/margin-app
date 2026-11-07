@@ -296,3 +296,127 @@ describe("newer-feature", () => {
     expect(ofRule("newer-feature", "CREATE TABLE t (a text COMPRESSION lz4);", "postgresql 14")).toEqual([]);
   });
 });
+
+describe("ALTER TABLE", () => {
+  test("an added column counts, with or without the word COLUMN", () => {
+    expect(rows("CREATE TABLE t (id int);\nALTER TABLE t ADD COLUMN owner_id int;\nCREATE INDEX i ON t (owner_id);")).toEqual([]);
+    expect(rows("CREATE TABLE t (id int);\nALTER TABLE t ADD owner_id int;\nCREATE INDEX i ON t (owner_id);")).toEqual([]);
+    expect(rows("CREATE TABLE t (id int);\nALTER TABLE t ADD COLUMN IF NOT EXISTS owner_id int;\nCREATE INDEX i ON t (owner_id);")).toEqual([]);
+  });
+
+  test("one ALTER can do several things", () => {
+    expect(rows("CREATE TABLE t (id int);\nALTER TABLE t ADD COLUMN a int, ADD COLUMN b int, ADD CONSTRAINT c UNIQUE (a, b);")).toEqual([]);
+    // An ALTER left unread is quiet too, so only a finding in its second action proves Margin read it.
+    expect(ofRule("unknown-type", "CREATE TABLE t (id int);\nALTER TABLE t ADD COLUMN a int, ADD COLUMN b strng;")).toEqual([["unknown-type", "warning", "strng", "PostgreSQL 17 has no type strng"]]);
+  });
+
+  test("a key added with no name counts", () => {
+    expect(rows("CREATE TABLE a (id int);\nALTER TABLE a ADD PRIMARY KEY (id);\nCREATE TABLE b (a_id int REFERENCES a);")).toEqual([]);
+  });
+
+  test("an unnamed foreign key is checked like a named one", () => {
+    expect(ofRule("missing-table", "CREATE TABLE t (id int);\nALTER TABLE t ADD FOREIGN KEY (id) REFERENCES gone (id);")).toEqual([["missing-table", "warning", "gone", "No table named gone"]]);
+  });
+
+  test("an added column is checked like any other", () => {
+    expect(ofRule("unknown-type", "CREATE TABLE t (id int);\nALTER TABLE t ADD COLUMN a strng;")).toEqual([["unknown-type", "warning", "strng", "PostgreSQL 17 has no type strng"]]);
+    expect(ofRule("missing-table", "CREATE TABLE t (id int);\nALTER TABLE t ADD COLUMN a int REFERENCES gone (id);")).toEqual([["missing-table", "warning", "gone", "No table named gone"]]);
+    expect(ofRule("long-name", `CREATE TABLE t (id int);\nALTER TABLE t ADD COLUMN ${"a".repeat(64)} int;`).length).toBe(1);
+  });
+
+  test("an ALTER Margin keeps as written leaves that table's columns unchecked", () => {
+    expect(ofRule("missing-column", "CREATE TABLE t (a int);\nALTER TABLE t RENAME COLUMN a TO b;\nCREATE INDEX i ON t (b);")).toEqual([]);
+    expect(ofRule("missing-column", "CREATE TABLE t (a int);\nALTER TABLE ONLY t ALTER COLUMN a SET NOT NULL;\nCREATE INDEX i ON t (b);")).toEqual([]);
+    expect(ofRule("missing-column", "CREATE TABLE a (id int);\nALTER TABLE a DROP COLUMN id;\nCREATE TABLE b (a_id int REFERENCES a);")).toEqual([]);
+  });
+
+  test("it leaves other tables checked", () => {
+    expect(ofRule("missing-column", "CREATE TABLE t (a int);\nCREATE TABLE u (a int);\nALTER TABLE t RENAME COLUMN a TO b;\nCREATE INDEX i ON u (b);")).toEqual([["missing-column", "error", "b", "u has no column b"]]);
+  });
+
+  test("a table renamed by an ALTER Margin keeps counts under its new name", () => {
+    expect(ofRule("missing-table", "CREATE TABLE t (a int);\nALTER TABLE t RENAME TO u;\nCREATE INDEX i ON u (a);")).toEqual([]);
+  });
+});
+
+describe("names that can come back", () => {
+  test("IF NOT EXISTS makes a second table or index a no-op", () => {
+    expect(ofRule("duplicate-name", "CREATE TABLE IF NOT EXISTS t (a int, CONSTRAINT c UNIQUE (a));\nCREATE TABLE IF NOT EXISTS t (a int, CONSTRAINT c UNIQUE (a));")).toEqual([]);
+    expect(ofRule("duplicate-name", "CREATE TABLE t (a int);\nCREATE INDEX IF NOT EXISTS i ON t (a);\nCREATE INDEX IF NOT EXISTS i ON t (a);")).toEqual([]);
+  });
+
+  test("a plain CREATE after one with IF NOT EXISTS is still refused", () => {
+    expect(ofRule("duplicate-name", "CREATE TABLE IF NOT EXISTS t (a int);\nCREATE TABLE t (a int);")).toEqual([["duplicate-name", "error", "t", "t is already a table"]]);
+  });
+
+  test("a drop frees a name", () => {
+    expect(ofRule("duplicate-name", "CREATE TABLE t (a int);\nDROP TABLE t;\nCREATE TABLE t (a int);")).toEqual([]);
+    expect(ofRule("duplicate-name", "CREATE TABLE u (a int);\nCREATE TABLE t (a int);\nDROP TABLE IF EXISTS u, public.t CASCADE;\nCREATE TABLE t (a int);\nCREATE TABLE u (a int);")).toEqual([]);
+    expect(ofRule("duplicate-name", "CREATE TABLE t (a int);\nCREATE INDEX i ON t (a);\nDROP INDEX i;\nCREATE INDEX i ON t (a);")).toEqual([]);
+    expect(ofRule("duplicate-name", "CREATE TYPE m AS ENUM ('a');\nDROP TYPE m;\nCREATE TYPE m AS ENUM ('b');")).toEqual([]);
+  });
+
+  test("a table made again starts its constraint names afresh", () => {
+    expect(ofRule("duplicate-name", "CREATE TABLE t (a int, CONSTRAINT c UNIQUE (a));\nDROP TABLE t;\nCREATE TABLE t (a int, CONSTRAINT c UNIQUE (a));")).toEqual([]);
+  });
+
+  test("the table made again is the one the note means", () => {
+    expect(ofRule("missing-column", "CREATE TABLE t (a int);\nDROP TABLE t;\nCREATE TABLE t (b int);\nCREATE INDEX i ON t (b);")).toEqual([]);
+    expect(ofRule("missing-column", "CREATE TABLE t (a int);\nDROP TABLE t;\nCREATE TABLE t (b int);\nCREATE INDEX i ON t (a);")).toEqual([["missing-column", "error", "a", "t has no column a"]]);
+  });
+
+  test("a drop of another name frees nothing", () => {
+    expect(ofRule("duplicate-name", "CREATE TABLE t (a int);\nDROP TABLE u;\nCREATE TABLE t (a int);")).toEqual([["duplicate-name", "error", "t", "t is already a table"]]);
+  });
+});
+
+describe("what the note cannot settle", () => {
+  test("a column named exclude is a column", () => {
+    expect(rows("CREATE TABLE t (id int, exclude boolean);\nCREATE INDEX i ON t (exclude);")).toEqual([]);
+  });
+
+  test("an EXCLUDE constraint is still one", () => {
+    expect(rows("CREATE TABLE t (r tstzrange, EXCLUDE (r WITH &&));\nCREATE TABLE u (r tstzrange, EXCLUDE USING gist (r WITH &&));")).toEqual([]);
+  });
+
+  test.each(["bpchar", "regnamespace", "regrole", "regconfig", "regdictionary", "regoper", "regoperator", "regprocedure", "regcollation", "xid", "xid8", "cid", "tid", "int2vector", "oidvector", "pg_node_tree", "refcursor"])("%s is a built-in type", (type) => {
+    expect(ofRule("unknown-type", `CREATE TABLE t (a ${type});`)).toEqual([]);
+  });
+
+  test("a table in a schema the note never touches is out of its hands", () => {
+    expect(ofRule("missing-table", "CREATE TABLE posts (u uuid REFERENCES auth.users (id));")).toEqual([]);
+  });
+
+  test("a table missing from a schema the note does use is still a finding", () => {
+    expect(ofRule("missing-table", "CREATE TABLE app.posts (u int REFERENCES app.users (id));")).toEqual([["missing-table", "warning", "app.users", "No table named app.users"]]);
+  });
+
+  test("a schema the note creates counts as used", () => {
+    expect(ofRule("missing-table", "CREATE SCHEMA app;\nCREATE TABLE posts (u int REFERENCES app.users (id));")).toEqual([["missing-table", "warning", "app.users", "No table named app.users"]]);
+  });
+
+  test("a search path lets a bare name find a table in another schema", () => {
+    expect(ofRule("missing-table", "SET search_path = app;\nCREATE TABLE app.users (id int);\nCREATE TABLE app.posts (u int REFERENCES users (id));")).toEqual([]);
+  });
+
+  test("without a search path a bare name stays a finding", () => {
+    expect(ofRule("missing-table", "CREATE TABLE app.users (id int);\nCREATE TABLE app.posts (u int REFERENCES users (id));")).toEqual([["missing-table", "warning", "users", "No table named users"]]);
+  });
+});
+
+describe("foreign key type families", () => {
+  test.each([
+    ["varchar", "text"],
+    ["text", "character varying(30)"],
+    ["char(4)", "text"],
+    ["bpchar", "varchar"],
+    ["public.mood", "mood"],
+    ["pg_catalog.int4", "integer"],
+  ])("%s and %s need no cast", (own, target) => {
+    expect(ofRule("foreign-key-types", `CREATE TABLE b (id ${target} PRIMARY KEY);\nCREATE TABLE a (b_id ${own} REFERENCES b (id));`)).toEqual([]);
+  });
+
+  test("text and a number still differ", () => {
+    expect(ofRule("foreign-key-types", "CREATE TABLE b (id int PRIMARY KEY);\nCREATE TABLE a (b_id varchar REFERENCES b (id));").length).toBe(1);
+  });
+});

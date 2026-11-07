@@ -129,7 +129,7 @@ export const expected: Readonly<Record<string, readonly string[]>> = {
   "31-domain-policy": [
     "unknown: Margin does not read this statement yet.",
     "unknown: Margin does not read this statement yet.",
-    "unknown: Margin reads ADD CONSTRAINT only.",
+    "unknown: Margin reads ADD only.",
     "unknown: Margin does not read this statement yet.",
   ],
   "32-unterminated": [
