@@ -44,6 +44,8 @@ export interface Proposal {
   message?: string;
   /** Claude's model and rates. Absent means the run stays on this Mac. */
   claude?: AIClaudeState;
+  /** The connection Import Schema read. No AI wrote this text, so Accept records none. */
+  fromConnection?: string;
   /** What the user is asked before anything leaves, and what sends it. */
   asking?: string;
   send?: () => void;
@@ -56,7 +58,7 @@ export interface Proposal {
   editing?: number;
 }
 
-export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean>; popover?: boolean; onDone?: (view: EditorView, reply: string) => boolean; claude?: AIClaudeState; asking?: string; send?: () => void }>();
+export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean>; popover?: boolean; onDone?: (view: EditorView, reply: string) => boolean; claude?: AIClaudeState; asking?: string; send?: () => void; fromConnection?: string }>();
 export const growProposal = StateEffect.define<{ run: number; text: string }>();
 export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow; usage?: AIUsageRow }>();
 const sendProposal = StateEffect.define<null>();
@@ -161,7 +163,7 @@ export const proposalField = StateField.define<Proposal | null>({
     let next = value && tr.docChanged ? mapped(value, tr) : value;
     for (const effect of tr.effects) {
       if (effect.is(openProposal)) {
-        const { run, from, to, passages = [], frame, flagsOf, check, popover, onDone, claude, asking, send } = effect.value;
+        const { run, from, to, passages = [], frame, flagsOf, check, popover, onDone, claude, asking, send, fromConnection } = effect.value;
         next = {
           run,
           from,
@@ -176,6 +178,7 @@ export const proposalField = StateField.define<Proposal | null>({
           ...(onDone ? { onDone } : {}),
           status: asking === undefined ? "writing" : "asking",
           ...(claude ? { claude } : {}),
+          ...(fromConnection === undefined ? {} : { fromConnection }),
           ...(asking === undefined ? {} : { asking }),
           ...(send ? { send } : {}),
           hunks: [],
@@ -227,6 +230,11 @@ function closeIfSettled(view: EditorView): void {
   if (proposal && proposal.status !== "writing" && proposal.hunks.length > 0 && pendingIn(proposal).length === 0) view.dispatch({ effects: closeProposal.of(null) });
 }
 
+/** The annotations Accept puts on its change: AI text is recorded beside the note, and a schema import is not AI text. */
+function acceptedAs({ claude, fromConnection }: Proposal) {
+  return [isolateHistory.of("full"), accepting.of(true), ...(fromConnection === undefined ? [aiWritten.of(author(claude))] : [])];
+}
+
 /** What wrote the text, for the note's authorship record. */
 export function author(claude?: AIClaudeState): AuthorshipSource {
   const at = new Date().toISOString();
@@ -240,7 +248,7 @@ export function acceptHunk(view: EditorView, id: number): void {
   view.dispatch({
     changes: { from: hunk.from, to: hunk.to, insert: hunk.insert },
     effects: markHunk.of({ id, state: "accepted" }),
-    annotations: [isolateHistory.of("full"), accepting.of(true), aiWritten.of(author(proposal.claude))],
+    annotations: acceptedAs(proposal),
     userEvent: "input.ai",
   });
   closeIfSettled(view);
@@ -261,7 +269,7 @@ export function acceptAll(view: EditorView): boolean {
   view.dispatch({
     changes: clear.map(({ from, to, insert }) => ({ from, to, insert })),
     effects: clear.length === pending.length ? closeProposal.of(null) : clear.map(({ id }) => markHunk.of({ id, state: "accepted" })),
-    annotations: [isolateHistory.of("full"), accepting.of(true), aiWritten.of(author(proposal.claude))],
+    annotations: acceptedAs(proposal),
     userEvent: "input.ai",
   });
   return true;
@@ -367,7 +375,8 @@ function drawBody(view: EditorView, proposal: Proposal): HTMLElement {
 export const money = (dollars: number) => (dollars < 0.01 ? "under $0.01" : `about $${dollars.toFixed(2)}`);
 
 /** The line under a proposal: that the text stayed, or what the run cost. */
-function whereItWent({ claude, usage }: Proposal): string | null {
+function whereItWent({ claude, usage, fromConnection }: Proposal): string | null {
+  if (fromConnection !== undefined) return `From ${fromConnection}`;
   if (!claude) return "Stays on this Mac";
   if (!usage) return null;
   const { input, output, cacheRead, cacheWrite } = usage;
@@ -389,9 +398,10 @@ class ProposalWidget extends WidgetType {
     const { proposal } = this;
     const dom = element("section", proposal.popover ? "cm-proposal cm-proposal-popover" : "cm-proposal");
     dom.setAttribute("role", "region");
-    dom.setAttribute("aria-label", "AI proposal");
+    dom.setAttribute("aria-label", proposal.fromConnection === undefined ? "AI proposal" : `Schema from ${proposal.fromConnection}`);
     const head = element("header", "cm-proposal-head");
-    head.append(element("span", "cm-proposal-kicker", proposal.popover && proposal.status === "done" ? "Explanation" : statusWords[proposal.status]));
+    const reading = proposal.fromConnection !== undefined && proposal.status === "writing";
+    head.append(element("span", "cm-proposal-kicker", reading ? "Reading" : proposal.popover && proposal.status === "done" ? "Explanation" : statusWords[proposal.status]));
     if (proposal.status === "asking") {
       head.append(
         button("Send", "Send", () => {

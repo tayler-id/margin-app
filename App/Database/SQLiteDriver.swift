@@ -129,8 +129,10 @@ final class SQLiteDriver: DatabaseDriver, @unchecked Sendable {
         }
     }
 
+    /// Tables and indexes only, as Import Schema promises. A view or trigger would read back as a
+    /// statement Margin cannot check, and a trigger's body holds semicolons of its own.
     func schema() async throws -> String {
-        let result = try await run("SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid", limit: 100_000, timeout: .seconds(30))
+        let result = try await run("SELECT sql FROM sqlite_master WHERE type IN ('table', 'index') AND sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid", limit: 100_000, timeout: .seconds(30))
         return result.rows.compactMap { $0.first ?? nil }.map { "\($0);\n" }.joined()
     }
 }

@@ -19,6 +19,13 @@ struct QueryReply: Codable, Equatable, Sendable {
     var failure: String?
 }
 
+/// The reply to importSchema: the connection's tables and indexes as DDL, or why not.
+struct SchemaReply: Codable, Equatable, Sendable {
+    var sql: String?
+    var engine: DatabaseEngine?
+    var failure: String?
+}
+
 /// Runs what a note asks, and only when the user pressed Run (SPEC "Databases").
 @MainActor final class DatabaseRunner {
     private static let rowCap = 1000
@@ -62,6 +69,21 @@ struct QueryReply: Codable, Equatable, Sendable {
             return QueryReply(failure: "Stopped.")
         } catch {
             return QueryReply(failure: "Margin could not run this.")
+        }
+    }
+
+    /// Reads a connection's schema for Import Schema, always read-only, as reading changes nothing.
+    func schema(named name: String) async -> SchemaReply {
+        guard var connection = try? store.named(name) else { return SchemaReply(failure: "No connection named \(name) on this Mac.") }
+        connection.allowWrites = false
+        do {
+            return SchemaReply(sql: try await driver(for: connection).schema(), engine: connection.engine)
+        } catch DatabaseFailure.refused(let reason) {
+            return SchemaReply(failure: reason)
+        } catch DatabaseFailure.timedOut {
+            return SchemaReply(failure: "Reading the schema ran past 30 seconds, so Margin stopped it.")
+        } catch {
+            return SchemaReply(failure: "Margin could not read this schema.")
         }
     }
 

@@ -237,6 +237,7 @@ export type WebToNative =
   | { type: "aiAskRead"; question: string }
   /** Asks what a note's `connection:` means on this Mac. */
   | { type: "queryTarget"; connection: string }
+  | { type: "importSchema"; connection: string }
   /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
   | { type: "runQuery"; connection: string; sql: string; confirmed: boolean }
   | { type: "cancelQuery"; connection: string }
@@ -575,6 +576,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "aiAskRead":
       return r.done({ type, question: r.string("question") });
     case "queryTarget":
+    case "importSchema":
     case "cancelQuery":
       return r.done({ type, connection: r.string("connection") });
     case "runQuery":
@@ -689,6 +691,23 @@ export function decodeQueryTarget(json: unknown): QueryTarget | null {
   if (!r.has("target")) return r.done(null);
   const row = r.object("target");
   return r.done(row.done({ name: row.string("name"), engine: row.string("engine"), environment: row.oneOf("environment", environments), allowWrites: row.boolean("allowWrites") }));
+}
+
+export interface SchemaReply {
+  sql?: string;
+  engine?: string;
+  failure?: string;
+}
+
+/** The reply to importSchema. */
+export function decodeSchemaReply(json: unknown): SchemaReply {
+  if (!isFields(json)) throw new BridgeError("importSchema reply must be an object");
+  const r = new Reader(json, "importSchema reply");
+  const reply: SchemaReply = {};
+  if (r.has("sql")) reply.sql = r.string("sql");
+  if (r.has("engine")) reply.engine = r.string("engine");
+  if (r.has("failure")) reply.failure = r.string("failure");
+  return r.done(reply);
 }
 
 export interface QueryReply {

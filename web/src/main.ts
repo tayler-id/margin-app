@@ -3,7 +3,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -12,6 +12,7 @@ import { renderDocument } from "./export";
 import { resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
+import { connectSchema } from "./editor/import-schema";
 import { connectQuery } from "./editor/query";
 import { connectResults, queryResults } from "./editor/query-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
@@ -35,7 +36,7 @@ import { StateCache } from "./editor/state-cache";
 import { editorLanguage } from "./editor/syntax";
 import { slashKeycaps, slashSource } from "./editor/slash";
 import { wikilinkSource } from "./editor/wikilinks";
-import { profileOf } from "./flavors/front-matter";
+import { profileOf, sqlOf } from "./flavors/front-matter";
 import { profiles } from "./flavors/names";
 import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, reconcile } from "./preview/blocks";
@@ -118,6 +119,11 @@ connectQuery({
   run: async (connection, sql, confirmed) => decodeQueryReply(await post({ type: "runQuery", connection, sql, confirmed })),
   notice: (text) => showToast(text),
   focus: () => view.focus(),
+});
+connectSchema({
+  schema: async (connection) => decodeSchemaReply(await post({ type: "importSchema", connection })),
+  dialectOf: (note) => sqlOf(note, parseDialect(prefs.sqlDialect) ?? defaultDialect).dialect,
+  notice: (text) => showToast(text),
 });
 connectResults({
   cancel: (connection) => void post({ type: "cancelQuery", connection }),

@@ -29,8 +29,8 @@ final class DatabaseRunnerTests: XCTestCase {
     }
 
     @discardableResult
-    private func add(_ name: String = "local", writes: Bool = false, environment: DatabaseEnvironment = .development, password: String? = nil) throws -> Connection {
-        let connection = Connection(id: UUID(), name: name, engine: .sqlite, host: "", port: nil, database: database, user: nil, environment: environment, allowWrites: writes)
+    private func add(_ name: String = "local", writes: Bool = false, environment: DatabaseEnvironment = .development, password: String? = nil, path: String? = nil) throws -> Connection {
+        let connection = Connection(id: UUID(), name: name, engine: .sqlite, host: "", port: nil, database: path ?? database, user: nil, environment: environment, allowWrites: writes)
         try store.add(connection, password: password)
         return connection
     }
@@ -171,6 +171,31 @@ final class DatabaseRunnerTests: XCTestCase {
         XCTAssertEqual(catcher.opened.first?.writes, false)
         XCTAssertEqual(catcher.limit, 1000)
         XCTAssertEqual(catcher.timeout, .seconds(30))
+    }
+
+    func testImportSchemaReadsTheConnectionAndNamesItsEngine() async throws {
+        try add()
+        let reply = await runner.schema(named: "local")
+        XCTAssertEqual(reply, SchemaReply(sql: "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT);\n", engine: .sqlite))
+    }
+
+    func testImportSchemaOpensReadOnlyWhereWritesAreOn() async throws {
+        let catcher = Catcher()
+        runner.makeDriver = { _ in catcher }
+        try add(writes: true)
+        _ = await runner.schema(named: "local")
+        XCTAssertEqual(catcher.opened.map(\.writes), [false])
+    }
+
+    func testImportSchemaNamesAConnectionThisMacDoesNotHave() async {
+        let reply = await runner.schema(named: "staging")
+        XCTAssertEqual(reply, SchemaReply(failure: "No connection named staging on this Mac."))
+    }
+
+    func testImportSchemaSaysWhatTheDatabaseRefused() async throws {
+        try add(path: folder.appendingPathComponent("absent.db").path)
+        let reply = await runner.schema(named: "local")
+        XCTAssertEqual(reply, SchemaReply(failure: "unable to open database file"))
     }
 
     func testAPasswordNeverReachesAReply() async throws {

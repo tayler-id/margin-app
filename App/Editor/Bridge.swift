@@ -10,8 +10,9 @@ enum FontFamily: String, Codable, Sendable { case system, monospaced, serif }
 /// The dialect for notes whose front matter names none (SPEC "Schema blocks").
 enum SQLDialect: String, Codable, CaseIterable, Sendable {
     case postgresql13 = "postgresql 13", postgresql14 = "postgresql 14", postgresql15 = "postgresql 15", postgresql16 = "postgresql 16", postgresql17 = "postgresql 17"
+    case sqlite
 
-    var title: String { rawValue.replacingOccurrences(of: "postgresql", with: "PostgreSQL") }
+    var title: String { self == .sqlite ? "SQLite" : rawValue.replacingOccurrences(of: "postgresql", with: "PostgreSQL") }
 }
 
 struct TextSelection: Codable, Equatable, Sendable {
@@ -201,6 +202,7 @@ struct AskPassage: Codable, Equatable, Sendable {
 }
 
 struct QueryTargetRead: Codable, Equatable, Sendable { var connection: String }
+struct ImportSchema: Codable, Equatable, Sendable { var connection: String }
 struct RunQuery: Codable, Equatable, Sendable {
     var connection: String
     var sql: String
@@ -410,6 +412,7 @@ enum WebToNative: Equatable, Sendable {
     case agentDone(AgentDone)
     case aiAskRead(AskRead)
     case queryTarget(QueryTargetRead)
+    case importSchema(ImportSchema)
     case runQuery(RunQuery)
     case cancelQuery(CancelQuery)
     case copyText(CopyText)
@@ -656,6 +659,7 @@ extension WebToNative: Codable {
         case "agentDone": self = .agentDone(try decodeStrict(AgentDone.self, from: decoder, envelope: ["type"]))
         case "aiAskRead": self = .aiAskRead(try decodeStrict(AskRead.self, from: decoder, envelope: ["type"]))
         case "queryTarget": self = .queryTarget(try decodeStrict(QueryTargetRead.self, from: decoder, envelope: ["type"]))
+        case "importSchema": self = .importSchema(try decodeStrict(ImportSchema.self, from: decoder, envelope: ["type"]))
         case "runQuery": self = .runQuery(try decodeStrict(RunQuery.self, from: decoder, envelope: ["type"]))
         case "cancelQuery": self = .cancelQuery(try decodeStrict(CancelQuery.self, from: decoder, envelope: ["type"]))
         case "copyText": self = .copyText(try decodeStrict(CopyText.self, from: decoder, envelope: ["type"]))
@@ -683,6 +687,7 @@ extension WebToNative: Codable {
         case .agentDone: "agentDone"
         case .aiAskRead: "aiAskRead"
         case .queryTarget: "queryTarget"
+        case .importSchema: "importSchema"
         case .runQuery: "runQuery"
         case .cancelQuery: "cancelQuery"
         case .copyText: "copyText"
@@ -708,6 +713,7 @@ extension WebToNative: Codable {
         case .agentDone(let payload): try payload.encode(to: encoder)
         case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .queryTarget(let payload): try payload.encode(to: encoder)
+        case .importSchema(let payload): try payload.encode(to: encoder)
         case .runQuery(let payload): try payload.encode(to: encoder)
         case .cancelQuery(let payload): try payload.encode(to: encoder)
         case .copyText(let payload): try payload.encode(to: encoder)

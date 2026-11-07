@@ -275,6 +275,8 @@ Margin runs a note's ` ```sql ` blocks against a database the user set up (D27 t
 
 **Results.** They draw under the block as a widget and never enter the file, capped at 1,000 rows, with a 30-second timeout and Esc to cancel. PostgreSQL stops sending at the cap, and its own `statement_timeout`, set a second past Margin's at the start of every run, stops a statement Margin lost hold of. A confirmed write runs statement by statement, each committing on its own as in SQLite, and the last statement's result shows. A run that leaves a transaction open is rolled back, and says so. Insert as Table writes them, as one undo step, and Copy as CSV copies them, with an apostrophe before a value a spreadsheet would run as a formula.
 
+**Import Schema.** The palette's Import Schema reads the note's connection on a read-only open and proposes its tables, constraints and indexes as one ` ```sql ` block below the caret. SQLite gives its own CREATE statements for tables and indexes. PostgreSQL's come from the catalog, enum types first, with a serial column written as serial and views, functions and triggers left out. Only Accept changes the note, and the text is not recorded as AI text. `sql: sqlite` in front matter checks a note as SQLite, which takes any word as a type.
+
 ### Out of scope for v1
 
 Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.

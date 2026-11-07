@@ -1,7 +1,7 @@
 import type { KeyChordRow, NativeCommand, ResolvedKeys, SavedCommandRow } from "../bridge/protocol";
 import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resolution, resolveKeys, type UserBindings } from "./keys";
 import { aiCommands } from "../ai/commands";
-import { editorCommands, groupOrder } from "./table";
+import { databaseCommands, editorCommands, groupOrder } from "./table";
 
 let native: readonly CommandSpec[] = [];
 let aiOn = false;
@@ -12,7 +12,7 @@ let current: Resolution | undefined;
 /** Every command, in the order the sheet and the palette list them. */
 export function allCommands(): readonly CommandSpec[] {
   const yours = saved.map(({ id, title }): CommandSpec => ({ id: id as CommandId, title, place: "editor", owner: "web", group: "AI", defaultKeys: [] }));
-  return [...native, ...editorCommands, ...(aiOn ? [...aiCommands, ...yours] : [])];
+  return [...native, ...editorCommands, ...databaseCommands, ...(aiOn ? [...aiCommands, ...yours] : [])];
 }
 
 export function resolved(): Resolution {

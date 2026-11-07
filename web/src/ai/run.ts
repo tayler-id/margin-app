@@ -52,6 +52,12 @@ function estimate(text: string, context: readonly AIContextRow[], { rates }: AIC
   return money((tokens * rates.input + read * rates.cacheWrite + tokens * rates.output) / 1_000_000);
 }
 
+/** A run number no other proposal holds, for a proposal that is not an AI run. */
+export function takeRun(): number {
+  nextRun += 1;
+  return nextRun - 1;
+}
+
 export function connectAI(next: AIHost): void {
   host = next;
   connectCancel((run) => next.post({ type: "aiCancel", run }));

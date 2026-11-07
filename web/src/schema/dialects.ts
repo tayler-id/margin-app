@@ -1,4 +1,4 @@
-export type DialectId = "postgresql";
+export type DialectId = "postgresql" | "sqlite";
 
 export type Feature = "nullsNotDistinct" | "columnCompression" | "multirange";
 
@@ -10,6 +10,8 @@ export interface Dialect {
   /** Each feature that came within the versions Margin holds, with its first version. */
   readonly features: ReadonlyMap<Feature, number>;
   readonly maxIdentifier: number;
+  /** SQLite takes any word as a type, so no type is unknown there. */
+  readonly anyType: boolean;
 }
 
 const versions = [13, 14, 15, 16, 17] as const;
@@ -33,7 +35,7 @@ const features: ReadonlyMap<Feature, number> = new Map<Feature, number>([
   ["nullsNotDistinct", 15],
 ]);
 
-const dialects: ReadonlyMap<number, Dialect> = new Map(versions.map((version) => [version, { id: "postgresql", version, types, features, maxIdentifier: 63 }]));
+const dialects: ReadonlyMap<number, Dialect> = new Map(versions.map((version) => [version, { id: "postgresql", version, types, features, maxIdentifier: 63, anyType: false }]));
 
 function held(version: number): Dialect | undefined {
   return dialects.get(version);
@@ -43,8 +45,12 @@ const newest = held(versions[versions.length - 1] ?? 0);
 if (!newest) throw new Error("no dialect is held");
 export const defaultDialect: Dialect = newest;
 
-/** Reads `postgresql 16`. A name alone means the newest version. */
+/** For a note that holds a SQLite schema, as Import Schema gives one. */
+export const sqliteDialect: Dialect = { id: "sqlite", version: 3, types: new Map(), features: new Map(), maxIdentifier: Number.MAX_SAFE_INTEGER, anyType: true };
+
+/** Reads `postgresql 16`, or `sqlite`. A name alone means the newest version. */
 export function parseDialect(text: string): Dialect | undefined {
+  if (/^\s*sqlite3?\s*$/i.test(text)) return sqliteDialect;
   const match = /^\s*(?:postgresql|postgres)(?:\s+(\d+))?\s*$/i.exec(text);
   if (!match) return undefined;
   return match[1] === undefined ? defaultDialect : held(Number(match[1]));
@@ -62,6 +68,7 @@ export function hasFeature(dialect: Dialect, feature: Feature): boolean {
 /** Whether a type is built in, by its name as written. An array counts as its element type. */
 export function hasType(dialect: Dialect, name: string): boolean {
   const base = name.toLowerCase().replace(/(?:\[\])+$/, "").replace(/\s+/g, " ").trim();
+  if (dialect.anyType) return true;
   const first = dialect.types.get(base);
   return first !== undefined && first <= dialect.version;
 }
@@ -105,5 +112,5 @@ export function typeArrivesLater(dialect: Dialect, name: string): number | undef
 }
 
 export function dialectName(dialect: Dialect): string {
-  return `PostgreSQL ${dialect.version}`;
+  return dialect.id === "sqlite" ? "SQLite" : `PostgreSQL ${dialect.version}`;
 }

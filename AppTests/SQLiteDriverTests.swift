@@ -223,6 +223,17 @@ final class SQLiteDriverTests: XCTestCase {
         XCTAssertFalse(schema.contains("sqlite_sequence"), schema)
     }
 
+    /// web/src/schema/import.test.ts reads this same file back, so the two halves of Import Schema meet.
+    func testSchemaGivesTheImportFixtureAndLeavesOutViewsAndTriggers() async throws {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("web/src/schema/import-fixtures/sqlite-import.sql")
+        let tables = try String(contentsOf: fixture, encoding: .utf8)
+        try FileManager.default.removeItem(at: file)
+        try direct(tables + "CREATE VIEW long_books AS SELECT * FROM books WHERE pages > 500; CREATE TRIGGER books_touch AFTER UPDATE ON books BEGIN UPDATE books SET price = price WHERE id = NEW.id; END;")
+        let driver = try await driver()
+        let schema = try await driver.schema()
+        XCTAssertEqual(schema, tables)
+    }
+
     func testSchemaReturnsTheCreateStatements() async throws {
         let driver = try await driver()
         let schema = try await driver.schema()

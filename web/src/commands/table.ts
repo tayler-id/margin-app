@@ -12,6 +12,9 @@ function row(id: string, title: string, group: string, keys: readonly KeyChord[]
 const fixed = { fixed: true } as const;
 const headings = [1, 2, 3, 4, 5, 6].map((level) => row(`heading${level}`, `Heading ${level}`, "Blocks", [chord(String(level), "cmd", "alt")]));
 
+/** Commands over a note's connection. They have no default key, so they live in the palette. */
+export const databaseCommands: readonly CommandSpec[] = [{ id: "database.importSchema" as CommandId, title: "Import Schema", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] }];
+
 /** Every command the editor runs, in the order the shortcut sheet lists each group. */
 export const editorCommands: readonly CommandSpec[] = [
   row("continueList", "Continue a list or quote", "Lists", [chord("Enter")], fixed),

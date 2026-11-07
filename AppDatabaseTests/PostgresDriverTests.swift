@@ -21,10 +21,10 @@ final class PostgresDriverTests: XCTestCase {
 
     /// psql, so a check never trusts the driver for what the server holds.
     @discardableResult
-    private func psql(_ sql: String) throws -> String {
+    private func psql(_ sql: String, database: String = "postgres") throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "\(server.bin)/psql")
-        process.arguments = ["-h", "127.0.0.1", "-p", "\(server.port)", "-U", "margin", "-d", "postgres", "-Atqc", sql]
+        process.arguments = ["-h", "127.0.0.1", "-p", "\(server.port)", "-U", "margin", "-d", database, "-Atqc", sql]
         process.environment = ["PGPASSWORD": server.password, "PGSSLMODE": "require"]
         let output = Pipe()
         process.standardOutput = output
@@ -78,6 +78,32 @@ final class PostgresDriverTests: XCTestCase {
         guard let port = env["MARGIN_PG_PORT"].flatMap({ Int($0) }), let password = env["MARGIN_PG_PASSWORD"], let ca = env["MARGIN_PG_CA"], let bin = env["MARGIN_PG_BIN"] else { throw NoServer() }
         server = Server(port: port, password: password, anchor: try Data(contentsOf: URL(fileURLWithPath: ca)), bin: bin)
         try psql("DROP TABLE IF EXISTS notes; CREATE TABLE notes (id int PRIMARY KEY, title text); INSERT INTO notes VALUES (1, 'First'), (2, NULL), (3, 'Third')")
+    }
+
+    private static let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+
+    /// web/src/schema/import.test.ts reads the same fixture back, so the two halves of Import Schema meet.
+    /// A mismatch leaves what the driver gave in build/, to read before it replaces the fixture.
+    func testSchemaGivesTheImportFixture() async throws {
+        try psql("DROP DATABASE IF EXISTS import_fixture")
+        try psql("CREATE DATABASE import_fixture")
+        try psql("""
+            CREATE TYPE mood AS ENUM ('calm', 'busy');
+            CREATE TABLE authors (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name text NOT NULL UNIQUE, born date);
+            CREATE TABLE books (id bigserial PRIMARY KEY, author_id integer NOT NULL REFERENCES authors (id) ON DELETE CASCADE, title varchar(200) NOT NULL, pages integer CHECK (pages > 0), feeling mood DEFAULT 'calm', price numeric(8,2) DEFAULT 0, made timestamptz DEFAULT now());
+            CREATE INDEX books_author ON books (author_id);
+            CREATE UNIQUE INDEX books_title ON books (lower(title));
+            CREATE VIEW long_books AS SELECT * FROM books WHERE pages > 500;
+            CREATE SEQUENCE spare;
+            """, database: "import_fixture")
+        var target = connection()
+        target.database = "import_fixture"
+        let driver = PostgresDriver(transport: transport)
+        try await driver.open(target, password: server.password)
+        let schema = try await driver.schema()
+        let expected = (try? String(contentsOf: Self.repository.appendingPathComponent("web/src/schema/import-fixtures/postgres-import.sql"), encoding: .utf8)) ?? ""
+        if schema != expected { try schema.write(to: Self.repository.appendingPathComponent("build/postgres-import.actual.sql"), atomically: true, encoding: .utf8) }
+        XCTAssertEqual(schema, expected)
     }
 
     func testItReadsATableOverVerifiedTLS() async throws {

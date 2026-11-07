@@ -25,15 +25,16 @@ const types: Record<string, string> = {
  */
 export async function openEditorPage(
   page: Page,
-  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown } = {},
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply }) => {
       const sent: unknown[] = [];
       const postMessage = (message: { type: string }) => {
         sent.push(message);
         if (message.type === "listNotes") return Promise.resolve({ ids: noteIds });
         if (message.type === "aiPrepare") return Promise.resolve(aiPrepared);
+        if (message.type === "importSchema") return schemaReply === "hold" ? new Promise(() => {}) : Promise.resolve(schemaReply);
         if (message.type === "pasteImage") {
           const reply = imageReplies.shift();
           return new Promise((resolve, reject) =>
@@ -49,6 +50,7 @@ export async function openEditorPage(
     },
     {
       aiPrepared: options.aiPrepared ?? { context: [] },
+      schemaReply: options.schemaReply ?? { failure: "No schema reply in this test" },
       rejectSaves: options.rejectSaves ?? false,
       saveReplies: options.saveReplies ?? [],
       holdSaves: options.holdSaves ?? false,

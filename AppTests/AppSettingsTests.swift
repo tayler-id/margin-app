@@ -43,6 +43,15 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).editor.sqlDialect, .postgresql15)
     }
 
+    /// The raw value is what the page's parseDialect reads, so a note checks SQLite's types.
+    func testSQLiteCanBeTheDefaultDialect() {
+        let storage = MemorySettings()
+        AppSettings(defaults: storage).apply(.sqlDialect(.sqlite))
+        XCTAssertEqual(AppSettings(defaults: storage).editor.sqlDialect, .sqlite)
+        XCTAssertEqual(SQLDialect.sqlite.rawValue, "sqlite")
+        XCTAssertEqual(SQLDialect.allCases.map(\.title), ["PostgreSQL 13", "PostgreSQL 14", "PostgreSQL 15", "PostgreSQL 16", "PostgreSQL 17", "SQLite"])
+    }
+
     func testASavedDialectMarginDoesNotHoldFallsBackToTheNewest() {
         let storage = MemorySettings()
         storage.set("oracle 19", forKey: "sqlDialect")

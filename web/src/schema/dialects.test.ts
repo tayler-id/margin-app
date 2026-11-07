@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { sqlOf } from "../flavors/front-matter";
-import { canonicalType, defaultDialect, dialectName, firstVersion, hasFeature, hasType, parseDialect, typeArrivesLater, type Dialect } from "./dialects";
+import { canonicalType, defaultDialect, dialectName, firstVersion, hasFeature, hasType, parseDialect, sqliteDialect, typeArrivesLater, type Dialect } from "./dialects";
 
 const version = (text: string): number | undefined => parseDialect(text)?.version;
 const dialect = (text: string): Dialect => {
@@ -135,5 +135,20 @@ describe("sqlOf", () => {
 
   test("front matter that does not parse takes the default without a word", () => {
     expect(sqlOf("---\nsql: [\n---\n", fallback)).toEqual({ dialect: fallback });
+  });
+});
+
+describe("the SQLite dialect", () => {
+  test("is named sqlite or sqlite3", () => {
+    expect(parseDialect("sqlite")).toBe(sqliteDialect);
+    expect(parseDialect(" SQLite3 ")).toBe(sqliteDialect);
+    expect(dialectName(sqliteDialect)).toBe("SQLite");
+  });
+
+  test("takes any type, as SQLite does", () => {
+    expect(hasType(sqliteDialect, "blob")).toBe(true);
+    expect(hasType(sqliteDialect, "whatever you like")).toBe(true);
+    expect(hasType(defaultDialect, "whatever you like")).toBe(false);
+    expect(typeArrivesLater(sqliteDialect, "int4multirange")).toBeUndefined();
   });
 });

@@ -84,6 +84,7 @@ final class BridgeFixtureTests: XCTestCase {
             "agentDone": .agentDone(AgentDone(ids: [1, 2])),
             "aiAskRead": .aiAskRead(AskRead(question: "What are the tiers?")),
             "queryTarget": .queryTarget(QueryTargetRead(connection: "staging")),
+            "importSchema": .importSchema(ImportSchema(connection: "staging")),
             "runQuery": .runQuery(RunQuery(connection: "staging", sql: "SELECT 1", confirmed: false)),
             "cancelQuery": .cancelQuery(CancelQuery(connection: "staging")),
             "copyText": .copyText(CopyText(text: "a,b\r\n")),
@@ -101,13 +102,15 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed"])
         try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
         try assertFixture("replies/queryTarget.json", decodesTo: QueryTargetReply(target: QueryTargetInfo(name: "staging", engine: .sqlite, environment: .production, allowWrites: true)))
         try assertFixture("replies/queryTarget-missing.json", decodesTo: QueryTargetReply())
         try assertFixture("replies/runQuery.json", decodesTo: QueryReply(columns: ["id", "title"], rows: [["1", "First"], ["2", nil]]))
         try assertFixture("replies/runQuery-failed.json", decodesTo: QueryReply(failure: "no such table: nowhere"))
+        try assertFixture("replies/importSchema.json", decodesTo: SchemaReply(sql: "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT);\n", engine: .sqlite))
+        try assertFixture("replies/importSchema-failed.json", decodesTo: SchemaReply(failure: "No connection named staging on this Mac."))
         try assertFixture("replies/aiDependsRead.json", decodesTo: DependsRows(rows: [DependsRow(id: NoteID(relativePath: "Plan.md"), target: "Spec", dependency: NoteID(relativePath: "Spec.md"), state: .changed), DependsRow(id: NoteID(relativePath: "Old.md"), target: "Gone", state: .missing)]))
         try assertFixture("replies/aiAskRead.json", decodesTo: AskNotes(passages: [AskPassage(id: NoteID(relativePath: "Plan.md"), heading: "Pricing", text: "## Pricing\n\nTiers start at 9."), AskPassage(id: NoteID(relativePath: "Team.md"), text: "Ada writes.")], context: [AIPreparedContext(title: "Project instructions", words: 3, bytes: 21)]))
         try assertFixture("replies/aiAcrossRead.json", decodesTo: AcrossNotes(notes: [AcrossNote(id: NoteID(relativePath: "A.md"), text: "Acme\n", digest: "abc123"), AcrossNote(id: NoteID(relativePath: "Private/B.md"), problem: "Private is kept out of AI by .margin/ai.json.")], context: [AIPreparedContext(title: "Project instructions", words: 3, bytes: 21)]))
