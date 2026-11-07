@@ -231,7 +231,16 @@ A coding agent connects to Margin over MCP, on this Mac only (D31). Connections 
 
 **What it cannot do.** Nothing an agent sends reaches a file without the user's Accept. Every proposal waits in the same review as Change Across Notes, for the open note too, so one write path checks every file's hash. A later edit from the same agent builds on its first, so the user reviews a note once. A button in the footer says how many wait, and Review Agent Proposals reaches them from ⌘J. Cancel keeps them, and Reject All drops them. A proposed note never lands on a path that exists. A folder switch drops the queue, and at most 50 wait. A note kept out of AI never appears, in results or by path. A path outside the notes folder is refused, and so is a symlink that leads out of it. A note's marked passages come back as `(protected)`. A `find` that matches only inside a passage answers `stale`, the same as no match, so an agent cannot test guesses at it.
 
-**Command line.** `margin search`, `read`, `list` and `propose` print JSON and exit non-zero with a reason, for an agent without MCP.
+**Command line.** For an agent without MCP, each command makes one tool call and prints JSON on stdout. A failure prints `margin: <reason>` on stderr and exits 1, so a stale edit reads the same as it does over MCP. A message holds 8 MB, and a longer note fails with that reason.
+
+```sh
+margin search <words>
+margin list [folder]
+margin read <path>
+margin outline <path>
+margin propose <path> --find <text> --replace <text> --why <text>
+margin propose --new --title <text> --why <text> [--folder <folder>] < text
+```
 
 **Settings.** An Agents pane holds the switch, a copy button with the setup for Claude Code, Codex and any MCP client, and the recent events, so the user sees what each agent read and proposed. It says plainly that the switch is not a security boundary: notes are plain files, and an agent can read them from disk with no connection at all. What the connection adds is search, structure and reviewed edits.
 

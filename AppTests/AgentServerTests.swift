@@ -374,7 +374,158 @@ final class AgentHelperTests: XCTestCase {
     func testAnUnknownCommandSaysHowToUseIt() throws {
         let result = try run(["fly"], input: "")
         XCTAssertEqual(result.status, 1)
-        XCTAssertEqual(result.error, "margin: usage: margin mcp\n")
+        XCTAssertTrue(result.error.hasPrefix("margin: usage:"), result.error)
     }
 }
 
+
+/// The helper as a plain command, for an agent without MCP, against a server that answers like Margin.
+final class AgentCommandLineTests: XCTestCase {
+    private var path: String!
+    private var server: AgentServer!
+    private var helper: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/margin") }
+
+    private struct FakeMargin: AgentToolbox {
+        func call(_ tool: String, _ arguments: [String: String], client: String) async -> AgentResult {
+            let got = arguments.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: ";")
+            switch tool {
+            case "read_note":
+                switch arguments["path"] {
+                case "Gone.md": return .failure("No note at Gone.md.")
+                case "Long.md": return .text(String(repeating: "x", count: 1_000_000))
+                default: return .text("Note text\n")
+                }
+            case "propose_edit": return arguments["find"] == "old" ? .stale("stale: find matches 0 times, and it must match once. Read the note again.") : .text("\(client) \(got)")
+            default: return .text(#"{"notes":[{"path":"\#(client) \#(tool) \#(got)"}]}"#)
+            }
+        }
+    }
+
+    override func setUp() async throws {
+        path = NSTemporaryDirectory() + "c\(UUID().uuidString.prefix(8)).sock"
+        server = AgentServer(path: path) { line, session in await AgentRPC.answer(line, session: session, tools: FakeMargin()) }
+    }
+
+    override func tearDown() async throws {
+        server.stop()
+        unlink(path)
+    }
+
+    private func run(_ arguments: [String], input: String = "") throws -> (output: String, error: String, status: Int32) {
+        let process = Process()
+        process.executableURL = helper
+        process.arguments = arguments
+        process.environment = ["MARGIN_AGENT_SOCKET": path, "MARGIN_AGENT_NO_LAUNCH": "1"]
+        let (feed, output, error) = (Pipe(), Pipe(), Pipe())
+        process.standardInput = feed
+        process.standardOutput = output
+        process.standardError = error
+        try process.run()
+        feed.fileHandleForWriting.write(Data(input.utf8))
+        try feed.fileHandleForWriting.close()
+        let printed = output.fileHandleForReading.readDataToEndOfFile()
+        let reason = error.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return (String(decoding: printed, as: UTF8.self), String(decoding: reason, as: UTF8.self), process.terminationStatus)
+    }
+
+    func testSearchPrintsTheToolsJSON() throws {
+        try server.start()
+        let result = try run(["search", "pricing", "tiers"])
+        XCTAssertEqual(result.status, 0)
+        XCTAssertEqual(result.output, #"{"notes":[{"path":"margin-cli search_notes query=pricing tiers"}]}"# + "\n")
+    }
+
+    func testListTakesAFolder() throws {
+        try server.start()
+        XCTAssertEqual(try run(["list"]).output, #"{"notes":[{"path":"margin-cli list_notes "}]}"# + "\n")
+        XCTAssertEqual(try run(["list", "Work"]).output, #"{"notes":[{"path":"margin-cli list_notes folder=Work"}]}"# + "\n")
+    }
+
+    func testReadPrintsTheNoteAsJSON() throws {
+        try server.start()
+        let result = try run(["read", "Plan.md"])
+        XCTAssertEqual(result.status, 0)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: String])
+        XCTAssertEqual(json, ["path": "Plan.md", "text": "Note text\n"])
+    }
+
+    func testAFailureExitsNonZeroWithItsReason() throws {
+        try server.start()
+        let result = try run(["read", "Gone.md"])
+        XCTAssertEqual(result.status, 1)
+        XCTAssertEqual(result.output, "")
+        XCTAssertEqual(result.error, "margin: No note at Gone.md.\n")
+    }
+
+    func testProposeSendsAnEdit() throws {
+        try server.start()
+        let result = try run(["propose", "Plan.md", "--find", "May", "--replace", "June", "--why", "Moved"])
+        XCTAssertEqual(result.status, 0)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: String])
+        XCTAssertEqual(json, ["result": "margin-cli find=May;path=Plan.md;replace=June;why=Moved"])
+    }
+
+    func testAStaleEditSaysSo() throws {
+        try server.start()
+        let result = try run(["propose", "Plan.md", "--find", "old", "--replace", "new", "--why", "w"])
+        XCTAssertEqual(result.status, 1)
+        XCTAssertTrue(result.error.hasPrefix("margin: stale:"))
+    }
+
+    func testProposeANoteReadsItsTextFromStdin() throws {
+        try server.start()
+        let result = try run(["propose", "--new", "--title", "Idea", "--why", "Keeps it", "--folder", "Work"], input: "A thought.\n")
+        XCTAssertEqual(result.status, 0)
+        XCTAssertTrue(result.output.contains("margin-cli propose_note folder=Work;text=A thought.\\n;title=Idea;why=Keeps it"), result.output)
+    }
+
+    func testOutlinePrintsTheToolsJSON() throws {
+        try server.start()
+        XCTAssertEqual(try run(["outline", "Plan.md"]).output, #"{"notes":[{"path":"margin-cli outline path=Plan.md"}]}"# + "\n")
+    }
+
+    func testAnAnswerLongerThanOneReadArrivesWhole() throws {
+        try server.start()
+        let result = try run(["read", "Long.md"])
+        XCTAssertEqual(result.status, 0)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(result.output.utf8)) as? [String: String])
+        XCTAssertEqual(json["text"]?.count, 1_000_000)
+    }
+
+    func testAnEmptyReplacementDeletesTheText() throws {
+        try server.start()
+        let result = try run(["propose", "Plan.md", "--find", "May", "--replace", "", "--why", "Cut"])
+        XCTAssertEqual(result.status, 0, result.error)
+        XCTAssertTrue(result.output.contains("find=May;path=Plan.md;replace=;why=Cut"), result.output)
+    }
+
+    func testANoteOverTheLineLimitFailsWithAReason() throws {
+        try server.start()
+        let result = try run(["propose", "--new", "--title", "Big", "--why", "w"], input: String(repeating: "x", count: 9_000_000))
+        XCTAssertEqual(result.status, 1)
+        XCTAssertEqual(result.error, "margin: Margin closed the connection before it answered. A message can hold 8 MB.\n")
+    }
+
+    func testAProtocolErrorExitsNonZeroWithItsReason() throws {
+        server = AgentServer(path: path) { _, _ in Data(#"{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"No such method."}}"#.utf8) }
+        try server.start()
+        let result = try run(["list"])
+        XCTAssertEqual(result.status, 1)
+        XCTAssertEqual(result.error, "margin: No such method.\n")
+    }
+
+    func testAMissingArgumentSaysHow() throws {
+        for arguments in [[], ["search"], ["read"], ["read", "a", "b"], ["outline"], ["list", "a", "b"], ["propose"], ["propose", "Plan.md", "--find", "a"], ["propose", "Plan.md", "--find", "a", "--replace", "b", "--why", "c", "--extra", "d"], ["propose", "--new", "--title", "t"], ["nonsense"]] {
+            let result = try run(arguments)
+            XCTAssertEqual(result.status, 1, "\(arguments)")
+            XCTAssertTrue(result.error.hasPrefix("margin: usage:"), result.error)
+        }
+    }
+
+    func testWithAgentsOffACommandSaysSo() throws {
+        let result = try run(["list"])
+        XCTAssertEqual(result.status, 1)
+        XCTAssertEqual(result.error, "margin: Margin is not listening. Turn on Agents in Margin's Settings.\n")
+    }
+}
