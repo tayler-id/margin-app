@@ -2,7 +2,7 @@
 
 Throwaway. It answers M27.1's question: PostgresNIO, or a client written on Network.framework and CryptoKit?
 
-Half of it is answered. The hand-written client is measured below. PostgresNIO is not, because building it was refused, so the box stays `[!]` and this README names no pick. See `docs/BLOCKERS.md`.
+The pick is the hand-written client, by the owner's approval on 2026-11-07, with no numbers for PostgresNIO. Auto mode refused that build twice, once after the owner approved it, because it fetches and compiles code from GitHub, and I did not try another way round. So this is not the comparison the box asked for, and the box stays `[!]`. The client below met every check on its own, and it adds no dependency.
 
 To run it, start a local PostgreSQL 18 on port 54329 with TLS on, with a user `spike` whose password is in `PW`, then:
 
