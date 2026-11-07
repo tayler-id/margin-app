@@ -10,7 +10,7 @@ if (!place) throw new Error("usage: node spikes/schema/compare.ts <folder with n
 const { parse } = createRequire(join(place, "x.js"))("pgsql-ast-parser") as { parse(sql: string, options: { locationTracking: boolean }): AST[] };
 type AST = { type: string; _location?: { start: number; end: number }; columns?: AST[]; constraints?: AST[]; name?: { _location?: unknown }; [key: string]: unknown };
 
-const folder = join(import.meta.dirname, "fixtures");
+const folder = join(import.meta.dirname, "../../web/src/schema/fixtures");
 const fixtures = readdirSync(folder).sort().map((name) => ({ name, source: readFileSync(join(folder, name), "utf8") }));
 
 const subsetTypes = new Set(["create table", "create index", "alter table", "create enum", "comment", "select", "union", "union all", "with", "with recursive", "values", "insert", "update", "delete"]);

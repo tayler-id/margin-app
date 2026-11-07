@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { statements } from "./parse.ts";
 
-const folder = join(import.meta.dirname, "fixtures");
+const folder = join(import.meta.dirname, "../../web/src/schema/fixtures");
 let wrong = 0;
 for (const name of readdirSync(folder).sort()) {
   const source = readFileSync(join(folder, name), "utf8");

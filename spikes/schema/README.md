@@ -1,6 +1,6 @@
 # Schema parser spike
 
-Throwaway, except that `lexer.ts`, `parse.ts` and the fixtures seed M20.3. It answers M20.1's question: a hand-written tokenizer and recursive descent parser, or a pure JavaScript SQL parser?
+Throwaway. `lexer.ts` and `parse.ts` seeded `web/src/schema/`, and the fixtures moved to `web/src/schema/fixtures/`. It answers M20.1's question: a hand-written tokenizer and recursive descent parser, or a pure JavaScript SQL parser?
 
 Run `node spikes/schema/check.ts` to check each fixture against the statement counts in its first line. To compare, install `pgsql-ast-parser@12.0.2` with `--ignore-scripts` into a temp folder outside this repository, then run `node spikes/schema/compare.ts <that folder>`.
 
