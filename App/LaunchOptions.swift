@@ -42,6 +42,12 @@ struct LaunchOptions: Equatable, Sendable {
     /// Where the memory probe reads the editor's WebContent process id, written once that note is
     /// open, so the probe measures Margin's own WebContent and no other app's.
     var webProcessOutput: URL?
+    /// A SQLite file an isolated run holds as a read-only connection named probe, for the memory probe.
+    var probeDatabase: String?
+    /// Runs the sql block holding this text once the note at launch is open, for the memory probe.
+    var runQuery: String?
+    /// Where each query's row count goes as it reaches the page, so the memory probe knows a result showed.
+    var queryLog: URL?
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -91,6 +97,15 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginWebPID"), arguments.indices.contains(flag + 1) {
             webProcessOutput = URL(fileURLWithPath: arguments[flag + 1])
+        }
+        if let flag = arguments.firstIndex(of: "-MarginDatabase"), arguments.indices.contains(flag + 1) {
+            probeDatabase = arguments[flag + 1]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginRunQuery"), arguments.indices.contains(flag + 1) {
+            runQuery = arguments[flag + 1]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginQueryLog"), arguments.indices.contains(flag + 1) {
+            queryLog = URL(fileURLWithPath: arguments[flag + 1])
         }
     }
 }

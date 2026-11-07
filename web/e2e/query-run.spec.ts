@@ -210,3 +210,20 @@ test("each block has its own Run button", async ({ page }) => {
   await expect.poll(() => runs(page)).toHaveLength(1);
   expect((await runs(page))[0]?.sql).toBe("SELECT 2;\n");
 });
+
+test("native can run the block that holds some text, as the memory probe does", async ({ page }) => {
+  await open(page, note("locked", "SELECT count(*) FROM notes;"));
+  await receive(page, { type: "runCommand", name: "runQuery", text: "count(*)" });
+  await expect.poll(() => runs(page)).toEqual([{ type: "runQuery", connection: "locked", sql: "SELECT count(*) FROM notes;\n", confirmed: false }]);
+});
+
+test("a run command with no text runs the block at the caret, and with none there runs nothing", async ({ page }) => {
+  await open(page, note("locked", "SELECT 1;"));
+  await caretIn(page, "Before");
+  await receive(page, { type: "runCommand", name: "runQuery" });
+  await page.waitForTimeout(300);
+  expect(await runs(page)).toEqual([]);
+  await caretIn(page, "SELECT 1;");
+  await receive(page, { type: "runCommand", name: "runQuery" });
+  await expect.poll(() => runs(page)).toEqual([{ type: "runQuery", connection: "locked", sql: "SELECT 1;\n", confirmed: false }]);
+});

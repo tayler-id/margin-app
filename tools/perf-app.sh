@@ -113,5 +113,49 @@ for run in $(seq 1 "$runs"); do
   fi
 done
 row build/perf/memory.json "Memory, app plus WebContent, corpus indexed, 1 MB note open" "$largest" MB "physical footprint, largest of $runs runs" "runs ${readings} MB; largest run ${detail}"
+
+# M27.12: the same note size with a real 1,000-row result under its first block. A SQLite file the
+# isolated run holds as the probe connection answers a recursive query, and the log says how many
+# rows reached the page and how many its table drew.
+echo "perf-app: memory with a 1,000-row result open"
+probe="$(mktemp -d -t margin-probe)"
+/usr/bin/sqlite3 "$probe/probe.db" "CREATE TABLE made (a); DROP TABLE made;"
+"$NODE" -e '
+  const fs = require("fs");
+  let text = "---\nconnection: probe\n---\n\n```sql\nWITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 1000) SELECT x AS id, \x27Row number \x27 || x AS title, \x272026-11-07 12:00:00\x27 AS made, x * 7 % 100 AS score FROM n;\n```\n\n";
+  for (let i = 0; text.length < 1024 * 1024; i += 1) text += `Line ${i} of a one megabyte note, plain words and a few more.\n`;
+  fs.writeFileSync(`${process.argv[1]}/Result.md`, text);' "$corpus"
+largest=0
+readings=""
+for run in $(seq 1 "$runs"); do
+  rm -f build/perf/raw/webpid.txt build/perf/raw/query-log.txt
+  "$app" -MarginNotesRoot "$corpus" -MarginOpen "Result.md" -MarginWebPID "$PWD/build/perf/raw/webpid.txt" -MarginDatabase "$probe/probe.db" -MarginRunQuery "WITH RECURSIVE" -MarginQueryLog "$PWD/build/perf/raw/query-log.txt" &
+  pid=$!
+  sleep 80
+  webcontent="$(cat build/perf/raw/webpid.txt 2> /dev/null || true)"
+  shown="$(tr '\n' ' ' < build/perf/raw/query-log.txt 2> /dev/null || true)"
+  if ! [[ "$webcontent" =~ ^[1-9][0-9]*$ ]] || ! [[ "$shown" == "rows 1000 "* ]]; then
+    kill "$pid"
+    echo "perf-app: the result run did not show 1,000 rows (log: ${shown:-none})" >&2
+    exit 1
+  fi
+  margin="$(footprint_mb "$pid")"
+  web="$(footprint_mb "$webcontent")"
+  kill "$pid"
+  wait "$pid" 2> /dev/null || true
+  if [[ -z "$margin" || -z "$web" ]]; then
+    echo "perf-app: no footprint for Margin $pid or WebContent $webcontent" >&2
+    exit 1
+  fi
+  total="$("$NODE" -e 'console.log((Number(process.argv[1]) + Number(process.argv[2])).toFixed(1))' "$margin" "$web")"
+  echo "perf-app: result run $run: ${total} MB, Margin ${margin} MB, WebContent ${web} MB, ${shown}"
+  readings="${readings}${readings:+, }${total}"
+  if "$NODE" -e 'process.exit(Number(process.argv[1]) > Number(process.argv[2]) ? 0 : 1)' "$total" "$largest"; then
+    largest="$total"
+    detail="Margin ${margin} MB, WebContent ${web} MB, ${shown% }"
+  fi
+done
+row build/perf/memory-result.json "Memory, app plus WebContent, corpus indexed, 1 MB note with a 1,000-row result" "$largest" MB "physical footprint, largest of $runs runs" "runs ${readings} MB; largest run ${detail}"
+rm -rf "$probe"
 rm -rf "$large" "$corpus"
-cat build/perf/cold-launch.json build/perf/open-10mb.json build/perf/idle-cpu.json build/perf/memory.json
+cat build/perf/cold-launch.json build/perf/open-10mb.json build/perf/idle-cpu.json build/perf/memory.json build/perf/memory-result.json

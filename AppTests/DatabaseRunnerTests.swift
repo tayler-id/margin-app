@@ -198,6 +198,27 @@ final class DatabaseRunnerTests: XCTestCase {
         XCTAssertEqual(reply, SchemaReply(failure: "unable to open database file"))
     }
 
+    /// The driver works on its own queue, so a query that takes a second leaves the main actor, where
+    /// the bridge answers the page, free throughout. Ten 10 ms sleeps on it each come back on time.
+    func testALongQueryLeavesTheMainActorFree() async throws {
+        try add()
+        let running: DatabaseRunner = runner
+        let long = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 3000000) SELECT count(*) FROM c"
+        let start = ContinuousClock.now
+        async let answer = running.run(RunQuery(connection: "local", sql: long, confirmed: false))
+        var late = Duration.zero
+        for _ in 0..<10 {
+            let asked = ContinuousClock.now
+            try await Task.sleep(for: .milliseconds(10))
+            late = max(late, ContinuousClock.now - asked - .milliseconds(10))
+        }
+        let measured = ContinuousClock.now - start
+        let reply = await answer
+        XCTAssertEqual(reply.rows, [["3000000"]])
+        XCTAssertLessThan(measured, ContinuousClock.now - start, "the hops ended before the query did")
+        XCTAssertLessThan(late, .milliseconds(50))
+    }
+
     func testAPasswordNeverReachesAReply() async throws {
         try add(password: "planted-secret-4471")
         let reply = await runner.run(RunQuery(connection: "local", sql: "SELECT id FROM nowhere", confirmed: false))

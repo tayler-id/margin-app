@@ -13,7 +13,7 @@ import { resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { connectSchema } from "./editor/import-schema";
-import { connectQuery } from "./editor/query";
+import { connectQuery, runSqlBlock } from "./editor/query";
 import { connectResults, queryResults } from "./editor/query-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
 import { defaultDialect, parseDialect } from "./schema/dialects";
@@ -600,6 +600,13 @@ connect((message: NativeToWeb) => {
       }
       if (message.name === "find" || message.name === "findAndReplace") {
         openFind(view, message.name === "findAndReplace", message.text);
+        return null;
+      }
+      if (message.name === "runQuery") {
+        // With text, the block holding it, as native's memory probe asks. Without, the block at the caret.
+        const at = message.text === undefined ? -1 : view.state.doc.toString().indexOf(message.text);
+        if (at >= 0) view.dispatch({ selection: { anchor: at } });
+        runSqlBlock(view);
         return null;
       }
       if (message.name !== "focus") throw new Error(`runCommand ${message.name} is not handled yet`);

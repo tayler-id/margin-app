@@ -50,6 +50,9 @@ import OSLog
         // Isolated runs keep connections and passwords in memory, as they do a key.
         databases = DatabaseController(store: ConnectionStore(file: isolated ? nil : ConnectionStore.standardFile, passwords: isolated ? MemoryPasswords() : KeychainPasswords()))
         #if DEBUG || PERF_PROBES
+        if isolated, let path = launchOptions.probeDatabase {
+            try? databases.store.add(Connection(id: UUID(), name: "probe", engine: .sqlite, host: "", port: nil, database: path, user: nil, environment: .development), password: nil)
+        }
         loginItem = isolated ? MemoryLoginItem() : SystemLoginItem()
         #else
         loginItem = SystemLoginItem()
@@ -128,6 +131,7 @@ import OSLog
                 if let output = launchOptions.webProcessOutput {
                     try? Data("\(editor.webProcessIdentifier)\n".utf8).write(to: output)
                 }
+                if let text = launchOptions.runQuery { _ = try? await editor.send(.runCommand(RunCommand(name: "runQuery", text: text))) }
             }
         }
         #endif
@@ -503,6 +507,21 @@ import OSLog
         let runner = DatabaseRunner(store: databases.store)
         editor.onQueryTarget = { runner.target(named: $0) }
         editor.onRunQuery = { await runner.run($0) }
+        #if PERF_PROBES
+        if let log = launchOptions.queryLog {
+            editor.onRunQuery = { [editor] query in
+                let reply = await runner.run(query)
+                try? Data("rows \(reply.rows.count)\n".utf8).write(to: log)
+                // A hidden panel may never draw the table, which would leave the memory probe measuring rows the page only holds.
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    let drawn = try? await editor.webView.callAsyncJavaScript("return document.querySelectorAll('[aria-label=\"Query result\"] tbody tr').length", arguments: [:], contentWorld: .page)
+                    try? Data("rows \(reply.rows.count)\ndrawn \((drawn as? Int) ?? -1)\n".utf8).write(to: log)
+                }
+                return reply
+            }
+        }
+        #endif
         editor.onImportSchema = { await runner.schema(named: $0) }
         editor.onCancelQuery = { name in Task { await runner.cancel(name) } }
         editor.onCopyText = { [model] in model.copyText($0) }

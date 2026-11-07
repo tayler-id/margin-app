@@ -7,6 +7,17 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertEqual(options.notesRoot, URL(fileURLWithPath: "/tmp/notes", isDirectory: true))
     }
 
+    func testTheMemoryProbesQueryFlagsComeFromTheArgumentsAfterThem() {
+        let options = LaunchOptions(arguments: ["Margin", "-MarginDatabase", "/tmp/probe.db", "-MarginRunQuery", "WITH RECURSIVE", "-MarginQueryLog", "/tmp/rows.txt"])
+        XCTAssertEqual(options.probeDatabase, "/tmp/probe.db")
+        XCTAssertEqual(options.runQuery, "WITH RECURSIVE")
+        XCTAssertEqual(options.queryLog, URL(fileURLWithPath: "/tmp/rows.txt"))
+        let plain = LaunchOptions(arguments: ["Margin", "-MarginDatabase"])
+        XCTAssertNil(plain.probeDatabase)
+        XCTAssertNil(plain.runQuery)
+        XCTAssertNil(plain.queryLog)
+    }
+
     func testNotesRootIsNilWithoutTheFlagOrItsValue() {
         XCTAssertNil(LaunchOptions(arguments: ["Margin"]).notesRoot)
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginNotesRoot"]).notesRoot)

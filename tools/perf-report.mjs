@@ -42,6 +42,8 @@ export const required = [
   "Long tasks while typing for 60 s, hidden syntax on",
   "Keystroke handling in the editor, 1 MB note, AI reply streaming",
   "Long tasks while typing for 60 s, AI reply streaming",
+  "Keystroke handling in the editor, 1 MB note, 1,000-row result open",
+  "Long tasks while typing for 30 s, a 1,000-row result arriving",
   "Search per keystroke, 5,000-note corpus, 50 MB",
   "Schema check, 300-table note",
   "Agent search_notes over the socket, 5,000-note corpus",
@@ -51,6 +53,7 @@ export const required = [
   "Open a 10 MB note",
   "Idle CPU, panel hidden",
   "Memory, app plus WebContent, corpus indexed, 1 MB note open",
+  "Memory, app plus WebContent, corpus indexed, 1 MB note with a 1,000-row result",
 ];
 
 /** The names in \`names\` whose row has no result. */

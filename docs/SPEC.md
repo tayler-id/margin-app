@@ -577,6 +577,8 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 | Long tasks while typing for 60 s, hidden syntax on | none over 50 ms | longest main-thread gap in a 4 ms timer heartbeat, Playwright WebKit, because WebKit has no long-task entries |
 | Keystroke handling in the editor, 1 MB note, AI reply streaming | ≤ 8 ms p95 | The same measure over 500 keystrokes, with a chunk reaching an open proposal every 50 ms |
 | Long tasks while typing for 60 s, AI reply streaming | none over 50 ms | The same heartbeat, with a chunk reaching an open proposal every 50 ms |
+| Keystroke handling in the editor, 1 MB note, 1,000-row result open | ≤ 8 ms p95 | Playwright WebKit, 2,000 keystrokes 20 ms apart on the line below a 1,000-row result in view, the busy-time measure above, by `make perf-page ONLY=query.perf.ts` |
+| Long tasks while typing for 30 s, a 1,000-row result arriving | none over 50 ms | The same 4 ms heartbeat while typing for 30 s, with a held 1,000-row reply released 10 s in, so the table draws mid-typing |
 | Search per keystroke, 5,000-note corpus, 50 MB | ≤ 10 ms p95 | XCTest `measure` over a fixed query list |
 | Schema check, 300-table note | ≤ 8 ms p95 | `performance.measure` around the parse and the rules, in headless WebKit, after each edit |
 | Agent search_notes over the socket, 5,000-note corpus | ≤ 100 ms p95 | `AgentPerfTests` sends seven queries ten times each over the real socket to the app's own tools |
@@ -585,6 +587,7 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 | Open a 10 MB note | ≤ 300 ms to editable | from `open` to the page applying the note, the slowest of 4 notes of 10 MB opened once each after launch settles, so none comes from the page's state cache, by `make perf-app` |
 | Idle CPU, panel hidden | ≤ 0.1% average over 60 s | CPU time from `ps` across 60 s, corpus indexed, by `make perf-app` |
 | Memory, app plus WebContent, corpus indexed, 1 MB note open | ≤ 200 MB physical footprint | `footprint` of Margin plus the WebContent processes it started, by `make perf-app` |
+| Memory, app plus WebContent, corpus indexed, 1 MB note with a 1,000-row result | ≤ 175 MB physical footprint | The same `footprint` reading by `make perf-app`, after a SQLite query of 1,000 rows ran from the note through the real driver. The probe refuses a run whose log does not show 1,000 rows reaching the page, and records how many the table drew |
 
 `make corpus` generates the deterministic 5,000-note corpus with a fixed seed, mixing every flavor.
 
