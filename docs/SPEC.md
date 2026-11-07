@@ -256,6 +256,24 @@ A note's ` ```sql ` blocks are its schema (D19). Margin reads the dialect's own 
 
 **Diagnostics.** The editor marks problems inside ` ```sql ` blocks only, with a neutral dotted underline, a gutter glyph, and a tooltip that leads with Error, Warning or Note, so they read in greyscale. Each structural rule names what it found: a missing table or column, a foreign key whose types differ from what it references, a duplicate name, a name past the dialect's limit, a type the dialect lacks, and a feature newer than the note's version. They run after the lint delay, off the keystroke path. A rule stays quiet when the note cannot settle the question, because a false alarm costs more than a miss. A table an unread `ALTER TABLE` touches is not checked for columns, a note with `CREATE EXTENSION` may hold any type, a schema the note never touches lives elsewhere, and a block inside a list or quote is not read yet.
 
+### Databases
+
+Margin runs a note's ` ```sql ` blocks against a database the user set up (D27 to D29). A statement runs only when the user presses ⌘↩ or Run in a block, never on open, from the preview, or from an AI reply.
+
+**Connections.** `connections.json` in Application Support, mode 0600, lists them with no secrets. Each password lives in the Keychain under `com.tayler.margin.database` and the connection's id, so a rename leaves it in place. A note names a connection with `connection: staging` in front matter, and that name resolves only against connections on this Mac, so a shared note carries no server. A damaged file stays as it is, and nothing writes over it.
+
+**Read-only first.** A new connection is read-only, and the database enforces it: `SQLITE_OPEN_READONLY` with `PRAGMA query_only`, `default_transaction_read_only` in PostgreSQL, and `SET SESSION TRANSACTION READ ONLY` in MySQL. A classifier decides when to ask, never what is safe. It counts an unknown statement as a write, and the server still enforces read-only.
+
+| Environment | Writes by default | Before a write runs |
+| --- | --- | --- |
+| Development | No | One sheet naming the target, the operation and its effects |
+| Test | No | The same sheet, every time |
+| Production | No, and the switch warns | The same sheet, and the user types the connection's name |
+
+**Transport.** PostgreSQL and MySQL require TLS unless the host is localhost. Connections stay in native code in `App/Database/`.
+
+**Results.** They draw under the block as a widget and never enter the file, capped at 1,000 rows, with a 30-second timeout and Esc to cancel. Insert Results as Table writes them, as one undo step, and Copy as CSV copies them.
+
 ### Out of scope for v1
 
 Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
