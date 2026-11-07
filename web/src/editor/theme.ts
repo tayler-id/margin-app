@@ -122,6 +122,18 @@ export const theme = EditorView.theme({
   ".cm-schema-line-error::before": { content: '"×"', color: "var(--label)" },
   ".cm-schema-line-warning::before": { content: '"!"' },
   ".cm-schema-line-info::before": { content: '"i"', fontWeight: "400" },
+  // A result is an answer, so it sits on the note's surface with one neutral hairline, like the other answers.
+  ".cm-query-block": { padding: "6px 0 10px" },
+  ".cm-query-result": { border: "1px solid var(--hairline)", borderRadius: "6px", font: "12px -apple-system, sans-serif", color: label, overflow: "hidden" },
+  ".cm-query-head": { display: "flex", alignItems: "center", gap: "8px", padding: "4px 8px" },
+  ".cm-query-line": { flex: "1", color: dimmed },
+  ".cm-query-button": { padding: "0 8px", font: "11px -apple-system, sans-serif", color: dimmed, backgroundColor: "transparent", border: "1px solid var(--hairline)", borderRadius: "4px", cursor: "default" },
+  ".cm-query-button:hover": { color: label, backgroundColor: "var(--chosen)" },
+  ".cm-query-scroll": { maxHeight: "300px", overflow: "auto", borderTop: "1px solid var(--hairline)" },
+  ".cm-query-scroll table": { width: "100%", borderCollapse: "collapse", fontFamily: monospaced, fontSize: "12px" },
+  ".cm-query-scroll th": { position: "sticky", top: "0", textAlign: "left", fontWeight: "600", padding: "3px 8px", backgroundColor: "var(--sheet-surface)", borderBottom: "1px solid var(--hairline)" },
+  ".cm-query-scroll td": { padding: "3px 8px", borderBottom: "1px solid var(--hairline)", whiteSpace: "pre", verticalAlign: "top" },
+  ".cm-query-null": { color: faint },
   ".cm-query-run": { marginLeft: "10px", padding: "0 8px", font: "11px -apple-system, sans-serif", color: dimmed, backgroundColor: "transparent", border: "1px solid var(--hairline)", borderRadius: "4px", cursor: "default" },
   ".cm-query-run:hover": { color: label, backgroundColor: "var(--chosen)" },
   // Line numbers, when Settings turns them on. CodeMirror's own gutter is a light grey bar with a border.

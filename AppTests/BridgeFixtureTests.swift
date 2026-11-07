@@ -86,6 +86,7 @@ final class BridgeFixtureTests: XCTestCase {
             "queryTarget": .queryTarget(QueryTargetRead(connection: "staging")),
             "runQuery": .runQuery(RunQuery(connection: "staging", sql: "SELECT 1", confirmed: false)),
             "cancelQuery": .cancelQuery(CancelQuery(connection: "staging")),
+            "copyText": .copyText(CopyText(text: "a,b\r\n")),
             "aiAcrossRead": .aiAcrossRead(AcrossRead(ids: [NoteID(relativePath: "A.md"), cafe])),
             "aiAcrossApply": .aiAcrossApply(AcrossApply(edits: [AcrossEdit(id: NoteID(relativePath: "A.md"), digest: "abc123", text: "Apex ships\n", authorship: [AuthorshipSpan(from: 0, to: 4, quote: "Apex", source: AuthorshipSource(kind: .ai, provider: "onDevice", model: "SystemLanguageModel", at: "2026-11-06T12:00:00.000Z"))])])),
             "aiAcrossUndo": .aiAcrossUndo,

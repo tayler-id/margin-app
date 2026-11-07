@@ -13,6 +13,7 @@ import { resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { connectQuery } from "./editor/query";
+import { connectResults, queryResults } from "./editor/query-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
@@ -116,8 +117,11 @@ connectQuery({
   target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
   run: async (connection, sql, confirmed) => decodeQueryReply(await post({ type: "runQuery", connection, sql, confirmed })),
   notice: (text) => showToast(text),
-  show: (reply) => showToast(reply.failure ?? `${reply.rows.length} ${reply.rows.length === 1 ? "row" : "rows"}`),
   focus: () => view.focus(),
+});
+connectResults({
+  cancel: (connection) => void post({ type: "cancelQuery", connection }),
+  copy: (text) => void post({ type: "copyText", text }),
 });
 
 connectAI({
@@ -345,6 +349,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       imageSlot.of(imagesFor()),
       sqlSlot.of(sqlFor()),
       schemaCheck,
+      queryResults,
       imagesUnderLines,
       hideSlot.of(hideFor()),
       theme,

@@ -504,6 +504,7 @@ import OSLog
         editor.onQueryTarget = { runner.target(named: $0) }
         editor.onRunQuery = { await runner.run($0) }
         editor.onCancelQuery = { name in Task { await runner.cancel(name) } }
+        editor.onCopyText = { [model] in model.copyText($0) }
         let showAll = { [databases] in
             let found = databases.connections()
             window.show(connections: found.list, problem: found.problem)

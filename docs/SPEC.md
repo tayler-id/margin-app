@@ -273,7 +273,7 @@ Margin runs a note's ` ```sql ` blocks against a database the user set up (D27 t
 
 **Transport.** PostgreSQL and MySQL require TLS unless the host is localhost. Connections stay in native code in `App/Database/`.
 
-**Results.** They draw under the block as a widget and never enter the file, capped at 1,000 rows, with a 30-second timeout and Esc to cancel. Insert Results as Table writes them, as one undo step, and Copy as CSV copies them.
+**Results.** They draw under the block as a widget and never enter the file, capped at 1,000 rows, with a 30-second timeout and Esc to cancel. Insert as Table writes them, as one undo step, and Copy as CSV copies them, with an apostrophe before a value a spreadsheet would run as a formula.
 
 ### Out of scope for v1
 

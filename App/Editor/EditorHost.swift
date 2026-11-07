@@ -115,6 +115,7 @@ final class EditorContainerView: NSView {
     var onQueryTarget: ((String) async -> QueryTargetReply)?
     var onRunQuery: ((RunQuery) async -> QueryReply)?
     var onCancelQuery: ((String) -> Void)?
+    var onCopyText: ((String) -> Void)?
     var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
     var onAcrossApply: (([AcrossEdit]) async -> AcrossResult)?
     var onAcrossUndo: (() async -> AcrossResult)?
@@ -260,6 +261,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .cancelQuery(let cancel):
                 onCancelQuery?(cancel.connection)
+                return (nil, nil)
+            case .copyText(let copy):
+                onCopyText?(copy.text)
                 return (nil, nil)
             case .aiAcrossRead(let read):
                 let reply = await onAcrossRead?(read.ids) ?? AcrossNotes(notes: [], context: [])

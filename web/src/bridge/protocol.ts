@@ -240,6 +240,7 @@ export type WebToNative =
   /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
   | { type: "runQuery"; connection: string; sql: string; confirmed: boolean }
   | { type: "cancelQuery"; connection: string }
+  | { type: "copyText"; text: string }
   | { type: "aiAcrossRead"; ids: NoteId[] }
   | { type: "aiAcrossApply"; edits: AcrossEdit[] }
   | { type: "aiAcrossUndo" }
@@ -578,6 +579,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, connection: r.string("connection") });
     case "runQuery":
       return r.done({ type, connection: r.string("connection"), sql: r.string("sql"), confirmed: r.boolean("confirmed") });
+    case "copyText":
+      return r.done({ type, text: r.string("text") });
     case "aiAcrossRead":
       return r.done({ type, ids: r.strings("ids") });
     case "aiAcrossApply":
