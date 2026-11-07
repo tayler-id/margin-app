@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live native-commands spec e2e soak fresh-clone release perf perf-panel perf-app perf-images perf-search corpus run shot flavors-doc install
+.PHONY: help bootstrap web build check pw unit ai-live agent-live native-commands spec e2e soak fresh-clone release perf perf-panel perf-app perf-images perf-search corpus run shot flavors-doc install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -59,6 +59,9 @@ look: ## Renders a note on the editor page headless into build/look/, no window 
 unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them and REPEAT=<n> to run them n times
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))$(if $(REPEAT), -test-iterations $(REPEAT)) $(TEST_LIMITS)
+
+agent-live: ## The real app, helper, claude and codex against a temp folder, status item only, one small question to each agent
+	tools/agent-live.sh
 
 ai-live: ## One real call to the on-device model, and to Claude when ANTHROPIC_API_KEY is set, which spends money
 	mkdir -p build/ai-live

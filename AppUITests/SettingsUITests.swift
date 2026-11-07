@@ -173,6 +173,24 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(settings.descendants(matching: .any)["AIKey"].firstMatch.waitForNonExistence(timeout: 5), "Off hides it")
     }
 
+    /// SPEC "Agents": the switch starts off, turns on from the Agents tab, and the setup and the warning are there.
+    @MainActor
+    func testTheAgentsPaneTurnsOn() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "word\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        settings.radioButtons["Agents"].click()
+        let toggle = settings.descendants(matching: .any)["AgentsOn"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the Agents tab shows the switch")
+        XCTAssertEqual(toggle.value as? Int, 0, "Agents starts off")
+        toggle.click()
+        XCTAssertEqual(toggle.value as? Int, 1, "the switch turned on")
+        XCTAssertFalse(settings.descendants(matching: .any)["AgentsProblem"].firstMatch.exists, "the socket opened")
+        XCTAssertTrue(settings.descendants(matching: .any)["CopySetup-Claude Code"].firstMatch.exists, "the setup is there")
+        XCTAssertTrue(settings.descendants(matching: .any)["AgentsNotALock"].firstMatch.exists, "the warning is there")
+    }
+
     /// ⌘+ in the panel shows in Settings at once, even with Settings already open behind it.
     @MainActor
     func testTheTextSizeKeysShowInSettings() throws {

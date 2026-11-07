@@ -31,6 +31,8 @@ struct LaunchOptions: Equatable, Sendable {
     var command: String?
     /// Turns AI on with a provider that always answers this, for tests.
     var aiReply: String?
+    /// Turns Agents on with a socket at this path, for make agent-live.
+    var agentSocket: String?
     /// Where the cold launch probe writes the time from main to the page's ready. Perf builds.
     var launchProbeOutput: URL?
     /// Where the open probe writes how long each note of 9 MB or more in the notes folder takes to open. Perf builds.
@@ -62,6 +64,9 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginMode"), arguments.indices.contains(flag + 1) {
             mode = EditorMode(rawValue: arguments[flag + 1])
+        }
+        if let flag = arguments.firstIndex(of: "-MarginAgentSocket"), arguments.indices.contains(flag + 1) {
+            agentSocket = arguments[flag + 1]
         }
         if let flag = arguments.firstIndex(of: "-MarginFind"), arguments.indices.contains(flag + 1) {
             find = arguments[flag + 1]

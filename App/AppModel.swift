@@ -63,12 +63,16 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Where agents connect. Tests point it at a folder of their own.
     var agentSocket = URL.applicationSupportDirectory.appendingPathComponent("Margin/agent.sock").path
     private var agents: AgentServer?
+    private(set) var agentProblem: String?
+    /// Hands Settings the event list after each call.
+    var onAgentEvents: @MainActor ([AgentEvent]) -> Void = { _ in }
 
     /// Opens or closes the socket. It exists only while Agents is on (SPEC "Agents").
     func setAgents(_ on: Bool) {
         settings.agentsEnabled = on
         agents?.stop()
         agents = nil
+        agentProblem = nil
         guard on else { return }
         try? FileManager.default.createDirectory(at: URL(fileURLWithPath: agentSocket).deletingLastPathComponent(), withIntermediateDirectories: true)
         let tools = AppAgentTools(model: self)
@@ -78,6 +82,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             agents = server
         } catch {
             log.error("could not open the agent socket: \(String(describing: error), privacy: .public)")
+            agentProblem = "Margin could not open its agent socket, so no agent can connect."
         }
     }
 

@@ -36,6 +36,7 @@ extension AppModel {
         if case .stale = result { outcome = .stale }
         agentEvents.append(AgentEvent(at: Date(), client: client, tool: tool, note: arguments["path"], outcome: outcome))
         agentEvents.removeFirst(max(0, agentEvents.count - Self.eventLimit))
+        onAgentEvents(agentEvents)
         return result
     }
 

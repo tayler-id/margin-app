@@ -242,7 +242,7 @@ margin propose <path> --find <text> --replace <text> --why <text>
 margin propose --new --title <text> --why <text> [--folder <folder>] < text
 ```
 
-**Settings.** An Agents pane holds the switch, a copy button with the setup for Claude Code, Codex and any MCP client, and the recent events, so the user sees what each agent read and proposed. It says plainly that the switch is not a security boundary: notes are plain files, and an agent can read them from disk with no connection at all. What the connection adds is search, structure and reviewed edits.
+**Settings.** An Agents pane holds the switch, a copy button with the setup for Claude Code, Codex and any MCP client, and the last five events, so the user sees what each agent read and proposed. Events live in memory and end when Margin quits. A socket that cannot open leaves the switch on and says so in the pane, and the next launch tries again. It says plainly that the switch is not a security boundary: notes are plain files, and an agent can read them from disk with no connection at all. What the connection adds is search, structure and reviewed edits.
 
 ### Out of scope for v1
 

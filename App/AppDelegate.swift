@@ -58,6 +58,13 @@ import OSLog
         model.pins = PinStore(file: isolated ? nil : PinStore.standardFile)
         // An isolated run gets a file of its own, so the Shortcuts pane works in the e2e suite.
         model.bindingsFile = isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/keybindings.json") : KeyBindingsFile.standardFile
+        #if DEBUG || PERF_PROBES
+        if isolated {
+            let chosen = LaunchOptions(arguments: CommandLine.arguments).agentSocket
+            model.agentSocket = Self.isolatedAgentSocket(chosen: chosen)
+            if chosen != nil { settings.agentsEnabled = true }
+        }
+        #endif
         super.init()
         if !isolated {
             panel.rememberedSize = settings.panelSize
@@ -74,6 +81,13 @@ import OSLog
     }
     #endif
 
+    #if DEBUG || PERF_PROBES
+    /// A socket of its own, so an isolated run never takes over the installed app's.
+    static func isolatedAgentSocket(chosen: String?) -> String {
+        chosen ?? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/agent.sock").path
+    }
+    #endif
+
     /// A socket left behind would look like a Margin that is listening.
     func applicationWillTerminate(_ notification: Notification) {
         model.closeAgents()
@@ -82,7 +96,7 @@ import OSLog
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
         startModel()
-        if settings.agentsEnabled { model.setAgents(true) }
+        startAgents()
         startHotkey()
         statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [weak self] anchor in
             self?.willToggleFromStatusItem?()
@@ -478,6 +492,19 @@ import OSLog
 
     @objc func showShortcuts(_ sender: Any?) {
         Task { _ = try? await editor.send(.showShortcuts) }
+    }
+
+    private func startAgents() {
+        let window = settingsWindow.model
+        window.helperPath = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/margin").path
+        window.onCopySetup = { [model] in model.copyText($0) }
+        window.onAgentsChange = { [model] on in
+            model.setAgents(on)
+            window.show(agents: on, problem: model.agentProblem)
+        }
+        model.onAgentEvents = { window.show(agentEvents: $0) }
+        if settings.agentsEnabled { model.setAgents(true) }
+        window.show(agents: settings.agentsEnabled, problem: model.agentProblem)
     }
 
     private static let aiLog = Logger(subsystem: "com.tayler.margin", category: "ai")

@@ -18,6 +18,32 @@ import SwiftUI
     @ObservationIgnored var onRemoveKey: () -> Void = {}
     @ObservationIgnored var onShowAILog: () -> Void = {}
     @ObservationIgnored var onSemanticChange: (Bool) -> Void = { _ in }
+    private(set) var agentsOn = false
+    private(set) var agentProblem: String?
+    private(set) var agentEvents: [AgentEvent] = []
+    @ObservationIgnored var helperPath = ""
+    @ObservationIgnored var onAgentsChange: (Bool) -> Void = { _ in }
+    @ObservationIgnored var onCopySetup: (String) -> Void = { _ in }
+
+    var recentAgentEvents: [AgentEvent] { Array(agentEvents.suffix(5).reversed()) }
+
+    func show(agents on: Bool, problem: String?) {
+        agentsOn = on
+        agentProblem = problem
+    }
+
+    func show(agentEvents events: [AgentEvent]) {
+        agentEvents = events
+    }
+
+    func setAgents(_ on: Bool) {
+        agentsOn = on
+        onAgentsChange(on)
+    }
+
+    func copySetup(_ setup: AgentSetup) {
+        onCopySetup(setup.text(helper: helperPath))
+    }
 
     func show(semanticSearch on: Bool) {
         semanticSearch = on
@@ -216,7 +242,7 @@ struct SettingsView: View {
         Binding(get: { model.editor[keyPath: path] }, set: { model.change(make($0)) })
     }
 
-    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", ai = "AI" }
+    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", ai = "AI", agents = "Agents" }
     @State private var pane = Pane.general
 
     var body: some View {
@@ -233,6 +259,7 @@ struct SettingsView: View {
             case .general: general
             case .shortcuts: ShortcutsPane(model: model)
             case .ai: AIPane(model: model)
+            case .agents: AgentsPane(model: model)
             }
         }
         .tint(Color(nsColor: .labelColor))
