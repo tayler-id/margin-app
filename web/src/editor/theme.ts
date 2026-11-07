@@ -114,6 +114,14 @@ export const theme = EditorView.theme({
   ".cm-code-fence": { color: dimmed, fontSize: "0.85em" },
   ".cm-code-first": { borderTopLeftRadius: "6px", borderTopRightRadius: "6px" },
   ".cm-code-last": { borderBottomLeftRadius: "6px", borderBottomRightRadius: "6px" },
+  // Schema diagnostics differ by their glyph and word, never by color, so they read in greyscale.
+  ".cm-schema-mark": { textDecoration: "underline dotted var(--secondary-label)", textUnderlineOffset: "3px" },
+  ".cm-schema-line": { position: "relative" },
+  // In the content's left padding, so a mark appearing moves no text.
+  ".cm-schema-line::before": { position: "absolute", left: "-18px", width: "14px", textAlign: "center", font: "600 12px -apple-system, sans-serif", color: "var(--secondary-label)" },
+  ".cm-schema-line-error::before": { content: '"×"', color: "var(--label)" },
+  ".cm-schema-line-warning::before": { content: '"!"' },
+  ".cm-schema-line-info::before": { content: '"i"', fontWeight: "400" },
   // Line numbers, when Settings turns them on. CodeMirror's own gutter is a light grey bar with a border.
   ".cm-placeholder": { color: faint },
   ".cm-gutters": { backgroundColor: "transparent", color: dimmed, border: "none" },
@@ -123,6 +131,19 @@ export const theme = EditorView.theme({
   },
   // The [[ list. CodeMirror's base theme paints the chosen option blue; the editor's class twice
   // outranks it, so the chosen option sits on the neutral chosen surface instead.
+  // CodeMirror's hover host holds the frame, with the tip inside it.
+  "&.cm-editor .cm-tooltip.cm-tooltip-hover": {
+    border: "1px solid var(--hairline)",
+    borderRadius: "8px",
+    backgroundColor: "var(--sheet-surface)",
+    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.14)",
+  },
+  ".cm-schema-tip": { padding: "8px 10px", maxWidth: "320px", font: "13px -apple-system, sans-serif", color: label },
+  ".cm-schema-tip p": { margin: "0" },
+  ".cm-schema-tip p + p": { marginTop: "8px", paddingTop: "8px", borderTop: "1px solid var(--hairline)" },
+  ".cm-schema-word": { display: "block", fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.04em", color: dimmed },
+  ".cm-schema-title": { display: "block", fontWeight: "600" },
+  ".cm-schema-why": { display: "block", color: dimmed },
   "&.cm-editor .cm-tooltip.cm-proposal-popover": { border: "1px solid var(--hairline)", backgroundColor: "var(--sheet-surface)" },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete": {
     border: "1px solid var(--hairline)",
