@@ -7,7 +7,7 @@ import type { Column, Constraint, Index, IndexPart, NameKey, NameRef, SchemaMode
 class Unread extends Error {}
 
 /** Unquoted names fold to lower case and quoted ones stay as written. `public` is the default schema. */
-function keyOf(parts: readonly Token[]): NameKey {
+export function keyOf(parts: readonly Token[]): NameKey {
   const folded = parts.map(({ kind, text }) => (kind === "quoted" ? text : text.toLowerCase()));
   return (folded[0] === "public" && folded.length > 1 ? folded.slice(1) : folded).join(".") as NameKey;
 }

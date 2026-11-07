@@ -64,6 +64,44 @@ export function hasType(dialect: Dialect, name: string): boolean {
   return first !== undefined && first <= dialect.version;
 }
 
+const typeAliases: ReadonlyMap<string, string> = new Map([
+  ["int", "integer"],
+  ["int4", "integer"],
+  ["serial", "integer"],
+  ["serial4", "integer"],
+  ["int8", "bigint"],
+  ["bigserial", "bigint"],
+  ["serial8", "bigint"],
+  ["int2", "smallint"],
+  ["smallserial", "smallint"],
+  ["serial2", "smallint"],
+  ["decimal", "numeric"],
+  ["float", "double precision"],
+  ["float8", "double precision"],
+  ["float4", "real"],
+  ["bool", "boolean"],
+  ["varchar", "character varying"],
+  ["char", "character"],
+  ["varbit", "bit varying"],
+  ["timestamptz", "timestamp with time zone"],
+  ["timestamp", "timestamp without time zone"],
+  ["timetz", "time with time zone"],
+  ["time", "time without time zone"],
+]);
+
+/** The name that stands for a type and its aliases, so `int4`, `serial` and `integer` compare equal. */
+export function canonicalType(name: string): string {
+  const lower = name.toLowerCase().replace(/\s+/g, " ").trim();
+  const base = lower.replace(/(?:\[\])+$/, "");
+  return (typeAliases.get(base) ?? base) + lower.slice(base.length);
+}
+
+/** The version a type first appeared in, when it is newer than this dialect. */
+export function typeArrivesLater(dialect: Dialect, name: string): number | undefined {
+  const first = dialect.types.get(name.toLowerCase().replace(/(?:\[\])+$/, ""));
+  return first !== undefined && first > dialect.version ? first : undefined;
+}
+
 export function dialectName(dialect: Dialect): string {
   return `PostgreSQL ${dialect.version}`;
 }

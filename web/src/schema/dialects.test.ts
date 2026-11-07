@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { sqlOf } from "../flavors/front-matter";
-import { defaultDialect, dialectName, firstVersion, hasFeature, hasType, parseDialect, type Dialect } from "./dialects";
+import { canonicalType, defaultDialect, dialectName, firstVersion, hasFeature, hasType, parseDialect, typeArrivesLater, type Dialect } from "./dialects";
 
 const version = (text: string): number | undefined => parseDialect(text)?.version;
 const dialect = (text: string): Dialect => {
@@ -74,6 +74,35 @@ describe("types", () => {
   test("does not know a name that is no built-in type", () => {
     expect(hasType(newest, "mood")).toBe(false);
     expect(hasType(newest, "strng")).toBe(false);
+  });
+});
+
+describe("canonicalType", () => {
+  test("an alias, a serial and the type itself share a name", () => {
+    expect(["int", "int4", "INTEGER", "serial", "serial4"].map(canonicalType)).toEqual(Array(5).fill("integer"));
+    expect(["int8", "bigint", "bigserial", "serial8"].map(canonicalType)).toEqual(Array(4).fill("bigint"));
+  });
+
+  test("an array keeps its brackets", () => {
+    expect(canonicalType("int4[]")).toBe("integer[]");
+    expect(canonicalType("TEXT[][]")).toBe("text[][]");
+  });
+
+  test("a name it does not know comes back in lower case", () => {
+    expect(canonicalType("Mood")).toBe("mood");
+  });
+});
+
+describe("typeArrivesLater", () => {
+  test("names the first version of a type this version lacks", () => {
+    expect(typeArrivesLater(dialect("postgresql 13"), "int4multirange")).toBe(14);
+    expect(typeArrivesLater(dialect("postgresql 13"), "INT4MULTIRANGE[]")).toBe(14);
+  });
+
+  test("says nothing for a type already here or no type at all", () => {
+    expect(typeArrivesLater(dialect("postgresql 14"), "int4multirange")).toBeUndefined();
+    expect(typeArrivesLater(dialect("postgresql 13"), "text")).toBeUndefined();
+    expect(typeArrivesLater(dialect("postgresql 13"), "strng")).toBeUndefined();
   });
 });
 
