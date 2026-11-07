@@ -1,7 +1,7 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,8 +9,14 @@ import { fileURLToPath } from "node:url";
 const script = join(dirname(fileURLToPath(import.meta.url)), "plant.mjs");
 const original = "let guarded = true\r\nif guarded { refuse() }\r\né\n";
 
+const made = [];
+after(() => {
+  for (const dir of made) rmSync(dir, { recursive: true, force: true });
+});
+
 function workspace() {
   const dir = mkdtempSync(join(tmpdir(), "margin-plant-"));
+  made.push(dir);
   mkdirSync(join(dir, "src"));
   writeFileSync(join(dir, "src/Guard.swift"), original);
   return dir;

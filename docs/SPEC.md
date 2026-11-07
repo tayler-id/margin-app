@@ -262,7 +262,7 @@ Margin runs a note's ` ```sql ` blocks against a database the user set up (D27 t
 
 **Connections.** `connections.json` in Application Support, mode 0600, lists them with no secrets. Each password lives in the Keychain under `com.tayler.margin.database` and the connection's id, so a rename leaves it in place. A note names a connection with `connection: staging` in front matter, and that name resolves only against connections on this Mac, so a shared note carries no server. A damaged file stays as it is, and nothing writes over it.
 
-**Read-only first.** A new connection is read-only, and the database enforces it: `SQLITE_OPEN_READONLY` with `PRAGMA query_only`, `default_transaction_read_only` in PostgreSQL, and `SET SESSION TRANSACTION READ ONLY` in MySQL. A classifier decides when to ask, never what is safe. It counts an unknown statement as a write, and the server still enforces read-only.
+**Read-only first.** A new connection is read-only, and the database enforces it: `SQLITE_OPEN_READONLY` with `PRAGMA query_only` and no attached files, since `VACUUM INTO` otherwise writes a copy from a read-only connection, `default_transaction_read_only` in PostgreSQL, and `SET SESSION TRANSACTION READ ONLY` in MySQL. A classifier decides when to ask, never what is safe. It counts an unknown statement as a write, and the server still enforces read-only.
 
 | Environment | Writes by default | Before a write runs |
 | --- | --- | --- |

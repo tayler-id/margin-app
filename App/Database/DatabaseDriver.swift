@@ -1,0 +1,25 @@
+import Foundation
+
+struct QueryResult: Equatable, Sendable {
+    var columns: [String] = []
+    var rows: [[String?]] = []
+    /// More rows waited past the limit.
+    var truncated = false
+    /// Rows a statement changed, when it returned none.
+    var affected: Int?
+}
+
+enum DatabaseFailure: Error, Equatable {
+    /// What the database itself said.
+    case refused(String)
+    case timedOut
+    case cancelled
+    case notOpen
+}
+
+protocol DatabaseDriver: Sendable {
+    func open(_ connection: Connection, password: String?) async throws
+    func run(_ sql: String, limit: Int, timeout: Duration) async throws -> QueryResult
+    func cancel() async
+    func schema() async throws -> String
+}
