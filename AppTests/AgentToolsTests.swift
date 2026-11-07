@@ -135,6 +135,44 @@ final class AgentToolsTests: XCTestCase {
         XCTAssertEqual(rows, [["path": "Plan.md", "title": "Plan", "line": "Pricing tiers start at nine."]])
     }
 
+    func testAHitOnlyInAHeadingStillFindsItsNote() async throws {
+        try write("Headed.md", "# Zebra crossing\n\nThe body says nothing of it.\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Headed.md").path], rescan: false))
+        let found = try paths(await call("search_notes", ["query": "zebra"]), "notes")
+        XCTAssertEqual(found, ["Headed.md"])
+    }
+
+    func testAMarkedHitIsDroppedAndLaterHitsFillTheFifty() async throws {
+        // Search ranks the newest first, so the marked notes lead the first batch and the second overshoots the fifty.
+        for number in 0..<100 { try write("Open\(number).md", "A quokka in the open.\n") }
+        for number in 0..<20 {
+            try write("Marked\(number).md", "Open text.\n<!-- margin:protect -->quokka<!-- /margin:protect -->\n")
+            try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: root.appendingPathComponent("Marked\(number).md").path)
+        }
+        let written = (0..<20).map { "Marked\($0).md" } + (0..<100).map { "Open\($0).md" }
+        await model.apply(FolderEvents(paths: written.map { root.appendingPathComponent($0).path }, rescan: false))
+        let found = try paths(await call("search_notes", ["query": "quokka"]), "notes")
+        XCTAssertEqual(found.count, 50)
+        XCTAssertTrue(found.allSatisfy { $0.hasPrefix("Open") }, "\(found)")
+    }
+
+    func testResultsKeepTheIndexsOrder() async throws {
+        for number in 0..<30 { try write("Rank\(number).md", "A quokka.\n") }
+        await model.apply(FolderEvents(paths: (0..<30).map { root.appendingPathComponent("Rank\($0).md").path }, rescan: false))
+        let ranked = await model.index.search("quokka").map(\.id.relativePath)
+        XCTAssertEqual(ranked.count, 30)
+        let found = try paths(await call("search_notes", ["query": "quokka"]), "notes")
+        XCTAssertEqual(found, ranked)
+    }
+
+    func testListKeepsItsOrderAcrossManyNotes() async throws {
+        for number in 0..<30 { try write("Work/Item\(number).md", "Text.\n") }
+        await model.apply(FolderEvents(paths: (0..<30).map { root.appendingPathComponent("Work/Item\($0).md").path }, rescan: false))
+        let found = try paths(await call("list_notes", ["folder": "Work"]), "notes")
+        XCTAssertEqual(found.count, 31)
+        XCTAssertEqual(found, found.sorted())
+    }
+
     func testAKeptOutNoteNeverAppearsInSearch() async throws {
         let result = await call("search_notes", ["query": "pricing"])
         let found = try paths(result, "notes")

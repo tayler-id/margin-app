@@ -118,6 +118,15 @@ final class AIWorkspaceTests: XCTestCase {
         }
     }
 
+    func testOnlyAClosedFenceOnTheFirstLineOptsANoteOut() {
+        for text in ["---\nai: false\n---", "---\nai: false\n---\nBody.\n", "+++\nai = false\n+++\n", "  ---  \nai: false\n---\n", "---\r\nai: false\r\n---\r\n", "---\ntitle: x\nAI: No # kept\n---\n"] {
+            XCTAssertTrue(AIWorkspace.optsOut(text), text)
+        }
+        for text in ["", "---", "---\nai: false\n", "\n---\nai: false\n---\n", "Body\n---\nai: false\n---\n", "---\nai: true\n---\n", "+++\nai: false\n+++\n", "---\nai: false\n+++\n"] {
+            XCTAssertFalse(AIWorkspace.optsOut(text), text)
+        }
+    }
+
     func testAnOpenNoteWithNoRulesIsFine() {
         XCTAssertNil(AIWorkspace().refusal(note: note("Plan.md"), text: "words"))
     }

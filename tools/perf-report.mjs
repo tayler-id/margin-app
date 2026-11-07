@@ -43,6 +43,7 @@ export const required = [
   "Keystroke handling in the editor, 1 MB note, AI reply streaming",
   "Long tasks while typing for 60 s, AI reply streaming",
   "Search per keystroke, 5,000-note corpus, 50 MB",
+  "Agent search_notes over the socket, 5,000-note corpus",
   "Index build, 5,000 notes",
   "Preview update, 2,000-line mixed note",
   "Cold launch to panel-ready",

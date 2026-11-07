@@ -231,6 +231,8 @@ A coding agent connects to Margin over MCP, on this Mac only (D31). Connections 
 
 **What it cannot do.** Nothing an agent sends reaches a file without the user's Accept. Every proposal waits in the same review as Change Across Notes, for the open note too, so one write path checks every file's hash. A later edit from the same agent builds on its first, so the user reviews a note once. A button in the footer says how many wait, and Review Agent Proposals reaches them from ⌘J. Cancel keeps them, and Reject All drops them. A proposed note never lands on a path that exists. A folder switch drops the queue, and at most 50 wait. A note kept out of AI never appears, in results or by path. A path outside the notes folder is refused, and so is a symlink that leads out of it. A note's marked passages come back as `(protected)`. A `find` that matches only inside a passage answers `stale`, the same as no match, so an agent cannot test guesses at it.
 
+**Reading never changes a note's state.** Only opening a note records its text and digest as what the editor holds. Every other reader, agents, the semantic build and AI across notes among them, uses a read that records nothing, or it would hide an outside edit from the watcher and from a save's conflict check. Search reads its hits at once, off the main actor, and `search_notes` answers with at most 50 notes.
+
 **Command line.** For an agent without MCP, each command makes one tool call and prints JSON on stdout. A failure prints `margin: <reason>` on stderr and exits 1, so a stale edit reads the same as it does over MCP. A message holds 8 MB, and a longer note fails with that reason.
 
 ```sh
@@ -543,6 +545,7 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 | Keystroke handling in the editor, 1 MB note, AI reply streaming | ≤ 8 ms p95 | The same measure over 500 keystrokes, with a chunk reaching an open proposal every 50 ms |
 | Long tasks while typing for 60 s, AI reply streaming | none over 50 ms | The same heartbeat, with a chunk reaching an open proposal every 50 ms |
 | Search per keystroke, 5,000-note corpus, 50 MB | ≤ 10 ms p95 | XCTest `measure` over a fixed query list |
+| Agent search_notes over the socket, 5,000-note corpus | ≤ 100 ms p95 | `AgentPerfTests` sends seven queries ten times each over the real socket to the app's own tools |
 | Preview update, 2,000-line mixed note | ≤ 16 ms p95 after first render | Playwright WebKit, edit-to-morph-complete. 300 keystrokes 50 ms apart into the middle of the note, in the default All profile. Busy time from keydown to the microtask after `input`, plus the next frame from its first callback until the morph is done and layout is flushed. It leaves out the idle wait for that frame. `docs/perf.md` also shows render to morph alone and elapsed keydown to morph, idle wait included |
 | Index build, 5,000 notes | ≤ 1.5 s, UI usable throughout | signposts |
 | Open a 10 MB note | ≤ 300 ms to editable | from `open` to the page applying the note, the slowest of 4 notes of 10 MB opened once each after launch settles, so none comes from the page's state cache, by `make perf-app` |

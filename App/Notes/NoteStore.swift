@@ -284,8 +284,9 @@ actor NoteStore {
     /// A note's text for any reader but the editor. `known` stands for what the editor holds, so
     /// this leaves it alone. Updating it would hide an outside edit from the watcher and from a
     /// save's conflict check. It asks for no download, and takes no file coordination, which costs
-    /// more than the read. A torn read fails the hash check at Accept.
-    func peek(_ id: NoteID) throws -> LoadedNote {
+    /// more than the read. A torn read fails the hash check at Accept. Off the actor, so a search
+    /// can read its hits at once.
+    nonisolated func peek(_ id: NoteID) async throws -> LoadedNote {
         let url = try url(for: id)
         let data = try Data(contentsOf: url)
         let decoded = TextCodec.decode(data)
@@ -516,7 +517,7 @@ actor NoteStore {
     /// The file for `id`. Ids arrive from the page, and an empty one names the root itself, which
     /// replaceItemAt would swap for a file. So every name must be plain and the deepest existing
     /// part of the path must resolve, through symlinks, to a place inside the root.
-    func url(for id: NoteID) throws -> URL {
+    nonisolated func url(for id: NoteID) throws -> URL {
         let path = id.relativePath
         let names = path.split(separator: "/", omittingEmptySubsequences: false)
         guard !path.isEmpty, names.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { throw UnsafeNoteID(relativePath: path) }

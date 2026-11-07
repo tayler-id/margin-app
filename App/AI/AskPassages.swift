@@ -12,8 +12,17 @@ enum AskPassages {
     /// word limit inside a passage leaves halves with no pair of marks for the page to mask.
     /// A mark with no end runs to the end, as in the page's `maskProtected`.
     static func withoutProtected(_ text: String) -> String {
-        guard text.contains("margin:protect") else { return text }
+        guard mentionsMark(text) else { return text }
         return text.replacing(/<!-- margin:protect -->[\s\S]*?(?:<!-- \/margin:protect -->|\z)/, with: "(protected)")
+    }
+
+    /// A byte search, since this runs on every note an agent touches and most hold no mark.
+    private static func mentionsMark(_ text: String) -> Bool {
+        var text = text
+        return text.withUTF8 { bytes in
+            guard let start = bytes.baseAddress else { return false }
+            return memmem(start, bytes.count, "margin:protect", 14) != nil
+        }
     }
 
     /// Where `find` sits outside any marked passage. A match inside one does not count, or an

@@ -59,13 +59,31 @@ struct AIWorkspace: Equatable, Sendable {
         return Self.optsOut(text) ? "This note says ai: false, so it stays out of AI." : nil
     }
 
+    /// The fence and the lines inside it, reading no further than the closing fence, since this runs on every note an agent touches.
+    private static func frontMatter(of text: String) -> (fence: String, lines: [String])? {
+        var fence: String?
+        var lines: [String] = []
+        var rest = text[...]
+        while true {
+            let end = rest.firstIndex(where: \.isNewline) ?? rest.endIndex
+            let line = rest[..<end].trimmingCharacters(in: .whitespaces)
+            if let fence {
+                if line == fence { return (fence, lines) }
+                lines.append(line)
+            } else {
+                guard line == "---" || line == "+++" else { return nil }
+                fence = line
+            }
+            guard end < rest.endIndex else { return nil }
+            rest = rest[rest.index(after: end)...]
+        }
+    }
+
     /// Whether the note's front matter says `ai: false`, in YAML or `ai = false` in TOML.
     static func optsOut(_ text: String) -> Bool {
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
-        guard let fence = lines.first, fence == "---" || fence == "+++",
-              let end = lines.dropFirst().firstIndex(of: fence) else { return false }
+        guard let (fence, lines) = frontMatter(of: text) else { return false }
         let separator: Character = fence == "---" ? ":" : "="
-        return lines[1..<end].contains { line in
+        return lines.contains { line in
             let halves = line.split(separator: separator, maxSplits: 1)
             guard halves.count == 2, halves[0].trimmingCharacters(in: .whitespaces).lowercased() == "ai" else { return false }
             let value = halves[1].prefix { $0 != "#" }.trimmingCharacters(in: CharacterSet(charactersIn: " \t\"'"))

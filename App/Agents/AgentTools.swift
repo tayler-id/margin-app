@@ -123,25 +123,49 @@ extension AppModel {
         return answer(AskPassages.withoutProtected(note.text))
     }
 
+    /// Runs `work` on every item at once, off the main actor, and keeps the answers in the items' order.
+    private nonisolated static func inOrder<Item: Sendable, Answer: Sendable>(_ items: some Collection<Item>, _ work: @escaping @Sendable (Item) async -> Answer?) async -> [Answer] {
+        await withTaskGroup(of: (Int, Answer?).self) { group in
+            for (place, item) in items.enumerated() {
+                group.addTask { (place, await work(item)) }
+            }
+            var answers: [(place: Int, answer: Answer)] = []
+            for await (place, answer) in group {
+                if let answer { answers.append((place, answer)) }
+            }
+            return answers.sorted { $0.place < $1.place }.map(\.answer)
+        }
+    }
+
+    private nonisolated static func searchRow(_ meta: NoteMeta, _ query: String, _ store: NoteStore, _ workspace: AIWorkspace) async -> [String: String]? {
+        guard let note = try? await store.peek(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { return nil }
+        let body = AskPassages.withoutProtected(note.text)
+        let snippet = Snippet.make(body: body, query: query)
+        // The index holds marked passages too, so a hit in a note with one must stand without them, or a search would show what they say.
+        if body != note.text, snippet?.highlights.isEmpty != false, !meta.title.localizedCaseInsensitiveContains(query) { return nil }
+        return ["path": meta.id.relativePath, "title": meta.title, "line": snippet?.text ?? ""]
+    }
+
     private func agentSearch(_ query: String?, _ store: NoteStore, _ workspace: AIWorkspace) async -> AgentResult {
         guard let query, !query.isEmpty else { return .failure("search_notes needs a query.") }
+        let hits = await index.search(query)
         var rows: [[String: String]] = []
-        for meta in await index.search(query) where rows.count < Self.resultLimit {
-            guard let note = try? await store.peek(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
-            // The index holds marked passages too, so a hit must stand without them, or a search would show what they say.
-            let snippet = Snippet.make(body: AskPassages.withoutProtected(note.text), query: query)
-            guard snippet?.highlights.isEmpty == false || meta.title.localizedCaseInsensitiveContains(query) else { continue }
-            rows.append(["path": meta.id.relativePath, "title": meta.title, "line": snippet?.text ?? ""])
+        // A hit can drop out, so reading goes on a batch at a time until the rows are full.
+        for start in stride(from: 0, to: hits.count, by: Self.resultLimit) where rows.count < Self.resultLimit {
+            rows += await Self.inOrder(hits[start..<min(start + Self.resultLimit, hits.count)]) { await Self.searchRow($0, query, store, workspace) }
         }
-        return Self.json(["notes": rows])
+        return Self.json(["notes": Array(rows.prefix(Self.resultLimit))])
     }
 
     private func agentList(_ wanted: String?, _ store: NoteStore, _ workspace: AIWorkspace) async -> AgentResult {
-        var rows: [[String: String]] = []
-        for meta in notes.sorted(by: { $0.id.relativePath < $1.id.relativePath }) where !meta.isPlaceholder {
-            if let wanted, !wanted.isEmpty, meta.folder != wanted, !meta.folder.hasPrefix(wanted + "/") { continue }
-            guard let note = try? await store.peek(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
-            rows.append(["path": meta.id.relativePath, "title": meta.title])
+        let chosen = notes.sorted { $0.id.relativePath < $1.id.relativePath }.filter { meta in
+            guard !meta.isPlaceholder else { return false }
+            guard let wanted, !wanted.isEmpty else { return true }
+            return meta.folder == wanted || meta.folder.hasPrefix(wanted + "/")
+        }
+        let rows = await Self.inOrder(chosen) { meta -> [String: String]? in
+            guard let note = try? await store.peek(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { return nil }
+            return ["path": meta.id.relativePath, "title": meta.title]
         }
         return Self.json(["notes": rows])
     }

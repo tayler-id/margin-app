@@ -306,6 +306,26 @@ final class AgentSwitchTests: XCTestCase {
         XCTAssertTrue(settings.agentsEnabled)
     }
 
+    private func lsof(_ arguments: [String]) throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+        process.arguments = ["-nP", "-a", "-p", String(getpid())] + arguments
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return text
+    }
+
+    /// SPEC "Agents": Margin opens no TCP port. Finding the Unix socket first shows lsof can see this process.
+    func testMarginHoldsNoTCPListenerWhileAgentsIsOn() throws {
+        model.setAgents(true)
+        XCTAssertTrue(try lsof(["-U"]).contains(path), "lsof sees the agent socket")
+        XCTAssertEqual(try lsof(["-iTCP", "-sTCP:LISTEN"]), "")
+    }
+
     func testTurningItOnTwiceLeavesOneWorkingSocket() {
         model.setAgents(true)
         model.setAgents(true)

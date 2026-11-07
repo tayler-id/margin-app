@@ -65,6 +65,9 @@ limited() {
 mode="$(stat -f %Lp "$socket")"
 [ "$mode" = 600 ] && pass "socket mode 600" || miss "socket mode" "$mode"
 
+listeners="$(/usr/sbin/lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN || true)"
+[ -z "$listeners" ] && pass "Margin holds no TCP listener" || miss "TCP listener" "$listeners"
+
 found=0
 for _ in $(seq 1 100); do
   if "$helper" search launch 2> /dev/null | grep -q Plan.md; then found=1; break; fi
