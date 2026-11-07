@@ -177,6 +177,37 @@ final class SQLiteDriverTests: XCTestCase {
         XCTAssertEqual(try count(), 2)
     }
 
+    private static let leftOpen = DatabaseFailure.refused("This left a transaction open, so Margin rolled it back. End it with COMMIT in the same block to keep it")
+
+    /// M27.R P1.1: the handle stays cached, so a transaction left open would hold every later run
+    /// and lock other programs out of the file.
+    func testATransactionLeftOpenIsRolledBackAndSaysSo() async throws {
+        let driver = try await driver(writes: true)
+        let found = await Self.failure { try await driver.run("BEGIN; DELETE FROM notes", limit: 10, timeout: .seconds(5)) }
+        XCTAssertEqual(found, Self.leftOpen)
+        try direct("DELETE FROM notes WHERE id = 3")
+        _ = try await driver.run("DELETE FROM notes WHERE id = 1", limit: 10, timeout: .seconds(5))
+        XCTAssertEqual(try count(), 1)
+        _ = try await driver.run("BEGIN; DELETE FROM notes WHERE id = 2; COMMIT", limit: 10, timeout: .seconds(5))
+        XCTAssertEqual(try count(), 0)
+    }
+
+    func testAReadOnlyTransactionLeftOpenIsEndedToo() async throws {
+        let driver = try await driver()
+        let found = await Self.failure { try await driver.run("BEGIN; SELECT count(*) FROM notes", limit: 10, timeout: .seconds(5)) }
+        XCTAssertEqual(found, Self.leftOpen)
+        try direct("DELETE FROM notes WHERE id = 3")
+        XCTAssertEqual(try count(), 2)
+    }
+
+    func testAStoppedRunEndsItsTransaction() async throws {
+        let driver = try await driver(writes: true)
+        let found = await Self.failure { try await driver.run("BEGIN; DELETE FROM notes WHERE id = 1; \(Self.endless)", limit: 10, timeout: .milliseconds(200)) }
+        XCTAssertEqual(found, .timedOut)
+        try direct("DELETE FROM notes WHERE id = 3")
+        XCTAssertEqual(try count(), 2)
+    }
+
     func testATimeoutStopsALongQuery() async throws {
         let driver = try await driver()
         let start = ContinuousClock.now

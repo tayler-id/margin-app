@@ -367,6 +367,42 @@ final class PostgresDriverTests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - start, .seconds(8))
     }
 
+    private static func trusted(_ client: FakeClient) throws {
+        _ = try client.startup()
+        try client.send(PostgresFrontend.message(UInt8(ascii: "R"), PostgresFrontend.int32(0)))
+        try client.send(PostgresFrontend.message(UInt8(ascii: "K"), PostgresFrontend.int32(1) + PostgresFrontend.int32(2)))
+        try client.send(PostgresFrontend.message(UInt8(ascii: "Z"), Data("I".utf8)))
+    }
+
+    /// M27.R P2.1: a message Margin cannot read leaves the rest of the answer unread, so the session
+    /// goes with it, and the next run signs in again instead of reading what the first left behind.
+    func testAMessageMarginCannotReadEndsTheSession() async throws {
+        let damages = ["a bad length": Data([0x5A, 0, 0, 0, 3]), "a length past 64 MB": Data([0x44, 0x7F, 0xFF, 0xFF, 0xFF]), "a damaged RowDescription": PostgresFrontend.message(0x54, Data([0, 1]))]
+        for (name, damage) in damages {
+            let fake = try FakeServer([
+                { client in
+                    try Self.trusted(client)
+                    _ = try client.read(1)
+                    try client.send(damage)
+                    while (try? client.read(1)) != nil {}
+                },
+                { client in
+                    _ = try client.startup()
+                    try client.send(PostgresFrontend.message(UInt8(ascii: "E"), Data("SERROR\0Msecond sign-in\0\0".utf8)))
+                },
+            ])
+            defer { fake.stop() }
+            var target = connection()
+            target.port = fake.port
+            let driver = PostgresDriver()
+            try await driver.open(target, password: nil)
+            let first = await Self.failure { try await driver.run("SELECT 1", limit: 10, timeout: .seconds(5)) }
+            XCTAssertNotNil(first, name)
+            let second = await Self.failure { try await driver.run("SELECT 1", limit: 10, timeout: .seconds(5)) }
+            XCTAssertEqual(second, .refused("second sign-in"), name)
+        }
+    }
+
     func testAServerThatNeverAnswersTheSignInLetsGo() async throws {
         let fake = try FakeServer { client in
             _ = try client.startup()
@@ -443,7 +479,12 @@ private final class FakeServer: @unchecked Sendable {
     let port: Int
     private let listener: Int32
 
-    init(_ script: @escaping @Sendable (FakeClient) throws -> Void) throws {
+    convenience init(_ script: @escaping @Sendable (FakeClient) throws -> Void) throws {
+        try self.init([script])
+    }
+
+    /// Plays each script for the next client to connect, in order.
+    init(_ scripts: [@Sendable (FakeClient) throws -> Void]) throws {
         let waiting = Darwin.socket(AF_INET, SOCK_STREAM, 0)
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
@@ -460,10 +501,12 @@ private final class FakeServer: @unchecked Sendable {
         listener = waiting
         port = Int(UInt16(bigEndian: address.sin_port))
         Thread.detachNewThread {
-            let client = Darwin.accept(waiting, nil, nil)
-            guard client >= 0 else { return }
-            try? script(FakeClient(socket: client))
-            Darwin.close(client)
+            for script in scripts {
+                let client = Darwin.accept(waiting, nil, nil)
+                guard client >= 0 else { return }
+                try? script(FakeClient(socket: client))
+                Darwin.close(client)
+            }
         }
     }
 

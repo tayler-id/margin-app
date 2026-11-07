@@ -227,3 +227,30 @@ test("a run command with no text runs the block at the caret, and with none ther
   await receive(page, { type: "runCommand", name: "runQuery" });
   await expect.poll(() => runs(page)).toEqual([{ type: "runQuery", connection: "locked", sql: "SELECT 1;\n", confirmed: false }]);
 });
+
+/** M27.R P2.3: makes native's answer to one message type fail, as a dropped bridge or a bad reply does. */
+async function failing(page: Page, type: string): Promise<void> {
+  await page.evaluate((broken) => {
+    const margin = (window as unknown as { webkit: { messageHandlers: { margin: { postMessage(message: { type: string }): unknown } } } }).webkit.messageHandlers.margin;
+    const previous = margin.postMessage;
+    margin.postMessage = (message) => (message.type === broken ? Promise.reject(new Error("the bridge dropped")) : previous(message));
+  }, type);
+}
+
+test("a run whose reply fails says so, instead of staying on Running", async ({ page }) => {
+  await open(page, note("locked", "SELECT 1;"));
+  await failing(page, "runQuery");
+  await caretIn(page, "SELECT 1;");
+  await press(page);
+  await expect(page.getByRole("region", { name: "Query result" })).toContainText("Margin could not run this.");
+  await expect(page.getByRole("region", { name: "Query result" })).not.toContainText("Running");
+});
+
+test("a connection lookup that fails says so", async ({ page }) => {
+  await open(page, note("locked", "SELECT 1;"));
+  await failing(page, "queryTarget");
+  await caretIn(page, "SELECT 1;");
+  await press(page);
+  await expect(toast(page)).toHaveText("Margin could not run this.");
+  expect(await runs(page)).toEqual([]);
+});

@@ -189,10 +189,18 @@ final class PostgresWire: @unchecked Sendable {
         buffer.append(data)
     }
 
-    /// The next message from the server, as its type byte and body.
+    /// The next message from the server, as its type byte and body. One Margin cannot frame ends the
+    /// session, since the bytes after it can no longer be told apart.
     func message() throws -> (type: UInt8, body: Data) {
         while true {
-            if let found = try PostgresBackend.next(buffer[(buffer.startIndex + start)...]) {
+            let next: (type: UInt8, body: Data, used: Int)?
+            do {
+                next = try PostgresBackend.next(buffer[(buffer.startIndex + start)...])
+            } catch {
+                close()
+                throw error
+            }
+            if let found = next {
                 start += found.used
                 if start > 1 << 16, start * 2 > buffer.count {
                     buffer = Data(buffer[(buffer.startIndex + start)...])

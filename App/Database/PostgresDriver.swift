@@ -189,8 +189,18 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
         }
     }
 
-    /// Reads one statement's answer, through ReadyForQuery.
+    /// Reads one statement's answer, through ReadyForQuery. A body Margin cannot read leaves the rest
+    /// of the answer unread, so the session goes with it.
     private func read(_ wire: PostgresWire, limit: Int) throws -> Step {
+        do {
+            return try readAnswer(wire, limit: limit)
+        } catch {
+            if error as? DatabaseFailure == PostgresReader.damaged { wire.close() }
+            throw error
+        }
+    }
+
+    private func readAnswer(_ wire: PostgresWire, limit: Int) throws -> Step {
         var step = Step()
         while true {
             let (type, body) = try wire.message()

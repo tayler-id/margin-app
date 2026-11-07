@@ -119,9 +119,19 @@ final class SQLiteDriver: DatabaseDriver, @unchecked Sendable {
                 clock.cancel()
                 lock.withLock { running = false }
             }
+            // The handle stays cached, so a transaction a block leaves open would hold every later
+            // run and lock other programs out of the file. An interrupt ends a statement, not it.
+            let ended = { () -> Bool in
+                guard sqlite3_get_autocommit(db) == 0 else { return false }
+                sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+                return true
+            }
             do {
-                return try execute(db, sql, limit: limit)
+                let result = try execute(db, sql, limit: limit)
+                if ended() { throw DatabaseFailure.refused("This left a transaction open, so Margin rolled it back. End it with COMMIT in the same block to keep it") }
+                return result
             } catch {
+                _ = ended()
                 // An interrupt reads as a failed step, and why it stopped is the better answer.
                 if let reason = lock.withLock({ stopped }) { throw reason }
                 throw error

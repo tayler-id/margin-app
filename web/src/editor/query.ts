@@ -20,10 +20,13 @@ export function connectQuery(next: QueryHost): void {
   host = next;
 }
 
+const couldNot = "Margin could not run this.";
+
 async function runSql(view: EditorView, note: string, sql: string, caret: number, on: QueryHost): Promise<void> {
   const connection = connectionOf(note);
   if (!connection) return on.notice("Name a connection with connection: in this note's front matter.");
-  const target = await on.target(connection);
+  const target = await on.target(connection).catch(() => undefined);
+  if (target === undefined) return on.notice(couldNot);
   if (!target) return on.notice(`No connection named ${connection} on this Mac.`);
   const plan = planRun(classify(sql), target);
   if (plan.kind === "refused") return on.notice(plan.reason);
@@ -33,7 +36,8 @@ async function runSql(view: EditorView, note: string, sql: string, caret: number
   if (!block) return;
   // Under the closing fence, or at the end of a note whose block never closes.
   const id = startResult(view, view.state.doc.lineAt(Math.min(block.to, view.state.doc.length)).to, block.from, connection);
-  finishResult(view, id, await on.run(connection, sql, confirmed));
+  // A dropped bridge or a reply that fails to decode would otherwise leave the widget on Running.
+  finishResult(view, id, await on.run(connection, sql, confirmed).catch((): QueryReply => ({ columns: [], rows: [], truncated: false, failure: couldNot })));
 }
 
 /**
