@@ -281,6 +281,18 @@ actor NoteStore {
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
     }
 
+    /// A note's text for any reader but the editor. `known` stands for what the editor holds, so
+    /// this leaves it alone. Updating it would hide an outside edit from the watcher and from a
+    /// save's conflict check. It asks for no download, and takes no file coordination, which costs
+    /// more than the read. A torn read fails the hash check at Accept.
+    func peek(_ id: NoteID) throws -> LoadedNote {
+        let url = try url(for: id)
+        let data = try Data(contentsOf: url)
+        let decoded = TextCodec.decode(data)
+        let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
+    }
+
     /// The extensions pasted images are written under, by MIME type. Raster images only, since an
     /// SVG can carry script.
     static let imageExtensions = ["image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/heic": "heic", "image/tiff": "tiff"]

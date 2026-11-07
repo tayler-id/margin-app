@@ -57,6 +57,77 @@ final class AgentToolsTests: XCTestCase {
         return rows.compactMap { $0["path"] as? String }
     }
 
+    private let outsideText = "# Plan\n\nPricing tiers, written outside.\n"
+
+    /// What the store knows stands for what the editor holds, so a reader that updates it hides an
+    /// outside edit from the watcher and from a save's conflict check.
+    func testEveryAgentToolLeavesAnOutsideEditVisible() async throws {
+        let id = NoteID(relativePath: "Plan.md")
+        await model.open(id)
+        await model.stopWatching()
+        let store = try XCTUnwrap(model.store)
+        try write("Plan.md", outsideText)
+        let calls: [(String, [String: String])] = [
+            ("read_note", ["path": "Plan.md"]), ("outline", ["path": "Plan.md"]), ("search_notes", ["query": "tiers"]), ("list_notes", [:]),
+            ("propose_edit", ["path": "Plan.md", "find": "written", "replace": "kept", "why": "w"]),
+        ]
+        for (tool, arguments) in calls {
+            _ = await call(tool, arguments)
+            let seen = try await store.readOutsideEdit(id)
+            XCTAssertEqual(seen?.text, outsideText, tool)
+        }
+    }
+
+    func testEveryOtherBackgroundReaderLeavesAnOutsideEditVisible() async throws {
+        let id = NoteID(relativePath: "Plan.md")
+        try write("Plan.md", "---\ndepends: [[Roadmap]]\n---\nPricing tiers.\n")
+        try write("Work/Roadmap.md", "---\ndepends: [[Plan]]\n---\nPricing comes first.\n")
+        await model.apply(FolderEvents(paths: ["Plan.md", "Work/Roadmap.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        await model.open(id)
+        await model.stopWatching()
+        let store = try XCTUnwrap(model.store)
+        let wanted = "---\ndepends: [[Roadmap]]\n---\nPricing tiers, written outside.\n"
+        try write("Plan.md", wanted)
+        _ = await model.aiPreparation()
+        var seen = try await store.readOutsideEdit(id)
+        XCTAssertEqual(seen?.text, wanted, "aiPreparation")
+        _ = await model.readAcross([id])
+        seen = try await store.readOutsideEdit(id)
+        XCTAssertEqual(seen?.text, wanted, "readAcross")
+        _ = await model.askNotes("pricing tiers")
+        seen = try await store.readOutsideEdit(id)
+        XCTAssertEqual(seen?.text, wanted, "askNotes")
+        _ = await model.needsReview()
+        seen = try await store.readOutsideEdit(id)
+        XCTAssertEqual(seen?.text, wanted, "needsReview")
+        let refused = await model.applyAcross([AcrossEdit(id: id, digest: "old", text: "Replaced.\n")])
+        XCTAssertEqual(refused.applied, [])
+        seen = try await store.readOutsideEdit(id)
+        XCTAssertEqual(seen?.text, wanted, "applyAcross")
+    }
+
+    func testASaveAfterAnAgentsReadStillKeepsTheOutsideEdit() async throws {
+        let id = NoteID(relativePath: "Plan.md")
+        await model.open(id)
+        await model.stopWatching()
+        let store = try XCTUnwrap(model.store)
+        try write("Plan.md", outsideText)
+        _ = await call("read_note", ["path": "Plan.md"])
+        guard case .written(_, let copy?) = try await store.write(id, text: "Typed in Margin.\n", version: 1) else { return XCTFail("the save kept no conflict copy") }
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent(copy.relativePath), encoding: .utf8), outsideText)
+    }
+
+    func testAnAgentsReadKeepsAnOlderSaveFromLanding() async throws {
+        let id = NoteID(relativePath: "Plan.md")
+        await model.open(id)
+        await model.stopWatching()
+        let store = try XCTUnwrap(model.store)
+        _ = try await store.write(id, text: "Version five.\n", version: 5)
+        _ = await call("read_note", ["path": "Plan.md"])
+        let late = try await store.write(id, text: "Version three.\n", version: 3)
+        XCTAssertEqual(late, .stale)
+    }
+
     func testSearchFindsNotesWithTheirTitleAndALine() async throws {
         let result = await call("search_notes", ["query": "tiers"])
         let found = try json(result)

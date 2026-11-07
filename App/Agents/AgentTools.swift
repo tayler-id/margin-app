@@ -83,7 +83,7 @@ extension AppModel {
         guard let path = arguments["path"], let find = arguments["find"], let why = arguments["why"] else { return .failure("propose_edit needs a path.") }
         let id = NoteID(relativePath: path)
         guard (try? await store.url(for: id)) != nil else { return .failure("That path is outside the notes folder.") }
-        guard notes.contains(where: { $0.id == id }), let note = try? await store.read(id) else { return .failure("No note at \(path).") }
+        guard notes.contains(where: { $0.id == id }), let note = try? await store.peek(id) else { return .failure("No note at \(path).") }
         if let reason = workspace.refusal(note: id, text: note.text) { return .failure(reason) }
         // A later edit from the same agent builds on its first, so the user reviews the note once.
         let waiting = agentProposals.first { $0.client == client && $0.path == id }
@@ -118,7 +118,7 @@ extension AppModel {
         guard let path, !path.isEmpty else { return .failure("\(tool) needs a path.") }
         let id = NoteID(relativePath: path)
         guard (try? await store.url(for: id)) != nil else { return .failure("That path is outside the notes folder.") }
-        guard notes.contains(where: { $0.id == id }), let note = try? await store.read(id) else { return .failure("No note at \(path).") }
+        guard notes.contains(where: { $0.id == id }), let note = try? await store.peek(id) else { return .failure("No note at \(path).") }
         if let reason = workspace.refusal(note: id, text: note.text) { return .failure(reason) }
         return answer(AskPassages.withoutProtected(note.text))
     }
@@ -127,7 +127,7 @@ extension AppModel {
         guard let query, !query.isEmpty else { return .failure("search_notes needs a query.") }
         var rows: [[String: String]] = []
         for meta in await index.search(query) where rows.count < Self.resultLimit {
-            guard let note = try? await store.read(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
+            guard let note = try? await store.peek(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
             // The index holds marked passages too, so a hit must stand without them, or a search would show what they say.
             let snippet = Snippet.make(body: AskPassages.withoutProtected(note.text), query: query)
             guard snippet?.highlights.isEmpty == false || meta.title.localizedCaseInsensitiveContains(query) else { continue }
@@ -140,7 +140,7 @@ extension AppModel {
         var rows: [[String: String]] = []
         for meta in notes.sorted(by: { $0.id.relativePath < $1.id.relativePath }) where !meta.isPlaceholder {
             if let wanted, !wanted.isEmpty, meta.folder != wanted, !meta.folder.hasPrefix(wanted + "/") { continue }
-            guard let note = try? await store.read(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
+            guard let note = try? await store.peek(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
             rows.append(["path": meta.id.relativePath, "title": meta.title])
         }
         return Self.json(["notes": rows])

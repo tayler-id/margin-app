@@ -241,6 +241,19 @@ final class SemanticModelTests: XCTestCase {
         XCTAssertNil(model.semanticSnippet(NoteID(relativePath: "Plan.md")))
     }
 
+    func testBuildingTheIndexLeavesAnOutsideEditVisible() async throws {
+        let id = NoteID(relativePath: "Plan.md")
+        try await model.choose(root, remember: false)
+        await model.open(id)
+        await model.stopWatching()
+        try write("Plan.md", "Written outside.\n")
+        await model.setSemanticSearch(true)
+        await settled(model)
+        XCTAssertTrue(embedder.calls.contains { $0.contains("Written outside") }, "the build read the note")
+        let seen = try await XCTUnwrap(model.store).readOutsideEdit(id)
+        XCTAssertEqual(seen?.text, "Written outside.\n")
+    }
+
     func testNotesKeptOutOfAIAreNeverEmbedded() async throws {
         try await turnOn()
         XCTAssertFalse(embedder.calls.contains { $0.contains("secret") || $0.contains("out.") })

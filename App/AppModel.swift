@@ -132,7 +132,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await index.keep(only: Set(ids.filter { workspace.refusal(note: $0, text: "") == nil }))
             for id in ids {
                 if Task.isCancelled { return }
-                guard let note = try? await store.read(id) else { continue }
+                guard let note = try? await store.peek(id) else { continue }
                 if workspace.refusal(note: id, text: note.text) == nil { await index.add(id, text: note.text) } else { await index.remove(id) }
             }
             await index.save()
@@ -560,7 +560,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard let folder, let store, let id = chosen ?? openNote else { return .refused("Open a note first.") }
         await flush()
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
-        guard let note = try? await store.read(id) else { return .refused("Margin could not read this note.") }
+        guard let note = try? await store.peek(id) else { return .refused("Margin could not read this note.") }
         if let reason = workspace.refusal(note: id, text: note.text) { return .refused(reason) }
         return .ready(workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? [])
     }
@@ -573,11 +573,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
         var rows: [DependsRow] = []
         for meta in await index.search("depends").sorted(by: { $0.id.relativePath < $1.id.relativePath }) {
-            guard let note = try? await store.read(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
+            guard let note = try? await store.peek(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { continue }
             for target in AIDepends.targets(in: note.text) {
                 // A note kept out of AI reads as missing, since its text would go with the update.
                 guard let id = LinkRoute.wikilink(target, among: notes), let found = notes.first(where: { $0.id == id }),
-                      let text = try? await store.read(id).text, workspace.refusal(note: id, text: text) == nil else {
+                      let text = try? await store.peek(id).text, workspace.refusal(note: id, text: text) == nil else {
                     rows.append(DependsRow(id: meta.id, target: target, state: .missing))
                     continue
                 }
@@ -606,7 +606,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         var room = settings.aiChoice == .claude ? 6000 : 1100
         var passages: [AskPassage] = []
         for id in ranked where room > 0 && passages.count < 8 {
-            guard let note = try? await store.read(id), workspace.refusal(note: id, text: note.text) == nil,
+            guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil,
                   let found = AskPassages.best(in: AskPassages.withoutProtected(note.text), terms: terms, maxWords: min(600, room)) else { continue }
             room -= found.text.split(whereSeparator: \.isWhitespace).count
             passages.append(AskPassage(id: id, heading: found.heading, text: found.text))
@@ -623,7 +623,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
         var notes: [AcrossNote] = []
         for id in ids {
-            guard let note = try? await store.read(id) else {
+            guard let note = try? await store.peek(id) else {
                 notes.append(AcrossNote(id: id, problem: "Margin could not read this note."))
                 continue
             }
@@ -658,7 +658,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 }
                 continue
             }
-            guard let note = try? await store.read(edit.id) else {
+            guard let note = try? await store.peek(edit.id) else {
                 held.append(AcrossHeld(id: edit.id, reason: "Margin could not read \(name)."))
                 continue
             }
