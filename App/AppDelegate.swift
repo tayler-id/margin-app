@@ -12,6 +12,7 @@ import OSLog
     /// Nil in an isolated run, whose runs go in no log.
     private let aiLogFile: URL?
     private let loginItem: any LoginItem
+    private let databases: DatabaseController
     /// The panel probe's hook, so Debug and Release share one status item click handler.
     private var willToggleFromStatusItem: (() -> Void)?
     private lazy var hotkey = Hotkey { [weak self] in self?.panel.toggle(below: nil) }
@@ -46,6 +47,8 @@ import OSLog
         ai = AIController(settings: settings, keys: KeychainStore())
         #endif
         aiLogFile = isolated ? nil : AILog.standardFile
+        // Isolated runs keep connections and passwords in memory, as they do a key.
+        databases = DatabaseController(store: ConnectionStore(file: isolated ? nil : ConnectionStore.standardFile, passwords: isolated ? MemoryPasswords() : KeychainPasswords()))
         #if DEBUG || PERF_PROBES
         loginItem = isolated ? MemoryLoginItem() : SystemLoginItem()
         #else
@@ -97,6 +100,7 @@ import OSLog
         NSApp.mainMenu = MainMenu.make()
         startModel()
         startAgents()
+        startDatabases()
         startHotkey()
         statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [weak self] anchor in
             self?.willToggleFromStatusItem?()
@@ -492,6 +496,31 @@ import OSLog
 
     @objc func showShortcuts(_ sender: Any?) {
         Task { _ = try? await editor.send(.showShortcuts) }
+    }
+
+    private func startDatabases() {
+        let window = settingsWindow.model
+        let showAll = { [databases] in
+            let found = databases.connections()
+            window.show(connections: found.list, problem: found.problem)
+        }
+        window.onSaveConnection = { [databases] draft in
+            let problem = databases.save(draft)
+            showAll()
+            return problem
+        }
+        window.onRemoveConnection = { [databases] id in
+            let problem = databases.remove(id)
+            showAll()
+            if let problem { window.show(connections: window.connections, problem: problem) }
+        }
+        window.onTestConnection = { [databases] in await databases.test($0) }
+        window.onChooseDatabaseFile = {
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = false
+            return panel.runModal() == .OK ? panel.url?.path : nil
+        }
+        showAll()
     }
 
     private func startAgents() {

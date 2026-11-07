@@ -1,0 +1,131 @@
+import Foundation
+
+extension DatabaseEngine {
+    var title: String {
+        switch self {
+        case .sqlite: "SQLite"
+        case .postgresql: "PostgreSQL"
+        case .mysql: "MySQL"
+        }
+    }
+}
+
+extension DatabaseEnvironment {
+    var title: String { rawValue.capitalized }
+}
+
+extension Connection {
+    /// One line for the Databases pane.
+    var summary: String { "\(engine.title), \(environment.title), \(allowWrites ? "writes on" : "read-only")" }
+}
+
+/// What the Databases pane edits, before it is a connection.
+struct ConnectionDraft: Equatable, Identifiable, Sendable {
+    let id: UUID
+    var name = ""
+    var engine = DatabaseEngine.sqlite
+    var host = ""
+    var database = ""
+    var user = ""
+    var password = ""
+    var environment = DatabaseEnvironment.development
+    var allowWrites = false
+
+    init(id: UUID = UUID()) {
+        self.id = id
+    }
+
+    init(_ connection: Connection) {
+        id = connection.id
+        name = connection.name
+        engine = connection.engine
+        host = connection.host
+        database = connection.database
+        user = connection.user ?? ""
+        environment = connection.environment
+        allowWrites = connection.allowWrites
+    }
+
+    var connection: Connection {
+        Connection(id: id, name: name.trimmingCharacters(in: .whitespaces), engine: engine, host: host, port: nil, database: database, user: user.isEmpty ? nil : user, environment: environment, allowWrites: allowWrites)
+    }
+
+    /// An empty field leaves the password held.
+    var newPassword: String? { password.isEmpty ? nil : password }
+
+    /// Said beside the writes switch, since this is the one setting that can cost data.
+    var writesWarning: String? {
+        guard allowWrites else { return nil }
+        return environment == .production ? "Each write here asks you to type this connection's name." : "Each write here asks you first."
+    }
+}
+
+/// Connections for Settings, in sentences the pane can show.
+@MainActor final class DatabaseController {
+    let store: ConnectionStore
+    /// Nil for an engine Margin cannot reach yet.
+    var makeDriver: (Connection) -> (any DatabaseDriver)? = { $0.engine == .sqlite ? SQLiteDriver() : nil }
+
+    init(store: ConnectionStore) {
+        self.store = store
+    }
+
+    func connections() -> (list: [Connection], problem: String?) {
+        do {
+            return (try store.load(), nil)
+        } catch {
+            return ([], Self.sentence(error))
+        }
+    }
+
+    private static func sentence(_ error: any Error) -> String {
+        switch error as? ConnectionStore.Failure {
+        case .damaged: return "Margin cannot read connections.json, so it left the file alone."
+        case .nameTaken(let name): return "A connection is already named \(name)."
+        case nil: return "Margin could not save this connection."
+        }
+    }
+
+    /// Why it could not save, or nil.
+    func save(_ draft: ConnectionDraft) -> String? {
+        let connection = draft.connection
+        if connection.name.isEmpty { return "A connection needs a name." }
+        if connection.database.isEmpty { return "A connection needs a database." }
+        do {
+            if try store.load().contains(where: { $0.id == connection.id }) {
+                try store.update(connection, password: draft.newPassword)
+            } else {
+                try store.add(connection, password: draft.newPassword)
+            }
+            return nil
+        } catch {
+            return Self.sentence(error)
+        }
+    }
+
+    func remove(_ id: UUID) -> String? {
+        do {
+            try store.remove(id)
+            return nil
+        } catch {
+            return Self.sentence(error)
+        }
+    }
+
+    /// Opens the connection and runs one query, and says how that went. It saves nothing.
+    func test(_ draft: ConnectionDraft) async -> String {
+        let connection = draft.connection
+        guard let driver = makeDriver(connection) else { return "Margin cannot reach \(connection.engine.title) yet." }
+        do {
+            try await driver.open(connection, password: draft.newPassword ?? store.passwords.read(connection.id))
+            _ = try await driver.run("SELECT 1", limit: 1, timeout: .seconds(10))
+            return "Connected."
+        } catch DatabaseFailure.refused(let reason) {
+            return reason.prefix(1).uppercased() + reason.dropFirst() + "."
+        } catch DatabaseFailure.timedOut {
+            return "The connection timed out."
+        } catch {
+            return "Margin could not connect."
+        }
+    }
+}

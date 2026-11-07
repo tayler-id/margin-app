@@ -1,3 +1,4 @@
+import SQLite3
 import XCTest
 
 /// The Settings window, in the real app.
@@ -189,6 +190,38 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(settings.descendants(matching: .any)["AgentsProblem"].firstMatch.exists, "the socket opened")
         XCTAssertTrue(settings.descendants(matching: .any)["CopySetup-Claude Code"].firstMatch.exists, "the setup is there")
         XCTAssertTrue(settings.descendants(matching: .any)["AgentsNotALock"].firstMatch.exists, "the warning is there")
+    }
+
+    /// SPEC "Databases": a SQLite connection is added from the Databases tab, and Test reaches the file.
+    @MainActor
+    func testADatabaseConnectionIsAddedAndTested() throws {
+        let path = NSTemporaryDirectory() + "margin-e2e-\(UUID().uuidString.prefix(8)).db"
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(path, &db), SQLITE_OK)
+        sqlite3_exec(db, "CREATE TABLE t (a int)", nil, nil, nil)
+        sqlite3_close(db)
+        addTeardownBlock { try? FileManager.default.removeItem(atPath: path) }
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "word\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        settings.radioButtons["Databases"].click()
+        let add = settings.descendants(matching: .any)["AddConnection"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "the Databases tab shows Add")
+        add.click()
+        let name = settings.descendants(matching: .any)["ConnectionName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "the editor opened")
+        name.click()
+        name.typeText("local")
+        let file = settings.descendants(matching: .any)["ConnectionFile"].firstMatch
+        file.click()
+        file.typeText(path)
+        settings.descendants(matching: .any)["TestConnection"].firstMatch.click()
+        let result = settings.descendants(matching: .any)["ConnectionResult"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5), "Test answered")
+        XCTAssertEqual(result.value as? String, "Connected.")
+        settings.descendants(matching: .any)["SaveConnection"].firstMatch.click()
+        XCTAssertTrue(settings.descendants(matching: .any)["Connection-local"].firstMatch.waitForExistence(timeout: 5), "the list shows it")
     }
 
     /// ⌘+ in the panel shows in Settings at once, even with Settings already open behind it.

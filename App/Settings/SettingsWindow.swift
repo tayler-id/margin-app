@@ -18,6 +18,34 @@ import SwiftUI
     @ObservationIgnored var onRemoveKey: () -> Void = {}
     @ObservationIgnored var onShowAILog: () -> Void = {}
     @ObservationIgnored var onSemanticChange: (Bool) -> Void = { _ in }
+    private(set) var connections: [Connection] = []
+    private(set) var databaseProblem: String?
+    @ObservationIgnored var onSaveConnection: (ConnectionDraft) -> String? = { _ in nil }
+    @ObservationIgnored var onRemoveConnection: (UUID) -> Void = { _ in }
+    @ObservationIgnored var onTestConnection: (ConnectionDraft) async -> String = { _ in "" }
+    @ObservationIgnored var onChooseDatabaseFile: () -> String? = { nil }
+
+    func show(connections list: [Connection], problem: String?) {
+        connections = list
+        databaseProblem = problem
+    }
+
+    func saveConnection(_ draft: ConnectionDraft) -> String? {
+        onSaveConnection(draft)
+    }
+
+    func removeConnection(_ id: UUID) {
+        onRemoveConnection(id)
+    }
+
+    func testConnection(_ draft: ConnectionDraft) async -> String {
+        await onTestConnection(draft)
+    }
+
+    func chooseDatabaseFile() -> String? {
+        onChooseDatabaseFile()
+    }
+
     private(set) var agentsOn = false
     private(set) var agentProblem: String?
     private(set) var agentEvents: [AgentEvent] = []
@@ -243,7 +271,7 @@ struct SettingsView: View {
         Binding(get: { model.editor[keyPath: path] }, set: { model.change(make($0)) })
     }
 
-    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", ai = "AI", agents = "Agents" }
+    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", ai = "AI", agents = "Agents", databases = "Databases" }
     @State private var pane = Pane.general
 
     var body: some View {
@@ -261,6 +289,7 @@ struct SettingsView: View {
             case .shortcuts: ShortcutsPane(model: model)
             case .ai: AIPane(model: model)
             case .agents: AgentsPane(model: model)
+            case .databases: DatabasesPane(model: model)
             }
         }
         .tint(Color(nsColor: .labelColor))
