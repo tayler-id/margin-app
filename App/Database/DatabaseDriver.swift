@@ -17,6 +17,17 @@ enum DatabaseFailure: Error, Equatable {
     case notOpen
 }
 
+enum DatabaseDrivers {
+    /// Nil for an engine Margin cannot reach yet.
+    static func make(_ connection: Connection) -> (any DatabaseDriver)? {
+        switch connection.engine {
+        case .sqlite: SQLiteDriver()
+        case .postgresql: PostgresDriver()
+        case .mysql: nil
+        }
+    }
+}
+
 protocol DatabaseDriver: Sendable {
     func open(_ connection: Connection, password: String?) async throws
     func run(_ sql: String, limit: Int, timeout: Duration) async throws -> QueryResult

@@ -25,7 +25,7 @@ struct QueryReply: Codable, Equatable, Sendable {
     private static let timeout = Duration.seconds(30)
 
     let store: ConnectionStore
-    var makeDriver: (Connection) -> (any DatabaseDriver)? = { $0.engine == .sqlite ? SQLiteDriver() : nil }
+    var makeDriver: (Connection) -> (any DatabaseDriver)? = DatabaseDrivers.make
     /// One open driver for each way a connection runs. A key holds what was opened, so an edit opens a new one.
     private var open: [String: (connection: Connection, driver: any DatabaseDriver)] = [:]
 

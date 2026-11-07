@@ -25,6 +25,7 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
     var name = ""
     var engine = DatabaseEngine.sqlite
     var host = ""
+    var port = ""
     var database = ""
     var user = ""
     var password = ""
@@ -40,6 +41,7 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
         name = connection.name
         engine = connection.engine
         host = connection.host
+        port = connection.port.map(String.init) ?? ""
         database = connection.database
         user = connection.user ?? ""
         environment = connection.environment
@@ -47,7 +49,15 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
     }
 
     var connection: Connection {
-        Connection(id: id, name: name.trimmingCharacters(in: .whitespaces), engine: engine, host: host, port: nil, database: database, user: user.isEmpty ? nil : user, environment: environment, allowWrites: allowWrites)
+        Connection(id: id, name: name.trimmingCharacters(in: .whitespaces), engine: engine, host: host.trimmingCharacters(in: .whitespaces), port: Int(port.trimmingCharacters(in: .whitespaces)), database: database, user: user.isEmpty ? nil : user, environment: environment, allowWrites: allowWrites)
+    }
+
+    /// Nil for a blank field, which means the engine's own port.
+    var portProblem: String? {
+        let text = port.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return nil }
+        guard let number = Int(text), (1...65_535).contains(number) else { return "A port is a number from 1 to 65535." }
+        return nil
     }
 
     /// An empty field leaves the password held.
@@ -64,7 +74,7 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
 @MainActor final class DatabaseController {
     let store: ConnectionStore
     /// Nil for an engine Margin cannot reach yet.
-    var makeDriver: (Connection) -> (any DatabaseDriver)? = { $0.engine == .sqlite ? SQLiteDriver() : nil }
+    var makeDriver: (Connection) -> (any DatabaseDriver)? = DatabaseDrivers.make
 
     init(store: ConnectionStore) {
         self.store = store
@@ -91,6 +101,11 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
         let connection = draft.connection
         if connection.name.isEmpty { return "A connection needs a name." }
         if connection.database.isEmpty { return "A connection needs a database." }
+        if connection.engine != .sqlite {
+            if connection.host.isEmpty { return "A connection needs a host." }
+            if connection.user == nil { return "A connection needs a user." }
+            if let problem = draft.portProblem { return problem }
+        }
         do {
             if try store.load().contains(where: { $0.id == connection.id }) {
                 try store.update(connection, password: draft.newPassword)

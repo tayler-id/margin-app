@@ -124,10 +124,17 @@ final class DatabaseRunnerTests: XCTestCase {
     }
 
     func testAnEngineWithNoDriverSaysSo() async throws {
-        let connection = Connection(id: UUID(), name: "pg", engine: .postgresql, host: "h", port: nil, database: "d", user: nil, environment: .development)
+        let connection = Connection(id: UUID(), name: "my", engine: .mysql, host: "h", port: nil, database: "d", user: nil, environment: .development)
         try store.add(connection, password: nil)
-        let reply = await runner.run(RunQuery(connection: "pg", sql: "SELECT 1", confirmed: false))
-        XCTAssertEqual(reply.failure, "Margin cannot reach PostgreSQL yet.")
+        let reply = await runner.run(RunQuery(connection: "my", sql: "SELECT 1", confirmed: false))
+        XCTAssertEqual(reply.failure, "Margin cannot reach MySQL yet.")
+    }
+
+    func testAPostgreSQLConnectionGetsTheDriverWithTheSystemsChecks() {
+        let connection = Connection(id: UUID(), name: "pg", engine: .postgresql, host: "db", port: nil, database: "app", user: "me", environment: .development)
+        let driver = runner.makeDriver(connection) as? PostgresDriver
+        XCTAssertNotNil(driver)
+        XCTAssertEqual(driver?.transport.trusted, [])
     }
 
     func testACancelStopsARunAndSaysSo() async throws {

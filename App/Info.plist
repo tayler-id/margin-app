@@ -35,5 +35,7 @@
 	<true/>
 	<key>MarginGitSHA</key>
 	<string>$(MARGIN_GIT_SHA)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Margin connects to the database servers you add in Settings.</string>
 </dict>
 </plist>

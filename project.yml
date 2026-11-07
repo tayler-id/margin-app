@@ -72,6 +72,7 @@ targets:
           - CFBundleURLName: com.tayler.margin
             CFBundleURLSchemes: [margin]
         MarginGitSHA: $(MARGIN_GIT_SHA)
+        NSLocalNetworkUsageDescription: Margin connects to the database servers you add in Settings.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin
@@ -115,6 +116,19 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Margin.app/Contents/MacOS/Margin"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  AppDatabaseTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppDatabaseTests]
+    dependencies:
+      - target: Margin
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Margin.app/Contents/MacOS/Margin"
+        BUNDLE_LOADER: "$(TEST_HOST)"
   AppUITests:
     type: bundle.ui-testing
     platform: macOS
@@ -136,7 +150,8 @@ schemes:
         Margin: all
         AppTests: [test]
         AppPerfTests: [test]
+        AppDatabaseTests: [test]
         AppUITests: [test]
     test:
       config: Debug
-      targets: [AppTests, AppPerfTests, AppUITests]
+      targets: [AppTests, AppPerfTests, AppDatabaseTests, AppUITests]

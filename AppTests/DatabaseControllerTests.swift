@@ -150,9 +150,45 @@ final class DatabaseControllerTests: XCTestCase {
 
     func testAnEngineWithNoDriverSaysSo() async {
         var one = draft()
-        one.engine = .postgresql
+        one.engine = .mysql
         let answer = await controller.test(one)
-        XCTAssertEqual(answer, "Margin cannot reach PostgreSQL yet.")
+        XCTAssertEqual(answer, "Margin cannot reach MySQL yet.")
+    }
+
+    func testAPostgreSQLConnectionGetsTheDriverWithTheSystemsChecks() {
+        let connection = Connection(id: UUID(), name: "pg", engine: .postgresql, host: "db", port: nil, database: "app", user: "me", environment: .development)
+        let driver = controller.makeDriver(connection) as? PostgresDriver
+        XCTAssertNotNil(driver)
+        XCTAssertEqual(driver?.transport.trusted, [])
+        XCTAssertEqual(driver?.transport.loopbackTLS, false)
+    }
+
+    func testADraftCarriesItsPort() {
+        var one = draft()
+        one.port = " 6543 "
+        XCTAssertEqual(one.connection.port, 6543)
+        one.port = ""
+        XCTAssertNil(one.connection.port)
+        let connection = Connection(id: UUID(), name: "pg", engine: .postgresql, host: "db", port: 6543, database: "app", user: "me", environment: .development)
+        XCTAssertEqual(ConnectionDraft(connection).port, "6543")
+    }
+
+    func testAServerConnectionNeedsAHostAUserAndARealPort() {
+        var one = draft("pg")
+        one.engine = .postgresql
+        one.user = "me"
+        XCTAssertEqual(controller.save(one), "A connection needs a host.")
+        one.host = "db"
+        one.user = ""
+        XCTAssertEqual(controller.save(one), "A connection needs a user.")
+        one.user = "me"
+        for port in ["70000", "0", "abc"] {
+            one.port = port
+            XCTAssertEqual(controller.save(one), "A port is a number from 1 to 65535.", port)
+        }
+        one.port = "5433"
+        XCTAssertNil(controller.save(one))
+        XCTAssertEqual(controller.connections().list.first?.port, 5433)
     }
 
     func testSettingsShowsConnectionsAndTheirProblem() {
