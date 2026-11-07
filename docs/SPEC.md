@@ -246,6 +246,16 @@ margin propose --new --title <text> --why <text> [--folder <folder>] < text
 
 **Settings.** An Agents pane holds the switch, a copy button with the setup for Claude Code, Codex and any MCP client, and the last five events, so the user sees what each agent read and proposed. Events live in memory and end when Margin quits. A socket that cannot open leaves the switch on and says so in the pane, and the next launch tries again. It says plainly that the switch is not a security boundary. Notes are plain files, and an agent can read them from disk with no connection at all. What the connection adds is search, structure and reviewed edits.
 
+### Schema blocks
+
+A note's ` ```sql ` blocks are its schema (D19). Margin reads the dialect's own `CREATE TABLE`, `CREATE INDEX`, `ALTER TABLE ... ADD CONSTRAINT`, `CREATE TYPE ... AS ENUM` and `COMMENT ON`. It keeps every other statement as written and marks it "Not checked". The `.md` file stays the source, and nothing Margin cannot read is ever dropped.
+
+**Dialect.** `sql: postgresql 16` in front matter picks the dialect and version, and Settings sets the default. An unknown dialect falls back to the default and says so. PostgreSQL 13 to 17 come first, each with its types, the first version of each feature, and its 63-byte identifier limit.
+
+**One note, one schema.** All of a note's ` ```sql ` blocks parse into one model in note order, so a table in one block can reference a table in another. Every element keeps its span in note offsets. A block in a note with no schema statement shows nothing.
+
+**Diagnostics.** The editor marks problems inside ` ```sql ` blocks only, with a neutral dotted underline, a gutter glyph, and a tooltip that leads with Error, Warning or Note, so they read in greyscale. Each structural rule names what it found: a missing table or column, a foreign key whose types differ from what it references, a duplicate name, a name past the dialect's limit, a type the dialect lacks, and a feature newer than the note's version. They run after the lint delay, off the keystroke path.
+
 ### Out of scope for v1
 
 Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
