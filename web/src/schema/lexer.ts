@@ -7,6 +7,8 @@ export interface Token {
   to: number;
   /** A string or quoted name that runs off the end of its block. */
   open?: boolean;
+  /** A word in upper case, once, since the parser compares each word many times. */
+  upper?: string;
 }
 
 const isWordStart = (code: number): boolean => (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code >= 128;
@@ -28,6 +30,14 @@ function quoted(source: string, start: number, end: number, quote: string, backs
     else return { end: at + 1, closed: true };
   }
   return { end, closed: false };
+}
+
+/** How long a string's prefix is, counting its opening quote, or 0. This runs on every word. */
+function stringPrefix(source: string, at: number, end: number): number {
+  const character = source[at];
+  if (source[at + 1] === "'" && at + 1 < end && (character === "E" || character === "e" || character === "B" || character === "b" || character === "X" || character === "x")) return 2;
+  if ((character === "U" || character === "u") && source[at + 1] === "&" && source[at + 2] === "'" && at + 2 < end) return 3;
+  return 0;
 }
 
 /** Tokens from `start` to `end` with offsets into `source`. Comments and blanks produce none. */
@@ -71,15 +81,16 @@ export function lex(source: string, start = 0, end = source.length): Token[] {
       at = stop;
     } else if (isWordStart(code)) {
       // E'...', B'...', X'...' and U&'...' are each one string.
-      const prefix = /^(?:[EeBbXx]|[Uu]&)'/.exec(source.slice(at, Math.min(at + 3, end)))?.[0];
-      if (prefix) {
-        const found = quoted(source, at + prefix.length - 1, end, "'", prefix.toLowerCase() === "e'");
+      const prefix = stringPrefix(source, at, end);
+      if (prefix > 0) {
+        const found = quoted(source, at + prefix - 1, end, "'", character === "E" || character === "e");
         tokens.push({ kind: "string", text: source.slice(at, found.end), from: at, to: found.end, open: !found.closed });
         at = found.end;
       } else {
         let stop = at + 1;
         while (stop < end && isWordPart(source.charCodeAt(stop))) stop += 1;
-        tokens.push({ kind: "word", text: source.slice(at, stop), from: at, to: stop });
+        const text = source.slice(at, stop);
+        tokens.push({ kind: "word", text, from: at, to: stop, upper: text.toUpperCase() });
         at = stop;
       }
     } else if (isDigit(code)) {

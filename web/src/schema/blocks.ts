@@ -24,7 +24,8 @@ export function sqlBlocks(note: string): SqlBlock[] {
     if (fence) {
       const marker = fence.marker;
       const trimmed = line.trim();
-      const closes = /^ {0,3}\S/.test(line) && trimmed.length >= fence.size && [...trimmed].every((character) => character === marker);
+      // The first character settles almost every line, and this runs on all of them.
+      const closes = trimmed[0] === marker && /^ {0,3}\S/.test(line) && trimmed.length >= fence.size && [...trimmed].every((character) => character === marker);
       if (closes) {
         if (fence.sql) blocks.push({ from: fence.from, to: at });
         fence = undefined;

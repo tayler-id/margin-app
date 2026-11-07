@@ -185,6 +185,10 @@ describe("columns", () => {
     expect(table("CREATE TABLE t (a text COMPRESSION lz4 NOT NULL);").columns[0]).toMatchObject({ extra: "COMPRESSION lz4", notNull: true });
   });
 
+  test("a phrase that goes wrong on its last word is not that phrase", () => {
+    expect(table("CREATE TABLE t (a timestamp WITH TIME x);").columns[0]).toMatchObject({ type: "timestamp", extra: "WITH TIME x" });
+  });
+
   test("a primary key means not null", () => {
     expect(table("CREATE TABLE t (a int PRIMARY KEY);").columns[0]?.notNull).toBe(true);
   });

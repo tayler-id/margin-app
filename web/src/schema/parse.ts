@@ -8,6 +8,8 @@ class Unread extends Error {}
 
 /** Unquoted names fold to lower case and quoted ones stay as written. `public` is the default schema. */
 export function keyOf(parts: readonly Token[]): NameKey {
+  const only = parts.length === 1 ? parts[0] : undefined;
+  if (only) return (only.kind === "quoted" ? only.text : only.text.toLowerCase()) as NameKey;
   const folded = parts.map(({ kind, text }) => (kind === "quoted" ? text : text.toLowerCase()));
   return (folded[0] === "public" && folded.length > 1 ? folded.slice(1) : folded).join(".") as NameKey;
 }
@@ -42,8 +44,7 @@ class Cursor {
   }
 
   isWord(word: string, ahead = 0): boolean {
-    const token = this.peek(ahead);
-    return token?.kind === "word" && token.text.toUpperCase() === word;
+    return this.tokens[this.at + ahead]?.upper === word;
   }
 
   isPunct(text: string, ahead = 0): boolean {
@@ -51,9 +52,20 @@ class Cursor {
     return token?.kind === "punct" && token.text === text;
   }
 
-  accept(...words: readonly string[]): boolean {
-    if (!words.every((word, index) => this.isWord(word, index))) return false;
-    this.at += words.length;
+  /** Up to three words in a row. Plain arguments, since the parser tries this many times a column. */
+  accept(first: string, second?: string, third?: string): boolean {
+    if (this.tokens[this.at]?.upper !== first) return false;
+    if (second === undefined) {
+      this.at += 1;
+      return true;
+    }
+    if (this.tokens[this.at + 1]?.upper !== second) return false;
+    if (third === undefined) {
+      this.at += 2;
+      return true;
+    }
+    if (this.tokens[this.at + 2]?.upper !== third) return false;
+    this.at += 3;
     return true;
   }
 
@@ -63,8 +75,8 @@ class Cursor {
     return true;
   }
 
-  expect(...words: readonly string[]): void {
-    if (!this.accept(...words)) throw new Unread(`Expected ${words.join(" ")}.`);
+  expect(first: string, second?: string, third?: string): void {
+    if (!this.accept(first, second, third)) throw new Unread(`Expected ${[first, second, third].filter(Boolean).join(" ")}.`);
   }
 
   expectPunct(text: string): void {
@@ -79,7 +91,9 @@ class Cursor {
 
   /** A name, with its schema when it has one. */
   name(): NameRef {
-    const parts = [this.part()];
+    const head = this.part();
+    if (!this.isPunct(".")) return { name: head.text, key: keyOf([head]), span: { from: head.from, to: head.to } };
+    const parts = [head];
     while (this.acceptPunct(".")) parts.push(this.part());
     const first = parts[0];
     const last = parts.at(-1);
@@ -137,7 +151,7 @@ class Cursor {
 }
 
 const clauseStart = new Set(["CONSTRAINT", "NOT", "NULL", "DEFAULT", "PRIMARY", "UNIQUE", "CHECK", "REFERENCES", "GENERATED", "COLLATE", "DEFERRABLE", "INITIALLY"]);
-const atClause = (cursor: Cursor): boolean => cursor.peek()?.kind === "word" && clauseStart.has(cursor.peek()?.text.toUpperCase() ?? "");
+const atClause = (cursor: Cursor): boolean => clauseStart.has(cursor.peek()?.upper ?? "");
 const atElementEnd = (cursor: Cursor): boolean => cursor.isPunct(",") || cursor.isPunct(")");
 
 function referentialAction(cursor: Cursor): string {
@@ -210,6 +224,8 @@ function tableConstraint(cursor: Cursor): Constraint {
   throw new Unread("A constraint Margin does not read.");
 }
 
+const tableConstraintStart = new Set(["CONSTRAINT", "PRIMARY", "FOREIGN", "UNIQUE", "CHECK", "EXCLUDE"]);
+
 const twoWordTypes: readonly (readonly [string, string])[] = [
   ["DOUBLE", "PRECISION"],
   ["CHARACTER", "VARYING"],
@@ -219,7 +235,7 @@ const twoWordTypes: readonly (readonly [string, string])[] = [
 function columnType(cursor: Cursor): { type: string; params: string[]; span: Span } {
   const from = cursor.peek()?.from;
   if (from === undefined) throw new Unread("A column has no type.");
-  const pair = twoWordTypes.find((words) => cursor.accept(...words));
+  const pair = twoWordTypes.find(([first, second]) => cursor.accept(first, second));
   let type = pair ? pair.join(" ").toLowerCase() : cursor.name().name;
   const params = cursor.isPunct("(") ? cursor.group().text.split(",").map((part) => part.trim()) : [];
   if (cursor.accept("WITH", "TIME", "ZONE")) type += " with time zone";
@@ -294,7 +310,7 @@ function createTable(cursor: Cursor, span: Span): Statement {
   cursor.expectPunct("(");
   while (!cursor.isPunct(")")) {
     if (cursor.done) throw new Unread("A ( is never closed.");
-    if (["CONSTRAINT", "PRIMARY", "FOREIGN", "UNIQUE", "CHECK", "EXCLUDE"].some((word) => cursor.isWord(word))) constraints.push(tableConstraint(cursor));
+    if (tableConstraintStart.has(cursor.peek()?.upper ?? "")) constraints.push(tableConstraint(cursor));
     else if (cursor.isWord("LIKE")) throw new Unread("A table copied with LIKE.");
     else columns.push(column(cursor, constraints));
     if (!cursor.acceptPunct(",")) break;
@@ -317,7 +333,7 @@ function indexPart(cursor: Cursor): IndexPart {
   const span = { from, to: cursor.lastEnd };
   const first = cursor.tokens[start];
   const second = cursor.tokens[start + 1];
-  const plain = first && (first.kind === "word" || first.kind === "quoted") && (cursor.at === start + 1 || (second?.kind === "word" && indexTail.has(second.text.toUpperCase())));
+  const plain = first && (first.kind === "word" || first.kind === "quoted") && (cursor.at === start + 1 || indexTail.has(second?.upper ?? ""));
   return plain ? { text, span, column: { name: first.text, key: keyOf([first]), span: { from: first.from, to: first.to } } } : { text, span };
 }
 
@@ -409,18 +425,18 @@ const queryWords = new Set(["SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "VAL
 
 function statement(tokens: readonly Token[], source: string, span: Span): Statement {
   const cursor = new Cursor(tokens, source);
-  const text = source.slice(span.from, span.to);
-  if (tokens.some(({ open }) => open)) return { kind: "unknown", text, span, reason: "A string or name is never closed." };
+  const unread = (reason: string): Statement => ({ kind: "unknown", text: source.slice(span.from, span.to), span, reason });
+  if (tokens.some(({ open }) => open)) return unread("A string or name is never closed.");
   try {
     if (cursor.isWord("CREATE")) return create(cursor, span);
     if (cursor.isWord("ALTER") && cursor.isWord("TABLE", 1)) return alter(cursor, span);
     if (cursor.isWord("COMMENT")) return comment(cursor, span);
-    if (queryWords.has(tokens[0]?.text.toUpperCase() ?? "")) return { kind: "query", text, span };
+    if (queryWords.has(tokens[0]?.upper ?? "")) return { kind: "query", text: source.slice(span.from, span.to), span };
   } catch (error) {
-    if (error instanceof Unread) return { kind: "unknown", text, span, reason: error.message };
+    if (error instanceof Unread) return unread(error.message);
     throw error;
   }
-  return { kind: "unknown", text, span, reason: "Margin does not read this statement yet." };
+  return unread("Margin does not read this statement yet.");
 }
 
 /** Text between statements holds only comments and blanks, since the lexer gave it no tokens. */

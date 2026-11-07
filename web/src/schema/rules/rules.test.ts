@@ -219,6 +219,12 @@ describe("long-name", () => {
     expect(ofRule("long-name", `CREATE TABLE ${name} (id int);`)).toEqual([["long-name", "warning", name, title]]);
   });
 
+  test("the widest characters at the shortcut's edge are still counted right", () => {
+    expect(ofRule("long-name", `CREATE TABLE ${"日".repeat(21)} (id int);`)).toEqual([]);
+    const name = "日".repeat(22);
+    expect(ofRule("long-name", `CREATE TABLE ${name} (id int);`)).toEqual([["long-name", "warning", name, "This name is 66 bytes, and PostgreSQL 17 keeps 63"]]);
+  });
+
   test("each part of a qualified name has its own limit", () => {
     expect(ofRule("long-name", `CREATE TABLE ${"s".repeat(40)}.${"t".repeat(40)} (id int);`)).toEqual([]);
   });
@@ -227,6 +233,10 @@ describe("long-name", () => {
 describe("unknown-type", () => {
   test("a type the dialect lacks", () => {
     expect(ofRule("unknown-type", "CREATE TABLE t (a strng);")).toEqual([["unknown-type", "warning", "strng", "PostgreSQL 17 has no type strng"]]);
+  });
+
+  test("every use of one unknown type is marked, not only the first", () => {
+    expect(ofRule("unknown-type", "CREATE TABLE t (a strng, b strng);").length).toBe(2);
   });
 
   test("the span covers the type as written", () => {
@@ -275,6 +285,10 @@ describe("newer-feature", () => {
     expect(ofRule("newer-feature", sql, "postgresql 13")).toEqual([["newer-feature", "error", "int4multirange", "int4multirange came in PostgreSQL 14, and this note is PostgreSQL 13"]]);
     expect(ofRule("unknown-type", sql, "postgresql 13")).toEqual([]);
     expect(ofRule("newer-feature", sql, "postgresql 14")).toEqual([]);
+  });
+
+  test("every use of one newer type is marked, not only the first", () => {
+    expect(ofRule("newer-feature", "CREATE TABLE t (a int4multirange, b int4multirange);", "postgresql 13").length).toBe(2);
   });
 
   test("column compression before PostgreSQL 14", () => {

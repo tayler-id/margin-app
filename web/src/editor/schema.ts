@@ -102,7 +102,11 @@ const checker = ViewPlugin.fromClass(
 
     run(): void {
       const { state } = this.view;
-      this.view.dispatch({ effects: setMarks.of(schemaMarks(state.doc.toString(), state.facet(fallbackDialect))) });
+      const start = performance.now();
+      const found = schemaMarks(state.doc.toString(), state.facet(fallbackDialect));
+      performance.measure("schema-check", { start });
+      performance.clearMeasures("schema-check");
+      this.view.dispatch({ effects: setMarks.of(found) });
     }
 
     destroy(): void {

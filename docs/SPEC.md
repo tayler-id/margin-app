@@ -555,6 +555,7 @@ Measured on this Mac (M5 Pro, 48 GB) with Release builds, by `make perf`, which 
 | Keystroke handling in the editor, 1 MB note, AI reply streaming | ≤ 8 ms p95 | The same measure over 500 keystrokes, with a chunk reaching an open proposal every 50 ms |
 | Long tasks while typing for 60 s, AI reply streaming | none over 50 ms | The same heartbeat, with a chunk reaching an open proposal every 50 ms |
 | Search per keystroke, 5,000-note corpus, 50 MB | ≤ 10 ms p95 | XCTest `measure` over a fixed query list |
+| Schema check, 300-table note | ≤ 8 ms p95 | `performance.measure` around the parse and the rules, in headless WebKit, after each edit |
 | Agent search_notes over the socket, 5,000-note corpus | ≤ 100 ms p95 | `AgentPerfTests` sends seven queries ten times each over the real socket to the app's own tools |
 | Preview update, 2,000-line mixed note | ≤ 16 ms p95 after first render | Playwright WebKit, edit-to-morph-complete. 300 keystrokes 50 ms apart into the middle of the note, in the default All profile. Busy time from keydown to the microtask after `input`, plus the next frame from its first callback until the morph is done and layout is flushed. It leaves out the idle wait for that frame. `docs/perf.md` also shows render to morph alone and elapsed keydown to morph, idle wait included |
 | Index build, 5,000 notes | ≤ 1.5 s, UI usable throughout | signposts |

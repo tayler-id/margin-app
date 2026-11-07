@@ -11,6 +11,8 @@ export const longName: Rule = {
     const limit = model.dialect.maxIdentifier;
     const found: Finding[] = [];
     const check = (name: string, span: Span): void => {
+      // One UTF-16 unit is at most three bytes, so a short name needs no encoding.
+      if (name.length * 3 <= limit) return;
       const longest = Math.max(...name.split(".").map((part) => encoder.encode(part).length));
       if (longest <= limit) return;
       found.push({ rule: "long-name", severity: "warning", evidence: "structural", category: "name", title: `This name is ${longest} bytes, and ${dialectName(model.dialect)} keeps ${limit}`, explanation: "PostgreSQL cuts a longer name without an error, so two long names can become one.", span });
