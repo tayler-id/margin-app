@@ -28,6 +28,28 @@ const pill = (page: Page) => page.getByRole("button", { name: /^Review \d+ propo
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Agent Proposals" });
 const sent = (page: Page, type: string) => page.evaluate((wanted) => (window as unknown as { __sent: Sent[] }).__sent.filter((message) => message.type === wanted), type);
 
+test("a folder switch empties the list, which closes a review still open", async ({ page }) => {
+  await open(page);
+  await receive(page, { type: "agentProposals", list: [fresh] });
+  await pill(page).click();
+  await expect(sheet(page)).toBeVisible();
+  await receive(page, { type: "agentProposals", list: [] });
+  await expect(sheet(page)).toBeHidden();
+  await expect(pill(page)).toBeHidden();
+  expect(await sent(page, "aiAcrossApply")).toEqual([]);
+});
+
+test("the list emptying after Apply leaves its summary on screen", async ({ page }) => {
+  await open(page);
+  await receive(page, { type: "agentProposals", list: [fresh] });
+  await pill(page).click();
+  await sheet(page).getByRole("button", { name: "Accept All" }).click();
+  await sheet(page).getByRole("button", { name: /^Apply/ }).click();
+  await expect(sheet(page).getByText("Changed 1 note.")).toBeVisible();
+  await receive(page, { type: "agentProposals", list: [] });
+  await expect(sheet(page).getByText("Changed 1 note.")).toBeVisible();
+});
+
 test("with nothing waiting no button shows", async ({ page }) => {
   await open(page);
   await expect(pill(page)).toHaveCount(0);

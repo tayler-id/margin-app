@@ -96,9 +96,9 @@ final class AgentProposalTests: XCTestCase {
 
     func testAKeptOutNoteRefuses() async {
         let folder = await edit("Private/Secret.md", find: "Secret")
-        XCTAssertEqual(folder, .failure("Private is kept out of AI by .margin/ai.json."))
+        XCTAssertEqual(folder, .failure("No note at Private/Secret.md."))
         let optedOut = await edit("Out.md", find: "Out")
-        XCTAssertEqual(optedOut, .failure("This note says ai: false, so it stays out of AI."))
+        XCTAssertEqual(optedOut, .failure("No note at Out.md."))
     }
 
     func testAPathOutOfTheFolderRefuses() async {
@@ -146,11 +146,27 @@ final class AgentProposalTests: XCTestCase {
         XCTAssertEqual(model.agentProposals.first?.digest, "")
     }
 
-    func testANewNoteCannotLandOutsideOrInAKeptOutFolder() async {
-        for (folder, reason) in [("../Away", "That path is outside the notes folder."), (".margin", "That path is outside the notes folder."), ("Private", "Private is kept out of AI by .margin/ai.json.")] {
+    func testANewNoteCannotLandOutsideTheFolder() async {
+        for folder in ["../Away", ".margin"] {
             let result = await call("propose_note", ["title": "Idea", "text": "x", "why": "y", "folder": folder])
-            XCTAssertEqual(result, .failure(reason), folder)
+            XCTAssertEqual(result, .failure("That path is outside the notes folder."), folder)
         }
+    }
+
+    /// The answer must not differ for a kept-out folder, or an agent could map the rules. The user's Apply holds it.
+    func testANewNoteInAKeptOutFolderAnswersLikeAnyOther_andNeverLands() async throws {
+        let result = await call("propose_note", ["title": "Idea", "text": "x", "why": "y", "folder": "Private"])
+        XCTAssertEqual(result, .text(accepted))
+        let proposal = try XCTUnwrap(model.agentProposals.first)
+        let applied = await model.applyAcross([AcrossEdit(id: proposal.path, digest: proposal.digest, text: proposal.text)])
+        XCTAssertEqual(applied.applied, [])
+        XCTAssertEqual(applied.held, [AcrossHeld(id: proposal.path, reason: "Private is kept out of AI by .margin/ai.json.")])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Private/Idea.md").path))
+    }
+
+    func testANewNoteThatOptsOutOfAIRefusesWithItsReason() async {
+        let result = await call("propose_note", ["title": "Idea", "text": "---\nai: false\n---\nx\n", "why": "y"])
+        XCTAssertEqual(result, .failure("This note says ai: false, so it stays out of AI."))
     }
 
     func testANewNoteNeedsATitle() async {
@@ -226,5 +242,54 @@ final class AgentProposalTests: XCTestCase {
         addTeardownBlock { try? FileManager.default.removeItem(at: other) }
         try await model.choose(other, remember: false)
         XCTAssertEqual(model.agentProposals, [])
+        let sent = editor.sent.compactMap { if case .agentProposals(let proposals) = $0 { proposals.list } else { nil } }.last
+        XCTAssertEqual(sent, [], "the page dropped its copy too")
+    }
+
+    func testAnEditAfterTheNoteChangedStartsFromTheNote() async throws {
+        _ = await edit()
+        try write("Plan.md", "Ship in July.\nShip the docs.\n")
+        let result = await edit(find: "in July", replace: "in August")
+        XCTAssertEqual(result, .text(accepted))
+        XCTAssertEqual(model.agentProposals.count, 1)
+        XCTAssertEqual(model.agentProposals.first?.base, "Ship in July.\nShip the docs.\n")
+        XCTAssertEqual(model.agentProposals.first?.text, "Ship in August.\nShip the docs.\n")
+        XCTAssertEqual(model.agentProposals.first?.why, "The date moved")
+    }
+
+    func testAMergedProposalGetsANewID_soAnOpenReviewCannotSettleIt() async throws {
+        _ = await edit()
+        let first = try XCTUnwrap(model.agentProposals.first).id
+        _ = await edit(find: "the docs", replace: "the guide")
+        let merged = try XCTUnwrap(model.agentProposals.first)
+        XCTAssertNotEqual(merged.id, first)
+        XCTAssertEqual(model.agentProposals.count, 1)
+        await model.finishProposals([first])
+        XCTAssertEqual(model.agentProposals.map(\.id), [merged.id])
+    }
+
+    func testTheQueueStopsAtItsByteLimit() async {
+        model.proposalByteLimit = 60
+        let first = await call("propose_note", ["title": "One", "text": String(repeating: "x", count: 50), "why": "y"])
+        XCTAssertEqual(first, .text(accepted))
+        let second = await call("propose_note", ["title": "Two", "text": String(repeating: "x", count: 50), "why": "y"])
+        XCTAssertEqual(second, .failure("Margin is holding too much for review. Ask the user to review it."))
+        XCTAssertEqual(model.agentProposals.map(\.path.relativePath), ["One.md"])
+    }
+
+    func testAMergeReplacesItsFirstInTheByteCount() async throws {
+        _ = await edit()
+        let held = try XCTUnwrap(model.agentProposals.first)
+        model.proposalByteLimit = held.base.utf8.count + held.text.utf8.count + 10
+        let result = await edit(find: "the docs", replace: "the guide")
+        XCTAssertEqual(result, .text(accepted))
+    }
+
+    func testAMergeAlsoCountsAgainstTheByteLimit() async {
+        _ = await edit()
+        model.proposalByteLimit = 10
+        let result = await edit(find: "the docs", replace: "the guide")
+        XCTAssertEqual(result, .failure("Margin is holding too much for review. Ask the user to review it."))
+        XCTAssertEqual(model.agentProposals.first?.text, "Ship in June.\nShip the docs.\n")
     }
 }

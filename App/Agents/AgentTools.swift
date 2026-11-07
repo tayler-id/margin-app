@@ -50,7 +50,9 @@ extension AppModel {
         case "search_notes": return await agentSearch(arguments["query"], store, workspace)
         case "list_notes": return await agentList(arguments["folder"], store, workspace)
         case "read_note":
-            return await agentNote(tool, arguments["path"], store, workspace) { .text($0) }
+            return await agentNote(tool, arguments["path"], store, workspace) { text in
+                text.utf8.count > Self.answerLimit ? .failure("\(arguments["path"] ?? "That note") is over 8 MB, more than one answer holds.") : .text(text)
+            }
         case "outline":
             return await agentNote(tool, arguments["path"], store, workspace) { text in
                 Self.json(["headings": AskPassages.headings(of: text).map { ["level": $0.level, "text": $0.text] }])
@@ -63,13 +65,17 @@ extension AppModel {
 
     private static let proposed = AgentResult.text("Proposed. The user reviews it in Margin, and nothing changes until they accept it.")
     private static let proposalLimit = 50
+    private static let answerLimit = 8 * 1_048_576
 
     /// Queues a proposal, which changes nothing on disk. Only the user's Apply writes (SPEC "Agents").
-    private func queue(_ proposal: AgentProposal) async -> AgentResult {
-        if let at = agentProposals.firstIndex(where: { $0.id == proposal.id }) {
+    private func queue(_ proposal: AgentProposal, replacing old: Int? = nil) async -> AgentResult {
+        let others = agentProposals.filter { $0.id != old }
+        guard others.count < Self.proposalLimit else { return .failure("Margin is holding 50 proposals for review. Ask the user to review them.") }
+        let bytes = (others + [proposal]).reduce(0) { $0 + $1.base.utf8.count + $1.text.utf8.count }
+        guard bytes <= proposalByteLimit else { return .failure("Margin is holding too much for review. Ask the user to review it.") }
+        if let at = agentProposals.firstIndex(where: { $0.id == old }) {
             agentProposals[at] = proposal
         } else {
-            guard agentProposals.count < Self.proposalLimit else { return .failure("Margin is holding 50 proposals for review. Ask the user to review them.") }
             agentProposals.append(proposal)
         }
         await sendProposals()
@@ -83,19 +89,21 @@ extension AppModel {
         guard let path = arguments["path"], let find = arguments["find"], let why = arguments["why"] else { return .failure("propose_edit needs a path.") }
         let id = NoteID(relativePath: path)
         guard (try? await store.url(for: id)) != nil else { return .failure("That path is outside the notes folder.") }
-        guard notes.contains(where: { $0.id == id }), let note = try? await store.peek(id) else { return .failure("No note at \(path).") }
-        if let reason = workspace.refusal(note: id, text: note.text) { return .failure(reason) }
+        guard notes.contains(where: { $0.id == id }), let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil else { return .failure("No note at \(path).") }
         // A later edit from the same agent builds on its first, so the user reviews the note once.
-        let waiting = agentProposals.first { $0.client == client && $0.path == id }
+        // One made from older bytes would only be held at Apply, so the note as it stands replaces it.
+        let earlier = agentProposals.first { $0.client == client && $0.path == id }
+        let waiting = earlier?.digest == note.diskDigest.hex ? earlier : nil
         let text = waiting?.text ?? note.text
         let found = AskPassages.matches(of: find, in: text)
         guard found.count == 1, let match = found.first else {
             return .stale("stale: find matches \(found.count) times, and it must match once. Read the note again.")
         }
         let edited = text.replacingCharacters(in: match, with: arguments["replace"] ?? "")
-        if let waiting { return await queue(AgentProposal(id: waiting.id, client: client, why: "\(waiting.why). \(why)", path: id, base: waiting.base, digest: waiting.digest, text: edited)) }
+        // A new id, so a review already open on the first cannot settle what it never showed.
         nextProposal += 1
-        return await queue(AgentProposal(id: nextProposal, client: client, why: why, path: id, base: note.text, digest: note.diskDigest.hex, text: edited))
+        if let waiting { return await queue(AgentProposal(id: nextProposal, client: client, why: "\(waiting.why). \(why)", path: id, base: waiting.base, digest: waiting.digest, text: edited), replacing: waiting.id) }
+        return await queue(AgentProposal(id: nextProposal, client: client, why: why, path: id, base: note.text, digest: note.diskDigest.hex, text: edited), replacing: earlier?.id)
     }
 
     private func agentNewNote(_ arguments: [String: String], _ client: String, _ store: NoteStore, _ workspace: AIWorkspace) async -> AgentResult {
@@ -108,7 +116,8 @@ extension AppModel {
         let id = NoteID(relativePath: folder.isEmpty ? file : "\(folder)/\(file)")
         let hidden = id.relativePath.split(separator: "/").contains { $0.hasPrefix(".") }
         guard !hidden, (try? await store.url(for: id)) != nil else { return .failure("That path is outside the notes folder.") }
-        if let reason = workspace.refusal(note: id, text: text) { return .failure(reason) }
+        // Apply holds a note in a kept-out folder, so this answers as for any other and an agent cannot map the rules.
+        if AIWorkspace.optsOut(text) { return .failure("This note says ai: false, so it stays out of AI.") }
         nextProposal += 1
         return await queue(AgentProposal(id: nextProposal, client: client, why: why, path: id, base: "", digest: "", text: text))
     }
@@ -118,8 +127,8 @@ extension AppModel {
         guard let path, !path.isEmpty else { return .failure("\(tool) needs a path.") }
         let id = NoteID(relativePath: path)
         guard (try? await store.url(for: id)) != nil else { return .failure("That path is outside the notes folder.") }
-        guard notes.contains(where: { $0.id == id }), let note = try? await store.peek(id) else { return .failure("No note at \(path).") }
-        if let reason = workspace.refusal(note: id, text: note.text) { return .failure(reason) }
+        // A kept-out note answers as a missing one does, so an agent cannot find it by trying paths.
+        guard notes.contains(where: { $0.id == id }), let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil else { return .failure("No note at \(path).") }
         return answer(AskPassages.withoutProtected(note.text))
     }
 
@@ -140,10 +149,12 @@ extension AppModel {
     private nonisolated static func searchRow(_ meta: NoteMeta, _ query: String, _ store: NoteStore, _ workspace: AIWorkspace) async -> [String: String]? {
         guard let note = try? await store.peek(meta.id), workspace.refusal(note: meta.id, text: note.text) == nil else { return nil }
         let body = AskPassages.withoutProtected(note.text)
-        let snippet = Snippet.make(body: body, query: query)
-        // The index holds marked passages too, so a hit in a note with one must stand without them, or a search would show what they say.
-        if body != note.text, snippet?.highlights.isEmpty != false, !meta.title.localizedCaseInsensitiveContains(query) { return nil }
-        return ["path": meta.id.relativePath, "title": meta.title, "line": snippet?.text ?? ""]
+        // The index holds marked passages too, so a note with one must match on what an agent may see, or a search could confirm a guess at them.
+        if body != note.text {
+            var visible = SearchCore(notes: [IndexedNote(meta: meta, text: body)])
+            guard !visible.search(query).isEmpty else { return nil }
+        }
+        return ["path": meta.id.relativePath, "title": meta.title, "line": Snippet.make(body: body, query: query)?.text ?? ""]
     }
 
     private func agentSearch(_ query: String?, _ store: NoteStore, _ workspace: AIWorkspace) async -> AgentResult {

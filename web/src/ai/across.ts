@@ -56,6 +56,7 @@ export function button(label: string, run: () => void, name = label): HTMLButton
 }
 
 let live: { text(run: number, text: string): boolean; done(run: number, finish: AIFinishRow): boolean; close(): void } | undefined;
+let reviewing: AcrossSheet | undefined;
 
 /** Hands a reply to the sheet when it belongs to one of its runs. */
 export const acrossText = (run: number, text: string) => live?.text(run, text) ?? false;
@@ -144,6 +145,7 @@ class AcrossSheet {
     window.removeEventListener("keydown", this.onKey, true);
     this.backdrop.remove();
     live = undefined;
+    if (reviewing === this) reviewing = undefined;
     this.host.restore();
   }
 
@@ -344,6 +346,7 @@ class AcrossSheet {
       const source = author ?? fallback;
       return [{ id: review.id, digest: review.digest, text: acceptedText(review), authorship: acceptedSpans(review).map((span) => ({ ...span, source })) }];
     });
+    if (reviewing === this) reviewing = undefined;
     const { applied, held } = await this.host.apply(edits);
     this.settled?.();
     this.show([`Changed ${plural(applied.length, "note")}.`, ...held.map(({ reason }) => reason)]);
@@ -382,7 +385,13 @@ export function openAcross(host: AcrossHost, ask: string): void {
 export function reviewProposals(host: AcrossHost, list: readonly AgentProposal[], finish: () => void): void {
   live?.close();
   const clients = [...new Set(list.map(({ client }) => client))].join(", ");
-  new AcrossSheet(host, "", `From ${clients}`, [], "Agent Proposals", finish).proposals(list);
+  reviewing = new AcrossSheet(host, "", `From ${clients}`, [], "Agent Proposals", finish);
+  reviewing.proposals(list);
+}
+
+/** Closes a review of proposals that are gone. A review already applied keeps its summary. */
+export function dropProposalReview(): void {
+  reviewing?.close();
 }
 
 /** Runs one note through the same review, with what it depends on going along. */

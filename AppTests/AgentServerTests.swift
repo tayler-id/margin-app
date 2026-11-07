@@ -239,6 +239,13 @@ final class AgentServerTests: XCTestCase {
         XCTAssertNotNil(still.line())
     }
 
+    /// A full backlog refuses a Unix socket connection at once, so a burst must fit even with the accept thread starved.
+    func testABurstOfClientsAllJoin() throws {
+        try server.start()
+        let clients = (0..<100).map { _ in Client(path) }
+        XCTAssertEqual(clients.filter { $0 == nil }.count, 0)
+    }
+
     func testAnOldSocketFileIsReplaced() throws {
         FileManager.default.createFile(atPath: path, contents: Data())
         try server.start()

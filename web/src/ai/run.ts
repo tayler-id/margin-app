@@ -1,7 +1,7 @@
 import type { EditorView } from "@codemirror/view";
 import { savedProblem } from "../commands/registry";
 import type { AcrossEdit, AcrossNotes, AcrossResult, AgentProposal, AskNotes, DependsRow, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
-import { type AcrossHost, openAcross, proposeUpdate, reviewProposals, undoAcross } from "./across";
+import { type AcrossHost, dropProposalReview, openAcross, proposeUpdate, reviewProposals, undoAcross } from "./across";
 import { openAsk } from "./ask";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
@@ -166,6 +166,7 @@ let waiting: readonly AgentProposal[] = [];
 /** What agents have asked for and the user has not yet settled. */
 export function setProposals(list: readonly AgentProposal[]): void {
   waiting = list;
+  if (list.length === 0) dropProposalReview();
 }
 
 /** Opens the review of what agents sent. It needs no provider, so it works with AI off. */

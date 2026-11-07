@@ -135,6 +135,15 @@ final class AgentToolsTests: XCTestCase {
         XCTAssertEqual(rows, [["path": "Plan.md", "title": "Plan", "line": "Pricing tiers start at nine."]])
     }
 
+    func testASearchCannotConfirmAWordInAMarkedPassage() async throws {
+        let both = try paths(await call("search_notes", ["query": "open zebra"]), "notes")
+        XCTAssertEqual(both, [])
+        let phrase = try paths(await call("search_notes", ["query": "\"zebra code\""]), "notes")
+        XCTAssertEqual(phrase, [])
+        let visible = try paths(await call("search_notes", ["query": "open words"]), "notes")
+        XCTAssertEqual(visible, ["Marked.md"])
+    }
+
     func testAHitOnlyInAHeadingStillFindsItsNote() async throws {
         try write("Headed.md", "# Zebra crossing\n\nThe body says nothing of it.\n")
         await model.apply(FolderEvents(paths: [root.appendingPathComponent("Headed.md").path], rescan: false))
@@ -249,11 +258,20 @@ final class AgentToolsTests: XCTestCase {
         XCTAssertEqual(result, .text("Open words.\n(protected)\nMore open words.\n"))
     }
 
-    func testAKeptOutNoteRefusesByPath_whichever_wayItIsKeptOut() async {
+    func testAKeptOutNoteReadsLikeAMissingOne_whichever_wayItIsKeptOut() async {
+        let missing = await call("read_note", ["path": "Gone.md"])
+        XCTAssertEqual(missing, .failure("No note at Gone.md."))
         let folder = await call("read_note", ["path": "Private/Secret.md"])
-        XCTAssertEqual(folder, .failure("Private is kept out of AI by .margin/ai.json."))
+        XCTAssertEqual(folder, .failure("No note at Private/Secret.md."))
         let optedOut = await call("read_note", ["path": "Out.md"])
-        XCTAssertEqual(optedOut, .failure("This note says ai: false, so it stays out of AI."))
+        XCTAssertEqual(optedOut, .failure("No note at Out.md."))
+    }
+
+    func testANoteOverTheMessageLimitFailsWithItsReason() async throws {
+        try write("Huge.md", String(repeating: "word ", count: 1_800_000))
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Huge.md").path], rescan: false))
+        let result = await call("read_note", ["path": "Huge.md"])
+        XCTAssertEqual(result, .failure("Huge.md is over 8 MB, more than one answer holds."))
     }
 
     func testAPathOutOfTheFolderIsRefused() async {
@@ -291,7 +309,7 @@ final class AgentToolsTests: XCTestCase {
 
     func testOutlineKeepsToTheSameRules() async {
         let result = await call("outline", ["path": "Private/Secret.md"])
-        XCTAssertEqual(result, .failure("Private is kept out of AI by .margin/ai.json."))
+        XCTAssertEqual(result, .failure("No note at Private/Secret.md."))
     }
 
     func testAHeadingInsideAMarkedPassageStaysOut() async throws {

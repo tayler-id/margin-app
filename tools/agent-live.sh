@@ -79,7 +79,7 @@ before="$(shasum -a 256 "$notes/Plan.md")"
 expect "margin list leaves out the ai: false note" 0 Plan.md Private "$helper" list
 expect "margin search leaves out the ai: false note" 0 Plan.md Private "$helper" search launch
 expect "margin read" 0 "The launch moves to May." "" "$helper" read Plan.md
-expect "margin read refuses the ai: false note" 1 "stays out of AI" 4471 "$helper" read Private.md
+expect "margin read answers as for a missing note" 1 "No note at Private.md" 4471 "$helper" read Private.md
 expect "margin outline" 0 Tiers "" "$helper" outline Plan.md
 expect "margin propose" 0 "nothing changes until they accept" "" "$helper" propose Plan.md --find May --replace June --why "The date moved"
 expect "margin propose answers stale" 1 "stale:" "" "$helper" propose Plan.md --find August --replace June --why "No such text"

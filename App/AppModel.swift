@@ -49,6 +49,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// What agents asked for, waiting for the user.
     var agentProposals: [AgentProposal] = []
     var nextProposal = 1
+    /// What the queue may hold, counting each note's text twice as a proposal does.
+    var proposalByteLimit = 64 * 1_048_576
 
     func sendProposals() async {
         _ = try? await editor.send(.agentProposals(AgentProposals(list: agentProposals)))
@@ -1256,6 +1258,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         self.store = store
         self.folder = folder
         lastAcross = []
+        let dropsProposals = !agentProposals.isEmpty
         agentProposals = []
         semanticBuild?.cancel()
         semantic = nil
@@ -1263,6 +1266,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         openNote = nil
         pinned = []
         onFolderReady?()
+        // Left on the page, a new note's proposal would land in this folder.
+        if dropsProposals { await sendProposals() }
         do {
             try await store.pruneSnapshots()
         } catch {

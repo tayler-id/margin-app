@@ -38,7 +38,7 @@ final class AgentServer: @unchecked Sendable {
         let bound = withUnsafePointer(to: &place) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(socketFD, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
-        guard bound == 0, chmod(path, 0o600) == 0, listen(socketFD, 16) == 0 else {
+        guard bound == 0, chmod(path, 0o600) == 0, listen(socketFD, SOMAXCONN) == 0 else {
             close(socketFD)
             unlink(path)
             throw Failure.couldNotListen
