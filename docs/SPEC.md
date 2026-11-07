@@ -277,6 +277,8 @@ Margin runs a note's ` ```sql ` blocks against a database the user set up (D27 t
 
 **Import Schema.** The palette's Import Schema reads the note's connection on a read-only open and proposes its tables, constraints and indexes as one ` ```sql ` block below the caret. SQLite gives its own CREATE statements for tables and indexes. PostgreSQL's come from the catalog, enum types first, with a serial column written as serial and views, functions and triggers left out. Only Accept changes the note, and the text is not recorded as AI text. `sql: sqlite` in front matter checks a note as SQLite, which takes any word as a type.
 
+**Compare with Database.** The palette's Compare with Database reads the connection's schema the same way and lists above the note each table, column and index the note declares that the server lacks, and each column whose type differs by name or size, as findings with evidence `observed`. Aliases such as `int4` for `integer` count as one type. A table only the server holds is listed apart, as the note may hold part of a schema, and a table an ALTER the note cannot read touches is not checked column by column. Choosing a row selects that text in the note.
+
 ### Out of scope for v1
 
 Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.

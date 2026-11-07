@@ -11,6 +11,7 @@ import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTa
 import { continueList, indentListItems, outdentListItems } from "./lists";
 import { closeOutline, openOutline } from "./outline";
 import { closePopover } from "./popover";
+import { compareWithDatabase } from "./compare-schema";
 import { importSchema } from "./import-schema";
 import { runSqlBlock } from "./query";
 
@@ -64,6 +65,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.outline": { run: openOutline },
   "editor.closeFind": { run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   "database.importSchema": { run: importSchema },
+  "database.compare": { run: compareWithDatabase },
 };
 
 /** The command table with each row's command, as the shortcut sheet lists it. */

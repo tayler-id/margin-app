@@ -20,6 +20,9 @@ export function connectSchema(next: SchemaHost): void {
   host = next;
 }
 
+/** Native's side of the schema commands, once the page has connected it. */
+export const schemaHost = (): SchemaHost | undefined => host;
+
 async function finish(view: EditorView, run: number, note: string, connection: string, on: SchemaHost): Promise<void> {
   const reply = await on.schema(connection).catch((): SchemaReply => ({ failure: "Margin could not read this schema." }));
   if (reply.failure !== undefined) return view.dispatch({ effects: endProposal.of({ run, finish: { kind: "failed", reason: reply.failure } }) });
