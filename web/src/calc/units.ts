@@ -13,6 +13,10 @@ export interface Unit {
   /** The symbol an answer shows, or a time unit's name, singular and plural. */
   readonly label: string;
   readonly plural?: string;
+  /** A rate's two sides, as km over hour in km/h, so a rate times its period cancels. */
+  readonly over?: { readonly top?: Unit; readonly bottom: Unit };
+  /** Minutes per unit of length, shown as 05:00/km. */
+  readonly pace?: boolean;
 }
 
 /** CSS sizes the note can set with `ppi = 326` and `em = 20px`, 96 and 16 px until it does. */
@@ -155,8 +159,20 @@ export function productOf(a: Unit, b: Unit, sign: 1 | -1): Unit {
     else dims[key] = next;
   }
   const factor = sign === 1 ? d.mul(a.factor, b.factor) : (d.div(a.factor, b.factor) ?? d.zero);
-  const label = sign === 1 ? (a.label === b.label ? `${a.label}²` : `${a.label}·${b.label}`) : `${a.label}/${b.label}`;
-  return unit(dims, factor, label);
+  if (sign === 1) return unit(dims, factor, a.label === b.label ? `${a.label}²` : `${a.label}·${b.label}`);
+  return { dims, factor, label: `${a.label}/${b.label}`, ...(a.plural === undefined ? {} : { plural: `${a.plural}/${b.label}` }), over: { top: a, bottom: b } };
+}
+
+/** One per `b`, as /week in 30/week. */
+export function perOf(b: Unit): Unit {
+  const dims: Partial<Record<Dim, number>> = {};
+  for (const [key, power] of Object.entries(b.dims) as [Dim, number][]) dims[key] = -power;
+  return { dims, factor: d.div(d.one, b.factor) ?? d.zero, label: `/${b.label}`, over: { bottom: b } };
+}
+
+/** Minutes per `length`, for a pace such as 05:00/km. */
+export function paceOf(length: Unit): Unit {
+  return { dims: { time: 1, length: -1 }, factor: d.div(dec("60"), length.factor) ?? d.zero, label: `/${length.label}`, pace: true };
 }
 
 export const isDimensionless = (dims: Dims): boolean => Object.keys(dims).length === 0;

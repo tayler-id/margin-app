@@ -408,6 +408,9 @@ time to upload 3GB at 10 MB/s | 5 min
 10 mi in 55 min               | 05:30/mi
 ```
 
+- `30/week as / month` answers 130.44/month in Margin where the page shows 130/month. The page rounds this rate to a whole number but shows 182,621.25/year two rows on, so Margin keeps two places for both.
+- `time to upload 3GB at 10 MB/s` answers 5 minutes in Margin where the page shows 5 min. Margin names time units in full, as the page's other time answers do.
+
 ## Currencies
 
 From <https://documentation.soulver.app/syntax-reference/units-and-conversions/currencies.md>.

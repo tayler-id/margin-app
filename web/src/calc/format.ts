@@ -48,11 +48,12 @@ export function formatNumber(value: Decimal, written: boolean, shape: Shape): st
 }
 
 /** Money rounds to two places, except where a line declares it, which Soulver shows as held. */
-export function formatMoney(amount: Decimal, currency: string, written: boolean, shape: Shape, declared = false): string {
+export function formatMoney(amount: Decimal, currency: string, written: boolean, shape: Shape, declared = false, per?: Unit): string {
   const sign = signs[currency] ?? `${currency} `;
-  if (shape.notation && written && wantsNotation(amount, true)) return `${sign}${notation(amount)}`;
-  if (declared) return `${sign}${grouped(decimalText(round(amount, places, "half-up")))}`;
-  return `${sign}${grouped(fixed(amount, 2))}`;
+  const rate = per === undefined ? "" : `/${per.label}`;
+  if (shape.notation && written && wantsNotation(amount, true)) return `${sign}${notation(amount)}${rate}`;
+  if (declared) return `${sign}${grouped(decimalText(round(amount, places, "half-up")))}${rate}`;
+  return `${sign}${grouped(fixed(amount, 2))}${rate}`;
 }
 
 /** A percent to 10 places, as 71.4285714286%. */
@@ -62,7 +63,13 @@ export function formatPercent(ratio: Decimal): string {
 
 /** An amount with a unit, to two places as Soulver's unit answers show, with a time unit named in full. */
 export function formatQuantity(amount: Decimal, unit: Unit): string {
+  if (unit.pace) {
+    const seconds = Math.round(toNumber(amount) * 60);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}${unit.label}`;
+  }
   const rounded = decimalText(round(amount, 2, "half-up"));
+  if (unit.label.startsWith("/")) return `${grouped(rounded)}${unit.label}`;
   const label = unit.plural !== undefined && rounded !== "1" ? unit.plural : unit.label;
   return label === "°" ? `${grouped(rounded)}°` : `${grouped(rounded)} ${label}`;
 }

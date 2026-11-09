@@ -4,13 +4,14 @@ import { formatMoney, formatNumber, formatPercent, formatQuantity } from "./form
 import { lex, type Token } from "./lexer";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
-import { defaultCss, powerOf, productOf, sameDims, unitNamed, type Css, type Unit } from "./units";
+import { defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, type Css, type Unit } from "./units";
 
 /** `written` keeps the notation a line wrote, such as `$2k`, for the answer. */
 export type Value =
   /** `bare` marks a unit written without a number, as `meters` in `meters in 10 km`. */
   | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean; readonly unit?: Unit; readonly bare?: boolean }
-  | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean }
+  /** `per` makes money a rate, as $99/week. */
+  | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean; readonly per?: Unit }
   /** `ratio` is the fraction of one, so 10% holds 0.1. */
   | { readonly kind: "percent"; readonly ratio: Decimal; readonly written: boolean };
 
@@ -45,6 +46,11 @@ const withAmount = (like: Value, amount: Decimal): Value => {
 const percent = (ratio: Decimal): Value => ({ kind: "percent", ratio, written: false });
 const unitOf = (value: Value): Unit | undefined => (value.kind === "number" ? value.unit : undefined);
 const withUnit = (amount: Decimal, unit: Unit | undefined, written = false): Value => (unit === undefined ? number(amount, written) : { kind: "number", value: amount, written, unit });
+const bareValue = (unit: Unit): Value => ({ kind: "number", value: d.one, written: false, unit, bare: true });
+const isBare = (value: Value): boolean => value.kind === "number" && value.bare === true;
+/** Money as a rate per `per`, or as a plain amount when `per` is undefined. */
+const moneyPer = (money: Extract<Value, { kind: "money" }>, amount: Decimal, per: Unit | undefined): Value =>
+  per === undefined ? { kind: "money", amount, currency: money.currency, written: money.written } : { kind: "money", amount, currency: money.currency, written: money.written, per };
 const written = (...values: Value[]) => values.some((value) => value.written);
 
 function exact(value: Decimal | null): Decimal {
@@ -58,7 +64,8 @@ function combine(a: Value, b: Value, f: (x: Decimal, y: Decimal) => Decimal): Va
   if (a.kind === "money" && b.kind === "money" && a.currency !== b.currency) throw new Unreadable("two currencies");
   const amount = f(amountOf(a), amountOf(b));
   const money = a.kind === "money" ? a : b.kind === "money" ? b : null;
-  return money ? { kind: "money", amount, currency: money.currency, written: written(a, b) } : number(amount, written(a, b));
+  if (money === null) return number(amount, written(a, b));
+  return { kind: "money", amount, currency: money.currency, written: written(a, b), ...(money.per === undefined ? {} : { per: money.per }) };
 }
 
 /** The amount in base units, such as meters, seconds or kelvin. */
@@ -79,11 +86,28 @@ function convertTo(value: Value, target: Unit): Value {
   return withUnit(fromBase(base, target), target);
 }
 
+/** A rate times an amount of its period, as $50/week × 12 weeks, with the period gone. Null when they do not cancel. */
+function cancelled(rate: Value, time: Value): Value | null {
+  const ut = unitOf(time);
+  if (ut === undefined) return null;
+  if (rate.kind === "money" && rate.per && sameDims(rate.per.dims, ut.dims)) return moneyPer(rate, exact(d.div(d.mul(rate.amount, baseOf(amountOf(time), ut)), rate.per.factor)), undefined);
+  const over = unitOf(rate)?.over;
+  if (over && sameDims(over.bottom.dims, ut.dims)) return withUnit(exact(d.div(d.mul(amountOf(rate), baseOf(amountOf(time), ut)), over.bottom.factor)), over.top);
+  return null;
+}
+
 /** + and −, as Soulver reads them: x ± p% scales x, and a sum that starts with a percent stays one, reading a plain number as a fraction of one. */
 function addValues(a: Value, b: Value, sign: 1 | -1): Value {
   const f = sign === 1 ? d.add : d.sub;
   if (a.kind === "percent") return percent(f(a.ratio, amountOf(b)));
   if (b.kind === "percent") return withAmount(a, d.mul(amountOf(a), f(d.one, b.ratio)));
+  if (a.kind === "money" && b.kind === "money" && (a.per || b.per)) {
+    // Two rates add in the longer period, as $20/day + $300/week is $440.00/week.
+    if (!a.per || !b.per || !sameDims(a.per.dims, b.per.dims) || a.currency !== b.currency) throw new Unreadable("a rate and an amount");
+    const longer = d.compare(a.per.factor, b.per.factor) >= 0 ? a.per : b.per;
+    const inLonger = (m: { amount: Decimal; per: Unit }) => exact(d.div(d.mul(m.amount, longer.factor), m.per.factor));
+    return moneyPer(a, f(inLonger({ amount: a.amount, per: a.per }), inLonger({ amount: b.amount, per: b.per })), longer);
+  }
   const ua = unitOf(a);
   const ub = unitOf(b);
   if (ua && ub) {
@@ -106,6 +130,8 @@ function addValues(a: Value, b: Value, sign: 1 | -1): Value {
 /** ×: a percent of an amount is a share of it in the amount's kind, as combine gives, but two percents make one. */
 function multiplyValues(a: Value, b: Value): Value {
   if (a.kind === "percent" && b.kind === "percent") return percent(d.mul(a.ratio, b.ratio));
+  const gone = cancelled(a, b) ?? cancelled(b, a);
+  if (gone) return gone;
   const ua = unitOf(a);
   const ub = unitOf(b);
   if (ua && ub) return withUnit(d.mul(amountOf(a), amountOf(b)), productOf(ua, ub, 1));
@@ -121,11 +147,25 @@ function divideValues(a: Value, b: Value): Value {
   if (a.kind === "percent" && b.kind !== "percent") return percent(quotient(a.ratio, amountOf(b)));
   const ua = unitOf(a);
   const ub = unitOf(b);
+  // Over a unit with no number, an amount becomes a rate: 3 hours/day, $30/day, 30/week.
+  if (ub && isBare(b)) {
+    if (a.kind === "money") {
+      if (a.per) throw new Unreadable("a rate of a rate");
+      return moneyPer(a, a.amount, ub);
+    }
+    if (a.kind === "number") return withUnit(a.value, ua ? productOf(ua, ub, -1) : perOf(ub), a.written);
+  }
+  if (a.kind === "money" && b.kind === "money" && b.per && !a.per && a.currency === b.currency) return withUnit(quotient(a.amount, b.amount), b.per);
+  if (a.kind === "money" && ub && !a.per) return moneyPer(a, quotient(a.amount, amountOf(b)), ub);
+  // An amount over a rate of its kind is the rate's period, as 120 km at 60 km/h is 2 hours.
+  const top = ub?.over?.top;
+  if (ua && ub?.over && top && sameDims(ua.dims, top.dims)) return withUnit(quotient(baseOf(amountOf(a), ua), d.mul(amountOf(b), top.factor)), ub.over.bottom);
   if (ua && ub) {
     if (sameDims(ua.dims, ub.dims)) return number(quotient(baseOf(amountOf(a), ua), baseOf(amountOf(b), ub)));
     return withUnit(quotient(amountOf(a), amountOf(b)), productOf(ua, ub, -1));
   }
-  if (ub) throw new Unreadable("a number over a unit is a rate");
+  if (ub && a.kind === "number") return withUnit(quotient(a.value, amountOf(b)), perOf(ub));
+  if (ub) throw new Unreadable("a percent over a unit");
   if (ua && b.kind !== "money") return withUnit(quotient(amountOf(a), amountOf(b)), ua);
   return combine(a, b, quotient);
 }
@@ -206,6 +246,25 @@ const functions: Readonly<Record<string, (x: Decimal) => Decimal>> = {
 };
 
 const ratioOf = (value: Value | undefined): Decimal => amountOf(need(value));
+
+/** A rate in another period, as $30/day is what per year. */
+function perIn(value: Value | undefined, period: Value | undefined): Value {
+  const rate = need(value);
+  const unit = unitOf(need(period));
+  if (unit === undefined) throw new Unreadable("per what");
+  if (rate.kind === "money" && rate.per) return moneyPer(rate, exact(d.div(d.mul(rate.amount, unit.factor), rate.per.factor)), unit);
+  const over = unitOf(rate)?.over;
+  if (over === undefined) throw new Unreadable("not a rate");
+  return convertTo(rate, over.top ? productOf(over.top, unit, -1) : perOf(unit));
+}
+
+/** `at`: a time at a rate per that time is the rate's amount, and an amount at a rate is the time it takes. */
+function atRate(left: Value, rate: Value): Value {
+  const ul = unitOf(left);
+  const period = rate.kind === "money" ? rate.per : unitOf(rate)?.over?.bottom;
+  if (ul && period && sameDims(ul.dims, period.dims)) return multiplyValues(rate, left);
+  return divideValues(left, rate);
+}
 /** The change from one amount to another, as a percent of the first. */
 const changeOf = (from: Value | undefined, to: Value | undefined): Value => percent(exact(d.div(d.sub(ratioOf(to), ratioOf(from)), ratioOf(from))));
 /** The whole that `part` is `share` of, in the part's kind. */
@@ -232,6 +291,7 @@ const sentences: readonly (readonly [readonly string[], (slots: Value[]) => Valu
   [["$", "as", "a", "%", "of", "$"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
   [["$", "in", "$", "is", "what", "%"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
   [["$", "is", "what", "%"], ([a]) => percent(ratioOf(a))],
+  [["$", "is", "what", "per", "$"], ([a, period]) => perIn(a, period)],
   [["$", "is", "to", "$", "as", "$", "is", "to", "what"], ([a, b, c]) => proportion(c, b, a)],
   [["$", "is", "to", "$", "as", "what", "is", "to", "$"], ([a, b, x]) => proportion(x, a, b)],
   [["$", "is", "$", "to", "what", "power"], ([a, b]) => number(logBase(amountOf(need(a)), amountOf(need(b))))],
@@ -321,7 +381,16 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (token.t === "cur") {
       const amount = primary();
       if (amount.kind !== "number") throw new Unreadable("money twice");
-      return { kind: "money", amount: amount.value, currency: token.code, written: amount.written };
+      const money: Value = { kind: "money", amount: amount.value, currency: token.code, written: amount.written };
+      // $30/hour is one rate, so it binds before × does.
+      if (op("/") && peek(2)?.t !== "num") {
+        const per = unitAt(1);
+        if (per) {
+          at += 1 + per.length;
+          return divideValues(money, bareValue(per.unit));
+        }
+      }
+      return money;
     }
     if (token.t === "num") {
       let value = d.mul(exact(d.parseDecimal(token.digits)), d.fromInt(10n ** BigInt(token.scale)));
@@ -341,6 +410,14 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     }
     if (token.t !== "word") throw new Unreadable("a mark");
     const w = token.w;
+    // `a day` with nothing before it is one day, as in `seconds in a day`.
+    if (w === "a") {
+      const found = unitAt(0);
+      if (found) {
+        at += found.length;
+        return bareValue(found.unit);
+      }
+    }
     if (w === "pi") return number(pi);
     if (w === "e") return number(eValue);
     if (w === "half" && word("of")) {
@@ -446,6 +523,14 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (found === undefined) return value;
     at += found.length;
     let unit = found.unit;
+    // A unit over a unit, as km/h, binds before × does, so 2 hours * 60 km/h is 120 km.
+    if (op("/") && peek(2)?.t !== "num") {
+      const per = unitAt(1);
+      if (per) {
+        at += 1 + per.length;
+        unit = productOf(unit, per.unit, -1);
+      }
+    }
     let amount = value.value;
     for (let next = peek(); next?.t === "num"; next = peek()) {
       const named = peek(1);
@@ -469,6 +554,30 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (word("number") || word("decimal") || word("dec")) {
       at += 1;
       return number(amountOf(value), value.written);
+    }
+    // A distance in a time is a pace, as 5 km in 25 min is 05:00/km.
+    const distance = unitOf(value);
+    if (distance && sameDims(distance.dims, { length: 1 }) && !isBare(value) && peek()?.t === "num") {
+      const took = parse(2);
+      const span = unitOf(took);
+      if (span === undefined || !sameDims(span.dims, { time: 1 })) throw new Unreadable("a pace needs a time");
+      return withUnit(exact(d.div(exact(d.div(baseOf(amountOf(took), span), d.fromInt(60n))), amountOf(value))), paceOf(distance));
+    }
+    // A money rate in another period: €30/day in €/month.
+    const sign = peek();
+    if (value.kind === "money" && value.per && sign?.t === "cur" && sign.code === value.currency && op("/", 1)) {
+      const period = unitAt(2);
+      if (period === undefined) throw new Unreadable("per what");
+      at += 2 + period.length;
+      return perIn(value, bareValue(period.unit));
+    }
+    // A rate in another period with no top: 30/week as / month.
+    if (op("/")) {
+      const period = unitAt(1);
+      if (period) {
+        at += 1 + period.length;
+        return perIn(value, bareValue(period.unit));
+      }
     }
     // Soulver's `meters in 10 km` and `seconds in a day` measure what follows in the unit before `in`.
     if (value.kind === "number" && value.bare && value.unit && (peek()?.t === "num" || word("a"))) {
@@ -542,6 +651,23 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       at += found.length;
       return withUnit(amountOf(left), found.unit, left.written);
     }
+    // `per week` and `a day` after an amount make it a rate; `for a year` and `at` apply one.
+    if ((w === "per" || (w === "a" && unitAt(1) !== undefined)) && binds(20)) {
+      const found = unitAt(1);
+      if (found) {
+        at += 1 + found.length;
+        return divideValues(left, bareValue(found.unit));
+      }
+    }
+    // The rate after `for` or `at` runs to the next + or −, so $30/hour stays one rate.
+    if (w === "for" && binds(15)) {
+      at += 1;
+      return multiplyValues(left, parse(10));
+    }
+    if (w === "at" && binds(25)) {
+      at += 1;
+      return atRate(left, parse(10));
+    }
     if ((w === "plus" || w === "with") && binds(10)) return binary(1, 10, plus);
     if (w === "and" && binds(9)) return binary(1, 9, plus);
     if ((w === "minus" || w === "subtract" || w === "without") && binds(10)) return binary(1, 10, minus);
@@ -598,7 +724,7 @@ const vocabulary = new Set([
   ...["plus", "with", "and", "minus", "subtract", "without", "times", "mul", "multiplied", "divided", "divide", "by", "mod", "xor"],
   ...["to", "the", "power", "of", "permutation", "permutations", "combination", "combinations", "as", "in", "into", "number", "decimal", "dec"],
   ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
-  ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if"],
+  ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if", "per", "at"],
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
 const openers = new Set([...Object.keys(functions), "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
@@ -607,7 +733,10 @@ const continuing = new Set(["+", "*", "/", "^", "plus", "minus", "times", "multi
 const totals: Readonly<Record<string, "sum" | "average" | "subtotal">> = { sum: "sum", total: "sum", average: "average", avg: "average", subtotal: "subtotal" };
 
 /** What a line asks for, once its Markdown, heading, label, comment and quotes are read as D3 says. */
-type Line = { readonly kind: "none" } | { readonly kind: "total"; readonly op: "sum" | "average" | "subtotal" } | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly op: "=" | "+=" | "-=" } };
+type Line =
+  | { readonly kind: "none" }
+  | { readonly kind: "total"; readonly op: "sum" | "average" | "subtotal" }
+  | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true };
 
 function lineOf(raw: string): Line {
   let text = strip(raw);
@@ -620,6 +749,9 @@ function lineOf(raw: string): Line {
   if (label) text = text.slice(label[0].length);
   const total = totals[text.trim().toLowerCase()];
   if (total !== undefined) return { kind: "total", op: total };
+  // Soulver's `time to upload 3GB at 10 MB/s` answers in the largest whole time unit.
+  const transfer = /^\s*time to (?:upload|download|copy|transfer|send|move)\s+(.+)$/i.exec(text);
+  if (transfer) return { kind: "expression", text: transfer[1] ?? "", wholeTime: true };
   const assign = /^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*(\+=|-=|=)(?!=)\s*(.+)$/.exec(text);
   if (assign) {
     const name = (assign[1] ?? "").toLowerCase().replace(/\s+/g, " ");
@@ -659,7 +791,15 @@ function withoutProse(tokens: readonly Read[]): Read[] {
   const out: Read[] = [];
   for (let at = 0; at < tokens.length; at += 1) {
     const token = tokens[at];
-    if (token === undefined || token.t === "mark" || (token.t === "word" && !known(token))) continue;
+    if (token === undefined || token.t === "mark") continue;
+    // `for` applies a rate only before a time, as `for a year`, so `$19 for breakfast` keeps it prose.
+    if (token.t === "word" && token.w === "for") {
+      const next = tokens[at + 1];
+      const unit = tokens[at + 2];
+      if ((next?.t === "num" || (next?.t === "word" && next.w === "a")) && unit?.t === "word" && unitNamed(unit.raw, css) !== undefined) out.push(token);
+      continue;
+    }
+    if (token.t === "word" && !known(token)) continue;
     if (token.t === "op" && token.o === "(") {
       const close = tokens.findIndex((other, k) => k > at && other.t === "op" && other.o === ")");
       const inside = close < 0 ? [] : tokens.slice(at + 1, close);
@@ -714,7 +854,20 @@ function read(tokens: readonly Read[], start?: Value): Value | null {
 function shown(value: Value, env: Env, declared = false): string {
   if (value.kind === "percent") return formatPercent(value.ratio);
   if (value.kind === "number" && value.unit) return formatQuantity(value.value, value.unit);
-  return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format, declared) : formatNumber(value.value, value.written, env.format);
+  return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format, declared, value.per) : formatNumber(value.value, value.written, env.format);
+}
+
+/** A time in the largest unit that keeps it at one or more, as 300 seconds is 5 minutes. */
+function wholeTime(value: Value): Value {
+  const unit = unitOf(value);
+  if (unit === undefined || !sameDims(unit.dims, { time: 1 })) return value;
+  for (const name of ["year", "week", "day", "hour", "minute", "second"]) {
+    const target = unitNamed(name, css);
+    if (target === undefined) continue;
+    const moved = convertTo(value, target);
+    if (d.compare(amountOf(moved), d.one) >= 0) return moved;
+  }
+  return value;
 }
 
 const valueOf = (result: LineResult | undefined): Value | undefined => (result === undefined || result.kind === "none" ? undefined : result.value);
@@ -774,7 +927,9 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
       if (continues && prev === undefined) return { kind: "none" };
       const { reads, usedPrev } = withNames(tokens, names, prev);
       let value = read(withoutProse(reads), continues ? prev : undefined);
-      if (value === null) return { kind: "none" };
+      // A unit with nothing to measure, as `week` left after prose drops away, is no answer.
+      if (value === null || isBare(value)) return { kind: "none" };
+      if (line.wholeTime) value = wholeTime(value);
       const uses = usedPrev || continues ? [prevAt] : [];
       if (line.assign === undefined) return { kind: "answer", value, shown: shown(value, env), uses };
       const { name, op } = line.assign;
