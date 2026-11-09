@@ -43,6 +43,10 @@ import AppKit
         note.addItem(.separator())
         note.addItem(withTitle: "Export…", action: #selector(AppDelegate.exportNote(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Print…", action: #selector(AppDelegate.printNote(_:)), keyEquivalent: "p")
+        note.addItem(.separator())
+        note.addItem(withTitle: "Rename Tag…", action: #selector(AppDelegate.renameTag(_:)), keyEquivalent: "")
+        note.addItem(withTitle: "Rename Property…", action: #selector(AppDelegate.renameProperty(_:)), keyEquivalent: "")
+        note.addItem(withTitle: "Set Property on Listed Notes…", action: #selector(AppDelegate.setPropertyOnListedNotes(_:)), keyEquivalent: "")
         main.addItem(submenu: note)
 
         let view = NSMenu(title: "View")

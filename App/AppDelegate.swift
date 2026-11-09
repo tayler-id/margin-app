@@ -427,6 +427,44 @@ import OSLog
         }
     }
 
+    /// Renames a tag across the folder, after a sheet that counts the notes first (M28.9).
+    @objc func renameTag(_ sender: Any?) { changeAcrossNotes(.renameTag) }
+    @objc func renameProperty(_ sender: Any?) { changeAcrossNotes(.renameProperty) }
+    /// Sets a property on the notes the list shows, which a search or saved search narrows.
+    @objc func setPropertyOnListedNotes(_ sender: Any?) { changeAcrossNotes(.setProperty) }
+
+    private func changeAcrossNotes(_ kind: BulkEditSheet.Kind) {
+        if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+        Task {
+            guard let change = await BulkEditSheet.ask(kind, listed: model.results.map(\.id), over: panel.panel, count: { [model] change in await model.notes(for: change).count }) else { return }
+            if let problem = AppModel.problem(with: change) {
+                panel.showToast(problem, action: "OK") { [panel] in panel.hideToast() }
+                return
+            }
+            let result = await model.apply(change)
+            guard !result.applied.isEmpty else {
+                panel.showToast(BulkEditSheet.doneLine(change, result), action: "OK") { [panel] in panel.hideToast() }
+                return
+            }
+            panel.panel.undoManager?.registerUndo(withTarget: self) { delegate in
+                MainActor.assumeIsolated { delegate.undoChangeAcrossNotes(fromToast: false) }
+            }
+            panel.panel.undoManager?.setActionName(BulkEditSheet.text(kind).title)
+            panel.showToast(BulkEditSheet.doneLine(change, result), action: "Undo") { [weak self] in
+                self?.undoChangeAcrossNotes(fromToast: true)
+            }
+        }
+    }
+
+    private func undoChangeAcrossNotes(fromToast: Bool) {
+        if fromToast { panel.panel.undoManager?.removeAllActions(withTarget: self) }
+        panel.hideToast()
+        Task {
+            let result = await model.undoBulk()
+            if let held = result.held.first { panel.showToast(held.reason, action: "OK") { [panel] in panel.hideToast() } }
+        }
+    }
+
     /// Undo from the toast also takes the ⌘Z step away, and ⌘Z also takes the toast away.
     private func restore(_ trashed: AppModel.Trashed, fromToast: Bool) {
         if fromToast { panel.panel.undoManager?.removeAllActions(withTarget: self) }

@@ -155,6 +155,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var bindingsWatcher: FolderWatcher?
     /// What the last change across notes wrote, for its one undo.
     private var lastAcross: [AcrossUndo] = []
+    /// The notes the last change across notes wrote, for one undo (M28.9).
+    private var lastBulk: [NoteWriteRecord] = []
     /// Base cells' writes, newest last, at most 100. The count never restarts, so an edit number a
     /// page still holds after a folder switch can never name a write in the new folder.
     private var noteWrites: [(edit: Int, record: NoteWriteRecord)] = []
@@ -811,6 +813,126 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return NoteWritten(edit: undo.edit)
     }
 
+    /// A change across notes (M28.9).
+    enum BulkChange: Equatable, Sendable {
+        case renameTag(from: String, to: String)
+        case renameProperty(from: String, to: String)
+        case setProperty(key: String, value: PropertyValue, notes: [NoteID])
+    }
+
+    /// The notes a change would touch, by path, which the sheet counts before anything changes.
+    func notes(for change: BulkChange) async -> [NoteID] {
+        switch change {
+        case .renameTag(let from, _):
+            let query = Query("tag:\(from)")
+            return await index.notes { query.admits($0) }
+        case .renameProperty(let from, _):
+            return await index.notes { $0.properties[from] != nil }
+        case .setProperty(_, _, let notes):
+            return notes.sorted { $0.relativePath < $1.relativePath }
+        }
+    }
+
+    /// Writes the change into each note it touches, over the bytes it read, and keeps the set for one
+    /// undo. Each note changes only that key, and one that cannot take it is held back with the reason.
+    func apply(_ change: BulkChange) async -> AcrossResult {
+        guard let store else { return AcrossResult(applied: [], held: []) }
+        let targets = await notes(for: change)
+        await flush()
+        var written: [NoteWriteRecord] = []
+        var held: [AcrossHeld] = []
+        for id in targets {
+            let name = id.relativePath
+            guard let note = try? await store.peek(id) else {
+                held.append(AcrossHeld(id: id, reason: "Margin could not read \(name)."))
+                continue
+            }
+            if let reason = note.readOnlyReason {
+                held.append(AcrossHeld(id: id, reason: reason))
+                continue
+            }
+            let next: String?
+            switch change {
+            case .renameTag(let from, let to):
+                next = TagRewrite.rename(note.text, from: from, to: to)
+            case .renameProperty(let from, let to):
+                next = FrontMatterWriter.rename(note.text, from: from, to: to)
+                if next == nil, NoteProperties.read(note.text).properties[to] != nil {
+                    held.append(AcrossHeld(id: id, reason: "\(name) already has \(to), so Margin left it alone."))
+                    continue
+                }
+            case .setProperty(let key, let value, _):
+                next = FrontMatterWriter.set(note.text, key: key, value: value)
+                if next == nil {
+                    held.append(AcrossHeld(id: id, reason: "\(name) keeps its front matter in TOML, so Margin left it alone."))
+                    continue
+                }
+            }
+            guard let next, next != note.text else { continue }
+            do {
+                guard let record = try await store.write(id, text: next, ifStill: note.diskDigest) else {
+                    held.append(AcrossHeld(id: id, reason: "\(name) changed on disk, so Margin left it alone."))
+                    continue
+                }
+                written.append(record)
+            } catch {
+                log.error("could not write \(name, privacy: .public): \(String(describing: error), privacy: .public)")
+                held.append(AcrossHeld(id: id, reason: "Margin could not write \(name)."))
+            }
+        }
+        if !written.isEmpty {
+            lastBulk = written
+            await apply(FolderEvents(paths: written.map { store.root.appendingPathComponent($0.note.relativePath).path }, rescan: false), from: store)
+        }
+        return AcrossResult(applied: written.map(\.note), held: held)
+    }
+
+    /// Puts back every note of the last change across notes, except one changed since.
+    func undoBulk() async -> AcrossResult {
+        guard let store else { return AcrossResult(applied: [], held: []) }
+        await flush()
+        var restored: [NoteID] = []
+        var held: [AcrossHeld] = []
+        var left: [NoteWriteRecord] = []
+        for record in lastBulk {
+            if (try? await store.swap(record, back: true)) == true {
+                restored.append(record.note)
+            } else {
+                left.append(record)
+                held.append(AcrossHeld(id: record.note, reason: "\(record.note.relativePath) changed since, so Margin left it alone."))
+            }
+        }
+        lastBulk = left
+        if !restored.isEmpty {
+            await apply(FolderEvents(paths: restored.map { store.root.appendingPathComponent($0.relativePath).path }, rescan: false), from: store)
+        }
+        return AcrossResult(applied: restored, held: held)
+    }
+
+    /// Why the sheet cannot make this change, or nil when it can.
+    static func problem(with change: BulkChange) -> String? {
+        switch change {
+        case .renameTag(let from, let to):
+            var name = to.trimmingCharacters(in: .whitespaces)
+            if name.hasPrefix("#") { name.removeFirst() }
+            if name.isEmpty { return "Name the new tag." }
+            if !name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" || $0 == "/" }) { return "A tag holds letters, digits, _, - and /, so \"\(to)\" cannot be one." }
+            if FoldedText.fold(name) == FoldedText.fold(from) { return "The new name is the old one." }
+            return nil
+        case .renameProperty(let from, let to):
+            let name = to.trimmingCharacters(in: .whitespaces)
+            if name.isEmpty { return "Name the new property." }
+            if name == "tags" { return "tags holds a note's tags, so Rename Tag changes those." }
+            if name == from { return "The new name is the old one." }
+            return nil
+        case .setProperty(let key, _, _):
+            let name = key.trimmingCharacters(in: .whitespaces)
+            if name.isEmpty { return "Name the property." }
+            if name == "tags" { return "tags holds a note's tags, so Rename Tag changes those." }
+            return nil
+        }
+    }
+
     /// The folder's saved commands. With AI off nothing here runs.
     func sendSavedCommands() async {
         guard settings.aiChoice != .off else { return }
@@ -1361,6 +1483,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         self.folder = folder
         lastAcross = []
         noteWrites = []
+        lastBulk = []
         let dropsProposals = !agentProposals.isEmpty
         agentProposals = []
         semanticBuild?.cancel()

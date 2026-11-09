@@ -75,7 +75,13 @@ struct NoteProperties: Codable, Equatable, Sendable {
 
     /// `#tag` as the Obsidian profile draws one: after whitespace or at a line's start, not in code, not only digits.
     private static func textTags(_ body: Substring) -> [String] {
-        var found: [String] = []
+        textTagOccurrences(body).map(\.name)
+    }
+
+    /// Each tag in a note's text, with where its name sits, outside fenced and inline code. A rename
+    /// across notes (M28.9) changes exactly these, so it touches only what the index reads as tags.
+    static func textTagOccurrences(_ body: Substring) -> [(name: String, range: Range<String.Index>)] {
+        var found: [(name: String, range: Range<String.Index>)] = []
         var open: (mark: Character, size: Int)?
         for line in FrontMatter.lines(body) {
             let indent = line.prefix { $0 == " " }
@@ -91,6 +97,7 @@ struct NoteProperties: Codable, Equatable, Sendable {
                 continue
             }
             guard line.contains("#"), let tag else { continue }
+            // Code spans become spaces of the same UTF-16 length, so offsets in `plain` are offsets in `line`.
             var plain = String(line)
             if plain.contains("`"), let inlineCode {
                 let whole = NSRange(plain.startIndex..., in: plain)
@@ -100,12 +107,22 @@ struct NoteProperties: Codable, Equatable, Sendable {
                 }
             }
             for match in tag.matches(in: plain, range: NSRange(plain.startIndex..., in: plain)) {
-                guard let range = Range(match.range(at: 2), in: plain) else { continue }
-                let name = String(plain[range])
-                if !name.allSatisfy(\.isASCIIDigitValue) { found.append(name) }
+                let span = match.range(at: 2)
+                guard span.location != NSNotFound else { continue }
+                let from = line.utf16.index(line.startIndex, offsetBy: span.location)
+                let to = line.utf16.index(from, offsetBy: span.length)
+                let name = String(line[from..<to])
+                if !name.allSatisfy(\.isASCIIDigitValue) { found.append((name, from..<to)) }
             }
         }
         return found
+    }
+
+    /// The front matter's tags, or nil when it has no tags key.
+    static func frontTags(_ text: String) -> [String]? {
+        let (front, _) = FrontMatter.split(text)
+        guard let front, let entries = FrontMatter.entries(front), let raw = entries.first(where: { $0.0 == "tags" })?.1 else { return nil }
+        return tagNames(raw)
     }
 }
 

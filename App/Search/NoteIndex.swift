@@ -462,6 +462,11 @@ actor NoteIndex {
         core.notes[id]?.properties
     }
 
+    /// The notes whose properties and tags pass `test`, by path (M28.9).
+    func notes(where test: @Sendable (NoteProperties) -> Bool) -> [NoteID] {
+        core.notes.values.filter { test($0.properties) }.map(\.meta.id).sorted { $0.relativePath < $1.relativePath }
+    }
+
     /// A base's rows over every indexed note, by name and then path, with the columns it asks for (M28.5).
     func evaluate(_ request: EvaluateBase, today: String, timeZone: TimeZone = .current) -> BaseRows {
         let notes = core.notes.values.sorted {

@@ -48,18 +48,24 @@ const special = /^(?:~|null|Null|NULL|true|True|TRUE|false|False|FALSE|[-+]?[0-9
 
 /** Text YAML reads back as the same text when written bare. Anything else goes in double quotes. */
 function bare(text: string): boolean {
-  return text !== "" && text.trim() === text && !/^[-?:,[\]{}#&*!|>'"%@`]/.test(text) && !/[,[\]{}\n]|: |:$| #/.test(text) && !special.test(text);
+  return text !== "" && text.trim() === text && !/^[-?:,[\]{}#&*!|>'"%@`]/.test(text) && !/[,[\]{}\n]|: |:$| #/.test(text) && !controls.test(text) && !special.test(text);
 }
 
+/** Control characters other than tab, which YAML refuses bare and folds a line break out of. */
+const controls = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f]/;
+
+/** JSON's quoting, which YAML's double quotes read, with the C1 controls JSON leaves as they are escaped too. */
+const doubleQuoted = (text: string): string => JSON.stringify(text).replace(/[\u007f-\u009f]/g, (found) => `\\u${found.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
 function scalar(value: PropertyValue): string {
-  if ("text" in value) return bare(value.text) ? value.text : JSON.stringify(value.text);
+  if ("text" in value) return bare(value.text) ? value.text : doubleQuoted(value.text);
   if ("number" in value) return String(value.number);
   if ("bool" in value) return String(value.bool);
   if ("date" in value) return value.date;
   return `[${value.list.map(scalar).join(", ")}]`;
 }
 
-const keyText = (key: string) => (plainKey.test(key) ? key : JSON.stringify(key));
+const keyText = (key: string) => (plainKey.test(key) ? key : doubleQuoted(key));
 
 /** The key a top-level line names, and where its value can start, or undefined for any other line. */
 function keyOf(line: string): { key: string; colon: number } | undefined {

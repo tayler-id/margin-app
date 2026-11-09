@@ -50,14 +50,15 @@ test("a row with a shortcut shows one keycap per key at its right", async ({ pag
   expect(place).toBeLessThanOrEqual(8);
 });
 
-for (const [query, typedBefore, result] of [
-  ["/table", "/table", "|  |  |\n| --- | --- |\n|  |  |"],
-  ["/task", "/task", "- [ ] "],
+for (const [query, typedBefore, result, row] of [
+  ["/table", "/table", "|  |  |\n| --- | --- |\n|  |  |", "Table"],
+  ["/task", "/task", "- [ ] ", "Task"],
 ] as const) {
   test(`Enter on ${query} inserts its block, and one ⌘Z puts back the typed text`, async ({ page }) => {
     await open(page, "");
     await page.keyboard.type(query);
-    await expect(rows(page).first()).toBeVisible();
+    // The list filters as each letter lands, so Enter waits for the row the whole query picks.
+    await expect(rows(page).first()).toHaveText(row);
     await page.keyboard.press("Enter");
     await expect(page.locator(".cm-content")).toContainText(result.split("\n")[0]?.trim() ?? "");
     expect(await noteText(page)).toBe(result);

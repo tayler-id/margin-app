@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { removeProperty, setProperty, type TextEdit } from "./front-matter-writer";
 import { propertiesOf, type PropertyValue } from "./properties";
@@ -95,6 +96,12 @@ describe("what the writer writes, the reader reads back", () => {
     { bool: false },
     { date: "2026-12-01" },
     { list: [{ text: "Ann" }, { text: "x, y]" }, { number: 3 }] },
+    // YAML takes none of these bare, and a front matter that does not parse loses every key.
+    { text: "control \u0001 byte" },
+    { text: "carriage \r return" },
+    { text: "delete \u007f byte" },
+    { text: "c1 \u0090 byte" },
+    { text: "tab\there" },
   ];
   it.each(values.map((value) => [JSON.stringify(value), value] as const))("%s", (_name, value) => {
     for (const note of [odd, "---\nauthors:\n  - Ann\n---\n", "No front matter.\n"]) {
@@ -104,3 +111,17 @@ describe("what the writer writes, the reader reads back", () => {
   });
 });
 
+
+// AppTests/FrontMatterWriterTests.swift reads the same file, so native's writer and the page's write the same bytes (M28.9).
+describe("the writer fixtures native shares", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("./writer-fixtures.json", import.meta.url), "utf8")) as { cases: { name: string; text: string; op: "set" | "remove"; key: string; value?: PropertyValue; expected: string | null }[] };
+
+  it("has cases to write", () => {
+    expect(cases.length).toBeGreaterThanOrEqual(60);
+  });
+
+  it.each(cases)("$name", ({ text, op, key, value, expected }) => {
+    const edit = op === "set" && value ? setProperty(text, key, value) : removeProperty(text, key);
+    expect(edit ? apply(text, edit) : null).toBe(expected);
+  });
+});

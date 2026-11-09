@@ -22,6 +22,40 @@ final class BasesUITests: XCTestCase {
         return false
     }
 
+    /// M28.9: Rename Tag from the palette counts the notes first, renames the tag in each, and ⌘Z puts them back.
+    @MainActor
+    func testRenameTagCountsFirstThenRenamesAcrossNotes_andUndoPutsThemBack() throws {
+        let tagged = "---\ntags: [work]\n---\nA #work note\n"
+        let app = try launchMargin(notes: [
+            (path: "Plan.md", text: plan, modified: Date()),
+            (path: "Notes.md", text: tagged, modified: Date(timeIntervalSinceNow: -60)),
+            (path: "Home.md", text: "Paint the hall\n", modified: Date(timeIntervalSinceNow: -120)),
+        ])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        app.typeKey("p", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.comboBoxes["Command"].waitForExistence(timeout: 5), "the palette opened")
+        app.typeText("Rename Tag")
+        app.typeKey(.return, modifierFlags: [])
+        let sheet = app.sheets.firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the sheet opened")
+        sheet.textFields["Tag"].click()
+        app.typeText("work")
+        let count = sheet.staticTexts["BulkEditCount"]
+        let counted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '2 notes have #work.'"), object: count)
+        XCTAssertEqual(XCTWaiter().wait(for: [counted], timeout: 5), .completed, "the count comes before anything changes")
+        XCTAssertTrue(try file(app, "Plan.md", holds: plan))
+        sheet.textFields["New name"].click()
+        app.typeText("job")
+        sheet.buttons["Rename"].click()
+        XCTAssertTrue(try file(app, "Notes.md", holds: "---\ntags: [job]\n---\nA #job note\n"))
+        XCTAssertTrue(try file(app, "Plan.md", holds: plan.replacingOccurrences(of: "[work]", with: "[job]")))
+        XCTAssertTrue(try file(app, "Home.md", holds: "Paint the hall\n"))
+        app.panel.buttons["Undo"].click()
+        XCTAssertTrue(try file(app, "Notes.md", holds: tagged), "the toast's Undo put the set back")
+        XCTAssertTrue(try file(app, "Plan.md", holds: plan))
+    }
+
     /// M28.8: a .base file is a saved search in the folder menu, and choosing it scopes the list.
     @MainActor
     func testASavedSearchFromTheFolderMenuShowsTheNotesItsFilterMatches() throws {
