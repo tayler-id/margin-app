@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 @testable import Margin
 
@@ -408,6 +409,19 @@ final class AppModelTests: XCTestCase {
     }
 
     private var definitionsSent: [String] { editor.sent.compactMap { if case .calcDefinitions(let sent) = $0 { sent.text } else { nil } } }
+
+    /// On 2026-11-09 iCloud Drive stalled ~/Documents, and FSEventStreamCreate, which opens every
+    /// parent of the notes folder, waited in open() on the main thread, so Margin froze and could
+    /// not even quit. The watcher is made off the main thread.
+    func testTheFolderWatcherIsMadeOffTheMainThread() async throws {
+        let onMain = OSAllocatedUnfairLock(initialState: [Bool]())
+        model.makeWatcher = { root in
+            onMain.withLock { $0.append(Thread.isMainThread) }
+            return FolderWatcher(root: root)
+        }
+        try await model.choose(root, remember: false)
+        XCTAssertEqual(onMain.withLock { $0 }, [false])
+    }
 
     /// M14.13: Settings takes a note inside the notes folder as the definitions note, and nothing else.
     func testTheDefinitionsNoteMustBeANoteInTheNotesFolder() async throws {

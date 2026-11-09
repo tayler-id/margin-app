@@ -1352,10 +1352,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return try decodeReply(FlushResult.self, from: reply)
     }
 
+    /// Makes the folder watcher. Tests replace it.
+    var makeWatcher: @Sendable (URL) -> FolderWatcher? = { FolderWatcher(root: $0) }
+
     /// Starts the folder watcher before the scan, so a change made during the scan still arrives.
     private func watch(_ folder: URL, store: NoteStore) async {
         await stopWatching()
-        guard let watcher = FolderWatcher(root: folder) else {
+        let make = makeWatcher
+        // FSEventStreamCreate opens every parent of the folder, and a stalled iCloud Drive holds that open, so it runs off the main thread.
+        guard let watcher = await Task.detached(operation: { make(folder) }).value else {
             log.error("could not watch \(folder.path, privacy: .public)")
             return
         }
