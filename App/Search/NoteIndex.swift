@@ -397,6 +397,24 @@ struct SearchCore: Sendable {
     /// Each property name a note has, which decides what `name:value` filters.
     private var keys: Set<String> = []
     private var keysGeneration = -1
+    /// The notes as a base lists them, by name and then path, kept until a note changes (M28.10).
+    private var byName: [BaseNote] = []
+    private var byNameIDs: [NoteID] = []
+    private var byNameGeneration = -1
+
+    /// The notes in a base's order, sorted once per change rather than on every view drawn.
+    mutating func baseNotes() -> (notes: [BaseNote], ids: [NoteID]) {
+        if byNameGeneration != generation {
+            let sorted = notes.values.sorted {
+                let order = $0.meta.title.localizedStandardCompare($1.meta.title)
+                return order == .orderedSame ? $0.meta.id.relativePath < $1.meta.id.relativePath : order == .orderedAscending
+            }
+            byName = sorted.map { BaseNote(name: $0.meta.title, folder: $0.meta.folder, modified: $0.meta.modified, properties: $0.properties) }
+            byNameIDs = sorted.map(\.meta.id)
+            byNameGeneration = generation
+        }
+        return (byName, byNameIDs)
+    }
 
     init(notes: [IndexedNote] = []) {
         for note in notes { self.notes[note.meta.id] = note }
@@ -469,12 +487,8 @@ actor NoteIndex {
 
     /// A base's rows over every indexed note, by name and then path, with the columns it asks for (M28.5).
     func evaluate(_ request: EvaluateBase, today: String, timeZone: TimeZone = .current) -> BaseRows {
-        let notes = core.notes.values.sorted {
-            let order = $0.meta.title.localizedStandardCompare($1.meta.title)
-            return order == .orderedSame ? $0.meta.id.relativePath < $1.meta.id.relativePath : order == .orderedAscending
-        }
-        let shaped = notes.map { BaseNote(name: $0.meta.title, folder: $0.meta.folder, modified: $0.meta.modified, properties: $0.properties) }
-        let found = BaseEvaluator.select(request.filter, over: shaped, today: today, timeZone: timeZone)
+        let (notes, ids) = core.baseNotes()
+        let found = BaseEvaluator.select(request.filter, over: notes, today: today, timeZone: timeZone)
         guard found.unreadable.isEmpty else { return BaseRows(unreadable: found.unreadable) }
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
@@ -485,14 +499,14 @@ actor NoteIndex {
             var values: [String: PropertyValue] = [:]
             for column in request.columns {
                 switch column {
-                case "file.name": values[column] = .text(note.meta.title)
-                case "file.folder": values[column] = .text(note.meta.folder)
-                case "file.mtime": values[column] = .text(stamp.string(from: note.meta.modified))
+                case "file.name": values[column] = .text(note.name)
+                case "file.folder": values[column] = .text(note.folder)
+                case "file.mtime": values[column] = .text(stamp.string(from: note.modified))
                 case "file.tags": values[column] = .list(note.properties.tags.map { .text($0) })
                 default: values[column] = note.properties.properties[column.hasPrefix("note.") ? String(column.dropFirst(5)) : column]
                 }
             }
-            return BaseRow(id: note.meta.id.relativePath, values: values)
+            return BaseRow(id: ids[at].relativePath, values: values)
         })
     }
 

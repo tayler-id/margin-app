@@ -41,6 +41,15 @@ test("writes the asked number of notes, in folders and the root, within 5% of th
   assert.ok(Math.abs(totalBytes - 2_000_000) / 2_000_000 < 0.05, `total ${totalBytes}`);
 });
 
+// M28.10: a base reads properties, so the corpus's YAML notes hold some, without moving any other byte.
+test("YAML front matter holds properties a base reads", () => {
+  const dir = fresh();
+  const { paths } = generateCorpus({ dir, count: 200, bytes: 2_000_000, seed: 1 });
+  const fronts = paths.map((p) => readFileSync(join(dir, p), "utf8")).filter((text) => text.startsWith("---\ntitle:"));
+  assert.ok(fronts.length > 20, `${fronts.length} notes with YAML front matter`);
+  for (const text of fronts) assert.match(text, /^---\ntitle: .+\ntags: \[.+\]\nstatus: (draft|doing|done)\npriority: [1-5]\ndue: 2026-\d\d-\d\d\n---\n/);
+});
+
 test("mixes every flavor the renderer supports", () => {
   const dir = fresh();
   const { paths } = generateCorpus({ dir, count: 200, bytes: 2_000_000, seed: 1 });

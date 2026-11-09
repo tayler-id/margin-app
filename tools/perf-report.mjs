@@ -47,6 +47,7 @@ export const required = [
   "Search per keystroke, 5,000-note corpus, 50 MB",
   "Schema check, 300-table note",
   "Agent search_notes over the socket, 5,000-note corpus",
+  "Base evaluation, 5,000-note corpus",
   "Index build, 5,000 notes",
   "Preview update, 2,000-line mixed note",
   "Cold launch to panel-ready",

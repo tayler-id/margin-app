@@ -69,11 +69,16 @@ export function generateCorpus({ dir, count = 5000, bytes = 50 * 1024 * 1024, se
 
     const front = random();
     const parts = [];
-    if (front < 0.25) parts.push(`---\ntitle: ${base}\ntags: [${word()}, ${word()}]\n---`);
-    else if (front < 0.35) parts.push(`+++\ntitle = "${base}"\n+++`);
+    // A base's properties come from the note's number, not the seeded stream, and leave the size
+    // count alone, so every other byte of the corpus stays as it was before M28.10 added them.
+    let properties = "";
+    if (front < 0.25) {
+      properties = `\nstatus: ${["draft", "doing", "done"][i % 3]}\npriority: ${1 + (i % 5)}\ndue: 2026-${String(1 + (i % 12)).padStart(2, "0")}-${String(1 + (i % 28)).padStart(2, "0")}`;
+      parts.push(`---\ntitle: ${base}\ntags: [${word()}, ${word()}]${properties}\n---`);
+    } else if (front < 0.35) parts.push(`+++\ntitle = "${base}"\n+++`);
     parts.push(`# ${base}`);
     const target = Math.round((bytes * weights[i]) / weightSum);
-    let size = parts.join("\n\n").length;
+    let size = parts.join("\n\n").length - properties.length;
     while (size < target) {
       const block = pick(blocks)();
       parts.push(block);
