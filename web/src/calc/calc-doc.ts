@@ -14,7 +14,8 @@ function block(examples: readonly CalcExample[]): string {
 function heading(example: CalcExample): string {
   const clock = example.now === undefined ? "" : `, with the clock at ${example.now}${example.zone === undefined ? "" : ` in ${example.zone}`}`;
   const region = example.locale === undefined ? "" : `${clock === "" ? ", in" : " and"} the ${example.locale} region`;
-  return `Box ${example.box}${clock}${region}.`;
+  const worked = example.worked ? ", with answers worked out from the operation each row names, as the page shows none" : "";
+  return `Box ${example.box}${worked}${clock}${region}.`;
 }
 
 /** Examples that share a box and settings go under one heading, and a run of one-line examples shares a block. */

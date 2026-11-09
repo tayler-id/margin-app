@@ -21,6 +21,8 @@ export interface CalcSettings {
 export interface CalcExample extends CalcSettings {
   readonly lines: readonly CalcRow[];
   readonly box: CalcBox;
+  /** The page shows these lines without answers, so each answer is worked out from the operation the row names. */
+  readonly worked?: true;
 }
 
 export interface CalcTopic {
@@ -33,6 +35,7 @@ export interface CalcTopic {
 
 /** Each row as an example of its own. */
 const each = (box: CalcBox, rows: readonly CalcRow[], settings: CalcSettings = {}): CalcExample[] => rows.map((row) => ({ lines: [row], box, ...settings }));
+const worked = (box: CalcBox, rows: readonly CalcRow[]): CalcExample[] => rows.map((row) => ({ lines: [row], box, worked: true }));
 
 const soulver = (path: string) => `https://documentation.soulver.app/${path}.md`;
 const numi = "https://github.com/nikolaeu/numi/wiki";
@@ -79,14 +82,19 @@ export const calcTopics: readonly CalcTopic[] = [
   {
     topic: "Miscellaneous",
     source: soulver("syntax-reference/general/general"),
-    examples: each("M14.4", [
-      ["$100 as number", "100"],
-      ["40/day to decimal", "40"],
-      ["20% as dec", "0.2"],
-      ["6 is to 60 as 8 is to what", "80"],
-      ["5 is to 10 as what is to 80", "40"],
-      ["5 km is to 500m as 5 cm is to what", "5 mm"],
-      ["30 minutes is to 3 hours as what is to 60 seconds", "10 seconds"],
+    examples: [
+      ...each("M14.4", [["$100 as number", "100"]]),
+      ...each("M14.8", [["40/day to decimal", "40"]]),
+      ...each("M14.7", [["20% as dec", "0.2"]]),
+      ...each("M14.4", [
+        ["6 is to 60 as 8 is to what", "80"],
+        ["5 is to 10 as what is to 80", "40"],
+      ]),
+      ...each("M14.8", [
+        ["5 km is to 500m as 5 cm is to what", "5 mm"],
+        ["30 minutes is to 3 hours as what is to 60 seconds", "10 seconds"],
+      ]),
+      ...each("M14.4", [
       ["larger of 100 and 200", "200"],
       ["greater of 100 and 200", "200"],
       ["smaller of 5 and 10", "5"],
@@ -101,7 +109,8 @@ export const calcTopics: readonly CalcTopic[] = [
       ["3 combinations of 25", "2,300"],
       ["clamp 26 between 5 and 25", "25"],
       ["clamp 4 from 5 to 25", "5"],
-    ]),
+      ]),
+    ],
     leftOut: [
       ["random number between 1 and 10", "Random, so no fixed answer can test it."],
       ["random number between 0 and 1", "Random, so no fixed answer can test it."],
@@ -420,6 +429,62 @@ export const calcTopics: readonly CalcTopic[] = [
       ["Tokyo time", "Shows the clock when the page was written, and Tokyo's and Thailand's answers do not fit one clock with it."],
       ["time in Thailand", "Shows the clock when the page was written, and Tokyo's and Thailand's answers do not fit one clock with it."],
       ["date in Vancouver", "Shows the day when the page was written."],
+    ],
+  },
+  {
+    topic: "Numi's operations, numbers, scales and functions",
+    source: numi,
+    examples: [
+      ...worked("M14.4", [
+        ["8 times 9", "72"],
+        ["8 + 2", "10"],
+        ["8 plus 2", "10"],
+        ["8 and 2", "10"],
+        ["8 with 2", "10"],
+        ["8 - 2", "6"],
+        ["8 minus 2", "6"],
+        ["8 subtract 2", "6"],
+        ["8 without 2", "6"],
+        ["8 * 2", "16"],
+        ["8 multiplied by 2", "16"],
+        ["8 mul 2", "16"],
+        ["8 / 2", "4"],
+        ["8 divide 2", "4"],
+        ["8 divide by 2", "4"],
+        ["8 ^ 2", "64"],
+        ["12 & 10", "8"],
+        ["12 | 10", "14"],
+        ["12 xor 10", "6"],
+        ["1 << 4", "16"],
+        ["256 >> 2", "64"],
+        ["17 mod 5", "2"],
+        ["0b110111011", "443"],
+        ["$2k", "$2k"],
+        ["root 2 (8)", "2.8284271247"],
+        ["sqrt 16", "4"],
+        ["cbrt 8", "2"],
+        ["abs(-4)", "4"],
+        ["log 2 (10)", "3.3219280949"],
+        ["ln 3", "1.0986122887"],
+        ["fact 5", "120"],
+        ["round 3.45", "3"],
+        ["ceil 3.76", "4"],
+        ["floor 2.56", "2"],
+        ["sin 45°", "0.7071067812"],
+        ["cos 3.45", "-0.9528182146"],
+        ["tan 8", "-6.7997114552"],
+        ["arcsin 30", ""],
+        ["arccos 85", ""],
+        ["arctan 9", "1.4601391056"],
+        ["sinh 3", "10.0178749274"],
+        ["cosh 9", "4,051.5420254926"],
+        ["tanh 11", "0.9999999994"],
+      ]),
+      ...worked("M14.10", [
+        ["0o1435343 in hex", "0x63ae3"],
+        ["5 300 in sci", "5.3e3"],
+      ]),
+      ...worked("M14.11", [["2M eur", "€2M"]]),
     ],
   },
 ];
