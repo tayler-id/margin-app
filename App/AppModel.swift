@@ -552,6 +552,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             notes = scanned
             await search(query)
             await index.build(root: folder, notes: scanned)
+            await notesChanged()
         } catch {
             log.error("could not rescan \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")
         }
@@ -1422,6 +1423,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Brings the notes and the index in line with what changed on disk, then refreshes the list.
     /// Dropped events mean a full rescan, which also drops notes that are gone.
+    /// The open note opens before the index holds the folder, and other notes change outside the
+    /// editor, so the page draws its bases again whenever the index changes (M28.F2).
+    private func notesChanged() async {
+        _ = try? await editor.send(.notesChanged)
+    }
+
     private func apply(_ events: FolderEvents, from store: NoteStore) async {
         guard self.store === store else { return }
         if events.rescan {
@@ -1432,6 +1439,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await followPins(gone: before.subtracting(kept), candidates: scanned.map(\.id).filter { !before.contains($0) }, store: store)
             await index.build(root: store.root, notes: scanned)
             await reached(.indexed)
+            await notesChanged()
             guard self.store === store else { return }
             notes = scanned
             await restoreHeldPins(store: store)
@@ -1455,6 +1463,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 await refreshSemantic(note.meta.id, text: note.text)
             }
             await reached(.indexed)
+            if !gone.isEmpty || !changes.updated.isEmpty { await notesChanged() }
             guard self.store === store else { return }
             // Built after the last await, or a list from before it would drop what another update added.
             var byID = Dictionary(notes.filter { !gone.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -1514,6 +1523,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await search(query)
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
             await index.build(root: folder, notes: notes)
+            await notesChanged()
             startSemanticIndex()
             if !query.isEmpty { await search(query) }
         } catch {

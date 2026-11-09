@@ -63,6 +63,7 @@ final class BridgeFixtureTests: XCTestCase {
             "aiText": .aiText(AIText(run: 7, text: "The ")),
             "aiDone": .aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .refused, reason: "Claude declined this text."), usage: AIUsageRow(input: 120, output: 7, cacheRead: 40, cacheWrite: 900))),
             "closePalette": .closePalette,
+            "notesChanged": .notesChanged,
             "runCommand": .runCommand(RunCommand(name: "toggleBold")),
         ]
         XCTAssertEqual(try names(in: "native-to-web"), Set(expected.keys))

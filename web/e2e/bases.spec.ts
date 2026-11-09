@@ -16,12 +16,14 @@ async function open(page: Page, text: string, reply: unknown = rows, id = "Work.
   await page.setViewportSize({ width: 760, height: 640 });
   await openEditorPage(page);
   await page.evaluate((answer) => {
-    const margin = (window as unknown as { webkit: { messageHandlers: { margin: { postMessage(message: { type: string }): unknown } } } }).webkit.messageHandlers.margin;
+    const held = window as unknown as { __baseAnswer: unknown; webkit: { messageHandlers: { margin: { postMessage(message: { type: string }): unknown } } } };
+    held.__baseAnswer = answer;
+    const margin = held.webkit.messageHandlers.margin;
     const previous = margin.postMessage;
     margin.postMessage = (message) => {
       const recorded = previous(message);
       if (message.type !== "evaluateBase") return recorded;
-      return answer === "fail" ? Promise.reject(new Error("native did not answer")) : Promise.resolve(answer);
+      return held.__baseAnswer === "fail" ? Promise.reject(new Error("native did not answer")) : Promise.resolve(held.__baseAnswer);
     };
   }, reply);
   await receive(page, { type: "openDocument", id, epoch: 1, text, profile: "all" });
@@ -70,6 +72,18 @@ test("a test native cannot read shows no notes and says which", async ({ page })
   await open(page, note, { rows: [], unreadable: ["now() > 1"] });
   await expect(view(page)).toContainText("Margin cannot read now() > 1, so this base shows no notes.");
   await expect(view(page).getByRole("row")).toHaveCount(0);
+});
+
+// M28.F2: a base drawn before the index held the folder asks again when native says the notes changed.
+test("a base asks again when native says the notes changed", async ({ page }) => {
+  await open(page, note, { rows: [], unreadable: [] });
+  await expect(view(page).locator(".base-note").last()).toHaveText("No notes match.");
+  await page.evaluate((answer) => {
+    (window as unknown as { __baseAnswer: unknown }).__baseAnswer = answer;
+  }, rows);
+  expect(await receive(page, { type: "notesChanged" })).toBeNull();
+  await expect(view(page).getByRole("row")).toHaveCount(3);
+  expect(await sent(page, "evaluateBase")).toHaveLength(2);
 });
 
 // M28.F4: a failed evaluation is not an empty folder.

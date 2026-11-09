@@ -90,7 +90,7 @@ final class AppModelTests: XCTestCase {
         model.trashItem = NoteStoreTests.trash(into: root.appendingPathExtension("trash"))
         model.snapshotsBase = root.appendingPathExtension("snapshots")
         try await model.choose(root, remember: false)
-        XCTAssertEqual(editor.sent.map(Self.kind), ["openDocument B.md"], "the most recent note opens first")
+        XCTAssertEqual(shownKinds, ["openDocument B.md"], "the most recent note opens first")
         editor.sent = []
     }
 
@@ -413,7 +413,7 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
         await changed("A.md")
-        XCTAssertEqual(editor.sent, [.applyExternalText(ApplyExternalText(id: NoteID(relativePath: "A.md"), text: "alpha from vim\n"))])
+        XCTAssertEqual(pageMessages, [.applyExternalText(ApplyExternalText(id: NoteID(relativePath: "A.md"), text: "alpha from vim\n"))])
     }
 
     func testMarginsOwnWriteIsNotReloaded() async throws {
@@ -422,7 +422,7 @@ final class AppModelTests: XCTestCase {
         await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha edited\n"))
         editor.sent = []
         await changed("A.md")
-        XCTAssertEqual(editor.sent, [])
+        XCTAssertEqual(pageMessages, [])
     }
 
     func testAnOutsideEditToAnotherNoteLeavesTheEditorAlone() async throws {
@@ -431,7 +431,7 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         try Data("beta from vim\n".utf8).write(to: root.appendingPathComponent("B.md"))
         await changed("B.md")
-        XCTAssertEqual(editor.sent, [])
+        XCTAssertEqual(pageMessages, [])
     }
 
     /// After a reload, a save starts from the outside text and writes it back in its shape.
@@ -460,7 +460,7 @@ final class AppModelTests: XCTestCase {
         await changed("A.md")
         XCTAssertEqual(try text("A.md"), "alpha typed here\n", "the editor's text is saved to the note")
         XCTAssertEqual(try text("A (conflict 2026-10-26 1716).md"), "alpha from vim\n", "the disk version is kept next to it")
-        XCTAssertEqual(editor.sent.last, .notice(Notice(text: "Kept the disk version as A (conflict 2026-10-26 1716).md")))
+        XCTAssertEqual(pageMessages.last, .notice(Notice(text: "Kept the disk version as A (conflict 2026-10-26 1716).md")))
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A (conflict 2026-10-26 1716 2).md").path), "the save after the copy makes no second copy")
     }
 
@@ -477,7 +477,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try text("A (conflict 2026-10-26 1716).md"), "alpha from vim\n", "the outside edit is kept")
         XCTAssertEqual(try text("A.md"), "alpha typed here\n")
         XCTAssertEqual(result, SaveResult(outcome: .written))
-        XCTAssertEqual(editor.sent, [.notice(Notice(text: "Kept the disk version as A (conflict 2026-10-26 1716).md"))])
+        XCTAssertEqual(pageMessages, [.notice(Notice(text: "Kept the disk version as A (conflict 2026-10-26 1716).md"))])
     }
 
     /// When the copy cannot be written, the outside edit is not taken as the note's base, so the
@@ -504,7 +504,7 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
         await changed("A.md")
-        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "A.md")))])
+        XCTAssertEqual(pageMessages, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "A.md")))])
         XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"))
         let result = await model.save(Save(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha kept\n"))
         XCTAssertEqual(result, SaveResult(outcome: .written))
@@ -519,7 +519,7 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         try FileManager.default.removeItem(at: root.appendingPathComponent("Sub"))
         await changed("Sub")
-        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "Sub/C.md")))])
+        XCTAssertEqual(pageMessages, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "Sub/C.md")))])
     }
 
     func testANoteRenamedOutsideIsFollowed() async throws {
@@ -528,7 +528,7 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Renamed.md"))
         await model.apply(FolderEvents(paths: ["A.md", "Renamed.md"].map { root.appendingPathComponent($0).path }, rescan: false))
-        XCTAssertEqual(editor.sent, [.noteMoved(NoteMoved(from: NoteID(relativePath: "A.md"), to: NoteID(relativePath: "Renamed.md")))])
+        XCTAssertEqual(pageMessages, [.noteMoved(NoteMoved(from: NoteID(relativePath: "A.md"), to: NoteID(relativePath: "Renamed.md")))])
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Renamed.md"))
         await model.save(Save(id: NoteID(relativePath: "Renamed.md"), epoch: model.epoch, version: 1, text: "alpha renamed\n"))
         XCTAssertEqual(try text("Renamed.md"), "alpha renamed\n")
@@ -552,7 +552,7 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
         await model.apply(FolderEvents(paths: [], rescan: true))
-        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "A.md")))])
+        XCTAssertEqual(pageMessages, [.markDeleted(MarkDeleted(id: NoteID(relativePath: "A.md")))])
     }
 
     func testARenameSplitAcrossDeliveriesIsFollowed() async throws {
@@ -562,7 +562,7 @@ final class AppModelTests: XCTestCase {
         try FileManager.default.moveItem(at: root.appendingPathComponent("A.md"), to: root.appendingPathComponent("Renamed.md"))
         await changed("A.md")
         await changed("Renamed.md")
-        XCTAssertEqual(editor.sent, [
+        XCTAssertEqual(pageMessages, [
             .markDeleted(MarkDeleted(id: NoteID(relativePath: "A.md"))),
             .noteMoved(NoteMoved(from: NoteID(relativePath: "A.md"), to: NoteID(relativePath: "Renamed.md"))),
         ])
@@ -597,7 +597,7 @@ final class AppModelTests: XCTestCase {
         }
         editor.sent = []
         await changed("A.md")
-        XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md", "nothing marks B deleted after it opened")
+        XCTAssertEqual(shownKinds.last, "openDocument B.md", "nothing marks B deleted after it opened")
     }
 
     func testOpeningAnotherNoteWhileAnOutsideEditIsReadLeavesTheEditorOnIt() async throws {
@@ -611,7 +611,7 @@ final class AppModelTests: XCTestCase {
         }
         editor.sent = []
         await changed("A.md")
-        XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md", "A's outside edit is not sent over B")
+        XCTAssertEqual(shownKinds.last, "openDocument B.md", "A's outside edit is not sent over B")
     }
 
     /// Putting a note back from the Trash keeps its inode, so the old path is not a rename target.
@@ -627,7 +627,7 @@ final class AppModelTests: XCTestCase {
         try FileManager.default.moveItem(at: root.appendingPathComponent(".Trash/A.md"), to: root.appendingPathComponent("A.md"))
         await model.apply(FolderEvents(paths: [], rescan: true))
         let a = NoteID(relativePath: "A.md")
-        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a))])
+        XCTAssertEqual(pageMessages, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a))])
         await model.save(Save(id: a, epoch: model.epoch, version: 1, text: "alpha typed\n"))
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A (conflict 2026-10-26 1716).md").path), "the base survived, so the save makes no copy")
     }
@@ -644,7 +644,7 @@ final class AppModelTests: XCTestCase {
         try Data("alpha from vim\n".utf8).write(to: root.appendingPathComponent("A.md"))
         await changed("A.md")
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("A (conflict 2026-10-26 1716).md").path), "no copy")
-        XCTAssertEqual(editor.sent, [.applyExternalText(ApplyExternalText(id: NoteID(relativePath: "A.md"), text: "alpha from vim\n"))])
+        XCTAssertEqual(pageMessages, [.applyExternalText(ApplyExternalText(id: NoteID(relativePath: "A.md"), text: "alpha from vim\n"))])
     }
 
     func testOpeningAnotherNoteWhileAnOutsideEditIsSentMakesOneCopy() async throws {
@@ -661,7 +661,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try text("A (conflict 2026-10-26 1716).md"), "alpha from vim\n")
         XCTAssertEqual(try text("A.md"), "alpha typed here\n")
         XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
-        XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md")
+        XCTAssertEqual(shownKinds.last, "openDocument B.md")
     }
 
     /// M4-P2-3: the page posts a save under the old name just before it hears of the rename.
@@ -688,7 +688,7 @@ final class AppModelTests: XCTestCase {
         try FileManager.default.removeItem(at: root.appendingPathComponent("A.md"))
         await changed("A.md")
         let a = NoteID(relativePath: "A.md")
-        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a)), .markDeleted(MarkDeleted(id: a))])
+        XCTAssertEqual(pageMessages, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a)), .markDeleted(MarkDeleted(id: a))])
     }
 
     func testANoteThatComesBackWithTheSameBytesClearsDeletedOnDisk() async throws {
@@ -700,7 +700,7 @@ final class AppModelTests: XCTestCase {
         try Data("alpha\n".utf8).write(to: root.appendingPathComponent("A.md"))
         await changed("A.md")
         let a = NoteID(relativePath: "A.md")
-        XCTAssertEqual(editor.sent, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a))])
+        XCTAssertEqual(pageMessages, [.markDeleted(MarkDeleted(id: a)), .markRestored(MarkRestored(id: a))])
     }
 
     /// M4-P3-2: a delivery that finishes after a folder switch leaves the new folder alone.
@@ -719,7 +719,7 @@ final class AppModelTests: XCTestCase {
         }
         await model.apply(FolderEvents(paths: [root.appendingPathComponent("C.md").path], rescan: rescan))
         XCTAssertEqual(model.notes.map(\.id.relativePath), ["Other.md"], "the list holds the new folder's notes")
-        XCTAssertEqual(editor.sent.map(Self.kind).filter { $0.hasPrefix("markDeleted") }, [], "the new folder's open note is not marked deleted")
+        XCTAssertEqual(shownKinds.filter { $0.hasPrefix("markDeleted") }, [], "the new folder's open note is not marked deleted")
     }
 
     func testADeltaThatFinishesAfterAFolderSwitchLeavesTheNewFolderAlone() async throws {
@@ -739,13 +739,13 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(model.results.contains { $0.id == NoteID(relativePath: "Plan.md") && $0.isPlaceholder })
         editor.sent = []
         await model.open(NoteID(relativePath: "Plan.md"))
-        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "Margin is downloading this note from iCloud.")))
+        XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "Margin is downloading this note from iCloud.")))
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Plan.md"))
 
         try Data("plan text\n".utf8).write(to: root.appendingPathComponent("Plan.md"))
         try FileManager.default.removeItem(at: root.appendingPathComponent(".Plan.md.icloud"))
         await model.apply(FolderEvents(paths: [".Plan.md.icloud", "Plan.md"].map { root.appendingPathComponent($0).path }, rescan: false))
-        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "plan text\n", profile: .all)))
+        XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "plan text\n", profile: .all)))
         XCTAssertFalse(model.results.contains { $0.isPlaceholder })
     }
 
@@ -760,14 +760,14 @@ final class AppModelTests: XCTestCase {
         await changed(".Plan.md.icloud")
         editor.sent = []
         await model.open(NoteID(relativePath: "Plan.md"))
-        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "iCloud would not download this note.")))
+        XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "iCloud would not download this note.")))
     }
 
     func testOpeningANoteFromASearchHighlightsTheSearchTerms() async throws {
         await model.search("alph \"Be ta\"")
         editor.sent = []
         await model.open(NoteID(relativePath: "A.md"))
-        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: model.epoch, text: "alpha\n", profile: .all, highlightTerms: ["alph", "be ta"])))
+        XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: model.epoch, text: "alpha\n", profile: .all, highlightTerms: ["alph", "be ta"])))
     }
 
     func testCreatingANoteWritesItEmptyAndOpensIt() async throws {
@@ -775,7 +775,7 @@ final class AppModelTests: XCTestCase {
         await model.create(title: "Plans")
         XCTAssertEqual(try text("Plans.md"), "")
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Plans.md"))
-        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plans.md"), epoch: model.epoch, text: "", profile: .all)))
+        XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plans.md"), epoch: model.epoch, text: "", profile: .all)))
     }
 
     func testRenamingTheOpenNoteFollowsItAndCountsLinksWithoutChangingThem() async throws {
@@ -784,7 +784,7 @@ final class AppModelTests: XCTestCase {
         let renamed = await model.rename(NoteID(relativePath: "B.md"), to: "Beta")
         XCTAssertEqual(renamed, AppModel.Renamed(from: NoteID(relativePath: "B.md"), to: NoteID(relativePath: "Beta.md"), links: 2, notes: 1))
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Beta.md"))
-        XCTAssertEqual(editor.sent.filter { $0 != .flush }, [.noteMoved(NoteMoved(from: NoteID(relativePath: "B.md"), to: NoteID(relativePath: "Beta.md")))])
+        XCTAssertEqual(pageMessages.filter { $0 != .flush }, [.noteMoved(NoteMoved(from: NoteID(relativePath: "B.md"), to: NoteID(relativePath: "Beta.md")))])
         XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "Beta.md"])
         XCTAssertEqual(try text("Beta.md"), "beta\n")
         XCTAssertEqual(try text("A.md"), "[[B]] and [b](B.md)\n", "links change only when the user says so")
@@ -801,7 +801,7 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         await model.updateLinks(renamed)
         XCTAssertEqual(try text("B.md"), "[[Alpha]] and [a](Alpha.md)\n")
-        XCTAssertEqual(editor.sent.last, .applyExternalText(ApplyExternalText(id: NoteID(relativePath: "B.md"), text: "[[Alpha]] and [a](Alpha.md)\n")), "the open note shows the new links in place")
+        XCTAssertEqual(pageMessages.last, .applyExternalText(ApplyExternalText(id: NoteID(relativePath: "B.md"), text: "[[Alpha]] and [a](Alpha.md)\n")), "the open note shows the new links in place")
     }
 
     func testTrashingTheOpenNoteOpensTheNextOneAndRestoringReopensIt() async throws {
@@ -816,7 +816,7 @@ final class AppModelTests: XCTestCase {
         await model.restore(trashed)
         XCTAssertEqual(try text("B.md"), "beta\n")
         XCTAssertEqual(model.openNote, NoteID(relativePath: "B.md"))
-        XCTAssertEqual(editor.sent.map(Self.kind).last, "openDocument B.md")
+        XCTAssertEqual(shownKinds.last, "openDocument B.md")
     }
 
     func testTrashingTheOpenNoteWritesItsUnsavedTextFirstAndDropsALateSave() async throws {
@@ -873,7 +873,7 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         _ = await model.trash(NoteID(relativePath: "B.md"))
         XCTAssertNil(model.openNote)
-        XCTAssertEqual(editor.sent.filter { $0 != .flush }, [.closeDocument(CloseDocument(id: NoteID(relativePath: "B.md")))])
+        XCTAssertEqual(pageMessages.filter { $0 != .flush }, [.closeDocument(CloseDocument(id: NoteID(relativePath: "B.md")))])
     }
 
     func testAFolderScopeLimitsTheListAndSearchAndNewNotesGoIntoIt() async throws {
@@ -903,19 +903,19 @@ final class AppModelTests: XCTestCase {
         editor.sent = []
         await model.reopen()
         XCTAssertEqual(model.epoch, before + 1)
-        XCTAssertEqual(editor.sent.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: before + 1, text: "alpha on disk\n", profile: .all)))
+        XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: before + 1, text: "alpha on disk\n", profile: .all)))
     }
 
     func testSettingTheModeTellsThePageAndAReloadedPageGetsItBack() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         editor.sent = []
         await model.setMode(.split)
-        XCTAssertEqual(editor.sent, [.setMode(SetMode(mode: .split))])
+        XCTAssertEqual(pageMessages, [.setMode(SetMode(mode: .split))])
         XCTAssertEqual(model.mode, .split)
         editor.sent = []
         await model.reopen()
-        XCTAssertEqual(editor.sent.map(Self.kind), ["openDocument A.md", "other"])
-        XCTAssertEqual(editor.sent.last, .setMode(SetMode(mode: .split)), "a reloaded page starts in edit mode, so the model sends the mode again")
+        XCTAssertEqual(shownKinds, ["openDocument A.md", "other"])
+        XCTAssertEqual(pageMessages.last, .setMode(SetMode(mode: .split)), "a reloaded page starts in edit mode, so the model sends the mode again")
     }
 
     func testASaveMessageWritesTheNote() async throws {
@@ -939,8 +939,8 @@ final class AppModelTests: XCTestCase {
         editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha at close\n")
         try lockFolder()
         await model.flush()
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md", "flush", "saveReport 1 failed"])
-        guard case .saveReport(let report) = editor.sent.last else { return XCTFail("no saveReport") }
+        XCTAssertEqual(shownKinds, ["flush", "flush", "openDocument A.md", "flush", "saveReport 1 failed"])
+        guard case .saveReport(let report) = pageMessages.last else { return XCTFail("no saveReport") }
         XCTAssertEqual(report.epoch, model.epoch)
         XCTAssertEqual(report.reason?.isEmpty, false, "the page shows the reason")
         XCTAssertEqual(try text("A.md"), "alpha\n")
@@ -952,7 +952,7 @@ final class AppModelTests: XCTestCase {
         try lockFolder()
         await model.open(NoteID(relativePath: "B.md"))
         XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"))
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md", "flush", "saveReport 1 failed"])
+        XCTAssertEqual(shownKinds, ["flush", "flush", "openDocument A.md", "flush", "saveReport 1 failed"])
     }
 
     func testASaveForAReadOnlyNoteIsAnsweredReadOnly() async throws {
@@ -977,7 +977,7 @@ final class AppModelTests: XCTestCase {
         editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 2, text: "alpha unsaved\n")
         await model.open(NoteID(relativePath: "B.md"))
         XCTAssertEqual(try text("A.md"), "alpha unsaved\n")
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md", "flush", "saveReport 2 written", "flush", "openDocument B.md"])
+        XCTAssertEqual(shownKinds, ["flush", "flush", "openDocument A.md", "flush", "saveReport 2 written", "flush", "openDocument B.md"])
     }
 
     func testTextTypedWhileTheNextNoteIsReadIsWrittenBeforeTheSwitch() async throws {
@@ -993,7 +993,7 @@ final class AppModelTests: XCTestCase {
         editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha at quit\n")
         await model.flush()
         XCTAssertEqual(try text("A.md"), "alpha at quit\n")
-        XCTAssertEqual(editor.sent.map(Self.kind).last, "saveReport 1 written")
+        XCTAssertEqual(shownKinds.last, "saveReport 1 written")
         let before = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("A.md").path)[.modificationDate] as? Date
         await model.flush()
         let after = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("A.md").path)[.modificationDate] as? Date
@@ -1144,7 +1144,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(sizes().last, 15)
         editor.sent = []
         await sized.sendSettings()
-        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true)))])
+        XCTAssertEqual(pageMessages, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true)))])
     }
 
     /// A panel that fills the screen drops the line width for the page alone, and the kept one comes back.
@@ -1168,7 +1168,7 @@ final class AppModelTests: XCTestCase {
         await model.setPanelExpanded(true)
         editor.sent = []
         await model.change(.lineNumbers(true))
-        guard case .setSettings(let settings)? = editor.sent.last else { return XCTFail("no settings sent") }
+        guard case .setSettings(let settings)? = pageMessages.last else { return XCTFail("no settings sent") }
         XCTAssertNil(settings.settings.maxLineWidth)
     }
 
@@ -1188,7 +1188,7 @@ final class AppModelTests: XCTestCase {
     /// A setting changed in Settings reaches the open note at once.
     func testAnEditorSettingReachesThePageAtOnce() async {
         await model.change(.lineNumbers(true))
-        XCTAssertEqual(editor.sent, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: true, spellCheck: true, remoteImages: true, hideSyntax: true)))])
+        XCTAssertEqual(pageMessages, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: true, spellCheck: true, remoteImages: true, hideSyntax: true)))])
         XCTAssertEqual(editor.reloads, [])
     }
 
@@ -1197,7 +1197,7 @@ final class AppModelTests: XCTestCase {
         await model.change(.profile(.github))
         editor.sent = []
         await model.open(NoteID(relativePath: "A.md"))
-        guard case .openDocument(let opened)? = editor.sent.first(where: { if case .openDocument = $0 { true } else { false } }) else { return XCTFail("A.md did not open: \(editor.sent)") }
+        guard case .openDocument(let opened)? = pageMessages.first(where: { if case .openDocument = $0 { true } else { false } }) else { return XCTFail("A.md did not open: \(editor.sent)") }
         XCTAssertEqual(opened.profile, .github)
     }
 
@@ -1237,7 +1237,7 @@ final class AppModelTests: XCTestCase {
 
     func testALinkToANoteBesideTheOpenOneOpensIt() async throws {
         await model.openLink("A.md")
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md"], "B's text is flushed before A opens, as for any switch")
+        XCTAssertEqual(shownKinds, ["flush", "flush", "openDocument A.md"], "B's text is flushed before A opens, as for any switch")
     }
 
     func testAWebLinkGoesToTheDefaultBrowserAndOpensNoNote() async throws {
@@ -1245,29 +1245,34 @@ final class AppModelTests: XCTestCase {
         model.openExternally = { opened.append($0) }
         await model.openLink("https://example.com/a")
         XCTAssertEqual(opened, [try XCTUnwrap(URL(string: "https://example.com/a"))])
-        XCTAssertEqual(editor.sent.map(Self.kind), [])
+        XCTAssertEqual(shownKinds, [])
     }
 
     func testALinkThatLeavesTheFolderOrNamesNoNoteOpensNothing() async throws {
         var opened: [URL] = []
         model.openExternally = { opened.append($0) }
         for href in ["../A.md", "Missing.md", "file:///etc/hosts", "Doc.pdf"] { await model.openLink(href) }
-        XCTAssertEqual(editor.sent.map(Self.kind), [])
+        XCTAssertEqual(shownKinds, [])
         XCTAssertEqual(opened, [])
     }
 
     func testAWikilinkOpensTheNoteWithThatTitleIgnoringCase() async throws {
         await model.openWikiLink("a#Section", create: true)
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument A.md"])
+        XCTAssertEqual(shownKinds, ["flush", "flush", "openDocument A.md"])
     }
 
     func testAWikilinkToAMissingNoteCreatesAndOpensItButAnEmbedDoesNot() async throws {
         await model.openWikiLink("Gone.pdf", create: false)
-        XCTAssertEqual(editor.sent.map(Self.kind), [])
+        XCTAssertEqual(shownKinds, [])
         await model.openWikiLink("New Idea#Part", create: true)
-        XCTAssertEqual(editor.sent.map(Self.kind), ["flush", "flush", "openDocument New Idea.md"])
+        XCTAssertEqual(shownKinds, ["flush", "flush", "openDocument New Idea.md"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("New Idea.md").path))
     }
+
+    /// What the page was sent, by kind, apart from notesChanged, which follows every index change
+    /// (M28.F2) and has its own test in NoteWriteModelTests.
+    private var shownKinds: [String] { editor.sent.map(Self.kind).filter { $0 != "notesChanged" } }
+    private var pageMessages: [NativeToWeb] { editor.sent.filter { if case .notesChanged = $0 { false } else { true } } }
 
     private static func kind(_ message: NativeToWeb) -> String {
         switch message {
@@ -1276,6 +1281,7 @@ final class AppModelTests: XCTestCase {
         case .saveReport(let report): "saveReport \(report.version) \(report.outcome.rawValue)"
         case .markDeleted(let mark): "markDeleted \(mark.id.relativePath)"
         case .notice: "notice"
+        case .notesChanged: "notesChanged"
         default: "other"
         }
     }

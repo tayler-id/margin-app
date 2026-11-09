@@ -74,6 +74,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   showShortcuts: { type: "showShortcuts" },
   showPalette: { type: "showPalette" },
   closePalette: { type: "closePalette" },
+  notesChanged: { type: "notesChanged" },
   showAuthorship: { type: "showAuthorship", shown: true },
   agentProposals: { type: "agentProposals", list: [{ id: 1, client: "codex", why: "The date moved", path: "Plan.md", base: "Ship in May.\n", digest: "dp", text: "Ship in June.\n" }] },
   savedCommands: { type: "savedCommands", list: [{ id: "ai.saved.Haiku.md", title: "Make a Haiku" }, { id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title." }] },

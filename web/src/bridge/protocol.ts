@@ -213,6 +213,7 @@ export type NativeToWeb =
   | { type: "showPalette" }
   /** The panel closed with the palette open. Native has already taken the keyboard back. */
   | { type: "closePalette" }
+  | { type: "notesChanged" }
   /** Whether AI commands show. Off shows none. */
   | { type: "setAI"; enabled: boolean; claude?: AIClaudeState }
   /** More of a run's reply. */
@@ -565,6 +566,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "showShortcuts":
     case "showPalette":
     case "closePalette":
+    case "notesChanged":
       return r.done({ type });
     case "setAI": {
       const decoded: Extract<NativeToWeb, { type: "setAI" }> = { type, enabled: r.boolean("enabled") };

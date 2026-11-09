@@ -391,6 +391,8 @@ enum NativeToWeb: Equatable, Sendable {
     case showShortcuts
     case showPalette
     case closePalette
+    /// The folder's notes changed, so every base on the page draws again (M28.F2).
+    case notesChanged
     case aiText(AIText)
     case aiDone(AIDone)
     case setAI(SetAI)
@@ -590,6 +592,7 @@ extension NativeToWeb: Codable {
         case "showShortcuts": self = .showShortcuts
         case "showPalette": self = .showPalette
         case "closePalette": self = .closePalette
+        case "notesChanged": self = .notesChanged
         case "aiText": self = .aiText(try AIText(from: decoder))
         case "aiDone": self = .aiDone(try AIDone(from: decoder))
         case "setAI": self = .setAI(try SetAI(from: decoder))
@@ -658,6 +661,8 @@ extension NativeToWeb: Codable {
             try container.encode("showPalette", forKey: .type)
         case .closePalette:
             try container.encode("closePalette", forKey: .type)
+        case .notesChanged:
+            try container.encode("notesChanged", forKey: .type)
         case .aiText(let payload):
             try container.encode("aiText", forKey: .type)
             try payload.encode(to: encoder)

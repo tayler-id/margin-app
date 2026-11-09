@@ -135,6 +135,23 @@ final class NoteWriteModelTests: XCTestCase {
         XCTAssertNotNil(odd.problem)
     }
 
+    /// M28.F2: the note opens before the index holds the folder, so the page hears when the index
+    /// is ready and after each outside change, and its bases ask again.
+    func testThePageHearsOnceTheIndexHoldsTheFolder_andAfterAnOutsideChange() async throws {
+        let opened = try XCTUnwrap(editor.sent.firstIndex { if case .openDocument = $0 { true } else { false } })
+        let changed = try XCTUnwrap(editor.sent.lastIndex { if case .notesChanged = $0 { true } else { false } })
+        XCTAssertLessThan(opened, changed)
+        // The real watcher would deliver the same write a second time, so this test delivers it alone.
+        await model.stopWatching()
+        editor.sent = []
+        try write("B.md", "---\nstatus: done\n---\nB\n")
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("B.md").path], rescan: false))
+        XCTAssertEqual(editor.sent.filter { if case .notesChanged = $0 { true } else { false } }.count, 1)
+        editor.sent = []
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        XCTAssertEqual(editor.sent.filter { if case .notesChanged = $0 { true } else { false } }.count, 1, "a full rescan rebuilds the index too")
+    }
+
     /// M28.F3: the page reads and writes only files the note list shows.
     func testAFileThatIsNotANoteIsNeitherReadNorWritten() async throws {
         try write("Data.json", "{\"status\": \"draft\"}\n")

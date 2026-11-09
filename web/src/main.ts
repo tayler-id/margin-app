@@ -710,6 +710,9 @@ connect((message: NativeToWeb) => {
     case "showShortcuts":
       toggleShortcutSheet(() => view.focus());
       return null;
+    case "notesChanged":
+      redrawBases();
+      return null;
     case "closePalette":
       closePalette();
       return null;

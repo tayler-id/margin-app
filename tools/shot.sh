@@ -4,7 +4,8 @@
 # opens the panel at launch, and quits that instance afterwards, so it never captures or leaves
 # behind another Margin. Fails unless the PNG is exactly the panel's size, so a full-screen
 # capture cannot pass. APPEARANCE=dark captures the dark appearance. EMPTY=1 runs against an empty
-# folder, SEARCH=<text> types into the search field, and MARKS=1 turns hidden syntax off.
+# folder, FOLDER=<name> against a copy of tools/shot-folders/<name>/ instead of tools/shot-notes/,
+# SEARCH=<text> types into the search field, and MARKS=1 turns hidden syntax off.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -35,7 +36,12 @@ wait_for() {
 
 notes="$(mktemp -d -t margin-notes)"
 stamp() { touch -t "$(date -v-"$2"M +%Y%m%d%H%M.%S)" "$notes/$1"; }
-if [[ -z "${EMPTY:-}" ]]; then
+if [[ -n "${FOLDER:-}" ]]; then
+  [[ "$FOLDER" =~ ^[A-Za-z0-9._-]+$ && -d "tools/shot-folders/$FOLDER" ]] || { echo "shot: no folder tools/shot-folders/$FOLDER" >&2; exit 2; }
+  cp -R "tools/shot-folders/$FOLDER/." "$notes/"
+  # Every copy starts half an hour old, so the note NOTE names is the newest.
+  find "$notes" -type f -exec touch -t "$(date -v-30M +%Y%m%d%H%M.%S)" {} +
+elif [[ -z "${EMPTY:-}" ]]; then
   cp -R tools/shot-notes/. "$notes/"
   stamp "Groceries.md" 4
   stamp "Journal/2026-10-26.md" 95
@@ -47,7 +53,7 @@ if [[ -z "${EMPTY:-}" ]]; then
 fi
 # NOTE=<path> makes that note the newest, so the panel opens on it.
 if [[ -n "${NOTE:-}" ]]; then
-  [[ -f "$notes/$NOTE" ]] || { echo "shot: no note $NOTE in tools/shot-notes" >&2; exit 2; }
+  [[ -f "$notes/$NOTE" ]] || { echo "shot: no note $NOTE in the shot's folder" >&2; exit 2; }
   stamp "$NOTE" 1
 fi
 
