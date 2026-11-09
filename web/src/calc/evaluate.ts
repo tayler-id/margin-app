@@ -1,8 +1,9 @@
 import * as d from "./decimal";
 import type { Decimal } from "./decimal";
-import { formatMoney, formatNumber, formatPercent, formatQuantity, formatScientific, setMarks } from "./format";
+import { currencyPlaces, formatMoney, formatNumber, formatPercent, formatQuantity, formatScientific, setMarks } from "./format";
 import { addDays, addMonths, compareCivil, dayNumber, dayOfYear, daysInMonth, easter, formatCivil, formatPattern, fromDayNumber, isoWeek, span, spanText, todayIn, weekday, type Civil } from "./dates";
 import { lex, type Marks, type Token } from "./lexer";
+import { currencyOf } from "./currencies";
 import { clockText, dateTimeJoin, instantOf, offsetAt, wallAt, zoneNamed, type Zone } from "./zones";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
@@ -33,9 +34,11 @@ export interface Part {
 /** `uses` lists the lines this one read through `prev` or by continuing, and `over` the lines a total read. */
 export type LineResult =
   | { readonly kind: "answer"; readonly value: Value; readonly shown: string; readonly uses: readonly number[] }
-  | { readonly kind: "assign"; readonly name: string; readonly value: Value; readonly shown: string }
+  /** `rate` marks a rate line such as `EUR = 1.09 USD`, which is no amount, so totals and `prev` pass over it. */
+  | { readonly kind: "assign"; readonly name: string; readonly value: Value; readonly shown: string; readonly rate?: true }
   | { readonly kind: "aggregate"; readonly op: "sum" | "average" | "subtotal"; readonly value: Value; readonly shown: string; readonly over: readonly number[] }
-  | { readonly kind: "none" };
+  /** `reason` is why a line Margin could read has no answer, as "no EUR rate". */
+  | { readonly kind: "none"; readonly reason?: string };
 
 /** A token, a value a name or `prev` stands for, or a place beside a time. */
 type Read = Token | { readonly t: "value"; readonly value: Value } | { readonly t: "zone"; readonly zone: Zone };
@@ -50,6 +53,33 @@ export interface Env {
 
 /** A line Margin cannot read, which shows no answer. */
 class Unreadable extends Error {}
+
+/** A conversion between currencies with no rate, which answers "no EUR rate" so the user sees why. Not Unreadable, so no shorter reading of the line takes its place. */
+class NoRate extends Error {}
+
+/** Exchange rates as units of the second code per one of the first, keyed `EUR>USD`: the note's rate lines above, and the line's own `at` rate. */
+let rates = new Map<string, Decimal>();
+let lineRates = new Map<string, Decimal>();
+
+function rateIn(table: ReadonlyMap<string, Decimal>, from: string, to: string): Decimal | undefined {
+  const direct = table.get(`${from}>${to}`);
+  if (direct !== undefined) return direct;
+  const inverse = table.get(`${to}>${from}`);
+  return inverse === undefined ? undefined : exact(d.div(d.one, inverse));
+}
+
+/** Units of `to` per one `from`: the line's rate first, then the note's, then a cross rate through a currency both have a rate to. */
+function rateOf(from: string, to: string): Decimal | undefined {
+  const found = rateIn(lineRates, from, to) ?? rateIn(rates, from, to);
+  if (found !== undefined) return found;
+  const all = new Map([...rates, ...lineRates]);
+  for (const via of new Set([...all.keys()].flatMap((key) => key.split(">")))) {
+    const first = rateIn(all, from, via);
+    const second = rateIn(all, via, to);
+    if (first !== undefined && second !== undefined) return d.mul(first, second);
+  }
+  return undefined;
+}
 
 /** The CSS sizes for the line being read, which `em = ` and `ppi = ` lines and `at 326 ppi` change. */
 let css: Css = defaultCss;
@@ -87,6 +117,14 @@ const withUnit = (amount: Decimal, unit: Unit | undefined, written = false): Val
 const bareValue = (unit: Unit): Value => ({ kind: "number", value: d.one, written: false, unit, bare: true });
 const isBare = (value: Value): boolean => value.kind === "number" && value.bare === true;
 /** Money as a rate per `per`, or as a plain amount when `per` is undefined. */
+/** Money in another currency at the rate the line or the note gives. */
+function exchange(money: Extract<Value, { kind: "money" }>, to: string): Value {
+  if (money.currency === to) return money;
+  const rate = rateOf(money.currency, to);
+  if (rate === undefined) throw new NoRate(`no ${money.currency} rate`);
+  return { kind: "money", amount: d.mul(money.amount, rate), currency: to, written: money.written, ...(money.per === undefined ? {} : { per: money.per }) };
+}
+
 const moneyPer = (money: Extract<Value, { kind: "money" }>, amount: Decimal, per: Unit | undefined): Value =>
   per === undefined ? { kind: "money", amount, currency: money.currency, written: money.written } : { kind: "money", amount, currency: money.currency, written: money.written, per };
 const written = (...values: Value[]) => values.some((value) => value.written);
@@ -179,6 +217,8 @@ function addValues(a: Value, b: Value, sign: 1 | -1): Value {
   const f = sign === 1 ? d.add : d.sub;
   if (a.kind === "percent") return percent(f(a.ratio, amountOf(b)));
   if (b.kind === "percent") return withAmount(a, d.mul(amountOf(a), f(d.one, b.ratio)));
+  // A sum of two currencies converts into the left one, as €5 + $3.30 is €8.00 at EUR = 1.10 USD.
+  if (a.kind === "money" && b.kind === "money" && a.currency !== b.currency) b = exchange(b, a.currency);
   if (a.kind === "money" && b.kind === "money" && (a.per || b.per)) {
     // Two rates add in the longer period, as $20/day + $300/week is $440.00/week.
     if (!a.per || !b.per || !sameDims(a.per.dims, b.per.dims) || a.currency !== b.currency) throw new Unreadable("a rate and an amount");
@@ -286,6 +326,38 @@ function power(base: Decimal, exponent: Decimal): Decimal {
 }
 
 const scaleWords: Readonly<Record<string, bigint>> = { thousand: 3n, million: 6n, billion: 9n, trillion: 12n };
+
+/** A number token's value, with its suffix or exponent. */
+function numberOf(token: Extract<Token, { t: "num" }>): Decimal {
+  const power = d.fromInt(10n ** BigInt(Math.abs(token.scale)));
+  return token.scale < 0 ? exact(d.div(exact(d.parseDecimal(token.digits)), power)) : d.mul(exact(d.parseDecimal(token.digits)), power);
+}
+
+/** Words after which a currency word is a target or a rate's side, as `in USD` and `per EUR`. */
+const towardWords = new Set(["in", "to", "as", "into", "per"]);
+
+/** Words that name a currency, as cur tokens: after an amount, a scale word, a conversion word, a slash or `per`, or before an amount when the code is a common one. */
+function withCurrencies(tokens: readonly Token[]): Token[] {
+  return tokens.map((token, k) => {
+    if (token.t !== "word") return token;
+    const before = tokens[k - 1];
+    const after = before?.t === "num" || (before?.t === "word" && (towardWords.has(before.w) || before.w in scaleWords)) || (before?.t === "op" && before.o === "/");
+    const code = after || tokens[k + 1]?.t === "num" ? currencyOf(token.raw, after) : undefined;
+    return code === undefined ? token : { t: "cur", code };
+  });
+}
+
+/** A line's own rate, `at 1.05 USD/EUR`, `@ 80 RUB/EUR` or `at 1.5 USD per EUR`, taken out of its tokens into `lineRates`. */
+function withoutLineRate(tokens: readonly Token[]): Token[] {
+  for (let k = 0; k + 4 < tokens.length; k += 1) {
+    const [word, amount, top, slash, bottom] = tokens.slice(k, k + 5);
+    if (word?.t !== "word" || word.w !== "at" || amount?.t !== "num" || top?.t !== "cur" || bottom?.t !== "cur") continue;
+    if (!((slash?.t === "op" && slash.o === "/") || (slash?.t === "word" && slash.w === "per"))) continue;
+    lineRates.set(`${bottom.code}>${top.code}`, numberOf(amount));
+    return [...tokens.slice(0, k), ...tokens.slice(k + 5)];
+  }
+  return [...tokens];
+}
 const logBase = (x: Decimal, base: Decimal) => exact(d.fromNumber(Math.log(d.toNumber(x)) / Math.log(d.toNumber(base))));
 const pi = d.parseDecimal("3.14159265358979323846264338327950288") ?? d.zero;
 const eValue = d.parseDecimal("2.71828182845904523536028747135266250") ?? d.zero;
@@ -500,25 +572,21 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (token.t === "cur") {
       const amount = primary();
       if (amount.kind !== "number") throw new Unreadable("money twice");
-      const money: Value = { kind: "money", amount: amount.value, currency: token.code, written: amount.written };
-      // $30/hour is one rate, so it binds before × does.
-      if (op("/") && peek(2)?.t !== "num") {
-        const per = unitAt(1);
-        if (per) {
-          at += 1 + per.length;
-          return divideValues(money, bareValue(per.unit));
-        }
-      }
-      return money;
+      return moneyOf(amount, token.code);
     }
     if (token.t === "num") {
-      const power = d.fromInt(10n ** BigInt(Math.abs(token.scale)));
-      let value = token.scale < 0 ? exact(d.div(exact(d.parseDecimal(token.digits)), power)) : d.mul(exact(d.parseDecimal(token.digits)), power);
+      let value = numberOf(token);
       const next = peek();
       const scaleWord = next?.t === "word" ? scaleWords[next.w] : undefined;
       if (scaleWord !== undefined) {
         value = d.mul(value, d.fromInt(10n ** scaleWord));
         at += 1;
+      }
+      // A code after the amount, as `50 EUR`, `2M eur` or `5 €`.
+      const sign = peek();
+      if (sign?.t === "cur") {
+        at += 1;
+        return moneyOf({ kind: "number", value, written: token.notation }, sign.code);
       }
       // A % against the number, or the word percent, makes a percent. A % after a space converts instead.
       const after = peek();
@@ -636,6 +704,19 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     throw new Unreadable(`word ${w}`);
   }
 
+  /** An amount in a currency. `$30/hour` is one rate, so it binds before × does. */
+  function moneyOf(amount: Extract<Value, { kind: "number" }>, code: string): Value {
+    const money: Value = { kind: "money", amount: amount.value, currency: code, written: amount.written };
+    if (op("/") && peek(2)?.t !== "num") {
+      const per = unitAt(1);
+      if (per) {
+        at += 1 + per.length;
+        return divideValues(money, bareValue(per.unit));
+      }
+    }
+    return money;
+  }
+
   /** The step after `nearest`: a number, or ten, hundred, thousand or million. */
   function step(): Decimal {
     const named: Readonly<Record<string, bigint>> = { ten: 10n, hundred: 100n, thousand: 1000n, million: 1000000n };
@@ -705,6 +786,11 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     }
     // A date to a date is the span between them, and 1978 to 2021 the years between.
     const next = peek();
+    // Money in another currency: 50 EUR in USD.
+    if (value.kind === "money" && next?.t === "cur" && !op("/", 1)) {
+      at += 1;
+      return exchange(value, next.code);
+    }
     if (value.kind === "date" && next?.t === "value" && next.value.kind === "date") {
       at += 1;
       return spanValue(value.date, next.value.date);
@@ -960,7 +1046,7 @@ const totals: Readonly<Record<string, "sum" | "average" | "subtotal">> = { sum: 
 type Line =
   | { readonly kind: "none" }
   | { readonly kind: "total"; readonly op: "sum" | "average" | "subtotal" }
-  | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true; readonly pattern?: string }
+  | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly raw: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true; readonly pattern?: string }
   | { readonly kind: "difference"; readonly a: Zone; readonly b: Zone };
 
 function lineOf(raw: string): Line {
@@ -991,7 +1077,7 @@ function lineOf(raw: string): Line {
   const assign = /^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*(\+=|-=|=)(?!=)\s*(.+)$/.exec(text);
   if (assign) {
     const name = (assign[1] ?? "").toLowerCase().replace(/\s+/g, " ");
-    return { kind: "expression", text: assign[3] ?? "", assign: { name, op: assign[2] === "+=" ? "+=" : assign[2] === "-=" ? "-=" : "=" } };
+    return { kind: "expression", text: assign[3] ?? "", assign: { name, raw: (assign[1] ?? "").trim(), op: assign[2] === "+=" ? "+=" : assign[2] === "-=" ? "-=" : "=" } };
   }
   return { kind: "expression", text };
 }
@@ -1248,7 +1334,7 @@ function wholeTime(value: Value): Value {
   return value;
 }
 
-const valueOf = (result: LineResult | undefined): Value | undefined => (result === undefined || result.kind === "none" ? undefined : result.value);
+const valueOf = (result: LineResult | undefined): Value | undefined => (result === undefined || result.kind === "none" || (result.kind === "assign" && result.rate) ? undefined : result.value);
 
 /**
  * Each line's result. Names flow through the scopes from top to bottom and a `---` line forgets them.
@@ -1261,6 +1347,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
   clock = { today: todayIn(now, here), locale: env.locale, now, zone: { iana: here } };
   region = marksOf(env.locale);
   setMarks(region);
+  rates = new Map();
   /** The sizes to put back after a line that set its own density. */
   let lineCss: Css | null = null;
   const results: LineResult[] = lines.map(() => ({ kind: "none" }));
@@ -1292,6 +1379,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
     }
     const prevAt = index - 1 >= from ? index - 1 : -1;
     const prev = valueOf(results[prevAt]);
+    lineRates = new Map();
     try {
       if (line.kind === "total") {
         const over = above(index, from);
@@ -1308,7 +1396,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
         lineCss = css;
         css = { ...css, ppi: exact(d.parseDecimal(density[1] ?? "")) };
       }
-      const tokens = lex(density ? line.text.replace(density[0], "") : line.text, region);
+      const tokens = withoutLineRate(withCurrencies(lex(density ? line.text.replace(density[0], "") : line.text, region)));
       const first = tokens[0];
       const continues = line.assign === undefined && first !== undefined && ((first.t === "op" && continuing.has(first.o)) || (first.t === "word" && continuing.has(first.w)));
       if (continues && prev === undefined) return { kind: "none" };
@@ -1323,7 +1411,16 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
       }
       const uses = usedPrev || continues ? [prevAt] : [];
       if (line.assign === undefined) return { kind: "answer", value, shown: shown(value, env), uses };
-      const { name, op } = line.assign;
+      const { name, raw: written, op } = line.assign;
+      // `EUR = 1.09 USD` sets a rate for the lines below, and is no amount of its own.
+      const code = currencyOf(written, true);
+      if (op === "=" && code !== undefined && value.kind === "money" && value.currency !== code) {
+        rates.delete(`${value.currency}>${code}`);
+        rates.set(`${code}>${value.currency}`, value.amount);
+        // A rate shows its currency's places, or more when it was written with more, as $1.10 or $0.0067.
+        const places = Math.max(value.amount.s, currencyPlaces(value.currency));
+        return { kind: "assign", name, value, shown: shown({ ...value, rounded: places }, env), rate: true };
+      }
       // `em = 20px` and `ppi = 326` set CSS sizes for the lines below, as Numi's do.
       if (name === "em" || name === "ppi") {
         const px = unitNamed("px", css);
@@ -1340,6 +1437,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
       return { kind: "assign", name, value, shown: shown(value, env, true) };
     } catch (error) {
       if (error instanceof Unreadable) return { kind: "none" };
+      if (error instanceof NoRate) return { kind: "none", reason: error.message };
       throw error;
     }
   }

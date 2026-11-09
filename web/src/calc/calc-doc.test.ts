@@ -31,9 +31,9 @@ test("the doc shows each example in the reference apps' own layout, with its box
   expect(doc.includes(String.fromCodePoint(0x2014)), "the doc holds no em dash").toBe(false);
 });
 
-test("the table holds 272 rows, and the first 120, which M14.2 measures, hold two date rows and no currency conversion", () => {
+test("the table holds 279 rows, and the first 120, which M14.2 measures, hold two date rows and no currency conversion", () => {
   const rows = calcRows();
-  expect(rows.length).toBe(272);
+  expect(rows.length).toBe(279);
   expect(new Set(rows.slice(0, 120).map(({ box }) => box))).toEqual(new Set(["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.8b", "M14.9", "M14.9b", "M14.10"]));
   expect(rows.slice(0, 120).filter(({ box }) => box === "M14.9" || box === "M14.9b").map(({ line }) => line)).toEqual(["June 12 + 3 weeks", "7:45am - 4:20pm"]);
 });

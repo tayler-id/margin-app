@@ -354,10 +354,16 @@ export const calcTopics: readonly CalcTopic[] = [
   {
     topic: "Currencies",
     source: soulver("syntax-reference/units-and-conversions/currencies"),
-    examples: each("M14.11", [
-      ["50 EUR in USD at 1.05 USD/EUR", "$52.50"],
-      ["50 EUR in RUB @ 80 RUB/EUR", "₽4,000.00"],
-    ]),
+    examples: [
+      ...each("M14.11", [
+        ["50 EUR in USD at 1.05 USD/EUR", "$52.50"],
+        ["50 EUR in RUB @ 80 RUB/EUR", "₽4,000.00"],
+      ]),
+      // A rate set above, a rate changed further down, and a missing rate, which the page has no rows for.
+      { lines: [["GBP = 1.27 USD", "$1.27"], ["£40 in USD", "$50.80"]], box: "M14.11", worked: true },
+      { lines: [["EUR = 1.09 USD", "$1.09"], ["200 EUR in USD", "$218.00"], ["EUR = 1.12 USD", "$1.12"], ["200 EUR as USD", "$224.00"]], box: "M14.11", worked: true },
+      { lines: [["30 EUR to JPY", "no EUR rate"]], box: "M14.11", worked: true },
+    ],
     leftOut: [
       ["10 USD in EUR", liveRate],
       ["20 GBP as AUD", liveRate],

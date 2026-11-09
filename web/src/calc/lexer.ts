@@ -14,7 +14,17 @@ export type Token =
 
 const signs: readonly (readonly [string, string])[] = [
   ["US$", "USD"],
+  ["NZ$", "NZD"],
+  ["HK$", "HKD"],
+  ["C$", "CAD"],
+  ["A$", "AUD"],
+  ["R$", "BRL"],
   ["$", "USD"],
+  ["₹", "INR"],
+  ["₩", "KRW"],
+  ["₺", "TRY"],
+  ["₴", "UAH"],
+  ["₪", "ILS"],
   ["€", "EUR"],
   ["£", "GBP"],
   ["₽", "RUB"],
@@ -125,6 +135,12 @@ export function lex(line: string, marks: Marks = { group: ",", decimal: "." }): 
     if (word) {
       out.push({ t: "word", w: word[0] === "π" ? "pi" : word[0].toLowerCase(), raw: word[0] });
       at += word[0].length;
+      continue;
+    }
+    // Soulver's `@ 80 RUB/EUR` is `at`.
+    if (rest.startsWith("@")) {
+      out.push({ t: "word", w: "at", raw: "@" });
+      at += 1;
       continue;
     }
     const op = operators.find((o) => rest.startsWith(o));

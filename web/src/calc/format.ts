@@ -1,7 +1,7 @@
 import { decimalText, fromInt, isInteger, mul, round, toBigInt, toNumber, type Decimal } from "./decimal";
 import type { Unit } from "./units";
 
-const signs: Readonly<Record<string, string>> = { USD: "$", EUR: "€", GBP: "£", RUB: "₽", JPY: "¥" };
+const signs: Readonly<Record<string, string>> = { USD: "$", EUR: "€", GBP: "£", RUB: "₽", JPY: "¥", INR: "₹", KRW: "₩", TRY: "₺", UAH: "₴", ILS: "₪" };
 const symbols = ["", "k", "M", "G", "T"];
 
 /** An answer shows up to 10 decimal places, as Soulver's do. */
@@ -71,11 +71,11 @@ export function formatMoney(amount: Decimal, currency: string, written: boolean,
   const rate = per === undefined ? "" : `/${per.label}`;
   if (shape.notation && written && wantsNotation(amount, true)) return `${sign}${notation(amount)}${rate}`;
   if (declared) return `${sign}${grouped(decimalText(round(amount, places, "half-up")))}${rate}`;
-  return `${sign}${grouped(fixed(amount, rounded ?? placesOf(currency)))}${rate}`;
+  return `${sign}${grouped(fixed(amount, rounded ?? currencyPlaces(currency)))}${rate}`;
 }
 
 /** The decimal places a currency writes, from WebKit's currency data, as 0 for JPY and 3 for KWD. */
-function placesOf(currency: string): number {
+export function currencyPlaces(currency: string): number {
   try {
     return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {

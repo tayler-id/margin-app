@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { evaluate, type Env, type LineResult } from "./evaluate";
 import { calcTopics, examplesOf, expected, type CalcBox, type CalcExample } from "./fixtures";
 
-const shown = (result: LineResult | undefined) => (result === undefined || result.kind === "none" ? "" : result.shown);
+const shown = (result: LineResult | undefined) => (result === undefined ? "" : result.kind === "none" ? (result.reason ?? "") : result.shown);
 const run = (lines: readonly string[], env: Env) => evaluate(lines, [{ from: 0, to: lines.length, kind: "fence" }], env).map(shown);
 const us: Env = { locale: "en_US", format: { notation: true } };
 const german: Env = { locale: "de_DE", format: { notation: true } };
@@ -45,7 +45,7 @@ const germanWords: Readonly<Record<string, string>> = {
   "11:30 pm": "23:30",
 };
 
-const built: readonly CalcBox[] = ["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.8b", "M14.9", "M14.9b", "M14.10"];
+const built: readonly CalcBox[] = ["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.8b", "M14.9", "M14.9b", "M14.10", "M14.11"];
 const everyRow = calcTopics.flatMap(({ examples }) => examples.filter((example) => built.includes(example.box))).map((example) => [example.lines.map(([line]) => line).join(" / "), example] as const);
 const envIn = (locale: string, example: CalcExample): Env => ({
   locale,
