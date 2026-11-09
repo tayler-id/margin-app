@@ -103,6 +103,11 @@ export function runEditorCommand(id: string, view: EditorView): void {
   runOf(id)?.run?.(view);
 }
 
+/** Whether the table holds a row the page can run, so native may name it in runCommand. */
+export function hasEditorCommand(id: string): boolean {
+  return runOf(id)?.run !== undefined;
+}
+
 // Above CodeMirror's defaults, below the completion list's own keys, so Enter picks a completion.
 export function keymapFor(resolution: Resolution): Extension {
   const { keys } = resolution;

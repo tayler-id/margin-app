@@ -21,7 +21,7 @@ import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
 import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
-import { keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
 import { acrossDone, acrossText } from "./ai/across";
 import { askDone, askText } from "./ai/ask";
 import { authorship, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
@@ -679,6 +679,10 @@ connect((message: NativeToWeb) => {
         const at = message.text === undefined ? -1 : view.state.doc.toString().indexOf(message.text);
         if (at >= 0) view.dispatch({ selection: { anchor: at } });
         runSqlBlock(view);
+        return null;
+      }
+      if (hasEditorCommand(message.name)) {
+        runEditorCommand(message.name, view);
         return null;
       }
       if (message.name !== "focus") throw new Error(`runCommand ${message.name} is not handled yet`);

@@ -98,3 +98,14 @@ test("a note with TOML front matter is edited in the source", async ({ page }) =
   await expect(sheet(page)).toContainText("This note's front matter is TOML, so its keys are edited in the source.");
   await expect(sheet(page).getByLabel("New property", { exact: true })).toHaveCount(0);
 });
+
+// A native runCommand that names an editor command runs it, so `make shot COMMAND=note.properties` can show the sheet.
+test("native can open the sheet by the command's id, and an id the page does not have is refused", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 760 });
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Plan.md", epoch: 1, text: note, profile: "all" });
+  await page.locator(".cm-line").first().waitFor();
+  expect(await receive(page, { type: "runCommand", name: "note.properties" })).toBeNull();
+  await expect(sheet(page)).toBeVisible();
+  await expect(receive(page, { type: "runCommand", name: "note.nothing" })).rejects.toThrow("runCommand note.nothing is not handled yet");
+});
