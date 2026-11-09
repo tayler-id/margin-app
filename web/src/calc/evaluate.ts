@@ -1339,6 +1339,18 @@ function readTokens(sentence: readonly Read[], start?: Value): Value {
   return expression(tokens.slice(0, end), start);
 }
 
+/** The sum of answers as an answer shows it, for the footer's total, or undefined when they do not add, as 5 km and 3 kg. */
+export function totalOf(values: readonly Value[], env: Env): string | undefined {
+  const [first, ...rest] = values;
+  if (first === undefined) return undefined;
+  try {
+    return shown(rest.reduce((sum, value) => addValues(sum, value, 1), first), env);
+  } catch (error) {
+    if (error instanceof Unreadable || error instanceof NoRate) return undefined;
+    throw error;
+  }
+}
+
 /** The number an answer holds, without separators, units, notation or a base, for Copy Unformatted Answer. */
 export function plainOf(value: Value, env: Env): string {
   const amount = value.kind === "money" ? value.amount : value.kind === "percent" ? d.mul(value.ratio, d.fromInt(100n)) : value.kind === "number" ? value.value : undefined;

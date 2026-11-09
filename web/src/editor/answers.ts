@@ -1,7 +1,7 @@
 import { type EditorState, type Extension, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { CalcRegion } from "../bridge/protocol";
-import { evaluate, plainOf, type Env } from "../calc/evaluate";
+import { evaluate, plainOf, totalOf, type Env, type Value } from "../calc/evaluate";
 import rates from "../calc/rates.json";
 import { scopesOf, type Scope } from "../calc/scope";
 import { calcOf } from "../flavors/front-matter";
@@ -18,9 +18,12 @@ export interface Answer {
 export interface Sheet {
   readonly answers: ReadonlyMap<number, Answer>;
   readonly scopes: readonly (Scope & { readonly width: number })[];
+  /** The values a total adds: answers, without declarations, totals or a line another reads through `prev`. */
+  readonly counted: ReadonlyMap<number, Value>;
+  readonly env?: Env;
 }
 
-const empty: Sheet = { answers: new Map(), scopes: [] };
+const empty: Sheet = { answers: new Map(), scopes: [], counted: new Map() };
 const fallback: CalcRegion = { locale: "en-US", timeZone: "UTC", decimal: ".", group: "," };
 
 /** A region WebKit's Intl can read, so a tag it does not know falls back to en-US rather than stopping every answer. */
@@ -53,7 +56,13 @@ export function sheetOf(text: string, region: CalcRegion, definitions = ""): She
   const env: Env = definitions === "" ? envOf(region) : { ...envOf(region), definitions };
   const results = evaluate(lines, scopes, env);
   const answers = new Map<number, Answer>();
+  const counted = new Map<number, Value>();
+  const used = new Set<number>();
   for (const [line, result] of results.entries()) {
+    if (result.kind === "answer") {
+      counted.set(line, result.value);
+      for (const read of result.uses) used.add(read);
+    }
     if (result.kind === "none") {
       if (result.reason !== undefined) answers.set(line, { text: result.reason, plain: "", title: result.reason, reason: true });
       continue;
@@ -67,7 +76,30 @@ export function sheetOf(text: string, region: CalcRegion, definitions = ""): She
     for (let line = scope.from; line < scope.to; line += 1) widest = Math.max(widest, answers.get(line)?.text.length ?? 0);
     return { ...scope, width: Math.min(Math.max(widest, 8), 30) };
   });
-  return { answers, scopes: widths };
+  for (const line of used) counted.delete(line);
+  return { answers, scopes: widths, counted, env };
+}
+
+/** The footer's total: the selected lines' under Selection, or else the caret's scope's under Total, or null. */
+export function footerTotal(state: EditorState): { readonly label: "Total" | "Selection"; readonly text: string } | null {
+  const found = state.field(sheet, false);
+  if (found === undefined || found.env === undefined || found.counted.size === 0) return null;
+  const range = state.selection.main;
+  const lineOf = (at: number) => state.doc.lineAt(at).number - 1;
+  let from: number;
+  let to: number;
+  if (range.empty) {
+    const scope = found.scopes.find((each) => lineOf(range.head) >= each.from && lineOf(range.head) < each.to);
+    if (scope === undefined) return null;
+    from = scope.from;
+    to = scope.to;
+  } else {
+    from = lineOf(range.from);
+    to = lineOf(range.to) + 1;
+  }
+  const values = [...found.counted].filter(([line]) => line >= from && line < to).map(([, value]) => value);
+  const text = totalOf(values, found.env);
+  return text === undefined ? null : { label: range.empty ? "Total" : "Selection", text };
 }
 
 /** Lines with their answers in Soulver's `expression | answer` layout, the bars lined up after the longest answered line. */

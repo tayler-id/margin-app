@@ -245,6 +245,31 @@ body {
   display: none;
 }
 
+/* M14.15: the total of the calc scope at the caret, or of the selection. A click copies it. */
+.counts-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.counts-total[hidden] {
+  display: none;
+}
+
+.counts-total-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 /* One key, as the native KeycapView draws it (SPEC "Panel anatomy", U2). A chord is one per key. */
 .keycap {
   display: inline-block;

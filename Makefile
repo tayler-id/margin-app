@@ -51,10 +51,10 @@ pw: ## Vite build, then Playwright WebKit, with ONLY=<spec file> to run one file
 	$(MAKE) --no-print-directory web
 	cd web && npx playwright test $(ONLY)
 
-look: ## Renders a note on the editor page headless into build/look/, no window on screen, NAME=<name> NOTE=<path> APPEARANCE=light|dark WIDTH=<px> HEIGHT=<px> HIDE=1 ROWS=<json>
+look: ## Renders a note on the editor page headless into build/look/, no window on screen, NAME=<name> NOTE=<path> APPEARANCE=light|dark WIDTH=<px> HEIGHT=<px> HIDE=1 ROWS=<json> CARET=end
 	$(MAKE) --no-print-directory web
 	mkdir -p build/look
-	cd web && LOOK_ROWS=$(if $(ROWS),$(abspath $(ROWS))) LOOK_HIDE=$(HIDE) LOOK_NAME=$(or $(NAME),look) LOOK_NOTE=$(abspath $(or $(NOTE),tools/shot-notes/Showcase.md)) LOOK_APPEARANCE=$(or $(APPEARANCE),light) LOOK_WIDTH=$(or $(WIDTH),512) LOOK_HEIGHT=$(or $(HEIGHT),900) LOOK_OUT=$(abspath build/look) npx playwright test --config=playwright.look.config.ts
+	cd web && LOOK_CARET=$(CARET) LOOK_ROWS=$(if $(ROWS),$(abspath $(ROWS))) LOOK_HIDE=$(HIDE) LOOK_NAME=$(or $(NAME),look) LOOK_NOTE=$(abspath $(or $(NOTE),tools/shot-notes/Showcase.md)) LOOK_APPEARANCE=$(or $(APPEARANCE),light) LOOK_WIDTH=$(or $(WIDTH),512) LOOK_HEIGHT=$(or $(HEIGHT),900) LOOK_OUT=$(abspath build/look) npx playwright test --config=playwright.look.config.ts
 
 unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them and REPEAT=<n> to run them n times
 	xcodegen generate --quiet

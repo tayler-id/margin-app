@@ -30,7 +30,7 @@ import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
-import { answerColumn, configureAnswers } from "./editor/answers";
+import { answerColumn, configureAnswers, footerTotal } from "./editor/answers";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
@@ -272,7 +272,33 @@ const proposalsButton = document.createElement("button");
 proposalsButton.className = "counts-proposals";
 proposalsButton.type = "button";
 proposalsButton.addEventListener("click", () => openProposals());
-counts.append(countsScope, countsText);
+// M14.15: the total of the calc scope at the caret, or of the selected lines, which a click copies.
+const countsTotal = document.createElement("button");
+countsTotal.className = "counts-total";
+countsTotal.type = "button";
+const totalLabel = document.createElement("span");
+totalLabel.className = "counts-total-label";
+const totalValue = document.createElement("span");
+countsTotal.append(totalLabel, totalValue);
+countsTotal.hidden = true;
+let totalShown = "";
+countsTotal.addEventListener("click", () => {
+  if (totalShown === "") return;
+  void post({ type: "copyText", text: totalShown });
+  totalValue.textContent = "Copied";
+  setTimeout(() => {
+    totalValue.textContent = totalShown;
+  }, 1000);
+});
+counts.append(countsScope, countsText, countsTotal);
+
+function showTotal(state: EditorState): void {
+  const found = footerTotal(state);
+  countsTotal.hidden = found === null;
+  totalShown = found?.text ?? "";
+  totalLabel.textContent = found?.label ?? "";
+  totalValue.textContent = totalShown;
+}
 
 /** Says how many proposals wait, and leaves the footer alone when none do. */
 function showProposalsButton(count: number): void {
@@ -301,6 +327,7 @@ async function renderCounts(): Promise<void> {
 }
 
 function showCounts(): void {
+  showTotal(view.state);
   clearTimeout(countsTimer);
   countsRun += 1;
   countsTimer = setTimeout(() => void renderCounts(), 150);

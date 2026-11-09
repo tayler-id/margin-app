@@ -28,7 +28,10 @@ test("renders a note on the editor page", async ({ page }) => {
   if (process.env.LOOK_HIDE) {
     await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true } });
   }
-  await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: readFileSync(required("LOOK_NOTE"), "utf8"), profile: "all" });
+  const text = readFileSync(required("LOOK_NOTE"), "utf8");
+  // CARET=end puts the caret at the note's end, where a calc note's footer total shows.
+  const caret = process.env.LOOK_CARET === "end" ? { selection: { anchor: text.length, head: text.length } } : {};
+  await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text, profile: "all", ...caret });
   await page.addStyleTag({ content: `html { background: ${appearance === "dark" ? "#1f1f21" : "#fbfbfa"}; }` });
   await page.locator(".cm-line").first().waitFor();
   await page.waitForTimeout(300);

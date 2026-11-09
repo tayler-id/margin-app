@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { CalcRegion } from "../bridge/protocol";
-import { sheetOf, withAnswers } from "./answers";
+import { EditorState } from "@codemirror/state";
+import { answerColumn, footerTotal, sheetOf, withAnswers } from "./answers";
 
 const us: CalcRegion = { locale: "en-US", timeZone: "UTC", decimal: ".", group: "," };
 const fence = (...lines: string[]) => ["```calc", ...lines, "```"].join("\n");
@@ -21,7 +22,7 @@ test("a scope's column is as wide as its widest answer, held between 8 and 30 ch
 });
 
 test("a note with no calc scope has no answers, and a region WebKit cannot read falls back to en-US", () => {
-  expect(sheetOf("2 + 2\nrent = $5", us)).toEqual({ answers: new Map(), scopes: [] });
+  expect(sheetOf("2 + 2\nrent = $5", us)).toEqual({ answers: new Map(), scopes: [], counted: new Map() });
   expect(shown(fence("1500.5 + 1", "March 12, 2023 as EEEE"), { locale: "not a tag", timeZone: "Nowhere/Else", decimal: ".", group: "," })).toEqual({ 1: "1,501.5", 2: "Sunday" });
   expect(shown(fence("1.500,5 + 1"), { locale: "en-US", timeZone: "UTC", decimal: ",", group: "." })).toEqual({ 1: "1.501,5" });
 });
@@ -36,4 +37,29 @@ test("Copy with Answers lines the bars up after the longest answered line and le
   expect(withAnswers([{ text: "rent = $1,850", answer: answer("$1,850") }, { text: "a note" }, { text: "rent + 5", answer: answer("$1,855.00") }, { text: "30 EUR to AED", answer: answer("no EUR rate", true) }])).toBe(
     ["rent = $1,850 | $1,850", "a note", "rent + 5      | $1,855.00", "30 EUR to AED"].join("\n"),
   );
+});
+
+const note = (...lines: string[]) => ["---", "calc: true", "---", ...lines].join("\n");
+const totalAt = (doc: string, anchor: number, head = anchor) => footerTotal(EditorState.create({ doc, selection: { anchor, head }, extensions: answerColumn }));
+const trip = note("# Trip Costs", "Airfares $420 × 2 flights", "Hotel $150 × 4 nights", "Meals $65 × 4 days");
+
+test("the footer totals the caret's scope, or the selected lines under Selection", () => {
+  expect(totalAt(trip, trip.length)).toEqual({ label: "Total", text: "$1,700.00" });
+  expect(totalAt(trip, trip.indexOf("Hotel"), trip.length)).toEqual({ label: "Selection", text: "$860.00" });
+  expect(totalAt(trip, trip.indexOf("Hotel") + 2)).toEqual({ label: "Total", text: "$1,700.00" });
+});
+
+test("declarations, a total line and a line read through prev stay out of the footer's total", () => {
+  const text = note("rent = $1,850", "food = $420", "rent + food", "$100", "prev * 2", "", "$5", "$7", "total");
+  expect(totalAt(text, text.length)).toEqual({ label: "Total", text: "$2,482.00" });
+});
+
+test("outside a scope, with nothing counted, or where answers do not add, there is no total", () => {
+  const text = "Plain 2 + 2\n\n```calc\n5 km\n3 kg\n```\n\n```calc\nrate = $5\n```";
+  expect(totalAt(text, 3)).toBeNull();
+  expect(totalAt(text, text.indexOf("3 kg"))).toBeNull();
+  expect(totalAt(text, text.indexOf("rate"))).toBeNull();
+  const prose = "Words before\n\n```calc\n$5\n$7\n```";
+  expect(totalAt(prose, 0)).toBeNull();
+  expect(totalAt(prose, prose.indexOf("$7"))).toEqual({ label: "Total", text: "$12.00" });
 });
