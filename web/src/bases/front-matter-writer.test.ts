@@ -67,6 +67,20 @@ describe("setting one property", () => {
     expect(set(text, "owner", { text: "Ann" })).toBe("---\r\nstatus: draft\r\nowner: Ann\r\n---\r\nBody\r\n");
   });
 
+  // M28.F1: a value that runs onto more lines is one value, so it goes whole, and nothing of it stays behind.
+  it("replaces a value that runs over several lines whole", () => {
+    expect(set("---\ntags: [a,\n  b]\nnext: 1\n---\n", "tags", { list: [{ text: "job" }] })).toBe("---\ntags: [job]\nnext: 1\n---\n");
+    expect(set('---\ntitle: "one\n  two"\nnext: 1\n---\n', "title", { text: "new" })).toBe("---\ntitle: new\nnext: 1\n---\n");
+    expect(set("---\ndesc: one\n  two\nnext: 1\n---\n", "desc", { text: "new" })).toBe("---\ndesc: new\nnext: 1\n---\n");
+  });
+
+  it("finds a flow list's end by its brackets, so a comment after it stays", () => {
+    expect(set("---\ntags: [a] # see [1]\n---\n", "tags", { list: [{ text: "b" }] })).toBe("---\ntags: [b] # see [1]\n---\n");
+    expect(set("---\nx: [[a], 'b]', \"c]\"] # n\n---\n", "x", { number: 1 })).toBe("---\nx: 1 # n\n---\n");
+    expect(set("---\nx: [it's, b] # n\n---\n", "x", { number: 1 })).toBe("---\nx: 1 # n\n---\n");
+    expect(set("---\nm: {a: 1, b: '}'} # n\n---\n", "m", { text: "flat" })).toBe("---\nm: flat # n\n---\n");
+  });
+
   it("leaves TOML front matter alone, and replaces a block value whole", () => {
     expect(setProperty("+++\nstatus = 'x'\n+++\n", "status", { text: "y" })).toBeNull();
     expect(setProperty("---\nkey: |\n  block\n---\n", "key", { text: "y" })).toEqual({ from: 9, to: 18, insert: "y" });

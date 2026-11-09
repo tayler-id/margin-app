@@ -20,7 +20,8 @@ async function open(page: Page, text: string, reply: unknown = rows, id = "Work.
     const previous = margin.postMessage;
     margin.postMessage = (message) => {
       const recorded = previous(message);
-      return message.type === "evaluateBase" ? Promise.resolve(answer) : recorded;
+      if (message.type !== "evaluateBase") return recorded;
+      return answer === "fail" ? Promise.reject(new Error("native did not answer")) : Promise.resolve(answer);
     };
   }, reply);
   await receive(page, { type: "openDocument", id, epoch: 1, text, profile: "all" });
@@ -68,6 +69,13 @@ test("a .base file is one base, drawn below its text", async ({ page }) => {
 test("a test native cannot read shows no notes and says which", async ({ page }) => {
   await open(page, note, { rows: [], unreadable: ["now() > 1"] });
   await expect(view(page)).toContainText("Margin cannot read now() > 1, so this base shows no notes.");
+  await expect(view(page).getByRole("row")).toHaveCount(0);
+});
+
+// M28.F4: a failed evaluation is not an empty folder.
+test("an evaluation that fails says Margin could not read the notes, not that none match", async ({ page }) => {
+  await open(page, note, "fail");
+  await expect(view(page).locator(".base-note").last()).toHaveText("Margin could not read the notes for this base.");
   await expect(view(page).getByRole("row")).toHaveCount(0);
 });
 

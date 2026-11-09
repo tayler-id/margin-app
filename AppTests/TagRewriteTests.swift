@@ -29,6 +29,11 @@ final class TagRewriteTests: XCTestCase {
         XCTAssertEqual(TagRewrite.rename("---\r\ntags: [work]\r\n---\r\nA #work note\r\n", from: "work", to: "job"), "---\r\ntags: [job]\r\n---\r\nA #job note\r\n")
     }
 
+    /// Folding can change a name's length, as ß folds to ss, so the part under the tag is found by folding, not by count.
+    func testATagUnderOneWhoseNameFoldsLongerKeepsItsOwnPart() {
+        XCTAssertEqual(TagRewrite.rename("#Straße/plan\n", from: "strasse", to: "road"), "#road/plan\n")
+    }
+
     func testTextOutsideASCIIBeforeATagKeepsTheTagInPlace() {
         XCTAssertEqual(TagRewrite.rename("Café 😀 #work\n", from: "work", to: "job"), "Café 😀 #job\n")
     }

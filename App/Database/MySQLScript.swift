@@ -148,6 +148,10 @@ enum MySQLScript {
         if first == "CALL" || first == "EXECUTE" || (first == "BEGIN" && second == "NOT") {
             return "A read-only run does not call stored procedures, which can end the read-only transaction and write. Run it from a connection that allows writes."
         }
+        // A read-only transaction stops writes to tables, not to the server's files.
+        if zip(words, words.dropFirst()).contains(where: { $0 == "INTO" && ($1 == "OUTFILE" || $1 == "DUMPFILE") }) {
+            return "A read-only run does not write files on the server, which INTO OUTFILE and INTO DUMPFILE do. Run it from a connection that allows writes."
+        }
         return nil
     }
 }

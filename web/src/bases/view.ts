@@ -458,8 +458,12 @@ export function drawBase(container: HTMLElement, yaml: string): void {
   const columns = view.type !== "board" || groupBy === undefined || view.order.includes(groupBy) ? view.order : [...view.order, groupBy];
   void on
     .evaluate(view.filter, columns)
-    .catch((): BaseRows => ({ rows: [], unreadable: [] }))
+    .catch((): BaseRows | null => null)
     .then((reply) => {
+      if (reply === null) {
+        body.replaceChildren(element("p", "base-note", "Margin could not read the notes for this base."));
+        return;
+      }
       body.replaceChildren(view.type === "board" && groupBy !== undefined ? boardOf(base, view, groupBy, reply, on) : table(base, view, reply, on));
       if (container.contains(body)) restoreFocus(container, yaml, body);
     });

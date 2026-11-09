@@ -131,7 +131,11 @@ final class MySQLProtocolTests: XCTestCase {
         for statement in ["/*!50000 SET SESSION TRANSACTION READ WRITE */", "SELECT 1 /*!, 2 */", "/*M!100000 COMMIT */"] {
             XCTAssertEqual(MySQLScript.refusal(statement), "MySQL runs the code in a /*! */ comment, so a read-only run leaves it out. Run it from a connection that allows writes.", statement)
         }
-        for statement in ["SELECT 'CALL x()'", "SELECT `call`", "BEGIN", "SELECT 1 /* ! not code */", "SELECT '/*!50000 x */'", "PREPARE s FROM 'SELECT 1'", "SHOW CREATE PROCEDURE p"] {
+        // M28.F2: these write a file on the server, which a read-only transaction does not stop.
+        for statement in ["SELECT * FROM notes INTO OUTFILE '/tmp/x'", "select 1 into dumpfile '/tmp/y'", "SELECT a INTO\n  OUTFILE 'z' FROM t"] {
+            XCTAssertEqual(MySQLScript.refusal(statement), "A read-only run does not write files on the server, which INTO OUTFILE and INTO DUMPFILE do. Run it from a connection that allows writes.", statement)
+        }
+        for statement in ["SELECT 'CALL x()'", "SELECT `call`", "BEGIN", "SELECT 1 /* ! not code */", "SELECT '/*!50000 x */'", "PREPARE s FROM 'SELECT 1'", "SHOW CREATE PROCEDURE p", "SELECT 'INTO OUTFILE'", "SELECT a INTO @v FROM t"] {
             XCTAssertNil(MySQLScript.refusal(statement), statement)
         }
     }

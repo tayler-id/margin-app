@@ -251,6 +251,9 @@ actor NoteStore {
         return parts.indices.contains { isSkippedFolder(parts[0...$0].joined(separator: "/")) }
     }
 
+    /// Whether the note list would show this path, which is all a page may read or write.
+    func isNote(_ id: NoteID) -> Bool { isNotePath(id.relativePath) }
+
     /// A note's relative path: a visible file with a note extension, under no skipped folder.
     private func isNotePath(_ relative: String) -> Bool {
         let parts = relative.split(separator: "/").map(String.init)

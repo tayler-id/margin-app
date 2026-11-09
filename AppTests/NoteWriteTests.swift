@@ -135,6 +135,21 @@ final class NoteWriteModelTests: XCTestCase {
         XCTAssertNotNil(odd.problem)
     }
 
+    /// M28.F3: the page reads and writes only files the note list shows.
+    func testAFileThatIsNotANoteIsNeitherReadNorWritten() async throws {
+        try write("Data.json", "{\"status\": \"draft\"}\n")
+        try write(".Hidden.md", "---\nstatus: draft\n---\n")
+        for path in ["Data.json", ".margin/ai.json", ".Hidden.md"] {
+            let id = NoteID(relativePath: path)
+            let read = await model.readNote(id)
+            XCTAssertEqual(read, NoteRead(problem: "\(path) is not a note, so Margin left it alone."), path)
+            let before = try text(path)
+            let written = await model.writeNote(WriteNote(id: id, digest: TextCodec.digest(Data(before.utf8)).hex, text: "changed\n"))
+            XCTAssertEqual(written, NoteWritten(problem: "\(path) is not a note, so Margin left it alone."), path)
+            XCTAssertEqual(try text(path), before, path)
+        }
+    }
+
     func testAWriteChangesTheNote_andTheIndexReadsTheNewValue() async throws {
         let written = try await setDone(b)
         XCTAssertEqual(written, NoteWritten(edit: 1))

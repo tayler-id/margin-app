@@ -269,6 +269,8 @@ final class MySQLDriver: DatabaseDriver, @unchecked Sendable {
     }
 
     private func execute(_ session: Session, _ sql: String, limit: Int, timeout: Duration, readOnly: Bool) throws -> QueryResult {
+        let statements = MySQLScript.statements(sql)
+        if readOnly, let reason = statements.lazy.compactMap(MySQLScript.refusal).first { throw DatabaseFailure.refused(reason) }
         // The server's limit sits a second past Margin's clock, so Margin's speaks first, and the server
         // still stops a statement Margin lost hold of. Each run sets both again, as a run can change them.
         let seconds = Self.seconds(timeout) + 1
@@ -282,8 +284,7 @@ final class MySQLDriver: DatabaseDriver, @unchecked Sendable {
         var result = QueryResult()
         var status: UInt16 = 0
         do {
-            for statement in MySQLScript.statements(sql) {
-                if readOnly, let reason = MySQLScript.refusal(statement) { throw DatabaseFailure.refused(reason) }
+            for statement in statements {
                 let step = try Self.query(session, statement, limit: limit)
                 if let failure = step.failure { throw failure }
                 result = step.result(limit: limit)

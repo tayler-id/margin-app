@@ -183,6 +183,8 @@ enum FrontMatterWriter {
                 let gap = written.first == UInt8(ascii: "#") && place.children.isEmpty ? " " : ""
                 return edited(bytes, from: place.colon, to: to, insert: " \(scalar(value))\(gap)")
             }
+            // A value that runs onto the lines under its key is one value, so it goes whole.
+            if !place.children.isEmpty { return edited(bytes, from: place.start, to: place.last.end, insert: scalar(value)) }
             return edited(bytes, from: place.start, to: place.start + valueLength(written), insert: scalar(value))
         }
     }
@@ -191,8 +193,8 @@ enum FrontMatterWriter {
     private static func valueLength(_ written: ArraySlice<UInt8>) -> Int {
         let start = written.startIndex
         switch written.first {
-        case UInt8(ascii: "["):
-            return (written.lastIndex(of: UInt8(ascii: "]")).map { $0 + 1 } ?? start) - start
+        case UInt8(ascii: "["), UInt8(ascii: "{"):
+            return flowEnd(written) - start
         case UInt8(ascii: "\""), UInt8(ascii: "'"):
             return (quoteEnd(written, from: start) ?? written.endIndex) - start
         default:
@@ -214,6 +216,38 @@ enum FrontMatterWriter {
             while end > start, blank(written[end - 1]) { end -= 1 }
             return end - start
         }
+    }
+
+    /// Past the bracket that closes the flow list or map `written` starts with, so a comment after it
+    /// stays. A quote opens a quoted string only where an item or a map value starts, so the ' in
+    /// [it's] is text.
+    private static func flowEnd(_ written: ArraySlice<UInt8>) -> Int {
+        var depth = 0
+        var itemStart = true
+        var at = written.startIndex
+        while at < written.endIndex {
+            let byte = written[at]
+            if (byte == UInt8(ascii: "\"") || byte == UInt8(ascii: "'")) && itemStart {
+                guard let end = quoteEnd(written, from: at) else { return written.endIndex }
+                at = end
+                itemStart = false
+                continue
+            }
+            if byte == UInt8(ascii: "[") || byte == UInt8(ascii: "{") {
+                depth += 1
+                itemStart = true
+            } else if byte == UInt8(ascii: "]") || byte == UInt8(ascii: "}") {
+                depth -= 1
+                if depth == 0 { return at + 1 }
+                itemStart = false
+            } else if byte == UInt8(ascii: ",") || (byte == UInt8(ascii: ":") && at + 1 < written.endIndex && blank(written[at + 1])) {
+                itemStart = true
+            } else if !blank(byte) {
+                itemStart = false
+            }
+            at += 1
+        }
+        return written.endIndex
     }
 
     /// Takes one key's lines out, as removeProperty does on the page. Nil when there is no such key.

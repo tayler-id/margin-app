@@ -127,12 +127,47 @@ export function setProperty(text: string, key: string, value: PropertyValue): Te
     if (/^[|>]/.test(written)) return { from: start, to: last.end, insert: scalar(value) };
     return { from: colon, to, insert: ` ${scalar(value)}${written.startsWith("#") && children.length === 0 ? " " : ""}` };
   }
+  // A value that runs onto the lines under its key is one value, a flow list, a quoted string or
+  // folded text, so it goes whole and none of it stays behind.
+  if (children.length > 0) return { from: start, to: last.end, insert: scalar(value) };
   let length: number;
-  if (written.startsWith("[")) length = written.lastIndexOf("]") + 1;
-  else if (written.startsWith('"')) length = (/^"(?:[^"\\]|\\.)*"/.exec(written)?.[0].length ?? written.length);
-  else if (written.startsWith("'")) length = (/^'(?:[^']|'')*'/.exec(written)?.[0].length ?? written.length);
+  if (written.startsWith("[") || written.startsWith("{")) length = flowEnd(written);
+  else if (written.startsWith('"') || written.startsWith("'")) length = quotedEnd(written, 0);
   else length = written.replace(/[ \t]+#.*$/, "").replace(/[ \t]+$/, "").length;
   return { from: start, to: start + length, insert: scalar(value) };
+}
+
+/** Past the quoted string at `at`, or the end of `text` when it never closes. */
+function quotedEnd(text: string, at: number): number {
+  const found = (text[at] === '"' ? /^"(?:[^"\\]|\\.)*"/ : /^'(?:[^']|'')*'/).exec(text.slice(at));
+  return found ? at + found[0].length : text.length;
+}
+
+/** Past the bracket that closes the flow list or map `text` starts with, so a comment after it stays. */
+function flowEnd(text: string): number {
+  let depth = 0;
+  // A quote opens a quoted string only where a flow item or value starts, so the ' in [it's] is text.
+  let itemStart = true;
+  for (let at = 0; at < text.length; at += 1) {
+    const ch = text[at];
+    if ((ch === '"' || ch === "'") && itemStart) {
+      at = quotedEnd(text, at) - 1;
+      itemStart = false;
+    } else if (ch === "[" || ch === "{") {
+      depth += 1;
+      itemStart = true;
+    } else if (ch === "]" || ch === "}") {
+      depth -= 1;
+      if (depth === 0) return at + 1;
+      itemStart = false;
+    } else if (ch === "," || (ch === ":" && (text[at + 1] === " " || text[at + 1] === "\t"))) {
+      // After a comma, or after a map key's colon and space, a value starts.
+      itemStart = true;
+    } else if (ch !== " " && ch !== "\t") {
+      itemStart = false;
+    }
+  }
+  return text.length;
 }
 
 /** What a typed value reads as: a number or a day by its shape, and otherwise text. */

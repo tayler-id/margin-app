@@ -774,6 +774,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// apply, since the edit is the user's own.
     func readNote(_ id: NoteID) async -> NoteRead {
         guard let store else { return NoteRead(problem: "Margin could not read \(id.relativePath).") }
+        guard await store.isNote(id) else { return NoteRead(problem: "\(id.relativePath) is not a note, so Margin left it alone.") }
         await flush()
         guard let note = try? await store.peek(id) else { return NoteRead(problem: "Margin could not read \(id.relativePath).") }
         if let reason = note.readOnlyReason { return NoteRead(problem: reason) }
@@ -784,6 +785,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func writeNote(_ write: WriteNote) async -> NoteWritten {
         let name = write.id.relativePath
         guard let store else { return NoteWritten(problem: "Margin could not write \(name).") }
+        guard await store.isNote(write.id) else { return NoteWritten(problem: "\(name) is not a note, so Margin left it alone.") }
         await flush()
         do {
             guard let record = try await store.write(write.id, text: write.text, ifStill: Digest(hex: write.digest)) else {

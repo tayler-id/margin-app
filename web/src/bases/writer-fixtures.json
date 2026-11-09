@@ -618,6 +618,84 @@
       "expected": "---\ntags:\n- c\n- d\nstatus: draft\n---\n"
     },
     {
+      "name": "a flow list over two lines is replaced whole",
+      "text": "---\ntags: [a,\n  b]\nnext: 1\n---\n",
+      "op": "set",
+      "key": "tags",
+      "value": {
+        "list": [
+          {
+            "text": "job"
+          }
+        ]
+      },
+      "expected": "---\ntags: [job]\nnext: 1\n---\n"
+    },
+    {
+      "name": "a quoted value over two lines is replaced whole",
+      "text": "---\ntitle: \"one\n  two\"\nnext: 1\n---\n",
+      "op": "set",
+      "key": "title",
+      "value": {
+        "text": "new"
+      },
+      "expected": "---\ntitle: new\nnext: 1\n---\n"
+    },
+    {
+      "name": "a plain value over two lines is replaced whole",
+      "text": "---\ndesc: one\n  two\nnext: 1\n---\n",
+      "op": "set",
+      "key": "desc",
+      "value": {
+        "text": "new"
+      },
+      "expected": "---\ndesc: new\nnext: 1\n---\n"
+    },
+    {
+      "name": "a flow list's comment with a bracket stays",
+      "text": "---\ntags: [a] # see [1]\n---\n",
+      "op": "set",
+      "key": "tags",
+      "value": {
+        "list": [
+          {
+            "text": "b"
+          }
+        ]
+      },
+      "expected": "---\ntags: [b] # see [1]\n---\n"
+    },
+    {
+      "name": "a flow list with quoted brackets and a nested list",
+      "text": "---\nx: [[a], 'b]', \"c]\"] # n\n---\n",
+      "op": "set",
+      "key": "x",
+      "value": {
+        "number": 1
+      },
+      "expected": "---\nx: 1 # n\n---\n"
+    },
+    {
+      "name": "a quote inside a flow item is text",
+      "text": "---\nx: [it's, b] # n\n---\n",
+      "op": "set",
+      "key": "x",
+      "value": {
+        "number": 1
+      },
+      "expected": "---\nx: 1 # n\n---\n"
+    },
+    {
+      "name": "a flow map is replaced to its brace",
+      "text": "---\nm: {a: 1, b: '}'} # n\n---\n",
+      "op": "set",
+      "key": "m",
+      "value": {
+        "text": "flat"
+      },
+      "expected": "---\nm: flat # n\n---\n"
+    },
+    {
       "name": "remove takes the key's line",
       "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
       "op": "remove",

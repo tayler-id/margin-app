@@ -181,6 +181,24 @@ final class PostgresDriverTests: XCTestCase {
         }
     }
 
+    /// M28.F2: COPY TO a file or a program writes on the server, which a read-only transaction allows.
+    func testAReadOnlyRunWritesNoFileAndRunsNoProgramOnTheServer() async throws {
+        let target = FileManager.default.temporaryDirectory.appendingPathComponent("margin-copy-\(UUID().uuidString)")
+        addTeardownBlock { try? FileManager.default.removeItem(at: target) }
+        let driver = try await driver()
+        for sql in ["COPY notes TO '\(target.path)'", "COPY (SELECT 1) TO PROGRAM 'touch \(target.path)'", "copy notes to '\(target.path)' with (format csv)", "SELECT 1; COPY notes TO '\(target.path)'"] {
+            let found = await Self.failure { try await driver.run(sql, limit: 10, timeout: .seconds(10)) }
+            XCTAssertEqual(found, .refused("A read-only run does not write files or run programs on the server, which COPY TO a file or a program does. Run it from a connection that allows writes."), sql)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), sql)
+        }
+        let block = "DO $$ BEGIN EXECUTE format('COPY notes TO %L', '\(target.path)'); END $$"
+        let found = await Self.failure { try await driver.run(block, limit: 10, timeout: .seconds(10)) }
+        XCTAssertEqual(found, .refused("A read-only run does not run DO blocks or lo_export, which can write files on the server. Run it from a connection that allows writes."))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), block)
+        let out = try await driver.run("COPY (SELECT 1) TO STDOUT", limit: 10, timeout: .seconds(10))
+        XCTAssertEqual(out.columns, [], "COPY TO STDOUT sends rows to Margin, which writes nothing")
+    }
+
     func testTheSetThatLiftsTheStartupHoldStillMeetsTheServer() async throws {
         let driver = try await driver()
         let found = await Self.failure { try await driver.run("SET default_transaction_read_only = off; DELETE FROM notes", limit: 10, timeout: .seconds(10)) }

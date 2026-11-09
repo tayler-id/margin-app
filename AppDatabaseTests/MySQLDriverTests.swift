@@ -228,6 +228,13 @@ final class MySQLDriverTests: XCTestCase {
         XCTAssertEqual(found, .refused("Cannot execute statement in a READ ONLY transaction."))
     }
 
+    /// M28.F2: INTO OUTFILE writes a file on the server, which a read-only transaction allows.
+    func testAReadOnlyRunWritesNoFileOnTheServer() async throws {
+        let driver = try await driver()
+        let found = await Self.failure { try await driver.run("SELECT * FROM notes INTO OUTFILE '/tmp/margin-outfile-test'", limit: 10, timeout: .seconds(10)) }
+        XCTAssertEqual(found, .refused("A read-only run does not write files on the server, which INTO OUTFILE and INTO DUMPFILE do. Run it from a connection that allows writes."))
+    }
+
     func testAStoredProcedureIsRefusedOnAReadOnlyConnection() async throws {
         let driver = try await driver()
         let found = await Self.failure { try await driver.run("CALL escape()", limit: 10, timeout: .seconds(10)) }

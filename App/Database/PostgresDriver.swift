@@ -213,6 +213,8 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
     }
 
     private func execute(_ wire: PostgresWire, _ sql: String, limit: Int, timeout: Duration, readOnly: Bool) throws -> QueryResult {
+        let statements = PostgresScript.statements(sql)
+        if readOnly, let reason = statements.lazy.compactMap(PostgresScript.refusal).first { throw DatabaseFailure.refused(reason) }
         // The server's limit sits a second past Margin's, so Margin's clock speaks first, and the
         // server still stops a statement Margin lost hold of.
         try expect(wire, "SET statement_timeout = \(Int(Self.seconds(timeout) * 1000) + 1000)")
@@ -225,7 +227,7 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
         }
         var result = QueryResult()
         do {
-            for statement in PostgresScript.statements(sql) {
+            for statement in statements {
                 // Each statement goes alone, so nothing can follow a SET in the same Parse, and the
                 // check goes with it, so the next statement waits for its answer.
                 try wire.send(PostgresFrontend.extended(statement, maxRows: limit + 1) + (readOnly ? PostgresFrontend.extended(Self.holdCheck, maxRows: 1) : Data()))

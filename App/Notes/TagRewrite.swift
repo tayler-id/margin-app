@@ -11,7 +11,13 @@ enum TagRewrite {
             let folded = FoldedText.fold(name)
             return folded == wanted || folded.hasPrefix(wanted + "/")
         }
-        func renamed(_ name: String) -> String { to + name.dropFirst(from.count) }
+        // The part under the tag starts at the slash where the name folds to the tag, which can be a
+        // different length than the tag, as ß folds to ss.
+        func renamed(_ name: String) -> String {
+            guard FoldedText.fold(name) != wanted else { return to }
+            let cut = name.indices.first { name[$0] == "/" && FoldedText.fold(String(name[..<$0])) == wanted }
+            return cut.map { to + name[$0...] } ?? to
+        }
         var out = text
         let hits = NoteProperties.textTagOccurrences(FrontMatter.split(text).body).filter { matches($0.name) }
         // From the end back, so each range still points where it did in the text it came from.
