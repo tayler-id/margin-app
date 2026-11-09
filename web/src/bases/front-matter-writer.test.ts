@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { removeProperty, setProperty, type TextEdit } from "./front-matter-writer";
+import { propertiesOf, type PropertyValue } from "./properties";
+
+const apply = (text: string, edit: TextEdit | null): string => (edit ? text.slice(0, edit.from) + edit.insert + text.slice(edit.to) : text);
+const set = (text: string, key: string, value: PropertyValue) => apply(text, setProperty(text, key, value));
+const remove = (text: string, key: string) => apply(text, removeProperty(text, key));
+
+const odd = "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n";
+
+describe("setting one property", () => {
+  it("changes that value's bytes and nothing else, comments and odd spacing included", () => {
+    expect(set(odd, "status", { text: "done" })).toBe("---\n# lead comment\nstatus:   done   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n");
+    expect(set(odd, "priority", { number: 4.5 })).toBe(odd.replace("priority: 3", "priority: 4.5"));
+    expect(set(odd, "done", { bool: true })).toBe(odd.replace("done:\tfalse", "done:\ttrue"));
+    expect(set(odd, "due date", { date: "2026-12-01" })).toBe(odd.replace('"due date": 2026-11-07', '"due date": 2026-12-01'));
+  });
+
+  it("quotes text that YAML would read as something else", () => {
+    for (const [value, written] of [
+      ["a: b", '"a: b"'],
+      ["true", '"true"'],
+      ["42", '"42"'],
+      ["#hash", '"#hash"'],
+      ["two\nlines", '"two\\nlines"'],
+      ["", '""'],
+      [" padded", '" padded"'],
+      ["- dash", '"- dash"'],
+      ["see #3", '"see #3"'],
+    ] as const) {
+      expect(set(odd, "status", { text: value }), value).toBe(odd.replace("status:   draft", `status:   ${written}`));
+    }
+    expect(set(odd, "status", { text: "plain words" })).toBe(odd.replace("draft", "plain words"));
+    // Quotes inside a plain value are plain YAML, and both readers read them back as written.
+    expect(set(odd, "status", { text: 'say "hi"' })).toBe(odd.replace("draft", 'say "hi"'));
+  });
+
+  it("replaces a quoted value whole, leaving its comment", () => {
+    const text = "---\ntitle: 'Old one' # note\n---\n";
+    expect(set(text, "title", { text: "New" })).toBe("---\ntitle: New # note\n---\n");
+  });
+
+  it("keeps a list in the style it was written in", () => {
+    const block = "---\nauthors:\n  - Ann\n  - Bo\nafter: 1\n---\n";
+    expect(set(block, "authors", { list: [{ text: "Cy" }, { text: "Di, Jr" }] })).toBe('---\nauthors:\n  - Cy\n  - "Di, Jr"\nafter: 1\n---\n');
+    const flow = "---\nsizes: [1, 2] # inline\n---\n";
+    expect(set(flow, "sizes", { list: [{ number: 3 }, { text: "x]" }] })).toBe('---\nsizes: [3, "x]"] # inline\n---\n');
+  });
+
+  it("gives an empty value one space before it", () => {
+    expect(set("---\nempty:\nnext: 1\n---\n", "empty", { text: "now" })).toBe("---\nempty: now\nnext: 1\n---\n");
+  });
+
+  it("adds a key the note lacks before the closing line", () => {
+    expect(set(odd, "owner", { text: "Ann" })).toBe(odd.replace('"due date": 2026-11-07\n---', '"due date": 2026-11-07\nowner: Ann\n---'));
+    expect(set(odd, "two words", { number: 1 })).toBe(odd.replace("\n---\nBody", '\n"two words": 1\n---\nBody'));
+  });
+
+  it("starts front matter in a note that has none", () => {
+    expect(set("# Title\n", "status", { text: "draft" })).toBe("---\nstatus: draft\n---\n# Title\n");
+  });
+
+  it("keeps CRLF line ends", () => {
+    const text = "---\r\nstatus: draft\r\n---\r\nBody\r\n";
+    expect(set(text, "status", { text: "done" })).toBe("---\r\nstatus: done\r\n---\r\nBody\r\n");
+    expect(set(text, "owner", { text: "Ann" })).toBe("---\r\nstatus: draft\r\nowner: Ann\r\n---\r\nBody\r\n");
+  });
+
+  it("leaves TOML front matter alone, and replaces a block value whole", () => {
+    expect(setProperty("+++\nstatus = 'x'\n+++\n", "status", { text: "y" })).toBeNull();
+    expect(setProperty("---\nkey: |\n  block\n---\n", "key", { text: "y" })).toEqual({ from: 9, to: 18, insert: "y" });
+  });
+});
+
+describe("removing one property", () => {
+  it("takes its lines, list items and all, and nothing else", () => {
+    expect(remove(odd, "priority")).toBe(odd.replace("priority: 3\n", ""));
+    expect(remove("---\nauthors:\n  - Ann\n  - Bo\nafter: 1\n---\n", "authors")).toBe("---\nafter: 1\n---\n");
+    expect(removeProperty(odd, "absent")).toBeNull();
+  });
+});
+
+describe("what the writer writes, the reader reads back", () => {
+  const values: PropertyValue[] = [
+    { text: "done" },
+    { text: "a: b" },
+    { text: "true" },
+    { text: "42" },
+    { text: "#hash" },
+    { text: "two\nlines" },
+    { text: 'say "hi"' },
+    { text: " padded" },
+    { text: "" },
+    { number: -2.5 },
+    { bool: false },
+    { date: "2026-12-01" },
+    { list: [{ text: "Ann" }, { text: "x, y]" }, { number: 3 }] },
+  ];
+  it.each(values.map((value) => [JSON.stringify(value), value] as const))("%s", (_name, value) => {
+    for (const note of [odd, "---\nauthors:\n  - Ann\n---\n", "No front matter.\n"]) {
+      const key = note.startsWith("---\nauthors") ? "authors" : "status";
+      expect(propertiesOf(set(note, key, value)).properties[key]).toEqual(value);
+    }
+  });
+});
+

@@ -848,3 +848,87 @@ body {
 .run-sheet-footer button:disabled {
   color: var(--tertiary-label);
 }
+
+/* M28.4: a note's front matter as rows of controls, with hairlines between rows and no boxes around them. */
+.properties-sheet {
+  width: min(520px, 100%);
+}
+
+.properties-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 20px 12px;
+}
+
+.properties-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 30%) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.properties-row:first-child {
+  border-top: none;
+}
+
+.properties-key {
+  overflow: hidden;
+  color: var(--secondary-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.properties-row input[type="text"],
+.properties-row input[type="number"],
+.properties-row input[type="date"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: var(--label);
+  font: inherit;
+  outline: none;
+}
+
+.properties-row input:focus {
+  background: var(--field-focus);
+}
+
+.properties-row input[type="checkbox"] {
+  justify-self: start;
+  margin: 0;
+}
+
+.properties-add {
+  grid-template-columns: minmax(80px, 30%) 1fr auto;
+}
+
+.properties-remove {
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+}
+
+.properties-remove:hover,
+.properties-remove:focus-visible {
+  color: var(--label);
+}
+
+.properties-note {
+  margin: 0;
+  color: var(--secondary-label);
+}
+
+.properties-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+

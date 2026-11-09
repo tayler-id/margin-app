@@ -87,3 +87,33 @@ export function propertiesOf(text: string): NoteProperties {
   }
   return { properties, tags: once([...front, ...textTags(body)]) };
 }
+
+/** One top-level key of a note's front matter, as the Properties sheet lists it. */
+export interface FrontEntry {
+  key: string;
+  /** Null for an empty value, and for a map, which the sheet leaves to the source. */
+  value: PropertyValue | null;
+  map: boolean;
+}
+
+/** Every top-level key of a note's YAML front matter in order, with `tags` as a list of names. */
+export function frontMatterOf(text: string): { kind: "none" | "yaml" | "toml" | "broken"; entries: FrontEntry[] } {
+  const match = fence.exec(text);
+  if (!match) return { kind: "none", entries: [] };
+  if (match[1] === "+++") return { kind: "toml", entries: [] };
+  let data: unknown;
+  try {
+    data = load(match[2] ?? "");
+  } catch {
+    return { kind: "broken", entries: [] };
+  }
+  if (data === null || data === undefined) return { kind: "yaml", entries: [] };
+  if (typeof data !== "object" || Array.isArray(data)) return { kind: "broken", entries: [] };
+  const entries = Object.entries(data).map(([key, raw]): FrontEntry => {
+    if (key === "tags") return { key, value: { list: tagNames(raw).map((name) => ({ text: name })) }, map: false };
+    const map = typeof raw === "object" && raw !== null && !Array.isArray(raw);
+    return { key, value: map ? null : (valueOf(raw) ?? null), map };
+  });
+  return { kind: "yaml", entries };
+}
+

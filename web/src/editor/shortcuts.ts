@@ -13,6 +13,7 @@ import { closeOutline, openOutline } from "./outline";
 import { closePopover } from "./popover";
 import { compareWithDatabase } from "./compare-schema";
 import { importSchema } from "./import-schema";
+import { openPropertiesSheet } from "./properties-sheet";
 import { runSqlBlock } from "./query";
 
 export interface Shortcut {
@@ -66,6 +67,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.closeFind": { run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   "database.importSchema": { run: importSchema },
   "database.compare": { run: compareWithDatabase },
+  "note.properties": { run: openPropertiesSheet },
 };
 
 /** The command table with each row's command, as the shortcut sheet lists it. */
