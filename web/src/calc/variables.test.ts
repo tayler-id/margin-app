@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { evaluate, type Env, type LineResult } from "./evaluate";
-import { examplesOf } from "./fixtures";
+import { examplesOf, expected } from "./fixtures";
 import type { Scope } from "./scope";
 
 const env: Env = { locale: "en_US", format: { notation: true } };
@@ -9,7 +9,7 @@ const fence = (lines: readonly string[]): Scope[] => [{ from: 0, to: lines.lengt
 const answers = (lines: readonly string[], scopes = fence(lines)) => evaluate(lines, scopes, env).map(shown);
 
 test.each(examplesOf("M14.6").map(({ example }) => [example.lines.map(([line]) => line).join(" / "), example] as const))("M14.6 fixture: %s", (_name, example) => {
-  expect(answers(example.lines.map(([line]) => line))).toEqual(example.lines.map(([, answer]) => answer));
+  expect(answers(example.lines.map(([line]) => line))).toEqual(example.lines.map(expected));
 });
 
 test("a declaration is its own kind of result, and += and -= change what it holds", () => {

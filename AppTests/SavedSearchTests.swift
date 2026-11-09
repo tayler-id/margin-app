@@ -83,6 +83,9 @@ final class SavedSearchTests: XCTestCase {
 
     /// The index changes as notes do, so each search asks it again rather than keep the first answer.
     func testEachSearchReadsTheIndexAsItIsNow() async throws {
+        // The test changes the index without the file, so a late watcher event from setUp's writes
+        // would read Home.md from disk again and undo it.
+        await model.stopWatching()
         await model.setSavedSearch(work)
         let meta = NoteMeta(id: NoteID(relativePath: "Home.md"), title: "Home", folder: "", modified: Date(), size: 20)
         await model.index.update(meta, text: "---\ntags: [work]\n---\nPaint the hall\n")

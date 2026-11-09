@@ -1,4 +1,5 @@
 import { decimalText, fromInt, isInteger, mul, round, toBigInt, toNumber, type Decimal } from "./decimal";
+import type { Unit } from "./units";
 
 const signs: Readonly<Record<string, string>> = { USD: "$", EUR: "€", GBP: "£", RUB: "₽", JPY: "¥" };
 const symbols = ["", "k", "M", "G", "T"];
@@ -57,4 +58,11 @@ export function formatMoney(amount: Decimal, currency: string, written: boolean,
 /** A percent to 10 places, as 71.4285714286%. */
 export function formatPercent(ratio: Decimal): string {
   return `${grouped(decimalText(round(mul(ratio, fromInt(100n)), places, "half-up")))}%`;
+}
+
+/** An amount with a unit, to two places as Soulver's unit answers show, with a time unit named in full. */
+export function formatQuantity(amount: Decimal, unit: Unit): string {
+  const rounded = decimalText(round(amount, 2, "half-up"));
+  const label = unit.plural !== undefined && rounded !== "1" ? unit.plural : unit.label;
+  return label === "°" ? `${grouped(rounded)}°` : `${grouped(rounded)} ${label}`;
 }

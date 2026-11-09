@@ -261,6 +261,8 @@ final class SemanticModelTests: XCTestCase {
 
     func testAChangedNoteUpdatesTheIndex() async throws {
         try await turnOn()
+        // This test delivers the change itself, so the real watcher must not deliver it a second time.
+        await model.stopWatching()
         try write("Team.md", "Launch dates in May.\n")
         await model.apply(FolderEvents(paths: [root.appendingPathComponent("Team.md").path], rescan: false))
         await model.search("?launch dates")

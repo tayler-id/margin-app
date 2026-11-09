@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { evaluate, type Env, type LineResult } from "./evaluate";
-import { examplesOf } from "./fixtures";
+import { examplesOf, expected } from "./fixtures";
 
 const env: Env = { locale: "en_US", format: { notation: true } };
 const shown = (result: LineResult | undefined) => (result?.kind === "answer" ? result.shown : "");
@@ -9,7 +9,7 @@ describe("M14.4 fixture rows answer what the page shows", () => {
   test.each(examplesOf("M14.4").map(({ topic, example }) => [example.lines.map(([line]) => line).join(" / "), topic, example] as const))("%s", (_name, _topic, example) => {
     const lines = example.lines.map(([line]) => line);
     const results = evaluate(lines, [{ from: 0, to: lines.length, kind: "fence" }], env);
-    expect(results.map(shown)).toEqual(example.lines.map(([, answer]) => answer));
+    expect(results.map(shown)).toEqual(example.lines.map(expected));
   });
 });
 

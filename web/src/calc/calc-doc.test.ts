@@ -27,13 +27,14 @@ test("the doc shows each example in the reference apps' own layout, with its box
   expect(doc).toContain("Box M14.9, with the clock at 2019-12-15T12:00:00+11:00 in Australia/Sydney and the en_AU region.");
   expect(doc).toContain("| `random number between 1 and 10` | Random, so no fixed answer can test it. |");
   expect(doc).toContain("Box M14.4, with answers worked out from the operation each row names, as the page shows none.\n\n```text\n8 times 9         | 72\n");
+  expect(doc).toContain("- `seconds in a day` answers 86,400 seconds in Margin where the page shows 86,400 s. Margin names time units in full");
   expect(doc.includes(String.fromCodePoint(0x2014)), "the doc holds no em dash").toBe(false);
 });
 
-test("the table holds 265 rows, and the first 120, which M14.2 measures, hold two date rows and no currency conversion", () => {
+test("the table holds 270 rows, and the first 120, which M14.2 measures, hold two date rows and no currency conversion", () => {
   const rows = calcRows();
-  expect(rows.length).toBe(265);
-  expect(new Set(rows.slice(0, 120).map(({ box }) => box))).toEqual(new Set(["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.9", "M14.10"]));
+  expect(rows.length).toBe(270);
+  expect(new Set(rows.slice(0, 120).map(({ box }) => box))).toEqual(new Set(["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.8b", "M14.9", "M14.10"]));
   expect(rows.slice(0, 120).filter(({ box }) => box === "M14.9").map(({ line }) => line)).toEqual(["June 12 + 3 weeks", "7:45am - 4:20pm"]);
 });
 

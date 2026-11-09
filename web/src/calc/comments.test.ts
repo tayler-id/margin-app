@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import { evaluate, type Env, type LineResult } from "./evaluate";
-import { examplesOf } from "./fixtures";
+import { examplesOf, expected } from "./fixtures";
 
 const env: Env = { locale: "en_US", format: { notation: true } };
 const shown = (result: LineResult | undefined) => (result?.kind === "answer" ? result.shown : "");
 const answers = (lines: readonly string[]) => evaluate(lines, [{ from: 0, to: lines.length, kind: "fence" }], env).map(shown);
 
 test.each(examplesOf("M14.5").map(({ example }) => [example.lines.map(([line]) => line).join(" / "), example] as const))("M14.5 fixture: %s", (_name, example) => {
-  expect(answers(example.lines.map(([line]) => line))).toEqual(example.lines.map(([, answer]) => answer));
+  expect(answers(example.lines.map(([line]) => line))).toEqual(example.lines.map(expected));
 });
 
 test("a heading shows nothing, even with numbers in it", () => {

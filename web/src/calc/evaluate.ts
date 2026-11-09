@@ -1,13 +1,15 @@
 import * as d from "./decimal";
 import type { Decimal } from "./decimal";
-import { formatMoney, formatNumber, formatPercent } from "./format";
+import { formatMoney, formatNumber, formatPercent, formatQuantity } from "./format";
 import { lex, type Token } from "./lexer";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
+import { defaultCss, powerOf, productOf, sameDims, unitNamed, type Css, type Unit } from "./units";
 
 /** `written` keeps the notation a line wrote, such as `$2k`, for the answer. */
 export type Value =
-  | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean }
+  /** `bare` marks a unit written without a number, as `meters` in `meters in 10 km`. */
+  | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean; readonly unit?: Unit; readonly bare?: boolean }
   | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean }
   /** `ratio` is the fraction of one, so 10% holds 0.1. */
   | { readonly kind: "percent"; readonly ratio: Decimal; readonly written: boolean };
@@ -30,6 +32,9 @@ export interface Env {
 /** A line Margin cannot read, which shows no answer. */
 class Unreadable extends Error {}
 
+/** The CSS sizes for the line being read, which `em = ` and `ppi = ` lines and `at 326 ppi` change. */
+let css: Css = defaultCss;
+
 const number = (value: Decimal, written = false): Value => ({ kind: "number", value, written });
 const amountOf = (value: Value): Decimal => (value.kind === "number" ? value.value : value.kind === "money" ? value.amount : value.ratio);
 const withAmount = (like: Value, amount: Decimal): Value => {
@@ -38,6 +43,8 @@ const withAmount = (like: Value, amount: Decimal): Value => {
   return { ...like, value: amount };
 };
 const percent = (ratio: Decimal): Value => ({ kind: "percent", ratio, written: false });
+const unitOf = (value: Value): Unit | undefined => (value.kind === "number" ? value.unit : undefined);
+const withUnit = (amount: Decimal, unit: Unit | undefined, written = false): Value => (unit === undefined ? number(amount, written) : { kind: "number", value: amount, written, unit });
 const written = (...values: Value[]) => values.some((value) => value.written);
 
 function exact(value: Decimal | null): Decimal {
@@ -54,17 +61,57 @@ function combine(a: Value, b: Value, f: (x: Decimal, y: Decimal) => Decimal): Va
   return money ? { kind: "money", amount, currency: money.currency, written: written(a, b) } : number(amount, written(a, b));
 }
 
+/** The amount in base units, such as meters, seconds or kelvin. */
+const baseOf = (amount: Decimal, unit: Unit): Decimal => d.mul(d.add(amount, unit.offset ?? d.zero), unit.factor);
+const fromBase = (base: Decimal, unit: Unit): Decimal => d.sub(exact(d.div(base, unit.factor)), unit.offset ?? d.zero);
+/** Radians an hour of time turns, 15°, as Soulver's `12h 30m in degrees` counts it. */
+const turn = exact(d.div(exact(d.parseDecimal("3.14159265358979323846264338327950288")), d.fromInt(43200n)));
+
+function convertTo(value: Value, target: Unit): Value {
+  const unit = unitOf(value);
+  if (unit === undefined) throw new Unreadable("nothing to convert");
+  let base = baseOf(amountOf(value), unit);
+  if (!sameDims(unit.dims, target.dims)) {
+    if (sameDims(unit.dims, { time: 1 }) && sameDims(target.dims, { angle: 1 })) base = d.mul(base, turn);
+    else if (sameDims(unit.dims, { angle: 1 }) && sameDims(target.dims, { time: 1 })) base = exact(d.div(base, turn));
+    else throw new Unreadable("different kinds");
+  }
+  return withUnit(fromBase(base, target), target);
+}
+
 /** + and −, as Soulver reads them: x ± p% scales x, and a sum that starts with a percent stays one, reading a plain number as a fraction of one. */
 function addValues(a: Value, b: Value, sign: 1 | -1): Value {
   const f = sign === 1 ? d.add : d.sub;
   if (a.kind === "percent") return percent(f(a.ratio, amountOf(b)));
   if (b.kind === "percent") return withAmount(a, d.mul(amountOf(a), f(d.one, b.ratio)));
+  const ua = unitOf(a);
+  const ub = unitOf(b);
+  if (ua && ub) {
+    if (!sameDims(ua.dims, ub.dims)) throw new Unreadable("different kinds");
+    if (ua.offset !== undefined || ub.offset !== undefined) {
+      if (ua.label !== ub.label) throw new Unreadable("temperatures on two scales");
+      return withUnit(f(amountOf(a), amountOf(b)), ua);
+    }
+    // The larger unit wins, as Soulver's page says of 1km + 1,000m.
+    const larger = d.compare(ua.factor, ub.factor) >= 0 ? ua : ub;
+    return withUnit(fromBase(f(baseOf(amountOf(a), ua), baseOf(amountOf(b), ub)), larger), larger);
+  }
+  if (ua || ub) {
+    if (a.kind === "money" || b.kind === "money") throw new Unreadable("money and a unit");
+    return withUnit(f(amountOf(a), amountOf(b)), ua ?? ub);
+  }
   return combine(a, b, f);
 }
 
 /** ×: a percent of an amount is a share of it in the amount's kind, as combine gives, but two percents make one. */
 function multiplyValues(a: Value, b: Value): Value {
   if (a.kind === "percent" && b.kind === "percent") return percent(d.mul(a.ratio, b.ratio));
+  const ua = unitOf(a);
+  const ub = unitOf(b);
+  if (ua && ub) return withUnit(d.mul(amountOf(a), amountOf(b)), productOf(ua, ub, 1));
+  // Money times a time, as `$30 × 4 days`, reads as money a day, so the unit goes.
+  if (a.kind === "money" || b.kind === "money") return combine(a, b, d.mul);
+  if (ua || ub) return withUnit(d.mul(amountOf(a), amountOf(b)), ua ?? ub);
   return combine(a, b, d.mul);
 }
 
@@ -72,6 +119,14 @@ function multiplyValues(a: Value, b: Value): Value {
 function divideValues(a: Value, b: Value): Value {
   const quotient = (x: Decimal, y: Decimal) => exact(d.div(x, y));
   if (a.kind === "percent" && b.kind !== "percent") return percent(quotient(a.ratio, amountOf(b)));
+  const ua = unitOf(a);
+  const ub = unitOf(b);
+  if (ua && ub) {
+    if (sameDims(ua.dims, ub.dims)) return number(quotient(baseOf(amountOf(a), ua), baseOf(amountOf(b), ub)));
+    return withUnit(quotient(amountOf(a), amountOf(b)), productOf(ua, ub, -1));
+  }
+  if (ub) throw new Unreadable("a number over a unit is a rate");
+  if (ua && b.kind !== "money") return withUnit(quotient(amountOf(a), amountOf(b)), ua);
   return combine(a, b, quotient);
 }
 
@@ -116,7 +171,6 @@ const scaleWords: Readonly<Record<string, bigint>> = { thousand: 3n, million: 6n
 const logBase = (x: Decimal, base: Decimal) => exact(d.fromNumber(Math.log(d.toNumber(x)) / Math.log(d.toNumber(base))));
 const pi = d.parseDecimal("3.14159265358979323846264338327950288") ?? d.zero;
 const eValue = d.parseDecimal("2.71828182845904523536028747135266250") ?? d.zero;
-const degree = exact(d.div(pi, d.fromInt(180n)));
 
 const functions: Readonly<Record<string, (x: Decimal) => Decimal>> = {
   sqrt: float(Math.sqrt),
@@ -189,10 +243,27 @@ function need(value: Value | undefined): Value {
   return value;
 }
 
-/** z × y ÷ x, the unknown in `x is to y as z is to what`. */
+/** z × y ÷ x, the unknown in `x is to y as z is to what`, with x and y compared in base units. */
 function proportion(z: Value | undefined, y: Value | undefined, x: Value | undefined): Value {
-  const scale = exact(d.div(amountOf(need(y)), amountOf(need(x))));
-  return withAmount(need(z), d.mul(amountOf(need(z)), scale));
+  const [ux, uy] = [unitOf(need(x)), unitOf(need(y))];
+  const scale = ux && uy && sameDims(ux.dims, uy.dims) ? exact(d.div(baseOf(amountOf(need(y)), uy), baseOf(amountOf(need(x)), ux))) : exact(d.div(amountOf(need(y)), amountOf(need(x))));
+  return smallerUnder1(withAmount(need(z), d.mul(amountOf(need(z)), scale)));
+}
+
+/** A metric length under one reads in the next smaller unit that keeps it whole, as Soulver shows 5 mm for 0.5 cm. */
+function smallerUnder1(value: Value): Value {
+  const unit = unitOf(value);
+  const amount = amountOf(value);
+  const size = d.compare(amount, d.zero) < 0 ? d.neg(amount) : amount;
+  if (unit === undefined || !["km", "m", "cm"].includes(unit.label) || d.compare(size, d.one) >= 0) return value;
+  for (const label of ["m", "cm", "mm"]) {
+    const smaller = unitNamed(label, css);
+    if (smaller === undefined || d.compare(smaller.factor, unit.factor) >= 0) continue;
+    const moved = convertTo(value, smaller);
+    const movedSize = amountOf(moved);
+    if (d.compare(d.compare(movedSize, d.zero) < 0 ? d.neg(movedSize) : movedSize, d.one) >= 0) return moved;
+  }
+  return value;
 }
 
 function isWord(token: Read | undefined, word: string): boolean {
@@ -260,17 +331,13 @@ function expression(tokens: readonly Read[], start?: Value): Value {
         value = d.mul(value, d.fromInt(10n ** scaleWord));
         at += 1;
       }
-      if (word("°") || word("degrees") || word("degree")) {
-        at += 1;
-        return number(d.mul(value, degree));
-      }
       // A % against the number, or the word percent, makes a percent. A % after a space converts instead.
       const after = peek();
       if ((after?.t === "op" && after.o === "%" && !after.spaced) || word("percent")) {
         at += 1;
         return percent(exact(d.div(value, d.fromInt(100n))));
       }
-      return number(value, token.notation);
+      return quantity(number(value, token.notation));
     }
     if (token.t !== "word") throw new Unreadable("a mark");
     const w = token.w;
@@ -343,8 +410,54 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       return combine(a, parse(20), (x, y) => d.sub(x, d.mul(d.round(exact(d.div(x, y)), 0, "floor"), y)));
     }
     const fn = functions[w];
-    if (fn) return number(fn(amountOf(op("(") ? primary() : parse(40))));
+    if (fn) {
+      const arg = op("(") ? primary() : parse(40);
+      const unit = unitOf(arg);
+      // An angle goes in as radians, so sin 45° and sin(90 degrees) read as written.
+      return number(fn(unit && sameDims(unit.dims, { angle: 1 }) ? baseOf(amountOf(arg), unit) : amountOf(arg)));
+    }
+    // A unit with no number, as `km` in `km m`, is one of it.
+    const bare = unitAt(-1);
+    if (bare) {
+      at += bare.length - 1;
+      return { kind: "number", value: d.one, written: false, unit: bare.unit, bare: true };
+    }
     throw new Unreadable(`word ${w}`);
+  }
+
+  /** The unit the words at `k` name, with `sq`, `square`, `cu` or `cubic` before a length, and how many words it takes. */
+  function unitAt(k: number): { readonly unit: Unit; readonly length: number } | undefined {
+    const first = peek(k);
+    if (first?.t !== "word") return undefined;
+    if (["sq", "square", "cu", "cubic", "cb"].includes(first.w)) {
+      const next = peek(k + 1);
+      const base = next?.t === "word" ? unitNamed(next.raw, css) : undefined;
+      const raised = base === undefined ? undefined : powerOf(base, first.w === "sq" || first.w === "square" ? 2 : 3);
+      return raised === undefined ? undefined : { unit: raised, length: 2 };
+    }
+    const unit = unitNamed(first.raw, css);
+    return unit === undefined ? undefined : { unit, length: 1 };
+  }
+
+  /** A number takes the unit after it, and Numi's `1 meter 20 cm` reads in its last unit. */
+  function quantity(value: Value): Value {
+    if (value.kind !== "number") return value;
+    const found = unitAt(0);
+    if (found === undefined) return value;
+    at += found.length;
+    let unit = found.unit;
+    let amount = value.value;
+    for (let next = peek(); next?.t === "num"; next = peek()) {
+      const named = peek(1);
+      let more = named?.t === "word" ? unitNamed(named.raw, css) : undefined;
+      // After hours, m and s are minutes and seconds, as in 12h 30m.
+      if (named?.t === "word" && sameDims(unit.dims, { time: 1 }) && (named.w === "m" || named.w === "s")) more = unitNamed(named.w === "m" ? "min" : "s", css);
+      if (more === undefined || !sameDims(more.dims, unit.dims)) break;
+      at += 2;
+      amount = fromBase(d.add(baseOf(amount, unit), baseOf(exact(d.parseDecimal(next.digits)), more)), more);
+      unit = more;
+    }
+    return { kind: "number", value: amount, written: value.written, unit };
   }
 
   /** The value after `as`, `to`, `in` or `into`. */
@@ -356,6 +469,24 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (word("number") || word("decimal") || word("dec")) {
       at += 1;
       return number(amountOf(value), value.written);
+    }
+    // Soulver's `meters in 10 km` and `seconds in a day` measure what follows in the unit before `in`.
+    if (value.kind === "number" && value.bare && value.unit && (peek()?.t === "num" || word("a"))) {
+      if (word("a")) at += 1;
+      return convertTo(parse(2), value.unit);
+    }
+    const found = unitAt(0);
+    if (found) {
+      at += found.length;
+      let target = found.unit;
+      if (op("/")) {
+        const per = unitAt(1);
+        if (per) {
+          at += 1 + per.length;
+          target = productOf(target, per.unit, -1);
+        }
+      }
+      return convertTo(value, target);
     }
     throw new Unreadable("conversion");
   }
@@ -395,6 +526,22 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     }
     if (token.t !== "word") return null;
     const w = token.w;
+    // Two unit words, as `km m`, convert the first into the second.
+    if (left.kind === "number" && left.bare && binds(1)) {
+      const found = unitAt(0);
+      if (found && at + found.length === tokens.length) {
+        at += found.length;
+        return convertTo(left, found.unit);
+      }
+    }
+    // `5 km cast miles` changes the unit and keeps the number.
+    if (w === "cast" && binds(1)) {
+      at += 1;
+      const found = unitAt(0);
+      if (found === undefined) throw new Unreadable("cast to what");
+      at += found.length;
+      return withUnit(amountOf(left), found.unit, left.written);
+    }
     if ((w === "plus" || w === "with") && binds(10)) return binary(1, 10, plus);
     if (w === "and" && binds(9)) return binary(1, 9, plus);
     if ((w === "minus" || w === "subtract" || w === "without") && binds(10)) return binary(1, 10, minus);
@@ -503,18 +650,22 @@ function withNames(tokens: readonly Token[], names: ReadonlyMap<string, Value>, 
   return { reads, usedPrev };
 }
 
+/** A word the parser reads, a unit, or a word that builds one. */
+const known = (token: { readonly w: string; readonly raw: string }): boolean =>
+  vocabulary.has(token.w) || unitNamed(token.raw, css) !== undefined || ["sq", "square", "cu", "cubic", "cb", "cast"].includes(token.w);
+
 /** Tokens with prose taken out: a parenthesis that holds a word Margin does not read, such words, and stray marks. */
 function withoutProse(tokens: readonly Read[]): Read[] {
   const out: Read[] = [];
   for (let at = 0; at < tokens.length; at += 1) {
     const token = tokens[at];
-    if (token === undefined || token.t === "mark" || (token.t === "word" && !vocabulary.has(token.w))) continue;
+    if (token === undefined || token.t === "mark" || (token.t === "word" && !known(token))) continue;
     if (token.t === "op" && token.o === "(") {
       const close = tokens.findIndex((other, k) => k > at && other.t === "op" && other.o === ")");
       const inside = close < 0 ? [] : tokens.slice(at + 1, close);
       const before = out.at(-1);
       const call = before?.t === "word" && before.w in functions;
-      if (!call && inside.some((other) => other.t === "word" && !vocabulary.has(other.w))) {
+      if (!call && inside.some((other) => other.t === "word" && !known(other))) {
         at = close;
         continue;
       }
@@ -533,7 +684,9 @@ function readTokens(tokens: readonly Read[], start?: Value): Value {
     }
   }
   let end = tokens.length;
-  while (end > 0 && tokens[end - 1]?.t === "word") {
+  // A unit at the end is part of the expression, never prose, so `5 km + 3 kg` does not read as 5 km + 3.
+  const prose = (token: Read | undefined) => token?.t === "word" && unitNamed(token.raw, css) === undefined;
+  while (end > 0 && prose(tokens[end - 1])) {
     try {
       return expression(tokens.slice(0, end), start);
     } catch (error) {
@@ -560,6 +713,7 @@ function read(tokens: readonly Read[], start?: Value): Value | null {
 
 function shown(value: Value, env: Env, declared = false): string {
   if (value.kind === "percent") return formatPercent(value.ratio);
+  if (value.kind === "number" && value.unit) return formatQuantity(value.value, value.unit);
   return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format, declared) : formatNumber(value.value, value.written, env.format);
 }
 
@@ -570,6 +724,9 @@ const valueOf = (result: LineResult | undefined): Value | undefined => (result =
  * Lines outside every scope, and lines Margin cannot read, show no answer.
  */
 export function evaluate(lines: readonly string[], scopes: readonly Scope[], env: Env): LineResult[] {
+  css = defaultCss;
+  /** The sizes to put back after a line that set its own density. */
+  let lineCss: Css | null = null;
   const results: LineResult[] = lines.map(() => ({ kind: "none" }));
   const names = new Map<string, Value>();
 
@@ -601,11 +758,17 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
         const values = over.map((at) => valueOf(results[at])).filter((value): value is Value => value !== undefined);
         const first = values[0];
         if (first === undefined) return { kind: "none" };
-        const sum = values.slice(1).reduce((total, value) => combine(total, value, d.add), first);
+        const sum = values.slice(1).reduce((total, value) => addValues(total, value, 1), first);
         const value = line.op === "average" ? withAmount(sum, exact(d.div(amountOf(sum), d.fromInt(BigInt(values.length))))) : sum;
         return { kind: "aggregate", op: line.op, value, shown: shown(value, env), over };
       }
-      const tokens = lex(line.text);
+      // `at 326 ppi` sets the screen density for this line alone.
+      const density = /\s+at\s+(\d+(?:\.\d+)?)\s*ppi\b/i.exec(line.text);
+      if (density) {
+        lineCss = css;
+        css = { ...css, ppi: exact(d.parseDecimal(density[1] ?? "")) };
+      }
+      const tokens = lex(density ? line.text.replace(density[0], "") : line.text);
       const first = tokens[0];
       const continues = line.assign === undefined && first !== undefined && ((first.t === "op" && continuing.has(first.o)) || (first.t === "word" && continuing.has(first.w)));
       if (continues && prev === undefined) return { kind: "none" };
@@ -615,6 +778,13 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
       const uses = usedPrev || continues ? [prevAt] : [];
       if (line.assign === undefined) return { kind: "answer", value, shown: shown(value, env), uses };
       const { name, op } = line.assign;
+      // `em = 20px` and `ppi = 326` set CSS sizes for the lines below, as Numi's do.
+      if (name === "em" || name === "ppi") {
+        const px = unitNamed("px", css);
+        if (name === "em" && px !== undefined) css = { ...css, emPx: amountOf(convertTo(value, px)) };
+        if (name === "ppi") css = { ...css, ppi: amountOf(value) };
+        return { kind: "assign", name, value, shown: shown(value, env, true) };
+      }
       if (op !== "=") {
         const held = names.get(name);
         if (held === undefined) return { kind: "none" };
@@ -629,7 +799,13 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
   }
 
   for (const scope of [...scopes].sort((a, b) => a.from - b.from)) {
-    for (let index = scope.from; index < Math.min(scope.to, lines.length); index += 1) results[index] = lineResult(index, scope.from);
+    for (let index = scope.from; index < Math.min(scope.to, lines.length); index += 1) {
+      results[index] = lineResult(index, scope.from);
+      if (lineCss !== null) {
+        css = lineCss;
+        lineCss = null;
+      }
+    }
   }
   return results;
 }

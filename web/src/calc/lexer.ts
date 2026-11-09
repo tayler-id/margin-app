@@ -2,7 +2,7 @@
 export type Token =
   /** `digits` is the value in base 10, and `scale` the power of ten a suffix such as k or M adds. */
   | { readonly t: "num"; readonly digits: string; readonly scale: number; readonly notation: boolean }
-  | { readonly t: "word"; readonly w: string }
+  | { readonly t: "word"; readonly w: string; readonly raw: string }
   | { readonly t: "cur"; readonly code: string }
   | { readonly t: "op"; readonly o: string; readonly spaced: boolean }
   /** A character no rule reads, which counts as prose. */
@@ -64,9 +64,9 @@ export function lex(line: string): Token[] {
       out.push({ t: "num", digits: decimal[0].replaceAll(",", ""), scale: scale ?? 0, notation: scale !== undefined });
       continue;
     }
-    const word = /^(?:[A-Za-zπ][A-Za-z0-9π]*|°)/.exec(rest);
+    const word = /^(?:[A-Za-zπ][A-Za-z0-9π]*|°[CFcf](?![A-Za-z])|°)/.exec(rest);
     if (word) {
-      out.push({ t: "word", w: word[0] === "π" ? "pi" : word[0].toLowerCase() });
+      out.push({ t: "word", w: word[0] === "π" ? "pi" : word[0].toLowerCase(), raw: word[0] });
       at += word[0].length;
       continue;
     }

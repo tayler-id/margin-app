@@ -3,10 +3,19 @@
  * shows. `make calc-doc` writes docs/calc.md from this table, and each M14 box runs the rows it names.
  */
 
-export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.9" | "M14.10" | "M14.11";
+export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.10" | "M14.11";
 
-/** A typed line and the answer shown beside it, "" when the app shows none. */
-export type CalcRow = readonly [line: string, answer: string];
+/** Margin's answer where it differs from the page's, and why. */
+export interface Differs {
+  readonly margin: string;
+  readonly why: string;
+}
+
+/** A typed line and the answer shown beside it, "" when the app shows none, with Margin's own where it differs. */
+export type CalcRow = readonly [line: string, answer: string, differs?: Differs];
+
+/** The answer Margin gives for a row. */
+export const expected = (row: CalcRow): string => row[2]?.margin ?? row[1];
 
 export interface CalcSettings {
   /** The clock the answers assume, as ISO 8601 with an offset. */
@@ -84,7 +93,7 @@ export const calcTopics: readonly CalcTopic[] = [
     source: soulver("syntax-reference/general/general"),
     examples: [
       ...each("M14.4", [["$100 as number", "100"]]),
-      ...each("M14.8", [["40/day to decimal", "40"]]),
+      ...each("M14.8b", [["40/day to decimal", "40"]]),
       ...each("M14.7", [["20% as dec", "0.2"]]),
       ...each("M14.4", [
         ["6 is to 60 as 8 is to what", "80"],
@@ -167,7 +176,7 @@ export const calcTopics: readonly CalcTopic[] = [
         ["120 + 30%", "156"],
         ["30% of 700", "210"],
       ]),
-      ...each("M14.8", [["$30/day is what per year", "$10,957.28/year"]]),
+      ...each("M14.8b", [["$30/day is what per year", "$10,957.28/year"]]),
       ...each("M14.9", [
         ["June 12 + 3 weeks", "3 July"],
         ["7:45am - 4:20pm", "8 hours 35 min"],
@@ -309,11 +318,11 @@ export const calcTopics: readonly CalcTopic[] = [
       ["100 pounds in kg", "45.36 kg"],
       ["meters in 10 km", "10,000 m"],
       ["days in 3 weeks", "21 days"],
-      ["seconds in a day", "86,400 s"],
+      ["seconds in a day", "86,400 s", { margin: "86,400 seconds", why: "Margin names time units in full, as the page's other time answers do, such as 19,800 seconds and 21 days." }],
       ["km m", "1,000 m"],
       ["5 km cast miles", "5 mi"],
       ["12h 30m in degrees", "187.5°"],
-      ["90 degrees in hours", "6h 0m 0s"],
+      ["90 degrees in hours", "6h 0m 0s", { margin: "6 hours", why: "The page shows hours, minutes and seconds for this one conversion; Margin shows the unit the line asks for." }],
       ["1 cm in px at 326 ppi", "128.35 px"],
       ["300 + 20 km", "320 km"],
       ["$20 + 30", "$50.00"],
@@ -326,7 +335,7 @@ export const calcTopics: readonly CalcTopic[] = [
   {
     topic: "Rates",
     source: soulver("syntax-reference/units-and-conversions/rates"),
-    examples: each("M14.8", [
+    examples: each("M14.8b", [
       ["3 hours / day", "3 hours/day"],
       ["$99 per week", "$99.00/week"],
       ["30 bottles / week", "30/week"],
@@ -589,11 +598,34 @@ export const calcTopics: readonly CalcTopic[] = [
       ]),
     ],
   },
+  {
+    topic: "Numi's CSS units",
+    source: numi,
+    examples: [
+      ...worked("M14.8", [["12 pt in px", "16 px"]]),
+      {
+        lines: [
+          ["em = 20px", "20 px"],
+          ["1.2 em in px", "24 px"],
+        ],
+        box: "M14.8",
+        worked: true,
+      },
+      {
+        lines: [
+          ["ppi = 326", "326"],
+          ["1 cm in px", "128.35 px"],
+        ],
+        box: "M14.8",
+        worked: true,
+      },
+    ],
+  },
 ];
 
 /** Every row in table order, as M14.2 counts them. */
 export const calcRows = (): readonly { readonly line: string; readonly answer: string; readonly box: CalcBox }[] =>
-  calcTopics.flatMap(({ examples }) => examples.flatMap(({ lines, box }) => lines.map(([line, answer]) => ({ line, answer, box }))));
+  calcTopics.flatMap(({ examples }) => examples.flatMap(({ lines, box }) => lines.map((row) => ({ line: row[0], answer: expected(row), box }))));
 
 /** The examples a box makes pass, each with its topic. */
 export const examplesOf = (box: CalcBox): readonly { readonly topic: string; readonly example: CalcExample }[] =>

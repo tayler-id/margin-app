@@ -3,12 +3,13 @@ import { calcRows, calcTopics, type CalcExample } from "./fixtures";
 const cell = (text: string) => text.replaceAll("|", "\\|");
 const width = (text: string) => [...text].length;
 
-/** Lines padded so the bars line up, as Soulver's pages and Copy with Answers lay them out. */
+/** Lines padded so the bars line up, as Soulver's pages and Copy with Answers lay them out, then each row where Margin's answer differs. */
 function block(examples: readonly CalcExample[]): string {
   const rows = examples.flatMap((example) => example.lines);
   const wide = Math.max(...rows.map(([line]) => width(line)));
   const lines = rows.map(([line, answer]) => `${line}${" ".repeat(wide - width(line))} |${answer === "" ? "" : ` ${answer}`}`);
-  return ["```text", ...lines, "```"].join("\n");
+  const differ = rows.flatMap(([line, answer, differs]) => (differs ? [`- \`${line}\` answers ${differs.margin} in Margin where the page shows ${answer}. ${differs.why}`] : []));
+  return ["```text", ...lines, "```", ...(differ.length > 0 ? ["", ...differ] : [])].join("\n");
 }
 
 function heading(example: CalcExample): string {
