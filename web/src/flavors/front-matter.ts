@@ -71,6 +71,19 @@ export function connectionOf(text: string): string | undefined {
   }
 }
 
+/** Whether the note's front matter says `calc: true`, which makes the whole note a calculation sheet. */
+export function calcOf(text: string): boolean {
+  const front = split(text);
+  if (!front) return false;
+  if (front.kind === "toml") return /^calc[ \t]*=[ \t]*true[ \t]*$/m.test(front.body);
+  try {
+    const data = load(front.body);
+    return typeof data === "object" && data !== null && (data as Record<string, unknown>).calc === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Front matter on the first line renders nothing. */
 function frontMatterBlock(state: StateBlock, start: number, end: number, silent: boolean): boolean {
   if (start !== 0 || state.blkIndent !== 0) return false;
