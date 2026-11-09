@@ -1,6 +1,6 @@
 import * as d from "./decimal";
 import type { Decimal } from "./decimal";
-import { formatMoney, formatNumber } from "./format";
+import { formatMoney, formatNumber, formatPercent } from "./format";
 import { lex, type Token } from "./lexer";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
@@ -8,7 +8,9 @@ import { strip } from "./strip";
 /** `written` keeps the notation a line wrote, such as `$2k`, for the answer. */
 export type Value =
   | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean }
-  | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean };
+  | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean }
+  /** `ratio` is the fraction of one, so 10% holds 0.1. */
+  | { readonly kind: "percent"; readonly ratio: Decimal; readonly written: boolean };
 
 /** `uses` lists the lines this one read through `prev` or by continuing, and `over` the lines a total read. */
 export type LineResult =
@@ -29,8 +31,13 @@ export interface Env {
 class Unreadable extends Error {}
 
 const number = (value: Decimal, written = false): Value => ({ kind: "number", value, written });
-const amountOf = (value: Value): Decimal => (value.kind === "number" ? value.value : value.amount);
-const withAmount = (like: Value, amount: Decimal): Value => (like.kind === "money" ? { ...like, amount } : { ...like, value: amount });
+const amountOf = (value: Value): Decimal => (value.kind === "number" ? value.value : value.kind === "money" ? value.amount : value.ratio);
+const withAmount = (like: Value, amount: Decimal): Value => {
+  if (like.kind === "money") return { ...like, amount };
+  if (like.kind === "percent") return { ...like, ratio: amount };
+  return { ...like, value: amount };
+};
+const percent = (ratio: Decimal): Value => ({ kind: "percent", ratio, written: false });
 const written = (...values: Value[]) => values.some((value) => value.written);
 
 function exact(value: Decimal | null): Decimal {
@@ -45,6 +52,27 @@ function combine(a: Value, b: Value, f: (x: Decimal, y: Decimal) => Decimal): Va
   const amount = f(amountOf(a), amountOf(b));
   const money = a.kind === "money" ? a : b.kind === "money" ? b : null;
   return money ? { kind: "money", amount, currency: money.currency, written: written(a, b) } : number(amount, written(a, b));
+}
+
+/** + and −, as Soulver reads them: x ± p% scales x, and a sum that starts with a percent stays one, reading a plain number as a fraction of one. */
+function addValues(a: Value, b: Value, sign: 1 | -1): Value {
+  const f = sign === 1 ? d.add : d.sub;
+  if (a.kind === "percent") return percent(f(a.ratio, amountOf(b)));
+  if (b.kind === "percent") return withAmount(a, d.mul(amountOf(a), f(d.one, b.ratio)));
+  return combine(a, b, f);
+}
+
+/** ×: a percent of an amount is a share of it in the amount's kind, as combine gives, but two percents make one. */
+function multiplyValues(a: Value, b: Value): Value {
+  if (a.kind === "percent" && b.kind === "percent") return percent(d.mul(a.ratio, b.ratio));
+  return combine(a, b, d.mul);
+}
+
+/** ÷: a percent over a plain amount stays a percent. Anything else divides as combine does. */
+function divideValues(a: Value, b: Value): Value {
+  const quotient = (x: Decimal, y: Decimal) => exact(d.div(x, y));
+  if (a.kind === "percent" && b.kind !== "percent") return percent(quotient(a.ratio, amountOf(b)));
+  return combine(a, b, quotient);
 }
 
 const integer = (value: Value): bigint => {
@@ -123,8 +151,33 @@ const functions: Readonly<Record<string, (x: Decimal) => Decimal>> = {
   atanh: float(Math.atanh),
 };
 
+const ratioOf = (value: Value | undefined): Decimal => amountOf(need(value));
+/** The change from one amount to another, as a percent of the first. */
+const changeOf = (from: Value | undefined, to: Value | undefined): Value => percent(exact(d.div(d.sub(ratioOf(to), ratioOf(from)), ratioOf(from))));
+/** The whole that `part` is `share` of, in the part's kind. */
+const wholeOf = (part: Value | undefined, share: Decimal): Value => withAmount(need(part), exact(d.div(ratioOf(part), share)));
+
 /** Sentences such as `6 is to 60 as 8 is to what`: literal words, with `$` for an expression. */
 const sentences: readonly (readonly [readonly string[], (slots: Value[]) => Value])[] = [
+  // Before `$ is $, what is $`, which would read `if 20` as its first slot.
+  [["if", "$", "is", "$", ",", "what", "is", "$"], ([a, p, q]) => withAmount(need(a), exact(d.div(d.mul(ratioOf(a), ratioOf(q)), ratioOf(p))))],
+  [["$", "is", "$", "of", "what"], ([a, p]) => wholeOf(a, ratioOf(p))],
+  [["$", "is", "$", "off", "what"], ([a, p]) => wholeOf(a, d.sub(d.one, ratioOf(p)))],
+  [["$", "is", "$", "on", "what"], ([a, p]) => wholeOf(a, d.add(d.one, ratioOf(p)))],
+  [["$", "of", "what", "is", "$"], ([p, b]) => wholeOf(b, ratioOf(p))],
+  [["$", "on", "what", "is", "$"], ([p, b]) => wholeOf(b, d.add(d.one, ratioOf(p)))],
+  [["$", "off", "what", "is", "$"], ([p, b]) => wholeOf(b, d.sub(d.one, ratioOf(p)))],
+  [["$", "is", "$", ",", "what", "is", "$"], ([p, a, b]) => percent(exact(d.div(d.mul(ratioOf(p), ratioOf(b)), ratioOf(a))))],
+  [["$", "to", "$", "is", "what", "%"], ([a, b]) => changeOf(a, b)],
+  [["$", "to", "$", "as", "%"], ([a, b]) => changeOf(a, b)],
+  [["$", "is", "what", "%", "off", "$"], ([a, b]) => percent(exact(d.div(d.sub(ratioOf(b), ratioOf(a)), ratioOf(b))))],
+  [["$", "as", "a", "%", "off", "$"], ([a, b]) => percent(exact(d.div(d.sub(ratioOf(b), ratioOf(a)), ratioOf(b))))],
+  [["$", "is", "what", "%", "on", "$"], ([a, b]) => changeOf(b, a)],
+  [["$", "as", "a", "%", "on", "$"], ([a, b]) => changeOf(b, a)],
+  [["$", "is", "what", "%", "of", "$"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
+  [["$", "as", "a", "%", "of", "$"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
+  [["$", "in", "$", "is", "what", "%"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
+  [["$", "is", "what", "%"], ([a]) => percent(ratioOf(a))],
   [["$", "is", "to", "$", "as", "$", "is", "to", "what"], ([a, b, c]) => proportion(c, b, a)],
   [["$", "is", "to", "$", "as", "what", "is", "to", "$"], ([a, b, x]) => proportion(x, a, b)],
   [["$", "is", "$", "to", "what", "power"], ([a, b]) => number(logBase(amountOf(need(a)), amountOf(need(b))))],
@@ -150,7 +203,11 @@ function isWord(token: Read | undefined, word: string): boolean {
 function fit(pattern: readonly string[], p: number, tokens: readonly Read[], at: number): Read[][] | null {
   if (p === pattern.length) return at === tokens.length ? [] : null;
   const part = pattern[p];
-  if (part !== "$") return isWord(tokens[at], part ?? "") ? fit(pattern, p + 1, tokens, at + 1) : null;
+  if (part !== "$") {
+    const token = tokens[at];
+    const matches = part === "%" || part === "," ? token?.t === "op" && token.o === part : isWord(token, part ?? "");
+    return matches ? fit(pattern, p + 1, tokens, at + 1) : null;
+  }
   for (let end = at + 1; end <= tokens.length; end += 1) {
     const rest = fit(pattern, p + 1, tokens, end);
     if (rest !== null) return [tokens.slice(at, end), ...rest];
@@ -206,6 +263,12 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       if (word("°") || word("degrees") || word("degree")) {
         at += 1;
         return number(d.mul(value, degree));
+      }
+      // A % against the number, or the word percent, makes a percent. A % after a space converts instead.
+      const after = peek();
+      if ((after?.t === "op" && after.o === "%" && !after.spaced) || word("percent")) {
+        at += 1;
+        return percent(exact(d.div(value, d.fromInt(100n))));
       }
       return number(value, token.notation);
     }
@@ -286,6 +349,10 @@ function expression(tokens: readonly Read[], start?: Value): Value {
 
   /** The value after `as`, `to`, `in` or `into`. */
   function convert(value: Value): Value {
+    if (op("%") || word("percent")) {
+      at += 1;
+      return value.kind === "percent" ? value : percent(amountOf(value));
+    }
     if (word("number") || word("decimal") || word("dec")) {
       at += 1;
       return number(amountOf(value), value.written);
@@ -297,21 +364,29 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     const token = peek();
     if (token === undefined) return null;
     const binds = (bp: number) => bp > minBp;
-    const binary = (count: number, bp: number, f: (x: Decimal, y: Decimal) => Decimal, rightBp = bp) => {
+    const binary = (count: number, bp: number, f: (a: Value, b: Value) => Value, rightBp = bp) => {
       at += count;
-      return combine(left, parse(rightBp), f);
+      return f(left, parse(rightBp));
     };
+    const plus = (a: Value, b: Value) => addValues(a, b, 1);
+    const minus = (a: Value, b: Value) => addValues(a, b, -1);
+    const raised = (a: Value, b: Value) => combine(a, b, power);
+    const modulo = (a: Value, b: Value) => combine(a, b, (x, y) => d.sub(x, d.mul(d.round(exact(d.div(x, y)), 0, "floor"), y)));
     const bits = (count: number, bp: number, f: (x: bigint, y: bigint) => bigint) => {
       at += count;
       return whole(f(integer(left), integer(parse(bp))));
     };
     if (token.t === "op") {
       const o = token.o;
-      if ((o === "+" || o === "-") && binds(10)) return binary(1, 10, o === "+" ? d.add : d.sub);
-      if (o === "*" && binds(20)) return binary(1, 20, d.mul);
-      if (o === "/" && binds(20)) return binary(1, 20, (x, y) => exact(d.div(x, y)));
-      if (o === "^" && binds(40)) return binary(1, 40, power, 39);
-      if (o === "(" && binds(20)) return combine(left, primary(), d.mul);
+      if ((o === "+" || o === "-") && binds(10)) return binary(1, 10, o === "+" ? plus : minus);
+      if (o === "*" && binds(20)) return binary(1, 20, multiplyValues);
+      if (o === "/" && binds(20)) return binary(1, 20, divideValues);
+      if (o === "^" && binds(40)) return binary(1, 40, raised, 39);
+      if (o === "(" && binds(20)) return multiplyValues(left, primary());
+      if (o === "%" && token.spaced && binds(1)) {
+        at += 1;
+        return left.kind === "percent" ? left : percent(amountOf(left));
+      }
       if (o === "&" && binds(6)) return bits(1, 6, (x, y) => x & y);
       if (o === "|" && binds(4)) return bits(1, 4, (x, y) => x | y);
       if (o === "<<" && binds(8)) return bits(1, 8, (x, y) => x << y);
@@ -320,15 +395,21 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     }
     if (token.t !== "word") return null;
     const w = token.w;
-    if ((w === "plus" || w === "with") && binds(10)) return binary(1, 10, d.add);
-    if (w === "and" && binds(9)) return binary(1, 9, d.add);
-    if ((w === "minus" || w === "subtract" || w === "without") && binds(10)) return binary(1, 10, d.sub);
-    if ((w === "times" || w === "mul") && binds(20)) return binary(1, 20, d.mul);
-    if (w === "multiplied" && word("by", 1) && binds(20)) return binary(2, 20, d.mul);
-    if ((w === "divided" || w === "divide") && binds(20)) return binary(word("by", 1) ? 2 : 1, 20, (x, y) => exact(d.div(x, y)));
-    if (w === "mod" && binds(20)) return binary(1, 20, (x, y) => d.sub(x, d.mul(d.round(exact(d.div(x, y)), 0, "floor"), y)));
+    if ((w === "plus" || w === "with") && binds(10)) return binary(1, 10, plus);
+    if (w === "and" && binds(9)) return binary(1, 9, plus);
+    if ((w === "minus" || w === "subtract" || w === "without") && binds(10)) return binary(1, 10, minus);
+    if ((w === "times" || w === "mul") && binds(20)) return binary(1, 20, multiplyValues);
+    if (w === "multiplied" && word("by", 1) && binds(20)) return binary(2, 20, multiplyValues);
+    if ((w === "divided" || w === "divide") && binds(20)) return binary(word("by", 1) ? 2 : 1, 20, divideValues);
+    if (w === "mod" && binds(20)) return binary(1, 20, modulo);
+    if (left.kind === "percent" && (w === "of" || w === "on" || w === "off") && binds(25)) {
+      at += 1;
+      const whole = parse(25);
+      const share = w === "of" ? left.ratio : w === "on" ? d.add(d.one, left.ratio) : d.sub(d.one, left.ratio);
+      return withAmount(whole, d.mul(amountOf(whole), share));
+    }
     if (w === "xor" && binds(4)) return bits(1, 4, (x, y) => x ^ y);
-    if (w === "to" && word("the", 1) && word("power", 2) && word("of", 3) && binds(40)) return binary(4, 40, power, 39);
+    if (w === "to" && word("the", 1) && word("power", 2) && word("of", 3) && binds(40)) return binary(4, 40, raised, 39);
     if ((w === "permutation" || w === "combination") && binds(20)) {
       at += 1;
       return whole(choose(integer(left), integer(parse(20)), w === "combination"));
@@ -370,7 +451,7 @@ const vocabulary = new Set([
   ...["plus", "with", "and", "minus", "subtract", "without", "times", "mul", "multiplied", "divided", "divide", "by", "mod", "xor"],
   ...["to", "the", "power", "of", "permutation", "permutations", "combination", "combinations", "as", "in", "into", "number", "decimal", "dec"],
   ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
-  ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree"],
+  ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if"],
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
 const openers = new Set([...Object.keys(functions), "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
@@ -478,6 +559,7 @@ function read(tokens: readonly Read[], start?: Value): Value | null {
 }
 
 function shown(value: Value, env: Env, declared = false): string {
+  if (value.kind === "percent") return formatPercent(value.ratio);
   return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format, declared) : formatNumber(value.value, value.written, env.format);
 }
 
@@ -536,7 +618,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
       if (op !== "=") {
         const held = names.get(name);
         if (held === undefined) return { kind: "none" };
-        value = combine(held, value, op === "+=" ? d.add : d.sub);
+        value = addValues(held, value, op === "+=" ? 1 : -1);
       }
       names.set(name, value);
       return { kind: "assign", name, value, shown: shown(value, env, true) };

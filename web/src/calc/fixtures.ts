@@ -569,6 +569,26 @@ export const calcTopics: readonly CalcTopic[] = [
       },
     ],
   },
+  {
+    topic: "Numi's percentages",
+    source: numi,
+    examples: [
+      ...worked("M14.7", [
+        ["$10 - 40%", "$6.00"],
+        ["20% of $10", "$2.00"],
+        ["5% on $30", "$31.50"],
+        ["$50 as a % of $100", "50%"],
+        ["$70 as a % on $20", "250%"],
+        ["$20 as a % off $70", "71.4285714286%"],
+      ]),
+      ...worked("M14.11", [
+        ["6% off 40 EUR", "€37.60"],
+        ["5% of what is 6 EUR", "€120.00"],
+        ["5% on what is 6 EUR", "€5.71"],
+        ["5% off what is 6 EUR", "€6.32"],
+      ]),
+    ],
+  },
 ];
 
 /** Every row in table order, as M14.2 counts them. */

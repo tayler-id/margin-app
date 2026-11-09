@@ -1,4 +1,4 @@
-import { decimalText, isInteger, round, toBigInt, toNumber, type Decimal } from "./decimal";
+import { decimalText, fromInt, isInteger, mul, round, toBigInt, toNumber, type Decimal } from "./decimal";
 
 const signs: Readonly<Record<string, string>> = { USD: "$", EUR: "€", GBP: "£", RUB: "₽", JPY: "¥" };
 const symbols = ["", "k", "M", "G", "T"];
@@ -52,4 +52,9 @@ export function formatMoney(amount: Decimal, currency: string, written: boolean,
   if (shape.notation && written && wantsNotation(amount, true)) return `${sign}${notation(amount)}`;
   if (declared) return `${sign}${grouped(decimalText(round(amount, places, "half-up")))}`;
   return `${sign}${grouped(fixed(amount, 2))}`;
+}
+
+/** A percent to 10 places, as 71.4285714286%. */
+export function formatPercent(ratio: Decimal): string {
+  return `${grouped(decimalText(round(mul(ratio, fromInt(100n)), places, "half-up")))}%`;
 }
