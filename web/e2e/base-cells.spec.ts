@@ -65,6 +65,8 @@ test("a cell of another note writes that note through native, and ⌘Z and ⇧�
   expect(await flushed(page), "the open note stays as it was").toBeNull();
   await page.keyboard.press("Meta+z");
   await expect.poll(() => sent(page, "undoNoteWrite")).toEqual([{ type: "undoNoteWrite", edit: 7, redo: false }]);
+  await expect.poll(async () => (await sent(page, "evaluateBase")).length, { message: "the table asks again after the undo" }).toBe(3);
+  await expect(view(page).getByRole("button", { name: "status of Plan" }), "the redraw keeps focus on the cell").toBeFocused();
   await page.keyboard.press("Meta+Shift+z");
   await expect.poll(() => sent(page, "undoNoteWrite")).toEqual([
     { type: "undoNoteWrite", edit: 7, redo: false },

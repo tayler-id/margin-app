@@ -65,7 +65,7 @@ const cellKey = (id: string, column: string) => JSON.stringify([id, column]);
  * A cell that edits its note's value of `key` (M28.6). A yes or no value is a checkbox. Any other
  * opens a field on a click, which Return or leaving the field writes and Escape puts back.
  */
-function editableCell(cell: HTMLElement, row: BaseRow, column: string, key: string, label: string, commit: (row: BaseRow, key: string, value: PropertyValue) => void): void {
+function editableCell(cell: HTMLElement, row: BaseRow, column: string, key: string, label: string, commit: (row: BaseRow, key: string, value: PropertyValue, from: HTMLElement, focus: string) => void): void {
   const old = row.values[column];
   if (old && "bool" in old) {
     const box = element("input", "base-check");
@@ -73,7 +73,7 @@ function editableCell(cell: HTMLElement, row: BaseRow, column: string, key: stri
     box.checked = old.bool;
     box.setAttribute("aria-label", label);
     box.dataset.cell = cellKey(row.id, column);
-    box.addEventListener("change", () => commit(row, key, { bool: box.checked }));
+    box.addEventListener("change", () => commit(row, key, { bool: box.checked }, cell, cellKey(row.id, column)));
     cell.append(box);
     return;
   }
@@ -101,7 +101,7 @@ function editableCell(cell: HTMLElement, row: BaseRow, column: string, key: stri
         return;
       }
       field.readOnly = true;
-      commit(row, key, value);
+      commit(row, key, value, cell, cellKey(row.id, column));
     };
     field.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
@@ -121,6 +121,49 @@ function editableCell(cell: HTMLElement, row: BaseRow, column: string, key: stri
   cell.append(button);
 }
 
+/**
+ * The cell, card or base that held focus when its base last drew or wrote. The editor can rebuild a
+ * base's widget from scratch after a write, and that fresh copy finds the cell again by this, but
+ * only in the same pane, so a split view's preview never takes focus from the editor's copy.
+ */
+let focusToKeep: { source: string; inPreview: boolean; cell: string } | undefined;
+
+function keepFocus(container: HTMLElement, yaml: string): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !container.contains(active)) return;
+  const inPreview = container.closest(".preview") !== null;
+  // WebKit hands focus to the base itself when the focused cell goes, which must not replace the cell.
+  if (active === container && focusToKeep?.source === yaml && focusToKeep.inPreview === inPreview) return;
+  focusToKeep = { source: yaml, inPreview, cell: active.dataset.cell ?? "" };
+}
+
+function restoreFocus(container: HTMLElement, yaml: string, body: HTMLElement): void {
+  const wanted = focusToKeep;
+  if (!wanted || wanted.source !== yaml || wanted.inPreview !== (container.closest(".preview") !== null)) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && !container.contains(active)) return;
+  focusToKeep = undefined;
+  const cell = [...body.querySelectorAll<HTMLElement>("[data-cell]")].find((node) => node.dataset.cell === wanted.cell);
+  (cell ?? container).focus({ preventScroll: true });
+}
+
+/**
+ * Writes one key through the host, says why when it could not, and draws every base again. `focus`
+ * names the cell or card to focus once the base draws again. It is passed in, since WebKit on macOS
+ * focuses the base itself, not the button, when the button is clicked.
+ */
+function commitEdit(on: BaseHost, id: string, key: string, value: PropertyValue, from: HTMLElement, focus: string): void {
+  const container = from.closest<HTMLElement>(".base-view");
+  if (container?.dataset.source !== undefined) focusToKeep = { source: container.dataset.source, inPreview: container.closest(".preview") !== null, cell: focus };
+  void on
+    .edit(id, key, value)
+    .catch(() => `Margin could not write ${id}.`)
+    .then((problem) => {
+      if (problem !== null) on.notice(problem);
+      redrawBases();
+    });
+}
+
 function table(base: Base, view: BaseView, reply: BaseRows, on: BaseHost): HTMLElement {
   if (reply.unreadable.length > 0) return element("p", "base-note", `Margin cannot read ${reply.unreadable.join(", ")}, so this base shows no notes.`);
   if (reply.rows.length === 0) return element("p", "base-note", "No notes match.");
@@ -130,15 +173,7 @@ function table(base: Base, view: BaseView, reply: BaseRows, on: BaseHost): HTMLE
   const thead = element("thead", "");
   thead.append(head);
   const body = element("tbody", "");
-  const commit = (row: BaseRow, key: string, value: PropertyValue): void => {
-    void on
-      .edit(row.id, key, value)
-      .catch(() => `Margin could not write ${row.id}.`)
-      .then((problem) => {
-        if (problem !== null) on.notice(problem);
-        redrawBases();
-      });
-  };
+  const commit = (row: BaseRow, key: string, value: PropertyValue, from: HTMLElement, focus: string): void => commitEdit(on, row.id, key, value, from, focus);
   for (const row of view.limit === undefined ? reply.rows : reply.rows.slice(0, view.limit)) {
     const line = element("tr", "");
     const name = shown(row.values["file.name"]) || row.id;
@@ -166,6 +201,214 @@ function table(base: Base, view: BaseView, reply: BaseRows, on: BaseHost): HTMLE
   return scroller;
 }
 
+/** A board's column: the notes that hold one value of the grouping property, or none. */
+interface Lane {
+  title: string;
+  value?: PropertyValue;
+  rows: BaseRow[];
+}
+
+const kindRank = (value: PropertyValue): number => ("number" in value ? 0 : "date" in value ? 1 : "text" in value ? 2 : "bool" in value ? 3 : 4);
+
+/** Numbers by value, days and text in reading order, yes before no. */
+function compareValues(a: PropertyValue, b: PropertyValue): number {
+  const rank = kindRank(a) - kindRank(b);
+  if (rank !== 0) return rank;
+  if ("number" in a && "number" in b) return a.number - b.number;
+  if ("bool" in a && "bool" in b) return Number(b.bool) - Number(a.bool);
+  return shown(a).localeCompare(shown(b), undefined, { numeric: true });
+}
+
+/** One lane for each value in sorted order, then one for the notes without the property, or with it empty, when there are any. */
+function lanesOf(rows: BaseRow[], column: string, title: string): Lane[] {
+  const found = new Map<string, { value: PropertyValue; rows: BaseRow[] }>();
+  const without: BaseRow[] = [];
+  for (const row of rows) {
+    const value = row.values[column];
+    if (value === undefined || ("text" in value && value.text === "")) {
+      without.push(row);
+      continue;
+    }
+    const id = JSON.stringify(value);
+    const lane = found.get(id) ?? { value, rows: [] };
+    lane.rows.push(row);
+    found.set(id, lane);
+  }
+  const lanes: Lane[] = [...found.values()].sort((a, b) => compareValues(a.value, b.value)).map(({ value, rows: held }) => ({ title: shown(value), value, rows: held }));
+  return without.length > 0 ? [...lanes, { title: `No ${title}`, rows: without }] : lanes;
+}
+
+/**
+ * A card's Move menu, drawn under the card so a scroller never clips it. It stays until the board
+ * draws again after the move, so focus can follow the card to its new column.
+ */
+function toggleMenu(card: HTMLElement, mover: HTMLButtonElement, name: string, targets: Lane[], pick: (lane: Lane) => void): void {
+  const open = card.querySelector(".base-menu");
+  if (open) {
+    open.remove();
+    return;
+  }
+  const menu = element("div", "base-menu");
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", `Move ${name} to`);
+  const items = targets.map((lane) => {
+    const item = element("button", "base-menu-item", lane.title);
+    item.type = "button";
+    item.setAttribute("role", "menuitem");
+    item.dataset.cell = mover.dataset.cell;
+    item.addEventListener("click", () => {
+      if (menu.dataset.moving !== undefined) return;
+      menu.dataset.moving = "";
+      pick(lane);
+    });
+    return item;
+  });
+  menu.append(...items);
+  menu.addEventListener("keydown", (event) => {
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      menu.remove();
+      mover.focus();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      items[(at + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+    }
+  });
+  card.append(menu);
+  items[0]?.focus();
+}
+
+/**
+ * Lets a card be dragged onto another column with the pointer (M28.7). A press that moves less than
+ * 4 px stays a click. Escape while dragging puts the card back, and a drag never opens the note.
+ */
+function draggable(card: HTMLElement, own: Lane, lanes: Lane[], drop: (lane: Lane) => void): void {
+  let dragged = false;
+  card.addEventListener(
+    "click",
+    (event) => {
+      if (!dragged) return;
+      dragged = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true,
+  );
+  card.addEventListener("pointerdown", (start) => {
+    if (start.button !== 0) return;
+    const strip = card.closest(".base-board");
+    let ghost: HTMLElement | undefined;
+    let over: HTMLElement | undefined;
+    const laneAt = (x: number, y: number): HTMLElement | undefined => {
+      const hit = document.elementFromPoint(x, y)?.closest<HTMLElement>(".base-column");
+      const lane = hit && strip?.contains(hit) ? lanes[Number(hit.dataset.lane)] : undefined;
+      return lane && lane !== own && lane.value !== undefined ? hit ?? undefined : undefined;
+    };
+    const move = (event: PointerEvent): void => {
+      if (!ghost) {
+        if (Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 4) return;
+        ghost = card.cloneNode(true) as HTMLElement;
+        ghost.classList.add("base-ghost");
+        ghost.removeAttribute("aria-label");
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.style.width = `${card.getBoundingClientRect().width}px`;
+        document.body.append(ghost);
+        card.classList.add("base-dragging");
+        dragged = true;
+      }
+      ghost.style.left = `${event.clientX + 6}px`;
+      ghost.style.top = `${event.clientY + 6}px`;
+      const target = laneAt(event.clientX, event.clientY);
+      if (target === over) return;
+      over?.classList.remove("base-drop");
+      target?.classList.add("base-drop");
+      over = target;
+    };
+    const finish = (dropped: boolean): void => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      ghost?.remove();
+      card.classList.remove("base-dragging");
+      over?.classList.remove("base-drop");
+      const lane = dropped && over ? lanes[Number(over.dataset.lane)] : undefined;
+      if (lane) drop(lane);
+    };
+    const up = (): void => finish(true);
+    const cancel = (): void => finish(false);
+    const key = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape" || !ghost) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish(false);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+  });
+}
+
+/**
+ * A board (M28.7): a column for each value of `groupBy`, cards in the rows' order, and each card's
+ * other columns as small lines. Moving a card, by drag or by its Move menu, sets that property in
+ * the card's note through the same edit a cell makes. A column of notes without the value takes no move.
+ */
+function boardOf(base: Base, view: BaseView, groupBy: string, reply: BaseRows, on: BaseHost): HTMLElement {
+  if (reply.unreadable.length > 0) return element("p", "base-note", `Margin cannot read ${reply.unreadable.join(", ")}, so this base shows no notes.`);
+  if (reply.rows.length === 0) return element("p", "base-note", "No notes match.");
+  const key = keyOf(groupBy);
+  const lanes = lanesOf(view.limit === undefined ? reply.rows : reply.rows.slice(0, view.limit), groupBy, heading(base, groupBy));
+  const strip = element("div", "base-board");
+  lanes.forEach((lane, at) => {
+    const column = element("section", "base-column");
+    column.setAttribute("role", "group");
+    column.setAttribute("aria-label", lane.title);
+    column.dataset.lane = String(at);
+    const head = element("header", "base-column-head");
+    head.append(element("span", "base-column-name", lane.title), element("span", "base-column-count", String(lane.rows.length)));
+    const list = element("ul", "base-cards");
+    const targets = key === undefined ? [] : lanes.filter((other) => other !== lane && other.value !== undefined);
+    for (const row of lane.rows) {
+      const name = shown(row.values["file.name"]) || row.id;
+      const card = element("li", "base-card");
+      card.setAttribute("aria-label", name);
+      const top = element("div", "base-card-top");
+      const link = element("button", "base-open", name);
+      link.type = "button";
+      link.addEventListener("click", () => on.open(row.id));
+      top.append(link);
+      const move = (target: Lane): void => {
+        if (key !== undefined && target.value !== undefined) commitEdit(on, row.id, key, target.value, card, cellKey(row.id, "move"));
+      };
+      if (targets.length > 0) {
+        const mover = element("button", "base-move", "⋯");
+        mover.type = "button";
+        mover.setAttribute("aria-label", `Move ${name}`);
+        mover.dataset.cell = cellKey(row.id, "move");
+        mover.addEventListener("click", () => toggleMenu(card, mover, name, targets, move));
+        top.append(mover);
+        draggable(card, lane, lanes, move);
+      }
+      card.append(top);
+      for (const column of view.order) {
+        const value = row.values[column];
+        if (column === "file.name" || column === groupBy || value === undefined) continue;
+        const line = element("div", "base-card-line");
+        line.append(element("span", "base-card-key", heading(base, column)), element("span", "", shown(value)));
+        card.append(line);
+      }
+      list.append(card);
+    }
+    column.append(head, list);
+    strip.append(column);
+  });
+  return strip;
+}
+
 /**
  * Draws a base's first view into `container` (M28.5): its name, what it keeps as Not supported, and a
  * table native fills, whose cells edit their notes (M28.6). The base's own YAML is never written.
@@ -177,13 +420,11 @@ export function drawBase(container: HTMLElement, yaml: string): void {
     return;
   }
   delete container.dataset.waiting;
-  const active = document.activeElement;
-  const focused = active instanceof HTMLElement && container.contains(active) ? (active.dataset.cell ?? "") : undefined;
+  keepFocus(container, yaml);
   container.replaceChildren();
   container.classList.add("base-view");
   container.dataset.source = yaml;
   container.tabIndex = -1;
-  if (focused !== undefined) container.focus({ preventScroll: true });
   container.onkeydown = (event) => {
     if (!event.metaKey || event.key.toLowerCase() !== "z" || event.target instanceof HTMLInputElement && event.target.type !== "checkbox") return;
     event.preventDefault();
@@ -209,13 +450,18 @@ export function drawBase(container: HTMLElement, yaml: string): void {
   container.append(body);
   const on = host;
   if (!on) return;
+  const groupBy = view.groupBy;
+  if (view.type === "board" && groupBy === undefined) {
+    body.replaceChildren(element("p", "base-note", "This board needs groupBy to sort its cards into columns."));
+    return;
+  }
+  const columns = view.type !== "board" || groupBy === undefined || view.order.includes(groupBy) ? view.order : [...view.order, groupBy];
   void on
-    .evaluate(view.filter, view.order)
+    .evaluate(view.filter, columns)
     .catch((): BaseRows => ({ rows: [], unreadable: [] }))
     .then((reply) => {
-      body.replaceChildren(table(base, view, reply, on));
-      if (focused === undefined || document.activeElement !== container) return;
-      [...body.querySelectorAll<HTMLElement>("[data-cell]")].find((node) => node.dataset.cell === focused)?.focus({ preventScroll: true });
+      body.replaceChildren(view.type === "board" && groupBy !== undefined ? boardOf(base, view, groupBy, reply, on) : table(base, view, reply, on));
+      if (container.contains(body)) restoreFocus(container, yaml, body);
     });
 }
 

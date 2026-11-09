@@ -1059,6 +1059,134 @@ body {
   margin: 0;
 }
 
+/* M28.7: a board's columns sit side by side with a hairline between them, and cards are rows split by
+   hairlines, never boxes. */
+.base-board {
+  display: flex;
+  max-height: 360px;
+  overflow: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.base-column {
+  box-sizing: border-box;
+  flex: 1 0 132px;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.base-column + .base-column {
+  border-left: 1px solid var(--hairline);
+}
+
+.base-column.base-drop {
+  background: var(--field-focus);
+}
+
+.base-column-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.base-column-name {
+  font-weight: 600;
+}
+
+.base-column-count {
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.base-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.base-card {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--hairline);
+  cursor: grab;
+}
+
+.base-card.base-dragging {
+  opacity: 0.4;
+}
+
+.base-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.base-card .base-open {
+  text-align: left;
+}
+
+.base-card-line {
+  display: flex;
+  gap: 6px;
+  color: var(--secondary-label);
+  font-size: 11px;
+}
+
+.base-card-key {
+  color: var(--tertiary-label);
+}
+
+.base-move,
+.base-menu-item {
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  outline: none;
+}
+
+.base-move {
+  padding: 0 4px;
+  color: var(--secondary-label);
+}
+
+.base-move:hover,
+.base-move:focus-visible {
+  background: var(--field-focus);
+  color: var(--label);
+}
+
+.base-menu {
+  display: grid;
+  margin-top: 4px;
+  padding: 2px 0 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.base-menu-item {
+  padding: 2px 6px;
+  color: var(--label);
+  text-align: left;
+}
+
+.base-menu-item:hover,
+.base-menu-item:focus {
+  background: var(--field-focus);
+}
+
+.base-ghost {
+  position: fixed;
+  z-index: 20;
+  padding: 5px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--sheet-surface);
+  font-size: 12px;
+  pointer-events: none;
+}
+
 pre.base-source.base-drawn {
   display: none;
 }

@@ -16,6 +16,15 @@ test("renders a note on the editor page", async ({ page }) => {
   await page.emulateMedia({ colorScheme: appearance });
   await page.setViewportSize({ width: Number(required("LOOK_WIDTH")), height: Number(required("LOOK_HEIGHT")) });
   await openEditorPage(page);
+  // ROWS=<file> answers a base's evaluateBase with the rows in that file, as native would.
+  if (process.env.LOOK_ROWS) {
+    const rows: unknown = JSON.parse(readFileSync(process.env.LOOK_ROWS, "utf8"));
+    await page.evaluate((answer) => {
+      const margin = (window as unknown as { webkit: { messageHandlers: { margin: { postMessage(message: { type: string }): unknown } } } }).webkit.messageHandlers.margin;
+      const previous = margin.postMessage;
+      margin.postMessage = (message) => (message.type === "evaluateBase" ? Promise.resolve(answer) : previous(message));
+    }, rows);
+  }
   if (process.env.LOOK_HIDE) {
     await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true } });
   }
