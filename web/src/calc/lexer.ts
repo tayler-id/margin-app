@@ -5,6 +5,8 @@ export type Token =
   | { readonly t: "word"; readonly w: string; readonly raw: string }
   | { readonly t: "cur"; readonly code: string }
   | { readonly t: "op"; readonly o: string; readonly spaced: boolean }
+  /** A numeric date with a four-digit year: `a` and `b` in the order written, or month and day for ISO. */
+  | { readonly t: "date"; readonly a: number; readonly b: number; readonly y: number; readonly iso: boolean }
   /** A character no rule reads, which counts as prose. */
   | { readonly t: "mark" };
 
@@ -37,6 +39,19 @@ export function lex(line: string): Token[] {
     if (sign) {
       out.push({ t: "cur", code: sign[1] });
       at += sign[0].length;
+      continue;
+    }
+    const iso = /^(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(rest);
+    if (iso) {
+      out.push({ t: "date", a: Number(iso[2]), b: Number(iso[3]), y: Number(iso[1]), iso: true });
+      at += iso[0].length;
+      continue;
+    }
+    // Only with a four-digit year, so 20/200/5 stays a division.
+    const numeric = /^(\d{1,2})([/.])(\d{1,2})\2(\d{4})(?!\d)/.exec(rest);
+    if (numeric) {
+      out.push({ t: "date", a: Number(numeric[1]), b: Number(numeric[3]), y: Number(numeric[4]), iso: false });
+      at += numeric[0].length;
       continue;
     }
     const based = /^0([xbo])([0-9a-f]+)\b/i.exec(rest);

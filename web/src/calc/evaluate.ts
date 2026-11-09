@@ -1,6 +1,7 @@
 import * as d from "./decimal";
 import type { Decimal } from "./decimal";
 import { formatMoney, formatNumber, formatPercent, formatQuantity } from "./format";
+import { addDays, addMonths, compareCivil, dayNumber, dayOfYear, daysInMonth, easter, formatCivil, formatPattern, fromDayNumber, isoWeek, span, spanText, todayIn, weekday, type Civil } from "./dates";
 import { lex, type Token } from "./lexer";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
@@ -9,11 +10,20 @@ import { defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, typ
 /** `written` keeps the notation a line wrote, such as `$2k`, for the answer. */
 export type Value =
   /** `bare` marks a unit written without a number, as `meters` in `meters in 10 km`. */
-  | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean; readonly unit?: Unit; readonly bare?: boolean }
+  | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean; readonly unit?: Unit; readonly bare?: boolean; readonly parts?: readonly Part[] }
   /** `per` makes money a rate, as $99/week. */
   | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean; readonly per?: Unit }
   /** `ratio` is the fraction of one, so 10% holds 0.1. */
-  | { readonly kind: "percent"; readonly ratio: Decimal; readonly written: boolean };
+  | { readonly kind: "percent"; readonly ratio: Decimal; readonly written: boolean }
+  | { readonly kind: "date"; readonly date: Civil; readonly written: boolean }
+  /** The time between two dates, with `through` counting the last day too. */
+  | { readonly kind: "span"; readonly from: Civil; readonly to: Civil; readonly inclusive: boolean; readonly written: boolean };
+
+/** One amount of a stacked duration, as 3 years in `3 years 2 months`, kept so a date adds each in calendar order. */
+export interface Part {
+  readonly amount: Decimal;
+  readonly unit: Unit;
+}
 
 /** `uses` lists the lines this one read through `prev` or by continuing, and `over` the lines a total read. */
 export type LineResult =
@@ -28,6 +38,9 @@ type Read = Token | { readonly t: "value"; readonly value: Value };
 export interface Env {
   readonly locale: string;
   readonly format: { readonly notation: boolean };
+  /** The clock in milliseconds since 1970 and the Mac's time zone, now and here unless a test fixes them. */
+  readonly now?: number;
+  readonly zone?: string;
 }
 
 /** A line Margin cannot read, which shows no answer. */
@@ -35,14 +48,26 @@ class Unreadable extends Error {}
 
 /** The CSS sizes for the line being read, which `em = ` and `ppi = ` lines and `at 326 ppi` change. */
 let css: Css = defaultCss;
+/** Today where the Mac is, and the region dates are written for. */
+let clock: { today: Civil; locale: string } = { today: { y: 1970, m: 1, d: 1 }, locale: "en_US" };
 
 const number = (value: Decimal, written = false): Value => ({ kind: "number", value, written });
-const amountOf = (value: Value): Decimal => (value.kind === "number" ? value.value : value.kind === "money" ? value.amount : value.ratio);
-const withAmount = (like: Value, amount: Decimal): Value => {
+function amountOf(value: Value): Decimal {
+  if (value.kind === "number") return value.value;
+  if (value.kind === "money") return value.amount;
+  if (value.kind === "percent") return value.ratio;
+  throw new Unreadable("a date has no amount");
+}
+function withAmount(like: Value, amount: Decimal): Value {
   if (like.kind === "money") return { ...like, amount };
   if (like.kind === "percent") return { ...like, ratio: amount };
-  return { ...like, value: amount };
-};
+  if (like.kind === "number") return { ...like, value: amount };
+  throw new Unreadable("a date has no amount");
+}
+const dateValue = (date: Civil): Value => ({ kind: "date", date, written: false });
+/** The span between two dates, earlier first, as Soulver reads `January 10 - February 5`. */
+const spanValue = (a: Civil, b: Civil, inclusive = false): Value => (compareCivil(a, b) <= 0 ? { kind: "span", from: a, to: b, inclusive, written: false } : { kind: "span", from: b, to: a, inclusive, written: false });
+const spanDays = (value: Extract<Value, { kind: "span" }>): number => dayNumber(value.to) - dayNumber(value.from) + (value.inclusive ? 1 : 0);
 const percent = (ratio: Decimal): Value => ({ kind: "percent", ratio, written: false });
 const unitOf = (value: Value): Unit | undefined => (value.kind === "number" ? value.unit : undefined);
 const withUnit = (amount: Decimal, unit: Unit | undefined, written = false): Value => (unit === undefined ? number(amount, written) : { kind: "number", value: amount, written, unit });
@@ -74,7 +99,24 @@ const fromBase = (base: Decimal, unit: Unit): Decimal => d.sub(exact(d.div(base,
 /** Radians an hour of time turns, 15°, as Soulver's `12h 30m in degrees` counts it. */
 const turn = exact(d.div(exact(d.parseDecimal("3.14159265358979323846264338327950288")), d.fromInt(43200n)));
 
+/** A date with a duration added part by part in calendar order: years and months by the calendar, the rest by days. */
+function addDuration(date: Civil, duration: Value, sign: 1 | -1): Civil {
+  const unit = unitOf(duration);
+  const parts = duration.kind === "number" ? (duration.parts ?? (unit ? [{ amount: duration.value, unit }] : [])) : [];
+  if (parts.length === 0) throw new Unreadable("a date takes a duration");
+  let out = date;
+  for (const part of parts) {
+    if (!sameDims(part.unit.dims, { time: 1 })) throw new Unreadable("a date takes a time");
+    const amount = d.toNumber(part.amount) * sign;
+    if (part.unit.label === "year") out = addMonths(out, Math.round(amount * 12));
+    else if (part.unit.label === "month") out = addMonths(out, Math.round(amount));
+    else out = addDays(out, Math.round((d.toNumber(baseOf(part.amount, part.unit)) * sign) / 86400));
+  }
+  return out;
+}
+
 function convertTo(value: Value, target: Unit): Value {
+  if (value.kind === "span") return convertTo(withUnit(d.fromInt(BigInt(spanDays(value))), unitNamed("days", css)), target);
   const unit = unitOf(value);
   if (unit === undefined) throw new Unreadable("nothing to convert");
   let base = baseOf(amountOf(value), unit);
@@ -98,6 +140,11 @@ function cancelled(rate: Value, time: Value): Value | null {
 
 /** + and −, as Soulver reads them: x ± p% scales x, and a sum that starts with a percent stays one, reading a plain number as a fraction of one. */
 function addValues(a: Value, b: Value, sign: 1 | -1): Value {
+  // A date and a duration make a date, and two dates make the span between them.
+  if (a.kind === "date" && b.kind === "date" && sign === -1) return spanValue(a.date, b.date);
+  if (a.kind === "date") return dateValue(addDuration(a.date, b, sign));
+  if (b.kind === "date" && sign === 1) return dateValue(addDuration(b.date, a, 1));
+  if (b.kind === "date" || a.kind === "span" || b.kind === "span") throw new Unreadable("a date and a number");
   const f = sign === 1 ? d.add : d.sub;
   if (a.kind === "percent") return percent(f(a.ratio, amountOf(b)));
   if (b.kind === "percent") return withAmount(a, d.mul(amountOf(a), f(d.one, b.ratio)));
@@ -270,8 +317,31 @@ const changeOf = (from: Value | undefined, to: Value | undefined): Value => perc
 /** The whole that `part` is `share` of, in the part's kind. */
 const wholeOf = (part: Value | undefined, share: Decimal): Value => withAmount(need(part), exact(d.div(ratioOf(part), share)));
 
+const dateOf = (value: Value | undefined): Civil => {
+  const found = need(value);
+  if (found.kind !== "date") throw new Unreadable("not a date");
+  return found.date;
+};
+/** `days since July 15` and its kin: the span in the unit the sentence names. */
+const spanIn = (unit: Value | undefined, from: Civil, to: Civil): Value => {
+  const target = unitOf(need(unit));
+  if (target === undefined) throw new Unreadable("in what");
+  return convertTo(spanValue(from, to), target);
+};
+
 /** Sentences such as `6 is to 60 as 8 is to what`: literal words, with `$` for an expression. */
 const sentences: readonly (readonly [readonly string[], (slots: Value[]) => Value])[] = [
+  [["week", "of", "year"], () => number(d.fromInt(BigInt(isoWeek(clock.today))))],
+  [["week", "number", "on", "$"], ([x]) => number(d.fromInt(BigInt(isoWeek(dateOf(x)))))],
+  [["day", "number", "on", "$"], ([x]) => number(d.fromInt(BigInt(dayOfYear(dateOf(x)))))],
+  [["day", "of", "year", "on", "$"], ([x]) => number(d.fromInt(BigInt(dayOfYear(dateOf(x)))))],
+  [["day", "of", "month", "on", "$"], ([x]) => number(d.fromInt(BigInt(dateOf(x).d)))],
+  [["day", "of", "year"], () => number(d.fromInt(BigInt(dayOfYear(clock.today))))],
+  [["day", "of", "month"], () => number(d.fromInt(BigInt(clock.today.d)))],
+  [["$", "since", "$"], ([u, x]) => spanIn(u, dateOf(x), clock.today)],
+  [["$", "till", "$"], ([u, x]) => spanIn(u, clock.today, dateOf(x))],
+  [["$", "until", "$"], ([u, x]) => spanIn(u, clock.today, dateOf(x))],
+  [["$", "between", "$", "and", "$"], ([u, x, y]) => spanIn(u, dateOf(x), dateOf(y))],
   // Before `$ is $, what is $`, which would read `if 20` as its first slot.
   [["if", "$", "is", "$", ",", "what", "is", "$"], ([a, p, q]) => withAmount(need(a), exact(d.div(d.mul(ratioOf(a), ratioOf(q)), ratioOf(p))))],
   [["$", "is", "$", "of", "what"], ([a, p]) => wholeOf(a, ratioOf(p))],
@@ -453,11 +523,12 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       const aBigger = d.compare(amountOf(a), amountOf(b)) >= 0;
       return (w === "larger" || w === "greater") === aBigger ? a : b;
     }
-    if (w === "midpoint" && word("between")) {
+    if ((w === "midpoint" || w === "halfway") && word("between")) {
       at += 1;
       const a = parse(9);
       expect("and");
       const b = parse(9);
+      if (a.kind === "date" && b.kind === "date") return dateValue(fromDayNumber(Math.floor((dayNumber(a.date) + dayNumber(b.date)) / 2)));
       return combine(a, b, (x, y) => exact(d.div(d.add(x, y), d.fromInt(2n))));
     }
     if ((w === "gcd" || w === "lcm") && word("of")) {
@@ -491,7 +562,10 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       const arg = op("(") ? primary() : parse(40);
       const unit = unitOf(arg);
       // An angle goes in as radians, so sin 45° and sin(90 degrees) read as written.
-      return number(fn(unit && sameDims(unit.dims, { angle: 1 }) ? baseOf(amountOf(arg), unit) : amountOf(arg)));
+      if (unit && sameDims(unit.dims, { angle: 1 })) return number(fn(baseOf(amountOf(arg), unit)));
+      // Rounding keeps the unit, as round(1 month in days) is 30 days.
+      if (unit && ["round", "ceil", "floor", "abs"].includes(w)) return withUnit(fn(amountOf(arg)), unit);
+      return number(fn(amountOf(arg)));
     }
     // A unit with no number, as `km` in `km m`, is one of it.
     const bare = unitAt(-1);
@@ -523,6 +597,7 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (found === undefined) return value;
     at += found.length;
     let unit = found.unit;
+    const parts: Part[] = [{ amount: value.value, unit }];
     // A unit over a unit, as km/h, binds before × does, so 2 hours * 60 km/h is 120 km.
     if (op("/") && peek(2)?.t !== "num") {
       const per = unitAt(1);
@@ -539,14 +614,28 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       if (named?.t === "word" && sameDims(unit.dims, { time: 1 }) && (named.w === "m" || named.w === "s")) more = unitNamed(named.w === "m" ? "min" : "s", css);
       if (more === undefined || !sameDims(more.dims, unit.dims)) break;
       at += 2;
-      amount = fromBase(d.add(baseOf(amount, unit), baseOf(exact(d.parseDecimal(next.digits)), more)), more);
+      const added = exact(d.parseDecimal(next.digits));
+      parts.push({ amount: added, unit: more });
+      amount = fromBase(d.add(baseOf(amount, unit), baseOf(added, more)), more);
       unit = more;
     }
-    return { kind: "number", value: amount, written: value.written, unit };
+    return { kind: "number", value: amount, written: value.written, unit, ...(parts.length > 1 ? { parts } : {}) };
   }
 
   /** The value after `as`, `to`, `in` or `into`. */
   function convert(value: Value): Value {
+    // A date to a date is the span between them, and 1978 to 2021 the years between.
+    const next = peek();
+    if (value.kind === "date" && next?.t === "value" && next.value.kind === "date") {
+      at += 1;
+      return spanValue(value.date, next.value.date);
+    }
+    const first = value.kind === "number" && !value.unit && d.isInteger(value.value) ? d.toNumber(value.value) : NaN;
+    const last = next?.t === "num" ? Number(next.digits) : NaN;
+    if (first >= 1000 && first <= 9999 && last >= 1000 && last <= 9999) {
+      at += 1;
+      return spanValue({ y: first, m: 1, d: 1 }, { y: last, m: 1, d: 1 });
+    }
     if (op("%") || word("percent")) {
       at += 1;
       return value.kind === "percent" ? value : percent(amountOf(value));
@@ -580,7 +669,7 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       }
     }
     // Soulver's `meters in 10 km` and `seconds in a day` measure what follows in the unit before `in`.
-    if (value.kind === "number" && value.bare && value.unit && (peek()?.t === "num" || word("a"))) {
+    if (value.kind === "number" && value.bare && value.unit && (peek()?.t === "num" || peek()?.t === "value" || word("a"))) {
       if (word("a")) at += 1;
       return convertTo(parse(2), value.unit);
     }
@@ -660,6 +749,24 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       }
     }
     // The rate after `for` or `at` runs to the next + or −, so $30/hour stays one rate.
+    // `3 weeks after March 14, 2019`, `28 days before March 12`, `4 days from now`, `3 days ago`.
+    const lasting = unitOf(left);
+    if ((w === "after" || w === "from" || w === "before") && lasting && sameDims(lasting.dims, { time: 1 }) && binds(15)) {
+      at += 1;
+      const date = parse(15);
+      if (date.kind !== "date") throw new Unreadable("after what");
+      return dateValue(addDuration(date.date, left, w === "before" ? -1 : 1));
+    }
+    if (w === "ago" && lasting && sameDims(lasting.dims, { time: 1 }) && binds(15)) {
+      at += 1;
+      return dateValue(addDuration(clock.today, left, -1));
+    }
+    if (w === "through" && left.kind === "date" && binds(1)) {
+      at += 1;
+      const last = parse(1);
+      if (last.kind !== "date") throw new Unreadable("through what");
+      return spanValue(left.date, last.date, true);
+    }
     if (w === "for" && binds(15)) {
       at += 1;
       return multiplyValues(left, parse(10));
@@ -725,6 +832,7 @@ const vocabulary = new Set([
   ...["to", "the", "power", "of", "permutation", "permutations", "combination", "combinations", "as", "in", "into", "number", "decimal", "dec"],
   ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
   ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if", "per", "at"],
+  ...["after", "before", "ago", "since", "till", "until", "through", "halfway"],
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
 const openers = new Set([...Object.keys(functions), "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
@@ -736,7 +844,7 @@ const totals: Readonly<Record<string, "sum" | "average" | "subtotal">> = { sum: 
 type Line =
   | { readonly kind: "none" }
   | { readonly kind: "total"; readonly op: "sum" | "average" | "subtotal" }
-  | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true };
+  | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true; readonly pattern?: string };
 
 function lineOf(raw: string): Line {
   let text = strip(raw);
@@ -752,6 +860,9 @@ function lineOf(raw: string): Line {
   // Soulver's `time to upload 3GB at 10 MB/s` answers in the largest whole time unit.
   const transfer = /^\s*time to (?:upload|download|copy|transfer|send|move)\s+(.+)$/i.exec(text);
   if (transfer) return { kind: "expression", text: transfer[1] ?? "", wholeTime: true };
+  // `March 12, 2023 as EEEE, MMM d, yyyy` writes the date in that pattern.
+  const pattern = /^(.*\S)\s+as\s+([EMdy][EMdy ,./-]*[EMdy])\s*$/.exec(text);
+  if (pattern && /[EMdy]{2}/.test(pattern[2] ?? "")) return { kind: "expression", text: pattern[1] ?? "", pattern: pattern[2] ?? "" };
   const assign = /^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*(\+=|-=|=)(?!=)\s*(.+)$/.exec(text);
   if (assign) {
     const name = (assign[1] ?? "").toLowerCase().replace(/\s+/g, " ");
@@ -780,6 +891,108 @@ function withNames(tokens: readonly Token[], names: ReadonlyMap<string, Value>, 
     }
   }
   return { reads, usedPrev };
+}
+
+const monthNames = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const weekdayNames = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const monthOf = (w: string): number | undefined => {
+  const at = monthNames.findIndex((name) => name === w || (w.length >= 3 && name.startsWith(w) && (w.length === 3 || w === "sept")));
+  return at < 0 ? undefined : at + 1;
+};
+const weekdayOf = (w: string): number | undefined => {
+  const at = weekdayNames.findIndex((name) => name === w || (w.length >= 3 && name.startsWith(w)));
+  return at < 0 ? undefined : at;
+};
+const dayIn = (n: Read | undefined, m: number, y: number): number | undefined => {
+  if (n?.t !== "num" || !/^\d{1,2}$/.test(n.digits)) return undefined;
+  const day = Number(n.digits);
+  return day >= 1 && day <= daysInMonth(y, m) ? day : undefined;
+};
+const yearIn = (n: Read | undefined): number | undefined => (n?.t === "num" && /^\d{4}$/.test(n.digits) ? Number(n.digits) : undefined);
+/** A date written without a year is this year's, unless that is more than nine months back, as Soulver reads January 12 in December. */
+const yearFor = (m: number, day: number): number => (dayNumber({ y: clock.today.y, m, d: Math.min(day, daysInMonth(clock.today.y, m)) }) < dayNumber(clock.today) - 273 ? clock.today.y + 1 : clock.today.y);
+
+/** Dates written in words or digits, today and its neighbours, weekdays, quarters and holidays, each as one value. */
+function withDates(tokens: readonly Read[]): Read[] {
+  const out: Read[] = [];
+  const date = (c: Civil) => out.push({ t: "value", value: dateValue(c) });
+  for (let at = 0; at < tokens.length; at += 1) {
+    const token = tokens[at];
+    if (token === undefined) continue;
+    if (token.t === "date") {
+      const [m, day] = token.iso || clock.locale === "en_US" ? [token.a, token.b] : [token.b, token.a];
+      if (m >= 1 && m <= 12 && day >= 1 && day <= daysInMonth(token.y, m)) {
+        date({ y: token.y, m, d: day });
+        continue;
+      }
+      throw new Unreadable("no such date");
+    }
+    // 10 June, 12 February 2020
+    const after = tokens[at + 1];
+    const monthAfter = after?.t === "word" ? monthOf(after.w) : undefined;
+    if (token.t === "num" && monthAfter !== undefined) {
+      const y = yearIn(tokens[at + 2]);
+      const day = dayIn(token, monthAfter, y ?? clock.today.y);
+      if (day !== undefined) {
+        date({ y: y ?? yearFor(monthAfter, day), m: monthAfter, d: day });
+        at += y === undefined ? 1 : 2;
+        continue;
+      }
+    }
+    if (token.t !== "word") {
+      out.push(token);
+      continue;
+    }
+    const w = token.w;
+    const m = monthOf(w);
+    if (m !== undefined) {
+      // February 2020 is the whole month.
+      const wholeYear = yearIn(after);
+      if (wholeYear !== undefined) {
+        out.push({ t: "value", value: spanValue({ y: wholeYear, m, d: 1 }, addMonths({ y: wholeYear, m, d: 1 }, 1)) });
+        at += 1;
+        continue;
+      }
+      // June 12, April 1, 2019, January 31 2020
+      const comma = tokens[at + 2]?.t === "op" && (tokens[at + 2] as { o: string }).o === ",";
+      const y = yearIn(tokens[at + (comma ? 3 : 2)]);
+      const day = dayIn(after, m, y ?? clock.today.y);
+      if (day !== undefined) {
+        date({ y: y ?? yearFor(m, day), m, d: day });
+        at += y === undefined ? 1 : comma ? 3 : 2;
+        continue;
+      }
+    }
+    const relative: Readonly<Record<string, number>> = { today: 0, now: 0, yesterday: -1, tomorrow: 1 };
+    const shift = relative[w];
+    if (shift !== undefined) {
+      date(addDays(clock.today, shift));
+      continue;
+    }
+    const day = after?.t === "word" ? weekdayOf(after.w) : undefined;
+    if ((w === "next" || w === "last") && day !== undefined) {
+      const ahead = (day - weekday(clock.today) + 7) % 7 || 7;
+      date(addDays(clock.today, w === "next" ? ahead : ahead - 7 === 0 ? -7 : ahead - 7));
+      at += 1;
+      continue;
+    }
+    if (w === "easter" || w === "christmas") {
+      const y = yearIn(after);
+      const holiday = (year: number) => (w === "easter" ? easter(year) : { y: year, m: 12, d: 25 });
+      const chosen = y ?? (compareCivil(holiday(clock.today.y), clock.today) < 0 ? clock.today.y + 1 : clock.today.y);
+      date(holiday(chosen));
+      if (y !== undefined) at += 1;
+      continue;
+    }
+    const quarter = /^q([1-4])$/.exec(w);
+    if (quarter) {
+      const first: Civil = { y: clock.today.y, m: (Number(quarter[1]) - 1) * 3 + 1, d: 1 };
+      out.push({ t: "value", value: spanValue(first, addMonths(first, 3)) });
+      continue;
+    }
+    out.push(token);
+  }
+  return out;
 }
 
 /** A word the parser reads, a unit, or a word that builds one. */
@@ -820,7 +1033,13 @@ function readTokens(tokens: readonly Read[], start?: Value): Value {
   if (start === undefined) {
     for (const [pattern, make] of sentences) {
       const slots = fit(pattern, 0, tokens, 0);
-      if (slots) return make(slots.map((slot) => expression(slot)));
+      if (!slots) continue;
+      // A sentence whose slots do not read gives way, as `midpoint between March 12 and April 5` fits `$ between $ and $`.
+      try {
+        return make(slots.map((slot) => expression(slot)));
+      } catch (error) {
+        if (!(error instanceof Unreadable)) throw error;
+      }
     }
   }
   let end = tokens.length;
@@ -852,6 +1071,8 @@ function read(tokens: readonly Read[], start?: Value): Value | null {
 }
 
 function shown(value: Value, env: Env, declared = false): string {
+  if (value.kind === "date") return formatCivil(value.date, clock.today, clock.locale);
+  if (value.kind === "span") return spanText(span(value.from, value.inclusive ? addDays(value.to, 1) : value.to));
   if (value.kind === "percent") return formatPercent(value.ratio);
   if (value.kind === "number" && value.unit) return formatQuantity(value.value, value.unit);
   return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format, declared, value.per) : formatNumber(value.value, value.written, env.format);
@@ -878,6 +1099,7 @@ const valueOf = (result: LineResult | undefined): Value | undefined => (result =
  */
 export function evaluate(lines: readonly string[], scopes: readonly Scope[], env: Env): LineResult[] {
   css = defaultCss;
+  clock = { today: todayIn(env.now ?? Date.now(), env.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone), locale: env.locale };
   /** The sizes to put back after a line that set its own density. */
   let lineCss: Css | null = null;
   const results: LineResult[] = lines.map(() => ({ kind: "none" }));
@@ -926,10 +1148,14 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
       const continues = line.assign === undefined && first !== undefined && ((first.t === "op" && continuing.has(first.o)) || (first.t === "word" && continuing.has(first.w)));
       if (continues && prev === undefined) return { kind: "none" };
       const { reads, usedPrev } = withNames(tokens, names, prev);
-      let value = read(withoutProse(reads), continues ? prev : undefined);
+      let value = read(withoutProse(withDates(reads)), continues ? prev : undefined);
       // A unit with nothing to measure, as `week` left after prose drops away, is no answer.
       if (value === null || isBare(value)) return { kind: "none" };
       if (line.wholeTime) value = wholeTime(value);
+      if (line.pattern !== undefined) {
+        if (value.kind !== "date") return { kind: "none" };
+        return { kind: "answer", value, shown: formatPattern(value.date, line.pattern, clock.locale), uses: [] };
+      }
       const uses = usedPrev || continues ? [prevAt] : [];
       if (line.assign === undefined) return { kind: "answer", value, shown: shown(value, env), uses };
       const { name, op } = line.assign;

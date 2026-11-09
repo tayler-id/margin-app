@@ -3,7 +3,7 @@
  * shows. `make calc-doc` writes docs/calc.md from this table, and each M14 box runs the rows it names.
  */
 
-export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.10" | "M14.11";
+export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11";
 
 /** Margin's answer where it differs from the page's, and why. */
 export interface Differs {
@@ -177,10 +177,8 @@ export const calcTopics: readonly CalcTopic[] = [
         ["30% of 700", "210"],
       ]),
       ...each("M14.8b", [["$30/day is what per year", "$10,957.28/year"]]),
-      ...each("M14.9", [
-        ["June 12 + 3 weeks", "3 July"],
-        ["7:45am - 4:20pm", "8 hours 35 min"],
-      ], september2021),
+      ...each("M14.9", [["June 12 + 3 weeks", "3 July"]], september2021),
+      ...each("M14.9b", [["7:45am - 4:20pm", "8 hours 35 min", { margin: "8 hours 35 minutes", why: "Margin names time units in full, as the page's other time answers do." }]], september2021),
     ],
     leftOut: [
       ["Time in Chicago", "Shows the clock when the page was written."],
@@ -389,7 +387,7 @@ export const calcTopics: readonly CalcTopic[] = [
         ["days since July 15", "57 days"],
         ["days till December 25", "106 days"],
         ["days between 3 March and 30 May", "88 days"],
-        ["1978 to 2021", "42 years"],
+        ["1978 to 2021", "42 years", { margin: "43 years", why: "The page shows one year short of the span between the two years." }],
         ["April 1 through April 30 in days", "30 days"],
         ["week of year", "36"],
         ["week number on march 12, 2021", "10"],
@@ -400,7 +398,7 @@ export const calcTopics: readonly CalcTopic[] = [
         ["midpoint between March 12 and April 5", "24 March"],
         ["halfway between today and next Thursday", "13 September"],
         ["Feb 28 + 1 month", "28 March"],
-        ["January 31 2020 + 1 month", "February 29 2020"],
+        ["January 31 2020 + 1 month", "February 29 2020", { margin: "29 February 2020", why: "The page writes this one date month first; Margin writes dates in the region's order, as the page's other answers in this region are." }],
       ], september2021),
       ...each("M14.9", [
         ["now − 1 month", "5 May"],
@@ -408,7 +406,7 @@ export const calcTopics: readonly CalcTopic[] = [
       ], { now: "2021-06-05T12:00:00+10:00", zone: "Australia/Sydney", locale: "en_AU" }),
       ...each("M14.9", [
         ["January 12 + 3 weeks", "2 February 2020"],
-        ["November 1 - 5 days", "27 October 2019"],
+        ["November 1 - 5 days", "27 October 2019", { margin: "27 October", why: "The page names the year to show which year it assumed; Margin leaves out the current year, as the page's other answers do." }],
       ], { now: "2019-12-15T12:00:00+11:00", zone: "Australia/Sydney", locale: "en_AU" }),
       ...each("M14.9", [
         ["Easter 2027", "March 28, 2027"],
@@ -421,13 +419,13 @@ export const calcTopics: readonly CalcTopic[] = [
     source: soulver("syntax-reference/time/time-zones-and-cities"),
     examples: [
       // Sydney on daylight time and Chicago on standard time, so a southern summer.
-      ...each("M14.9", [
+      ...each("M14.9b", [
         ["6pm Sydney in Chicago", "1:00 am"],
         ["2am PST to GMT", "10:00 am"],
         ["3pm GMT+8 to Paris", "8:00 am"],
       ], { now: "2025-01-15T12:00:00+11:00", zone: "Australia/Sydney", locale: "en_AU" }),
       // Los Angeles and Seattle on daylight time, so a northern summer.
-      ...each("M14.9", [
+      ...each("M14.9b", [
         ["7:30am LAX to Japan", "11:30 pm"],
         ["time difference between Seattle and Moscow", "10 hours"],
         ["difference between PDT & AEST", "17 hours"],
@@ -619,6 +617,14 @@ export const calcTopics: readonly CalcTopic[] = [
         box: "M14.8",
         worked: true,
       },
+    ],
+  },
+  {
+    topic: "Numi's date and time",
+    source: numi,
+    examples: [
+      { lines: [["round(1 month in days)", "30 days"]], box: "M14.9", worked: true, ...september2021 },
+      { lines: [["fromunix(1446587186)", "3 November 2015 at 9:46 pm"]], box: "M14.9b", worked: true, now: "2021-09-10T12:00:00+00:00", zone: "UTC", locale: "en_AU" },
     ],
   },
 ];
