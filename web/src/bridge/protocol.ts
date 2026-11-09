@@ -1,3 +1,4 @@
+import type { PropertyValue } from "../bases/properties";
 import type { QueryTarget } from "../schema/run-plan";
 
 export type NoteId = string;
@@ -238,6 +239,8 @@ export type WebToNative =
   /** Asks what a note's `connection:` means on this Mac. */
   | { type: "queryTarget"; connection: string }
   | { type: "importSchema"; connection: string }
+  | { type: "evaluateBase"; filter: BaseFilter | null; columns: string[] }
+  | { type: "openNote"; id: string }
   /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
   | { type: "runQuery"; connection: string; sql: string; confirmed: boolean }
   | { type: "cancelQuery"; connection: string }
@@ -372,6 +375,20 @@ class Reader {
     return isFields(value) ? new Reader(value, `${this.name}.${key}`) : this.fail(`${key} must be an object`);
   }
 
+  /** Front matter values by name, as a base row holds them. */
+  propertyValues(key: string): Record<string, PropertyValue> {
+    const value = this.take(key);
+    if (!isFields(value)) return this.fail(`${key} must be an object`);
+    return Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, propertyValueOf(entry) ?? this.fail(`${key}.${name} must be a property value`)]));
+  }
+
+  /** A base's filter, or null for none. */
+  filter(key: string): BaseFilter | null {
+    const value = this.take(key);
+    if (value === null) return null;
+    return baseFilterOf(value) ?? this.fail(`${key} must be a filter`);
+  }
+
   has(key: string): boolean {
     return key in this.fields;
   }
@@ -384,6 +401,35 @@ class Reader {
 
 function isFields(value: unknown): value is Fields {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function propertyValueOf(json: unknown): PropertyValue | undefined {
+  if (!isFields(json)) return undefined;
+  const [kind, ...extra] = Object.keys(json);
+  if (kind === undefined || extra.length > 0) return undefined;
+  const value = json[kind];
+  if (kind === "text" && typeof value === "string") return { text: value };
+  if (kind === "date" && typeof value === "string") return { date: value };
+  if (kind === "number" && typeof value === "number" && Number.isFinite(value)) return { number: value };
+  if (kind === "bool" && typeof value === "boolean") return { bool: value };
+  if (kind === "list" && Array.isArray(value)) {
+    const items = value.map(propertyValueOf);
+    return items.every((item) => item !== undefined) ? { list: items as PropertyValue[] } : undefined;
+  }
+  return undefined;
+}
+
+function baseFilterOf(json: unknown): BaseFilter | undefined {
+  if (!isFields(json)) return undefined;
+  const [kind, ...extra] = Object.keys(json);
+  if (kind === undefined || extra.length > 0) return undefined;
+  const value = json[kind];
+  if (kind === "test") return typeof value === "string" ? { test: value } : undefined;
+  if ((kind !== "and" && kind !== "or" && kind !== "not") || !Array.isArray(value)) return undefined;
+  const items = value.map(baseFilterOf);
+  if (!items.every((item) => item !== undefined)) return undefined;
+  const list = items as BaseFilter[];
+  return kind === "and" ? { and: list } : kind === "or" ? { or: list } : { not: list };
 }
 
 function message(json: unknown, direction: string): { type: string; reader: Reader } {
@@ -575,6 +621,10 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, ids: r.numbers("ids") });
     case "aiAskRead":
       return r.done({ type, question: r.string("question") });
+    case "evaluateBase":
+      return r.done({ type, filter: r.filter("filter"), columns: r.strings("columns") });
+    case "openNote":
+      return r.done({ type, id: r.string("id") });
     case "queryTarget":
     case "importSchema":
     case "cancelQuery":
@@ -691,6 +741,26 @@ export function decodeQueryTarget(json: unknown): QueryTarget | null {
   if (!r.has("target")) return r.done(null);
   const row = r.object("target");
   return r.done(row.done({ name: row.string("name"), engine: row.string("engine"), environment: row.oneOf("environment", environments), allowWrites: row.boolean("allowWrites") }));
+}
+
+/** A base's filter as native evaluates it (M28.3). */
+export type BaseFilter = { and: BaseFilter[] } | { or: BaseFilter[] } | { not: BaseFilter[] } | { test: string };
+
+export interface BaseRow {
+  id: string;
+  values: Record<string, PropertyValue>;
+}
+
+export interface BaseRows {
+  rows: BaseRow[];
+  unreadable: string[];
+}
+
+/** The reply to evaluateBase. */
+export function decodeBaseRows(json: unknown): BaseRows {
+  if (!isFields(json)) throw new BridgeError("evaluateBase reply must be an object");
+  const r = new Reader(json, "evaluateBase reply");
+  return r.done({ rows: r.objects("rows", (row) => row.done({ id: row.string("id"), values: row.propertyValues("values") })), unreadable: r.strings("unreadable") });
 }
 
 export interface SchemaReply {

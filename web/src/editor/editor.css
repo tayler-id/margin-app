@@ -932,3 +932,79 @@ body {
   padding: 0 20px 16px;
 }
 
+/* M28.5: a base's view under its block and in the preview, with hairlines between rows and no box per row. */
+.base-view {
+  margin: 6px 0 10px;
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+}
+
+.base-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.base-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.base-name {
+  font-weight: 600;
+}
+
+.base-note {
+  margin: 2px 0;
+  color: var(--secondary-label);
+}
+
+.base-scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.base-view table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.base-view th {
+  color: var(--secondary-label);
+  font-weight: 600;
+  text-align: left;
+}
+
+.base-view th,
+.base-view td {
+  padding: 3px 10px 3px 0;
+  border-bottom: 1px solid var(--hairline);
+  white-space: nowrap;
+}
+
+.base-open {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  cursor: pointer;
+}
+
+.base-open:hover,
+.base-open:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+pre.base-source.base-drawn {
+  display: none;
+}
+

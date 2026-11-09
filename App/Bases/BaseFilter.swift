@@ -23,15 +23,21 @@ struct BaseMatch: Equatable, Sendable {
 /// read holds no notes rather than every note, so a base never shows what its filter meant to hide.
 enum BaseEvaluator {
     static func evaluate(_ filter: BaseFilter?, over notes: [BaseNote], today: String, timeZone: TimeZone = .current) -> BaseMatch {
-        guard let filter else { return BaseMatch(notes: notes.map(\.name)) }
+        let found = select(filter, over: notes, today: today, timeZone: timeZone)
+        return BaseMatch(notes: found.indices.map { notes[$0].name }, unreadable: found.unreadable)
+    }
+
+    /// The positions of the notes a filter holds, as two notes in two folders can share a name.
+    static func select(_ filter: BaseFilter?, over notes: [BaseNote], today: String, timeZone: TimeZone = .current) -> (indices: [Int], unreadable: [String]) {
+        guard let filter else { return (Array(notes.indices), []) }
         var parsed: [String: Expression] = [:]
         var unreadable: [String] = []
         for test in tests(in: filter) where parsed[test] == nil && !unreadable.contains(test) {
             if let expression = Parser.parse(test) { parsed[test] = expression } else { unreadable.append(test) }
         }
-        guard unreadable.isEmpty else { return BaseMatch(unreadable: unreadable) }
+        guard unreadable.isEmpty else { return ([], unreadable) }
         let context = Context(today: today, timeZone: timeZone)
-        return BaseMatch(notes: notes.filter { holds(filter, $0, parsed, context) }.map(\.name))
+        return (notes.indices.filter { holds(filter, notes[$0], parsed, context) }, [])
     }
 
     private static func tests(in filter: BaseFilter) -> [String] {
@@ -326,6 +332,48 @@ enum BaseEvaluator {
                 return .contains(base, part)
             }
             return base
+        }
+    }
+}
+
+/// The page's request for a base's rows, and native's answer, as the bridge carries them (M28.5).
+struct EvaluateBase: Codable, Equatable, Sendable {
+    var filter: BaseFilter?
+    var columns: [String]
+}
+
+struct BaseRow: Codable, Equatable, Sendable {
+    var id: String
+    /// Each asked column the note has a value for.
+    var values: [String: PropertyValue]
+}
+
+struct BaseRows: Codable, Equatable, Sendable {
+    var rows: [BaseRow] = []
+    var unreadable: [String] = []
+}
+
+extension BaseFilter: Codable {
+    private enum Key: String, CodingKey { case and, or, not, test }
+
+    init(from decoder: any Decoder) throws {
+        let box = try decoder.container(keyedBy: Key.self)
+        guard let key = box.allKeys.first, box.allKeys.count == 1 else { throw DecodingError.dataCorrupted(.init(codingPath: box.codingPath, debugDescription: "a filter has one key")) }
+        switch key {
+        case .and: self = .and(try box.decode([BaseFilter].self, forKey: key))
+        case .or: self = .or(try box.decode([BaseFilter].self, forKey: key))
+        case .not: self = .not(try box.decode([BaseFilter].self, forKey: key))
+        case .test: self = .test(try box.decode(String.self, forKey: key))
+        }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var box = encoder.container(keyedBy: Key.self)
+        switch self {
+        case .and(let list): try box.encode(list, forKey: .and)
+        case .or(let list): try box.encode(list, forKey: .or)
+        case .not(let list): try box.encode(list, forKey: .not)
+        case .test(let text): try box.encode(text, forKey: .test)
         }
     }
 }

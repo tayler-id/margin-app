@@ -387,6 +387,35 @@ actor NoteIndex {
         core.notes[id]?.properties
     }
 
+    /// A base's rows over every indexed note, by name and then path, with the columns it asks for (M28.5).
+    func evaluate(_ request: EvaluateBase, today: String, timeZone: TimeZone = .current) -> BaseRows {
+        let notes = core.notes.values.sorted {
+            let order = $0.meta.title.localizedStandardCompare($1.meta.title)
+            return order == .orderedSame ? $0.meta.id.relativePath < $1.meta.id.relativePath : order == .orderedAscending
+        }
+        let shaped = notes.map { BaseNote(name: $0.meta.title, folder: $0.meta.folder, modified: $0.meta.modified, properties: $0.properties) }
+        let found = BaseEvaluator.select(request.filter, over: shaped, today: today, timeZone: timeZone)
+        guard found.unreadable.isEmpty else { return BaseRows(unreadable: found.unreadable) }
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.timeZone = timeZone
+        stamp.dateFormat = "yyyy-MM-dd HH:mm"
+        return BaseRows(rows: found.indices.map { at in
+            let note = notes[at]
+            var values: [String: PropertyValue] = [:]
+            for column in request.columns {
+                switch column {
+                case "file.name": values[column] = .text(note.meta.title)
+                case "file.folder": values[column] = .text(note.meta.folder)
+                case "file.mtime": values[column] = .text(stamp.string(from: note.meta.modified))
+                case "file.tags": values[column] = .list(note.properties.tags.map { .text($0) })
+                default: values[column] = note.properties.properties[column.hasPrefix("note.") ? String(column.dropFirst(5)) : column]
+                }
+            }
+            return BaseRow(id: note.meta.id.relativePath, values: values)
+        })
+    }
+
     func remove(_ id: NoteID) {
         core.remove(id)
     }

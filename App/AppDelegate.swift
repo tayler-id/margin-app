@@ -523,6 +523,12 @@ import OSLog
         }
         #endif
         editor.onImportSchema = { await runner.schema(named: $0) }
+        editor.onEvaluateBase = { [model] request in
+            let format = DateFormatter()
+            format.locale = Locale(identifier: "en_US_POSIX")
+            format.dateFormat = "yyyy-MM-dd"
+            return await model.index.evaluate(request, today: format.string(from: Date()))
+        }
         editor.onCancelQuery = { name in Task { await runner.cancel(name) } }
         editor.onCopyText = { [model] in model.copyText($0) }
         let showAll = { [databases] in

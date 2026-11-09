@@ -231,4 +231,22 @@ final class NoteIndexTests: XCTestCase {
         let updated = await index.properties(of: NoteID(relativePath: "Plain.md"))
         XCTAssertEqual(updated, NoteProperties(properties: ["status": .text("done")]))
     }
+
+    func testABaseEvaluatesOverTheIndexAndGivesTheColumnsItAsks() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("NoteIndexBase-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("Projects"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = ["Projects/Plan.md": "---\nstatus: draft\npriority: 2\n---\n#work\n", "Groceries.md": "---\nstatus: done\n---\n#home\n", "Zeta.md": "---\nstatus: draft\n---\n#work\n"]
+        for (path, text) in files { try text.write(to: folder.appendingPathComponent(path), atomically: true, encoding: .utf8) }
+        let metas = files.keys.map { path in NoteMeta(id: NoteID(relativePath: path), title: ((path as NSString).lastPathComponent as NSString).deletingPathExtension, folder: (path as NSString).deletingLastPathComponent, modified: .distantPast, size: 0) }
+        let index = NoteIndex()
+        await index.build(root: folder, notes: metas)
+        let rows = await index.evaluate(EvaluateBase(filter: .test(#"file.hasTag("work")"#), columns: ["file.name", "status", "priority", "file.folder"]), today: "2026-11-08")
+        XCTAssertEqual(rows, BaseRows(rows: [
+            BaseRow(id: "Projects/Plan.md", values: ["file.name": .text("Plan"), "status": .text("draft"), "priority": .number(2), "file.folder": .text("Projects")]),
+            BaseRow(id: "Zeta.md", values: ["file.name": .text("Zeta"), "status": .text("draft"), "file.folder": .text("")]),
+        ]))
+        let none = await index.evaluate(EvaluateBase(filter: .test("now() > 1"), columns: ["file.name"]), today: "2026-11-08")
+        XCTAssertEqual(none, BaseRows(unreadable: ["now() > 1"]))
+    }
 }

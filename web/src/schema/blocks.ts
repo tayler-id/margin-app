@@ -13,6 +13,11 @@ const opening = /^ {0,3}(`{3,}|~{3,})(.*)$/;
  * another fence stays text, and a fence with no close runs to the end of the note, as CommonMark has it.
  */
 export function sqlBlocks(note: string): SqlBlock[] {
+  return fencedBlocks(note, "sql");
+}
+
+/** The inside of each fence whose info string starts with `language`, in note offsets. */
+export function fencedBlocks(note: string, language: string): SqlBlock[] {
   const blocks: SqlBlock[] = [];
   let at = frontMatterEnd(note);
   let fence: { marker: string; size: number; from: number; sql: boolean } | undefined;
@@ -36,7 +41,7 @@ export function sqlBlocks(note: string): SqlBlock[] {
       const info = (match?.[2] ?? "").trim();
       // A backtick fence's info string cannot hold a backtick, so that line is inline code.
       if (run && !(run.startsWith("`") && info.includes("`"))) {
-        fence = { marker: run[0] ?? "`", size: run.length, from: Math.min(next, note.length), sql: info.split(/\s+/)[0]?.toLowerCase() === "sql" };
+        fence = { marker: run[0] ?? "`", size: run.length, from: Math.min(next, note.length), sql: info.split(/\s+/)[0]?.toLowerCase() === language };
       }
     }
     if (newline === -1) break;

@@ -14,7 +14,7 @@ import { frontMatter } from "./front-matter";
 import { alignCells, autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
 import { type ExtensionName, profileNames, type ProfileName, profiles } from "./names";
 import { admonitions, blockquoteCallouts } from "./callouts";
-import { math, mermaid } from "./math";
+import { fence, math, mermaid } from "./math";
 import { comments, criticMarkup, headingAnchors, tableOfContents, tags, wikilinks } from "./rules";
 
 export { type ExtensionName, profileNames, type ProfileName, profiles };
@@ -251,5 +251,7 @@ export function createMarkdown(profile: ProfileName, { prechecks = true }: { pre
   for (const [name, extension] of Object.entries(extensions) as [string, Extension][]) {
     if (enabled.has(name)) extension.apply?.(md, { profile, enabled, prechecks });
   }
+  // A base draws as a view in every flavor, and its source stays beneath for a reader without one (M28.5).
+  fence(md, "base", (token) => `<pre class="base-source">${md.utils.escapeHtml(token.content)}</pre>\n`);
   return md;
 }

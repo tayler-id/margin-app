@@ -84,7 +84,8 @@ final class MemorySettings: SettingsStorage {
     }
 
     /// The extensions Margin lists and indexes.
-    var extensions: Set<String> { extraExtensions.union(["md", "markdown"]) }
+    /// `.base` files are bases, which Margin lists beside notes and draws (D30).
+    var extensions: Set<String> { extraExtensions.union(["md", "markdown", "base"]) }
 
     /// Whether the first launch from /Applications already turned launch at login on.
     var loginItemDefaulted: Bool {

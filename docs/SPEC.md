@@ -353,7 +353,7 @@ Not supported, rendered as plain code blocks or text, and listed in `docs/flavor
 
 ### File types
 
-`.md` and `.markdown` are indexed by default. Settings can add `.mdx`, `.rmd`, `.qmd` and `.txt`. Margin skips hidden folders, `.git`, `.obsidian`, `.trash`, `node_modules`, and the attachments folder.
+`.md`, `.markdown` and `.base` are indexed by default, a `.base` file being one base (D30). Settings can add `.mdx`, `.rmd`, `.qmd` and `.txt`. Margin skips hidden folders, `.git`, `.obsidian`, `.trash`, `node_modules`, and the attachments folder.
 
 ## Architecture
 

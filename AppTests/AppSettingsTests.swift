@@ -71,11 +71,11 @@ final class AppSettingsTests: XCTestCase {
     func testFileSettingsStartAtTheSpecsDefaultsAndEachChangeIsKept() {
         let storage = MemorySettings()
         XCTAssertEqual(AppSettings(defaults: storage).attachmentsFolder, "attachments")
-        XCTAssertEqual(AppSettings(defaults: storage).extensions, ["md", "markdown"])
+        XCTAssertEqual(AppSettings(defaults: storage).extensions, ["md", "markdown", "base"])
         AppSettings(defaults: storage).apply(.extraExtension("txt", true))
         AppSettings(defaults: storage).apply(.extraExtension("mdx", true))
         AppSettings(defaults: storage).apply(.attachmentsFolder("images"))
-        XCTAssertEqual(AppSettings(defaults: storage).extensions, ["md", "markdown", "txt", "mdx"])
+        XCTAssertEqual(AppSettings(defaults: storage).extensions, ["md", "markdown", "base", "txt", "mdx"])
         XCTAssertEqual(AppSettings(defaults: storage).attachmentsFolder, "images")
         AppSettings(defaults: storage).apply(.extraExtension("txt", false))
         XCTAssertEqual(AppSettings(defaults: storage).extraExtensions, ["mdx"])

@@ -3,7 +3,8 @@ import {
   decodeApplyResult,
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
-  decodeSchemaReply, decodeQueryTarget, decodeDependsRows, decodeNoteListResult,
+  decodeSchemaReply,
+  decodeBaseRows, decodeQueryTarget, decodeDependsRows, decodeNoteListResult,
   decodeRenderedHTML,
   decodeNativeToWeb,
   decodePasteImageResult,
@@ -96,6 +97,8 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   aiAskRead: { type: "aiAskRead", question: "What are the tiers?" },
   queryTarget: { type: "queryTarget", connection: "staging" },
   importSchema: { type: "importSchema", connection: "staging" },
+  evaluateBase: { type: "evaluateBase", filter: { and: [{ test: 'file.hasTag("work")' }, { not: [{ test: 'status == "done"' }] }] }, columns: ["file.name", "status"] },
+  openNote: { type: "openNote", id: "Projects/Plan.md" },
   runQuery: { type: "runQuery", connection: "staging", sql: "SELECT 1", confirmed: false },
   cancelQuery: { type: "cancelQuery", connection: "staging" },
   copyText: { type: "copyText", text: "a,b\r\n" },
@@ -137,6 +140,8 @@ describe("bridge fixtures", () => {
     expect(decodeQueryReply(fixture("replies/runQuery-failed.json"))).toEqual({ columns: [], rows: [], truncated: false, failure: "no such table: nowhere" });
     expect(decodeSchemaReply(fixture("replies/importSchema.json"))).toEqual({ sql: "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT);\n", engine: "sqlite" });
     expect(decodeSchemaReply(fixture("replies/importSchema-failed.json"))).toEqual({ failure: "No connection named staging on this Mac." });
+    expect(decodeBaseRows(fixture("replies/evaluateBase.json"))).toEqual({ rows: [{ id: "Projects/Plan.md", values: { "file.name": { text: "Plan" }, priority: { number: 2 } } }], unreadable: [] });
+    expect(decodeBaseRows(fixture("replies/evaluateBase-unreadable.json"))).toEqual({ rows: [], unreadable: ["now() > 1"] });
     expect(decodeDependsRows(fixture("replies/aiDependsRead.json"))).toEqual([{ id: "Plan.md", target: "Spec", dependency: "Spec.md", state: "changed" }, { id: "Old.md", target: "Gone", state: "missing" }]);
     expect(decodeAskNotes(fixture("replies/aiAskRead.json"))).toEqual({ passages: [{ id: "Plan.md", heading: "Pricing", text: "## Pricing\n\nTiers start at 9." }, { id: "Team.md", text: "Ada writes." }], context: [{ title: "Project instructions", words: 3, bytes: 21 }] });
     expect(decodeAcrossNotes(fixture("replies/aiAcrossRead.json"))).toEqual({ notes: [{ id: "A.md", text: "Acme\n", digest: "abc123" }, { id: "Private/B.md", problem: "Private is kept out of AI by .margin/ai.json." }], context: [{ title: "Project instructions", words: 3, bytes: 21 }] });
@@ -147,7 +152,7 @@ describe("bridge fixtures", () => {
       title: "Café",
       html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Café</title></head><body><article class="preview"><h1>Café</h1></article></body></html>',
     });
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed"]);
   });
 });
 

@@ -1,0 +1,5 @@
+{
+  "type": "evaluateBase",
+  "filter": { "and": [{ "test": "file.hasTag(\"work\")" }, { "not": [{ "test": "status == \"done\"" }] }] },
+  "columns": ["file.name", "status"]
+}

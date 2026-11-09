@@ -3,7 +3,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -28,6 +28,8 @@ import { authorship, reanchor, restoreAuthorship, savedAuthorship, showAuthorshi
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
+import { baseViews, setWholeBase } from "./editor/base-widget";
+import { connectBases, renderBases } from "./bases/view";
 import { connectAI, endRun, openProposals, setClaude, setProposals } from "./ai/run";
 import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
@@ -120,6 +122,10 @@ connectQuery({
   run: async (connection, sql, confirmed) => decodeQueryReply(await post({ type: "runQuery", connection, sql, confirmed })),
   notice: (text) => showToast(text),
   focus: () => view.focus(),
+});
+connectBases({
+  evaluate: async (filter, columns) => decodeBaseRows(await post({ type: "evaluateBase", filter, columns })),
+  open: (id) => void post({ type: "openNote", id }),
 });
 connectSchema({
   schema: async (connection) => decodeSchemaReply(await post({ type: "importSchema", connection })),
@@ -335,6 +341,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       authorship,
       reviewInNote,
       comparison,
+      baseViews,
       // An image on the clipboard wins over a URL that came with it.
       images,
       urlPaste,
@@ -442,7 +449,10 @@ function schedulePreview(): void {
       renderer = new BlockRenderer(createMarkdown(activeProfile));
       renderers.set(activeProfile, renderer);
     }
-    reconcile(preview, renderer.render(view.state.doc.toString()), buildBlock);
+    const text = view.state.doc.toString();
+    // A .base file is one base, so the preview draws its view rather than its YAML as prose.
+    reconcile(preview, renderer.render(current.id.toLowerCase().endsWith(".base") ? `\`\`\`base\n${text}\n\`\`\`\n` : text), buildBlock);
+    renderBases(preview);
     trimCache(preview);
     performance.measure("preview-update", { start });
     performance.clearMeasures("preview-update");
@@ -502,6 +512,7 @@ connect((message: NativeToWeb) => {
       scheduler.cancel();
       if (current.id !== "") states.set(current.id, view.state);
       current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0, inFlight: 0 };
+      setWholeBase(message.id.toLowerCase().endsWith(".base"));
       fallbackProfile = message.profile;
       activeProfile = profileOf(message.text, message.profile);
       failedVersion = undefined;

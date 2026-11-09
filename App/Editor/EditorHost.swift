@@ -115,6 +115,7 @@ final class EditorContainerView: NSView {
     var onQueryTarget: ((String) async -> QueryTargetReply)?
     var onRunQuery: ((RunQuery) async -> QueryReply)?
     var onImportSchema: ((String) async -> SchemaReply)?
+    var onEvaluateBase: ((EvaluateBase) async -> BaseRows)?
     var onCancelQuery: ((String) -> Void)?
     var onCopyText: ((String) -> Void)?
     var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
@@ -263,6 +264,12 @@ final class EditorContainerView: NSView {
             case .importSchema(let read):
                 let reply = await onImportSchema?(read.connection) ?? SchemaReply(failure: "Margin could not read this schema.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .evaluateBase(let request):
+                let reply = await onEvaluateBase?(request) ?? BaseRows()
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .openNote(let open):
+                onOpenNote?(open.id)
+                return (nil, nil)
             case .cancelQuery(let cancel):
                 onCancelQuery?(cancel.connection)
                 return (nil, nil)
