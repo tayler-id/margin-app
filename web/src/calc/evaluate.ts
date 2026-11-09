@@ -3,7 +3,7 @@ import type { Decimal } from "./decimal";
 import { currencyPlaces, formatMoney, formatNumber, formatPercent, formatQuantity, formatScientific, setMarks } from "./format";
 import { addDays, addMonths, compareCivil, dayNumber, dayOfYear, daysInMonth, easter, formatCivil, formatPattern, fromDayNumber, isoWeek, span, spanText, todayIn, weekday, type Civil } from "./dates";
 import { lex, type Marks, type Token } from "./lexer";
-import { currencyOf } from "./currencies";
+import { currencyOf, type Snapshot } from "./currencies";
 import { clockText, dateTimeJoin, instantOf, offsetAt, wallAt, zoneNamed, type Zone } from "./zones";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
@@ -33,10 +33,11 @@ export interface Part {
 
 /** `uses` lists the lines this one read through `prev` or by continuing, and `over` the lines a total read. */
 export type LineResult =
-  | { readonly kind: "answer"; readonly value: Value; readonly shown: string; readonly uses: readonly number[] }
+  /** `asOf` is the date of the rates snapshot an answer converted with, which the answer shows on hover. */
+  | { readonly kind: "answer"; readonly value: Value; readonly shown: string; readonly uses: readonly number[]; readonly asOf?: string }
   /** `rate` marks a rate line such as `EUR = 1.09 USD`, which is no amount, so totals and `prev` pass over it. */
-  | { readonly kind: "assign"; readonly name: string; readonly value: Value; readonly shown: string; readonly rate?: true }
-  | { readonly kind: "aggregate"; readonly op: "sum" | "average" | "subtotal"; readonly value: Value; readonly shown: string; readonly over: readonly number[] }
+  | { readonly kind: "assign"; readonly name: string; readonly value: Value; readonly shown: string; readonly rate?: true; readonly asOf?: string }
+  | { readonly kind: "aggregate"; readonly op: "sum" | "average" | "subtotal"; readonly value: Value; readonly shown: string; readonly over: readonly number[]; readonly asOf?: string }
   /** `reason` is why a line Margin could read has no answer, as "no EUR rate". */
   | { readonly kind: "none"; readonly reason?: string };
 
@@ -49,6 +50,8 @@ export interface Env {
   /** The clock in milliseconds since 1970 and the Mac's time zone, now and here unless a test fixes them. */
   readonly now?: number;
   readonly zone?: string;
+  /** The rates snapshot `make rates` bundles, used after the line's rates and the note's. */
+  readonly rates?: Snapshot;
 }
 
 /** A line Margin cannot read, which shows no answer. */
@@ -60,6 +63,10 @@ class NoRate extends Error {}
 /** Exchange rates as units of the second code per one of the first, keyed `EUR>USD`: the note's rate lines above, and the line's own `at` rate. */
 let rates = new Map<string, Decimal>();
 let lineRates = new Map<string, Decimal>();
+/** The snapshot's rates in the same keys, its date, and whether the line being read used it. */
+let snapshot: ReadonlyMap<string, Decimal> | undefined;
+let snapshotDate = "";
+let usedSnapshot = false;
 
 function rateIn(table: ReadonlyMap<string, Decimal>, from: string, to: string): Decimal | undefined {
   const direct = table.get(`${from}>${to}`);
@@ -68,17 +75,25 @@ function rateIn(table: ReadonlyMap<string, Decimal>, from: string, to: string): 
   return inverse === undefined ? undefined : exact(d.div(d.one, inverse));
 }
 
-/** Units of `to` per one `from`: the line's rate first, then the note's, then a cross rate through a currency both have a rate to. */
-function rateOf(from: string, to: string): Decimal | undefined {
-  const found = rateIn(lineRates, from, to) ?? rateIn(rates, from, to);
-  if (found !== undefined) return found;
-  const all = new Map([...rates, ...lineRates]);
-  for (const via of new Set([...all.keys()].flatMap((key) => key.split(">")))) {
-    const first = rateIn(all, from, via);
-    const second = rateIn(all, via, to);
+/** A cross rate through a currency both have a rate to in `table`. */
+function crossIn(table: ReadonlyMap<string, Decimal>, from: string, to: string): Decimal | undefined {
+  for (const via of new Set([...table.keys()].flatMap((key) => key.split(">")))) {
+    const first = rateIn(table, from, via);
+    const second = rateIn(table, via, to);
     if (first !== undefined && second !== undefined) return d.mul(first, second);
   }
   return undefined;
+}
+
+/** Units of `to` per one `from`: the line's rate, the note's, a cross rate between those, and only then the snapshot. */
+function rateOf(from: string, to: string): Decimal | undefined {
+  const noted = new Map([...rates, ...lineRates]);
+  const found = rateIn(lineRates, from, to) ?? rateIn(rates, from, to) ?? crossIn(noted, from, to);
+  if (found !== undefined || snapshot === undefined) return found;
+  const all = new Map([...snapshot, ...noted]);
+  const late = rateIn(all, from, to) ?? crossIn(all, from, to);
+  if (late !== undefined) usedSnapshot = true;
+  return late;
 }
 
 /** The CSS sizes for the line being read, which `em = ` and `ppi = ` lines and `at 326 ppi` change. */
@@ -1348,6 +1363,12 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
   region = marksOf(env.locale);
   setMarks(region);
   rates = new Map();
+  const given = env.rates;
+  snapshot = given === undefined ? undefined : new Map(Object.entries(given.rates).flatMap(([code, rate]) => {
+    const amount = d.parseDecimal(rate);
+    return amount === null ? [] : [[`${given.base}>${code}`, amount] as const];
+  }));
+  snapshotDate = given?.date ?? "";
   /** The sizes to put back after a line that set its own density. */
   let lineCss: Css | null = null;
   const results: LineResult[] = lines.map(() => ({ kind: "none" }));
@@ -1380,6 +1401,8 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
     const prevAt = index - 1 >= from ? index - 1 : -1;
     const prev = valueOf(results[prevAt]);
     lineRates = new Map();
+    usedSnapshot = false;
+    const dated = () => (usedSnapshot ? { asOf: snapshotDate } : {});
     try {
       if (line.kind === "total") {
         const over = above(index, from);
@@ -1388,7 +1411,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
         if (first === undefined) return { kind: "none" };
         const sum = values.slice(1).reduce((total, value) => addValues(total, value, 1), first);
         const value = line.op === "average" ? withAmount(sum, exact(d.div(amountOf(sum), d.fromInt(BigInt(values.length))))) : sum;
-        return { kind: "aggregate", op: line.op, value, shown: shown(value, env), over };
+        return { kind: "aggregate", op: line.op, value, shown: shown(value, env), over, ...dated() };
       }
       // `at 326 ppi` sets the screen density for this line alone.
       const density = /\s+at\s+(\d+(?:\.\d+)?)\s*ppi\b/i.exec(line.text);
@@ -1410,7 +1433,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
         return { kind: "answer", value, shown: formatPattern(value.date, line.pattern, clock.locale), uses: [] };
       }
       const uses = usedPrev || continues ? [prevAt] : [];
-      if (line.assign === undefined) return { kind: "answer", value, shown: shown(value, env), uses };
+      if (line.assign === undefined) return { kind: "answer", value, shown: shown(value, env), uses, ...dated() };
       const { name, raw: written, op } = line.assign;
       // `EUR = 1.09 USD` sets a rate for the lines below, and is no amount of its own.
       const code = currencyOf(written, true);
@@ -1434,7 +1457,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
         value = addValues(held, value, op === "+=" ? 1 : -1);
       }
       names.set(name, value);
-      return { kind: "assign", name, value, shown: shown(value, env, true) };
+      return { kind: "assign", name, value, shown: shown(value, env, true), ...dated() };
     } catch (error) {
       if (error instanceof Unreadable) return { kind: "none" };
       if (error instanceof NoRate) return { kind: "none", reason: error.message };

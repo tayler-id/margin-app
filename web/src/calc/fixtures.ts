@@ -1,9 +1,11 @@
+import type { Snapshot } from "./currencies";
+
 /**
  * Every example line Margin's calculations answer, with the answer the reference app's own page
  * shows. `make calc-doc` writes docs/calc.md from this table, and each M14 box runs the rows it names.
  */
 
-export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11";
+export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12";
 
 /** Margin's answer where it differs from the page's, and why. */
 export interface Differs {
@@ -24,6 +26,8 @@ export interface CalcSettings {
   readonly zone?: string;
   /** The Mac's region, when the page's answers are not written in en_US. */
   readonly locale?: string;
+  /** A fixed rates snapshot in place of the one `make rates` bundles, which changes with each fetch. */
+  readonly rates?: Snapshot;
 }
 
 /** Lines typed one under another, so a later line can read an earlier one. */
@@ -49,7 +53,7 @@ const worked = (box: CalcBox, rows: readonly CalcRow[]): CalcExample[] => rows.m
 const soulver = (path: string) => `https://documentation.soulver.app/${path}.md`;
 const numi = "https://github.com/nikolaeu/numi/wiki";
 
-const liveRate = "Needs a live exchange rate, and Margin fetches none.";
+const liveRate = "Answers with the rate on the day the page was written, which no build's snapshot matches.";
 const fraction = "Answers as a fraction, which no M14 box plans.";
 const multiplier = "Answers as a multiplier, which no M14 box plans.";
 
@@ -363,6 +367,8 @@ export const calcTopics: readonly CalcTopic[] = [
       { lines: [["GBP = 1.27 USD", "$1.27"], ["£40 in USD", "$50.80"]], box: "M14.11", worked: true },
       { lines: [["EUR = 1.09 USD", "$1.09"], ["200 EUR in USD", "$218.00"], ["EUR = 1.12 USD", "$1.12"], ["200 EUR as USD", "$224.00"]], box: "M14.11", worked: true },
       { lines: [["30 EUR to JPY", "no EUR rate"]], box: "M14.11", worked: true },
+      // The bundled snapshot, fixed here, after the line's rates and the note's.
+      { lines: [["10 EUR in USD", "$10.80"], ["£100 in JPY", "¥19,412"]], box: "M14.12", worked: true, rates: { date: "2026-11-06", base: "EUR", rates: { USD: "1.08", JPY: "165", GBP: "0.85" } } },
     ],
     leftOut: [
       ["10 USD in EUR", liveRate],

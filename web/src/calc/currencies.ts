@@ -1,3 +1,11 @@
+/** Exchange rates against one base on one day, as `make rates` writes them from the ECB's daily list. */
+export interface Snapshot {
+  readonly date: string;
+  readonly base: string;
+  /** Units of each code per one of the base, as decimal strings. */
+  readonly rates: Readonly<Record<string, string>>;
+}
+
 /** The names people type for a currency, as `10 dollars`. Pounds stay the weight the units table reads. */
 const names: Readonly<Record<string, string>> = {
   dollar: "USD",
