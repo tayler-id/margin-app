@@ -5,6 +5,8 @@ export type Token =
   | { readonly t: "word"; readonly w: string; readonly raw: string }
   | { readonly t: "cur"; readonly code: string }
   | { readonly t: "op"; readonly o: string; readonly spaced: boolean }
+  /** A clock time written with am or pm, as 7:45am or 6pm, in 24-hour terms. */
+  | { readonly t: "clock"; readonly h: number; readonly m: number }
   /** A numeric date with a four-digit year: `a` and `b` in the order written, or month and day for ISO. */
   | { readonly t: "date"; readonly a: number; readonly b: number; readonly y: number; readonly iso: boolean }
   /** A character no rule reads, which counts as prose. */
@@ -39,6 +41,13 @@ export function lex(line: string): Token[] {
     if (sign) {
       out.push({ t: "cur", code: sign[1] });
       at += sign[0].length;
+      continue;
+    }
+    const clock = /^(\d{1,2})(?::(\d{2}))?\s?([ap])\.?m\.?(?![A-Za-z])/i.exec(rest);
+    if (clock && Number(clock[1]) >= 1 && Number(clock[1]) <= 12 && Number(clock[2] ?? "0") < 60) {
+      const hour = Number(clock[1]) % 12 + ((clock[3] ?? "").toLowerCase() === "p" ? 12 : 0);
+      out.push({ t: "clock", h: hour, m: Number(clock[2] ?? "0") });
+      at += clock[0].length;
       continue;
     }
     const iso = /^(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(rest);

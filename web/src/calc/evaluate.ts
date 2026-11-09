@@ -3,6 +3,7 @@ import type { Decimal } from "./decimal";
 import { formatMoney, formatNumber, formatPercent, formatQuantity } from "./format";
 import { addDays, addMonths, compareCivil, dayNumber, dayOfYear, daysInMonth, easter, formatCivil, formatPattern, fromDayNumber, isoWeek, span, spanText, todayIn, weekday, type Civil } from "./dates";
 import { lex, type Token } from "./lexer";
+import { clockText, instantOf, offsetAt, wallAt, zoneNamed, type Zone } from "./zones";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
 import { defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, type Css, type Unit } from "./units";
@@ -17,7 +18,10 @@ export type Value =
   | { readonly kind: "percent"; readonly ratio: Decimal; readonly written: boolean }
   | { readonly kind: "date"; readonly date: Civil; readonly written: boolean }
   /** The time between two dates, with `through` counting the last day too. */
-  | { readonly kind: "span"; readonly from: Civil; readonly to: Civil; readonly inclusive: boolean; readonly written: boolean };
+  | { readonly kind: "span"; readonly from: Civil; readonly to: Civil; readonly inclusive: boolean; readonly written: boolean }
+  /** An instant shown in `zone`; `read` is the date its clock was read on, so a conversion to another day says so. */
+  | { readonly kind: "time"; readonly at: number; readonly zone: Zone; readonly read: Civil; readonly written: boolean }
+  | { readonly kind: "duration"; readonly seconds: number; readonly written: boolean };
 
 /** One amount of a stacked duration, as 3 years in `3 years 2 months`, kept so a date adds each in calendar order. */
 export interface Part {
@@ -32,8 +36,8 @@ export type LineResult =
   | { readonly kind: "aggregate"; readonly op: "sum" | "average" | "subtotal"; readonly value: Value; readonly shown: string; readonly over: readonly number[] }
   | { readonly kind: "none" };
 
-/** A token, or a value a name or `prev` stands for. */
-type Read = Token | { readonly t: "value"; readonly value: Value };
+/** A token, a value a name or `prev` stands for, or a place beside a time. */
+type Read = Token | { readonly t: "value"; readonly value: Value } | { readonly t: "zone"; readonly zone: Zone };
 
 export interface Env {
   readonly locale: string;
@@ -49,7 +53,7 @@ class Unreadable extends Error {}
 /** The CSS sizes for the line being read, which `em = ` and `ppi = ` lines and `at 326 ppi` change. */
 let css: Css = defaultCss;
 /** Today where the Mac is, and the region dates are written for. */
-let clock: { today: Civil; locale: string } = { today: { y: 1970, m: 1, d: 1 }, locale: "en_US" };
+let clock: { today: Civil; locale: string; now: number; zone: Zone } = { today: { y: 1970, m: 1, d: 1 }, locale: "en_US", now: 0, zone: { offset: 0 } };
 
 const number = (value: Decimal, written = false): Value => ({ kind: "number", value, written });
 function amountOf(value: Value): Decimal {
@@ -139,7 +143,25 @@ function cancelled(rate: Value, time: Value): Value | null {
 }
 
 /** + and −, as Soulver reads them: x ± p% scales x, and a sum that starts with a percent stays one, reading a plain number as a fraction of one. */
+/** A time on today's date where `zone` is, at a clock reading. */
+function timeAt(zone: Zone, hour: number, minute: number): Value {
+  const now = wallAt(zone, clock.now);
+  const read: Civil = { y: now.y, m: now.m, d: now.d };
+  return { kind: "time", at: instantOf(zone, { ...read, h: hour, min: minute }), zone, read, written: false };
+}
+
+/** A duration as hours and minutes, as 8 hours 35 minutes. */
+function durationText(seconds: number): string {
+  const minutes = Math.round(seconds / 60);
+  const named = (n: number, one: string, many: string) => (n === 0 ? [] : [`${n} ${n === 1 ? one : many}`]);
+  const words = [...named(Math.floor(minutes / 60), "hour", "hours"), ...named(minutes % 60, "minute", "minutes")];
+  return words.length === 0 ? "0 minutes" : words.join(" ");
+}
+
 function addValues(a: Value, b: Value, sign: 1 | -1): Value {
+  // Two clock times make the time between them, as 7:45am - 4:20pm is 8 hours 35 minutes.
+  if (a.kind === "time" && b.kind === "time" && sign === -1) return { kind: "duration", seconds: Math.abs(a.at - b.at) / 1000, written: false };
+  if (a.kind === "time" || b.kind === "time" || a.kind === "duration" || b.kind === "duration") throw new Unreadable("a time and a number");
   // A date and a duration make a date, and two dates make the span between them.
   if (a.kind === "date" && b.kind === "date" && sign === -1) return spanValue(a.date, b.date);
   if (a.kind === "date") return dateValue(addDuration(a.date, b, sign));
@@ -480,6 +502,10 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     }
     if (token.t !== "word") throw new Unreadable("a mark");
     const w = token.w;
+    if (w === "fromunix") {
+      const seconds = amountOf(op("(") ? primary() : parse(40));
+      return { kind: "time", at: d.toNumber(seconds) * 1000, zone: clock.zone, read: clock.today, written: false };
+    }
     // `a day` with nothing before it is one day, as in `seconds in a day`.
     if (w === "a") {
       const found = unitAt(0);
@@ -624,6 +650,13 @@ function expression(tokens: readonly Read[], start?: Value): Value {
 
   /** The value after `as`, `to`, `in` or `into`. */
   function convert(value: Value): Value {
+    // A time shown somewhere else: 6pm Sydney in Chicago.
+    if (value.kind === "time") {
+      const place = peek();
+      if (place?.t !== "zone") throw new Unreadable("in which place");
+      at += 1;
+      return { ...value, zone: place.zone };
+    }
     // A date to a date is the span between them, and 1978 to 2021 the years between.
     const next = peek();
     if (value.kind === "date" && next?.t === "value" && next.value.kind === "date") {
@@ -832,10 +865,10 @@ const vocabulary = new Set([
   ...["to", "the", "power", "of", "permutation", "permutations", "combination", "combinations", "as", "in", "into", "number", "decimal", "dec"],
   ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
   ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if", "per", "at"],
-  ...["after", "before", "ago", "since", "till", "until", "through", "halfway"],
+  ...["after", "before", "ago", "since", "till", "until", "through", "halfway", "fromunix"],
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
-const openers = new Set([...Object.keys(functions), "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
+const openers = new Set([...Object.keys(functions), "fromunix", "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
 /** A line that starts with one of these continues the line above, as Soulver reads it. */
 const continuing = new Set(["+", "*", "/", "^", "plus", "minus", "times", "multiplied", "divided"]);
 const totals: Readonly<Record<string, "sum" | "average" | "subtotal">> = { sum: "sum", total: "sum", average: "average", avg: "average", subtotal: "subtotal" };
@@ -844,7 +877,8 @@ const totals: Readonly<Record<string, "sum" | "average" | "subtotal">> = { sum: 
 type Line =
   | { readonly kind: "none" }
   | { readonly kind: "total"; readonly op: "sum" | "average" | "subtotal" }
-  | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true; readonly pattern?: string };
+  | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true; readonly pattern?: string }
+  | { readonly kind: "difference"; readonly a: Zone; readonly b: Zone };
 
 function lineOf(raw: string): Line {
   let text = strip(raw);
@@ -857,6 +891,14 @@ function lineOf(raw: string): Line {
   if (label) text = text.slice(label[0].length);
   const total = totals[text.trim().toLowerCase()];
   if (total !== undefined) return { kind: "total", op: total };
+  // Soulver's `time difference between Seattle and Moscow` compares the two clocks now.
+  const difference = /^\s*(?:time\s+)?difference between (.+?)\s+(?:and|&)\s+(.+?)\s*$/i.exec(text);
+  if (difference) {
+    const words = (side: string) => side.toLowerCase().split(/\s+|(?=[+-])|(?<=[+-])/).filter((part) => part !== "");
+    const a = zoneNamed(words(difference[1] ?? ""));
+    const b = zoneNamed(words(difference[2] ?? ""));
+    if (a && b) return { kind: "difference", a: a.zone, b: b.zone };
+  }
   // Soulver's `time to upload 3GB at 10 MB/s` answers in the largest whole time unit.
   const transfer = /^\s*time to (?:upload|download|copy|transfer|send|move)\s+(.+)$/i.exec(text);
   if (transfer) return { kind: "expression", text: transfer[1] ?? "", wholeTime: true };
@@ -916,9 +958,30 @@ const yearFor = (m: number, day: number): number => (dayNumber({ y: clock.today.
 function withDates(tokens: readonly Read[]): Read[] {
   const out: Read[] = [];
   const date = (c: Civil) => out.push({ t: "value", value: dateValue(c) });
+  const wordsFrom = (start: number) => tokens.slice(start, start + 3).map((read) => (read.t === "word" ? read.w : read.t === "op" ? read.o : read.t === "num" ? read.digits : ""));
+  // A place is a zone only beside a time: right after a clock, or after `in` or `to` on a line with one.
+  const hasClock = tokens.some((read) => read.t === "clock");
   for (let at = 0; at < tokens.length; at += 1) {
     const token = tokens[at];
     if (token === undefined) continue;
+    if (token.t === "clock") {
+      const place = zoneNamed(wordsFrom(at + 1));
+      out.push({ t: "value", value: timeAt(place?.zone ?? clock.zone, token.h, token.m) });
+      at += place?.length ?? 0;
+      continue;
+    }
+    if (hasClock && token.t === "word" && (token.w === "in" || token.w === "to")) {
+      out.push(token);
+      const place = zoneNamed(wordsFrom(at + 1));
+      if (place) {
+        out.push({ t: "zone", zone: place.zone });
+        at += place.length;
+      } else if (tokens[at + 1]?.t === "word") {
+        // A time asked for in a place Margin does not know answers nothing, not the time here.
+        out.push({ t: "op", o: "?", spaced: false });
+      }
+      continue;
+    }
     if (token.t === "date") {
       const [m, day] = token.iso || clock.locale === "en_US" ? [token.a, token.b] : [token.b, token.a];
       if (m >= 1 && m <= 12 && day >= 1 && day <= daysInMonth(token.y, m)) {
@@ -1071,6 +1134,12 @@ function read(tokens: readonly Read[], start?: Value): Value | null {
 }
 
 function shown(value: Value, env: Env, declared = false): string {
+  if (value.kind === "time") {
+    const wall = wallAt(value.zone, value.at);
+    const day: Civil = { y: wall.y, m: wall.m, d: wall.d };
+    return compareCivil(day, value.read) === 0 ? clockText(wall) : `${formatCivil(day, clock.today, clock.locale)} at ${clockText(wall)}`;
+  }
+  if (value.kind === "duration") return durationText(value.seconds);
   if (value.kind === "date") return formatCivil(value.date, clock.today, clock.locale);
   if (value.kind === "span") return spanText(span(value.from, value.inclusive ? addDays(value.to, 1) : value.to));
   if (value.kind === "percent") return formatPercent(value.ratio);
@@ -1099,7 +1168,9 @@ const valueOf = (result: LineResult | undefined): Value | undefined => (result =
  */
 export function evaluate(lines: readonly string[], scopes: readonly Scope[], env: Env): LineResult[] {
   css = defaultCss;
-  clock = { today: todayIn(env.now ?? Date.now(), env.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone), locale: env.locale };
+  const here = env.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const now = env.now ?? Date.now();
+  clock = { today: todayIn(now, here), locale: env.locale, now, zone: { iana: here } };
   /** The sizes to put back after a line that set its own density. */
   let lineCss: Css | null = null;
   const results: LineResult[] = lines.map(() => ({ kind: "none" }));
@@ -1125,6 +1196,10 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
     }
     const line = lineOf(raw);
     if (line.kind === "none") return line;
+    if (line.kind === "difference") {
+      const value: Value = { kind: "duration", seconds: Math.abs(offsetAt(line.a, clock.now) - offsetAt(line.b, clock.now)) * 60, written: false };
+      return { kind: "answer", value, shown: shown(value, env), uses: [] };
+    }
     const prevAt = index - 1 >= from ? index - 1 : -1;
     const prev = valueOf(results[prevAt]);
     try {
