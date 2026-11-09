@@ -151,6 +151,8 @@ import OSLog
                 if let command = self?.launchOptions.command {
                     if command == "palette" { self?.showPalette(nil) } else { _ = try? await self?.editor.send(.runCommand(RunCommand(name: command))) }
                 }
+                // make shot QUERY=<text> runs the SQL block that holds the text, against the -MarginDatabase connection.
+                if let text = self?.launchOptions.runQuery { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "runQuery", text: text))) }
             }
         }
         #endif

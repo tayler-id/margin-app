@@ -5,7 +5,9 @@
 # behind another Margin. Fails unless the PNG is exactly the panel's size, so a full-screen
 # capture cannot pass. APPEARANCE=dark captures the dark appearance. EMPTY=1 runs against an empty
 # folder, FOLDER=<name> against a copy of tools/shot-folders/<name>/ instead of tools/shot-notes/,
-# SEARCH=<text> types into the search field, and MARKS=1 turns hidden syntax off.
+# SEARCH=<text> types into the search field, and MARKS=1 turns hidden syntax off. DATABASE=<file.sql>
+# builds a SQLite file from that seed in the shot's folder and adds it as the connection "probe",
+# and QUERY=<text> runs the SQL block that holds the text against it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -70,6 +72,13 @@ find=()
 [[ -n "${COMMAND:-}" ]] && find+=(-MarginCommand "$COMMAND")
 [[ -n "${SEARCH:-}" ]] && find+=(-MarginSearch "$SEARCH")
 [[ -n "${MARKS:-}" ]] && find+=(-MarginShowMarks)
+if [[ -n "${DATABASE:-}" ]]; then
+  [[ -f "$notes/$DATABASE" ]] || { echo "shot: no seed $DATABASE in the shot's folder" >&2; exit 2; }
+  /usr/bin/sqlite3 "$notes/.probe.sqlite" < "$notes/$DATABASE"
+  rm "$notes/$DATABASE"
+  find+=(-MarginDatabase "$notes/.probe.sqlite")
+fi
+[[ -n "${QUERY:-}" ]] && find+=(-MarginRunQuery "$QUERY")
 "$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" ${find[@]+"${find[@]}"} > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT
