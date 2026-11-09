@@ -366,6 +366,8 @@ struct PaletteClosed: Codable, Equatable, Sendable {
 struct RenderedHTML: Codable, Equatable, Sendable {
     var title: String
     var html: String
+    /// The note as plain text with its answers, for Export as Plain Text (M14.16).
+    var text: String = ""
 }
 
 /// A menu-driven editor command. `text` is the query for find and findAndReplace.

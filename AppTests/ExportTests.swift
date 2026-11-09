@@ -31,7 +31,7 @@ final class ExportTests: XCTestCase {
 
     func testTheModelAsksThePageForTheNoteAndInlinesItsImages() async throws {
         let editor = FakeEditor()
-        editor.renderReply = RenderedHTML(title: "Groceries", html: document(#"<p>oat milk</p><img src="margin-file:///attachments/a%20b.png">"#))
+        editor.renderReply = RenderedHTML(title: "Groceries", html: document(#"<p>oat milk</p><img src="margin-file:///attachments/a%20b.png">"#), text: "oat milk 2 * 3 | 6\n")
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "ExportTests-\(UUID().uuidString)"))
         let model = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
         model.startDownload = { _ in }
@@ -39,8 +39,22 @@ final class ExportTests: XCTestCase {
         try await model.choose(root, remember: false)
         let rendered = try await model.renderedHTML()
         XCTAssertEqual(rendered.title, "Groceries")
+        XCTAssertEqual(rendered.text, "oat milk 2 * 3 | 6\n", "the plain text with answers passes through for Export as Plain Text")
         XCTAssertTrue(rendered.html.contains(#"<img src="data:image/png;base64,iVBORw0KGgo=">"#), rendered.html)
         XCTAssertTrue(editor.sent.contains(.renderHTML))
+    }
+
+    /// M14.16: Export as Plain Text writes the page's text with its answers, and the chosen file's extension picks the format.
+    func testPlainTextExportWritesTheNoteWithItsAnswers() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString).txt")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let text = "```calc\nrent = $1,850\nrent * 2 | $3,700.00\n```\n"
+        try Exporter.writeText(text, to: url)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
+        XCTAssertEqual(ExportFormat.allCases.map(\.title), ["HTML", "PDF", "Plain Text"])
+        XCTAssertEqual(ExportFormat.of(url), .plainText)
+        XCTAssertEqual(ExportFormat.of(URL(fileURLWithPath: "/tmp/Note.PDF")), .pdf)
+        XCTAssertEqual(ExportFormat.of(URL(fileURLWithPath: "/tmp/Note.html")), .html)
     }
 
     func testExportWritesTheHTMLAsItIs() throws {

@@ -30,7 +30,8 @@ import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
-import { answerColumn, configureAnswers, footerTotal } from "./editor/answers";
+import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
+import { annotateAnswers, previewLineOf } from "./preview/calc-answers";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
@@ -48,7 +49,7 @@ import { wikilinkSource } from "./editor/wikilinks";
 import { profileOf, sqlOf } from "./flavors/front-matter";
 import { profiles } from "./flavors/names";
 import { createMarkdown } from "./flavors/profiles";
-import { BlockRenderer, reconcile } from "./preview/blocks";
+import { BlockRenderer, blockLine, isBlockMark, reconcile } from "./preview/blocks";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
 import { routePreviewClicks, taskToggle } from "./preview/clicks";
 import { ScrollSync } from "./preview/scroll-sync";
@@ -544,6 +545,9 @@ function schedulePreview(): void {
     // A .base file is one base, so the preview draws its view rather than its YAML as prose.
     reconcile(preview, renderer.render(current.id.toLowerCase().endsWith(".base") ? `\`\`\`base\n${text}\n\`\`\`\n` : text), buildBlock);
     renderBases(preview);
+    // M14.16: answers beside a calc scope's lines, brought up to date on every render, as an edit anywhere can change them.
+    const answers = sheetFor(text);
+    if (answers.scopes.length > 0) annotateAnswers(preview, answers, previewLineOf(preview, isBlockMark, blockLine));
     trimCache(preview);
     performance.measure("preview-update", { start });
     performance.clearMeasures("preview-update");

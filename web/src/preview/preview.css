@@ -450,3 +450,33 @@
     font-size: 0.85em;
   }
 }
+
+/* M14.16: a calc scope's lines with their answers at the right, in the secondary label color with
+   tabular digits and no box, as the editor's answer column draws them. */
+.preview .calc-block {
+  margin: 0 0 1em;
+  font-family: var(--code-font, ui-monospace, monospace);
+}
+
+.preview .calc-row {
+  display: flex;
+  gap: 2ch;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.preview .calc-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.preview .calc-answer {
+  flex: none;
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.preview .calc-answer.calc-reason {
+  color: var(--tertiary-label);
+}

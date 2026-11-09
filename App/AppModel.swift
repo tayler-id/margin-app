@@ -478,7 +478,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let rendered = try decodeReply(RenderedHTML.self, from: reply ?? NSNull())
         var html = HTMLDocument.inlineImages(rendered.html, root: store.root)
         if !settings.remoteImages { html = HTMLDocument.blockingRemoteImages(html) }
-        return RenderedHTML(title: rendered.title, html: html)
+        return RenderedHTML(title: rendered.title, html: html, text: rendered.text)
     }
 
     enum FontSizeChange: Sendable { case bigger, smaller, reset }

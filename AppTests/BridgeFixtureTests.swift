@@ -112,7 +112,7 @@ final class BridgeFixtureTests: XCTestCase {
 
     func testReplyFixtures() throws {
         XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
-        try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>"))
+        try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>", text: "# Café\n\n```calc\nrent = $1,850\nrent * 2 | $3,700.00\n```\n"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
         try assertFixture("replies/queryTarget.json", decodesTo: QueryTargetReply(target: QueryTargetInfo(name: "staging", engine: .sqlite, environment: .production, allowWrites: true)))
         try assertFixture("replies/queryTarget-missing.json", decodesTo: QueryTargetReply())

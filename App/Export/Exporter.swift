@@ -129,6 +129,11 @@ enum PDFPages {
         try Data(html.utf8).write(to: url, options: .atomic)
     }
 
+    /// Export as Plain Text: the note with each calc scope's answers in `expression | answer` lines (M14.16).
+    static func writeText(_ text: String, to url: URL) throws {
+        try Data(text.utf8).write(to: url, options: .atomic)
+    }
+
     static func writePDF(_ html: String, to url: URL) async throws {
         try await PageRenderer.pdf(html).write(to: url, options: .atomic)
     }

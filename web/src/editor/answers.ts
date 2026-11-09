@@ -12,6 +12,8 @@ export interface Answer {
   readonly plain: string;
   readonly title: string;
   readonly reason: boolean;
+  /** A declaration or rate line, whose answer the plain text export leaves off. */
+  readonly declared?: true;
 }
 
 /** The answers of a note's calc scopes by line index, and each scope with its column width in characters. */
@@ -69,7 +71,7 @@ export function sheetOf(text: string, region: CalcRegion, definitions = ""): She
     }
     const dated = result.kind !== "assign" || !result.rate ? result.asOf : undefined;
     const title = dated === undefined ? result.shown : `${result.shown}, at the exchange rates of ${dated}`;
-    answers.set(line, { text: result.shown, plain: plainOf(result.value, env), title, reason: false });
+    answers.set(line, { text: result.shown, plain: plainOf(result.value, env), title, reason: false, ...(result.kind === "assign" ? { declared: true as const } : {}) });
   }
   const widths = scopes.map((scope) => {
     let widest = 0;
@@ -112,6 +114,28 @@ export function withAnswers(lines: readonly { readonly text: string; readonly an
 let region: CalcRegion = fallback;
 /** The definitions note's text, empty when none is picked (M14.13). */
 let definitions = "";
+
+/** The note's answers in the region and with the definitions native last sent, for the preview and the exports. */
+export const sheetFor = (text: string): Sheet => sheetOf(text, region, definitions);
+
+/** The note as plain text with each scope's answers in `expression | answer` lines, and no answer on a declaration (M14.16). */
+export function plainWithAnswers(text: string): string {
+  const found = sheetFor(text);
+  const lines = text.split("\n");
+  const out = [...lines];
+  for (const scope of found.scopes) {
+    const part = lines.slice(scope.from, scope.to).map((line, index) => {
+      const answer = found.answers.get(scope.from + index);
+      return { text: line, ...(answer === undefined || answer.declared ? {} : { answer }) };
+    });
+    withAnswers(part)
+      .split("\n")
+      .forEach((line, index) => {
+        out[scope.from + index] = line;
+      });
+  }
+  return out.join("\n");
+}
 let copy: (text: string) => void = () => {};
 const regionChanged = StateEffect.define<null>();
 

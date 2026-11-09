@@ -32,8 +32,11 @@ test("renders a note on the editor page", async ({ page }) => {
   // CARET=end puts the caret at the note's end, where a calc note's footer total shows.
   const caret = process.env.LOOK_CARET === "end" ? { selection: { anchor: text.length, head: text.length } } : {};
   await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text, profile: "all", ...caret });
+  // MODE=preview or split shows the rendered note.
+  if (process.env.LOOK_MODE) await receive(page, { type: "setMode", mode: process.env.LOOK_MODE });
   await page.addStyleTag({ content: `html { background: ${appearance === "dark" ? "#1f1f21" : "#fbfbfa"}; }` });
-  await page.locator(".cm-line").first().waitFor();
+  // In preview mode the editor is hidden, so this waits for its lines to exist, not to show.
+  await page.locator(".cm-line").first().waitFor({ state: process.env.LOOK_MODE === "preview" ? "attached" : "visible" });
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(required("LOOK_OUT"), `${required("LOOK_NAME")}.png`) });
 });

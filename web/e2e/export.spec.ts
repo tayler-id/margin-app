@@ -76,3 +76,29 @@ test("a note moved to another folder points its preview images there", async ({ 
   await receive(page, { type: "noteMoved", from: "Journal/Day.md", to: "Recipes/Day.md" });
   await expect(page.locator(".preview img")).toHaveAttribute("src", "margin-file:///Recipes/pic.png");
 });
+
+// M14.16: the exports and the preview carry each calc scope's answers.
+const budget = ["# Budget", "", "```calc", "rent = $1,850", "rent * 2", "```", "", "Plain words 2 + 2"].join("\n");
+
+test("renderHTML's document holds the answers beside a calc block's lines, and its plain text writes them after a bar", async ({ page }) => {
+  await openNote(page, "Budget.md", budget);
+  const rendered = (await receive(page, { type: "renderHTML" })) as { html: string; text: string };
+  const read = await page.evaluate((html) => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return { rows: [...doc.querySelectorAll(".calc-row")].map((row) => row.textContent), lined: doc.querySelector("[data-source-line]") !== null };
+  }, rendered.html);
+  expect(read).toEqual({ rows: ["rent = $1,850$1,850", "rent * 2$3,700.00"], lined: false });
+  expect(rendered.text).toBe(["# Budget", "", "```calc", "rent = $1,850", "rent * 2 | $3,700.00", "```", "", "Plain words 2 + 2"].join("\n"));
+});
+
+test("the preview shows a calc block's answers, and in a calc note each answer at the right of its line, kept up to date as the note changes", async ({ page }) => {
+  await openNote(page, "Budget.md", budget);
+  await receive(page, { type: "setMode", mode: "preview" });
+  const answers = page.locator("article.preview .calc-answer");
+  await expect(answers).toHaveText(["$1,850", "$3,700.00"]);
+  const trip = ["---", "calc: true", "---", "# Trip Costs", "Airfares $420 × 2 flights", "Hotel $150 × 4 nights", "", "- Meals $65 × 4 days"].join("\n");
+  await openNote(page, "Trip.md", trip);
+  await receive(page, { type: "setMode", mode: "preview" });
+  await expect(answers).toHaveText(["$840.00", "$600.00", "$260.00"]);
+  await expect(page.locator("article.preview .calc-text")).toHaveText(["Airfares $420 × 2 flights", "Hotel $150 × 4 nights", "Meals $65 × 4 days"]);
+});

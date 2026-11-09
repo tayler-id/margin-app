@@ -719,12 +719,14 @@ export function decodeApplyResult(json: unknown): ApplyResult {
 export interface RenderedHTML {
   title: string;
   html: string;
+  /** The note as plain text with its answers, for Export as Plain Text (M14.16). */
+  text: string;
 }
 
 export function decodeRenderedHTML(json: unknown): RenderedHTML {
   if (!isFields(json)) throw new BridgeError("renderHTML reply must be an object");
   const r = new Reader(json, "renderHTML reply");
-  return r.done({ title: r.string("title"), html: r.string("html") });
+  return r.done({ title: r.string("title"), html: r.string("html"), text: r.string("text") });
 }
 
 /** The reply to listNotes: every note in the notes folder, sorted by path. */
