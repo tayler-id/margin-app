@@ -22,11 +22,14 @@ A base is a view over the notes' front matter. Margin keeps no copy of the data,
 | View | `filters` | Reads | Joined to the base's own filters with `and`. |
 | View | `summaries` | Keeps | Stays in the file as written, and the view shows it as Not supported. |
 | Test | `file.hasTag("work")` | Reads | A note holds the tag, in its front matter or its text. |
+| Test | `file.hasTag("work", "home")` | Reads | Any of the tags, whatever their case, and a tag inside one, such as `work/plan`. |
 | Test | `file.inFolder("Projects")` | Reads | A note sits in that folder or one inside it. |
 | Test | `status == "draft"`, `!=`, `>`, `>=`, `<`, `<=` | Reads | Compares a property. A bare name and `note.status` both name the front matter key. |
 | Test | `today()` | Reads | Today's date in this Mac's time zone, to compare a date property with. |
 | Test | `file.name`, `file.folder`, `file.mtime`, `file.tags` | Reads | The note's name, its folder, when it last changed, and its tags. |
-| Test | Other functions, such as `now()`, `link()` and `contains()` | Keeps | The view names the test it cannot read and shows no notes, rather than every note. |
+| Test | `file.tags.contains("home")`, `title.contains("plan")` | Reads | A list holds the value, or a text holds it whatever its case. |
+| Test | `&&`, `\|\|`, `!` and brackets | Reads | Join tests inside one string. A missing value reads as false. |
+| Test | Other functions, such as `now()` and `link()`, and date sums | Keeps | The view names the test it cannot read and shows no notes, rather than every note. |
 | Note | Front matter keys | Reads | Each key is a property: text, a number, `true` or `false`, a date, or a list of those. |
 | Note | `tags: [work, home]`, `#work` in the text | Reads | A note's tags, from its front matter and from its text in the Obsidian syntax. |
 | Note | `+++` TOML front matter | Keeps | Its keys are no properties. Margin reads properties from YAML front matter between `---` lines. |
