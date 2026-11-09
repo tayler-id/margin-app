@@ -46,8 +46,10 @@ export function formatNumber(value: Decimal, written: boolean, shape: Shape): st
   return grouped(decimalText(round(value, places, "half-up")));
 }
 
-export function formatMoney(amount: Decimal, currency: string, written: boolean, shape: Shape): string {
+/** Money rounds to two places, except where a line declares it, which Soulver shows as held. */
+export function formatMoney(amount: Decimal, currency: string, written: boolean, shape: Shape, declared = false): string {
   const sign = signs[currency] ?? `${currency} `;
   if (shape.notation && written && wantsNotation(amount, true)) return `${sign}${notation(amount)}`;
+  if (declared) return `${sign}${grouped(decimalText(round(amount, places, "half-up")))}`;
   return `${sign}${grouped(fixed(amount, 2))}`;
 }

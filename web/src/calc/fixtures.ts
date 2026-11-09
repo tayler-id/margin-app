@@ -188,7 +188,7 @@ export const calcTopics: readonly CalcTopic[] = [
           ["cost = $550", "$550"],
           ["cost - discount", "$495.00"],
         ],
-        box: "M14.6",
+        box: "M14.7",
       },
       {
         lines: [
@@ -504,6 +504,70 @@ export const calcTopics: readonly CalcTopic[] = [
       ['$275 for the "Model 227"', "$275.00"],
       ["Price: $11 + $34.45", "$45.45"],
     ]),
+  },
+  {
+    topic: "Numi's variables",
+    source: numi,
+    examples: [
+      {
+        lines: [
+          ["v = $20", "$20"],
+          ["v2 = 5%", "5%"],
+          ["v times 7 - v2", "$133.00"],
+          ["v + $10", "$30.00"],
+        ],
+        box: "M14.7",
+        worked: true,
+      },
+    ],
+  },
+  {
+    topic: "Numi's previous result",
+    source: numi,
+    examples: [
+      {
+        lines: [
+          ["Cost: $20 + $56", "$76.00"],
+          ["Discounted: prev * 0.95", "$72.20"],
+        ],
+        box: "M14.6",
+        worked: true,
+      },
+    ],
+    leftOut: [
+      ["Cost: $20 + 56 EUR", liveRate],
+      ["Discounted: prev - 5% discount", "Reads the line above, which needs a live EUR rate."],
+    ],
+  },
+  {
+    topic: "Numi's sum",
+    source: numi,
+    examples: [
+      {
+        lines: [
+          ["Line 1: $10", "$10.00"],
+          ["Line 2: $15", "$15.00"],
+          ["Result: sum", "$25.00"],
+        ],
+        box: "M14.6",
+        worked: true,
+      },
+    ],
+  },
+  {
+    topic: "Numi's average",
+    source: numi,
+    examples: [
+      {
+        lines: [
+          ["Line 1: $10", "$10.00"],
+          ["Line 2: $20", "$20.00"],
+          ["Result: average", "$15.00"],
+        ],
+        box: "M14.6",
+        worked: true,
+      },
+    ],
   },
 ];
 

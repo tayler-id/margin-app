@@ -10,8 +10,15 @@ export type Value =
   | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean }
   | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean };
 
-/** `uses` lists the lines this one read through `prev`. */
-export type LineResult = { readonly kind: "answer"; readonly value: Value; readonly shown: string; readonly uses: readonly number[] } | { readonly kind: "none" };
+/** `uses` lists the lines this one read through `prev` or by continuing, and `over` the lines a total read. */
+export type LineResult =
+  | { readonly kind: "answer"; readonly value: Value; readonly shown: string; readonly uses: readonly number[] }
+  | { readonly kind: "assign"; readonly name: string; readonly value: Value; readonly shown: string }
+  | { readonly kind: "aggregate"; readonly op: "sum" | "average" | "subtotal"; readonly value: Value; readonly shown: string; readonly over: readonly number[] }
+  | { readonly kind: "none" };
+
+/** A token, or a value a name or `prev` stands for. */
+type Read = Token | { readonly t: "value"; readonly value: Value };
 
 export interface Env {
   readonly locale: string;
@@ -135,12 +142,12 @@ function proportion(z: Value | undefined, y: Value | undefined, x: Value | undef
   return withAmount(need(z), d.mul(amountOf(need(z)), scale));
 }
 
-function isWord(token: Token | undefined, word: string): boolean {
+function isWord(token: Read | undefined, word: string): boolean {
   return token?.t === "word" && token.w === word;
 }
 
 /** Slot runs for a sentence that fits the whole line, or null. */
-function fit(pattern: readonly string[], p: number, tokens: readonly Token[], at: number): Token[][] | null {
+function fit(pattern: readonly string[], p: number, tokens: readonly Read[], at: number): Read[][] | null {
   if (p === pattern.length) return at === tokens.length ? [] : null;
   const part = pattern[p];
   if (part !== "$") return isWord(tokens[at], part ?? "") ? fit(pattern, p + 1, tokens, at + 1) : null;
@@ -152,7 +159,7 @@ function fit(pattern: readonly string[], p: number, tokens: readonly Token[], at
 }
 
 /** A Pratt parser that works the value out as it reads. Binding powers, low to high: `as` 1, `|` and `xor` 4, `&` 6, shifts 8, `and` 9, `+` 10, `×` 20, unary 30, `^` 40. */
-function expression(tokens: readonly Token[]): Value {
+function expression(tokens: readonly Read[], start?: Value): Value {
   let at = 0;
   const peek = (k = 0) => tokens[at + k];
   const word = (w: string, k = 0) => isWord(peek(k), w);
@@ -169,6 +176,7 @@ function expression(tokens: readonly Token[]): Value {
     const token = peek();
     if (token === undefined) throw new Unreadable("ran out");
     at += 1;
+    if (token.t === "value") return token.value;
     if (token.t === "op") {
       if (token.o === "-") {
         const inner = parse(30);
@@ -342,7 +350,15 @@ function expression(tokens: readonly Token[]): Value {
     return left;
   }
 
-  const value = parse(0);
+  let value: Value;
+  if (start === undefined) {
+    value = parse(0);
+  } else {
+    // A line that starts with an operator continues from the value above it.
+    value = start;
+    for (let next = infix(value, 0); next !== null; next = infix(value, 0)) value = next;
+    if (value === start) throw new Unreadable("no operator");
+  }
   if (at !== tokens.length) throw new Unreadable("left over");
   return value;
 }
@@ -358,25 +374,57 @@ const vocabulary = new Set([
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
 const openers = new Set([...Object.keys(functions), "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
+/** A line that starts with one of these continues the line above, as Soulver reads it. */
+const continuing = new Set(["+", "*", "/", "^", "plus", "minus", "times", "multiplied", "divided"]);
+const totals: Readonly<Record<string, "sum" | "average" | "subtotal">> = { sum: "sum", total: "sum", average: "average", avg: "average", subtotal: "subtotal" };
 
-/**
- * The text a line's calculation reads, as D3 says: nothing for a heading, and no label, nothing
- * after `//`, and no "quoted" text.
- */
-function readable(line: string): string | null {
-  let text = strip(line);
-  if (/^\s*#{1,6}(?:\s|$)/.test(text)) return null;
+/** What a line asks for, once its Markdown, heading, label, comment and quotes are read as D3 says. */
+type Line = { readonly kind: "none" } | { readonly kind: "total"; readonly op: "sum" | "average" | "subtotal" } | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly op: "=" | "+=" | "-=" } };
+
+function lineOf(raw: string): Line {
+  let text = strip(raw);
+  if (/^\s*#{1,6}(?:\s|$)/.test(text)) return { kind: "none" };
   const slashes = text.indexOf("//");
   if (slashes >= 0) text = text.slice(0, slashes);
   text = text.replace(/"[^"]*"|“[^”]*”/g, " ");
   // A label needs a colon and a space, so 14:45 stays a time.
   const label = /^[^:]*:\s/.exec(text);
-  return label ? text.slice(label[0].length) : text;
+  if (label) text = text.slice(label[0].length);
+  const total = totals[text.trim().toLowerCase()];
+  if (total !== undefined) return { kind: "total", op: total };
+  const assign = /^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*(\+=|-=|=)(?!=)\s*(.+)$/.exec(text);
+  if (assign) {
+    const name = (assign[1] ?? "").toLowerCase().replace(/\s+/g, " ");
+    return { kind: "expression", text: assign[3] ?? "", assign: { name, op: assign[2] === "+=" ? "+=" : assign[2] === "-=" ? "-=" : "=" } };
+  }
+  return { kind: "expression", text };
+}
+
+/** Each declared name, and `prev`, as a value in place of its words, longest name first. */
+function withNames(tokens: readonly Token[], names: ReadonlyMap<string, Value>, prev: Value | undefined): { reads: Read[]; usedPrev: boolean } {
+  const known = [...names.keys()].map((name) => name.split(" ")).sort((a, b) => b.length - a.length);
+  const reads: Read[] = [];
+  let usedPrev = false;
+  for (let at = 0; at < tokens.length; at += 1) {
+    const words = known.find((name) => name.every((part, k) => isWord(tokens[at + k], part)));
+    const value = words === undefined ? undefined : names.get(words.join(" "));
+    if (words !== undefined && value !== undefined) {
+      reads.push({ t: "value", value });
+      at += words.length - 1;
+    } else if (prev !== undefined && isWord(tokens[at], "prev")) {
+      reads.push({ t: "value", value: prev });
+      usedPrev = true;
+    } else {
+      const token = tokens[at];
+      if (token !== undefined) reads.push(token);
+    }
+  }
+  return { reads, usedPrev };
 }
 
 /** Tokens with prose taken out: a parenthesis that holds a word Margin does not read, such words, and stray marks. */
-function withoutProse(tokens: readonly Token[]): Token[] {
-  const out: Token[] = [];
+function withoutProse(tokens: readonly Read[]): Read[] {
+  const out: Read[] = [];
   for (let at = 0; at < tokens.length; at += 1) {
     const token = tokens[at];
     if (token === undefined || token.t === "mark" || (token.t === "word" && !vocabulary.has(token.w))) continue;
@@ -396,52 +444,124 @@ function withoutProse(tokens: readonly Token[]): Token[] {
 }
 
 /** A line's expression, with words left over at its end read as prose. */
-function readTokens(tokens: readonly Token[]): Value {
-  for (const [pattern, make] of sentences) {
-    const slots = fit(pattern, 0, tokens, 0);
-    if (slots) return make(slots.map(expression));
+function readTokens(tokens: readonly Read[], start?: Value): Value {
+  if (start === undefined) {
+    for (const [pattern, make] of sentences) {
+      const slots = fit(pattern, 0, tokens, 0);
+      if (slots) return make(slots.map((slot) => expression(slot)));
+    }
   }
   let end = tokens.length;
   while (end > 0 && tokens[end - 1]?.t === "word") {
     try {
-      return expression(tokens.slice(0, end));
+      return expression(tokens.slice(0, end), start);
     } catch (error) {
       if (!(error instanceof Unreadable)) throw error;
     }
     end -= 1;
   }
-  return expression(tokens.slice(0, end));
+  return expression(tokens.slice(0, end), start);
 }
 
-function read(line: string): Value | null {
-  const text = readable(line);
-  if (text === null) return null;
-  const tokens = withoutProse(lex(text));
-  // A leading word that cannot open an expression, such as `is` in `Boing is $386.8M`, is skipped.
-  for (let start = 0; start < tokens.length; start += 1) {
+/** The value of an expression line, or null. A leading word that cannot open an expression, such as `is`, is skipped. */
+function read(tokens: readonly Read[], start?: Value): Value | null {
+  for (let at = 0; at < tokens.length; at += 1) {
     try {
-      return readTokens(tokens.slice(start));
+      return readTokens(tokens.slice(at), at === 0 ? start : undefined);
     } catch (error) {
       if (!(error instanceof Unreadable)) throw error;
     }
-    const first = tokens[start];
-    if (first?.t !== "word" || openers.has(first.w)) return null;
+    const first = tokens[at];
+    if (start !== undefined || first?.t !== "word" || openers.has(first.w)) return null;
   }
   return null;
 }
 
-function shown(value: Value, env: Env): string {
-  return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format) : formatNumber(value.value, value.written, env.format);
+function shown(value: Value, env: Env, declared = false): string {
+  return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format, declared) : formatNumber(value.value, value.written, env.format);
 }
 
-/** Each line's result. Lines outside every scope, and lines Margin cannot read, show no answer. */
+const valueOf = (result: LineResult | undefined): Value | undefined => (result === undefined || result.kind === "none" ? undefined : result.value);
+
+/**
+ * Each line's result. Names flow through the scopes from top to bottom and a `---` line forgets them.
+ * Lines outside every scope, and lines Margin cannot read, show no answer.
+ */
 export function evaluate(lines: readonly string[], scopes: readonly Scope[], env: Env): LineResult[] {
   const results: LineResult[] = lines.map(() => ({ kind: "none" }));
-  for (const scope of scopes) {
-    for (let index = scope.from; index < Math.min(scope.to, lines.length); index += 1) {
-      const value = read(lines[index] ?? "");
-      if (value !== null) results[index] = { kind: "answer", value, shown: shown(value, env), uses: [] };
+  const names = new Map<string, Value>();
+
+  /** The answers above `index` back to a blank line, a heading, `---`, an earlier total or the scope's start. */
+  function above(index: number, from: number): number[] {
+    const over: number[] = [];
+    for (let at = index - 1; at >= from; at -= 1) {
+      const raw = (lines[at] ?? "").trim();
+      const result = results[at];
+      if (raw === "" || raw === "---" || /^#{1,6}(?:\s|$)/.test(strip(raw)) || result?.kind === "aggregate") break;
+      if (valueOf(result) !== undefined) over.unshift(at);
+    }
+    return over;
+  }
+
+  function lineResult(index: number, from: number): LineResult {
+    const raw = lines[index] ?? "";
+    if (raw.trim() === "---") {
+      names.clear();
+      return { kind: "none" };
+    }
+    const line = lineOf(raw);
+    if (line.kind === "none") return line;
+    const prevAt = index - 1 >= from ? index - 1 : -1;
+    const prev = valueOf(results[prevAt]);
+    try {
+      if (line.kind === "total") {
+        const over = above(index, from);
+        const values = over.map((at) => valueOf(results[at])).filter((value): value is Value => value !== undefined);
+        const first = values[0];
+        if (first === undefined) return { kind: "none" };
+        const sum = values.slice(1).reduce((total, value) => combine(total, value, d.add), first);
+        const value = line.op === "average" ? withAmount(sum, exact(d.div(amountOf(sum), d.fromInt(BigInt(values.length))))) : sum;
+        return { kind: "aggregate", op: line.op, value, shown: shown(value, env), over };
+      }
+      const tokens = lex(line.text);
+      const first = tokens[0];
+      const continues = line.assign === undefined && first !== undefined && ((first.t === "op" && continuing.has(first.o)) || (first.t === "word" && continuing.has(first.w)));
+      if (continues && prev === undefined) return { kind: "none" };
+      const { reads, usedPrev } = withNames(tokens, names, prev);
+      let value = read(withoutProse(reads), continues ? prev : undefined);
+      if (value === null) return { kind: "none" };
+      const uses = usedPrev || continues ? [prevAt] : [];
+      if (line.assign === undefined) return { kind: "answer", value, shown: shown(value, env), uses };
+      const { name, op } = line.assign;
+      if (op !== "=") {
+        const held = names.get(name);
+        if (held === undefined) return { kind: "none" };
+        value = combine(held, value, op === "+=" ? d.add : d.sub);
+      }
+      names.set(name, value);
+      return { kind: "assign", name, value, shown: shown(value, env, true) };
+    } catch (error) {
+      if (error instanceof Unreadable) return { kind: "none" };
+      throw error;
     }
   }
+
+  for (const scope of [...scopes].sort((a, b) => a.from - b.from)) {
+    for (let index = scope.from; index < Math.min(scope.to, lines.length); index += 1) results[index] = lineResult(index, scope.from);
+  }
   return results;
+}
+
+/** The names declared above `line` in the scopes, after the last `---`, for the completion list. */
+export function namesAbove(lines: readonly string[], scopes: readonly Scope[], line: number): string[] {
+  const names = new Set<string>();
+  for (const scope of [...scopes].sort((a, b) => a.from - b.from)) {
+    for (let index = scope.from; index < Math.min(scope.to, line, lines.length); index += 1) {
+      const raw = lines[index] ?? "";
+      if (raw.trim() === "---") names.clear();
+      const read = lineOf(raw);
+      if (read.kind === "expression" && read.assign !== undefined) names.add(read.assign.name);
+    }
+  }
+  return [...names];
 }

@@ -30,6 +30,7 @@ import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
+import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
@@ -371,7 +372,7 @@ async function listNotes(): Promise<readonly string[]> {
 }
 
 const completion = autocompletion({
-  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name))],
+  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name)), calcNameSource()],
   icons: false,
   interactionDelay: 0,
   addToOptions: [slashKeycaps],
