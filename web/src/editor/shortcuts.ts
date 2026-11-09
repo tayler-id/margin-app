@@ -6,6 +6,7 @@ import { openAIMenu, runAI } from "../ai/run";
 import { chordLabel, cmKey, freedChords, type Resolution } from "../commands/keys";
 import { allCommands, resolved } from "../commands/registry";
 import { editorCommands } from "../commands/table";
+import { copyAnswer, copyUnformattedAnswer, copyWithAnswers, insertAnswer } from "./answers";
 import { closeFind, findNext, findPrevious, openFind, useSelection } from "./find";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 import { continueList, indentListItems, outdentListItems } from "./lists";
@@ -65,6 +66,10 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.useSelection": { run: useSelection },
   "editor.outline": { run: openOutline },
   "editor.closeFind": { run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
+  "editor.copyAnswer": { run: copyAnswer },
+  "calc.copyUnformattedAnswer": { run: copyUnformattedAnswer },
+  "calc.copyWithAnswers": { run: copyWithAnswers },
+  "calc.insertAnswer": { run: editing(insertAnswer) },
   "database.importSchema": { run: importSchema },
   "database.compare": { run: compareWithDatabase },
   "note.properties": { run: openPropertiesSheet },

@@ -36,6 +36,13 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: MemorySettings()).editor, EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true))
     }
 
+    /// A tag WebKit's Intl reads, with a region override kept as a Unicode extension, and the region's marks.
+    func testARegionCarriesItsTagMarksAndZone() throws {
+        let berlin = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))
+        XCTAssertEqual(CalcRegion.of(Locale(identifier: "de_DE"), zone: berlin), CalcRegion(locale: "de-DE", timeZone: "Europe/Berlin", decimal: ",", group: "."))
+        XCTAssertEqual(CalcRegion.of(Locale(identifier: "en_US@rg=dezzzz"), zone: berlin).locale, "en-US-u-rg-dezzzz")
+    }
+
     func testTheDefaultSQLDialectStartsAtTheNewestAndIsKept() {
         let storage = MemorySettings()
         XCTAssertEqual(AppSettings(defaults: storage).editor.sqlDialect, .postgresql17)

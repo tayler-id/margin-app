@@ -245,6 +245,12 @@ import OSLog
             }
             model.watchBindings()
         }
+        // Answers follow the Mac's region and time zone, so a change to either reaches the page.
+        for name in [NSLocale.currentLocaleDidChangeNotification, .NSSystemTimeZoneDidChange] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [model] _ in
+                Task { @MainActor in await model.sendSettings() }
+            }
+        }
         editor.onListNotes = { [model] in model.noteIDs }
         editor.onPasteImage = { [model] image in try await model.pasteImage(image) }
         editor.onOpenNote = { [model] path in Task { await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) } }

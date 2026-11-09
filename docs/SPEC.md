@@ -162,6 +162,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘+ ⌘- ⌘0 | Font size | Panel |
 | ⌘P ⌥⌘C | Print, copy as HTML | Panel |
 | ⌥⇧⌘V | Paste as plain text | Editor |
+| ⌥⇧⌘C | Copy the answer on the caret's line | Editor |
 | ⇧⌘P | Open the command palette | Panel |
 | ⌘J | List the AI commands, while AI is on | Editor |
 | ⌘/ | Show the shortcut list | Panel |

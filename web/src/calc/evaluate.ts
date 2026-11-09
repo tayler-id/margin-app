@@ -52,6 +52,8 @@ export interface Env {
   readonly zone?: string;
   /** The rates snapshot `make rates` bundles, used after the line's rates and the note's. */
   readonly rates?: Snapshot;
+  /** The Mac's own number marks, which System Settings may set apart from the region's. */
+  readonly marks?: Marks;
 }
 
 /** A line Margin cannot read, which shows no answer. */
@@ -1299,10 +1301,10 @@ function withoutProse(tokens: readonly Read[]): Read[] {
 }
 
 /** A line's expression, with words left over at its end read as prose. */
-function readTokens(tokens: readonly Read[], start?: Value): Value {
+function readTokens(sentence: readonly Read[], start?: Value): Value {
   if (start === undefined) {
     for (const [pattern, make] of sentences) {
-      const slots = fit(pattern, 0, tokens, 0);
+      const slots = fit(pattern, 0, sentence, 0);
       if (!slots) continue;
       // A sentence whose slots do not read gives way, as `midpoint between March 12 and April 5` fits `$ between $ and $`.
       try {
@@ -1312,6 +1314,8 @@ function readTokens(tokens: readonly Read[], start?: Value): Value {
       }
     }
   }
+  // Only a sentence such as `if 5% is $10, what is 20%` reads a comma, so in an expression one is prose, as in `heating, water and internet come to`.
+  const tokens = sentence.filter((token) => token.t !== "op" || token.o !== ",");
   let end = tokens.length;
   // A unit at the end is part of the expression, never prose, so `5 km + 3 kg` does not read as 5 km + 3.
   const prose = (token: Read | undefined) => token?.t === "word" && unitNamed(token.raw, css) === undefined && !formats.has(token.w);
@@ -1326,6 +1330,13 @@ function readTokens(tokens: readonly Read[], start?: Value): Value {
   return expression(tokens.slice(0, end), start);
 }
 
+/** The number an answer holds, without separators, units, notation or a base, for Copy Unformatted Answer. */
+export function plainOf(value: Value, env: Env): string {
+  const amount = value.kind === "money" ? value.amount : value.kind === "percent" ? d.mul(value.ratio, d.fromInt(100n)) : value.kind === "number" ? value.value : undefined;
+  if (amount === undefined) return shown(value, env);
+  return d.decimalText(d.round(amount, 10, "half-up")).replace(".", (env.marks ?? marksOf(env.locale)).decimal);
+}
+
 /** The value of an expression line, or null. A leading word that cannot open an expression, such as `is`, is skipped. */
 function read(tokens: readonly Read[], start?: Value): Value | null {
   for (let at = 0; at < tokens.length; at += 1) {
@@ -1335,7 +1346,8 @@ function read(tokens: readonly Read[], start?: Value): Value | null {
       if (!(error instanceof Unreadable)) throw error;
     }
     const first = tokens[at];
-    if (start !== undefined || first?.t !== "word" || openers.has(first.w)) return null;
+    const comma = first?.t === "op" && first.o === ",";
+    if (start !== undefined || (first?.t !== "word" && !comma) || (first.t === "word" && openers.has(first.w))) return null;
   }
   return null;
 }
@@ -1383,7 +1395,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
   const here = env.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = env.now ?? Date.now();
   clock = { today: todayIn(now, here), locale: env.locale, now, zone: { iana: here } };
-  region = marksOf(env.locale);
+  region = env.marks ?? marksOf(env.locale);
   setMarks(region);
   rates = new Map();
   const given = env.rates;

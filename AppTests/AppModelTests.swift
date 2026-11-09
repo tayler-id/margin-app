@@ -1144,7 +1144,7 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(sizes().last, 15)
         editor.sent = []
         await sized.sendSettings()
-        XCTAssertEqual(pageMessages, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true)))])
+        XCTAssertEqual(pageMessages, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true, region: .current)))])
     }
 
     /// A panel that fills the screen drops the line width for the page alone, and the kept one comes back.
@@ -1188,7 +1188,7 @@ final class AppModelTests: XCTestCase {
     /// A setting changed in Settings reaches the open note at once.
     func testAnEditorSettingReachesThePageAtOnce() async {
         await model.change(.lineNumbers(true))
-        XCTAssertEqual(pageMessages, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: true, spellCheck: true, remoteImages: true, hideSyntax: true)))])
+        XCTAssertEqual(pageMessages, [.setSettings(SetSettings(settings: EditorSettings(profile: .all, fontFamily: .system, fontSize: 15, maxLineWidth: nil, lineNumbers: true, spellCheck: true, remoteImages: true, hideSyntax: true, region: .current)))])
         XCTAssertEqual(editor.reloads, [])
     }
 

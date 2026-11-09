@@ -27,7 +27,12 @@ function fixed(value: Decimal, count: number): string {
 /** Large-number notation with up to four significant digits, as `3.406G`. */
 function notation(value: Decimal): string {
   const x = toNumber(value);
-  const k = Math.min(Math.floor(Math.log10(Math.abs(x)) / 3), symbols.length - 1);
+  const k = Math.floor(Math.log10(Math.abs(x)) / 3);
+  // Past T there is no symbol, so the answer turns to scientific notation, as 2^100 is 1.268e30.
+  if (k >= symbols.length) {
+    const exponent = Math.floor(Math.log10(Math.abs(x)));
+    return `${String(Number((x / 10 ** exponent).toPrecision(4))).replace(".", marks.decimal)}e${exponent}`;
+  }
   return `${String(Number((x / 1000 ** k).toPrecision(4))).replace(".", marks.decimal)}${symbols[k] ?? ""}`;
 }
 

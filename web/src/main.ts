@@ -30,6 +30,7 @@ import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
+import { answerColumn, configureAnswers } from "./editor/answers";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
@@ -196,6 +197,7 @@ connectResults({
   cancel: (connection) => void post({ type: "cancelQuery", connection }),
   copy: (text) => void post({ type: "copyText", text }),
 });
+configureAnswers({ copy: (text) => void post({ type: "copyText", text }) });
 
 connectAI({
   post: (message) => void post(message),
@@ -426,6 +428,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       sqlSlot.of(sqlFor()),
       schemaCheck,
       queryResults,
+      answerColumn,
       imagesUnderLines,
       hideSlot.of(hideFor()),
       theme,
@@ -749,6 +752,7 @@ connect((message: NativeToWeb) => {
         root.style.setProperty("--line-width", `${settings.maxLineWidth}ch`);
       }
       prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect };
+      configureAnswers({ region: settings.region }, view);
       const effects = [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor())];
       fallbackProfile = settings.profile;
       const next = profileOf(view.state.doc.sliceString(0, 65536), fallbackProfile);

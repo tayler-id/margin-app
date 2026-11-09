@@ -89,12 +89,13 @@ export async function scrollToEnd(page: Page, text: string): Promise<void> {
   }).toPass({ timeout: 15000 });
 }
 
-/** Native always sends a dialect, and the bridge refuses settings without one, so a spec may leave it out. */
-function withDialect(message: unknown): unknown {
+/** Native always sends a dialect and a region, and the bridge refuses settings without them, so a spec may leave them out. */
+function withDefaults(message: unknown): unknown {
   const sent = message as { type?: string; settings?: object };
-  return sent.type === "setSettings" ? { ...sent, settings: { sqlDialect: "postgresql 17", ...sent.settings } } : message;
+  const region = { locale: "en-US", timeZone: "UTC", decimal: ".", group: "," };
+  return sent.type === "setSettings" ? { ...sent, settings: { sqlDialect: "postgresql 17", region, ...sent.settings } } : message;
 }
 
 export function receive(page: Page, message: unknown): Promise<unknown> {
-  return page.evaluate((m) => (window as unknown as { margin: { receive(m: unknown): unknown } }).margin.receive(m), withDialect(message));
+  return page.evaluate((m) => (window as unknown as { margin: { receive(m: unknown): unknown } }).margin.receive(m), withDefaults(message));
 }

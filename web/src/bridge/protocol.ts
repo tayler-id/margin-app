@@ -163,6 +163,16 @@ export interface EditorSettings {
   hideSyntax: boolean;
   /** The SQL dialect for notes whose front matter names none. */
   sqlDialect: string;
+  /** The Mac's region, which answers in calc scopes are read and written in (M14.14). */
+  region: CalcRegion;
+}
+
+/** The Mac's region as a BCP 47 tag, its number marks, which System Settings may set apart from the region, and its time zone. */
+export interface CalcRegion {
+  locale: string;
+  timeZone: string;
+  decimal: string;
+  group: string;
 }
 
 export type NativeToWeb =
@@ -485,6 +495,10 @@ function nativeCommand(r: Reader): NativeCommand {
   return decoded;
 }
 
+function region(r: Reader): CalcRegion {
+  return r.done({ locale: r.string("locale"), timeZone: r.string("timeZone"), decimal: r.string("decimal"), group: r.string("group") });
+}
+
 function settings(r: Reader): EditorSettings {
   const decoded: EditorSettings = {
     profile: r.oneOf("profile", profiles),
@@ -495,6 +509,7 @@ function settings(r: Reader): EditorSettings {
     remoteImages: r.boolean("remoteImages"),
     hideSyntax: r.boolean("hideSyntax"),
     sqlDialect: r.string("sqlDialect"),
+    region: region(r.object("region")),
   };
   if (r.has("maxLineWidth")) decoded.maxLineWidth = r.wholeNumber("maxLineWidth");
   return r.done(decoded);

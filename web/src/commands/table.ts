@@ -21,6 +21,13 @@ export const databaseCommands: readonly CommandSpec[] = [
   { id: "database.compare" as CommandId, title: "Compare with Database", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
 ];
 
+/** The answer column's other copies (M14.14). They have no default key, so they live in the palette. */
+export const calcCommands: readonly CommandSpec[] = [
+  { id: "calc.copyUnformattedAnswer" as CommandId, title: "Copy Unformatted Answer", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
+  { id: "calc.copyWithAnswers" as CommandId, title: "Copy with Answers", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
+  { id: "calc.insertAnswer" as CommandId, title: "Insert Answer", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
+];
+
 /** Every command the editor runs, in the order the shortcut sheet lists each group. */
 export const editorCommands: readonly CommandSpec[] = [
   row("continueList", "Continue a list or quote", "Lists", [chord("Enter")], fixed),
@@ -47,6 +54,7 @@ export const editorCommands: readonly CommandSpec[] = [
   row("useSelection", "Use selection for find", "Find", [chord("e", "cmd")]),
   row("outline", "Outline", "Find", [chord("o", "cmd", "shift")]),
   row("closeFind", "Close find or outline", "Find", [chord("Escape")], fixed),
+  row("copyAnswer", "Copy Answer", "Edit", [chord("c", "cmd", "alt", "shift")]),
   row("openLink", "Open a link", "Links", [], { fixed: true, gesture: "⌘-click" }),
   row("wikilink", "Link to a note", "Links", [], { fixed: true, gesture: "[[" }),
 ];

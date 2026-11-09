@@ -58,6 +58,7 @@ for (const [group, action, keys] of [
   ["Note", "Move to Trash", "⌘⌫"],
   ["Edit", "Redo", "⇧⌘Z"],
   ["Edit", "Paste and Match Style", "⌥⇧⌘V"],
+  ["Edit", "Copy Answer", "⌥⇧⌘C"],
   ["View", "Bigger", "⌘+ ⌘="],
   ["View", "Keyboard Shortcuts", "⌘/"],
   ["View", "Command Palette…", "⇧⌘P"],

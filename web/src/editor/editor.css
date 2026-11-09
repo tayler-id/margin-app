@@ -1191,3 +1191,28 @@ pre.base-source.base-drawn {
   display: none;
 }
 
+
+/* M14.14: answers sit at the right of a calc scope's lines, which wrap short of the column. */
+.cm-line.cm-calc {
+  position: relative;
+  padding-right: calc(var(--answer-width) + 2ch);
+}
+
+.cm-answer {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  /* Half a character over the widest answer, which a column of exactly its width cuts by a fraction of a pixel. */
+  max-width: calc(var(--answer-width) + 0.5ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+  user-select: none;
+}
+
+.cm-answer.cm-answer-reason {
+  color: var(--tertiary-label);
+}

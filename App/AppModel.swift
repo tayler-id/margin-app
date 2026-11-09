@@ -490,6 +490,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var editorSettings: EditorSettings {
         var editor = settings.editor
         if panelExpanded { editor.maxLineWidth = nil }
+        editor.region = .current
         return editor
     }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { evaluate, type Env, type LineResult } from "./evaluate";
+import { evaluate, plainOf, type Env, type LineResult } from "./evaluate";
 import { calcTopics, examplesOf, expected, type CalcBox, type CalcExample } from "./fixtures";
 
 const shown = (result: LineResult | undefined) => (result === undefined ? "" : result.kind === "none" ? (result.reason ?? "") : result.shown);
@@ -101,4 +101,20 @@ test("a French region reads groups typed with a space or pasted with its narrow 
 test("an ordinal after nearest is a fraction of one, so a sixteenth rounds to 0.5625, and an ordinal date reads as its day", () => {
   expect(run(["0.534 to nearest 16th", "7.3 to nearest 4th", "1.26 rounded to nearest 2nd"], us)).toEqual(["0.5625", "7.25", "1.5"]);
   expect(run(["June 12th + 3 weeks", "the 3rd item costs $5"], { ...us, now: Date.parse("2026-11-09T12:00:00Z"), zone: "UTC" })).toEqual(["July 3", "$5.00"]);
+});
+
+test("the Mac's own marks, which System Settings may set apart from the region, win over the region's", () => {
+  expect(run(["1.500,5 + 1", "2 * 3,25"], { locale: "en-US", format: { notation: true }, marks: { group: ".", decimal: "," } })).toEqual(["1.501,5", "6,5"]);
+});
+
+test("a plain answer drops separators, units, notation and bases, and keeps the region's decimal mark", () => {
+  const lines = ["$1,850", "1.7M + 0", "5 km", "50%", "255 in hex", "1/3", "2,5 * 1", "today"];
+  const plain = (env: Env) => evaluate(lines, [{ from: 0, to: lines.length, kind: "fence" }], env).map((result) => (result.kind === "answer" ? plainOf(result.value, env) : ""));
+  expect(plain(us).slice(0, 6)).toEqual(["1850", "1700000", "5", "50", "255", "0.3333333333"]);
+  expect(plain(german)[6]).toBe("2,5");
+  expect(plain({ ...us, now: Date.parse("2026-11-09T12:00:00Z"), zone: "UTC" })[7]).toBe("November 9");
+});
+
+test("a number past the largest SI symbol shows in scientific notation with four significant digits", () => {
+  expect(run(["2^100", "5 * 10^15", "999T + 0"], us)).toEqual(["1.268e30", "5e15", "999T"]);
 });

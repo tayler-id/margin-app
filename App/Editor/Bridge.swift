@@ -33,6 +33,23 @@ struct EditorSettings: Codable, Equatable, Sendable {
     /// Hides Markdown marks away from the caret.
     var hideSyntax: Bool
     var sqlDialect = SQLDialect.postgresql17
+    /// The Mac's region, which answers in calc scopes are read and written in (M14.14).
+    var region = CalcRegion()
+}
+
+/// The Mac's region as a BCP 47 tag, its number marks, which System Settings may set apart from
+/// the region, and its time zone.
+struct CalcRegion: Codable, Equatable, Sendable {
+    var locale = "en-US"
+    var timeZone = "UTC"
+    var decimal = "."
+    var group = ","
+
+    static func of(_ locale: Locale, zone: TimeZone) -> CalcRegion {
+        CalcRegion(locale: locale.identifier(.bcp47), timeZone: zone.identifier, decimal: locale.decimalSeparator ?? ".", group: locale.groupingSeparator ?? ",")
+    }
+
+    static var current: CalcRegion { of(.autoupdatingCurrent, zone: .autoupdatingCurrent) }
 }
 
 /// Who wrote a passage (D26).

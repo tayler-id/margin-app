@@ -9,6 +9,12 @@
     "spellCheck": true,
     "remoteImages": true,
     "hideSyntax": true,
-    "sqlDialect": "postgresql 16"
+    "sqlDialect": "postgresql 16",
+    "region": {
+      "locale": "de-DE",
+      "timeZone": "Europe/Berlin",
+      "decimal": ",",
+      "group": "."
+    }
   }
 }

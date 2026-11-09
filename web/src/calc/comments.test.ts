@@ -38,3 +38,7 @@ test("a line whose expression fails shows nothing rather than a shorter answer",
 test("a unit word after prose is prose too, so `for the week` keeps the amount, while a unit after a number, `in`, `a` or `per` still reads", () => {
   expect(answers(["Groceries $420 for the week", "$30 for the day", "rent this month $1,850", "$99 per week", "seconds in a day", "$19 for breakfast", "5 km", "$420 for this week", "$420 for the week + $30", "ran 5 km this week", "ran 5 km for the week"])).toEqual(["$420.00", "$30.00", "$1,850.00", "$99.00/week", "86,400 seconds", "$19.00", "5 km", "$420.00", "$450.00", "5 km", "5 km"]);
 });
+
+test("a comma in prose is prose, and a sentence that reads one still does", () => {
+  expect(answers(["heating, water, internet and parking come to 1850 + 420", "rent, food: $1,850 + $420", "if 20 is 30%, what is 60%", "$5 + $3, roughly"])).toEqual(["2,270", "$2,270.00", "40", "$8.00"]);
+});
