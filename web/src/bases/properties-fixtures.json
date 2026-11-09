@@ -1,0 +1,240 @@
+{
+  "about": "M28.2: what a note's properties and tags are. web/src/bases/properties.test.ts and AppTests/NotePropertiesTests.swift read this one file, so the page's reader and native's cannot disagree on any case here.",
+  "cases": [
+    {
+      "name": "a note with no front matter keeps the tags in its text",
+      "text": "Plain text with #work and #home/garden, and #to-do_list.\n",
+      "properties": {},
+      "tags": [
+        "work",
+        "home/garden",
+        "to-do_list"
+      ]
+    },
+    {
+      "name": "each scalar takes its type",
+      "text": "---\nstatus: draft\npriority: 3\nscore: -2.5\ndone: false\nshipped: True\ndue: 2026-11-07\ntitle: \"Quoted: yes\"\ncode: '007'\nanswer: yes\n---\nBody\n",
+      "properties": {
+        "status": {
+          "text": "draft"
+        },
+        "priority": {
+          "number": 3
+        },
+        "score": {
+          "number": -2.5
+        },
+        "done": {
+          "bool": false
+        },
+        "shipped": {
+          "bool": true
+        },
+        "due": {
+          "date": "2026-11-07"
+        },
+        "title": {
+          "text": "Quoted: yes"
+        },
+        "code": {
+          "text": "007"
+        },
+        "answer": {
+          "text": "yes"
+        }
+      },
+      "tags": []
+    },
+    {
+      "name": "a quoted date is still a date, and a date with a time is text",
+      "text": "---\nstarted: '2026-01-02'\nat: 2026-01-02T10:30:00\n---\n",
+      "properties": {
+        "started": {
+          "date": "2026-01-02"
+        },
+        "at": {
+          "text": "2026-01-02T10:30:00"
+        }
+      },
+      "tags": []
+    },
+    {
+      "name": "lists come inline or as items, and tags join the text's tags once each",
+      "text": "---\ntags: [work, Home]\nauthors:\n  - Ann\n  - \"Bo, Jr\"\nsizes: [1, 2.5]\nflat:\n- one\n- two\n---\nText #work #Extra #home\n",
+      "properties": {
+        "authors": {
+          "list": [
+            {
+              "text": "Ann"
+            },
+            {
+              "text": "Bo, Jr"
+            }
+          ]
+        },
+        "sizes": {
+          "list": [
+            {
+              "number": 1
+            },
+            {
+              "number": 2.5
+            }
+          ]
+        },
+        "flat": {
+          "list": [
+            {
+              "text": "one"
+            },
+            {
+              "text": "two"
+            }
+          ]
+        }
+      },
+      "tags": [
+        "work",
+        "Home",
+        "Extra"
+      ]
+    },
+    {
+      "name": "tags as one quoted string split on commas and spaces, with any hash dropped, while a bare hash after a space starts a comment",
+      "text": "---\ntags: \"work, #home  garden\"\nbare: work, #comment\n---\n",
+      "properties": {
+        "bare": {
+          "text": "work,"
+        }
+      },
+      "tags": [
+        "work",
+        "home",
+        "garden"
+      ]
+    },
+    {
+      "name": "code holds no tags, and neither does a hash inside a word or a heading mark",
+      "text": "```\n#notatag\n```\n~~~sh\n# a comment #nottag\n~~~\n# Heading\nInline `see #nottag` and word#nottag, then #real\n",
+      "properties": {},
+      "tags": [
+        "real"
+      ]
+    },
+    {
+      "name": "a tag of digits alone is not a tag",
+      "text": "In #2026 and #y2026\n",
+      "properties": {},
+      "tags": [
+        "y2026"
+      ]
+    },
+    {
+      "name": "nested maps and empty values are not properties",
+      "text": "---\nmeta:\n  a: 1\n  b: 2\nempty:\nnothing: null\ntilde: ~\nkeep: on\n---\n",
+      "properties": {
+        "keep": {
+          "text": "on"
+        }
+      },
+      "tags": []
+    },
+    {
+      "name": "comments go, and a hash inside a value stays",
+      "text": "---\n# a comment line\nstatus: done # trailing remark\nchannel: \"#general\"\nissue: a#b\n---\n",
+      "properties": {
+        "status": {
+          "text": "done"
+        },
+        "channel": {
+          "text": "#general"
+        },
+        "issue": {
+          "text": "a#b"
+        }
+      },
+      "tags": []
+    },
+    {
+      "name": "block scalars keep their lines, literal or folded",
+      "text": "---\nnote: |\n  line one\n  line two\nfolded: >\n  a\n  b\nafter: 1\n---\n",
+      "properties": {
+        "note": {
+          "text": "line one\nline two\n"
+        },
+        "folded": {
+          "text": "a b\n"
+        },
+        "after": {
+          "number": 1
+        }
+      },
+      "tags": []
+    },
+    {
+      "name": "front matter that does not parse gives no properties, and the text's tags stay",
+      "text": "---\nstatus: \"unclosed\nother: 1\n---\nStill #here\n",
+      "properties": {},
+      "tags": [
+        "here"
+      ]
+    },
+    {
+      "name": "TOML front matter is not read for properties",
+      "text": "+++\nstatus = \"draft\"\n+++\n#seen\n",
+      "properties": {},
+      "tags": [
+        "seen"
+      ]
+    },
+    {
+      "name": "a quoted value may run over lines, and a plain one may go on indented, each folding into one line",
+      "text": "---\nsay: \"one\n  two\"\nplain: first part\n  second part\nnext: 3\n---\n",
+      "properties": {
+        "say": {
+          "text": "one two"
+        },
+        "plain": {
+          "text": "first part second part"
+        },
+        "next": {
+          "number": 3
+        }
+      },
+      "tags": []
+    },
+    {
+      "name": "quoted keys, escapes and CRLF line ends",
+      "text": "---\r\n\"my key\": 1\r\nsaid: \"a \\\"quote\\\" here\"\r\nit: 'it''s'\r\n---\r\nBody #crlf\r\n",
+      "properties": {
+        "my key": {
+          "number": 1
+        },
+        "said": {
+          "text": "a \"quote\" here"
+        },
+        "it": {
+          "text": "it's"
+        }
+      },
+      "tags": [
+        "crlf"
+      ]
+    },
+    {
+      "name": "a key given twice makes the front matter unreadable, as js-yaml refuses it",
+      "text": "---\nkind: a\nkind: b\n---\n",
+      "properties": {},
+      "tags": []
+    },
+    {
+      "name": "fenced code in a note with CRLF line ends holds no tags either",
+      "text": "Before #a\r\n~~~\r\n#hidden\r\n~~~\r\nAfter #b\r\n",
+      "properties": {},
+      "tags": [
+        "a",
+        "b"
+      ]
+    }
+  ]
+}

@@ -1,3 +1,6 @@
+// The trust hook these tests need exists only in Debug builds, and make perf-search builds every
+// test bundle in Perf, so the file compiles in Debug alone. make db-test runs it in Debug.
+#if DEBUG
 import Darwin
 import XCTest
 @testable import Margin
@@ -515,3 +518,5 @@ private final class FakeServer: @unchecked Sendable {
         Darwin.close(listener)
     }
 }
+
+#endif

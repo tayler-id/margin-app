@@ -31,4 +31,7 @@ export const baseSyntax: readonly SyntaxRow[] = [
   { where: "Test", syntax: "Other functions, such as `now()`, `link()` and `contains()`", margin: "keeps", effect: "The view names the test it cannot read and shows no notes, rather than every note." },
   { where: "Note", syntax: "Front matter keys", margin: "reads", effect: "Each key is a property: text, a number, `true` or `false`, a date, or a list of those." },
   { where: "Note", syntax: "`tags: [work, home]`, `#work` in the text", margin: "reads", effect: "A note's tags, from its front matter and from its text in the Obsidian syntax." },
+  { where: "Note", syntax: "`+++` TOML front matter", margin: "keeps", effect: "Its keys are no properties. Margin reads properties from YAML front matter between `---` lines." },
+  { where: "Note", syntax: "Maps inside a key, and YAML anchors, aliases and `!!` tags", margin: "keeps", effect: "That key gives no property, and the note's other keys still read." },
+  { where: "Note", syntax: "Front matter that does not parse, or a key given twice", margin: "keeps", effect: "The note has no properties, and its tags in the text still read." },
 ];

@@ -29,3 +29,6 @@ A base is a view over the notes' front matter. Margin keeps no copy of the data,
 | Test | Other functions, such as `now()`, `link()` and `contains()` | Keeps | The view names the test it cannot read and shows no notes, rather than every note. |
 | Note | Front matter keys | Reads | Each key is a property: text, a number, `true` or `false`, a date, or a list of those. |
 | Note | `tags: [work, home]`, `#work` in the text | Reads | A note's tags, from its front matter and from its text in the Obsidian syntax. |
+| Note | `+++` TOML front matter | Keeps | Its keys are no properties. Margin reads properties from YAML front matter between `---` lines. |
+| Note | Maps inside a key, and YAML anchors, aliases and `!!` tags | Keeps | That key gives no property, and the note's other keys still read. |
+| Note | Front matter that does not parse, or a key given twice | Keeps | The note has no properties, and its tags in the text still read. |

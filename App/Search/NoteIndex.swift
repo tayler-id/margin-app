@@ -228,6 +228,8 @@ struct IndexedNote: Sendable {
     let folder: FoldedText
     let headings: FoldedText
     let body: FoldedText
+    /// Front matter keys and tags, read once here so a base needs no second pass over the folder.
+    let properties: NoteProperties
 
     init(meta: NoteMeta, text: String) {
         self.meta = meta
@@ -235,6 +237,7 @@ struct IndexedNote: Sendable {
         folder = FoldedText(meta.folder)
         headings = FoldedText(Self.headings(in: text).joined(separator: "\n"))
         body = FoldedText(text)
+        properties = NoteProperties.read(text)
     }
 
     /// Packs notes one at a time as they are read, so their own small arrays are freed as they
@@ -242,6 +245,7 @@ struct IndexedNote: Sendable {
     struct Packer {
         private var texts: FoldedText.Packer
         private var metas: [NoteMeta] = []
+        private var properties: [NoteProperties] = []
 
         init(inMemory: Bool = false) {
             texts = FoldedText.Packer(inMemory: inMemory)
@@ -249,23 +253,25 @@ struct IndexedNote: Sendable {
 
         mutating func append(_ note: IndexedNote) {
             metas.append(note.meta)
+            properties.append(note.properties)
             for text in [note.title, note.folder, note.headings, note.body] { texts.append(text) }
         }
 
         func finish() -> [IndexedNote]? {
             guard let packed = texts.finish() else { return nil }
             return metas.indices.map { i in
-                IndexedNote(meta: metas[i], title: packed[4 * i], folder: packed[4 * i + 1], headings: packed[4 * i + 2], body: packed[4 * i + 3])
+                IndexedNote(meta: metas[i], title: packed[4 * i], folder: packed[4 * i + 1], headings: packed[4 * i + 2], body: packed[4 * i + 3], properties: properties[i])
             }
         }
     }
 
-    private init(meta: NoteMeta, title: FoldedText, folder: FoldedText, headings: FoldedText, body: FoldedText) {
+    private init(meta: NoteMeta, title: FoldedText, folder: FoldedText, headings: FoldedText, body: FoldedText, properties: NoteProperties) {
         self.meta = meta
         self.title = title
         self.folder = folder
         self.headings = headings
         self.body = body
+        self.properties = properties
     }
 
     /// ATX heading text outside fenced code blocks.
@@ -375,6 +381,10 @@ actor NoteIndex {
 
     func update(_ meta: NoteMeta, text: String) {
         core.update(IndexedNote(meta: meta, text: text))
+    }
+
+    func properties(of id: NoteID) -> NoteProperties? {
+        core.notes[id]?.properties
     }
 
     func remove(_ id: NoteID) {

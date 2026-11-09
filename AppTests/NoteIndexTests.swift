@@ -213,4 +213,22 @@ final class NoteIndexTests: XCTestCase {
         XCTAssertEqual(rank(query: Query("milk"), note: note), .anywhere)
         XCTAssertNil(rank(query: Query("bread"), note: note))
     }
+
+    func testTheIndexHoldsEachNotesPropertiesAndTags() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("NoteIndexProperties-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try "---\nstatus: draft\ntags: [work]\n---\nBody #home\n".write(to: folder.appendingPathComponent("Plan.md"), atomically: true, encoding: .utf8)
+        try "No front matter.\n".write(to: folder.appendingPathComponent("Plain.md"), atomically: true, encoding: .utf8)
+        let metas = ["Plan.md", "Plain.md"].map { NoteMeta(id: NoteID(relativePath: $0), title: ($0 as NSString).deletingPathExtension, folder: "", modified: .distantPast, size: 0) }
+        let index = NoteIndex()
+        await index.build(root: folder, notes: metas)
+        let plan = await index.properties(of: NoteID(relativePath: "Plan.md"))
+        XCTAssertEqual(plan, NoteProperties(properties: ["status": .text("draft")], tags: ["work", "home"]))
+        let plain = await index.properties(of: NoteID(relativePath: "Plain.md"))
+        XCTAssertEqual(plain, NoteProperties())
+        await index.update(metas[1], text: "---\nstatus: done\n---\n")
+        let updated = await index.properties(of: NoteID(relativePath: "Plain.md"))
+        XCTAssertEqual(updated, NoteProperties(properties: ["status": .text("done")]))
+    }
 }
