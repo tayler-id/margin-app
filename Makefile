@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc install
+.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -131,6 +131,9 @@ flavors-doc: ## Regenerates docs/flavors.md from profiles.ts
 
 bases-doc: ## Regenerates docs/bases.md from syntax.ts
 	cd web && MARGIN_WRITE_BASES_DOC=1 npx vitest run src/bases/bases-doc.test.ts
+
+calc-doc: ## Regenerates docs/calc.md from the calculation fixtures
+	cd web && MARGIN_WRITE_CALC_DOC=1 npx vitest run src/calc/calc-doc.test.ts
 
 release: ## Release build signed with Developer ID and the hardened runtime, then tools/release-check.sh
 	xcodegen generate --quiet

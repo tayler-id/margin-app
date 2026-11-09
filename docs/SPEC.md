@@ -6,7 +6,7 @@ This document is the source of truth for what Margin does and how it is built. `
 
 ## The one problem
 
-Getting a thought into a Markdown file, or finding one again, takes too many steps. You switch apps, find the folder, open an editor, and wait for a window. Margin cuts that to one click or one hotkey, one field, and zero save buttons. Everything it does serves that loop. A feature that does not make finding, writing or reading a note faster does not ship.
+Getting a thought into a Markdown file, or finding one again, takes too many steps. You switch apps, find the folder, open an editor, and wait for a window. Margin cuts that to one click or one hotkey, one field, and zero save buttons. Everything it does serves that loop. A feature that does not make finding, writing, reading or working something out in a note faster does not ship.
 
 The model is Notational Velocity and nvALT. One field both searches and creates. If the note exists you land in it. If it does not, Enter creates it.
 
@@ -183,6 +183,34 @@ A row marked fixed shows on the sheet only. Enter in a list, Tab, Esc, ⌘-click
 User bindings live in `~/Library/Application Support/Margin/keybindings.json`, as `{"version": 1, "bindings": {"<command id>": [{"key": "b", "mods": ["cmd"]}]}}`, where `null` unbinds a command. Margin reads the file at launch and when it changes. A file that fails to parse keeps the defaults and Settings shows the reason. An edit moves a file that does not parse to `keybindings.json.bad` before it writes, since it may be the user's own work. An isolated run keeps its file in a temp folder.
 
 Settings has two panes, General and Shortcuts, under a segmented control. The Shortcuts pane lists every command that is not fixed, by group, with a filter that ignores case and diacritics. A click on a command's keys records the next chord. Esc cancels, Delete alone unbinds, and a plain key is not a shortcut, so it needs ⌘, ⌃ or ⌥. A chord records the key under the Shift, since AppKit reports ⇧8 as `*` and the keymap and the menu match `8`. Reset beside a changed command takes it back to its default, and Reset All removes the file. The pane names both commands in a collision and says when macOS keeps a key.
+
+### Math in notes
+
+Margin works out arithmetic inside a calculation scope, as Numi and Soulver do, and copies those two apps wherever a rule in this spec allows. `docs/calc.md`, generated from `web/src/calc/fixtures.ts`, lists each example line Margin reads, the answer it gives, and the page the answer comes from.
+
+**Scopes.** A fenced block whose info string is `calc` is a scope, and so is a note whose front matter says `calc: true`, from the line after the front matter to the end. Inside a scope every line is evaluated. Outside one nothing is, so `1. Buy milk` stays a list item and `2026-11-03` stays a date. Front matter, other fenced blocks, tables and HTML inside a `calc: true` note are not evaluated. ` ```math ` stays KaTeX.
+
+**Plain text.** The evaluator takes the last valid expression on a line, as SoulverCore does, and a line with none shows no answer and no error. A heading shows no answer even when it holds numbers. Text before a colon and a space is a label, so `Rent: 1,850` answers 1,850 and `14:45` stays a time. Everything after `//`, text in double quotes and a parenthesis that holds a word are skipped. Margin removes list markers, task boxes, quote marks, emphasis marks, inline code and link targets first, so `- [ ] Rent 1,850` answers 1,850.
+
+**Answers.** Each answer sits at the right edge of its line, right-aligned, in tabular digits and the secondary label color, with no accent and no box. The column is as wide as the scope's widest answer, between 8 and 30 characters. Text that reaches it wraps, and the answer sits on the line's first row. A longer answer ends in an ellipsis and shows its full value on hover. A ` ```calc ` block in a normal note has the column beside its own lines only. Answers never enter the file. Calculation lines keep the editor's grey highlighting, with no color for numbers, units or operators.
+
+**Copies.** A click on an answer copies it, and the answer reads "Copied" for one second. Copy Answer, on ⌥⇧⌘C, copies the answer on the caret's line as shown, and Copy Unformatted Answer copies the number without separators, units or notation. Copy with Answers copies the selected lines, or the whole scope, as plain text in `expression | answer` lines padded so the bars line up. Insert Answer appends ` // 1,850` to the caret's line, and the `//` keeps that answer out of later sums.
+
+**Totals.** `sum` and `total` add the answers above them, `average` and `avg` average them, and `subtotal` adds them. Each stops at the nearest blank line, heading, `---` line or earlier total. While the caret is in a scope, the footer shows "Total" and the sum of the scope's answers, without variable declarations and without lines another line reads through `prev`. With a selection it totals the selected lines under "Selection". A click on the footer total copies it.
+
+**Variables and earlier lines.** `name = value` declares a variable, and a name can be several words. A later declaration redefines it, `+=` and `-=` change it, and a name works only below its declaration. Variables flow through every scope in a note from top to bottom, and a `---` line resets them. `prev` reads the answer on the line above, and a line that starts with an operator continues from it. Margin has no numbered line references, since a plain file has nowhere to keep the token that holds one in place when a line is inserted above. Typing two letters of a declared name offers it in the completion list.
+
+**The definitions note.** Settings picks one note whose variables, units and rates apply in every note, below the note's own. A declaration in the note wins over the definitions note.
+
+**Units, dates and times.** `in`, `into`, `as` and `to` convert, so inches are `inch`. Data sizes count 1,000 for `kB` and 1,024 for `KiB`, with `b` for bits and `B` for bytes. `em` is 16 px and `ppi` is 96 until a line sets them. Dates and times follow Soulver's examples, such as `today + 3 weeks`, `days between 3 March and 30 May` and `6pm Sydney in Chicago`, with zones from WebKit's `Intl` and a city table in the bundle. In duration arithmetic a year is 365.2425 days and a month a twelfth of one, so `$24 a day for a year` answers $8,765.82, as Soulver's rate page shows.
+
+**Number formats.** The decimal point and thousands separator follow the Mac's region, which native sends to the page. `1_000_000` reads as one million, a large answer shows SI notation such as `1.7M`, and currency rounds to its own decimal places. A line sets its own format in words, such as `in hex`, `in sci`, `to 2 dp` or `as %`, and Settings sets the defaults for notation and decimal places. The evaluator counts in decimal, so `0.1 + 0.2` answers 0.3.
+
+**Currency.** ISO codes, names and signs such as `$`, `€` and `US$` are units, and Margin fetches no rates. A conversion takes its rate from the line, `50 EUR in USD at 1.05 USD/EUR` or `@ 1.05 USD/EUR`, or from a rate line above it in the note or the definitions note, such as `EUR = 1.09 USD`. Without one the line answers "no EUR rate" in the tertiary label color, so the user sees why a sum stopped.
+
+**Preview, print and exports.** The preview shows a ` ```calc ` block as its lines with answers in a second column, and shows each answer of a `calc: true` note at the right of its source line. Print, Export… to HTML or PDF, ⌥⌘C and Share's rich text start from that rendered document, so they carry the answers. Export as Plain Text writes `expression | answer` lines, with no answer on a declaration line.
+
+**Left out.** Live data needs the network, so Soulver's weather and stocks and Numi's crypto rates stay out. Soulver's `total of #food` stays out, since `#food` is already a tag. Numi's JavaScript extensions stay out, and the definitions note gives custom units and variables instead. Scrubbable numbers and per-line format menus keep state outside the text, so they stay out too.
 
 ### AI
 
