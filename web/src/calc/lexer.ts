@@ -27,7 +27,17 @@ const operators = ["**", "<<", ">>", "+", "-", "−", "–", "×", "*", "/", "÷
 const same: Readonly<Record<string, string>> = { "−": "-", "–": "-", "×": "*", "÷": "/", "**": "^" };
 const radixes: Readonly<Record<string, string>> = { x: "0x", b: "0b", o: "0o" };
 
-export function lex(line: string): Token[] {
+/** The marks a region writes between thousands and before decimals. */
+export interface Marks {
+  readonly group: string;
+  readonly decimal: string;
+}
+
+const escaped = (mark: string) => mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export function lex(line: string, marks: Marks = { group: ",", decimal: "." }): Token[] {
+  // A number: digits with _ or the region's group mark between thousands, then its decimal mark.
+  const decimalPattern = new RegExp(`^(?:\\d[\\d_]*(?:${escaped(marks.group)}\\d{3}(?!\\d))*(?:${escaped(marks.decimal)}\\d+)?|${escaped(marks.decimal)}\\d+)`);
   const out: Token[] = [];
   let at = 0;
   while (at < line.length) {
@@ -63,12 +73,12 @@ export function lex(line: string): Token[] {
       at += numeric[0].length;
       continue;
     }
-    const based = /^0([xbo])([0-9a-f]+)\b/i.exec(rest);
+    const based = /^0([xbo])_?([0-9a-f][0-9a-f_]*)\b/i.exec(rest);
     if (based) {
       const prefix = radixes[(based[1] ?? "").toLowerCase()] ?? "";
       let digits: string | null = null;
       try {
-        digits = BigInt(`${prefix}${based[2] ?? ""}`).toString();
+        digits = BigInt(`${prefix}${(based[2] ?? "").replaceAll("_", "")}`).toString();
       } catch {
         digits = null;
       }
@@ -78,14 +88,37 @@ export function lex(line: string): Token[] {
         continue;
       }
     }
-    const decimal = /^(?:\d+(?:,\d{3}(?!\d))*(?:\.\d+)?|\.\d+)/.exec(rest);
+    const decimal = decimalPattern.exec(rest);
     if (decimal) {
       at += decimal[0].length;
+      let digits = decimal[0].replaceAll("_", "").replaceAll(marks.group, "").replace(marks.decimal, ".");
+      // Numi's `5 300` and a French `1 234,5` typed with a plain space: one to three digits, then groups of exactly three.
+      const spaced = /^ (\d{3})(?![\d_])/;
+      if (/^\d{1,3}$/.test(digits)) {
+        let joined = false;
+        for (let group = spaced.exec(line.slice(at)); group; group = spaced.exec(line.slice(at))) {
+          digits += group[1] ?? "";
+          at += group[0].length;
+          joined = true;
+        }
+        const fraction = joined ? new RegExp(`^${escaped(marks.decimal)}(\\d+)`).exec(line.slice(at)) : null;
+        if (fraction) {
+          digits += `.${fraction[1] ?? ""}`;
+          at += fraction[0].length;
+        }
+      }
+      // `1e3` and `5.3e-2`, as a scientific answer writes them.
+      const exponent = /^[eE]([+-]?\d+)(?![A-Za-z0-9_])/.exec(line.slice(at));
+      if (exponent) {
+        at += exponent[0].length;
+        out.push({ t: "num", digits, scale: Number(exponent[1]), notation: false });
+        continue;
+      }
       const table = out.at(-1)?.t === "cur" ? moneyScales : scales;
       const suffix = /^(bn|tn|[a-zA-Z])(?![A-Za-z])/.exec(line.slice(at))?.[1];
       const scale = suffix === undefined ? undefined : table[suffix];
       if (suffix !== undefined && scale !== undefined) at += suffix.length;
-      out.push({ t: "num", digits: decimal[0].replaceAll(",", ""), scale: scale ?? 0, notation: scale !== undefined });
+      out.push({ t: "num", digits, scale: scale ?? 0, notation: scale !== undefined });
       continue;
     }
     const word = /^(?:[A-Za-zπ][A-Za-z0-9π]*|°[CFcf](?![A-Za-z])|°)/.exec(rest);

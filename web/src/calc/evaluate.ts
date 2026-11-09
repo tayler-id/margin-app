@@ -1,9 +1,9 @@
 import * as d from "./decimal";
 import type { Decimal } from "./decimal";
-import { formatMoney, formatNumber, formatPercent, formatQuantity } from "./format";
+import { formatMoney, formatNumber, formatPercent, formatQuantity, formatScientific, setMarks } from "./format";
 import { addDays, addMonths, compareCivil, dayNumber, dayOfYear, daysInMonth, easter, formatCivil, formatPattern, fromDayNumber, isoWeek, span, spanText, todayIn, weekday, type Civil } from "./dates";
-import { lex, type Token } from "./lexer";
-import { clockText, instantOf, offsetAt, wallAt, zoneNamed, type Zone } from "./zones";
+import { lex, type Marks, type Token } from "./lexer";
+import { clockText, dateTimeJoin, instantOf, offsetAt, wallAt, zoneNamed, type Zone } from "./zones";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
 import { defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, type Css, type Unit } from "./units";
@@ -11,9 +11,10 @@ import { defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, typ
 /** `written` keeps the notation a line wrote, such as `$2k`, for the answer. */
 export type Value =
   /** `bare` marks a unit written without a number, as `meters` in `meters in 10 km`. */
-  | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean; readonly unit?: Unit; readonly bare?: boolean; readonly parts?: readonly Part[] }
+  /** `radix` and `sci` say how the answer is written, as `255 in hex` is 0xff. */
+  | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean; readonly unit?: Unit; readonly bare?: boolean; readonly parts?: readonly Part[]; readonly radix?: 2 | 8 | 16; readonly sci?: true }
   /** `per` makes money a rate, as $99/week. */
-  | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean; readonly per?: Unit }
+  | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean; readonly per?: Unit; readonly rounded?: number }
   /** `ratio` is the fraction of one, so 10% holds 0.1. */
   | { readonly kind: "percent"; readonly ratio: Decimal; readonly written: boolean }
   | { readonly kind: "date"; readonly date: Civil; readonly written: boolean }
@@ -41,7 +42,7 @@ type Read = Token | { readonly t: "value"; readonly value: Value } | { readonly 
 
 export interface Env {
   readonly locale: string;
-  readonly format: { readonly notation: boolean };
+  readonly format: { readonly notation: boolean; readonly places?: number };
   /** The clock in milliseconds since 1970 and the Mac's time zone, now and here unless a test fixes them. */
   readonly now?: number;
   readonly zone?: string;
@@ -54,6 +55,14 @@ class Unreadable extends Error {}
 let css: Css = defaultCss;
 /** Today where the Mac is, and the region dates are written for. */
 let clock: { today: Civil; locale: string; now: number; zone: Zone } = { today: { y: 1970, m: 1, d: 1 }, locale: "en_US", now: 0, zone: { offset: 0 } };
+/** The marks the region writes numbers with, which lines are read with too. */
+let region: Marks = { group: ",", decimal: "." };
+
+/** A region's group and decimal marks, from WebKit's own number format for it. */
+function marksOf(locale: string): Marks {
+  const parts = new Intl.NumberFormat(locale.replace("_", "-")).formatToParts(1234567.5);
+  return { group: parts.find((part) => part.type === "group")?.value ?? ",", decimal: parts.find((part) => part.type === "decimal")?.value ?? "." };
+}
 
 const number = (value: Decimal, written = false): Value => ({ kind: "number", value, written });
 function amountOf(value: Value): Decimal {
@@ -438,6 +447,24 @@ function fit(pattern: readonly string[], p: number, tokens: readonly Read[], at:
   return null;
 }
 
+/** A value rounded to `places`, which money keeps for its answer. */
+function roundedTo(value: Value, places: number, mode: d.Rounding): Value {
+  const amount = d.round(amountOf(value), places, mode);
+  if (value.kind === "money") return { ...value, amount, rounded: Math.max(places, 0) };
+  if (value.kind === "percent") return { ...value, ratio: d.round(value.ratio, places + 2, mode) };
+  return withAmount(value, amount);
+}
+
+/** A value to the nearest multiple of `step`. */
+function nearest(value: Value, step: Decimal, mode: d.Rounding): Value {
+  const amount = d.mul(d.round(exact(d.div(amountOf(value), step)), 0, mode), step);
+  if (value.kind === "money") return { ...value, amount, rounded: 0 };
+  return withAmount(value, amount);
+}
+
+/** Words that name how to write an answer, which are never prose either, so `2.5 in hex` answers nothing rather than 2.5. */
+const formats = new Set(["hex", "hexadecimal", "binary", "octal", "sci", "scientific", "dp", "digits"]);
+
 /** A Pratt parser that works the value out as it reads. Binding powers, low to high: `as` 1, `|` and `xor` 4, `&` 6, shifts 8, `and` 9, `+` 10, `×` 20, unary 30, `^` 40. */
 function expression(tokens: readonly Read[], start?: Value): Value {
   let at = 0;
@@ -485,7 +512,8 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       return money;
     }
     if (token.t === "num") {
-      let value = d.mul(exact(d.parseDecimal(token.digits)), d.fromInt(10n ** BigInt(token.scale)));
+      const power = d.fromInt(10n ** BigInt(Math.abs(token.scale)));
+      let value = token.scale < 0 ? exact(d.div(exact(d.parseDecimal(token.digits)), power)) : d.mul(exact(d.parseDecimal(token.digits)), power);
       const next = peek();
       const scaleWord = next?.t === "word" ? scaleWords[next.w] : undefined;
       if (scaleWord !== undefined) {
@@ -502,6 +530,12 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     }
     if (token.t !== "word") throw new Unreadable("a mark");
     const w = token.w;
+    // hex(99), bin(0x73) and oct(64) write in a base, and int() drops the fraction.
+    if ((w === "hex" || w === "bin" || w === "oct" || w === "int") && op("(")) {
+      const arg = amountOf(primary());
+      if (w === "int") return number(d.round(arg, 0, "down"));
+      return { kind: "number", value: arg, written: false, radix: w === "hex" ? 16 : w === "bin" ? 2 : 8 };
+    }
     if (w === "fromunix") {
       const seconds = amountOf(op("(") ? primary() : parse(40));
       return { kind: "time", at: d.toNumber(seconds) * 1000, zone: clock.zone, read: clock.today, written: false };
@@ -602,6 +636,18 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     throw new Unreadable(`word ${w}`);
   }
 
+  /** The step after `nearest`: a number, or ten, hundred, thousand or million. */
+  function step(): Decimal {
+    const named: Readonly<Record<string, bigint>> = { ten: 10n, hundred: 100n, thousand: 1000n, million: 1000000n };
+    const token = peek();
+    const size = token?.t === "word" ? named[token.w] : undefined;
+    if (size !== undefined) {
+      at += 1;
+      return d.fromInt(size);
+    }
+    return amountOf(primary());
+  }
+
   /** The unit the words at `k` name, with `sq`, `square`, `cu` or `cubic` before a length, and how many words it takes. */
   function unitAt(k: number): { readonly unit: Unit; readonly length: number } | undefined {
     const first = peek(k);
@@ -676,6 +722,31 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (word("number") || word("decimal") || word("dec")) {
       at += 1;
       return number(amountOf(value), value.written);
+    }
+    // `in hex`, `in binary`, `to octal`, `as base 8`, `in sci`.
+    const radixWords: Readonly<Record<string, 2 | 8 | 16>> = { hex: 16, hexadecimal: 16, binary: 2, octal: 8 };
+    const asRadix = next?.t === "word" ? radixWords[next.w] : undefined;
+    if (asRadix !== undefined || word("base")) {
+      at += 1;
+      const radix = asRadix ?? d.toNumber(amountOf(primary()));
+      if (value.kind !== "number" || value.unit || !d.isInteger(value.value)) throw new Unreadable("a whole plain number in a base");
+      if (radix === 10) return number(value.value);
+      if (radix !== 2 && radix !== 8 && radix !== 16) throw new Unreadable("base 2, 8, 10 or 16");
+      return { kind: "number", value: value.value, written: false, radix };
+    }
+    if (word("sci") || word("scientific")) {
+      if (value.kind !== "number") throw new Unreadable("a number in scientific notation");
+      at += 1;
+      return { ...value, written: false, sci: true };
+    }
+    // `to 2 dp`, `to 5 digits`, `to nearest 10`.
+    if (next?.t === "num" && (word("dp", 1) || word("digits", 1))) {
+      at += 2;
+      return roundedTo(value, Number(next.digits), "half-up");
+    }
+    if (word("nearest")) {
+      at += 1;
+      return nearest(value, step(), "half-up");
     }
     // A distance in a time is a pace, as 5 km in 25 min is 05:00/km.
     const distance = unitOf(value);
@@ -764,6 +835,17 @@ function expression(tokens: readonly Read[], start?: Value): Value {
         at += found.length;
         return convertTo(left, found.unit);
       }
+    }
+    // `5.5 rounded`, `rounded down`, `rounded up to nearest 5`.
+    if (w === "rounded" && binds(1)) {
+      at += 1;
+      const mode: d.Rounding = word("down") ? "floor" : word("up") ? "ceil" : "half-up";
+      if (word("down") || word("up")) at += 1;
+      if (word("to") && word("nearest", 1)) {
+        at += 2;
+        return nearest(left, step(), mode);
+      }
+      return roundedTo(left, 0, mode);
     }
     // `5 km cast miles` changes the unit and keeps the number.
     if (w === "cast" && binds(1)) {
@@ -866,6 +948,7 @@ const vocabulary = new Set([
   ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
   ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if", "per", "at"],
   ...["after", "before", "ago", "since", "till", "until", "through", "halfway", "fromunix"],
+  ...["rounded", "down", "up", "nearest", "dp", "digits", "hex", "hexadecimal", "binary", "octal", "sci", "scientific", "ten", "hundred", "int", "bin", "oct"],
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
 const openers = new Set([...Object.keys(functions), "fromunix", "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
@@ -1107,7 +1190,7 @@ function readTokens(tokens: readonly Read[], start?: Value): Value {
   }
   let end = tokens.length;
   // A unit at the end is part of the expression, never prose, so `5 km + 3 kg` does not read as 5 km + 3.
-  const prose = (token: Read | undefined) => token?.t === "word" && unitNamed(token.raw, css) === undefined;
+  const prose = (token: Read | undefined) => token?.t === "word" && unitNamed(token.raw, css) === undefined && !formats.has(token.w);
   while (end > 0 && prose(tokens[end - 1])) {
     try {
       return expression(tokens.slice(0, end), start);
@@ -1137,14 +1220,19 @@ function shown(value: Value, env: Env, declared = false): string {
   if (value.kind === "time") {
     const wall = wallAt(value.zone, value.at);
     const day: Civil = { y: wall.y, m: wall.m, d: wall.d };
-    return compareCivil(day, value.read) === 0 ? clockText(wall) : `${formatCivil(day, clock.today, clock.locale)} at ${clockText(wall)}`;
+    return compareCivil(day, value.read) === 0 ? clockText(wall, clock.locale) : `${formatCivil(day, clock.today, clock.locale)}${dateTimeJoin(clock.locale)}${clockText(wall, clock.locale)}`;
   }
   if (value.kind === "duration") return durationText(value.seconds);
   if (value.kind === "date") return formatCivil(value.date, clock.today, clock.locale);
   if (value.kind === "span") return spanText(span(value.from, value.inclusive ? addDays(value.to, 1) : value.to));
   if (value.kind === "percent") return formatPercent(value.ratio);
-  if (value.kind === "number" && value.unit) return formatQuantity(value.value, value.unit);
-  return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format, declared, value.per) : formatNumber(value.value, value.written, env.format);
+  if (value.kind === "number" && value.radix !== undefined) {
+    const whole = d.toBigInt(value.value);
+    return `${whole < 0n ? "-" : ""}${{ 16: "0x", 8: "0o", 2: "0b" }[value.radix]}${(whole < 0n ? -whole : whole).toString(value.radix)}`;
+  }
+  if (value.kind === "number" && value.unit) return formatQuantity(value.value, value.unit, value.sci);
+  if (value.kind === "number" && value.sci) return formatScientific(value.value);
+  return value.kind === "money" ? formatMoney(value.amount, value.currency, value.written, env.format, declared, value.per, value.rounded) : formatNumber(value.value, value.written, env.format);
 }
 
 /** A time in the largest unit that keeps it at one or more, as 300 seconds is 5 minutes. */
@@ -1171,6 +1259,8 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
   const here = env.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = env.now ?? Date.now();
   clock = { today: todayIn(now, here), locale: env.locale, now, zone: { iana: here } };
+  region = marksOf(env.locale);
+  setMarks(region);
   /** The sizes to put back after a line that set its own density. */
   let lineCss: Css | null = null;
   const results: LineResult[] = lines.map(() => ({ kind: "none" }));
@@ -1218,7 +1308,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
         lineCss = css;
         css = { ...css, ppi: exact(d.parseDecimal(density[1] ?? "")) };
       }
-      const tokens = lex(density ? line.text.replace(density[0], "") : line.text);
+      const tokens = lex(density ? line.text.replace(density[0], "") : line.text, region);
       const first = tokens[0];
       const continues = line.assign === undefined && first !== undefined && ((first.t === "op" && continuing.has(first.o)) || (first.t === "word" && continuing.has(first.w)));
       if (continues && prev === undefined) return { kind: "none" };

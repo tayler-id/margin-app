@@ -7,10 +7,16 @@ const symbols = ["", "k", "M", "G", "T"];
 /** An answer shows up to 10 decimal places, as Soulver's do. */
 const places = 10;
 
+/** The marks the region writes, set for each evaluation. */
+let marks = { group: ",", decimal: "." };
+export function setMarks(next: { readonly group: string; readonly decimal: string }): void {
+  marks = { group: next.group, decimal: next.decimal };
+}
+
 function grouped(text: string): string {
   const negative = text.startsWith("-");
   const [whole = "", fraction] = (negative ? text.slice(1) : text).split(".");
-  return `${negative ? "-" : ""}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${fraction === undefined ? "" : `.${fraction}`}`;
+  return `${negative ? "-" : ""}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, marks.group)}${fraction === undefined ? "" : `${marks.decimal}${fraction}`}`;
 }
 
 function fixed(value: Decimal, count: number): string {
@@ -22,7 +28,7 @@ function fixed(value: Decimal, count: number): string {
 function notation(value: Decimal): string {
   const x = toNumber(value);
   const k = Math.min(Math.floor(Math.log10(Math.abs(x)) / 3), symbols.length - 1);
-  return `${Number((x / 1000 ** k).toPrecision(4))}${symbols[k] ?? ""}`;
+  return `${String(Number((x / 1000 ** k).toPrecision(4))).replace(".", marks.decimal)}${symbols[k] ?? ""}`;
 }
 
 /**
@@ -40,20 +46,41 @@ function wantsNotation(value: Decimal, written: boolean): boolean {
 
 export interface Shape {
   readonly notation: boolean;
+  /** Settings' decimal places for every answer, 10 when unset. */
+  readonly places?: number;
 }
 
 export function formatNumber(value: Decimal, written: boolean, shape: Shape): string {
   if (shape.notation && wantsNotation(value, written)) return notation(value);
-  return grouped(decimalText(round(value, places, "half-up")));
+  return grouped(decimalText(round(value, shape.places ?? places, "half-up")));
+}
+
+/** A number in scientific notation, as 5.3e3. */
+export function formatScientific(value: Decimal): string {
+  const x = toNumber(value);
+  if (x === 0) return "0";
+  const exponent = Math.floor(Math.log10(Math.abs(x)));
+  const mantissa = Number((x / 10 ** exponent).toPrecision(10));
+  return `${String(mantissa).replace(".", marks.decimal)}e${exponent}`;
 }
 
 /** Money rounds to two places, except where a line declares it, which Soulver shows as held. */
-export function formatMoney(amount: Decimal, currency: string, written: boolean, shape: Shape, declared = false, per?: Unit): string {
+/** Money to two places, or to the places a rounding asked for, as `$490 rounded to nearest hundred` is $500. */
+export function formatMoney(amount: Decimal, currency: string, written: boolean, shape: Shape, declared = false, per?: Unit, rounded?: number): string {
   const sign = signs[currency] ?? `${currency} `;
   const rate = per === undefined ? "" : `/${per.label}`;
   if (shape.notation && written && wantsNotation(amount, true)) return `${sign}${notation(amount)}${rate}`;
   if (declared) return `${sign}${grouped(decimalText(round(amount, places, "half-up")))}${rate}`;
-  return `${sign}${grouped(fixed(amount, 2))}${rate}`;
+  return `${sign}${grouped(fixed(amount, rounded ?? placesOf(currency)))}${rate}`;
+}
+
+/** The decimal places a currency writes, from WebKit's currency data, as 0 for JPY and 3 for KWD. */
+function placesOf(currency: string): number {
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  } catch {
+    return 2;
+  }
 }
 
 /** A percent to 10 places, as 71.4285714286%. */
@@ -62,14 +89,15 @@ export function formatPercent(ratio: Decimal): string {
 }
 
 /** An amount with a unit, to two places as Soulver's unit answers show, with a time unit named in full. */
-export function formatQuantity(amount: Decimal, unit: Unit): string {
+export function formatQuantity(amount: Decimal, unit: Unit, sci = false): string {
   if (unit.pace) {
     const seconds = Math.round(toNumber(amount) * 60);
     const two = (n: number) => String(n).padStart(2, "0");
     return `${two(Math.floor(seconds / 60))}:${two(seconds % 60)}${unit.label}`;
   }
   const rounded = decimalText(round(amount, 2, "half-up"));
-  if (unit.label.startsWith("/")) return `${grouped(rounded)}${unit.label}`;
+  const text = sci ? formatScientific(amount) : grouped(rounded);
+  if (unit.label.startsWith("/")) return `${text}${unit.label}`;
   const label = unit.plural !== undefined && rounded !== "1" ? unit.plural : unit.label;
-  return label === "°" ? `${grouped(rounded)}°` : `${grouped(rounded)} ${label}`;
+  return label === "°" ? `${text}°` : `${text} ${label}`;
 }

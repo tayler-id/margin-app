@@ -71,8 +71,19 @@ export function instantOf(zone: Zone, wall: Wall): number {
   return asUtc - offsetAt(zone, first) * 60_000;
 }
 
-/** A clock time as 1:00 am. */
-export function clockText(wall: Wall): string {
+/** A clock time as the region writes it: 1:00 am where clocks run to 12, as Soulver's pages show, and 01:00 where they run to 24. */
+export function clockText(wall: Wall, locale: string): string {
+  const tag = locale.replace("_", "-");
+  if (new Intl.DateTimeFormat(tag, { hour: "numeric" }).resolvedOptions().hour12 === false) {
+    return new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }).format(Date.UTC(2000, 0, 1, wall.h, wall.min));
+  }
   const hour = wall.h % 12 === 0 ? 12 : wall.h % 12;
   return `${hour}:${String(wall.min).padStart(2, "0")} ${wall.h < 12 ? "am" : "pm"}`;
+}
+
+/** The words a region puts between a date and its time, as " at " in English and " um " in German, from WebKit's own date and time pattern. */
+export function dateTimeJoin(locale: string): string {
+  const parts = new Intl.DateTimeFormat(locale.replace("_", "-"), { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" }).formatToParts(0);
+  const hour = parts.findIndex((part) => part.type === "hour");
+  return parts[hour - 1]?.type === "literal" ? (parts[hour - 1]?.value ?? " ") : " ";
 }
