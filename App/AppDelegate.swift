@@ -523,12 +523,7 @@ import OSLog
         }
         #endif
         editor.onImportSchema = { await runner.schema(named: $0) }
-        editor.onEvaluateBase = { [model] request in
-            let format = DateFormatter()
-            format.locale = Locale(identifier: "en_US_POSIX")
-            format.dateFormat = "yyyy-MM-dd"
-            return await model.index.evaluate(request, today: format.string(from: Date()))
-        }
+        editor.onEvaluateBase = { [model] request in await model.index.evaluate(request, today: AppModel.today()) }
         editor.onReadNote = { [model] in await model.readNote($0) }
         editor.onWriteNote = { [model] in await model.writeNote($0) }
         editor.onUndoNoteWrite = { [model] in await model.undoNoteWrite($0) }

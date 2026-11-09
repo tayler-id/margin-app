@@ -37,6 +37,9 @@ import AppKit
     list.onScope = { [weak model] folder in
         Task { await model?.setScope(folder) }
     }
+    list.onSavedSearch = { [weak model] id in
+        Task { await model?.setSavedSearch(id) }
+    }
     list.onSearch = { [weak model] text in
         Task { await model?.search(text) }
     }
@@ -54,7 +57,7 @@ import AppKit
             if let passage = await model?.semanticSnippet(meta.id) { return Snippet(text: passage, highlights: []) }
             return await store?.snippet(meta.id, query: query)
         }
-        list.showFolders(model.folders, scope: model.scope, root: model.folder)
+        list.showFolders(model.folders, scope: model.scope, root: model.folder, searches: model.savedSearches, search: model.savedSearch)
         list.pinned = Set(model.pinned)
         list.show(model.results, query: model.query, total: model.notesListed ? model.scopedTotal : nil)
         list.follow(model.openNote)

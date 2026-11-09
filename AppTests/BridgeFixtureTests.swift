@@ -47,6 +47,7 @@ final class BridgeFixtureTests: XCTestCase {
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
                 profile: .github, fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true, sqlDialect: .postgresql16))),
             "renderHTML": .renderHTML,
+            "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
             "commands": .commands(Commands(list: [
                 NativeCommand(id: "native.focusSearch", title: "Find Notes", place: .panel, group: "Note", defaultKeys: [KeyChord(key: "l", mods: [.cmd])]),
                 NativeCommand(id: "native.exportNote", title: "Export…", place: .panel, group: "Note", defaultKeys: []),
@@ -107,7 +108,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
         try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
         try assertFixture("replies/queryTarget.json", decodesTo: QueryTargetReply(target: QueryTargetInfo(name: "staging", engine: .sqlite, environment: .production, allowWrites: true)))
@@ -118,6 +119,9 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/importSchema-failed.json", decodesTo: SchemaReply(failure: "No connection named staging on this Mac."))
         try assertFixture("replies/evaluateBase.json", decodesTo: BaseRows(rows: [BaseRow(id: "Projects/Plan.md", values: ["file.name": .text("Plan"), "priority": .number(2)])]))
         try assertFixture("replies/evaluateBase-unreadable.json", decodesTo: BaseRows(unreadable: ["now() > 1"]))
+        try assertFixture("replies/readBaseFilter.json", decodesTo: BaseFilterReply(filter: .and([.test(#"file.hasTag("work")"#)])))
+        try assertFixture("replies/readBaseFilter-every.json", decodesTo: BaseFilterReply())
+        try assertFixture("replies/readBaseFilter-problem.json", decodesTo: BaseFilterReply(problem: "This base does not parse: deficient indentation (2:1)"))
         try assertFixture("replies/readNote.json", decodesTo: NoteRead(text: "---\nstatus: draft\n---\n", digest: "abc123"))
         try assertFixture("replies/readNote-refused.json", decodesTo: NoteRead(problem: "Margin could not read Projects/Plan.md."))
         try assertFixture("replies/writeNote.json", decodesTo: NoteWritten(edit: 7))

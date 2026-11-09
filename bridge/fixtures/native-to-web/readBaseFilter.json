@@ -1,0 +1,4 @@
+{
+  "type": "readBaseFilter",
+  "text": "filters:\n  and:\n    - file.hasTag(\"work\")\n"
+}

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseBase } from "./base";
+import { parseBase, savedFilter } from "./base";
 
 describe("reading a base", () => {
   it("reads filters as and, or and not lists of tests, nested or written as one string", () => {
@@ -37,5 +38,22 @@ describe("reading a base", () => {
     expect(parseBase("filters: [unclosed\n")).toMatchObject({ problem: expect.stringContaining("does not parse") });
     expect(parseBase("- a list\n")).toEqual({ problem: "A base is a map of filters, properties and views." });
     expect(parseBase("filters:\n  maybe:\n    - x\n")).toEqual({ problem: "A filter is a test, or an and, or or not list of them." });
+  });
+});
+
+// M28.8: native asks the page for a saved search's filter, and the reply fixtures hold what it answers.
+describe("a base as a saved search", () => {
+  const reply = (name: string): unknown => JSON.parse(readFileSync(new URL(`../../../bridge/fixtures/replies/${name}`, import.meta.url), "utf8"));
+
+  it("gives its first view's filter, nothing when it shows every note, and why when it does not parse", () => {
+    expect(savedFilter('filters:\n  and:\n    - file.hasTag("work")\n')).toEqual(reply("readBaseFilter.json"));
+    expect(savedFilter("views:\n  - type: table\n")).toEqual(reply("readBaseFilter-every.json"));
+    expect(savedFilter("filters: [unclosed\n")).toEqual(reply("readBaseFilter-problem.json"));
+  });
+
+  it("joins the first view's filter with the base's", () => {
+    expect(savedFilter('filters: file.hasTag("a")\nviews:\n  - type: table\n    filters: status == "x"\n  - type: table\n    filters: status == "y"\n')).toEqual({
+      filter: { and: [{ test: 'file.hasTag("a")' }, { test: 'status == "x"' }] },
+    });
   });
 });

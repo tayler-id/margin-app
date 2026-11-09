@@ -291,7 +291,7 @@ The notes themselves are a database, as D30 sets out. A ` ```base ` block in a n
 
 **What Margin does not read stays.** `formulas`, `summaries` and view types other than `table` and `board` stay in the file exactly as written and show as Not supported. A filter test Margin cannot read shows no notes and says which test, rather than every note.
 
-**Saved searches.** A base is a saved search. `tag:work` and `status:draft` filter the search field the same way, and bases list in the folder menu.
+**Saved searches.** A base is a saved search. `tag:work` and `status:draft` filter the search field the same way: `tag:` matches a tag and the tags under it, with or without `#`, and `name:value` matches a property whose value, or any item of a list, equals the value with case and accents folded. A quoted value keeps its spaces. `name:` filters only when some note has that property, so `http://x` stays text, and words beside a filter rank what it lets through. Each `.base` file lists by its title under Saved Searches in the folder menu, and choosing one scopes the list to the notes its first view's filter matches, read again on every search so the list follows the notes. The page reads the base, as it holds Margin's one base parser, and a base it cannot read shows no notes. Choosing a folder or All Notes ends it.
 
 ### Out of scope for v1
 

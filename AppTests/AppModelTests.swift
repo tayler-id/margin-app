@@ -27,6 +27,8 @@ final class FakeEditor: EditorChannel {
     var whileApplying: (@MainActor () async -> Void)?
     /// What the page answers to bindings.
     var bindingsReply: ResolvedKeys?
+    /// What the page answers to readBaseFilter, by the base's text.
+    var baseFilterReply: ((String) -> BaseFilterReply)?
     /// Runs while openDocument is in flight, like a page that saves the moment it shows a note.
     var whileOpening: (@MainActor () async -> Void)?
 
@@ -49,6 +51,7 @@ final class FakeEditor: EditorChannel {
         }
         if case .bindings = message, let bindingsReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bindingsReply)) }
         if message == .renderHTML, let renderReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderReply)) }
+        if case .readBaseFilter(let read) = message, let baseFilterReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(baseFilterReply(read.text))) }
         if case .closeDocument = message, let closeReply {
             self.closeReply = nil
             return try JSONSerialization.jsonObject(with: JSONEncoder().encode(closeReply))

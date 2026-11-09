@@ -337,6 +337,12 @@ enum BaseEvaluator {
 }
 
 /// The page's request for a base's rows, and native's answer, as the bridge carries them (M28.5).
+/// A .base file as the folder menu lists it.
+struct SavedSearch: Equatable, Sendable {
+    let id: NoteID
+    let title: String
+}
+
 struct EvaluateBase: Codable, Equatable, Sendable {
     var filter: BaseFilter?
     var columns: [String]

@@ -26,6 +26,26 @@ final class ListChromeTests: XCTestCase {
         XCTAssertEqual(list.scopeButton.titleOfSelectedItem, "Projects")
     }
 
+    /// M28.8: each .base file is a saved search, listed under the folders, and choosing one scopes the list to it.
+    func testSavedSearchesFollowTheFoldersAndChoosingOneSaysWhich() {
+        let list = NoteListController()
+        var chosen: [NoteID] = []
+        var scopes: [String?] = []
+        list.onSavedSearch = { chosen.append($0) }
+        list.onScope = { scopes.append($0) }
+        let work = NoteID(relativePath: "Bases/Open work.base")
+        list.showFolders(["Projects"], scope: nil, root: home, searches: [SavedSearch(id: work, title: "Open work"), SavedSearch(id: NoteID(relativePath: "Drafts.base"), title: "Drafts")])
+        XCTAssertEqual(titles(list.scopeButton), ["All Notes", "Projects", "-", "Saved Searches", "Open work", "Drafts", "-", "Show Notes Folder in Finder"])
+        list.scopeButton.selectItem(withTitle: "Open work")
+        list.scopeChosen(list.scopeButton)
+        XCTAssertEqual(chosen, [work])
+        XCTAssertEqual(scopes, [], "a saved search is not a folder")
+        list.showFolders(["Projects"], scope: nil, root: home, searches: [SavedSearch(id: work, title: "Open work")], search: work)
+        XCTAssertEqual(list.scopeButton.titleOfSelectedItem, "Open work")
+        list.showFolders(["Projects"], scope: nil, root: home)
+        XCTAssertEqual(titles(list.scopeButton), ["All Notes", "Projects", "-", "Show Notes Folder in Finder"], "no section without a base")
+    }
+
     func testShowNotesFolderInFinderRevealsTheFolderAndKeepsTheScope() {
         let list = NoteListController()
         var shown = 0

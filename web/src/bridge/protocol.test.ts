@@ -61,6 +61,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   },
   runCommand: { type: "runCommand", name: "toggleBold" },
   renderHTML: { type: "renderHTML" },
+  readBaseFilter: { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' },
   commands: {
     type: "commands",
     list: [
@@ -159,7 +160,7 @@ describe("bridge fixtures", () => {
       title: "Café",
       html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Café</title></head><body><article class="preview"><h1>Café</h1></article></body></html>',
     });
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

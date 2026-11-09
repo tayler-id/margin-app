@@ -204,6 +204,13 @@ struct AskPassage: Codable, Equatable, Sendable {
 struct QueryTargetRead: Codable, Equatable, Sendable { var connection: String }
 struct ImportSchema: Codable, Equatable, Sendable { var connection: String }
 struct OpenNote: Codable, Equatable, Sendable { var id: String }
+struct ReadBaseFilter: Codable, Equatable, Sendable { var text: String }
+/// The page's reading of a base for a saved search: the filter its first view uses, none when it
+/// shows every note, or why the base does not parse.
+struct BaseFilterReply: Codable, Equatable, Sendable {
+    var filter: BaseFilter?
+    var problem: String?
+}
 /// A base cell's edit to a note the editor does not have open (M28.6). The page reads the note,
 /// sets the key, and writes the text back over the bytes it read.
 struct ReadNote: Codable, Equatable, Sendable { var id: NoteID }
@@ -388,6 +395,8 @@ enum NativeToWeb: Equatable, Sendable {
     case aiDone(AIDone)
     case setAI(SetAI)
     case renderHTML
+    /// Asks the page for a base's filter, for a saved search (M28.8).
+    case readBaseFilter(ReadBaseFilter)
 }
 
 struct Ready: Codable, Equatable, Sendable { var bundleHash: String }
@@ -585,6 +594,7 @@ extension NativeToWeb: Codable {
         case "aiDone": self = .aiDone(try AIDone(from: decoder))
         case "setAI": self = .setAI(try SetAI(from: decoder))
         case "renderHTML": self = .renderHTML
+        case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -659,6 +669,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .renderHTML:
             try container.encode("renderHTML", forKey: .type)
+        case .readBaseFilter(let payload):
+            try container.encode("readBaseFilter", forKey: .type)
+            try payload.encode(to: encoder)
         }
     }
 }

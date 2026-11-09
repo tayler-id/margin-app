@@ -184,17 +184,49 @@ struct Query: Sendable {
         }
     }
 
+    /// `tag:work` or `status:draft` (M28.8), each value folded as search folds text.
+    enum Filter: Equatable, Sendable {
+        case tag(String)
+        case property(key: String, value: String)
+    }
+
     let terms: [Term]
+    let filters: [Filter]
     /// The terms joined by single spaces, compared with titles for the two title tiers.
     let normalized: String
     fileprivate let termBytes: [[UInt8]]
     fileprivate let normalizedBytes: [UInt8]
 
-    init(_ raw: String) {
+    /// `keys` holds each property name some note has. `name:value` filters when the name is `tag` or
+    /// one of them, so `http://x` and `10:30` stay text. A quoted value keeps its spaces.
+    init(_ raw: String, keys: Set<String> = []) {
         var terms: [Term] = []
+        var filters: [Filter] = []
         var current = ""
         var inPhrase = false
+        var phraseKey: String?
+        func known(_ key: Substring) -> String? {
+            guard let first = key.first, first.isLetter || first == "_", key.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) else { return nil }
+            if key.lowercased() == "tag" { return "tag" }
+            return keys.contains(String(key)) ? String(key) : keys.first { $0.caseInsensitiveCompare(key) == .orderedSame }
+        }
+        func filter(_ key: String, _ value: String) {
+            var folded = FoldedText.fold(value).trimmingCharacters(in: .whitespaces)
+            if key == "tag", folded.hasPrefix("#") { folded.removeFirst() }
+            guard !folded.isEmpty else { return }
+            filters.append(key == "tag" ? .tag(folded) : .property(key: key, value: folded))
+        }
         func flush() {
+            defer { current = "" }
+            if let key = phraseKey {
+                filter(key, current)
+                phraseKey = nil
+                return
+            }
+            if !inPhrase, let colon = current.firstIndex(of: ":"), let key = known(current[..<colon]) {
+                filter(key, String(current[current.index(after: colon)...]))
+                return
+            }
             let folded = FoldedText.fold(current)
             if inPhrase {
                 let phrase = FoldedText.words(in: folded).joined(separator: " ")
@@ -202,11 +234,15 @@ struct Query: Sendable {
             } else {
                 terms += FoldedText.words(in: folded).map(Term.word)
             }
-            current = ""
         }
         for character in raw {
             if character == "\"" {
-                flush()
+                if !inPhrase, current.hasSuffix(":"), let key = known(current.dropLast()) {
+                    phraseKey = key
+                    current = ""
+                } else {
+                    flush()
+                }
                 inPhrase.toggle()
             } else if character.isWhitespace && !inPhrase {
                 flush()
@@ -216,9 +252,38 @@ struct Query: Sendable {
         }
         flush()
         self.terms = terms
+        self.filters = filters
         normalized = terms.map(\.text).joined(separator: " ")
         termBytes = terms.map { Array($0.text.utf8) }
         normalizedBytes = Array(normalized.utf8)
+    }
+}
+
+extension Query {
+    /// Whether a note's properties and tags pass every filter. A tag matches itself and the tags
+    /// under it, and a list property matches when any of its items does.
+    func admits(_ note: NoteProperties) -> Bool {
+        filters.allSatisfy { filter in
+            switch filter {
+            case .tag(let tag):
+                return note.tags.contains { name in
+                    let folded = FoldedText.fold(name)
+                    return folded == tag || folded.hasPrefix(tag + "/")
+                }
+            case .property(let key, let value):
+                guard let held = note.properties[key] else { return false }
+                return Self.texts(held).contains { FoldedText.fold($0) == value }
+            }
+        }
+    }
+
+    private static func texts(_ value: PropertyValue) -> [String] {
+        switch value {
+        case .text(let text), .date(let text): [text]
+        case .number(let number): [number.rounded() == number && abs(number) < 1e15 ? String(Int64(number)) : String(number)]
+        case .bool(let flag): [flag ? "true" : "false"]
+        case .list(let items): items.flatMap(texts)
+        }
     }
 }
 
@@ -327,8 +392,11 @@ struct SearchCore: Sendable {
     /// Most recently modified first, then by path. Rebuilt on the first search after a change.
     private var ordered: [IndexedNote] = []
     private var orderedGeneration = -1
-    /// Indices into `ordered` of the last query's matches.
-    private var last: (raw: String, generation: Int, matches: [Int])?
+    /// Indices into `ordered` of the last query's matches, and whether it filtered.
+    private var last: (raw: String, generation: Int, matches: [Int], filtered: Bool)?
+    /// Each property name a note has, which decides what `name:value` filters.
+    private var keys: Set<String> = []
+    private var keysGeneration = -1
 
     init(notes: [IndexedNote] = []) {
         for note in notes { self.notes[note.meta.id] = note }
@@ -354,13 +422,20 @@ struct SearchCore: Sendable {
             }
             orderedGeneration = generation
         }
-        let query = Query(raw)
-        let candidates: [Int]
-        if let last, last.generation == generation, !last.raw.isEmpty, raw.hasPrefix(last.raw) {
+        if keysGeneration != generation {
+            keys = Set(notes.values.flatMap { $0.properties.properties.keys })
+            keysGeneration = generation
+        }
+        let query = Query(raw, keys: keys)
+        var candidates: [Int]
+        // A longer query matches within the shorter one's matches, but not once a filter's value grows,
+        // as "tag:wo" matches nothing that "tag:work" does.
+        if let last, last.generation == generation, !last.raw.isEmpty, raw.hasPrefix(last.raw), !last.filtered, query.filters.isEmpty {
             candidates = last.matches
         } else {
             candidates = Array(ordered.indices)
         }
+        if !query.filters.isEmpty { candidates = candidates.filter { query.admits(ordered[$0].properties) } }
         var tiers = [[Int]](repeating: [], count: 5)
         if query.terms.isEmpty {
             tiers[Tier.anywhere.rawValue] = candidates
@@ -370,7 +445,7 @@ struct SearchCore: Sendable {
             }
         }
         let matches = tiers.flatMap { $0 }.sorted()
-        last = (raw, generation, matches)
+        last = (raw, generation, matches, !query.filters.isEmpty)
         return tiers.flatMap { $0.map { ordered[$0].meta } }
     }
 }

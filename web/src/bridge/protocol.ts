@@ -198,6 +198,8 @@ export type NativeToWeb =
   | { type: "setSettings"; settings: EditorSettings }
   /** Asks for the open note as one self-contained HTML document, for copy, export and print. */
   | { type: "renderHTML" }
+  /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
+  | { type: "readBaseFilter"; text: string }
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
@@ -548,6 +550,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, settings: settings(r.object("settings")) });
     case "renderHTML":
       return r.done({ type });
+    case "readBaseFilter":
+      return r.done({ type, text: r.string("text") });
     case "commands":
       return r.done({ type, list: r.objects("list", nativeCommand) });
     case "savedCommands":
@@ -752,6 +756,9 @@ export function decodeQueryTarget(json: unknown): QueryTarget | null {
   const row = r.object("target");
   return r.done(row.done({ name: row.string("name"), engine: row.string("engine"), environment: row.oneOf("environment", environments), allowWrites: row.boolean("allowWrites") }));
 }
+
+/** The page's reply to readBaseFilter: a saved search's filter, none for every note, or why the base does not parse. */
+export type BaseFilterReply = { filter?: BaseFilter } | { problem: string };
 
 /** The reply to readNote: the note's text and the digest of its bytes, or why the page cannot edit it. */
 export type NoteRead = { text: string; digest: string } | { problem: string };

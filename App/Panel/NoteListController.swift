@@ -89,6 +89,7 @@ import AppKit
     let scopeButton = NSPopUpButton(frame: .zero, pullsDown: false)
     /// Called with the chosen folder, or nil for All Notes.
     var onScope: ((String?) -> Void)?
+    var onSavedSearch: ((NoteID) -> Void)?
     /// Called when the notes folder turns empty or stops being empty.
     var onEmptyFolder: ((Bool) -> Void)?
     /// "No notes", centered in the list while the folder holds none (U12).
@@ -166,6 +167,7 @@ import AppKit
     /// The folders and subtitle the menu was built from, so an unchanged list keeps its menu.
     private var menuFolders: [String]?
     private var menuSubtitle: String?
+    private var menuSearches: [SavedSearch] = []
     /// The menu item of the scope the list shows, which the menu goes back to after Show Notes Folder in Finder.
     private var scopeIndex = 0
 
@@ -208,11 +210,12 @@ import AppKit
 
     /// All Notes, with the notes folder as its subtitle and the home folder written as ~, then each
     /// folder, then Show Notes Folder in Finder.
-    func showFolders(_ folders: [String], scope: String?, root: URL?) {
+    func showFolders(_ folders: [String], scope: String?, root: URL?, searches: [SavedSearch] = [], search: NoteID? = nil) {
         let subtitle = root.map { ($0.path as NSString).abbreviatingWithTildeInPath }
-        if menuFolders != folders || menuSubtitle != subtitle {
+        if menuFolders != folders || menuSubtitle != subtitle || menuSearches != searches {
             menuFolders = folders
             menuSubtitle = subtitle
+            menuSearches = searches
             scopeButton.removeAllItems()
             scopeButton.addItem(withTitle: "All Notes")
             scopeButton.lastItem?.subtitle = subtitle
@@ -220,11 +223,22 @@ import AppKit
                 scopeButton.addItem(withTitle: folder)
                 scopeButton.lastItem?.representedObject = folder
             }
+            if !searches.isEmpty {
+                scopeButton.menu?.addItem(.separator())
+                scopeButton.menu?.addItem(.sectionHeader(title: "Saved Searches"))
+                // addItem(withTitle:) drops an item of the same title, and a base can share a folder's name.
+                for saved in searches {
+                    let item = NSMenuItem(title: saved.title, action: nil, keyEquivalent: "")
+                    item.representedObject = saved.id
+                    scopeButton.menu?.addItem(item)
+                }
+            }
             scopeButton.menu?.addItem(.separator())
             scopeButton.addItem(withTitle: "Show Notes Folder in Finder")
             scopeButton.lastItem?.identifier = Self.showFolderItem
         }
-        scopeIndex = scope.flatMap { folders.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        let chosen = search.flatMap { id in scopeButton.itemArray.firstIndex { ($0.representedObject as? NoteID) == id } }
+        scopeIndex = chosen ?? scope.flatMap { folders.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
         scopeButton.selectItem(at: scopeIndex)
     }
 
@@ -232,6 +246,10 @@ import AppKit
         if sender.selectedItem?.identifier == Self.showFolderItem {
             sender.selectItem(at: scopeIndex)
             onShowFolder?()
+            return
+        }
+        if let saved = sender.selectedItem?.representedObject as? NoteID {
+            onSavedSearch?(saved)
             return
         }
         onScope?(sender.selectedItem?.representedObject as? String)

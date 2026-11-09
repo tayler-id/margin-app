@@ -1,5 +1,5 @@
 import { load } from "js-yaml";
-import type { BaseFilter } from "../bridge/protocol";
+import type { BaseFilter, BaseFilterReply } from "../bridge/protocol";
 
 export interface BaseView {
   type: "table" | "board";
@@ -83,4 +83,16 @@ export function parseBase(yaml: string): { base: Base } | { problem: string } {
     if (error instanceof Unreadable) return { problem: error.message };
     throw error;
   }
+}
+
+/**
+ * A base as a saved search (M28.8): the filter its first view shows, joined with the base's, none
+ * when it shows every note, or why it does not parse. Native asks for this, as the page holds Margin's
+ * one reading of a base.
+ */
+export function savedFilter(yaml: string): BaseFilterReply {
+  const read = parseBase(yaml);
+  if ("problem" in read) return { problem: read.problem };
+  const filter = read.base.views[0]?.filter ?? read.base.filter;
+  return filter ? { filter } : {};
 }

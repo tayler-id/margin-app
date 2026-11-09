@@ -266,7 +266,55 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     func setScope(_ folder: String?) async {
         scope = folder
+        savedSearch = nil
         await search(query)
+    }
+
+    /// Each .base file, which the folder menu lists as a saved search, by title (M28.8).
+    var savedSearches: [SavedSearch] {
+        notes.filter { $0.id.relativePath.lowercased().hasSuffix(".base") }
+            .map { SavedSearch(id: $0.id, title: $0.title) }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    /// The saved search the list is scoped to, in place of a folder.
+    private(set) var savedSearch: NoteID?
+    /// The notes the saved search matched at the last search.
+    private var savedMatches: Set<NoteID>?
+    /// The page's reading of the last base it read, kept while the base's text stays the same.
+    private var savedFilter: (text: String, reply: BaseFilterReply)?
+
+    func setSavedSearch(_ id: NoteID) async {
+        scope = nil
+        savedSearch = id
+        await search(query)
+    }
+
+    /// Today as a base's filters read it.
+    static func today() -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format.string(from: Date())
+    }
+
+    /// The notes the saved search's filter matches now. The page reads the base, as it holds Margin's
+    /// one base parser, and a base it cannot read matches no note, as a base view shows none.
+    private func savedSearchMatches() async -> Set<NoteID>? {
+        guard let id = savedSearch else { return nil }
+        guard let store, let note = try? await store.peek(id) else { return [] }
+        let reply: BaseFilterReply
+        if let kept = savedFilter, kept.text == note.text {
+            reply = kept.reply
+        } else {
+            guard let read = try? await editor.send(.readBaseFilter(ReadBaseFilter(text: note.text))),
+                  let decoded = try? decodeReply(BaseFilterReply.self, from: read) else { return [] }
+            reply = decoded
+            savedFilter = (note.text, decoded)
+        }
+        guard reply.problem == nil else { return [] }
+        let rows = await index.evaluate(EvaluateBase(filter: reply.filter, columns: []), today: Self.today())
+        return Set(rows.rows.map { NoteID(relativePath: $0.id) })
     }
 
     /// True once the folder's scan has filled `notes`, so an empty list means an empty folder.
@@ -276,6 +324,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var scopedTotal: Int { notes.reduce(0) { $0 + (inScope($1) ? 1 : 0) } }
 
     private func inScope(_ note: NoteMeta) -> Bool {
+        if let savedMatches { return savedMatches.contains(note.id) }
         guard let scope else { return true }
         return note.folder == scope || note.folder.hasPrefix(scope + "/")
     }
@@ -283,6 +332,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func search(_ text: String) async {
         query = text
         semanticPassages = [:]
+        // A base that went away takes its saved search with it.
+        if let savedSearch, !notes.contains(where: { $0.id == savedSearch }) { self.savedSearch = nil }
+        let matches = await savedSearchMatches()
+        guard query == text else { return }
+        savedMatches = matches
         if text.hasPrefix("?"), text.count > 1, let semantic {
             let matches = await semantic.search(String(text.dropFirst()))
             guard query == text else { return }

@@ -32,6 +32,7 @@ import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
+import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
 import { connectAI, endRun, openProposals, setClaude, setProposals } from "./ai/run";
 import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setUserBindings } from "./commands/registry";
@@ -684,6 +685,8 @@ connect((message: NativeToWeb) => {
       return null;
     case "renderHTML":
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
+    case "readBaseFilter":
+      return savedFilter(message.text);
     case "commands":
       setNativeCommands(message.list);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });

@@ -76,3 +76,10 @@ test("YAML that does not parse says so, and asks native nothing", async ({ page 
   await expect(page.locator(".base-view").first()).toContainText("This base does not parse");
   expect(await sent(page, "evaluateBase")).toEqual([]);
 });
+
+// M28.8: native asks the page for a saved search's filter, and the answer has the reply fixture's shape.
+test("native reads a saved search's filter through the page", async ({ page }) => {
+  await openEditorPage(page);
+  expect(await receive(page, { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' })).toEqual({ filter: { and: [{ test: 'file.hasTag("work")' }] } });
+  expect(await receive(page, { type: "readBaseFilter", text: "filters: [unclosed\n" })).toEqual({ problem: "This base does not parse: deficient indentation (2:1)" });
+});
