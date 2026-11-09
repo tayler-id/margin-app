@@ -206,6 +206,8 @@ export type NativeToWeb =
   | { type: "noteMoved"; from: NoteId; to: NoteId }
   | { type: "setMode"; mode: EditorMode }
   | { type: "setSettings"; settings: EditorSettings }
+  /** The definitions note's text, whose variables, units and rates apply in every calc scope, or empty for none (M14.13). */
+  | { type: "calcDefinitions"; text: string }
   /** Asks for the open note as one self-contained HTML document, for copy, export and print. */
   | { type: "renderHTML" }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
@@ -567,6 +569,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "renderHTML":
       return r.done({ type });
     case "readBaseFilter":
+      return r.done({ type, text: r.string("text") });
+    case "calcDefinitions":
       return r.done({ type, text: r.string("text") });
     case "commands":
       return r.done({ type, list: r.objects("list", nativeCommand) });

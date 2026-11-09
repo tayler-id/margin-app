@@ -144,6 +144,12 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "hideSyntax") }
     }
 
+    /// The note whose variables, units and rates apply in every calc scope, by its path in the notes folder (M14.13).
+    var calcDefinitions: String? {
+        get { defaults.string(forKey: "calcDefinitions") }
+        set { defaults.set(newValue, forKey: "calcDefinitions") }
+    }
+
     var sqlDialect: SQLDialect {
         get { defaults.string(forKey: "sqlDialect").flatMap(SQLDialect.init(rawValue:)) ?? .postgresql17 }
         set { defaults.set(newValue.rawValue, forKey: "sqlDialect") }

@@ -1,8 +1,8 @@
 import * as d from "./decimal";
 import type { Decimal } from "./decimal";
 
-/** The base dimensions: meters, kilograms, seconds, radians, bits and kelvin. */
-export type Dim = "length" | "mass" | "time" | "angle" | "data" | "temperature";
+/** The base dimensions: meters, kilograms, seconds, radians, bits and kelvin, and a kind of its own for each `name = new unit`. */
+export type Dim = "length" | "mass" | "time" | "angle" | "data" | "temperature" | `unit:${string}`;
 export type Dims = Readonly<Partial<Record<Dim, number>>>;
 
 export interface Unit {
@@ -129,7 +129,30 @@ const exactly: Readonly<Record<string, Unit>> = (() => {
 })();
 
 /** The unit a word names, sized for the note's CSS, or undefined when it names none. */
+/** Units the definitions note and the note define, by name and plural, which win over Margin's own. */
+const custom = new Map<string, Unit>();
+
+export function clearCustomUnits(): void {
+  custom.clear();
+}
+
+/** The English plural Soulver reads for a custom unit, as watermelons, boxes and berries. */
+function pluralOf(name: string): string {
+  if (/[^aeiou]y$/.test(name)) return `${name.slice(0, -1)}ies`;
+  if (/(?:s|x|z|ch|sh)$/.test(name)) return `${name}es`;
+  return `${name}s`;
+}
+
+/** `1 watermelon = 20 lb` is 20 lb in base units, and `operation = new unit` one of a kind of its own. */
+export function addCustomUnit(name: string, base: { readonly dims: Dims; readonly factor: Decimal }): void {
+  const made = unit(base.dims, base.factor, name, pluralOf(name));
+  custom.set(name, made);
+  custom.set(pluralOf(name), made);
+}
+
 export function unitNamed(raw: string, css: Css): Unit | undefined {
+  const mine = custom.get(raw.toLowerCase());
+  if (mine) return mine;
   const exact = exactly[raw];
   if (exact) return exact;
   const lower = raw.toLowerCase();

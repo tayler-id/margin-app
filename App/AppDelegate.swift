@@ -225,6 +225,7 @@ import OSLog
         editor.onReloaded = { [weak self, model] in
             Task {
                 await model.sendSettings()
+                await model.sendDefinitions()
                 await model.sendCommands()
                 await self?.sendAIState()
                 await model.loadBindings()
@@ -237,6 +238,7 @@ import OSLog
         settingsWindow.model.onResetShortcuts = { [model] in Task { await model.resetShortcuts() } }
         Task { [weak self, model] in
             await model.sendSettings()
+            await model.sendDefinitions()
             await model.sendCommands()
             await self?.sendAIState()
             await model.loadBindings()
@@ -286,6 +288,21 @@ import OSLog
         settingsWindow.model.chooseFolder = { [weak self] in
             if let folder = self?.pickFolder() { self?.choose(folder, remember: true) }
         }
+        // M14.13: the definitions note is any note in the notes folder.
+        settingsWindow.model.chooseDefinitions = { [model, settingsWindow] in
+            let open = NSOpenPanel()
+            open.canChooseDirectories = false
+            open.canChooseFiles = true
+            open.directoryURL = model.folder
+            open.prompt = "Use Note"
+            NSApp.activate()
+            guard open.runModal() == .OK, let url = open.url else { return }
+            Task { @MainActor in
+                let problem = await model.pickDefinitions(url)
+                settingsWindow.model.show(calcDefinitions: model.definitionsNote, problem: problem)
+            }
+        }
+        settingsWindow.model.onClearDefinitions = { [model] in Task { await model.setDefinitions(nil) } }
         #if DEBUG
         if let folder = launchOptions.trashFolder { model.trashItem = NoteStoreTrash.into(folder) }
         if let log = launchOptions.finderLog {
@@ -509,6 +526,7 @@ import OSLog
         showAI()
         settingsWindow.model.show(editor: settings.editor)
         settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
+        settingsWindow.model.show(calcDefinitions: model.definitionsNote, problem: nil)
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
         settingsWindow.model.show(semanticSearch: settings.semanticSearch)

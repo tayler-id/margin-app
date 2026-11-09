@@ -407,6 +407,48 @@ final class AppModelTests: XCTestCase {
         await model.apply(FolderEvents(paths: [root.appendingPathComponent(name).path], rescan: false))
     }
 
+    private var definitionsSent: [String] { editor.sent.compactMap { if case .calcDefinitions(let sent) = $0 { sent.text } else { nil } } }
+
+    /// M14.13: Settings takes a note inside the notes folder as the definitions note, and nothing else.
+    func testTheDefinitionsNoteMustBeANoteInTheNotesFolder() async throws {
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("Elsewhere-\(UUID().uuidString).md")
+        try Data("x = 1\n".utf8).write(to: outside)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        try Data("not a note".utf8).write(to: root.appendingPathComponent("picture.png"))
+        let problem = "Choose a note inside the notes folder."
+        let outsideProblem = await model.pickDefinitions(outside)
+        XCTAssertEqual(outsideProblem, problem)
+        let pictureProblem = await model.pickDefinitions(root.appendingPathComponent("picture.png"))
+        XCTAssertEqual(pictureProblem, problem)
+        XCTAssertNil(model.definitionsNote)
+        let taken = await model.pickDefinitions(root.appendingPathComponent("A.md"))
+        XCTAssertNil(taken)
+        XCTAssertEqual(model.definitionsNote, "A.md")
+        XCTAssertEqual(definitionsSent, ["alpha\n"])
+    }
+
+    /// M14.13: the definitions note's text reaches the page when it is picked and after an edit outside Margin, and only then.
+    func testTheDefinitionsNoteReachesThePageWhenPickedAndAfterAnOutsideEdit() async throws {
+        await model.stopWatching()
+        try Data("discount = 10%\n".utf8).write(to: root.appendingPathComponent("Defs.md"))
+        await changed("Defs.md")
+        editor.sent = []
+        await model.setDefinitions("Defs.md")
+        XCTAssertEqual(definitionsSent, ["discount = 10%\n"])
+        try Data("discount = 15%\n".utf8).write(to: root.appendingPathComponent("Defs.md"))
+        await changed("Defs.md")
+        XCTAssertEqual(definitionsSent, ["discount = 10%\n", "discount = 15%\n"])
+        try Data("alpha, changed\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await changed("A.md")
+        XCTAssertEqual(definitionsSent.count, 2, "another note's change sends nothing")
+        try FileManager.default.removeItem(at: root.appendingPathComponent("Defs.md"))
+        await changed("Defs.md")
+        XCTAssertEqual(definitionsSent.last, "", "a definitions note that is gone holds nothing")
+        await model.setDefinitions(nil)
+        XCTAssertEqual(definitionsSent.count, 4)
+        XCTAssertNil(model.definitionsNote)
+    }
+
     func testAnOutsideEditReloadsTheOpenNoteInPlace() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         await model.stopWatching()

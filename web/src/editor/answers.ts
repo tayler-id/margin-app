@@ -44,13 +44,13 @@ function envOf(region: CalcRegion): Env {
 }
 
 /** Every answer in the text's calc scopes. The column is as wide as the scope's widest answer, from 8 to 30 characters. */
-export function sheetOf(text: string, region: CalcRegion): Sheet {
+export function sheetOf(text: string, region: CalcRegion, definitions = ""): Sheet {
   // Most notes hold no calculation, so they skip the scope scan.
   if (!text.includes("calc")) return empty;
   const scopes = scopesOf(text, calcOf(text));
   if (scopes.length === 0) return empty;
   const lines = text.split("\n");
-  const env = envOf(region);
+  const env: Env = definitions === "" ? envOf(region) : { ...envOf(region), definitions };
   const results = evaluate(lines, scopes, env);
   const answers = new Map<number, Answer>();
   for (const [line, result] of results.entries()) {
@@ -78,12 +78,14 @@ export function withAnswers(lines: readonly { readonly text: string; readonly an
 }
 
 let region: CalcRegion = fallback;
+/** The definitions note's text, empty when none is picked (M14.13). */
+let definitions = "";
 let copy: (text: string) => void = () => {};
 const regionChanged = StateEffect.define<null>();
 
 const sheet = StateField.define<Sheet>({
-  create: (state) => sheetOf(state.doc.toString(), region),
-  update: (value, tr) => (tr.docChanged || tr.effects.some((effect) => effect.is(regionChanged)) ? sheetOf(tr.state.doc.toString(), region) : value),
+  create: (state) => sheetOf(state.doc.toString(), region, definitions),
+  update: (value, tr) => (tr.docChanged || tr.effects.some((effect) => effect.is(regionChanged)) ? sheetOf(tr.state.doc.toString(), region, definitions) : value),
 });
 
 class AnswerWidget extends WidgetType {
@@ -137,13 +139,12 @@ function decorationsOf(state: EditorState): DecorationSet {
 /** The answer column beside each line of a calc scope (M14.14). Answers never enter the text. */
 export const answerColumn: Extension = [sheet, EditorView.decorations.compute([sheet], decorationsOf)];
 
-/** Native's region and time zone, and how a copy reaches the pasteboard. A view gets its answers again in the new region. */
-export function configureAnswers(next: { region?: CalcRegion; copy?: (text: string) => void }, view?: EditorView): void {
+/** Native's region and time zone, the definitions note, and how a copy reaches the pasteboard. A view gets its answers again after either of the first two. */
+export function configureAnswers(next: { region?: CalcRegion; definitions?: string; copy?: (text: string) => void }, view?: EditorView): void {
   if (next.copy !== undefined) copy = next.copy;
-  if (next.region !== undefined) {
-    region = next.region;
-    view?.dispatch({ effects: regionChanged.of(null) });
-  }
+  if (next.region !== undefined) region = next.region;
+  if (next.definitions !== undefined) definitions = next.definitions;
+  if (next.region !== undefined || next.definitions !== undefined) view?.dispatch({ effects: regionChanged.of(null) });
 }
 
 const caretLine = (view: EditorView) => view.state.doc.lineAt(view.state.selection.main.head).number - 1;

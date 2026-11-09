@@ -143,3 +143,12 @@ test("opening a calc note and reading its answers writes nothing", async ({ page
   await page.waitForTimeout(1500);
   expect(((await sent(page)) as { type: string }[]).filter((message) => message.type === "save")).toEqual([]);
 });
+
+test("the definitions note native sends gives every scope its values and units, and an empty one takes them away", async ({ page }) => {
+  await openNote(page, fence("$550 - discount", "40 lb in watermelons"));
+  await expect(answers(page)).toHaveText(["40 lb"]);
+  await receive(page, { type: "calcDefinitions", text: "discount = 10%\n1 watermelon = 20 lb\n" });
+  await expect(answers(page)).toHaveText(["$495.00", "2 watermelons"]);
+  await receive(page, { type: "calcDefinitions", text: "" });
+  await expect(answers(page)).toHaveText(["40 lb"]);
+});

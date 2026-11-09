@@ -61,6 +61,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   },
   runCommand: { type: "runCommand", name: "toggleBold" },
   renderHTML: { type: "renderHTML" },
+  calcDefinitions: { type: "calcDefinitions", text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n" },
   readBaseFilter: { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' },
   commands: {
     type: "commands",

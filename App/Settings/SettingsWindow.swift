@@ -253,6 +253,26 @@ import SwiftUI
         hotkey = shortcut
     }
 
+    /// The definitions note's path in the notes folder, nil when none is picked (M14.13).
+    private(set) var calcDefinitions: String?
+    /// Why the note just chosen cannot be the definitions note.
+    private(set) var definitionsProblem: String?
+    @ObservationIgnored var chooseDefinitions: () -> Void = {}
+    @ObservationIgnored var onClearDefinitions: () -> Void = {}
+
+    var definitionsLabel: String { calcDefinitions ?? "None" }
+
+    func show(calcDefinitions path: String?, problem: String?) {
+        calcDefinitions = path
+        definitionsProblem = problem
+    }
+
+    func clearDefinitions() {
+        calcDefinitions = nil
+        definitionsProblem = nil
+        onClearDefinitions()
+    }
+
     /// The folder's path with the home folder written as ~.
     var folderPath: String {
         folder.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? ""
@@ -356,6 +376,27 @@ struct SettingsView: View {
                     .accessibilityIdentifier("HideSyntax")
                 Toggle("Load remote images in the preview", isOn: setting(\.remoteImages, { .remoteImages($0) }))
                     .accessibilityIdentifier("RemoteImages")
+            }
+            Section("Math") {
+                LabeledContent("Definitions note") {
+                    HStack {
+                        Text(model.definitionsLabel)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityIdentifier("DefinitionsNote")
+                        Button("Choose…") { model.chooseDefinitions() }
+                            .disabled(model.folder == nil)
+                            .accessibilityIdentifier("ChooseDefinitionsNote")
+                        Button("Clear") { model.clearDefinitions() }
+                            .disabled(model.calcDefinitions == nil)
+                            .accessibilityIdentifier("ClearDefinitionsNote")
+                    }
+                }
+                if let problem = model.definitionsProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("DefinitionsProblem")
+                }
             }
             Section("Files") {
                 AttachmentsField(model: model)

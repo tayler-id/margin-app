@@ -695,6 +695,9 @@ connect((message: NativeToWeb) => {
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
     case "readBaseFilter":
       return savedFilter(message.text);
+    case "calcDefinitions":
+      configureAnswers({ definitions: message.text }, view);
+      return null;
     case "commands":
       setNativeCommands(message.list);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });

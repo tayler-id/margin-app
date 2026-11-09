@@ -13,6 +13,22 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(model.folderPath, "/Volumes/Stick/Notes")
     }
 
+    /// M14.13: the Math section names the definitions note or None, says why a choice was refused, and Clear tells native.
+    func testTheDefinitionsNoteShowsItsPathAndClears() {
+        let model = SettingsModel()
+        XCTAssertEqual(model.definitionsLabel, "None")
+        model.show(calcDefinitions: "Shared/Values.md", problem: nil)
+        XCTAssertEqual(model.definitionsLabel, "Shared/Values.md")
+        model.show(calcDefinitions: "Shared/Values.md", problem: "Choose a note inside the notes folder.")
+        XCTAssertEqual(model.definitionsProblem, "Choose a note inside the notes folder.")
+        var cleared = 0
+        model.onClearDefinitions = { cleared += 1 }
+        model.clearDefinitions()
+        XCTAssertEqual(cleared, 1)
+        XCTAssertEqual(model.definitionsLabel, "None")
+        XCTAssertNil(model.definitionsProblem)
+    }
+
     /// SPEC "Commands": a broken keybindings.json says why in Settings, and a good one clears it.
     func testSettingsShowsWhyTheShortcutsFileWasNotUsed() {
         let model = SettingsModel()

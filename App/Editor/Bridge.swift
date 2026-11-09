@@ -222,6 +222,8 @@ struct QueryTargetRead: Codable, Equatable, Sendable { var connection: String }
 struct ImportSchema: Codable, Equatable, Sendable { var connection: String }
 struct OpenNote: Codable, Equatable, Sendable { var id: String }
 struct ReadBaseFilter: Codable, Equatable, Sendable { var text: String }
+/// The definitions note's text, whose variables, units and rates apply in every calc scope, or empty for none (M14.13).
+struct CalcDefinitions: Codable, Equatable, Sendable { var text: String }
 /// The page's reading of a base for a saved search: the filter its first view uses, none when it
 /// shows every note, or why the base does not parse.
 struct BaseFilterReply: Codable, Equatable, Sendable {
@@ -410,6 +412,7 @@ enum NativeToWeb: Equatable, Sendable {
     case closePalette
     /// The folder's notes changed, so every base on the page draws again (M28.F2).
     case notesChanged
+    case calcDefinitions(CalcDefinitions)
     case aiText(AIText)
     case aiDone(AIDone)
     case setAI(SetAI)
@@ -610,6 +613,7 @@ extension NativeToWeb: Codable {
         case "showPalette": self = .showPalette
         case "closePalette": self = .closePalette
         case "notesChanged": self = .notesChanged
+        case "calcDefinitions": self = .calcDefinitions(try decodeStrict(CalcDefinitions.self, from: decoder, envelope: ["type"]))
         case "aiText": self = .aiText(try AIText(from: decoder))
         case "aiDone": self = .aiDone(try AIDone(from: decoder))
         case "setAI": self = .setAI(try SetAI(from: decoder))
@@ -693,6 +697,9 @@ extension NativeToWeb: Codable {
             try container.encode("renderHTML", forKey: .type)
         case .readBaseFilter(let payload):
             try container.encode("readBaseFilter", forKey: .type)
+            try payload.encode(to: encoder)
+        case .calcDefinitions(let payload):
+            try container.encode("calcDefinitions", forKey: .type)
             try payload.encode(to: encoder)
         }
     }

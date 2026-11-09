@@ -5,7 +5,7 @@ import type { Snapshot } from "./currencies";
  * shows. `make calc-doc` writes docs/calc.md from this table, and each M14 box runs the rows it names.
  */
 
-export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12";
+export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13";
 
 /** Margin's answer where it differs from the page's, and why. */
 export interface Differs {
@@ -28,6 +28,8 @@ export interface CalcSettings {
   readonly locale?: string;
   /** A fixed rates snapshot in place of the one `make rates` bundles, which changes with each fetch. */
   readonly rates?: Snapshot;
+  /** The definitions note's text, whose variables, units and rates apply below the note's own. */
+  readonly definitions?: string;
 }
 
 /** Lines typed one under another, so a later line can read an earlier one. */
@@ -376,6 +378,17 @@ export const calcTopics: readonly CalcTopic[] = [
       ["1500 RUB to DKK", liveRate],
       ["10 USD in EUR on March 20", "Needs a historical exchange rate, and Margin fetches none."],
       ["1 BTC in USD one year ago", "Needs a historical exchange rate, and Margin fetches none."],
+    ],
+  },
+  {
+    topic: "Custom units and the definition sheet",
+    source: soulver("syntax-reference/units-and-conversions/units"),
+    examples: [
+      { lines: [["40 lb in watermelons", "2 watermelons"]], box: "M14.13", definitions: "1 watermelon = 20 lb" },
+      { lines: [["20 lb in watermelons", "1 watermelon"]], box: "M14.13", definitions: "1 watermelon = 20 lb" },
+      { lines: [["3 operations/second × 5 minutes", "900 operations"]], box: "M14.13", definitions: "operation = new unit" },
+      // Soulver's variables page: a sheet's own `discount = 20%` overrides the definition sheet's 10% for the lines below it.
+      { lines: [["cost = $550", "$550"], ["cost - discount", "$495.00"], ["discount = 20%", "20%"], ["cost - discount after", "$440.00"]], box: "M14.13", worked: true, definitions: "discount = 10%" },
     ],
   },
   {

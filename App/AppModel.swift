@@ -958,6 +958,38 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.commands(Commands(list: NativeCommands.all())))
     }
 
+    /// The definitions note's path in the notes folder, nil when none is picked.
+    var definitionsNote: String? { settings.calcDefinitions }
+
+    /// Takes a file chosen in Settings as the definitions note when it is a note in the notes folder,
+    /// or says why not.
+    func pickDefinitions(_ url: URL) async -> String? {
+        let problem = "Choose a note inside the notes folder."
+        guard let folder else { return problem }
+        let base = folder.standardizedFileURL.resolvingSymlinksInPath().path + "/"
+        let path = url.standardizedFileURL.resolvingSymlinksInPath().path
+        guard path.hasPrefix(base), settings.extensions.subtracting(["base"]).contains(url.pathExtension.lowercased()) else { return problem }
+        await setDefinitions(String(path.dropFirst(base.count)).precomposedStringWithCanonicalMapping)
+        return nil
+    }
+
+    /// Picks the definitions note, or none, and sends its text to the page (M14.13).
+    func setDefinitions(_ path: String?) async {
+        settings.calcDefinitions = path
+        await sendDefinitions(cleared: path == nil)
+    }
+
+    /// The definitions note's text for the page, empty when it cannot be read. A page starts with
+    /// none, so with no note picked this sends only when the pick was just cleared.
+    func sendDefinitions(cleared: Bool = false) async {
+        guard let path = settings.calcDefinitions else {
+            if cleared { _ = try? await editor.send(.calcDefinitions(CalcDefinitions(text: ""))) }
+            return
+        }
+        let text = if let store, let note = try? await store.read(NoteID(relativePath: path)) { note.text } else { "" }
+        _ = try? await editor.send(.calcDefinitions(CalcDefinitions(text: text)))
+    }
+
     /// Sends the settings to the page, at launch and after the page reloads.
     func sendSettings() async {
         _ = try? await editor.send(.setSettings(SetSettings(settings: editorSettings)))
@@ -1441,6 +1473,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await index.build(root: store.root, notes: scanned)
             await reached(.indexed)
             await notesChanged()
+            await sendDefinitions()
             guard self.store === store else { return }
             notes = scanned
             await restoreHeldPins(store: store)
@@ -1465,6 +1498,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
             await reached(.indexed)
             if !gone.isEmpty || !changes.updated.isEmpty { await notesChanged() }
+            if let path = settings.calcDefinitions,
+               changes.updated.contains(where: { $0.meta.id.relativePath == path }) || changes.gone.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
+                await sendDefinitions()
+            }
             guard self.store === store else { return }
             // Built after the last await, or a list from before it would drop what another update added.
             var byID = Dictionary(notes.filter { !gone.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -1525,6 +1562,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
             await index.build(root: folder, notes: notes)
             await notesChanged()
+            await sendDefinitions()
             startSemanticIndex()
             if !query.isEmpty { await search(query) }
         } catch {

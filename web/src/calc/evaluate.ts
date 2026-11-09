@@ -7,7 +7,7 @@ import { currencyOf, type Snapshot } from "./currencies";
 import { clockText, dateTimeJoin, instantOf, offsetAt, wallAt, zoneNamed, type Zone } from "./zones";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
-import { defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, type Css, type Unit } from "./units";
+import { addCustomUnit, clearCustomUnits, defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, type Css, type Unit } from "./units";
 
 /** `written` keeps the notation a line wrote, such as `$2k`, for the answer. */
 export type Value =
@@ -54,6 +54,8 @@ export interface Env {
   readonly rates?: Snapshot;
   /** The Mac's own number marks, which System Settings may set apart from the region's. */
   readonly marks?: Marks;
+  /** The definitions note's text, whose variables, units and rates apply below the note's own. */
+  readonly definitions?: string;
 }
 
 /** A line Margin cannot read, which shows no answer. */
@@ -1069,7 +1071,9 @@ type Line =
   | { readonly kind: "none" }
   | { readonly kind: "total"; readonly op: "sum" | "average" | "subtotal" }
   | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly raw: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true; readonly pattern?: string }
-  | { readonly kind: "difference"; readonly a: Zone; readonly b: Zone };
+  | { readonly kind: "difference"; readonly a: Zone; readonly b: Zone }
+  /** A custom unit: `1 watermelon = 20 lb` holds the quantity, and `operation = new unit` none. */
+  | { readonly kind: "unit"; readonly name: string; readonly text?: string };
 
 function lineOf(raw: string): Line {
   let text = strip(raw);
@@ -1096,6 +1100,11 @@ function lineOf(raw: string): Line {
   // `March 12, 2023 as EEEE, MMM d, yyyy` writes the date in that pattern.
   const pattern = /^(.*\S)\s+as\s+([EMdy][EMdy ,./-]*[EMdy])\s*$/.exec(text);
   if (pattern && /[EMdy]{2}/.test(pattern[2] ?? "")) return { kind: "expression", text: pattern[1] ?? "", pattern: pattern[2] ?? "" };
+  // Soulver's custom units, from its units page.
+  const defined = /^\s*1\s+([A-Za-z]+)\s*=\s*(.+)$/.exec(text);
+  if (defined) return { kind: "unit", name: (defined[1] ?? "").toLowerCase(), text: defined[2] ?? "" };
+  const fresh = /^\s*([A-Za-z]+)\s*=\s*new unit\s*$/i.exec(text);
+  if (fresh) return { kind: "unit", name: (fresh[1] ?? "").toLowerCase() };
   const assign = /^\s*([A-Za-z][A-Za-z0-9 ]*?)\s*(\+=|-=|=)(?!=)\s*(.+)$/.exec(text);
   if (assign) {
     const name = (assign[1] ?? "").toLowerCase().replace(/\s+/g, " ");
@@ -1404,10 +1413,24 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
     return amount === null ? [] : [[`${given.base}>${code}`, amount] as const];
   }));
   snapshotDate = given?.date ?? "";
+  clearCustomUnits();
+  const defined = new Map<string, Value>();
+  if (env.definitions !== undefined) {
+    const own = env.definitions.split(/\r?\n/);
+    sheet(own, [{ from: 0, to: own.length, kind: "note" }], env, defined, new Map());
+  }
+  return sheet(lines, scopes, env, new Map(), defined);
+}
+
+/**
+ * One note's lines in its scopes. `names` takes the note's declarations, and `defined` holds the
+ * definitions note's, which the note's own override and a `---` line keeps.
+ */
+function sheet(lines: readonly string[], scopes: readonly Scope[], env: Env, names: Map<string, Value>, defined: ReadonlyMap<string, Value>): LineResult[] {
   /** The sizes to put back after a line that set its own density. */
   let lineCss: Css | null = null;
   const results: LineResult[] = lines.map(() => ({ kind: "none" }));
-  const names = new Map<string, Value>();
+  const known = () => (defined.size === 0 ? names : new Map([...defined, ...names]));
 
   /** The answers above `index` back to a blank line, a heading, `---`, an earlier total or the scope's start. */
   function above(index: number, from: number): number[] {
@@ -1432,6 +1455,21 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
     if (line.kind === "difference") {
       const value: Value = { kind: "duration", seconds: Math.abs(offsetAt(line.a, clock.now) - offsetAt(line.b, clock.now)) * 60, written: false };
       return { kind: "answer", value, shown: shown(value, env), uses: [] };
+    }
+    // A custom unit's line defines it for the lines below and shows no answer, as Soulver's units page shows none.
+    if (line.kind === "unit") {
+      if (line.text === undefined) {
+        addCustomUnit(line.name, { dims: { [`unit:${line.name}`]: 1 }, factor: d.one });
+        return { kind: "none" };
+      }
+      try {
+        const value = read(withoutProse(withDates(withNames(withCurrencies(lex(line.text, region)), known(), undefined).reads)));
+        const unit = value === null ? undefined : unitOf(value);
+        if (value !== null && unit !== undefined && !isBare(value)) addCustomUnit(line.name, { dims: unit.dims, factor: baseOf(amountOf(value), unit) });
+      } catch (error) {
+        if (!(error instanceof Unreadable)) throw error;
+      }
+      return { kind: "none" };
     }
     const prevAt = index - 1 >= from ? index - 1 : -1;
     const prev = valueOf(results[prevAt]);
@@ -1458,7 +1496,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
       const first = tokens[0];
       const continues = line.assign === undefined && first !== undefined && ((first.t === "op" && continuing.has(first.o)) || (first.t === "word" && continuing.has(first.w)));
       if (continues && prev === undefined) return { kind: "none" };
-      const { reads, usedPrev } = withNames(tokens, names, prev);
+      const { reads, usedPrev } = withNames(tokens, known(), prev);
       let value = read(withoutProse(withDates(reads)), continues ? prev : undefined);
       // A unit with nothing to measure, as `week` left after prose drops away, is no answer.
       if (value === null || isBare(value)) return { kind: "none" };
@@ -1487,7 +1525,7 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
         return { kind: "assign", name, value, shown: shown(value, env, true) };
       }
       if (op !== "=") {
-        const held = names.get(name);
+        const held = names.get(name) ?? defined.get(name);
         if (held === undefined) return { kind: "none" };
         value = addValues(held, value, op === "+=" ? 1 : -1);
       }
