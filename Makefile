@@ -63,8 +63,8 @@ unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narr
 agent-live: ## The real app, helper, claude and codex against a temp folder, status item only, one small question to each agent
 	tools/agent-live.sh
 
-db-test: ## A throwaway local PostgreSQL with TLS and SCRAM for the drivers, outside make check
-	tools/db-test.sh
+db-test: ## A throwaway local PostgreSQL and MySQL with TLS for the drivers, outside make check, ONLY=<Class> to run one
+	ONLY=$(ONLY) tools/db-test.sh
 
 ai-live: ## One real call to the on-device model, and to Claude when ANTHROPIC_API_KEY is set, which spends money
 	mkdir -p build/ai-live

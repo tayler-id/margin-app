@@ -1,6 +1,6 @@
 #!/bin/bash
-# A throwaway PostgreSQL for the database drivers, on loopback only, with TLS and SCRAM, then
-# AppDatabaseTests against it. Its data sits in a temp folder and goes when this ends. Outside
+# A throwaway PostgreSQL and MySQL for the database drivers, on loopback only, with TLS, then
+# AppDatabaseTests against them. Its data sits in a temp folder and goes when this ends. Outside
 # make check, which never opens a port.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -54,13 +54,40 @@ secure="$(ask 'select ssl from pg_stat_ssl where pid = pg_backend_pid()')"
 [[ "$secure" == t ]] || { echo "db-test: the connection did not use TLS" >&2; exit 1; }
 echo "db-test: PostgreSQL $version on port $port, TLS on"
 
+# A throwaway MySQL beside it, from the same authority. Its folder sits under /tmp, as its socket's
+# path must fit in 104 bytes. Root signs in over that socket alone, with no password.
+mybin="${MY_BIN:-/opt/homebrew/opt/mysql/bin}"
+[[ -x "$mybin/mysqld" ]] || { echo "db-test: no MySQL in $mybin, so set MY_BIN" >&2; exit 1; }
+myplace="$(mktemp -d /tmp/mdb.XXXXXX)"
+myport=54332
+mypassword="$(openssl rand -hex 16)"
+mystarted=""
+stop_mysql() {
+  if [[ -n "$mystarted" ]]; then "$mybin/mysqladmin" --no-defaults -uroot --socket="$myplace/s" shutdown > /dev/null 2>&1 || kill "$(cat "$myplace/pid")" 2> /dev/null || true; fi
+  rm -rf "$myplace"
+}
+trap 'stop_mysql; cleanup' EXIT
+openssl req -new -nodes -newkey rsa:2048 -keyout "$myplace/server.key" -out "$myplace/server.csr" -subj "/CN=127.0.0.1" -config "$place/ca.cnf" > /dev/null 2>&1
+openssl x509 -req -days 2 -in "$myplace/server.csr" -CA "$place/ca.crt" -CAkey "$place/ca.key" -CAcreateserial -out "$myplace/server.crt" -extfile "$place/ca.cnf" -extensions server > /dev/null 2>&1
+"$mybin/mysqld" --no-defaults --initialize-insecure --datadir="$myplace/data" > "$myplace/init.log" 2>&1
+"$mybin/mysqld" --no-defaults --datadir="$myplace/data" --port="$myport" --bind-address=127.0.0.1 --socket="$myplace/s" --mysqlx=OFF \
+  --skip-name-resolve --ssl-ca="$place/ca.crt" --ssl-cert="$myplace/server.crt" --ssl-key="$myplace/server.key" \
+  --pid-file="$myplace/pid" --log-error="$myplace/server.log" > /dev/null 2>&1 &
+mystarted=1
+for _ in $(seq 1 120); do [[ -S "$myplace/s" ]] && break; sleep 0.25; done
+[[ -S "$myplace/s" ]] || { echo "db-test: MySQL did not start, see $myplace/server.log" >&2; exit 1; }
+"$mybin/mysql" --no-defaults -uroot --socket="$myplace/s" -e "CREATE USER 'margin'@'%' IDENTIFIED WITH caching_sha2_password BY '$mypassword'; GRANT ALL ON *.* TO 'margin'@'%'"
+myversion="$("$mybin/mysql" --no-defaults -uroot --socket="$myplace/s" -N -e 'SELECT VERSION()')"
+echo "db-test: MySQL $myversion on port $myport, TLS on"
+
 mkdir -p build
 log=build/db-test.log
 xcodegen generate --quiet
 status=0
 TEST_RUNNER_MARGIN_PG_PORT="$port" TEST_RUNNER_MARGIN_PG_PASSWORD="$password" TEST_RUNNER_MARGIN_PG_CA="$place/ca.der" TEST_RUNNER_MARGIN_PG_BIN="$bin" \
+  TEST_RUNNER_MARGIN_MY_PORT="$myport" TEST_RUNNER_MARGIN_MY_PASSWORD="$mypassword" TEST_RUNNER_MARGIN_MY_CA="$place/ca.der" TEST_RUNNER_MARGIN_MY_BIN="$mybin" TEST_RUNNER_MARGIN_MY_SOCKET="$myplace/s" \
   xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' -derivedDataPath build/DerivedData \
-  "MARGIN_GIT_SHA=$(tools/git-sha.sh)" -configuration Debug test -only-testing:AppDatabaseTests \
+  "MARGIN_GIT_SHA=$(tools/git-sha.sh)" -configuration Debug test "-only-testing:AppDatabaseTests${ONLY:+/$ONLY}" \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 120 > "$log" 2>&1 || status=$?
 grep -E "^(Test Case .*(passed|failed)|.*error: |\s+Executed [0-9]+ tests)" "$log" | sed "s#$PWD/##" || true
 if [[ $status -ne 0 ]]; then

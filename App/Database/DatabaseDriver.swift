@@ -18,12 +18,11 @@ enum DatabaseFailure: Error, Equatable {
 }
 
 enum DatabaseDrivers {
-    /// Nil for an engine Margin cannot reach yet.
-    static func make(_ connection: Connection) -> (any DatabaseDriver)? {
+    static func make(_ connection: Connection) -> any DatabaseDriver {
         switch connection.engine {
         case .sqlite: SQLiteDriver()
         case .postgresql: PostgresDriver()
-        case .mysql: nil
+        case .mysql: MySQLDriver()
         }
     }
 }

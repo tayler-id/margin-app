@@ -32,7 +32,7 @@ struct SchemaReply: Codable, Equatable, Sendable {
     private static let timeout = Duration.seconds(30)
 
     let store: ConnectionStore
-    var makeDriver: (Connection) -> (any DatabaseDriver)? = DatabaseDrivers.make
+    var makeDriver: (Connection) -> any DatabaseDriver = DatabaseDrivers.make
     /// One open driver for each way a connection runs. A key holds what was opened, so an edit opens a new one.
     private var open: [String: (connection: Connection, driver: any DatabaseDriver)] = [:]
 
@@ -48,7 +48,7 @@ struct SchemaReply: Codable, Equatable, Sendable {
     private func driver(for connection: Connection) async throws -> any DatabaseDriver {
         let key = "\(connection.id) \(connection.allowWrites)"
         if let held = open[key], held.connection == connection { return held.driver }
-        guard let driver = makeDriver(connection) else { throw DatabaseFailure.refused("Margin cannot reach \(connection.engine.title) yet.") }
+        let driver = makeDriver(connection)
         try await driver.open(connection, password: store.passwords.read(connection.id))
         open[key] = (connection, driver)
         return driver

@@ -61,7 +61,7 @@ private struct ConnectionEditor: View {
             TextField("Name", text: $draft.name)
                 .accessibilityIdentifier("ConnectionName")
             Picker("Engine", selection: $draft.engine) {
-                ForEach([DatabaseEngine.sqlite, .postgresql], id: \.self) { Text($0.title).tag($0) }
+                ForEach(DatabaseEngine.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .accessibilityIdentifier("ConnectionEngine")
             if draft.engine == .sqlite {
@@ -78,7 +78,7 @@ private struct ConnectionEditor: View {
             } else {
                 TextField("Host", text: $draft.host, prompt: Text("db.example.com"))
                     .accessibilityIdentifier("ConnectionHost")
-                TextField("Port", text: $draft.port, prompt: Text("5432"))
+                TextField("Port", text: $draft.port, prompt: Text(draft.engine.defaultPort.map(String.init) ?? ""))
                     .accessibilityIdentifier("ConnectionPort")
                 TextField("Database", text: $draft.database)
                     .accessibilityIdentifier("ConnectionDatabase")

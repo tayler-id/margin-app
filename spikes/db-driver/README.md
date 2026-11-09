@@ -40,3 +40,24 @@ PW=... build/db-driver/run
 ## Left out on purpose
 
 Prepared statements, binary formats, cancel, `statement_timeout`, MD5 login and connection pooling. M27.8 needs cancel and the timeout, and a query that returns many rows should stop at the row cap, not at the end.
+
+## MySQL, M27.9
+
+M27.9 starts with the same question for MySQL, and gets the same answer. MySQLNIO was not measured, for the reason PostgresNIO was not: fetching and compiling a package from GitHub is the build auto mode refused. The hand-written client below adds no dependency and met every check against MySQL 26.10 on this Mac.
+
+| Check, against MySQL 26.10.0 on this Mac | Reading |
+| --- | --- |
+| Lines | 965, in `MySQLProtocol.swift` 300, `MySQLDriver.swift` 380, `MySQLScript.swift` 153 and `MySQLWire.swift` 132, on the 262-line `DatabaseSocket.swift` it shares with PostgreSQL |
+| Code | 128,912 bytes of arm64 machine code in the four files' Release objects, 626,550 with their Swift metadata and constants |
+| New dependencies | None. Network.framework and CryptoKit, as for PostgreSQL |
+| TLS | TLS 1.3, read from `Ssl_version`, with the certificate checked against `make db-test`'s own authority |
+| Sign-in | `caching_sha2_password`. The first sign-in after the server starts sends the whole password over TLS, as that plugin asks, and later ones answer the scramble. `mysql_native_password` and `sha256_password` are written, and no server here used them |
+| MariaDB | Not run. The driver reads `tx_read_only` and `max_statement_time` on a MariaDB server, from its greeting, and no MariaDB server is on this Mac |
+| Wrong password | `Access denied for user 'margin'@'127.0.0.1' (using password: YES)` |
+| Live tests | 31 in `AppDatabaseTests/MySQLDriverTests.swift`, M27.8's cases and MySQL's own |
+
+What MySQL taught:
+
+- **MySQL's server speaks first.** It sends its greeting in plain text, and the client asks for TLS after reading it. The framer under TLS reads the greeting into a box its options carry, sends SSLRequest, and marks itself ready, so the driver reads the greeting the framer kept. `NWProtocolFramer.Instance.options` is what lets the two share it.
+- **A procedure can lift every hold at once.** `SET SESSION TRANSACTION READ WRITE; COMMIT; DELETE` inside one stored procedure wrote through a read-only session and a read-only transaction, before any check could run. A read-only run refuses CALL, EXECUTE and `/*! */` code for that reason.
+- **A killed SLEEP() is not an error.** MySQL answers it with 1, so the driver checks whether it stopped a run even when the run looks whole.

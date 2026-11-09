@@ -69,3 +69,11 @@ test("a SQLite schema in a note already checked as SQLite needs no advice", asyn
   await expect(proposal(page)).toBeVisible();
   await expect(toast(page)).toHaveCount(0);
 });
+
+// M27.9: a MySQL schema lands as MySQL wrote it, and the notice says the check leaves it alone.
+test("a MySQL schema arrives as written, and the notice says the check does not read it", async ({ page }) => {
+  const mysql = "CREATE TABLE `notes` (\n  `id` int NOT NULL\n) ENGINE=InnoDB;\n";
+  await importInto(page, note, { sql: mysql, engine: "mysql" });
+  await expect(proposal(page)).toContainText("ENGINE=InnoDB;");
+  await expect(toast(page)).toHaveText("Margin's schema check does not read MySQL yet, so it leaves this block unchecked.");
+});

@@ -78,3 +78,10 @@ test("a SQLite server's types are read as SQLite's own", async ({ page }) => {
   await expect(list(page).getByRole("option")).toHaveCount(1);
   await expect(list(page).getByRole("option")).toContainText("notes.body is text here and BLOB on local");
 });
+
+// M27.9: the schema check reads PostgreSQL and SQLite, so a MySQL server would look as if it held no tables.
+test("a MySQL server is not compared, and the notice says why", async ({ page }) => {
+  await compare(page, note, { sql: "CREATE TABLE `books` (\n  `id` int NOT NULL\n) ENGINE=InnoDB;\n", engine: "mysql" });
+  await expect(toast(page)).toHaveText("Margin's schema check does not read MySQL yet, so it cannot compare this note with local.");
+  await expect(list(page)).toHaveCount(0);
+});

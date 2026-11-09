@@ -64,6 +64,8 @@ async function compare(view: EditorView, connection: string): Promise<void> {
   if (!on) return;
   const reply = await on.schema(connection).catch((): SchemaReply => ({ failure: "Margin could not read this schema." }));
   if (reply.failure !== undefined) return on.notice(reply.failure);
+  // The parser reads no MySQL table, so every table in the note would look missing from the server.
+  if (reply.engine === "mysql") return on.notice(`Margin's schema check does not read MySQL yet, so it cannot compare this note with ${connection}.`);
   // Read the note after the reply, as the user may have typed while the server answered.
   const note = view.state.doc.toString();
   const dialect = on.dialectOf(note);

@@ -8,6 +8,15 @@ extension DatabaseEngine {
         case .mysql: "MySQL"
         }
     }
+
+    /// The port a server listens on when the connection names none. SQLite opens a file.
+    var defaultPort: Int? {
+        switch self {
+        case .sqlite: nil
+        case .postgresql: 5432
+        case .mysql: 3306
+        }
+    }
 }
 
 extension DatabaseEnvironment {
@@ -74,7 +83,7 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
 @MainActor final class DatabaseController {
     let store: ConnectionStore
     /// Nil for an engine Margin cannot reach yet.
-    var makeDriver: (Connection) -> (any DatabaseDriver)? = DatabaseDrivers.make
+    var makeDriver: (Connection) -> any DatabaseDriver = DatabaseDrivers.make
 
     init(store: ConnectionStore) {
         self.store = store
@@ -130,7 +139,7 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
     /// Opens the connection and runs one query, and says how that went. It saves nothing.
     func test(_ draft: ConnectionDraft) async -> String {
         let connection = draft.connection
-        guard let driver = makeDriver(connection) else { return "Margin cannot reach \(connection.engine.title) yet." }
+        let driver = makeDriver(connection)
         do {
             try await driver.open(connection, password: draft.newPassword ?? store.passwords.read(connection.id))
             _ = try await driver.run("SELECT 1", limit: 1, timeout: .seconds(10))

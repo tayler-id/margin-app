@@ -123,11 +123,11 @@ final class DatabaseRunnerTests: XCTestCase {
         XCTAssertEqual(rows(), 1)
     }
 
-    func testAnEngineWithNoDriverSaysSo() async throws {
-        let connection = Connection(id: UUID(), name: "my", engine: .mysql, host: "h", port: nil, database: "d", user: nil, environment: .development)
-        try store.add(connection, password: nil)
-        let reply = await runner.run(RunQuery(connection: "my", sql: "SELECT 1", confirmed: false))
-        XCTAssertEqual(reply.failure, "Margin cannot reach MySQL yet.")
+    func testAMySQLConnectionGetsTheDriverWithTheSystemsChecks() {
+        let connection = Connection(id: UUID(), name: "my", engine: .mysql, host: "db", port: nil, database: "app", user: "me", environment: .development)
+        let driver = runner.makeDriver(connection) as? MySQLDriver
+        XCTAssertNotNil(driver)
+        XCTAssertEqual(driver?.transport.trusted, [])
     }
 
     func testAPostgreSQLConnectionGetsTheDriverWithTheSystemsChecks() {

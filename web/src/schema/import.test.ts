@@ -42,3 +42,15 @@ describe("an imported schema", () => {
     expect(checkSchema(model)).toEqual([]);
   });
 });
+
+describe("an imported MySQL schema", () => {
+  // AppDatabaseTests/MySQLDriverTests.swift writes this fixture from a real server (M27.9).
+  it("reads as statements the check leaves alone, so it draws no finding under any dialect", () => {
+    const ddl = fixture("mysql-import.sql");
+    for (const dialect of [sqliteDialect, postgres()]) {
+      const model = readBack(ddl, dialect);
+      expect(model.statements.map(({ kind }) => kind)).toEqual(["unknown", "unknown"]);
+      expect(checkSchema(model)).toEqual([]);
+    }
+  });
+});

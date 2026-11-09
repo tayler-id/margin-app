@@ -148,11 +148,16 @@ final class DatabaseControllerTests: XCTestCase {
         XCTAssertEqual(passwords.read(one.id), "typed", "testing changed nothing held")
     }
 
-    func testAnEngineWithNoDriverSaysSo() async {
-        var one = draft()
-        one.engine = .mysql
-        let answer = await controller.test(one)
-        XCTAssertEqual(answer, "Margin cannot reach MySQL yet.")
+    func testEachServerEngineNamesItsDefaultPort() {
+        XCTAssertEqual(DatabaseEngine.allCases.map(\.defaultPort), [nil, 5432, 3306])
+    }
+
+    func testAMySQLConnectionGetsTheDriverWithTheSystemsChecks() {
+        let connection = Connection(id: UUID(), name: "my", engine: .mysql, host: "db", port: nil, database: "app", user: "me", environment: .development)
+        let driver = controller.makeDriver(connection) as? MySQLDriver
+        XCTAssertNotNil(driver)
+        XCTAssertEqual(driver?.transport.trusted, [])
+        XCTAssertEqual(driver?.transport.loopbackTLS, false)
     }
 
     func testAPostgreSQLConnectionGetsTheDriverWithTheSystemsChecks() {

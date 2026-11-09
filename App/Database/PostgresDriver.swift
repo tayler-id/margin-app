@@ -3,31 +3,7 @@ import Foundation
 /// PostgreSQL over its own wire protocol, on Network.framework and CryptoKit (M27.1's pick). A
 /// read-only connection holds twice, as a session can lift the first (SPEC "Databases").
 final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
-    struct Transport: Sendable {
-        #if DEBUG
-        /// Authorities trusted in place of the system's, for the one `make db-test` makes.
-        var anchors: [Data] = []
-        /// TLS on this Mac too, so `make db-test` reaches the TLS path on loopback.
-        var tlsOnLoopback = false
-        #endif
-        static let standard = Transport()
-
-        var trusted: [Data] {
-            #if DEBUG
-            anchors
-            #else
-            []
-            #endif
-        }
-
-        var loopbackTLS: Bool {
-            #if DEBUG
-            tlsOnLoopback
-            #else
-            false
-            #endif
-        }
-    }
+    typealias Transport = DatabaseTransport
 
     private struct Session {
         let wire: PostgresWire
@@ -108,7 +84,7 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
         let host = connection.host.trimmingCharacters(in: .whitespaces)
         guard !host.isEmpty else { throw DatabaseFailure.refused("A PostgreSQL connection needs a host") }
         guard let user = connection.user, !user.isEmpty else { throw DatabaseFailure.refused("A PostgreSQL connection needs a user") }
-        let port = connection.port ?? 5432
+        let port = connection.port ?? DatabaseEngine.postgresql.defaultPort ?? 5432
         guard (1...65_535).contains(port) else { throw DatabaseFailure.refused("\(port) is not a port") }
         let wire = PostgresWire(host: host, port: port, tls: Self.usesTLS(host: host, transport: transport), anchors: transport.trusted)
         // A host that takes the connection and never answers would otherwise hold the sign-in forever.
@@ -374,16 +350,5 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
     func schema() async throws -> String {
         let result = try await run(Self.schemaQuery, limit: 100_000, timeout: .seconds(30))
         return result.rows.compactMap { $0.first ?? nil }.map { "\($0)\n" }.joined()
-    }
-}
-
-private final class Flag: @unchecked Sendable {
-    private let lock = NSLock()
-    private var up = false
-
-    var raised: Bool { lock.withLock { up } }
-
-    func raise() {
-        lock.withLock { up = true }
     }
 }
