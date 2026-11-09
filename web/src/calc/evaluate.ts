@@ -201,6 +201,7 @@ function expression(tokens: readonly Token[]): Value {
       }
       return number(value, token.notation);
     }
+    if (token.t !== "word") throw new Unreadable("a mark");
     const w = token.w;
     if (w === "pi") return number(pi);
     if (w === "e") return number(eValue);
@@ -346,19 +347,87 @@ function expression(tokens: readonly Token[]): Value {
   return value;
 }
 
-function read(line: string): Value | null {
-  const tokens = lex(strip(line));
-  if (tokens.length === 0) return null;
-  try {
-    for (const [pattern, make] of sentences) {
-      const slots = fit(pattern, 0, tokens, 0);
-      if (slots) return make(slots.map(expression));
+/** Words the parser reads. Any other word is prose, as `I spent` and `on clothes` are. */
+const vocabulary = new Set([
+  ...Object.keys(functions),
+  ...Object.keys(scaleWords),
+  ...["plus", "with", "and", "minus", "subtract", "without", "times", "mul", "multiplied", "divided", "divide", "by", "mod", "xor"],
+  ...["to", "the", "power", "of", "permutation", "permutations", "combination", "combinations", "as", "in", "into", "number", "decimal", "dec"],
+  ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
+  ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree"],
+]);
+/** Words that can open an expression, so they are never skipped to find a shorter one. */
+const openers = new Set([...Object.keys(functions), "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
+
+/**
+ * The text a line's calculation reads, as D3 says: nothing for a heading, and no label, nothing
+ * after `//`, and no "quoted" text.
+ */
+function readable(line: string): string | null {
+  let text = strip(line);
+  if (/^\s*#{1,6}(?:\s|$)/.test(text)) return null;
+  const slashes = text.indexOf("//");
+  if (slashes >= 0) text = text.slice(0, slashes);
+  text = text.replace(/"[^"]*"|“[^”]*”/g, " ");
+  // A label needs a colon and a space, so 14:45 stays a time.
+  const label = /^[^:]*:\s/.exec(text);
+  return label ? text.slice(label[0].length) : text;
+}
+
+/** Tokens with prose taken out: a parenthesis that holds a word Margin does not read, such words, and stray marks. */
+function withoutProse(tokens: readonly Token[]): Token[] {
+  const out: Token[] = [];
+  for (let at = 0; at < tokens.length; at += 1) {
+    const token = tokens[at];
+    if (token === undefined || token.t === "mark" || (token.t === "word" && !vocabulary.has(token.w))) continue;
+    if (token.t === "op" && token.o === "(") {
+      const close = tokens.findIndex((other, k) => k > at && other.t === "op" && other.o === ")");
+      const inside = close < 0 ? [] : tokens.slice(at + 1, close);
+      const before = out.at(-1);
+      const call = before?.t === "word" && before.w in functions;
+      if (!call && inside.some((other) => other.t === "word" && !vocabulary.has(other.w))) {
+        at = close;
+        continue;
+      }
     }
-    return expression(tokens);
-  } catch (error) {
-    if (error instanceof Unreadable) return null;
-    throw error;
+    out.push(token);
   }
+  return out;
+}
+
+/** A line's expression, with words left over at its end read as prose. */
+function readTokens(tokens: readonly Token[]): Value {
+  for (const [pattern, make] of sentences) {
+    const slots = fit(pattern, 0, tokens, 0);
+    if (slots) return make(slots.map(expression));
+  }
+  let end = tokens.length;
+  while (end > 0 && tokens[end - 1]?.t === "word") {
+    try {
+      return expression(tokens.slice(0, end));
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error;
+    }
+    end -= 1;
+  }
+  return expression(tokens.slice(0, end));
+}
+
+function read(line: string): Value | null {
+  const text = readable(line);
+  if (text === null) return null;
+  const tokens = withoutProse(lex(text));
+  // A leading word that cannot open an expression, such as `is` in `Boing is $386.8M`, is skipped.
+  for (let start = 0; start < tokens.length; start += 1) {
+    try {
+      return readTokens(tokens.slice(start));
+    } catch (error) {
+      if (!(error instanceof Unreadable)) throw error;
+    }
+    const first = tokens[start];
+    if (first?.t !== "word" || openers.has(first.w)) return null;
+  }
+  return null;
 }
 
 function shown(value: Value, env: Env): string {

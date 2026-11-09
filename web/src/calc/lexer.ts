@@ -4,7 +4,9 @@ export type Token =
   | { readonly t: "num"; readonly digits: string; readonly scale: number; readonly notation: boolean }
   | { readonly t: "word"; readonly w: string }
   | { readonly t: "cur"; readonly code: string }
-  | { readonly t: "op"; readonly o: string; readonly spaced: boolean };
+  | { readonly t: "op"; readonly o: string; readonly spaced: boolean }
+  /** A character no rule reads, which counts as prose. */
+  | { readonly t: "mark" };
 
 const signs: readonly (readonly [string, string])[] = [
   ["US$", "USD"],
@@ -74,8 +76,7 @@ export function lex(line: string): Token[] {
       at += op.length;
       continue;
     }
-    // Anything else, such as a stray bracket, makes the line one Margin cannot read.
-    out.push({ t: "op", o: line[at] ?? "", spaced: false });
+    out.push({ t: "mark" });
     at += 1;
   }
   return out;

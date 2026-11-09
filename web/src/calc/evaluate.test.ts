@@ -1,17 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { evaluate, type Env, type LineResult } from "./evaluate";
-import { calcTopics, type CalcBox } from "./fixtures";
+import { examplesOf } from "./fixtures";
 
 const env: Env = { locale: "en_US", format: { notation: true } };
 const shown = (result: LineResult | undefined) => (result?.kind === "answer" ? result.shown : "");
 
-/** Every fixture example a box makes pass, typed into one calc fence. */
-export function boxRows(box: CalcBox) {
-  return calcTopics.flatMap(({ topic, examples }) => examples.filter((example) => example.box === box).map((example) => ({ topic, example })));
-}
-
 describe("M14.4 fixture rows answer what the page shows", () => {
-  test.each(boxRows("M14.4").map(({ topic, example }) => [example.lines.map(([line]) => line).join(" / "), topic, example] as const))("%s", (_name, _topic, example) => {
+  test.each(examplesOf("M14.4").map(({ topic, example }) => [example.lines.map(([line]) => line).join(" / "), topic, example] as const))("%s", (_name, _topic, example) => {
     const lines = example.lines.map(([line]) => line);
     const results = evaluate(lines, [{ from: 0, to: lines.length, kind: "fence" }], env);
     expect(results.map(shown)).toEqual(example.lines.map(([, answer]) => answer));
@@ -24,7 +19,7 @@ test("only lines inside a scope are read", () => {
 });
 
 test("a line Margin cannot read shows no answer, and the lines around it still do", () => {
-  const results = evaluate(["2 + 2", "2 +", "unknownword 3", "sqrt(-4)", "1 / 0", "2 2", "3 * 3"], [{ from: 0, to: 7, kind: "fence" }], env);
+  const results = evaluate(["2 + 2", "2 +", "3 ^", "sqrt(-4)", "1 / 0", "(2", "3 * 3"], [{ from: 0, to: 7, kind: "fence" }], env);
   expect(results.map(shown)).toEqual(["4", "", "", "", "", "", "9"]);
 });
 

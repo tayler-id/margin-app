@@ -487,8 +487,30 @@ export const calcTopics: readonly CalcTopic[] = [
       ...worked("M14.11", [["2M eur", "€2M"]]),
     ],
   },
+  {
+    topic: "Comment styles",
+    source: soulver("syntax-reference/headings-and-comments"),
+    examples: worked("M14.5", [
+      ["123: 456", "456"],
+      ["// 123", ""],
+      ["(123 comment) 456", "456"],
+      ['"123" 456', "456"],
+    ]),
+  },
+  {
+    topic: "Numi's format",
+    source: numi,
+    examples: worked("M14.5", [
+      ['$275 for the "Model 227"', "$275.00"],
+      ["Price: $11 + $34.45", "$45.45"],
+    ]),
+  },
 ];
 
 /** Every row in table order, as M14.2 counts them. */
 export const calcRows = (): readonly { readonly line: string; readonly answer: string; readonly box: CalcBox }[] =>
   calcTopics.flatMap(({ examples }) => examples.flatMap(({ lines, box }) => lines.map(([line, answer]) => ({ line, answer, box }))));
+
+/** The examples a box makes pass, each with its topic. */
+export const examplesOf = (box: CalcBox): readonly { readonly topic: string; readonly example: CalcExample }[] =>
+  calcTopics.flatMap(({ topic, examples }) => examples.filter((example) => example.box === box).map((example) => ({ topic, example })));
