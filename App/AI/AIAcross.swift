@@ -12,14 +12,7 @@ extension NoteStore {
     /// Writes `text` over a note only if its bytes still hash to `digest`, in the note's own
     /// encoding and line endings. Nil when they do not, or when the note opens read-only.
     func change(_ id: NoteID, to text: String, ifStill digest: Digest) throws -> AcrossUndo? {
-        let file = try url(for: id)
-        let disk = try coordinatedRead(file)
-        let decoded = TextCodec.decode(disk)
-        guard TextCodec.digest(disk) == digest, decoded.readOnlyReason == nil else { return nil }
-        keepSnapshot(of: id, previous: disk)
-        let bytes = TextCodec.encode(text, as: decoded.shape)
-        try replace(file, with: bytes)
-        return AcrossUndo(note: id, previous: disk, written: TextCodec.digest(bytes))
+        try write(id, text: text, ifStill: digest).map { AcrossUndo(note: $0.note, previous: $0.before, written: TextCodec.digest($0.after)) }
     }
 
     /// Writes a new note, never over one that exists. Nil when one does.

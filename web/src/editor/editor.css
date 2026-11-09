@@ -901,6 +901,11 @@ body {
 .properties-row input[type="checkbox"] {
   justify-self: start;
   margin: 0;
+  outline: none;
+}
+
+.properties-row:has(input[type="checkbox"]:focus-visible) {
+  background: var(--field-focus);
 }
 
 .properties-add {
@@ -1002,6 +1007,56 @@ body {
 .base-open:hover,
 .base-open:focus-visible {
   text-decoration-color: currentColor;
+}
+
+/* Focus inside a base shows as a neutral surface, never WebKit's accent ring. */
+.base-view,
+.base-open,
+.base-cell,
+.base-check {
+  outline: none;
+}
+
+/* M28.6: a cell reads as text until it is pointed at or focused. */
+.base-cell {
+  box-sizing: border-box;
+  min-width: 4em;
+  min-height: 1.5em;
+  margin: -1px 0;
+  padding: 1px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  cursor: text;
+}
+
+.base-cell:hover {
+  background: var(--field-surface);
+}
+
+.base-cell:focus-visible,
+.base-view td:has(.base-check:focus-visible) {
+  background: var(--field-focus);
+}
+
+.base-input {
+  box-sizing: border-box;
+  width: 10em;
+  margin: -1px 0;
+  padding: 1px 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--field-focus);
+  color: var(--label);
+  font: inherit;
+  outline: none;
+}
+
+.base-check {
+  margin: 0;
 }
 
 pre.base-source.base-drawn {

@@ -529,6 +529,9 @@ import OSLog
             format.dateFormat = "yyyy-MM-dd"
             return await model.index.evaluate(request, today: format.string(from: Date()))
         }
+        editor.onReadNote = { [model] in await model.readNote($0) }
+        editor.onWriteNote = { [model] in await model.writeNote($0) }
+        editor.onUndoNoteWrite = { [model] in await model.undoNoteWrite($0) }
         editor.onCancelQuery = { name in Task { await runner.cancel(name) } }
         editor.onCopyText = { [model] in model.copyText($0) }
         let showAll = { [databases] in

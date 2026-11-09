@@ -1,9 +1,9 @@
-import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
+import { history, defaultKeymap, historyKeymap, redo, undo } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } from "@codemirror/state";
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -29,7 +29,10 @@ import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
 import { baseViews, setWholeBase } from "./editor/base-widget";
-import { connectBases, renderBases } from "./bases/view";
+import { connectBases, redrawBases, renderBases } from "./bases/view";
+import { noteWriteHistory, noteWritten } from "./editor/base-edits";
+import { setProperty } from "./bases/front-matter-writer";
+import { frontMatterOf, type PropertyValue } from "./bases/properties";
 import { connectAI, endRun, openProposals, setClaude, setProposals } from "./ai/run";
 import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
@@ -123,9 +126,64 @@ connectQuery({
   notice: (text) => showToast(text),
   focus: () => view.focus(),
 });
+/**
+ * The open note's row shows its values from the editor's text, which the index reads only once the
+ * note is saved, so a cell just edited, or undone, shows what the note holds now.
+ */
+function withOpenNote(reply: BaseRows, columns: string[]): BaseRows {
+  const own = reply.rows.find((row) => row.id === current.id);
+  if (!own) return reply;
+  const front = frontMatterOf(view.state.doc.toString());
+  const values = { ...own.values };
+  for (const column of columns) {
+    if (column.startsWith("file.") || column.startsWith("formula.")) continue;
+    const value = front.entries.find((entry) => entry.key === (column.startsWith("note.") ? column.slice(5) : column))?.value;
+    if (value) values[column] = value;
+    else delete values[column];
+  }
+  return { ...reply, rows: reply.rows.map((row) => (row === own ? { ...own, values } : row)) };
+}
+
+/**
+ * A base cell's edit (M28.6). The open note changes in the editor as one undo step. Another note is
+ * read from native, set with the same writer, and written over the bytes read, and its undo joins
+ * the open note's history.
+ */
+async function editProperty(id: string, key: string, value: PropertyValue): Promise<string | null> {
+  if (id === current.id) {
+    if (view.state.readOnly) return "This note is read-only, so Margin left it alone.";
+    const change = setProperty(view.state.doc.toString(), key, value);
+    if (!change) return "This note's front matter is TOML, so its keys are edited in the source.";
+    view.dispatch({ changes: change, userEvent: "input.properties" });
+    return null;
+  }
+  const read = decodeNoteRead(await post({ type: "readNote", id }));
+  if ("problem" in read) return read.problem;
+  const change = setProperty(read.text, key, value);
+  if (!change) return `${id} has TOML front matter, so its keys are edited in the source.`;
+  const text = read.text.slice(0, change.from) + change.insert + read.text.slice(change.to);
+  const written = decodeNoteWritten(await post({ type: "writeNote", id, digest: read.digest, text }));
+  if ("problem" in written) return written.problem;
+  view.dispatch({ effects: noteWritten.of(written.edit), userEvent: "input.properties" });
+  return null;
+}
+
 connectBases({
-  evaluate: async (filter, columns) => decodeBaseRows(await post({ type: "evaluateBase", filter, columns })),
+  evaluate: async (filter, columns) => withOpenNote(decodeBaseRows(await post({ type: "evaluateBase", filter, columns })), columns),
   open: (id) => void post({ type: "openNote", id }),
+  edit: editProperty,
+  history: (again) => void (again ? redo(view) : undo(view)),
+  notice: (text) => showToast(text),
+});
+
+const noteWrites = noteWriteHistory((edit, again) => {
+  void post({ type: "undoNoteWrite", edit, redo: again })
+    .then((reply) => decodeNoteWritten(reply))
+    .catch(() => ({ problem: "Margin could not undo that edit." }))
+    .then((reply) => {
+      if ("problem" in reply) showToast(reply.problem);
+      redrawBases();
+    });
 });
 connectSchema({
   schema: async (connection) => decodeSchemaReply(await post({ type: "importSchema", connection })),
@@ -342,6 +400,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       reviewInNote,
       comparison,
       baseViews,
+      noteWrites,
       // An image on the clipboard wins over a URL that came with it.
       images,
       urlPaste,

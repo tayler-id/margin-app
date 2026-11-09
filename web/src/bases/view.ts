@@ -1,10 +1,16 @@
-import type { BaseFilter, BaseRows } from "../bridge/protocol";
+import type { BaseFilter, BaseRow, BaseRows } from "../bridge/protocol";
 import { type Base, type BaseView, parseBase } from "./base";
+import { typed } from "./front-matter-writer";
 import type { PropertyValue } from "./properties";
 
 export interface BaseHost {
   evaluate(filter: BaseFilter | null, columns: string[]): Promise<BaseRows>;
   open(id: string): void;
+  /** Writes one key in a note's front matter as one undo step. Answers why not, or null once written. */
+  edit(id: string, key: string, value: PropertyValue): Promise<string | null>;
+  /** ⌘Z and ⇧⌘Z from inside a table, which the editor's own keymap never sees. */
+  history(redo: boolean): void;
+  notice(text: string): void;
 }
 
 let host: BaseHost | undefined;
@@ -35,7 +41,87 @@ function shown(value: PropertyValue | undefined): string {
   return value.list.map(shown).join(", ");
 }
 
-function table(base: Base, view: BaseView, reply: BaseRows, open: (id: string) => void): HTMLElement {
+/** The front matter key a column edits, or undefined for a column Margin works out, such as `file.name`. */
+function keyOf(column: string): string | undefined {
+  if (column.startsWith("file.") || column.startsWith("formula.")) return undefined;
+  return column.startsWith("note.") ? column.slice(5) : column;
+}
+
+/** What a cell's typed text means, given the value it held. Undefined when it means nothing to write. */
+function parsed(text: string, old: PropertyValue | undefined): PropertyValue | undefined {
+  if (old && "number" in old) {
+    const number = Number(text);
+    return text.trim() !== "" && Number.isFinite(number) ? { number } : undefined;
+  }
+  if (old && "date" in old) return /^\d{4}-\d{2}-\d{2}$/.test(text) ? { date: text } : undefined;
+  if (old && "list" in old) return { list: text.split(",").map((part) => part.trim()).filter((part) => part !== "").map(typed) };
+  if (old && "text" in old) return { text };
+  return text.trim() === "" ? undefined : typed(text);
+}
+
+const cellKey = (id: string, column: string) => JSON.stringify([id, column]);
+
+/**
+ * A cell that edits its note's value of `key` (M28.6). A yes or no value is a checkbox. Any other
+ * opens a field on a click, which Return or leaving the field writes and Escape puts back.
+ */
+function editableCell(cell: HTMLElement, row: BaseRow, column: string, key: string, label: string, commit: (row: BaseRow, key: string, value: PropertyValue) => void): void {
+  const old = row.values[column];
+  if (old && "bool" in old) {
+    const box = element("input", "base-check");
+    box.type = "checkbox";
+    box.checked = old.bool;
+    box.setAttribute("aria-label", label);
+    box.dataset.cell = cellKey(row.id, column);
+    box.addEventListener("change", () => commit(row, key, { bool: box.checked }));
+    cell.append(box);
+    return;
+  }
+  const button = element("button", "base-cell", shown(old));
+  button.type = "button";
+  button.setAttribute("aria-label", label);
+  button.dataset.cell = cellKey(row.id, column);
+  button.addEventListener("click", () => {
+    const field = element("input", "base-input");
+    field.setAttribute("aria-label", label);
+    field.dataset.cell = cellKey(row.id, column);
+    field.spellcheck = false;
+    field.type = old && "number" in old ? "number" : old && "date" in old ? "date" : "text";
+    field.value = old && "number" in old ? String(old.number) : old && "date" in old ? old.date : shown(old);
+    let settled = false;
+    const finish = (write: boolean): void => {
+      if (settled) return;
+      settled = true;
+      const value = write ? parsed(field.value, old) : undefined;
+      if (value === undefined || JSON.stringify(value) === JSON.stringify(old)) {
+        cell.replaceChildren(button);
+        button.focus();
+        const container = cell.closest<HTMLElement>(".base-view");
+        if (container?.dataset.waiting !== undefined) drawBase(container, container.dataset.waiting);
+        return;
+      }
+      field.readOnly = true;
+      commit(row, key, value);
+    };
+    field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        finish(false);
+      }
+    });
+    field.addEventListener("blur", () => finish(true));
+    cell.replaceChildren(field);
+    field.focus();
+    field.select();
+  });
+  cell.append(button);
+}
+
+function table(base: Base, view: BaseView, reply: BaseRows, on: BaseHost): HTMLElement {
   if (reply.unreadable.length > 0) return element("p", "base-note", `Margin cannot read ${reply.unreadable.join(", ")}, so this base shows no notes.`);
   if (reply.rows.length === 0) return element("p", "base-note", "No notes match.");
   const grid = element("table", "");
@@ -44,16 +130,29 @@ function table(base: Base, view: BaseView, reply: BaseRows, open: (id: string) =
   const thead = element("thead", "");
   thead.append(head);
   const body = element("tbody", "");
+  const commit = (row: BaseRow, key: string, value: PropertyValue): void => {
+    void on
+      .edit(row.id, key, value)
+      .catch(() => `Margin could not write ${row.id}.`)
+      .then((problem) => {
+        if (problem !== null) on.notice(problem);
+        redrawBases();
+      });
+  };
   for (const row of view.limit === undefined ? reply.rows : reply.rows.slice(0, view.limit)) {
     const line = element("tr", "");
+    const name = shown(row.values["file.name"]) || row.id;
     view.order.forEach((column, at) => {
       const cell = element("td", "");
       const text = shown(row.values[column]);
+      const key = keyOf(column);
       if (at === 0) {
         const link = element("button", "base-open", text === "" ? row.id : text);
         link.type = "button";
-        link.addEventListener("click", () => open(row.id));
+        link.addEventListener("click", () => on.open(row.id));
         cell.append(link);
+      } else if (key !== undefined) {
+        editableCell(cell, row, column, key, `${heading(base, column)} of ${name}`, commit);
       } else {
         cell.textContent = text;
       }
@@ -69,11 +168,28 @@ function table(base: Base, view: BaseView, reply: BaseRows, open: (id: string) =
 
 /**
  * Draws a base's first view into `container` (M28.5): its name, what it keeps as Not supported, and a
- * table native fills. Nothing here writes to the note, and the YAML stays as the user wrote it.
+ * table native fills, whose cells edit their notes (M28.6). The base's own YAML is never written.
+ * While a cell's field is open the drawing waits, so a redraw never throws away what is typed.
  */
 export function drawBase(container: HTMLElement, yaml: string): void {
+  if (container.querySelector(".base-input:not([readonly])")) {
+    container.dataset.waiting = yaml;
+    return;
+  }
+  delete container.dataset.waiting;
+  const active = document.activeElement;
+  const focused = active instanceof HTMLElement && container.contains(active) ? (active.dataset.cell ?? "") : undefined;
   container.replaceChildren();
   container.classList.add("base-view");
+  container.dataset.source = yaml;
+  container.tabIndex = -1;
+  if (focused !== undefined) container.focus({ preventScroll: true });
+  container.onkeydown = (event) => {
+    if (!event.metaKey || event.key.toLowerCase() !== "z" || event.target instanceof HTMLInputElement && event.target.type !== "checkbox") return;
+    event.preventDefault();
+    event.stopPropagation();
+    host?.history(event.shiftKey);
+  };
   const read = parseBase(yaml);
   if ("problem" in read) {
     container.append(element("p", "base-note", read.problem));
@@ -96,7 +212,19 @@ export function drawBase(container: HTMLElement, yaml: string): void {
   void on
     .evaluate(view.filter, view.order)
     .catch((): BaseRows => ({ rows: [], unreadable: [] }))
-    .then((reply) => body.replaceChildren(table(base, view, reply, (id) => on.open(id))));
+    .then((reply) => {
+      body.replaceChildren(table(base, view, reply, on));
+      if (focused === undefined || document.activeElement !== container) return;
+      [...body.querySelectorAll<HTMLElement>("[data-cell]")].find((node) => node.dataset.cell === focused)?.focus({ preventScroll: true });
+    });
+}
+
+/** Draws every base on the page again, as a write may have changed which notes match and what they hold. */
+export function redrawBases(): void {
+  for (const container of document.querySelectorAll<HTMLElement>(".base-view")) {
+    const yaml = container.dataset.source;
+    if (yaml !== undefined) drawBase(container, yaml);
+  }
 }
 
 /** The preview's pass: each `pre.base-source` gets its view drawn beside it, and the source hides. */

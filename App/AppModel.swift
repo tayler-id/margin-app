@@ -155,6 +155,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var bindingsWatcher: FolderWatcher?
     /// What the last change across notes wrote, for its one undo.
     private var lastAcross: [AcrossUndo] = []
+    /// Base cells' writes, newest last, at most 100. The count never restarts, so an edit number a
+    /// page still holds after a folder switch can never name a write in the new folder.
+    private var noteWrites: [(edit: Int, record: NoteWriteRecord)] = []
+    private var lastNoteWrite = 0
     private var watchingBindings: Task<Void, Never>?
     /// Saved pins whose notes the folder has not listed. A scan can miss notes on a volume that
     /// lists late, so these stay in the file and come back with their notes.
@@ -709,6 +713,50 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return AcrossResult(applied: restored, held: held)
     }
 
+    /// A note's text and the digest of its bytes, for a base cell that edits it (M28.6). The open
+    /// note is saved first, so the page reads what the user typed. A folder's AI rules do not
+    /// apply, since the edit is the user's own.
+    func readNote(_ id: NoteID) async -> NoteRead {
+        guard let store else { return NoteRead(problem: "Margin could not read \(id.relativePath).") }
+        await flush()
+        guard let note = try? await store.peek(id) else { return NoteRead(problem: "Margin could not read \(id.relativePath).") }
+        if let reason = note.readOnlyReason { return NoteRead(problem: reason) }
+        return NoteRead(text: note.text, digest: note.diskDigest.hex)
+    }
+
+    /// Writes a base cell's edit over the bytes the page read, and numbers it for Undo and Redo.
+    func writeNote(_ write: WriteNote) async -> NoteWritten {
+        let name = write.id.relativePath
+        guard let store else { return NoteWritten(problem: "Margin could not write \(name).") }
+        await flush()
+        do {
+            guard let record = try await store.write(write.id, text: write.text, ifStill: Digest(hex: write.digest)) else {
+                return NoteWritten(problem: "\(name) changed on disk, so Margin left it alone.")
+            }
+            lastNoteWrite += 1
+            noteWrites.append((lastNoteWrite, record))
+            if noteWrites.count > 100 { noteWrites.removeFirst(noteWrites.count - 100) }
+            await apply(FolderEvents(paths: [store.root.appendingPathComponent(name).path], rescan: false), from: store)
+            return NoteWritten(edit: lastNoteWrite)
+        } catch {
+            log.error("could not write \(name, privacy: .public): \(String(describing: error), privacy: .public)")
+            return NoteWritten(problem: "Margin could not write \(name).")
+        }
+    }
+
+    /// Undoes a base cell's edit, or with `redo` makes it again, while the note holds the other side.
+    func undoNoteWrite(_ undo: UndoNoteWrite) async -> NoteWritten {
+        guard let store, let record = noteWrites.first(where: { $0.edit == undo.edit })?.record else {
+            return NoteWritten(problem: "Margin no longer holds this edit, so it left the note alone.")
+        }
+        await flush()
+        guard (try? await store.swap(record, back: !undo.redo)) == true else {
+            return NoteWritten(problem: "\(record.note.relativePath) changed since, so Margin left it alone.")
+        }
+        await apply(FolderEvents(paths: [store.root.appendingPathComponent(record.note.relativePath).path], rescan: false), from: store)
+        return NoteWritten(edit: undo.edit)
+    }
+
     /// The folder's saved commands. With AI off nothing here runs.
     func sendSavedCommands() async {
         guard settings.aiChoice != .off else { return }
@@ -1258,6 +1306,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         self.store = store
         self.folder = folder
         lastAcross = []
+        noteWrites = []
         let dropsProposals = !agentProposals.isEmpty
         agentProposals = []
         semanticBuild?.cancel()

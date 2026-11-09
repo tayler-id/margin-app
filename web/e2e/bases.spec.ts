@@ -47,7 +47,7 @@ test("formulas show as Not supported, and the base's text stays as it was", asyn
 
 test("a click on a note's name opens it", async ({ page }) => {
   await open(page, note);
-  await view(page).getByRole("button", { name: "Plan" }).click();
+  await view(page).getByRole("button", { name: "Plan", exact: true }).click();
   expect(await sent(page, "openNote")).toEqual([{ type: "openNote", id: "Projects/Plan.md" }]);
 });
 
@@ -56,7 +56,7 @@ test("the preview draws the same table", async ({ page }) => {
   await receive(page, { type: "setMode", mode: "preview" });
   const drawn = page.locator(".preview").getByRole("region", { name: "Open work" });
   await expect(drawn.getByRole("row")).toHaveCount(3);
-  await drawn.getByRole("button", { name: "Zeta" }).click();
+  await drawn.getByRole("button", { name: "Zeta", exact: true }).click();
   expect(await sent(page, "openNote")).toEqual([{ type: "openNote", id: "Zeta.md" }]);
 });
 

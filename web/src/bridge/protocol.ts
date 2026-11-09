@@ -241,6 +241,10 @@ export type WebToNative =
   | { type: "importSchema"; connection: string }
   | { type: "evaluateBase"; filter: BaseFilter | null; columns: string[] }
   | { type: "openNote"; id: string }
+  /** A base cell's edit to a note the editor does not have open (M28.6). */
+  | { type: "readNote"; id: NoteId }
+  | { type: "writeNote"; id: NoteId; digest: string; text: string }
+  | { type: "undoNoteWrite"; edit: number; redo: boolean }
   /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
   | { type: "runQuery"; connection: string; sql: string; confirmed: boolean }
   | { type: "cancelQuery"; connection: string }
@@ -625,6 +629,12 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, filter: r.filter("filter"), columns: r.strings("columns") });
     case "openNote":
       return r.done({ type, id: r.string("id") });
+    case "readNote":
+      return r.done({ type, id: r.string("id") });
+    case "writeNote":
+      return r.done({ type, id: r.string("id"), digest: r.string("digest"), text: r.string("text") });
+    case "undoNoteWrite":
+      return r.done({ type, edit: r.wholeNumber("edit"), redo: r.boolean("redo") });
     case "queryTarget":
     case "importSchema":
     case "cancelQuery":
@@ -741,6 +751,26 @@ export function decodeQueryTarget(json: unknown): QueryTarget | null {
   if (!r.has("target")) return r.done(null);
   const row = r.object("target");
   return r.done(row.done({ name: row.string("name"), engine: row.string("engine"), environment: row.oneOf("environment", environments), allowWrites: row.boolean("allowWrites") }));
+}
+
+/** The reply to readNote: the note's text and the digest of its bytes, or why the page cannot edit it. */
+export type NoteRead = { text: string; digest: string } | { problem: string };
+
+/** The reply to writeNote and undoNoteWrite: the edit's number, which Undo and Redo name, or why nothing changed. */
+export type NoteWritten = { edit: number } | { problem: string };
+
+export function decodeNoteRead(json: unknown): NoteRead {
+  if (!isFields(json)) throw new BridgeError("readNote reply must be an object");
+  const r = new Reader(json, "readNote reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  return r.done({ text: r.string("text"), digest: r.string("digest") });
+}
+
+export function decodeNoteWritten(json: unknown): NoteWritten {
+  if (!isFields(json)) throw new BridgeError("writeNote reply must be an object");
+  const r = new Reader(json, "writeNote reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  return r.done({ edit: r.wholeNumber("edit") });
 }
 
 /** A base's filter as native evaluates it (M28.3). */

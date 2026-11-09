@@ -116,6 +116,9 @@ final class EditorContainerView: NSView {
     var onRunQuery: ((RunQuery) async -> QueryReply)?
     var onImportSchema: ((String) async -> SchemaReply)?
     var onEvaluateBase: ((EvaluateBase) async -> BaseRows)?
+    var onReadNote: ((NoteID) async -> NoteRead)?
+    var onWriteNote: ((WriteNote) async -> NoteWritten)?
+    var onUndoNoteWrite: ((UndoNoteWrite) async -> NoteWritten)?
     var onCancelQuery: ((String) -> Void)?
     var onCopyText: ((String) -> Void)?
     var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
@@ -270,6 +273,15 @@ final class EditorContainerView: NSView {
             case .openNote(let open):
                 onOpenNote?(open.id)
                 return (nil, nil)
+            case .readNote(let read):
+                let reply = await onReadNote?(read.id) ?? NoteRead(problem: "Margin could not read \(read.id.relativePath).")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .writeNote(let write):
+                let reply = await onWriteNote?(write) ?? NoteWritten(problem: "Margin could not write \(write.id.relativePath).")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .undoNoteWrite(let undo):
+                let reply = await onUndoNoteWrite?(undo) ?? NoteWritten(problem: "Margin no longer holds this edit, so it left the note alone.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .cancelQuery(let cancel):
                 onCancelQuery?(cancel.connection)
                 return (nil, nil)

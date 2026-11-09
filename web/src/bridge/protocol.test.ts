@@ -4,7 +4,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeQueryTarget, decodeDependsRows, decodeNoteListResult,
+  decodeBaseRows, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult,
   decodeRenderedHTML,
   decodeNativeToWeb,
   decodePasteImageResult,
@@ -99,6 +99,9 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   importSchema: { type: "importSchema", connection: "staging" },
   evaluateBase: { type: "evaluateBase", filter: { and: [{ test: 'file.hasTag("work")' }, { not: [{ test: 'status == "done"' }] }] }, columns: ["file.name", "status"] },
   openNote: { type: "openNote", id: "Projects/Plan.md" },
+  readNote: { type: "readNote", id: "Projects/Plan.md" },
+  writeNote: { type: "writeNote", id: "Projects/Plan.md", digest: "abc123", text: "---\nstatus: done\n---\n" },
+  undoNoteWrite: { type: "undoNoteWrite", edit: 7, redo: false },
   runQuery: { type: "runQuery", connection: "staging", sql: "SELECT 1", confirmed: false },
   cancelQuery: { type: "cancelQuery", connection: "staging" },
   copyText: { type: "copyText", text: "a,b\r\n" },
@@ -142,6 +145,10 @@ describe("bridge fixtures", () => {
     expect(decodeSchemaReply(fixture("replies/importSchema-failed.json"))).toEqual({ failure: "No connection named staging on this Mac." });
     expect(decodeBaseRows(fixture("replies/evaluateBase.json"))).toEqual({ rows: [{ id: "Projects/Plan.md", values: { "file.name": { text: "Plan" }, priority: { number: 2 } } }], unreadable: [] });
     expect(decodeBaseRows(fixture("replies/evaluateBase-unreadable.json"))).toEqual({ rows: [], unreadable: ["now() > 1"] });
+    expect(decodeNoteRead(fixture("replies/readNote.json"))).toEqual({ text: "---\nstatus: draft\n---\n", digest: "abc123" });
+    expect(decodeNoteRead(fixture("replies/readNote-refused.json"))).toEqual({ problem: "Margin could not read Projects/Plan.md." });
+    expect(decodeNoteWritten(fixture("replies/writeNote.json"))).toEqual({ edit: 7 });
+    expect(decodeNoteWritten(fixture("replies/writeNote-refused.json"))).toEqual({ problem: "Projects/Plan.md changed on disk, so Margin left it alone." });
     expect(decodeDependsRows(fixture("replies/aiDependsRead.json"))).toEqual([{ id: "Plan.md", target: "Spec", dependency: "Spec.md", state: "changed" }, { id: "Old.md", target: "Gone", state: "missing" }]);
     expect(decodeAskNotes(fixture("replies/aiAskRead.json"))).toEqual({ passages: [{ id: "Plan.md", heading: "Pricing", text: "## Pricing\n\nTiers start at 9." }, { id: "Team.md", text: "Ada writes." }], context: [{ title: "Project instructions", words: 3, bytes: 21 }] });
     expect(decodeAcrossNotes(fixture("replies/aiAcrossRead.json"))).toEqual({ notes: [{ id: "A.md", text: "Acme\n", digest: "abc123" }, { id: "Private/B.md", problem: "Private is kept out of AI by .margin/ai.json." }], context: [{ title: "Project instructions", words: 3, bytes: 21 }] });
@@ -152,7 +159,7 @@ describe("bridge fixtures", () => {
       title: "Café",
       html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Café</title></head><body><article class="preview"><h1>Café</h1></article></body></html>',
     });
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

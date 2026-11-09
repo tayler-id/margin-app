@@ -285,7 +285,7 @@ The notes themselves are a database, as D30 sets out. A ` ```base ` block in a n
 
 **No copy of the data.** Properties are a note's front matter keys and tags come from its front matter and its text. Native reads them across the folder with the index, and holds no store of its own, so nothing can drift from the files or need rebuilding. A Swift reader and `web/src/flavors/front-matter.ts` read one shared fixture file, and a test fails when they disagree.
 
-**Edits write one key.** Editing a cell, moving a board card or using the Properties panel writes that one key in that one note's front matter, as one undo step, and every other byte of the file stays as it was.
+**Edits write one key.** Editing a cell, moving a board card or using the Properties panel writes that one key in that one note's front matter, as one undo step, and every other byte of the file stays as it was. A cell for the open note edits the editor's text. A cell for another note reads that note from native, sets the key with the same writer, and native writes the result only over the bytes the page read. That write joins the open note's undo history, so ⌘Z takes typing and cell edits in the order they happened, and undoing it puts back the note's exact bytes unless something changed the note since. Native keeps the newest 100 such writes and forgets them when the folder changes.
 
 **What Margin does not read stays.** `formulas`, `summaries` and view types other than `table` and `board` stay in the file exactly as written and show as Not supported. A filter test Margin cannot read shows no notes and says which test, rather than every note.
 

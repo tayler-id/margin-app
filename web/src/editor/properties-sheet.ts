@@ -1,6 +1,6 @@
 import { EditorSelection } from "@codemirror/state";
 import { type Command, EditorView } from "@codemirror/view";
-import { removeProperty, setProperty, type TextEdit } from "../bases/front-matter-writer";
+import { removeProperty, setProperty, type TextEdit, typed } from "../bases/front-matter-writer";
 import { type FrontEntry, frontMatterOf, type PropertyValue } from "../bases/properties";
 import { frontMatterEnd } from "../flavors/front-matter";
 
@@ -9,14 +9,6 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
-}
-
-/** What a typed value reads as: a number or a day by its shape, and otherwise text. */
-function typed(text: string): PropertyValue {
-  const trimmed = text.trim();
-  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return { number: Number(trimmed) };
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return { date: trimmed };
-  return { text };
 }
 
 const listText = (value: PropertyValue): string =>

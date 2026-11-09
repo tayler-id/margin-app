@@ -1,21 +1,31 @@
-import { type EditorState, type Extension, StateEffect, StateField } from "@codemirror/state";
+import { type Extension, StateEffect, StateField, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { drawBase } from "../bases/view";
 import { fencedBlocks } from "../schema/blocks";
+import { frontMatterEnd } from "../flavors/front-matter";
 
 class BaseWidget extends WidgetType {
-  constructor(private readonly yaml: string) {
+  /** `front` is the note's front matter, so a change to the open note's own row draws the view again. */
+  constructor(
+    private readonly yaml: string,
+    private readonly front: string,
+  ) {
     super();
   }
 
   override eq(other: BaseWidget): boolean {
-    return other.yaml === this.yaml;
+    return other.yaml === this.yaml && other.front === this.front;
   }
 
   toDOM(): HTMLElement {
     const container = document.createElement("div");
     drawBase(container, this.yaml);
     return container;
+  }
+
+  override updateDOM(dom: HTMLElement): boolean {
+    drawBase(dom, this.yaml);
+    return true;
   }
 
   override ignoreEvent(): boolean {
@@ -30,14 +40,15 @@ export function setWholeBase(isBase: boolean): void {
   wholeNote = isBase;
 }
 
-function decorationsOf(state: EditorState): DecorationSet {
-  const text = state.doc.toString();
-  if (wholeNote) return Decoration.set([Decoration.widget({ widget: new BaseWidget(text), block: true, side: 1 }).range(text.length)]);
+function decorationsOf(doc: Text): DecorationSet {
+  const text = doc.toString();
+  if (wholeNote) return Decoration.set([Decoration.widget({ widget: new BaseWidget(text, ""), block: true, side: 1 }).range(text.length)]);
+  const front = text.slice(0, frontMatterEnd(text));
   return Decoration.set(
     fencedBlocks(text, "base").map(({ from, to }) => {
       // Under the closing fence, or at the end of a note whose block never closes.
-      const end = state.doc.lineAt(Math.min(to, text.length)).to;
-      return Decoration.widget({ widget: new BaseWidget(text.slice(from, to)), block: true, side: 1 }).range(end);
+      const end = doc.lineAt(Math.min(to, text.length)).to;
+      return Decoration.widget({ widget: new BaseWidget(text.slice(from, to), front), block: true, side: 1 }).range(end);
     }),
   );
 }
@@ -45,10 +56,13 @@ function decorationsOf(state: EditorState): DecorationSet {
 const refresh = StateEffect.define<DecorationSet>();
 
 const basesField = StateField.define<DecorationSet>({
-  create: decorationsOf,
+  create: (state) => decorationsOf(state.doc),
   update(value, transaction) {
     for (const effect of transaction.effects) if (effect.is(refresh)) return effect.value;
-    return transaction.docChanged ? value.map(transaction.changes) : value;
+    if (!transaction.docChanged) return value;
+    // A cell or the Properties sheet redraws the view at once, and the table it draws records the
+    // front matter it showed, so an Undo inside the 300 ms that follows still draws again.
+    return transaction.isUserEvent("input.properties") ? decorationsOf(transaction.newDoc) : value.map(transaction.changes);
   },
   provide: (field) => EditorView.decorations.from(field),
 });
@@ -61,7 +75,7 @@ const refresher = ViewPlugin.fromClass(
     update(update: ViewUpdate): void {
       if (!update.docChanged) return;
       clearTimeout(this.timer);
-      this.timer = window.setTimeout(() => update.view.dispatch({ effects: refresh.of(decorationsOf(update.view.state)) }), 300);
+      this.timer = window.setTimeout(() => update.view.dispatch({ effects: refresh.of(decorationsOf(update.view.state.doc)) }), 300);
     }
 
     destroy(): void {

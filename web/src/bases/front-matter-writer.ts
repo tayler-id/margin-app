@@ -129,6 +129,14 @@ export function setProperty(text: string, key: string, value: PropertyValue): Te
   return { from: start, to: start + length, insert: scalar(value) };
 }
 
+/** What a typed value reads as: a number or a day by its shape, and otherwise text. */
+export function typed(text: string): PropertyValue {
+  const trimmed = text.trim();
+  if (/^-?\d+(\.\d+)?$/.test(trimmed)) return { number: Number(trimmed) };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return { date: trimmed };
+  return { text };
+}
+
 /** Takes one key's lines out of a note's YAML front matter, its value's lines with it. */
 export function removeProperty(text: string, key: string): TextEdit | null {
   const front = frontOf(text);

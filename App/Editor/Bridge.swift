@@ -204,6 +204,29 @@ struct AskPassage: Codable, Equatable, Sendable {
 struct QueryTargetRead: Codable, Equatable, Sendable { var connection: String }
 struct ImportSchema: Codable, Equatable, Sendable { var connection: String }
 struct OpenNote: Codable, Equatable, Sendable { var id: String }
+/// A base cell's edit to a note the editor does not have open (M28.6). The page reads the note,
+/// sets the key, and writes the text back over the bytes it read.
+struct ReadNote: Codable, Equatable, Sendable { var id: NoteID }
+struct WriteNote: Codable, Equatable, Sendable {
+    var id: NoteID
+    var digest: String
+    var text: String
+}
+struct UndoNoteWrite: Codable, Equatable, Sendable {
+    var edit: Int
+    var redo: Bool
+}
+/// The reply to readNote: the note's text and the digest of its bytes, or why the page cannot edit it.
+struct NoteRead: Codable, Equatable, Sendable {
+    var text: String?
+    var digest: String?
+    var problem: String?
+}
+/// The reply to writeNote and undoNoteWrite: the edit's number, which Undo and Redo name, or why nothing changed.
+struct NoteWritten: Codable, Equatable, Sendable {
+    var edit: Int?
+    var problem: String?
+}
 struct RunQuery: Codable, Equatable, Sendable {
     var connection: String
     var sql: String
@@ -416,6 +439,9 @@ enum WebToNative: Equatable, Sendable {
     case importSchema(ImportSchema)
     case evaluateBase(EvaluateBase)
     case openNote(OpenNote)
+    case readNote(ReadNote)
+    case writeNote(WriteNote)
+    case undoNoteWrite(UndoNoteWrite)
     case runQuery(RunQuery)
     case cancelQuery(CancelQuery)
     case copyText(CopyText)
@@ -665,6 +691,9 @@ extension WebToNative: Codable {
         case "importSchema": self = .importSchema(try decodeStrict(ImportSchema.self, from: decoder, envelope: ["type"]))
         case "evaluateBase": self = .evaluateBase(try decodeStrict(EvaluateBase.self, from: decoder, envelope: ["type"]))
         case "openNote": self = .openNote(try decodeStrict(OpenNote.self, from: decoder, envelope: ["type"]))
+        case "readNote": self = .readNote(try decodeStrict(ReadNote.self, from: decoder, envelope: ["type"]))
+        case "writeNote": self = .writeNote(try decodeStrict(WriteNote.self, from: decoder, envelope: ["type"]))
+        case "undoNoteWrite": self = .undoNoteWrite(try decodeStrict(UndoNoteWrite.self, from: decoder, envelope: ["type"]))
         case "runQuery": self = .runQuery(try decodeStrict(RunQuery.self, from: decoder, envelope: ["type"]))
         case "cancelQuery": self = .cancelQuery(try decodeStrict(CancelQuery.self, from: decoder, envelope: ["type"]))
         case "copyText": self = .copyText(try decodeStrict(CopyText.self, from: decoder, envelope: ["type"]))
@@ -695,6 +724,9 @@ extension WebToNative: Codable {
         case .importSchema: "importSchema"
         case .evaluateBase: "evaluateBase"
         case .openNote: "openNote"
+        case .readNote: "readNote"
+        case .writeNote: "writeNote"
+        case .undoNoteWrite: "undoNoteWrite"
         case .runQuery: "runQuery"
         case .cancelQuery: "cancelQuery"
         case .copyText: "copyText"
@@ -723,6 +755,9 @@ extension WebToNative: Codable {
         case .importSchema(let payload): try payload.encode(to: encoder)
         case .evaluateBase(let payload): try payload.encode(to: encoder)
         case .openNote(let payload): try payload.encode(to: encoder)
+        case .readNote(let payload): try payload.encode(to: encoder)
+        case .writeNote(let payload): try payload.encode(to: encoder)
+        case .undoNoteWrite(let payload): try payload.encode(to: encoder)
         case .runQuery(let payload): try payload.encode(to: encoder)
         case .cancelQuery(let payload): try payload.encode(to: encoder)
         case .copyText(let payload): try payload.encode(to: encoder)
