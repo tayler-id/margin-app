@@ -279,9 +279,21 @@ Margin runs a note's ` ```sql ` blocks against a database the user set up (D27 t
 
 **Compare with Database.** The palette's Compare with Database reads the connection's schema the same way and lists above the note each table, column and index the note declares that the server lacks, and each column whose type differs by name or size, as findings with evidence `observed`. Aliases such as `int4` for `integer` count as one type. A table only the server holds is listed apart, as the note may hold part of a schema, and a table an ALTER the note cannot read touches is not checked column by column. Choosing a row selects that text in the note.
 
+### Notes database
+
+The notes themselves are a database, as D30 sets out. A ` ```base ` block in a note, or a `.base` file, holds YAML in a subset of Obsidian's Bases syntax, with `filters`, `properties` and `views`, and draws a `table` or a `board` view over the notes it matches. `docs/bases.md`, generated from `web/src/bases/syntax.ts`, lists each piece of syntax Margin reads and each it keeps without reading.
+
+**No copy of the data.** Properties are a note's front matter keys and tags come from its front matter and its text. Native reads them across the folder with the index, and holds no store of its own, so nothing can drift from the files or need rebuilding. A Swift reader and `web/src/flavors/front-matter.ts` read one shared fixture file, and a test fails when they disagree.
+
+**Edits write one key.** Editing a cell, moving a board card or using the Properties panel writes that one key in that one note's front matter, as one undo step, and every other byte of the file stays as it was.
+
+**What Margin does not read stays.** `formulas`, `summaries` and view types other than `table` and `board` stay in the file exactly as written and show as Not supported. A filter test Margin cannot read shows no notes and says which test, rather than every note.
+
+**Saved searches.** A base is a saved search. `tag:work` and `status:draft` filter the search field the same way, and bases list in the folder menu.
+
 ### Out of scope for v1
 
-Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, a tag database, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
+Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
 
 ## Markdown flavors
 
