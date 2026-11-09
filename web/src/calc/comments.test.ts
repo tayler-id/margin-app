@@ -34,3 +34,7 @@ test("prose words and stray marks drop away, and a leading word that starts no e
 test("a line whose expression fails shows nothing rather than a shorter answer", () => {
   expect(answers(["sqrt(-4)", "(2", "2 2", "3 +"])).toEqual(["", "", "", ""]);
 });
+
+test("a unit word after prose is prose too, so `for the week` keeps the amount, while a unit after a number, `in`, `a` or `per` still reads", () => {
+  expect(answers(["Groceries $420 for the week", "$30 for the day", "rent this month $1,850", "$99 per week", "seconds in a day", "$19 for breakfast", "5 km", "$420 for this week", "$420 for the week + $30", "ran 5 km this week", "ran 5 km for the week"])).toEqual(["$420.00", "$30.00", "$1,850.00", "$99.00/week", "86,400 seconds", "$19.00", "5 km", "$420.00", "$450.00", "5 km", "5 km"]);
+});

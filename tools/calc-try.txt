@@ -1,0 +1,54 @@
+# Arithmetic and functions
+2 ^ 3 ^ 2
+sqrt 16 + 10% of 50
+larger of 100 and 200
+0.1 + 0.2
+
+# Comments, labels and prose
+Rent: $1,850 // due on the 1st
+Groceries $420 for the week
+"quoted" 5 + 5
+
+# Variables, prev and totals
+rent = $1,850
+food = $420
+rent + food
+prev * 12
+total
+
+# Percentages
+20% of $10
+$70 as a % on $20
+5% off what is 6 EUR
+
+# Units
+5 km in miles
+100 pounds in kg
+10m × 10m
+time to upload 3GB at 10 MB/s
+
+# Rates
+$24 a day for a year
+30 hours at $30/hour
+5 km in 25 min
+
+# Dates and times
+today + 3 weeks
+days until Christmas
+6pm Sydney in Chicago
+7:45am - 4:20pm
+
+# Number formats
+1_000_000 + 2_000
+1/3 to 2 dp
+255 in hex
+5 300 in sci
+$490 rounded to nearest hundred
+¥1,000 / 3
+
+# Currency
+50 EUR in USD at 1.05 USD/EUR
+GBP = 1.27 USD
+£40 in USD
+100 EUR in JPY
+30 EUR to RUB

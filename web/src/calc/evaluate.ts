@@ -736,6 +736,11 @@ function expression(tokens: readonly Read[], start?: Value): Value {
   function step(): Decimal {
     const named: Readonly<Record<string, bigint>> = { ten: 10n, hundred: 100n, thousand: 1000n, million: 1000000n };
     const token = peek();
+    // `nearest 16th` is a sixteenth.
+    if (token?.t === "num" && token.ordinal) {
+      at += 1;
+      return exact(d.div(d.one, numberOf(token)));
+    }
     const size = token?.t === "word" ? named[token.w] : undefined;
     if (size !== undefined) {
       at += 1;
@@ -1249,6 +1254,7 @@ const known = (token: { readonly w: string; readonly raw: string }): boolean =>
 /** Tokens with prose taken out: a parenthesis that holds a word Margin does not read, such words, and stray marks. */
 function withoutProse(tokens: readonly Read[]): Read[] {
   const out: Read[] = [];
+  let dropped = false;
   for (let at = 0; at < tokens.length; at += 1) {
     const token = tokens[at];
     if (token === undefined || token.t === "mark") continue;
@@ -1259,7 +1265,24 @@ function withoutProse(tokens: readonly Read[]): Read[] {
       if ((next?.t === "num" || (next?.t === "word" && next.w === "a")) && unit?.t === "word" && unitNamed(unit.raw, css) !== undefined) out.push(token);
       continue;
     }
-    if (token.t === "word" && !known(token)) continue;
+    if (token.t === "word" && !known(token)) {
+      dropped = true;
+      continue;
+    }
+    // A unit word right after prose or `the` is prose too, as `week` in `for the week`.
+    const after = dropped;
+    dropped = false;
+    if (token.t === "word" && !vocabulary.has(token.w) && unitNamed(token.raw, css) !== undefined) {
+      const before = out.at(-1);
+      const the = before?.t === "word" && before.w === "the";
+      if (the) out.pop();
+      if (after || the) {
+        dropped = true;
+        continue;
+      }
+    }
+    // An ordinal counts only after `nearest`; a date has already read its own.
+    if (token.t === "num" && token.ordinal && !(out.at(-1)?.t === "word" && (out.at(-1) as { w: string }).w === "nearest")) continue;
     if (token.t === "op" && token.o === "(") {
       const close = tokens.findIndex((other, k) => k > at && other.t === "op" && other.o === ")");
       const inside = close < 0 ? [] : tokens.slice(at + 1, close);

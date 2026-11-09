@@ -1,7 +1,8 @@
 /** One line's tokens, after strip has taken its Markdown off. */
 export type Token =
   /** `digits` is the value in base 10, and `scale` the power of ten a suffix such as k or M adds. */
-  | { readonly t: "num"; readonly digits: string; readonly scale: number; readonly notation: boolean }
+  /** `ordinal` marks `16th` or `3rd`, which counts only after `nearest` and in a date. */
+  | { readonly t: "num"; readonly digits: string; readonly scale: number; readonly notation: boolean; readonly ordinal?: true }
   | { readonly t: "word"; readonly w: string; readonly raw: string }
   | { readonly t: "cur"; readonly code: string }
   | { readonly t: "op"; readonly o: string; readonly spaced: boolean }
@@ -116,6 +117,12 @@ export function lex(line: string, marks: Marks = { group: ",", decimal: "." }): 
           digits += `.${fraction[1] ?? ""}`;
           at += fraction[0].length;
         }
+      }
+      const ordinal = /^\d+$/.test(digits) ? /^(?:st|nd|rd|th)(?![A-Za-z])/i.exec(line.slice(at)) : null;
+      if (ordinal) {
+        at += ordinal[0].length;
+        out.push({ t: "num", digits, scale: 0, notation: false, ordinal: true });
+        continue;
       }
       // `1e3` and `5.3e-2`, as a scientific answer writes them.
       const exponent = /^[eE]([+-]?\d+)(?![A-Za-z0-9_])/.exec(line.slice(at));

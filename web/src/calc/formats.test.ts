@@ -97,3 +97,8 @@ test("a French region reads groups typed with a space or pasted with its narrow 
   expect(run(["1 234,5 + 1", "1 234,5 * 2", "5 300.5"], { locale: "fr_FR", format: { notation: false } })).toEqual(["1 235,5", "2 469", ""]);
   expect(run(["5 300.5", "1234 567 + 1"], us)).toEqual(["5,300.5", ""]);
 });
+
+test("an ordinal after nearest is a fraction of one, so a sixteenth rounds to 0.5625, and an ordinal date reads as its day", () => {
+  expect(run(["0.534 to nearest 16th", "7.3 to nearest 4th", "1.26 rounded to nearest 2nd"], us)).toEqual(["0.5625", "7.25", "1.5"]);
+  expect(run(["June 12th + 3 weeks", "the 3rd item costs $5"], { ...us, now: Date.parse("2026-11-09T12:00:00Z"), zone: "UTC" })).toEqual(["July 3", "$5.00"]);
+});
