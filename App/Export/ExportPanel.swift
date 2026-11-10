@@ -1,7 +1,8 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// The save panel for Export…, with a format menu that switches the file between HTML, PDF and plain text.
+/// The save panel for Export…, with a format menu that switches between HTML, PDF, plain text and a
+/// Markdown folder.
 @MainActor final class ExportPanel: NSObject {
     private let save = NSSavePanel()
     private let format = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -21,50 +22,53 @@ import UniformTypeIdentifiers
         formatChanged()
     }
 
+    private var chosen: ExportFormat { ExportFormat.allCases[max(format.indexOfSelectedItem, 0)] }
+
     @objc private func formatChanged() {
-        let chosen = ExportFormat.allCases[max(format.indexOfSelectedItem, 0)]
-        save.allowedContentTypes = [chosen.type]
-        save.nameFieldStringValue = "\(title).\(chosen.fileExtension)"
+        save.allowedContentTypes = chosen.type.map { [$0] } ?? []
+        save.nameFieldStringValue = chosen.fileName(for: title)
     }
 
-    /// The file the user chose, or nil when they cancelled.
-    static func ask(title: String, over window: NSWindow) async -> URL? {
+    /// Where the user chose to export and in which format, or nil when they cancelled.
+    static func ask(title: String, over window: NSWindow) async -> (url: URL, format: ExportFormat)? {
         let panel = ExportPanel(title: title)
         let response = await panel.save.beginSheetModal(for: window)
-        return response == .OK ? panel.save.url : nil
+        guard response == .OK, let url = panel.save.url else { return nil }
+        return (url, panel.chosen)
     }
 }
 
-/// Export…'s formats, in the menu's order. Plain text carries the note with its answers (M14.16).
+/// Export…'s formats, in the menu's order. Plain text carries the note with its answers (M14.16),
+/// and Markdown writes a folder with the note and its images (M15.3).
 enum ExportFormat: CaseIterable {
-    case html, pdf, plainText
+    case html, pdf, plainText, markdown
 
     var title: String {
         switch self {
         case .html: "HTML"
         case .pdf: "PDF"
         case .plainText: "Plain Text"
+        case .markdown: "Markdown"
         }
     }
 
-    var type: UTType {
+    /// The file type the save panel holds the name to, none for a folder.
+    var type: UTType? {
         switch self {
         case .html: .html
         case .pdf: .pdf
         case .plainText: .plainText
+        case .markdown: nil
         }
     }
 
-    var fileExtension: String {
+    /// The name the save panel offers for a note titled `title`.
+    func fileName(for title: String) -> String {
         switch self {
-        case .html: "html"
-        case .pdf: "pdf"
-        case .plainText: "txt"
+        case .html: "\(title).html"
+        case .pdf: "\(title).pdf"
+        case .plainText: "\(title).txt"
+        case .markdown: title
         }
-    }
-
-    /// The format a chosen file's extension names, HTML for any other.
-    static func of(_ url: URL) -> ExportFormat {
-        allCases.first { $0.fileExtension == url.pathExtension.lowercased() } ?? .html
     }
 }

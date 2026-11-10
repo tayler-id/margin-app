@@ -406,16 +406,19 @@ import OSLog
         }
     }
 
-    /// Export…: a save panel with HTML, PDF or plain text.
+    /// Export…: a save panel with HTML, PDF, plain text or a Markdown folder.
     @objc func exportNote(_ sender: Any?) {
         Task {
             do {
                 let rendered = try await model.renderedHTML()
-                guard let url = await ExportPanel.ask(title: rendered.title, over: panel.panel) else { return }
-                switch ExportFormat.of(url) {
+                guard let (url, format) = await ExportPanel.ask(title: rendered.title, over: panel.panel) else { return }
+                switch format {
                 case .pdf: try await Exporter.writePDF(rendered.html, to: url)
                 case .plainText: try Exporter.writeText(rendered.text, to: url)
                 case .html: try Exporter.writeHTML(rendered.html, to: url)
+                case .markdown:
+                    guard let root = model.folder else { return }
+                    try Exporter.writeMarkdownBundle(try await model.markdownBundle(), from: root, to: url)
                 }
             } catch {
                 _ = try? await editor.send(.notice(Notice(text: "Could not export the note. \(error.localizedDescription)")))

@@ -9,6 +9,7 @@ final class FakeEditor: EditorChannel {
     var sent: [NativeToWeb] = []
     /// The page's answer to renderHTML.
     var renderReply: RenderedHTML?
+    var bundleReply: MarkdownBundle?
     /// What the page answers to the next flushes, in order. Nil once the list runs out.
     var flushReplies: [FlushResult?] = []
     /// What the page answers to the next flush.
@@ -53,6 +54,7 @@ final class FakeEditor: EditorChannel {
         }
         if case .bindings = message, let bindingsReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bindingsReply)) }
         if message == .renderHTML, let renderReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderReply)) }
+        if message == .markdownBundle, let bundleReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bundleReply)) }
         if case .readBaseFilter(let read) = message, let baseFilterReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(baseFilterReply(read.text))) }
         if case .closeDocument = message, let closeReply {
             self.closeReply = nil

@@ -374,6 +374,20 @@ struct RenderedHTML: Codable, Equatable, Sendable {
     var text: String = ""
 }
 
+/// An image a note shows: its path in the notes folder and its file name in an export's `attachments/`.
+struct BundleImage: Codable, Equatable, Sendable {
+    var path: String
+    var name: String
+}
+
+/// The page's answer to markdownBundle (M15.3): the note's text with its images pointed at
+/// `attachments/`, and the images to copy there.
+struct MarkdownBundle: Codable, Equatable, Sendable {
+    var title: String
+    var text: String
+    var images: [BundleImage]
+}
+
 /// A menu-driven editor command. `text` is the query for find and findAndReplace.
 struct RunCommand: Codable, Equatable, Sendable {
     var name: String
@@ -423,6 +437,8 @@ enum NativeToWeb: Equatable, Sendable {
     case aiDone(AIDone)
     case setAI(SetAI)
     case renderHTML
+    /// Asks the page for the open note as Markdown with its images pointed at `attachments/` (M15.3).
+    case markdownBundle
     /// Asks the page for a base's filter, for a saved search (M28.8).
     case readBaseFilter(ReadBaseFilter)
 }
@@ -576,7 +592,12 @@ func decodeWebToNative(_ body: Any) throws -> WebToNative {
 
 /// Decodes the page's reply to a native call.
 func decodeReply<T: Decodable>(_ type: T.Type, from body: Any) throws -> T {
-    try JSONDecoder().decode(StrictReply<T>.self, from: JSONSerialization.data(withJSONObject: body)).value
+    // JSONSerialization raises an Objective-C exception, which Swift cannot catch, for a value JSON
+    // cannot hold, and for null unless fragments are allowed.
+    guard JSONSerialization.isValidJSONObject([body]) else {
+        throw DecodingError.dataCorrupted(DecodingError.Context(codingPath: [], debugDescription: "the reply is not JSON"))
+    }
+    return try JSONDecoder().decode(StrictReply<T>.self, from: JSONSerialization.data(withJSONObject: body, options: .fragmentsAllowed)).value
 }
 
 /// Why a page message or reply was refused, in the words protocol.ts uses.
@@ -624,6 +645,7 @@ extension NativeToWeb: Codable {
         case "aiDone": self = .aiDone(try AIDone(from: decoder))
         case "setAI": self = .setAI(try SetAI(from: decoder))
         case "renderHTML": self = .renderHTML
+        case "markdownBundle": self = .markdownBundle
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         default: throw unknownType(type, in: decoder)
         }
@@ -701,6 +723,8 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .renderHTML:
             try container.encode("renderHTML", forKey: .type)
+        case .markdownBundle:
+            try container.encode("markdownBundle", forKey: .type)
         case .readBaseFilter(let payload):
             try container.encode("readBaseFilter", forKey: .type)
             try payload.encode(to: encoder)

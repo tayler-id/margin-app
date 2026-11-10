@@ -27,6 +27,15 @@ final class BridgeFixtureTests: XCTestCase {
         XCTAssertEqual(reencoded, original, "\(path) round trip", file: file, line: line)
     }
 
+    /// A page that answers null, or anything JSON cannot hold, gets an error back instead of the
+    /// Objective-C exception JSONSerialization raises, which no Swift code can catch.
+    func testAReplyThatIsNotAnObjectThrowsInsteadOfCrashing() {
+        XCTAssertThrowsError(try decodeReply(RenderedHTML.self, from: NSNull()))
+        XCTAssertThrowsError(try decodeReply(MarkdownBundle.self, from: "text"))
+        XCTAssertThrowsError(try decodeReply(RenderedHTML.self, from: Date()))
+        XCTAssertEqual(try decodeReply(BundleImage.self, from: ["path": "a.png", "name": "a.png"]), BundleImage(path: "a.png", name: "a.png"))
+    }
+
     func testNativeToWebFixtures() throws {
         let expected: [String: NativeToWeb] = [
             "openDocument": .openDocument(OpenDocument(
@@ -48,6 +57,7 @@ final class BridgeFixtureTests: XCTestCase {
                 profile: .github, fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true, sqlDialect: .postgresql16,
                 region: CalcRegion(locale: "de-DE", timeZone: "Europe/Berlin", decimal: ",", group: "."), calcNotation: false, calcPlaces: 2))),
             "renderHTML": .renderHTML,
+            "markdownBundle": .markdownBundle,
             "calcDefinitions": .calcDefinitions(CalcDefinitions(text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n")),
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
             "commands": .commands(Commands(list: [
@@ -111,7 +121,10 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
+            BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
+        ]))
         try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>", text: "# Café\n\n```calc\nrent = $1,850\nrent * 2 | $3,700.00\n```\n"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
         try assertFixture("replies/queryTarget.json", decodesTo: QueryTargetReply(target: QueryTargetInfo(name: "staging", engine: .sqlite, environment: .production, allowWrites: true)))

@@ -44,17 +44,69 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(editor.sent.contains(.renderHTML))
     }
 
-    /// M14.16: Export as Plain Text writes the page's text with its answers, and the chosen file's extension picks the format.
+    /// M14.16: Export as Plain Text writes the page's text with its answers. The panel's menu lists each format.
     func testPlainTextExportWritesTheNoteWithItsAnswers() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString).txt")
         defer { try? FileManager.default.removeItem(at: url) }
         let text = "```calc\nrent = $1,850\nrent * 2 | $3,700.00\n```\n"
         try Exporter.writeText(text, to: url)
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
-        XCTAssertEqual(ExportFormat.allCases.map(\.title), ["HTML", "PDF", "Plain Text"])
-        XCTAssertEqual(ExportFormat.of(url), .plainText)
-        XCTAssertEqual(ExportFormat.of(URL(fileURLWithPath: "/tmp/Note.PDF")), .pdf)
-        XCTAssertEqual(ExportFormat.of(URL(fileURLWithPath: "/tmp/Note.html")), .html)
+        XCTAssertEqual(ExportFormat.allCases.map(\.title), ["HTML", "PDF", "Plain Text", "Markdown"])
+        XCTAssertEqual(ExportFormat.allCases.map { $0.fileName(for: "Note") }, ["Note.html", "Note.pdf", "Note.txt", "Note"], "Markdown names a folder")
+    }
+
+    /// M15.3: Export as Markdown writes `<title>/<title>.md` with each image the note shows copied
+    /// into `<title>/attachments/`. Every image link in the export resolves, nothing outside the
+    /// notes folder is read, and the note itself is unchanged.
+    func testMarkdownExportBundlesTheImagesAndLeavesTheNoteAlone() async throws {
+        let files = FileManager.default
+        try files.createDirectory(at: root.appendingPathComponent("Journal"), withIntermediateDirectories: true)
+        try files.createDirectory(at: root.appendingPathComponent("photos"), withIntermediateDirectories: true)
+        let beach = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01])
+        try beach.write(to: root.appendingPathComponent("photos/beach.png"))
+        let secret = "ExportTests-secret-\(UUID().uuidString).png"
+        try png.write(to: root.deletingLastPathComponent().appendingPathComponent(secret))
+        defer { try? files.removeItem(at: root.deletingLastPathComponent().appendingPathComponent(secret)) }
+        let note = Data("# Trip\n\n![a](../attachments/a%20b.png)\n![[photos/beach.png|300]]\n".utf8)
+        try note.write(to: root.appendingPathComponent("Journal/Trip.md"))
+        let editor = FakeEditor()
+        editor.bundleReply = MarkdownBundle(title: "Trip", text: "# Trip\n\n![a](attachments/a%20b.png)\n![[attachments/beach.png|300]]\n", images: [
+            BundleImage(path: "attachments/a b.png", name: "a b.png"), BundleImage(path: "photos/beach.png", name: "beach.png"),
+            BundleImage(path: "../\(secret)", name: "secret.png"), BundleImage(path: "missing.png", name: "missing.png"), BundleImage(path: "photos/beach.png", name: "../escape.png"),
+        ])
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ExportTests-\(UUID().uuidString)"))
+        let model = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
+        model.startDownload = { _ in }
+        try await model.choose(root, remember: false)
+        await model.open(NoteID(relativePath: "Journal/Trip.md"))
+        let asked = try? await model.markdownBundle()
+        XCTAssertTrue(editor.sent.contains(.markdownBundle), "the page is asked for the bundle")
+        let bundle = try XCTUnwrap(asked)
+        let out = files.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString)").appendingPathComponent("Trip")
+        defer { try? files.removeItem(at: out.deletingLastPathComponent()) }
+        XCTAssertNoThrow(try Exporter.writeMarkdownBundle(bundle, from: root, to: out), "a missing image is left out, not an error")
+
+        let written = try String(contentsOf: out.appendingPathComponent("Trip.md"), encoding: .utf8)
+        XCTAssertEqual(written, bundle.text)
+        let links = written.matches(of: /!\[[^\]]*\]\(([^)]+)\)|!\[\[([^|\]]+)/).map { String($0.output.1 ?? $0.output.2 ?? "") }
+        XCTAssertEqual(links, ["attachments/a%20b.png", "attachments/beach.png"])
+        for link in links {
+            let file = out.appendingPathComponent(try XCTUnwrap(link.removingPercentEncoding))
+            XCTAssertTrue(files.fileExists(atPath: file.path), "\(link) resolves")
+        }
+        XCTAssertEqual(try Data(contentsOf: out.appendingPathComponent("attachments/beach.png")), beach)
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: out.appendingPathComponent("attachments").path).sorted(), ["a b.png", "beach.png"], "nothing from outside the notes folder, no missing file, no name that leaves attachments")
+        XCTAssertFalse(files.fileExists(atPath: out.appendingPathComponent("escape.png").path))
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("Journal/Trip.md")), note, "the note is unchanged")
+
+        // Exporting again over the same folder replaces its files instead of failing.
+        XCTAssertNoThrow(try Exporter.writeMarkdownBundle(bundle, from: root, to: out), "a second export replaces the first")
+        XCTAssertEqual(try String(contentsOf: out.appendingPathComponent("Trip.md"), encoding: .utf8), bundle.text)
+
+        // A note with no images is its file alone.
+        let plain = out.deletingLastPathComponent().appendingPathComponent("Plain")
+        try Exporter.writeMarkdownBundle(MarkdownBundle(title: "Plain", text: "# Plain\n", images: []), from: root, to: plain)
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: plain.path), ["Plain.md"])
     }
 
     func testExportWritesTheHTMLAsItIs() throws {

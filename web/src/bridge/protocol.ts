@@ -213,6 +213,8 @@ export type NativeToWeb =
   | { type: "calcDefinitions"; text: string }
   /** Asks for the open note as one self-contained HTML document, for copy, export and print. */
   | { type: "renderHTML" }
+  /** Asks for the open note as Markdown with its images pointed at `attachments/`, for Export as Markdown (M15.3). */
+  | { type: "markdownBundle" }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
   | { type: "readBaseFilter"; text: string }
   /** Native's menu items and search field keys, sent when the page says ready. */
@@ -572,6 +574,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "setSettings":
       return r.done({ type, settings: settings(r.object("settings")) });
     case "renderHTML":
+    case "markdownBundle":
       return r.done({ type });
     case "readBaseFilter":
       return r.done({ type, text: r.string("text") });
@@ -732,6 +735,25 @@ export function decodeRenderedHTML(json: unknown): RenderedHTML {
   if (!isFields(json)) throw new BridgeError("renderHTML reply must be an object");
   const r = new Reader(json, "renderHTML reply");
   return r.done({ title: r.string("title"), html: r.string("html"), text: r.string("text") });
+}
+
+/** An image the note shows: its path in the notes folder and its file name in the bundle's `attachments/`. */
+export interface BundleImage {
+  readonly path: string;
+  readonly name: string;
+}
+
+/** The reply to markdownBundle (M15.3): the note's text with its images pointed at `attachments/`, and the images to copy there. */
+export interface MarkdownBundle {
+  readonly title: string;
+  readonly text: string;
+  readonly images: readonly BundleImage[];
+}
+
+export function decodeMarkdownBundle(json: unknown): MarkdownBundle {
+  if (!isFields(json)) throw new BridgeError("markdownBundle reply must be an object");
+  const r = new Reader(json, "markdownBundle reply");
+  return r.done({ title: r.string("title"), text: r.string("text"), images: r.objects("images", (image) => ({ path: image.string("path"), name: image.string("name") })) });
 }
 
 /** The reply to listNotes: every note in the notes folder, sorted by path. */

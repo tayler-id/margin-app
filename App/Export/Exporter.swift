@@ -130,6 +130,26 @@ enum PDFPages {
     }
 
     /// Export as Plain Text: the note with each calc scope's answers in `expression | answer` lines (M14.16).
+    /// Export as Markdown (M15.3): `<folder>/<title>.md`, with each image the note shows copied into
+    /// `<folder>/attachments/` under the name the page gave it. Only a file inside the notes folder is
+    /// read, a name that is not one file name is skipped, a missing image is left out, and a file
+    /// from an earlier export to the same folder is replaced.
+    static func writeMarkdownBundle(_ bundle: MarkdownBundle, from root: URL, to folder: URL) throws {
+        let files = FileManager.default
+        let attachments = folder.appendingPathComponent("attachments")
+        try files.createDirectory(at: attachments, withIntermediateDirectories: true)
+        let inside = root.standardizedFileURL.resolvingSymlinksInPath().path + "/"
+        for image in bundle.images {
+            let source = root.appendingPathComponent(image.path).standardizedFileURL.resolvingSymlinksInPath()
+            guard source.path.hasPrefix(inside), !image.name.isEmpty, !image.name.contains("/"), image.name != ".", image.name != "..", files.fileExists(atPath: source.path) else { continue }
+            let target = attachments.appendingPathComponent(image.name)
+            if files.fileExists(atPath: target.path) { try files.removeItem(at: target) }
+            try files.copyItem(at: source, to: target)
+        }
+        if (try? files.contentsOfDirectory(atPath: attachments.path))?.isEmpty == true { try files.removeItem(at: attachments) }
+        try Data(bundle.text.utf8).write(to: folder.appendingPathComponent("\(bundle.title).md"), options: .atomic)
+    }
+
     static func writeText(_ text: String, to url: URL) throws {
         try Data(text.utf8).write(to: url, options: .atomic)
     }

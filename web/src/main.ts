@@ -9,6 +9,7 @@ import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
 import { renderDocument } from "./export";
+import { markdownBundle } from "./markdown-bundle";
 import { resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
 import { openOutline, outlineInNote } from "./editor/outline";
@@ -724,6 +725,8 @@ connect((message: NativeToWeb) => {
       return null;
     case "renderHTML":
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
+    case "markdownBundle":
+      return markdownBundle(current.id, view.state.doc.toString(), activeProfile);
     case "readBaseFilter":
       return savedFilter(message.text);
     case "calcDefinitions":

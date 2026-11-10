@@ -481,6 +481,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return RenderedHTML(title: rendered.title, html: html, text: rendered.text)
     }
 
+    /// Export as Markdown (M15.3): the open note's text with its images pointed at `attachments/`.
+    func markdownBundle() async throws -> MarkdownBundle {
+        guard openNote != nil else { throw ExportError.nothingOpen }
+        let reply = try await editor.send(.markdownBundle)
+        return try decodeReply(MarkdownBundle.self, from: reply ?? NSNull())
+    }
+
     /// Share… (D16): the open note as rich text and its Markdown file, saved first so the file
     /// holds what the editor shows.
     func shareItems() async throws -> [ShareItem] {
