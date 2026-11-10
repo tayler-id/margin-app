@@ -124,6 +124,43 @@ test("an evaluation that starts again at the edited line gives the answers a who
   expect(texts(sheetOf(edited, german, "", { sheet: sheetOf(start, us), from: 6 }))).toEqual(texts(sheetOf(edited, german)));
 });
 
+test("a declaration that reads the edited line through prev or a total passes its new value to the lines below", () => {
+  const texts = (sheet: ReturnType<typeof sheetOf>) => [...sheet.answers].map(([line, answer]) => `${line} ${answer.text}`);
+  const cases: readonly (readonly [readonly string[], number, string, string])[] = [
+    [["5", "x = prev * 2", "x + 1"], 3, "20%", "5 1.4"],
+    [["5", "x = prev * 2", "x + 1"], 3, "$5", "5 $11.00"],
+    [["5", "x = prev * 2", "x + 1"], 3, "3 m", "5 7 m"],
+    [["$5", "total", "y = prev * 2", "y + 1"], 3, "$6", "6 $13.00"],
+  ];
+  for (const [lines, line, replacement, last] of cases) {
+    const start = note(...lines);
+    const edited = note(...lines.map((text, index) => (index === line - 3 ? replacement : text)));
+    const incremental = texts(sheetOf(edited, us, "", { sheet: sheetOf(start, us), from: line }));
+    expect(incremental, `${lines.join(" / ")} with ${replacement}`).toEqual(texts(sheetOf(edited, us)));
+    expect(incremental.at(-1)).toBe(last);
+  }
+});
+
+test("over 2,000 seeded single-line edits, starting again at the edit answers what a whole new evaluation answers", () => {
+  const pool = ["5", "x = prev * 2", "x + 1", "20%", "$5", "3 m", "total", "+ 1", "prev * 3", "y = x + 2", "y * 2", "EUR = 1.2 USD", "10 EUR in USD", "", "---", "# Head", "1 sprint = 2 weeks", "2 sprints in days", "average", "words only", "fee = $4", "fee * 3", "- 2", "x = 7", "sum"];
+  let seed = 7;
+  const next = (below: number) => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return seed % below;
+  };
+  const texts = (sheet: ReturnType<typeof sheetOf>) => [...sheet.answers].map(([line, answer]) => `${line} ${answer.text}`);
+  let lines = Array.from({ length: 12 }, () => pool[next(pool.length)] ?? "");
+  let before = sheetOf(note(...lines), us);
+  for (let edit = 0; edit < 2_000; edit += 1) {
+    const at = next(lines.length);
+    const edited = lines.map((text, index) => (index === at ? (pool[next(pool.length)] ?? "") : text));
+    const after = sheetOf(note(...edited), us, "", { sheet: before, from: at + 3 });
+    expect(texts(after), `edit ${edit}: line ${at} of ${lines.join(" / ")} to ${edited[at]}`).toEqual(texts(sheetOf(note(...edited), us)));
+    lines = edited;
+    before = after;
+  }
+});
+
 test("a note that never said calc gains its scope when an edit writes the word, even across the edit's edges", () => {
   let state = EditorState.create({ doc: "Prose 2 + 2\n\n```cal\n5 + 5\n```", extensions: answerColumn });
   expect(totalAt(state.doc.toString(), state.doc.length - 6)).toBeNull();

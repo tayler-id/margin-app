@@ -1567,7 +1567,8 @@ function quickLine(before: Run, lines: readonly string[], scopes: readonly Scope
  * Every line's result. With `previous`, an earlier run of the same note whose lines above `from`
  * are unchanged, it keeps those lines' results and starts again from the state before the nearest
  * scope line at or above `from`, since a line reads only what is above it. A change to the
- * settings or the day reads the whole note again.
+ * settings or to the minute on the clock reads the whole note again, as the finest answer that
+ * reads the clock, a place's time, shows minutes.
  */
 export function run(lines: readonly string[], scopes: readonly Scope[], env: Env, previous?: { readonly run: Run; readonly from: number }): Run {
   const here = env.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -1584,7 +1585,7 @@ export function run(lines: readonly string[], scopes: readonly Scope[], env: Env
   snapshotDate = given?.date ?? "";
   draw = env.random ?? Math.random;
   const sorted = [...scopes].sort((a, b) => a.from - b.from);
-  const key = JSON.stringify([env.locale, here, env.marks, env.format, env.definitions, given?.date, clock.today]);
+  const key = JSON.stringify([env.locale, here, env.marks, env.format, env.definitions, given?.date, Math.floor(now / 60_000)]);
   const quick = previous !== undefined && previous.run.key === key ? quickLine(previous.run, lines, sorted) : undefined;
   if (previous !== undefined && quick !== undefined) return sheet(lines, sorted, env, new Map(), previous.run.defined, key, undefined, { line: quick, run: previous.run }).run;
   // Whether a line above `from` sits in a scope depends only on the lines above it, which the edit left alone.
@@ -1749,14 +1750,20 @@ function sheet(
 
   // One plain line changed: read it again, then a line below only when it reads one read again
   // through `prev`, or when it is a total and a line above it was read again since the last total.
+  let restart: number | undefined;
   if (quick !== undefined) {
     const reread = new Set<number>();
-    for (const scope of scopes) {
+    lines: for (const scope of scopes) {
       let pending = false;
       for (let index = Math.max(scope.from, quick.line); index < Math.min(scope.to, lines.length); index += 1) {
         const raw = lines[index] ?? "";
         const total: boolean = pending && lineOf(raw).kind === "total";
         if (index !== quick.line && !total && !(reread.has(index - 1) && readsAbove(raw))) continue;
+        // A reader that declares or sets something changes what every line below it reads.
+        if (index !== quick.line && !plainLine(raw)) {
+          restart = index;
+          break lines;
+        }
         const state = quick.run.before[index];
         if (state !== undefined) {
           names = state.names;
@@ -1767,18 +1774,20 @@ function sheet(
         }
         results[index] = lineResult(index, scope.from);
         reread.add(index);
-        // A later total stops at this one, so only a total's own readers follow it.
-        pending = !total;
+        // A later total stops at a total that answered, so when this one answered before and after,
+        // only its own readers follow it.
+        pending = !total || quick.run.results[index]?.kind !== "aggregate" || results[index]?.kind !== "aggregate";
         if (lineCss !== null) {
           css = lineCss;
           lineCss = null;
         }
       }
     }
-    return { run: { lines, results, before, key, scopes, defined }, names };
+    // A restart follows a line read again that declares nothing, so the state it left is the one the restart starts from.
+    if (restart === undefined) return { run: { lines, results, before, key, scopes, defined }, names };
   }
   for (const scope of scopes) {
-    for (let index = Math.max(scope.from, resume?.from ?? 0); index < Math.min(scope.to, lines.length); index += 1) {
+    for (let index = Math.max(scope.from, restart ?? resume?.from ?? 0); index < Math.min(scope.to, lines.length); index += 1) {
       before[index] = { names, rates, css, units: customUnits() };
       results[index] = lineResult(index, scope.from);
       if (lineCss !== null) {
