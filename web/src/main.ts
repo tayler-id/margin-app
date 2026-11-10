@@ -20,6 +20,7 @@ import { schemaCheck, schemaDefault } from "./editor/schema";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
+import { pasteMenu } from "./editor/paste-menu";
 import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
@@ -440,6 +441,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       completion,
       following,
       richPaste,
+      pasteMenu,
       findInNote,
       outlineInNote,
       selectionPopover,

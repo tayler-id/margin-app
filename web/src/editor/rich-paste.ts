@@ -2,6 +2,7 @@ import { EditorView } from "@codemirror/view";
 import TurndownService from "turndown";
 import { highlightedCodeBlock, taskListItems } from "turndown-plugin-gfm";
 import { inCode } from "./paste";
+import { insertPaste } from "./paste-menu";
 
 /** Elements whose meaning Markdown can carry. HTML with none of them pastes as its plain text. */
 const markup = "h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,hr,img,a[href],strong,b,em,i,del,s,strike,code";
@@ -30,7 +31,10 @@ function fenceFor(code: string): string {
   return "`".repeat(Math.max(3, longest + 1));
 }
 
-function converter(): TurndownService {
+/** Clean Markdown keeps a paste's structure and drops its styling (M15.5). */
+export type PasteStyle = "keep" | "clean";
+
+function converter(style: PasteStyle): TurndownService {
   const service = new TurndownService({
     headingStyle: "atx",
     hr: "---",
@@ -95,17 +99,22 @@ function converter(): TurndownService {
       return `\n\n${caption ? `${caption}\n\n` : ""}${table}\n\n`;
     },
   });
+  if (style === "clean") {
+    // Added last, so these come before the rules above.
+    service.addRule("cleanInline", { filter: (node) => node.matches("strong, b, em, i, del, s, strike") || styledSpan(node), replacement: (content) => content });
+    service.addRule("cleanImage", { filter: "img", replacement: (_content, node) => node.getAttribute("alt") ?? "" });
+  }
   return service;
 }
 
-let shared: TurndownService | undefined;
+const shared: Partial<Record<PasteStyle, TurndownService>> = {};
 
 /**
  * Markdown for HTML from the clipboard, or null when plain text says it better: HTML with no
  * element Markdown can show, or a code editor's copy, whose indents conversion would collapse.
  * DOMParser builds an inert document, so nothing in the HTML runs or loads.
  */
-export function htmlToMarkdown(html: string): string | null {
+export function htmlToMarkdown(html: string, style: PasteStyle = "keep"): string | null {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   for (const node of body.querySelectorAll("br.Apple-interchange-newline")) node.remove();
   // WebKit hands a paste over with every space as a non-breaking one. Plain spaces keep the
@@ -116,12 +125,13 @@ export function htmlToMarkdown(html: string): string | null {
   const elements = [...body.querySelectorAll("*")];
   const meaningful = elements.some((node) => (node.matches(markup) && !docsWrapper(node)) || styledSpan(node)) || body.querySelectorAll("p").length > 1;
   if (!meaningful) return null;
-  shared ??= converter();
-  return shared.turndown(body);
+  shared[style] ??= converter(style);
+  return shared[style].turndown(body);
 }
 
 /**
- * ⌘V with HTML on the clipboard inserts Markdown converted from it. A paste into code or a link,
+ * ⌘V with HTML on the clipboard inserts Markdown converted from it, and the paste menu offers it
+ * as Clean Markdown or plain text until the next edit. A paste into code or a link,
  * a paste with an image (the image paste takes it), and HTML that plain text says better go
  * through as plain text. ⌥⇧⌘V reaches here with plain text only.
  */
@@ -133,7 +143,8 @@ export const richPaste = EditorView.domEventHandlers({
     if (state.selection.ranges.some((range) => inCode(state, range.from, 1) || inCode(state, range.to, -1))) return false;
     const markdown = htmlToMarkdown(html);
     if (markdown === null || markdown.trim() === "") return false;
-    view.dispatch(state.replaceSelection(markdown), { scrollIntoView: true, userEvent: "input.paste" });
+    const plain = event.clipboardData?.getData("text/plain") || (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "");
+    insertPaste(view, markdown, { chosen: "keep", texts: { keep: markdown, clean: htmlToMarkdown(html, "clean") ?? markdown, plain } });
     return true;
   },
 });

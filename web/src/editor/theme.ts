@@ -38,6 +38,27 @@ export const theme = EditorView.theme({
     boxShadow: "0 6px 20px rgba(0, 0, 0, 0.14)",
   },
   ".cm-popover[hidden]": { display: "none" },
+  // The paste menu (M15.5), on the popover's surface. The reading the paste holds is the chosen one.
+  ".cm-tooltip.cm-paste-menu": {
+    display: "flex",
+    gap: "2px",
+    padding: "3px",
+    border: "1px solid var(--hairline)",
+    borderRadius: "8px",
+    backgroundColor: "var(--sheet-surface)",
+    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.14)",
+  },
+  ".cm-paste-menu button": {
+    padding: "3px 8px",
+    border: "none",
+    borderRadius: "5px",
+    background: "none",
+    color: "var(--secondary-label)",
+    font: "12px -apple-system, system-ui, sans-serif",
+    cursor: "default",
+  },
+  ".cm-paste-menu button:hover": { backgroundColor: "var(--field-surface)" },
+  '.cm-paste-menu button[aria-pressed="true"]': { backgroundColor: "var(--chosen)", color: "var(--label)", fontWeight: "600" },
   ".cm-popover button": {
     display: "flex",
     alignItems: "center",
