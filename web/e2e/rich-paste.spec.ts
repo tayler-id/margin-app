@@ -209,3 +209,9 @@ test("code in <pre><code class=\"language-swift\"> keeps swift on its fence", as
   await paste(page, { html: '<pre><code class="language-swift">let a = 1\nprint(a)\n</code></pre>', plain: "let a = 1\nprint(a)" });
   expect(await noteText(page)).toBe("```swift\nlet a = 1\nprint(a)\n```");
 });
+
+test("cells pasted after text on a line start a table on a line of their own, and text after the caret moves below it", async ({ page }) => {
+  await openNote(page, "Totals: |after");
+  await paste(page, { plain: "a\tb\nc\td" });
+  expect(await noteText(page)).toBe("Totals: \n\n| a | b |\n| --- | --- |\n| c | d |\n\nafter");
+});

@@ -8,7 +8,9 @@ export function tsvTable(text: string): string | null {
   if (rows.length < 2 || rows.every((row) => row.startsWith("\t"))) return null;
   const width = rows[0]?.split("\t").length ?? 0;
   if (width < 2 || rows.some((row) => row.split("\t").length !== width)) return null;
-  const line = (row: string) => `| ${row.split("\t").map((cell) => cell.trim().replace(/\|/g, "\\|")).join(" | ")} |`;
+  // A backslash before a pipe is escaped first, so the pipe's own escape stays one.
+  const cellOf = (cell: string) => cell.trim().replace(/\\(?=\|)/g, "\\\\").replace(/\|/g, "\\|");
+  const line = (row: string) => `| ${row.split("\t").map(cellOf).join(" | ")} |`;
   const [heading = "", ...body] = rows;
   return [line(heading), `| ${Array(width).fill("---").join(" | ")} |`, ...body.map(line)].join("\n");
 }

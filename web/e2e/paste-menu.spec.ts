@@ -47,7 +47,11 @@ test("a rich paste shows the menu under the caret with Keep Formatting chosen, a
   expect(caret.below).toBe(true);
   await menu(page).getByRole("button", { name: "Plain Text" }).click();
   expect(await noteText(page)).toBe(before + plain);
-  await expect(menu(page)).toHaveCount(0);
+  // The menu stays with the new reading chosen, so another choice replaces it (M15.F3).
+  await expect(menu(page).locator('[aria-pressed="true"]')).toHaveText("Plain Text");
+  await menu(page).getByRole("button", { name: "Clean Markdown" }).click();
+  expect(await noteText(page)).toBe(before + clean);
+  await expect(menu(page).locator('[aria-pressed="true"]')).toHaveText("Clean Markdown");
   await page.keyboard.press("Meta+z");
   expect(await noteText(page)).toBe(before);
 });

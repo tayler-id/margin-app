@@ -147,8 +147,13 @@ export const richPaste = EditorView.domEventHandlers({
     if (!html) {
       // Numbers and Excel cells arrive as tab-separated text with no HTML (M15.6).
       const plain = event.clipboardData?.getData("text/plain") ?? "";
-      const table = tsvTable(plain);
-      if (table === null) return false;
+      const found = tsvTable(plain);
+      if (found === null) return false;
+      // A table needs lines of its own, so text around the caret moves above and below it.
+      const { from, to } = state.selection.main;
+      const before = state.doc.lineAt(from);
+      const after = state.doc.lineAt(to);
+      const table = `${state.sliceDoc(before.from, from).trim() === "" ? "" : "\n\n"}${found}${state.sliceDoc(to, after.to).trim() === "" ? "" : "\n\n"}`;
       insertPaste(view, table, { chosen: "keep", texts: { keep: table, clean: table, plain } });
       return true;
     }

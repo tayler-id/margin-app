@@ -11,6 +11,8 @@ test("cells from Numbers or Excel become a pipe table, the first row its heading
 
 test("a pipe in a cell is escaped, an empty cell stays a cell, and spaces round a cell go", () => {
   expect(tsvTable("Name\tNote\n a|b \t\nc\td | e")).toBe("| Name | Note |\n| --- | --- |\n| a\\|b |  |\n| c | d \\| e |");
+  // A cell that holds a backslash before a pipe keeps both, and stays one cell (M15.F3).
+  expect(tsvTable("a\\|b\tc\nd\te")).toBe("| a\\\\\\|b | c |\n| --- | --- |\n| d | e |");
 });
 
 test("text that is not cells stays as it is", () => {

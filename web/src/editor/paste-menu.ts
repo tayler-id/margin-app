@@ -39,12 +39,15 @@ export function insertPaste(view: EditorView, text: string, record?: Omit<PasteR
   });
 }
 
-/** Puts `choice`'s text where the paste went: the paste is undone and the choice pasted in its place. */
+/**
+ * Puts `choice`'s text where the paste went: the paste is undone and the choice pasted in its
+ * place, and the menu stays with that reading chosen, so another choice replaces it in turn.
+ */
 function choose(view: EditorView, choice: PasteChoice): void {
   const record = view.state.field(pasted, false);
   if (!record) return;
   undo(view);
-  insertPaste(view, record.texts[choice]);
+  insertPaste(view, record.texts[choice], { chosen: choice, texts: record.texts });
   view.focus();
 }
 
