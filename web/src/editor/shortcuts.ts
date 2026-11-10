@@ -13,6 +13,7 @@ import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTa
 import { continueList, indentListItems, outdentListItems } from "./lists";
 import { closeOutline, openOutline } from "./outline";
 import { foldSection } from "./folding";
+import { moveSectionDown, moveSectionUp } from "./sections";
 import { closePopover } from "./popover";
 import { compareWithDatabase } from "./compare-schema";
 import { importSchema } from "./import-schema";
@@ -68,6 +69,8 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.useSelection": { run: useSelection },
   "editor.outline": { run: openOutline },
   "editor.foldSection": { run: foldSection },
+  "editor.moveSectionUp": { run: moveSectionUp },
+  "editor.moveSectionDown": { run: moveSectionDown },
   "editor.unfoldSection": { run: unfoldCode },
   "editor.unfoldAll": { run: unfoldAll },
   "editor.closeFind": { run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },

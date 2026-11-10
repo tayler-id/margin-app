@@ -26,7 +26,7 @@ import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
 import { acrossDone, acrossText } from "./ai/across";
 import { askDone, askText } from "./ai/ask";
-import { authorship, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
+import { authorship, authorshipHistory, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
@@ -439,6 +439,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       steadyFirstClick,
       proposal,
       authorship,
+      authorshipHistory,
       reviewInNote,
       comparison,
       baseViews,

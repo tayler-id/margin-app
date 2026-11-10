@@ -1,3 +1,4 @@
+import { invertedEffects } from "@codemirror/commands";
 import { Annotation, type EditorState, StateEffect, StateField, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView } from "@codemirror/view";
 import type { AuthorshipSource, AuthorshipSpan } from "../bridge/protocol";
@@ -81,6 +82,15 @@ export const authorship = StateField.define<Authorship>({
       return shown ? Decoration.set(spans.filter(({ source }) => source.kind === "ai").map(({ from, to }) => dim.range(from, to))) : Decoration.none;
     }),
 });
+
+/**
+ * Lets ⌘Z and ⇧⌘Z take back the spans an edit set with restoreAuthorship, as a section move does.
+ * Only an edit that changed the text, so restoring a note's saved spans on open never joins the
+ * history.
+ */
+export const authorshipHistory = invertedEffects.of((tr) =>
+  tr.docChanged && tr.effects.some((effect) => effect.is(restoreAuthorship)) ? [restoreAuthorship.of(tr.startState.field(authorship).spans)] : [],
+);
 
 /** What a save writes beside the note. Undefined for a note that has never had a span. */
 export function savedAuthorship(state: EditorState): AuthorshipSpan[] | undefined {

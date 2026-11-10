@@ -5,6 +5,7 @@ import { formats } from "../editor/popover";
 import { editorShortcuts } from "../editor/shortcuts";
 import { slashItems } from "../editor/slash";
 import { allCommands, keyLabel, resolvedKeys, setNativeCommands, setUserBindings } from "./registry";
+import { resolveKeys } from "./keys";
 import { editorCommands } from "./table";
 
 afterEach(() => {
@@ -35,6 +36,8 @@ const before: readonly (readonly [string | undefined, string, string, string, bo
   ["Mod-Shift-t", "⇧⌘T", "Task item", "Blocks"],
   ["Mod-Shift-l", "⇧⌘L", "Toggle the checkbox", "Blocks"],
   ["Mod-Shift-k", "⇧⌘K", "Fenced code block", "Blocks"],
+  ["Mod-Alt-ArrowUp", "⌥⌘↑", "Move section up", "Blocks"],
+  ["Mod-Alt-ArrowDown", "⌥⌘↓", "Move section down", "Blocks"],
   ["Mod-Shift-Enter", "⇧⌘↩", "Run SQL block", "Blocks", false],
   ["Mod-f", "⌘F", "Find", "Find"],
   ["Mod-Alt-f", "⌥⌘F", "Find and replace", "Find"],
@@ -57,6 +60,10 @@ test("the editor's keys, labels, order and groups are what the hand-written tabl
 test("every row with a key runs something, and only gestures have no key", () => {
   expect(editorShortcuts.filter(({ key, run }) => Boolean(key) !== Boolean(run)).map(({ action }) => action)).toEqual([]);
   expect(editorCommands.filter(({ defaultKeys }) => defaultKeys.length === 0).map(({ title }) => title)).toEqual(["Open a link", "Link to a note"]);
+});
+
+test("no default editor chord is one macOS's text system keeps", () => {
+  expect(resolveKeys(allCommands(), { version: 1, bindings: {} }).textSystem.map(({ id }) => id)).toEqual([]);
 });
 
 test("the palette lists Unfold all sections, which has no key", () => {

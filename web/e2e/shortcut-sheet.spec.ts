@@ -25,6 +25,8 @@ const editorGroups: [string, string[]][] = [
       "Task item⇧⌘T",
       "Toggle the checkbox⇧⌘L",
       "Fenced code block⇧⌘K",
+      "Move section up⌥⌘↑",
+      "Move section down⌥⌘↓",
       "Run SQL block⇧⌘↩",
     ],
   ],

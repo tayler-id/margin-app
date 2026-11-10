@@ -1,7 +1,7 @@
 import { EditorState } from "@codemirror/state";
 import { describe, expect, test } from "vitest";
 import type { AuthorshipSource, AuthorshipSpan } from "../bridge/protocol";
-import { aiWritten, authorship, reanchor, restoreAuthorship, savedAuthorship } from "./authorship";
+import { aiWritten, authorship, authorshipHistory, reanchor, restoreAuthorship, savedAuthorship } from "./authorship";
 
 const ai: AuthorshipSource = { kind: "ai", provider: "claude", model: "claude-opus-5-5", at: "2026-11-06T12:00:00.000Z" };
 const you: AuthorshipSource = { kind: "you" };
@@ -75,6 +75,15 @@ describe("what a note records", () => {
   test("a span from the file restores, and saves again with its text", () => {
     const span = { from: 4, to: 7, source: ai };
     const state = open("one two").update({ effects: restoreAuthorship.of([span]) }).state;
+    expect(savedAuthorship(state)).toEqual([{ ...span, quote: "two" }]);
+  });
+
+  test("restoring the spans a note opens with is not a step ⌘Z takes back", async () => {
+    const { history, undo } = await import("@codemirror/commands");
+    const span = { from: 4, to: 7, source: ai };
+    let state = EditorState.create({ doc: "one two", extensions: [authorship, authorshipHistory, history()] });
+    state = state.update({ effects: restoreAuthorship.of([span]) }).state;
+    undo({ state, dispatch: (tr) => (state = tr.state) });
     expect(savedAuthorship(state)).toEqual([{ ...span, quote: "two" }]);
   });
 
