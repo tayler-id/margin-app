@@ -245,6 +245,69 @@ body {
   display: none;
 }
 
+/* M16.2: the notes that link here, and their list above the footer, on the popover's surface. */
+.counts {
+  position: relative;
+}
+
+.counts-backlinks {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  cursor: default;
+}
+
+.counts-backlinks:hover {
+  color: var(--label);
+}
+
+.counts-backlinks[hidden] {
+  display: none;
+}
+
+.backlinks-list {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 4px);
+  z-index: 400;
+  min-width: 200px;
+  max-width: 320px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 3px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background-color: var(--sheet-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  line-height: 1.3;
+  outline: none;
+}
+
+.backlinks-list [role="option"] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+
+.backlinks-list [aria-selected="true"] {
+  background-color: var(--chosen);
+}
+
+.backlinks-title {
+  color: var(--label);
+  font-size: 13px;
+}
+
+.backlinks-folder {
+  margin-left: auto;
+  color: var(--tertiary-label);
+  font-size: 11px;
+}
+
 /* M14.15: the total of the calc scope at the caret, or of the selection. A click copies it. */
 .counts-total {
   display: inline-flex;

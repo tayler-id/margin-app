@@ -416,6 +416,32 @@ final class AppModelTests: XCTestCase {
         await model.apply(FolderEvents(paths: [root.appendingPathComponent(name).path], rescan: false))
     }
 
+    private var backlinksSent: [Backlinks] { editor.sent.compactMap { if case .backlinks(let sent) = $0 { sent } else { nil } } }
+
+    /// M16.2: the open note's backlinks reach the page after it opens, when it has any, and again
+    /// whenever a delivery changes them; a note with none sends nothing.
+    func testTheOpenNotesBacklinksReachThePageAndFollowEdits() async throws {
+        await model.stopWatching()
+        let a = NoteID(relativePath: "A.md"), b = NoteID(relativePath: "B.md"), c = NoteID(relativePath: "Folder/C.md")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Folder"), withIntermediateDirectories: true)
+        try Data("see [[A]]\n".utf8).write(to: root.appendingPathComponent(c.relativePath))
+        await changed(c.relativePath)
+        editor.sent = []
+        await model.open(a)
+        XCTAssertEqual(backlinksSent, [Backlinks(id: a, notes: [BacklinkNote(id: c, title: "C", folder: "Folder")])])
+        try Data("no link now\n".utf8).write(to: root.appendingPathComponent(c.relativePath))
+        await changed(c.relativePath)
+        XCTAssertEqual(backlinksSent.last, Backlinks(id: a, notes: []))
+        let before = backlinksSent.count
+        await model.open(b)
+        XCTAssertEqual(backlinksSent.count, before, "a note no other links to sends nothing")
+        try Data("about [[B]]\n".utf8).write(to: root.appendingPathComponent(c.relativePath))
+        await changed(c.relativePath)
+        XCTAssertEqual(backlinksSent.last, Backlinks(id: b, notes: [BacklinkNote(id: c, title: "C", folder: "Folder")]))
+        await changed(c.relativePath)
+        XCTAssertEqual(backlinksSent.count, before + 1, "an unchanged list is not sent again")
+    }
+
     private var definitionsSent: [String] { editor.sent.compactMap { if case .calcDefinitions(let sent) = $0 { sent.text } else { nil } } }
 
     /// On 2026-11-09 iCloud Drive stalled ~/Documents, and FSEventStreamCreate, which opens every

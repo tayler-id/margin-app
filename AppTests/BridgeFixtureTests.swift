@@ -58,6 +58,7 @@ final class BridgeFixtureTests: XCTestCase {
                 region: CalcRegion(locale: "de-DE", timeZone: "Europe/Berlin", decimal: ",", group: "."), calcNotation: false, calcPlaces: 2))),
             "renderHTML": .renderHTML,
             "markdownBundle": .markdownBundle,
+            "backlinks": .backlinks(Backlinks(id: cafe, notes: [BacklinkNote(id: NoteID(relativePath: "Plan.md"), title: "Plan", folder: ""), BacklinkNote(id: NoteID(relativePath: "Projects/Trip.md"), title: "Trip", folder: "Projects")])),
             "calcDefinitions": .calcDefinitions(CalcDefinitions(text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n")),
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
             "commands": .commands(Commands(list: [

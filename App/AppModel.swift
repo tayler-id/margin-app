@@ -448,6 +448,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let authorship = await store.authorship(of: id)
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
             log.notice("opened \(id.relativePath, privacy: .public)")
+            backlinksSent = nil
+            await sendBacklinks()
             onOpened?(id)
         } catch let missing as NotDownloaded {
             openNote = missing.id
@@ -1071,6 +1073,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason, authorship: authorship)))
             // A reloaded page starts in edit mode.
             if mode != .edit { _ = try? await editor.send(.setMode(SetMode(mode: mode))) }
+            backlinksSent = nil
+            await sendBacklinks()
         } catch {
             log.error("could not show \(id.relativePath, privacy: .public) again: \(String(describing: error), privacy: .public)")
         }
@@ -1500,6 +1504,27 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// editor, so the page draws its bases again whenever the index changes (M28.F2).
     private func notesChanged() async {
         _ = try? await editor.send(.notesChanged)
+        await sendBacklinks()
+    }
+
+    /// The open note and the backlinks the page last heard for it (M16.2).
+    private var backlinksSent: (note: NoteID, links: [NoteID])?
+
+    /// The notes that link to the open note, sent after it opens when it has any, since the page
+    /// clears its list on every open, and again whenever they change.
+    func sendBacklinks() async {
+        guard let id = openNote else { return }
+        let links = await index.backlinks(to: id)
+        if let sent = backlinksSent, sent.note == id, sent.links == links { return }
+        let opened = backlinksSent?.note != id
+        backlinksSent = (id, links)
+        if opened, links.isEmpty { return }
+        let notes = links.map { link in
+            let meta = self.notes.first { $0.id == link }
+            let title = meta?.title ?? ((link.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+            return BacklinkNote(id: link, title: title, folder: meta?.folder ?? (link.relativePath as NSString).deletingLastPathComponent)
+        }
+        _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes)))
     }
 
     private func apply(_ events: FolderEvents, from store: NoteStore) async {

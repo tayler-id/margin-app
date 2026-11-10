@@ -33,6 +33,7 @@ import { comparison } from "./editor/compare-schema";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
 import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
+import { BacklinksFooter } from "./editor/backlinks";
 import { annotateAnswers, previewLineOf } from "./preview/calc-answers";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
@@ -293,7 +294,12 @@ countsTotal.addEventListener("click", () => {
     totalValue.textContent = totalShown;
   }, 1000);
 });
-counts.append(countsScope, countsText, countsTotal);
+// M16.2: the notes that link to the open one, which native sends when it has any.
+const backlinks = new BacklinksFooter(
+  (id) => void post({ type: "openNote", id }),
+  () => view.focus(),
+);
+counts.append(countsScope, countsText, countsTotal, backlinks.button);
 
 function showTotal(state: EditorState): void {
   const found = footerTotal(state);
@@ -610,6 +616,7 @@ connect((message: NativeToWeb) => {
       scheduler.cancel();
       if (current.id !== "") states.set(current.id, view.state);
       current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0, inFlight: 0 };
+      backlinks.clear();
       setWholeBase(message.id.toLowerCase().endsWith(".base"));
       fallbackProfile = message.profile;
       activeProfile = profileOf(message.text, message.profile);
@@ -729,6 +736,9 @@ connect((message: NativeToWeb) => {
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
     case "markdownBundle":
       return markdownBundle(current.id, view.state.doc.toString(), activeProfile);
+    case "backlinks":
+      backlinks.set(message.id, current.id, message.notes);
+      return null;
     case "readBaseFilter":
       return savedFilter(message.text);
     case "calcDefinitions":

@@ -215,6 +215,8 @@ export type NativeToWeb =
   | { type: "renderHTML" }
   /** Asks for the open note as Markdown with its images pointed at `attachments/`, for Export as Markdown (M15.3). */
   | { type: "markdownBundle" }
+  /** The notes that link to `id`, the open note, for the footer (M16.2). */
+  | { type: "backlinks"; id: NoteId; notes: BacklinkNote[] }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
   | { type: "readBaseFilter"; text: string }
   /** Native's menu items and search field keys, sent when the page says ready. */
@@ -576,6 +578,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "renderHTML":
     case "markdownBundle":
       return r.done({ type });
+    case "backlinks":
+      return r.done({ type, id: r.string("id"), notes: r.objects("notes", (note) => ({ id: note.string("id"), title: note.string("title"), folder: note.string("folder") })) });
     case "readBaseFilter":
       return r.done({ type, text: r.string("text") });
     case "calcDefinitions":
@@ -735,6 +739,13 @@ export function decodeRenderedHTML(json: unknown): RenderedHTML {
   if (!isFields(json)) throw new BridgeError("renderHTML reply must be an object");
   const r = new Reader(json, "renderHTML reply");
   return r.done({ title: r.string("title"), html: r.string("html"), text: r.string("text") });
+}
+
+/** A note that links to the open one, for the footer's list (M16.2). */
+export interface BacklinkNote {
+  readonly id: NoteId;
+  readonly title: string;
+  readonly folder: string;
 }
 
 /** An image the note shows: its path in the notes folder and its file name in the bundle's `attachments/`. */

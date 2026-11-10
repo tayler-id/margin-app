@@ -63,6 +63,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   runCommand: { type: "runCommand", name: "toggleBold" },
   renderHTML: { type: "renderHTML" },
   markdownBundle: { type: "markdownBundle" },
+  backlinks: { type: "backlinks", id: "Journal/Café.md", notes: [{ id: "Plan.md", title: "Plan", folder: "" }, { id: "Projects/Trip.md", title: "Trip", folder: "Projects" }] },
   calcDefinitions: { type: "calcDefinitions", text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n" },
   readBaseFilter: { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' },
   commands: {

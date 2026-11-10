@@ -388,6 +388,19 @@ struct MarkdownBundle: Codable, Equatable, Sendable {
     var images: [BundleImage]
 }
 
+/// A note that links to the open one, for the footer's list (M16.2).
+struct BacklinkNote: Codable, Equatable, Sendable {
+    var id: NoteID
+    var title: String
+    var folder: String
+}
+
+/// The notes that link to `id`, the open note (M16.2).
+struct Backlinks: Codable, Equatable, Sendable {
+    var id: NoteID
+    var notes: [BacklinkNote]
+}
+
 /// A menu-driven editor command. `text` is the query for find and findAndReplace.
 struct RunCommand: Codable, Equatable, Sendable {
     var name: String
@@ -439,6 +452,8 @@ enum NativeToWeb: Equatable, Sendable {
     case renderHTML
     /// Asks the page for the open note as Markdown with its images pointed at `attachments/` (M15.3).
     case markdownBundle
+    /// The notes that link to the open note, for the footer (M16.2).
+    case backlinks(Backlinks)
     /// Asks the page for a base's filter, for a saved search (M28.8).
     case readBaseFilter(ReadBaseFilter)
 }
@@ -646,6 +661,7 @@ extension NativeToWeb: Codable {
         case "setAI": self = .setAI(try SetAI(from: decoder))
         case "renderHTML": self = .renderHTML
         case "markdownBundle": self = .markdownBundle
+        case "backlinks": self = .backlinks(try decodeStrict(Backlinks.self, from: decoder, envelope: ["type"]))
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         default: throw unknownType(type, in: decoder)
         }
@@ -725,6 +741,9 @@ extension NativeToWeb: Codable {
             try container.encode("renderHTML", forKey: .type)
         case .markdownBundle:
             try container.encode("markdownBundle", forKey: .type)
+        case .backlinks(let payload):
+            try container.encode("backlinks", forKey: .type)
+            try payload.encode(to: encoder)
         case .readBaseFilter(let payload):
             try container.encode("readBaseFilter", forKey: .type)
             try payload.encode(to: encoder)
