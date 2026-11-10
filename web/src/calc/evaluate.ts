@@ -1149,6 +1149,8 @@ type Line =
   | { readonly kind: "total"; readonly op: "sum" | "average" | "subtotal" }
   | { readonly kind: "expression"; readonly text: string; readonly assign?: { readonly name: string; readonly raw: string; readonly op: "=" | "+=" | "-=" }; readonly wholeTime?: true; readonly pattern?: string }
   | { readonly kind: "difference"; readonly a: Zone; readonly b: Zone }
+  /** `time in Chicago`: the place's clock now. */
+  | { readonly kind: "place"; readonly zone: Zone }
   /** A custom unit: `1 watermelon = 20 lb` holds the quantity, and `operation = new unit` none. */
   | { readonly kind: "unit"; readonly name: string; readonly text?: string };
 
@@ -1170,6 +1172,12 @@ function lineOf(raw: string): Line {
     const a = zoneNamed(words(difference[1] ?? ""));
     const b = zoneNamed(words(difference[2] ?? ""));
     if (a && b) return { kind: "difference", a: a.zone, b: b.zone };
+  }
+  // `time in Chicago`, `current time in Tokyo`, `what time is it in Sydney` and `now in Tokyo`.
+  const place = /^\s*(?:what\s+time\s+is\s+it|(?:the\s+)?(?:current\s+)?time|now)\s+in\s+(.+?)\s*\??\s*$/i.exec(text);
+  if (place) {
+    const found = zoneNamed((place[1] ?? "").toLowerCase().split(/\s+|(?=[+-])|(?<=[+-])/).filter((part) => part !== ""));
+    if (found) return { kind: "place", zone: found.zone };
   }
   // Soulver's `time to upload 3GB at 10 MB/s` answers in the largest whole time unit.
   const transfer = /^\s*time to (?:upload|download|copy|transfer|send|move)\s+(.+)$/i.exec(text);
@@ -1534,7 +1542,7 @@ const blockEdge = (raw: string): boolean => {
 const plainLine = (raw: string): boolean => {
   if (blockEdge(raw)) return false;
   const line = lineOf(raw);
-  return line.kind === "none" || line.kind === "total" || line.kind === "difference" || (line.kind === "expression" && line.assign === undefined);
+  return line.kind === "none" || line.kind === "total" || line.kind === "difference" || line.kind === "place" || (line.kind === "expression" && line.assign === undefined);
 };
 
 /** Whether a line may read the one above it, through `prev` or by starting with an operator, read wide so no reader is missed. */
@@ -1646,6 +1654,11 @@ function sheet(
     }
     const line = lineOf(raw);
     if (line.kind === "none") return line;
+    if (line.kind === "place") {
+      const wall = wallAt(line.zone, clock.now);
+      const value: Value = { kind: "time", at: clock.now, zone: line.zone, read: { y: wall.y, m: wall.m, d: wall.d }, written: false };
+      return { kind: "answer", value, shown: shown(value, env), uses: [] };
+    }
     if (line.kind === "difference") {
       const value: Value = { kind: "duration", seconds: Math.abs(offsetAt(line.a, clock.now) - offsetAt(line.b, clock.now)) * 60, written: false };
       return { kind: "answer", value, shown: shown(value, env), uses: [] };

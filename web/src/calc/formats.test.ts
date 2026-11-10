@@ -43,9 +43,11 @@ const germanWords: Readonly<Record<string, string>> = {
   "10:00 am": "10:00",
   "8:00 am": "08:00",
   "11:30 pm": "23:30",
+  "7:00 pm": "19:00",
+  "2:00 am": "02:00",
 };
 
-const built: readonly CalcBox[] = ["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.8b", "M14.9", "M14.9b", "M14.10", "M14.11", "M14.18", "M14.19", "M14.20"];
+const built: readonly CalcBox[] = ["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.8b", "M14.9", "M14.9b", "M14.10", "M14.11", "M14.18", "M14.19", "M14.20", "M14.21"];
 const everyRow = calcTopics.flatMap(({ examples }) => examples.filter((example) => built.includes(example.box))).map((example) => [example.lines.map(([line]) => line).join(" / "), example] as const);
 const envIn = (locale: string, example: CalcExample): Env => ({
   locale,

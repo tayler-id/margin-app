@@ -5,7 +5,7 @@ import type { Snapshot } from "./currencies";
  * shows. `make calc-doc` writes docs/calc.md from this table, and each M14 box runs the rows it names.
  */
 
-export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13" | "M14.18" | "M14.19" | "M14.20";
+export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13" | "M14.18" | "M14.19" | "M14.20" | "M14.21";
 
 /** Margin's answer where it differs from the page's, and why. */
 export interface Differs {
@@ -667,6 +667,25 @@ export const calcTopics: readonly CalcTopic[] = [
         box: "M14.20",
         worked: true,
         draw: 0.5,
+      },
+    ],
+  },
+  // The pages' own `Time in Chicago` and `time in Paris` stay left out, as they show the clock when each page was written.
+  {
+    topic: "A place's time now",
+    source: soulver("syntax-reference/time/time-zones-and-cities"),
+    examples: [
+      {
+        lines: [
+          ["time in Chicago", "7:00 pm"],
+          ["time in Paris", "2:00 am"],
+          ["current time in Tokyo", "10:00 am"],
+        ],
+        box: "M14.21",
+        worked: true,
+        now: "2025-01-15T12:00:00+11:00",
+        zone: "Australia/Sydney",
+        locale: "en_AU",
       },
     ],
   },
