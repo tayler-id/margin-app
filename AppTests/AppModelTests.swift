@@ -463,6 +463,59 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(model.definitionsNote)
     }
 
+    /// M14.F4: the definitions note belongs to the folder it was picked in, so another folder's
+    /// note at the same path never applies, and coming back brings it back.
+    func testTheDefinitionsNoteBelongsToTheFolderItWasPickedIn() async throws {
+        await model.setDefinitions("A.md")
+        XCTAssertEqual(definitionsSent, ["alpha\n"])
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data("tax = 99%\n".utf8).write(to: other.appendingPathComponent("A.md"))
+        try await model.choose(other, remember: false)
+        XCTAssertNil(model.definitionsNote)
+        XCTAssertEqual(definitionsSent, ["alpha\n", ""], "the page drops the other folder's definitions")
+        let third = root.appendingPathExtension("third")
+        try FileManager.default.createDirectory(at: third, withIntermediateDirectories: true)
+        try await model.choose(third, remember: false)
+        XCTAssertEqual(definitionsSent, ["alpha\n", ""], "a page with no definitions gets no second clear")
+        try await model.choose(root, remember: false)
+        XCTAssertEqual(model.definitionsNote, "A.md")
+        XCTAssertEqual(definitionsSent.last, "alpha\n")
+    }
+
+    /// M14.F4: renaming the definitions note in Margin keeps it the definitions note under its new name.
+    func testRenamingTheDefinitionsNoteInMarginKeepsIt() async throws {
+        await model.setDefinitions("A.md")
+        let renamed = await model.rename(NoteID(relativePath: "A.md"), to: "Rates")
+        XCTAssertEqual(renamed?.to, NoteID(relativePath: "Rates.md"))
+        XCTAssertEqual(model.definitionsNote, "Rates.md")
+        await model.stopWatching()
+        try Data("rate = 5%\n".utf8).write(to: root.appendingPathComponent("Rates.md"))
+        await changed("Rates.md")
+        XCTAssertEqual(definitionsSent.last, "rate = 5%\n")
+    }
+
+    /// M14.F4: a definitions note saved before M14.F4 recorded no folder, and belongs to the first folder opened.
+    func testADefinitionsNoteSavedWithoutAFolderBelongsToTheFirstFolderOpened() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "AppModelTests-\(UUID().uuidString)"))
+        defaults.set("A.md", forKey: "calcDefinitions")
+        let earlier = FakeEditor()
+        let opened = AppModel(editor: earlier, settings: AppSettings(defaults: defaults))
+        opened.startDownload = { _ in }
+        opened.snapshotsBase = root.appendingPathExtension("snapshots")
+        try await opened.choose(root, remember: false)
+        XCTAssertEqual(opened.definitionsNote, "A.md")
+        let sentEarlier = earlier.sent.compactMap { message -> String? in
+            if case .calcDefinitions(let sent) = message { return sent.text }
+            return nil
+        }
+        XCTAssertEqual(sentEarlier.last, "alpha\n")
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try await opened.choose(other, remember: false)
+        XCTAssertNil(opened.definitionsNote)
+    }
+
     func testAnOutsideEditReloadsTheOpenNoteInPlace() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         await model.stopWatching()

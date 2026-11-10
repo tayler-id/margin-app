@@ -958,8 +958,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.commands(Commands(list: NativeCommands.all())))
     }
 
-    /// The definitions note's path in the notes folder, nil when none is picked.
-    var definitionsNote: String? { settings.calcDefinitions }
+    /// Whether the page holds definitions text, so a folder without a definitions note clears it.
+    private var definitionsShown = false
+
+    /// The definitions note's path in the notes folder, nil when none is picked in this folder.
+    var definitionsNote: String? {
+        guard let path = settings.calcDefinitions, let folder, settings.calcDefinitionsFolder == PinStore.key(for: folder) else { return nil }
+        return path
+    }
 
     /// Takes a file chosen in Settings as the definitions note when it is a note in the notes folder,
     /// or says why not.
@@ -976,17 +982,22 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Picks the definitions note, or none, and sends its text to the page (M14.13).
     func setDefinitions(_ path: String?) async {
         settings.calcDefinitions = path
+        settings.calcDefinitionsFolder = path == nil ? nil : folder.map(PinStore.key(for:))
         await sendDefinitions(cleared: path == nil)
     }
 
     /// The definitions note's text for the page, empty when it cannot be read. A page starts with
     /// none, so with no note picked this sends only when the pick was just cleared.
     func sendDefinitions(cleared: Bool = false) async {
-        guard let path = settings.calcDefinitions else {
-            if cleared { _ = try? await editor.send(.calcDefinitions(CalcDefinitions(text: ""))) }
+        guard let path = definitionsNote else {
+            if cleared {
+                definitionsShown = false
+                _ = try? await editor.send(.calcDefinitions(CalcDefinitions(text: "")))
+            }
             return
         }
         let text = if let store, let note = try? await store.read(NoteID(relativePath: path)) { note.text } else { "" }
+        definitionsShown = !text.isEmpty
         _ = try? await editor.send(.calcDefinitions(CalcDefinitions(text: text)))
     }
 
@@ -1197,6 +1208,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return nil
         }
         guard renamed != id else { return nil }
+        if definitionsNote == id.relativePath { settings.calcDefinitions = renamed.relativePath }
         log.notice("renamed \(id.relativePath, privacy: .public) to \(renamed.relativePath, privacy: .public)")
         if openNote == id {
             openNote = renamed
@@ -1535,6 +1547,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         )
         self.store = store
         self.folder = folder
+        // A definitions note saved before M14.F4 recorded no folder, and belongs to the first one opened.
+        if settings.calcDefinitions != nil, settings.calcDefinitionsFolder == nil { settings.calcDefinitionsFolder = PinStore.key(for: folder) }
         lastAcross = []
         noteWrites = []
         lastBulk = []
@@ -1567,7 +1581,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
             await index.build(root: folder, notes: notes)
             await notesChanged()
-            await sendDefinitions()
+            // The page drops the last folder's definitions when this one has none.
+            await sendDefinitions(cleared: definitionsShown)
             startSemanticIndex()
             if !query.isEmpty { await search(query) }
         } catch {

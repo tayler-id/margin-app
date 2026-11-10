@@ -167,6 +167,13 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "calcDefinitions") }
     }
 
+    /// The notes folder the definitions note was picked in, by `PinStore.key(for:)`, so another
+    /// folder's note at the same path never applies (M14.F4).
+    var calcDefinitionsFolder: String? {
+        get { defaults.string(forKey: "calcDefinitionsFolder") }
+        set { defaults.set(newValue, forKey: "calcDefinitionsFolder") }
+    }
+
     var sqlDialect: SQLDialect {
         get { defaults.string(forKey: "sqlDialect").flatMap(SQLDialect.init(rawValue:)) ?? .postgresql17 }
         set { defaults.set(newValue.rawValue, forKey: "sqlDialect") }
