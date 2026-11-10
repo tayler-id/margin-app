@@ -2,6 +2,7 @@ import type { SyntaxNodeRef } from "@lezer/common";
 import { sheetFor, withAnswers } from "./editor/answers";
 import { editorParser } from "./editor/syntax";
 import type { ProfileName } from "./flavors/names";
+import { labelKey } from "./markdown-bundle";
 
 interface Edit {
   from: number;
@@ -12,8 +13,9 @@ interface Edit {
 /**
  * The note as plain text, for Export as Plain Text and Copy as Plain Text (M15.4). List markers,
  * task boxes and table cells stay, a table's cells split by tabs; heading, emphasis, code and quote
- * marks go, as do front matter, fence lines, a table's delimiter row and HTML tags; a link reads
- * `text (url)`, an image its alt text and a wikilink its alias or name; and each calc line ends in
+ * marks go, as do front matter, fence lines, a table's delimiter row, link definitions, HTML tags and
+ * script and style text, with a line that held only those; a link reads `text (url)`, a reference
+ * link through its definition, an image its alt text and a wikilink its alias or name; and each calc line ends in
  * ` | answer`, lined up in its scope, with none on a declaration, as D12 says.
  */
 export function plainText(text: string, profile: ProfileName): string {
@@ -55,13 +57,24 @@ export function plainText(text: string, profile: ProfileName): string {
     return found;
   };
 
-  editorParser(profile)
-    .parse(text)
-    .iterate({
+  const tree = editorParser(profile).parse(text);
+  const definitions = new Map<string, string>();
+  tree.iterate({
+    enter: (node) => {
+      if (node.name !== "LinkReference") return true;
+      const label = node.node.getChild("LinkLabel");
+      const url = node.node.getChild("URL");
+      const key = label === null ? "" : labelKey(text.slice(label.from + 1, label.to - 1));
+      if (url !== null && key !== "" && !definitions.has(key)) definitions.set(key, text.slice(url.from, url.to).replace(/^<(.*)>$/, "$1"));
+      return false;
+    },
+  });
+  tree.iterate({
       enter: (node) => {
         const parent = node.node.parent?.name;
         switch (node.name) {
           case "FrontMatter":
+          case "LinkReference":
           case "Comment":
           case "CommentBlock":
             drop(node.from, node.to);
@@ -92,7 +105,9 @@ export function plainText(text: string, profile: ProfileName): string {
             if (open === undefined || close === undefined) return true;
             const url = childrenOf(node, "URL")[0];
             const shown = text.slice(open.to, close.from);
-            const target = url === undefined ? "" : text.slice(url.from, url.to).replace(/^<(.*)>$/, "$1");
+            const label = childrenOf(node, "LinkLabel")[0];
+            const named = label === undefined ? "" : text.slice(label.from + 1, label.to - 1);
+            const target = url === undefined ? (definitions.get(labelKey(named === "" ? shown : named)) ?? "") : text.slice(url.from, url.to).replace(/^<(.*)>$/, "$1");
             cut(open.from, open.to);
             cut(close.from, node.to, target === "" || target === shown ? "" : ` (${target})`);
             return true;
@@ -115,9 +130,20 @@ export function plainText(text: string, profile: ProfileName): string {
           case "HTMLTag":
             cut(node.from, node.to);
             return false;
-          case "HTMLBlock":
-            for (const tag of text.slice(node.from, node.to).matchAll(/<[^>]*>/g)) cut(node.from + (tag.index ?? 0), node.from + (tag.index ?? 0) + tag[0].length);
+          case "HTMLBlock": {
+            // Script and style text is code, and a line that held only tags or code goes with them.
+            const block = text.slice(node.from, node.to);
+            const kept = block.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, (code) => code.replace(/[^\n]/g, "")).replace(/<[^>]*>/g, "");
+            const keptLines = kept.split("\n");
+            let at = node.from;
+            block.split("\n").forEach((line, index) => {
+              const left = keptLines[index] ?? "";
+              if (left.trim() === "" && line.trim() !== "") drop(at, at + line.length + 1);
+              else if (left !== line) cut(at, at + line.length, left);
+              at += line.length + 1;
+            });
             return false;
+          }
           case "TableDelimiter": {
             if (text.slice(node.from, node.to).includes("-")) {
               drop(node.from, node.to);

@@ -80,3 +80,22 @@ test("an embed reads as its file name, an HTML block as its text, an empty cell 
   expect(plainText("| a |  |\n| --- | --- |\n| b | c |", "all")).toBe("a\t\nb\tc");
   expect(plainText("[two\nlines](https://x.y) after", "all")).toBe("two\nlines (https://x.y) after");
 });
+
+test("a reference link reads text (url) and its definition goes, and an HTML block's script and style and its tag-only lines go (M15.F2)", () => {
+  const text = lines(
+    "See [a][r] and [b][] and [c].",
+    "",
+    "[r]: http://x.com",
+    '[b]: http://b.com "B"',
+    "[c]: <http://c.com>",
+    "",
+    "<div>",
+    "<script>x()</script>",
+    "<style>",
+    "p { color: red }",
+    "</style>",
+    "<p>hi</p>",
+    "</div>",
+  );
+  expect(plainText(text, "all")).toBe(lines("See a (http://x.com) and b (http://b.com) and c (http://c.com).", "", "", "hi"));
+});
