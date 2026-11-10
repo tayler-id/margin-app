@@ -34,6 +34,7 @@ import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
 import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
 import { BacklinksFooter } from "./editor/backlinks";
+import { headingFolds } from "./editor/folding";
 import { noteHealthPanel, setHealth } from "./editor/note-health";
 import { annotateAnswers, previewLineOf } from "./preview/calc-answers";
 import { calcNameSource } from "./editor/calc-names";
@@ -449,6 +450,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       following,
       richPaste,
       pasteMenu,
+      headingFolds,
       noteHealthPanel((target) => void post({ type: "openWikiLink", target, create: true })),
       findInNote,
       outlineInNote,

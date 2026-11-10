@@ -54,7 +54,7 @@ test("⌘/ shows every shortcut in groups by task, each row an action then its k
   await expect(sheet(page).locator("h3")).toHaveText(["Note", "View", "Edit", "Search field", ...editorGroups.map(([name]) => name), "Margin"]);
   const rows = (index: number) => sheet(page).locator("section").nth(index).locator(".sheet-row");
   await expect(rows(0)).toHaveText(["New Note⌘N", "Find Notes⌘L"]);
-  await expect(rows(1)).toHaveText(["Keyboard Shortcuts⌘/"]);
+  await expect(rows(1)).toHaveText(["Keyboard Shortcuts⌘/", "Fold section⌥⌘[", "Unfold section⌥⌘]"]);
   await expect(rows(2)).toHaveText(["Copy Answer⌥⇧⌘C"]);
   await expect(rows(3)).toHaveText(["Select the next note↓"]);
   for (const [index, [, expected]] of editorGroups.entries()) await expect(rows(index + 4)).toHaveText(expected);

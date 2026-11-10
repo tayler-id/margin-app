@@ -28,6 +28,9 @@ export const calcCommands: readonly CommandSpec[] = [
   { id: "calc.insertAnswer" as CommandId, title: "Insert Answer", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
 ];
 
+/** Opens every fold in the note (M16.6). It has no default key, so it lives in the palette. */
+export const foldCommands: readonly CommandSpec[] = [{ id: "editor.unfoldAll" as CommandId, title: "Unfold all sections", place: "editor", owner: "web", group: "View", defaultKeys: [] }];
+
 /** Every command the editor runs, in the order the shortcut sheet lists each group. */
 export const editorCommands: readonly CommandSpec[] = [
   row("continueList", "Continue a list or quote", "Lists", [chord("Enter")], fixed),
@@ -53,6 +56,8 @@ export const editorCommands: readonly CommandSpec[] = [
   row("findPrevious", "Find previous", "Find", [chord("g", "cmd", "shift")]),
   row("useSelection", "Use selection for find", "Find", [chord("e", "cmd")]),
   row("outline", "Outline", "Find", [chord("o", "cmd", "shift")]),
+  row("foldSection", "Fold section", "View", [chord("[", "cmd", "alt")]),
+  row("unfoldSection", "Unfold section", "View", [chord("]", "cmd", "alt")]),
   row("closeFind", "Close find or outline", "Find", [chord("Escape")], fixed),
   row("copyAnswer", "Copy Answer", "Edit", [chord("c", "cmd", "alt", "shift")]),
   row("openLink", "Open a link", "Links", [], { fixed: true, gesture: "⌘-click" }),

@@ -1,3 +1,4 @@
+import { unfoldAll, unfoldCode } from "@codemirror/language";
 import { deleteMarkupBackward } from "@codemirror/lang-markdown";
 import { type Extension, Prec } from "@codemirror/state";
 import { type Command, type EditorView, keymap } from "@codemirror/view";
@@ -11,6 +12,7 @@ import { closeFind, findNext, findPrevious, openFind, useSelection } from "./fin
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 import { continueList, indentListItems, outdentListItems } from "./lists";
 import { closeOutline, openOutline } from "./outline";
+import { foldSection } from "./folding";
 import { closePopover } from "./popover";
 import { compareWithDatabase } from "./compare-schema";
 import { importSchema } from "./import-schema";
@@ -65,6 +67,9 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.findPrevious": { run: findPrevious },
   "editor.useSelection": { run: useSelection },
   "editor.outline": { run: openOutline },
+  "editor.foldSection": { run: foldSection },
+  "editor.unfoldSection": { run: unfoldCode },
+  "editor.unfoldAll": { run: unfoldAll },
   "editor.closeFind": { run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   "editor.copyAnswer": { run: copyAnswer },
   "calc.copyUnformattedAnswer": { run: copyUnformattedAnswer },

@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "vitest";
 import { formats } from "../editor/popover";
 import { editorShortcuts } from "../editor/shortcuts";
 import { slashItems } from "../editor/slash";
-import { keyLabel, resolvedKeys, setNativeCommands, setUserBindings } from "./registry";
+import { allCommands, keyLabel, resolvedKeys, setNativeCommands, setUserBindings } from "./registry";
 import { editorCommands } from "./table";
 
 afterEach(() => {
@@ -42,6 +42,8 @@ const before: readonly (readonly [string | undefined, string, string, string, bo
   ["Mod-Shift-g", "⇧⌘G", "Find previous", "Find"],
   ["Mod-e", "⌘E", "Use selection for find", "Find"],
   ["Mod-Shift-o", "⇧⌘O", "Outline", "Find"],
+  ["Mod-Alt-[", "⌥⌘[", "Fold section", "View"],
+  ["Mod-Alt-]", "⌥⌘]", "Unfold section", "View"],
   ["Escape", "Esc", "Close find or outline", "Find", false],
   ["Mod-Alt-Shift-c", "⌥⇧⌘C", "Copy Answer", "Edit"],
   [undefined, "⌘-click", "Open a link", "Links"],
@@ -55,6 +57,10 @@ test("the editor's keys, labels, order and groups are what the hand-written tabl
 test("every row with a key runs something, and only gestures have no key", () => {
   expect(editorShortcuts.filter(({ key, run }) => Boolean(key) !== Boolean(run)).map(({ action }) => action)).toEqual([]);
   expect(editorCommands.filter(({ defaultKeys }) => defaultKeys.length === 0).map(({ title }) => title)).toEqual(["Open a link", "Link to a note"]);
+});
+
+test("the palette lists Unfold all sections, which has no key", () => {
+  expect(allCommands().filter(({ id }) => id === "editor.unfoldAll").map(({ title, group, defaultKeys }) => [title, group, defaultKeys.length])).toEqual([["Unfold all sections", "View", 0]]);
 });
 
 test("a row's label reads the registry", () => {

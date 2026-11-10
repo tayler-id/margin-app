@@ -21,6 +21,29 @@ export const theme = EditorView.theme({
   ".cm-heading-3": { fontSize: "1.15em" },
   // Out of the line's flow, so a heading's text starts where the body's does. 6 px is .cm-line's left padding.
   ".cm-heading-mark": { position: "absolute", right: "calc(100% - 6px)", color: dimmed, fontWeight: "400", whiteSpace: "pre" },
+  // M16.6: a section's fold toggle hangs in the margin left of the heading's marks, shown on the
+  // heading's line while it is open and always while the section is folded.
+  ".cm-fold-toggle": {
+    position: "absolute",
+    right: "calc(100% + 18px)",
+    padding: "0 2px",
+    border: "none",
+    background: "none",
+    color: dimmed,
+    font: "inherit",
+    fontWeight: "400",
+    lineHeight: "inherit",
+    cursor: "default",
+    opacity: "0",
+    transform: "rotate(90deg)",
+  },
+  // Drawn, not written, so the line's text holds only the note's text.
+  ".cm-fold-toggle::before": { content: '"›"' },
+  ".cm-line:hover .cm-fold-toggle, .cm-fold-toggle:focus-visible": { opacity: "1" },
+  '.cm-fold-toggle[aria-expanded="false"]': { opacity: "1", transform: "none" },
+  // The marks of H2 to H6 reach the toggle's place in the 32 px margin, so where they show, ⌥⌘[ folds instead.
+  '.cm-line:has(.cm-heading-mark) .cm-fold-toggle:not([data-level="1"])': { display: "none" },
+  ".cm-foldPlaceholder": { margin: "0 4px", padding: "0 6px", border: "1px solid var(--hairline)", borderRadius: "4px", backgroundColor: "var(--field-surface)", color: dimmed },
   // The marker and the text are flex items, so a wrapped row starts under the text at any marker's width.
   ".cm-list-line": { display: "flex" },
   ".cm-list-marker": { flex: "none", whiteSpace: "pre" },
