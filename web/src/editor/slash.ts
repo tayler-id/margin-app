@@ -39,6 +39,7 @@ export const slashItems: readonly SlashItem[] = [
   { title: "Divider", before: "---\n\n" },
   { title: "Image", before: "![](", after: ")" },
   { title: "Math block", before: "$$\n", after: "\n$$" },
+  { title: "Calc block", before: "```calc\n", after: "\n```" },
   { title: "Mermaid diagram", needs: ["mermaid"], before: "```mermaid\n", after: "\n```" },
   { title: "Callout", needs: ["callouts", "githubAlerts"], before: "> [!NOTE]\n> " },
   { title: "AI…", ai: true, before: "" },

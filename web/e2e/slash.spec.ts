@@ -18,7 +18,7 @@ const noteText = (page: Page) =>
 const list = (page: Page) => page.locator(".cm-tooltip-autocomplete");
 const rows = (page: Page) => list(page).locator("li .cm-completionLabel");
 
-const all = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Mermaid diagram", "Callout"];
+const all = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "Mermaid diagram", "Callout"];
 
 test("/ at the start of a line lists every row, in order", async ({ page }) => {
   await open(page, "");
@@ -154,4 +154,15 @@ test("[[ still opens its own list beside the slash menu", async ({ page }) => {
   await page.keyboard.type("[[Gro");
   await expect(rows(page).first()).toHaveText("Groceries");
   await expect(list(page).locator(".keycap")).toHaveCount(0);
+});
+
+test("Enter on /calc opens a calc block, and a line typed in it shows its answer", async ({ page }) => {
+  await open(page, "");
+  await page.keyboard.type("/calc");
+  await expect(rows(page)).toHaveText(["Calc block"]);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("2 + 2");
+  await expect(page.locator(".cm-answer")).toHaveText(["4"]);
+  // The answer draws inside its line, so the note's text comes from the page's own save.
+  expect(((await receive(page, { type: "flush" })) as { text: string }).text).toBe("```calc\n2 + 2\n```");
 });

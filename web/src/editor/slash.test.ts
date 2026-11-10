@@ -24,6 +24,7 @@ test("the rows come in the spec's order", () => {
     "Divider",
     "Image",
     "Math block",
+    "Calc block",
     "Mermaid diagram",
     "Callout",
   ]);
@@ -33,6 +34,7 @@ test("typing filters the rows, ignoring case", () => {
   expect(titles("head")).toEqual(["Heading 1", "Heading 2", "Heading 3"]);
   expect(titles("HEAD")).toEqual(["Heading 1", "Heading 2", "Heading 3"]);
   expect(titles("heading 2")).toEqual(["Heading 2"]);
+  expect(titles("calc")).toEqual(["Calc block"]);
   expect(titles("list")).toEqual(["Bullet list", "Numbered list"]);
   expect(titles("nothing")).toEqual([]);
 });
@@ -69,6 +71,7 @@ for (const [title, insert, typedAt] of [
   ["Divider", "---\n\n", 5],
   ["Image", "![]()", 4],
   ["Math block", "$$\n\n$$", 3],
+  ["Calc block", "```calc\n\n```", 8],
   ["Mermaid diagram", "```mermaid\n\n```", 11],
   ["Callout", "> [!NOTE]\n> ", 12],
 ] as const) {
