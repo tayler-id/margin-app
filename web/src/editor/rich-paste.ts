@@ -3,6 +3,7 @@ import TurndownService from "turndown";
 import { highlightedCodeBlock, taskListItems } from "turndown-plugin-gfm";
 import { inCode } from "./paste";
 import { insertPaste } from "./paste-menu";
+import { tsvTable } from "./tsv";
 
 /** Elements whose meaning Markdown can carry. HTML with none of them pastes as its plain text. */
 const markup = "h1,h2,h3,h4,h5,h6,ul,ol,table,blockquote,pre,hr,img,a[href],strong,b,em,i,del,s,strike,code";
@@ -131,16 +132,26 @@ export function htmlToMarkdown(html: string, style: PasteStyle = "keep"): string
 
 /**
  * ⌘V with HTML on the clipboard inserts Markdown converted from it, and the paste menu offers it
- * as Clean Markdown or plain text until the next edit. A paste into code or a link,
+ * as Clean Markdown or plain text until the next edit. Cells copied from a spreadsheet, which come
+ * as tab-separated text with no HTML, paste as a pipe table. A paste into code or a link,
  * a paste with an image (the image paste takes it), and HTML that plain text says better go
- * through as plain text. ⌥⇧⌘V reaches here with plain text only.
+ * through as plain text. ⌥⇧⌘V reaches here with plain text only, so cells pasted that way become a
+ * table too, and the paste menu's Plain Text gives them back.
  */
 export const richPaste = EditorView.domEventHandlers({
   paste(event, view) {
     const { state } = view;
-    const html = event.clipboardData?.getData("text/html");
-    if (!html || state.readOnly) return false;
+    if (state.readOnly) return false;
     if (state.selection.ranges.some((range) => inCode(state, range.from, 1) || inCode(state, range.to, -1))) return false;
+    const html = event.clipboardData?.getData("text/html");
+    if (!html) {
+      // Numbers and Excel cells arrive as tab-separated text with no HTML (M15.6).
+      const plain = event.clipboardData?.getData("text/plain") ?? "";
+      const table = tsvTable(plain);
+      if (table === null) return false;
+      insertPaste(view, table, { chosen: "keep", texts: { keep: table, clean: table, plain } });
+      return true;
+    }
     const markdown = htmlToMarkdown(html);
     if (markdown === null || markdown.trim() === "") return false;
     const plain = event.clipboardData?.getData("text/plain") || (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "");

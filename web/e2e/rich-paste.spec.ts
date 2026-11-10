@@ -184,3 +184,28 @@ test("HTML that converts to nothing pastes its plain text, so a selection is nev
   await paste(page, { html: "<p></p><p><b> </b></p>", plain: "that" });
   expect(await noteText(page)).toBe("Keep that text");
 });
+
+// M15.6: cells from Numbers or Excel arrive as tab-separated text with no HTML.
+test("cells copied from a spreadsheet paste as a pipe table, and the paste menu's Plain Text gives back the cells", async ({ page }) => {
+  await openNote(page, "Costs\n\n|");
+  await paste(page, { plain: "Item\tCost\r\nFlights\t$840\r\nA|B\t$5\r\n" });
+  expect(await noteText(page)).toBe("Costs\n\n| Item | Cost |\n| --- | --- |\n| Flights | $840 |\n| A\\|B | $5 |");
+  await page.locator(".cm-paste-menu").getByRole("button", { name: "Plain Text" }).click();
+  expect(await noteText(page)).toBe("Costs\n\nItem\tCost\r\nFlights\t$840\r\nA|B\t$5\r\n".replace(/\r\n/g, "\n"));
+});
+
+test("tab-separated text pastes as it is inside code, and text that is not cells pastes as it is", async ({ page }) => {
+  await openNote(page, "```\n|\n```");
+  await paste(page, { plain: "a\tb\nc\td" });
+  expect(await noteText(page)).toBe("```\na\tb\nc\td\n```");
+  await openNote(page, "|");
+  await paste(page, { plain: "\tlet a = 1\n\tlet b = 2" });
+  expect(await noteText(page)).toBe("\tlet a = 1\n\tlet b = 2");
+  await expect(page.locator(".cm-paste-menu")).toHaveCount(0);
+});
+
+test("code in <pre><code class=\"language-swift\"> keeps swift on its fence", async ({ page }) => {
+  await openNote(page, "|");
+  await paste(page, { html: '<pre><code class="language-swift">let a = 1\nprint(a)\n</code></pre>', plain: "let a = 1\nprint(a)" });
+  expect(await noteText(page)).toBe("```swift\nlet a = 1\nprint(a)\n```");
+});
