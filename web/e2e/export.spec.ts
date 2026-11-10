@@ -102,3 +102,17 @@ test("the preview shows a calc block's answers, and in a calc note each answer a
   await expect(answers).toHaveText(["$840.00", "$600.00", "$260.00"]);
   await expect(page.locator("article.preview .calc-text")).toHaveText(["Airfares $420 × 2 flights", "Hotel $150 × 4 nights", "Meals $65 × 4 days"]);
 });
+
+test("in a calc note the exported document shows the answer of a list item that holds a nested list", async ({ page }) => {
+  await openNote(page, "Nested.md", ["---", "calc: true", "---", "# Costs", "", "- Rent $1,000 × 2", "  - Fee $5 × 3", "- Food $10 × 2"].join("\n"));
+  const rendered = (await receive(page, { type: "renderHTML" })) as { html: string };
+  const rows = await page.evaluate((html) => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return [...doc.querySelectorAll(".calc-row")].map((row) => [row.querySelector(".calc-text")?.textContent, row.querySelector(".calc-answer")?.textContent]);
+  }, rendered.html);
+  expect(rows).toEqual([
+    ["Rent $1,000 × 2", "$2,000.00"],
+    ["Fee $5 × 3", "$15.00"],
+    ["Food $10 × 2", "$20.00"],
+  ]);
+});

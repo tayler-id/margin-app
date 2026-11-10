@@ -45,10 +45,17 @@ function show(made: HTMLElement, answer: Answer | undefined): void {
   else cell.setAttribute("title", answer.title);
 }
 
-/** A paragraph's or list item's lines as rows, split where a soft break ended each source line. */
+/**
+ * A paragraph's or list item's own lines as rows, split where a soft break ended each source line.
+ * A nested list or other block after them stays where it is, to be read as lines of its own.
+ */
 function splitLines(element: HTMLElement, first: number): void {
+  const children = [...element.childNodes];
+  const edge = children.findIndex((node) => node instanceof Element && node.matches(blockInside));
+  const own = edge === -1 ? children : children.slice(0, edge);
+  if (own.every((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? "").trim() === "")) return;
   const lines: Node[][] = [[]];
-  for (const node of [...element.childNodes]) {
+  for (const node of own) {
     const text = node.nodeType === Node.TEXT_NODE ? (node.textContent ?? "") : "";
     if (!text.includes("\n")) {
       lines.at(-1)?.push(node);
@@ -59,7 +66,9 @@ function splitLines(element: HTMLElement, first: number): void {
       if (part !== "") lines.at(-1)?.push(document.createTextNode(part));
     });
   }
-  element.replaceChildren(...lines.map((nodes, index) => row("span", nodes, first + index)));
+  // The line break before a nested block ends the item's own lines.
+  while (edge !== -1 && lines.length > 1 && lines.at(-1)?.length === 0) lines.pop();
+  element.replaceChildren(...lines.map((nodes, index) => row("span", nodes, first + index)), ...(edge === -1 ? [] : children.slice(edge)));
   element.dataset.calcSplit = "";
 }
 
@@ -108,7 +117,7 @@ export function annotateAnswers(root: Element, sheet: Sheet, lineOf: (element: E
   const inNote = (line: number) => sheet.scopes.some((scope) => scope.kind === "note" && line >= scope.from && line < scope.to);
   for (const element of root.querySelectorAll<HTMLElement>("p[data-source-line], li[data-source-line]")) {
     const first = lineOf(element);
-    if (first === undefined || "calcSplit" in element.dataset || !inNote(first) || element.querySelector(blockInside) !== null) continue;
+    if (first === undefined || "calcSplit" in element.dataset || !inNote(first)) continue;
     splitLines(element, first);
   }
   for (const made of root.querySelectorAll<HTMLElement>(".calc-row")) show(made, sheet.answers.get(Number(made.dataset.calcLine)));

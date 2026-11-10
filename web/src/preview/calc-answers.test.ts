@@ -42,6 +42,24 @@ test("in a calc note each answer sits at the right of its source line, through p
   expect(root.querySelector("h1")?.textContent).toBe("Trip Costs");
 });
 
+test("in a calc note a list item that holds a nested list shows its own line's answer, and the nested items theirs", () => {
+  const root = rendered("---\ncalc: true\n---\nWords\n\n- Rent $1,000 × 2\n  - Fee $5 × 3\n    - Tip $1 × 2\n- Food $10 × 2\n");
+  expect(rows(root)).toEqual([
+    ["Words", ""],
+    ["Rent $1,000 × 2", "$2,000.00"],
+    ["Fee $5 × 3", "$15.00"],
+    ["Tip $1 × 2", "$2.00"],
+    ["Food $10 × 2", "$20.00"],
+  ]);
+  expect([...root.querySelectorAll("li > ul > li > ul > li")].map((item) => item.textContent)).toEqual(["Tip $1 × 2$2.00"]);
+  // A loose list's items hold paragraphs, which show the answers, so the item adds no row of its own.
+  expect(rows(rendered("---\ncalc: true\n---\nWords\n\n- Rent $1,000 × 2\n\n- Food $10 × 2\n"))).toEqual([
+    ["Words", ""],
+    ["Rent $1,000 × 2", "$2,000.00"],
+    ["Food $10 × 2", "$20.00"],
+  ]);
+});
+
 test("outside a calc note, a paragraph with numbers is left as written", () => {
   const root = rendered("Groceries 2 + 2\nRent 1,850\n");
   expect(rows(root)).toEqual([]);
