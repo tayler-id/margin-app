@@ -76,6 +76,8 @@ export interface Env {
   readonly marks?: Marks;
   /** The definitions note's text, whose variables, units and rates apply below the note's own. */
   readonly definitions?: string;
+  /** Where random draws come from, from 0 up to 1, Math.random unless a test fixes them. */
+  readonly random?: () => number;
 }
 
 /** A line Margin cannot read, which shows no answer. */
@@ -480,7 +482,27 @@ const spanIn = (unit: Value | undefined, from: Civil, to: Civil): Value => {
 };
 
 /** Sentences such as `6 is to 60 as 8 is to what`: literal words, with `$` for an expression. */
+/** Where this evaluation's random draws come from. */
+let draw: () => number = Math.random;
+
+/**
+ * Soulver's `random number between 1 and 10`: a whole number, both bounds included, between whole
+ * bounds at least 2 apart, and any number from the lower up to the higher otherwise, so `between 0
+ * and 1` is not a coin flip.
+ */
+function randomBetween(a: Value | undefined, b: Value | undefined): Value {
+  const [low, high] = [ratioOf(a), ratioOf(b)].sort(d.compare);
+  if (low === undefined || high === undefined) throw new Unreadable("between what");
+  if (d.isInteger(low) && d.isInteger(high) && d.toNumber(high) - d.toNumber(low) >= 2) {
+    const span = d.toNumber(high) - d.toNumber(low) + 1;
+    return number(d.add(low, d.fromInt(BigInt(Math.floor(draw() * span)))));
+  }
+  return number(exact(d.fromNumber(d.toNumber(low) + draw() * (d.toNumber(high) - d.toNumber(low)))));
+}
+
 const sentences: readonly (readonly [readonly string[], (slots: Value[]) => Value])[] = [
+  // Before `$ between $ and $`, which would read `random number` as a unit of time.
+  [["random", "number", "between", "$", "and", "$"], ([a, b]) => randomBetween(a, b)],
   [["week", "of", "year"], () => number(d.fromInt(BigInt(isoWeek(clock.today))))],
   [["week", "number", "on", "$"], ([x]) => number(d.fromInt(BigInt(isoWeek(dateOf(x)))))],
   [["day", "number", "on", "$"], ([x]) => number(d.fromInt(BigInt(dayOfYear(dateOf(x)))))],
@@ -1113,7 +1135,7 @@ const vocabulary = new Set([
   ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
   ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if", "per", "at"],
   ...["after", "before", "ago", "since", "till", "until", "through", "halfway", "fromunix"],
-  ...["rounded", "down", "up", "nearest", "dp", "digits", "hex", "hexadecimal", "binary", "octal", "sci", "scientific", "ten", "hundred", "int", "bin", "oct", "fraction", "fractions", "x", "multiplier", "multiple"],
+  ...["rounded", "down", "up", "nearest", "dp", "digits", "hex", "hexadecimal", "binary", "octal", "sci", "scientific", "ten", "hundred", "int", "bin", "oct", "fraction", "fractions", "x", "multiplier", "multiple", "random"],
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
 const openers = new Set([...Object.keys(functions), "fromunix", "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
@@ -1552,6 +1574,7 @@ export function run(lines: readonly string[], scopes: readonly Scope[], env: Env
     return amount === null ? [] : [[`${given.base}>${code}`, amount] as const];
   }));
   snapshotDate = given?.date ?? "";
+  draw = env.random ?? Math.random;
   const sorted = [...scopes].sort((a, b) => a.from - b.from);
   const key = JSON.stringify([env.locale, here, env.marks, env.format, env.definitions, given?.date, clock.today]);
   const quick = previous !== undefined && previous.run.key === key ? quickLine(previous.run, lines, sorted) : undefined;

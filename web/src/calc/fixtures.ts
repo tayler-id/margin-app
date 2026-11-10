@@ -5,7 +5,7 @@ import type { Snapshot } from "./currencies";
  * shows. `make calc-doc` writes docs/calc.md from this table, and each M14 box runs the rows it names.
  */
 
-export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13" | "M14.18" | "M14.19";
+export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13" | "M14.18" | "M14.19" | "M14.20";
 
 /** Margin's answer where it differs from the page's, and why. */
 export interface Differs {
@@ -30,6 +30,8 @@ export interface CalcSettings {
   readonly rates?: Snapshot;
   /** The definitions note's text, whose variables, units and rates apply below the note's own. */
   readonly definitions?: string;
+  /** Every random draw, from 0 up to 1, in place of a real one, so a random row has an answer to test. */
+  readonly draw?: number;
 }
 
 /** Lines typed one under another, so a later line can read an earlier one. */
@@ -123,10 +125,6 @@ export const calcTopics: readonly CalcTopic[] = [
       ["clamp 26 between 5 and 25", "25"],
       ["clamp 4 from 5 to 25", "5"],
       ]),
-    ],
-    leftOut: [
-      ["random number between 1 and 10", "Random, so no fixed answer can test it."],
-      ["random number between 0 and 1", "Random, so no fixed answer can test it."],
     ],
   },
   {
@@ -656,6 +654,21 @@ export const calcTopics: readonly CalcTopic[] = [
     topic: "Rounding to fractions",
     source: soulver("syntax-reference/general/number-rounding"),
     examples: each("M14.18", [["0.534 to nearest 16th", "9/16"]]),
+  },
+  {
+    topic: "Random numbers",
+    source: soulver("syntax-reference/general/general"),
+    examples: [
+      {
+        lines: [
+          ["random number between 1 and 10", "6"],
+          ["random number between 0 and 1", "0.5"],
+        ],
+        box: "M14.20",
+        worked: true,
+        draw: 0.5,
+      },
+    ],
   },
   {
     topic: "Multipliers",
