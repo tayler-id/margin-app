@@ -486,6 +486,32 @@ final class AppModelTests: XCTestCase {
         }
     }
 
+    /// M16.5: ⌘[ and ⌘] go back and forward through the notes opened this session, a rename keeps a
+    /// note's place, and a deleted note drops out.
+    func testBackAndForwardGoThroughTheNotesOpenedThisSession() async throws {
+        await model.stopWatching()
+        let a = NoteID(relativePath: "A.md"), b = NoteID(relativePath: "B.md")
+        await model.open(a)
+        await model.goBack()
+        XCTAssertEqual(model.openNote, b)
+        await model.goForward()
+        XCTAssertEqual(model.openNote, a)
+        await model.goBack()
+        try Data("gamma\n".utf8).write(to: root.appendingPathComponent("C.md"))
+        await changed("C.md")
+        await model.open(NoteID(relativePath: "C.md"))
+        await model.goForward()
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "C.md"), "opening a note dropped the forward stack")
+        _ = await model.rename(b, to: "Beta")
+        await model.goBack()
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Beta.md"), "the renamed note kept its place")
+        try FileManager.default.removeItem(at: root.appendingPathComponent("C.md"))
+        await changed("C.md")
+        XCTAssertEqual(model.history.forward, [], "the deleted note left the forward stack")
+        await model.goForward()
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Beta.md"), "the deleted note left the forward stack")
+    }
+
     private var definitionsSent: [String] { editor.sent.compactMap { if case .calcDefinitions(let sent) = $0 { sent.text } else { nil } } }
 
     /// On 2026-11-09 iCloud Drive stalled ~/Documents, and FSEventStreamCreate, which opens every
@@ -634,6 +660,8 @@ final class AppModelTests: XCTestCase {
     /// M14.F4: the definitions note belongs to the folder it was picked in, so another folder's
     /// note at the same path never applies, and coming back brings it back.
     func testTheDefinitionsNoteBelongsToTheFolderItWasPickedIn() async throws {
+        // A late delivery of setUp's own write of A.md would send its text a second time.
+        await model.stopWatching()
         await model.setDefinitions("A.md")
         XCTAssertEqual(definitionsSent, ["alpha\n"])
         let other = root.appendingPathExtension("other")

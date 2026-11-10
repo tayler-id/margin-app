@@ -14,6 +14,9 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(keyed("-"), #selector(AppDelegate.smallerText(_:)))
         XCTAssertEqual(keyed("0"), #selector(AppDelegate.actualSizeText(_:)))
         XCTAssertEqual(keyed("/"), #selector(AppDelegate.showShortcuts(_:)))
+        // M16.5: ⌘[ and ⌘] go back and forward through the notes opened this session.
+        XCTAssertEqual(keyed("["), #selector(AppDelegate.goBack(_:)))
+        XCTAssertEqual(keyed("]"), #selector(AppDelegate.goForward(_:)))
     }
 
     /// ⌥⌘C copies the note as HTML, Share… sends it, Export… saves it, and ⌘P prints it.

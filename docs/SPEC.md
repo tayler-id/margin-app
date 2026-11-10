@@ -143,6 +143,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘⌫ | Move the selected note to the Trash | List or search field |
 | ⌘⇧R | Reveal the note in Finder | Panel |
 | ⌘\ | Show or hide the note list | Panel |
+| ⌘[ ⌘] | Back and forward through the notes opened this session | Panel |
 | ⌘1 ⌘2 ⌘3 | Editor, split, preview | Panel |
 | ⌘⇧M | Hide or show Markdown syntax away from the caret | Panel |
 | ⌃⌘P | Pin or unpin the panel | Panel |

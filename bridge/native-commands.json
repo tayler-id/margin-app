@@ -460,6 +460,34 @@
   {
     "defaultKeys" : [
       {
+        "key" : "[",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.goBack",
+    "place" : "panel",
+    "title" : "Back"
+  },
+  {
+    "defaultKeys" : [
+      {
+        "key" : "]",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.goForward",
+    "place" : "panel",
+    "title" : "Forward"
+  },
+  {
+    "defaultKeys" : [
+      {
         "key" : "/",
         "mods" : [
           "cmd"

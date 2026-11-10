@@ -429,6 +429,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     func open(_ id: NoteID) async {
         guard let store else { return }
+        let previous = openNote
         if openNote != nil, await flush()?.outcome == .failed {
             log.error("kept \(self.openNote?.relativePath ?? "", privacy: .public) open, because its unsaved text could not be written")
             return
@@ -440,6 +441,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 return
             }
             openNote = id
+            if !navigating { history.opened(id, from: previous) }
             openNoteDeleted = false
             movedFrom = nil
             epoch += 1
@@ -455,6 +457,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             onOpened?(id)
         } catch let missing as NotDownloaded {
             openNote = missing.id
+            if !navigating { history.opened(missing.id, from: previous) }
             openNoteDeleted = false
             movedFrom = nil
             epoch += 1
@@ -1250,6 +1253,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         guard renamed != id else { return nil }
         if definitionsNote == id.relativePath { settings.calcDefinitions = renamed.relativePath }
+        history.moved(id, to: renamed)
         log.notice("renamed \(id.relativePath, privacy: .public) to \(renamed.relativePath, privacy: .public)")
         if openNote == id {
             openNote = renamed
@@ -1521,6 +1525,30 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await sendBacklinks()
     }
 
+    /// The notes opened this session, for ⌘[ and ⌘] (M16.5).
+    private(set) var history = History()
+
+    /// Set while ⌘[ or ⌘] opens a note, so the opening does not count as a new step.
+    private var navigating = false
+
+    /// ⌘[: the note opened before this one.
+    func goBack() async {
+        guard let target = history.goBack(from: openNote) else { return }
+        await navigate(to: target)
+    }
+
+    /// ⌘]: the note left by ⌘[.
+    func goForward() async {
+        guard let target = history.goForward(from: openNote) else { return }
+        await navigate(to: target)
+    }
+
+    private func navigate(to target: NoteID) async {
+        navigating = true
+        defer { navigating = false }
+        await open(target)
+    }
+
     /// Note Health (M16.3): the open note's links that lead nowhere, from its text as saved.
     func noteHealth() async throws -> NoteHealthReport {
         guard let store, let id = openNote else { throw NoteHealthError.nothingOpen }
@@ -1586,6 +1614,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let gone = Set(notes.filter { note in
                 changes.gone.contains { note.id.relativePath == $0 || note.id.relativePath.hasPrefix($0 + "/") }
             }.map(\.id))
+            history.forget(gone)
             for id in gone {
                 await index.remove(id)
                 await semantic?.remove(id)

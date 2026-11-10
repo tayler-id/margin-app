@@ -392,6 +392,15 @@ import OSLog
         }
     }
 
+    /// ⌘[ and ⌘]: back and forward through the notes opened this session (M16.5).
+    @objc func goBack(_ sender: Any?) {
+        Task { await model.goBack() }
+    }
+
+    @objc func goForward(_ sender: Any?) {
+        Task { await model.goForward() }
+    }
+
     /// Note Health: the open note's links that lead nowhere, in a panel above the editor (M16.3).
     @objc func showNoteHealth(_ sender: Any?) {
         Task {
