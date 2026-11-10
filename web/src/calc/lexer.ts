@@ -151,7 +151,7 @@ export function lex(line: string, marks: Marks = { group: ",", decimal: "." }): 
       out.push({ t: "num", digits, scale: scale ?? 0, notation: scale !== undefined });
       continue;
     }
-    const word = /^(?:[A-Za-zπ][A-Za-z0-9π]*|°[CFcf](?![A-Za-z])|°)/.exec(rest);
+    const word = /^(?:[A-Za-zπ][A-Za-z0-9π]*|[°º][CFcf](?![A-Za-z])|°)/.exec(rest);
     if (word) {
       out.push({ t: "word", w: word[0] === "π" ? "pi" : word[0].toLowerCase(), raw: word[0] });
       at += word[0].length;

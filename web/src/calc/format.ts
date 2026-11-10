@@ -1,4 +1,4 @@
-import { decimalText, fromInt, isInteger, mul, round, toBigInt, toNumber, type Decimal } from "./decimal";
+import { decimalText, div, fromInt, isInteger, mul, round, toBigInt, toNumber, type Decimal } from "./decimal";
 import type { Unit } from "./units";
 
 const signs: Readonly<Record<string, string>> = { USD: "$", EUR: "€", GBP: "£", RUB: "₽", JPY: "¥", INR: "₹", KRW: "₩", TRY: "₺", UAH: "₴", ILS: "₪" };
@@ -24,16 +24,29 @@ function fixed(value: Decimal, count: number): string {
   return count > 0 ? `${whole}.${fraction.padEnd(count, "0")}` : whole;
 }
 
+/** The power of ten of a value's leading digit, as 3 for 5,300 and -2 for 0.012. */
+const exponentOf = (value: Decimal): number => (value.m < 0n ? -value.m : value.m).toString().length - 1 - value.s;
+
+/**
+ * A value as a mantissa from 1 up to 10 with up to `digits` significant digits, and its power of
+ * ten, worked out on the decimal's own digits, since a double holds nothing past about 1.8e308.
+ */
+function scientificOf(value: Decimal, digits: number): { readonly mantissa: Decimal; readonly exponent: number } {
+  const rounded = round(value, digits - 1 - exponentOf(value), "half-up");
+  const exponent = exponentOf(rounded);
+  const mantissa = exponent >= 0 ? (div(rounded, fromInt(10n ** BigInt(exponent))) ?? rounded) : mul(rounded, fromInt(10n ** BigInt(-exponent)));
+  return { mantissa, exponent };
+}
+
+const marked = (value: Decimal) => decimalText(value).replace(".", marks.decimal);
+
 /** Large-number notation with up to four significant digits, as `3.406G`. */
 function notation(value: Decimal): string {
-  const x = toNumber(value);
-  const k = Math.floor(Math.log10(Math.abs(x)) / 3);
+  const { mantissa, exponent } = scientificOf(value, 4);
+  const k = Math.floor(exponent / 3);
   // Past T there is no symbol, so the answer turns to scientific notation, as 2^100 is 1.268e30.
-  if (k >= symbols.length) {
-    const exponent = Math.floor(Math.log10(Math.abs(x)));
-    return `${String(Number((x / 10 ** exponent).toPrecision(4))).replace(".", marks.decimal)}e${exponent}`;
-  }
-  return `${String(Number((x / 1000 ** k).toPrecision(4))).replace(".", marks.decimal)}${symbols[k] ?? ""}`;
+  if (k >= symbols.length) return `${marked(mantissa)}e${exponent}`;
+  return `${marked(mul(mantissa, fromInt(10n ** BigInt(exponent - 3 * k))))}${symbols[k] ?? ""}`;
 }
 
 /**
@@ -81,21 +94,19 @@ export function formatFraction(value: Decimal): string {
 
 /** A number in parts of `over`, whole units first, as 3 6/32 or 9/16, the way a rounding to that part reads. */
 export function formatOver(value: Decimal, over: number): string {
-  const parts = Math.round(toNumber(value) * over);
-  const sign = parts < 0 ? "-" : "";
-  const whole = Math.floor(Math.abs(parts) / over);
-  const left = Math.abs(parts) % over;
-  if (left === 0) return `${sign}${grouped(String(whole))}`;
-  return whole === 0 ? `${sign}${left}/${over}` : `${sign}${grouped(String(whole))} ${left}/${over}`;
+  const parts = toBigInt(round(mul(value, fromInt(BigInt(over))), 0, "half-up"));
+  const sign = parts < 0n ? "-" : "";
+  const whole = (parts < 0n ? -parts : parts) / BigInt(over);
+  const left = (parts < 0n ? -parts : parts) % BigInt(over);
+  if (left === 0n) return `${sign}${grouped(String(whole))}`;
+  return whole === 0n ? `${sign}${left}/${over}` : `${sign}${grouped(String(whole))} ${left}/${over}`;
 }
 
 /** A number in scientific notation, as 5.3e3. */
 export function formatScientific(value: Decimal): string {
-  const x = toNumber(value);
-  if (x === 0) return "0";
-  const exponent = Math.floor(Math.log10(Math.abs(x)));
-  const mantissa = Number((x / 10 ** exponent).toPrecision(10));
-  return `${String(mantissa).replace(".", marks.decimal)}e${exponent}`;
+  if (value.m === 0n) return "0";
+  const { mantissa, exponent } = scientificOf(value, 10);
+  return `${marked(mantissa)}e${exponent}`;
 }
 
 /** Money rounds to two places, except where a line declares it, which Soulver shows as held. */
@@ -103,9 +114,11 @@ export function formatScientific(value: Decimal): string {
 export function formatMoney(amount: Decimal, currency: string, written: boolean, shape: Shape, declared = false, per?: Unit, rounded?: number): string {
   const sign = signs[currency] ?? `${currency} `;
   const rate = per === undefined ? "" : `/${per.label}`;
-  if (shape.notation && written && wantsNotation(amount, true)) return `${sign}${notation(amount)}${rate}`;
-  if (declared) return `${sign}${grouped(decimalText(round(amount, places, "half-up")))}${rate}`;
-  return `${sign}${grouped(fixed(amount, rounded ?? currencyPlaces(currency)))}${rate}`;
+  // A minus goes before the symbol, as -$5.00, and only when the amount shown is not zero.
+  const signed = (text: string) => (text.startsWith("-") ? `-${sign}${text.slice(1)}${rate}` : `${sign}${text}${rate}`);
+  if (shape.notation && written && wantsNotation(amount, true)) return signed(notation(amount));
+  if (declared) return signed(grouped(decimalText(round(amount, places, "half-up"))));
+  return signed(grouped(fixed(amount, rounded ?? currencyPlaces(currency))));
 }
 
 /** The decimal places a currency writes, from WebKit's currency data, as 0 for JPY and 3 for KWD. */

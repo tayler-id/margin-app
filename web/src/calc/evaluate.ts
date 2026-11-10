@@ -400,6 +400,7 @@ function withoutLineRate(tokens: readonly Token[]): Token[] {
     const [word, amount, top, slash, bottom] = tokens.slice(k, k + 5);
     if (word?.t !== "word" || word.w !== "at" || amount?.t !== "num" || top?.t !== "cur" || bottom?.t !== "cur") continue;
     if (!((slash?.t === "op" && slash.o === "/") || (slash?.t === "word" && slash.w === "per"))) continue;
+    if (d.compare(numberOf(amount), d.zero) === 0) throw new Unreadable("an exchange rate of zero");
     lineRates.set(`${bottom.code}>${top.code}`, numberOf(amount));
     return [...tokens.slice(0, k), ...tokens.slice(k + 5)];
   }
@@ -457,6 +458,7 @@ function perIn(value: Value | undefined, period: Value | undefined): Value {
 
 /** `at`: a time at a rate per that time is the rate's amount, and an amount at a rate is the time it takes. */
 function atRate(left: Value, rate: Value): Value {
+  if (d.compare(amountOf(rate), d.zero) < 0) throw new Unreadable("a rate below zero");
   const ul = unitOf(left);
   const period = rate.kind === "money" ? rate.per : unitOf(rate)?.over?.bottom;
   if (ul && period && sameDims(ul.dims, period.dims)) return multiplyValues(rate, left);

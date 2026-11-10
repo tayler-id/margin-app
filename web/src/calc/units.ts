@@ -36,6 +36,9 @@ const mass = (factor: Decimal, label: string) => unit({ mass: 1 }, factor, label
 const time = (seconds: string, singular: string, plural: string) => unit({ time: 1 }, dec(seconds), singular, plural);
 const yearSeconds = "31556952"; // 365.2425 days, as Soulver's rate answers count a year
 
+const celsius = unit({ temperature: 1 }, d.one, "°C", undefined, dec("273.15"));
+const fahrenheit = unit({ temperature: 1 }, ratio("5", "9"), "°F", undefined, dec("459.67"));
+
 /** Units by every name Margin reads, lowercased. Case-sensitive symbols are in `exactly`. */
 const named: Readonly<Record<string, Unit>> = (() => {
   const table: Record<string, Unit> = {};
@@ -91,17 +94,17 @@ const named: Readonly<Record<string, Unit>> = (() => {
   add("bit bits", unit({ data: 1 }, d.one, "b"));
   add("byte bytes", unit({ data: 1 }, dec("8"), "B"));
   add("kelvin", unit({ temperature: 1 }, d.one, "K", undefined, d.zero));
-  add("°c celsius", unit({ temperature: 1 }, d.one, "°C", undefined, dec("273.15")));
-  add("°f fahrenheit", unit({ temperature: 1 }, ratio("5", "9"), "°F", undefined, dec("459.67")));
+  add("°c ºc degc celsius", celsius);
+  add("°f ºf degf fahrenheit", fahrenheit);
   add("kph", unit({ length: 1, time: -1 }, ratio("1000", "3600"), "km/h"));
   add("mph", unit({ length: 1, time: -1 }, ratio("1609.344", "3600"), "mph"));
   add("knot knots kn", unit({ length: 1, time: -1 }, ratio("1852", "3600"), "kn"));
   return table;
 })();
 
-/** Symbols whose case carries meaning, such as K for kelvin and b and B for bits and bytes. */
+/** Symbols whose case carries meaning, such as K for kelvin, C and F as Soulver's unit reference lists them, and b and B for bits and bytes. */
 const exactly: Readonly<Record<string, Unit>> = (() => {
-  const table: Record<string, Unit> = { K: unit({ temperature: 1 }, d.one, "K", undefined, d.zero) };
+  const table: Record<string, Unit> = { K: unit({ temperature: 1 }, d.one, "K", undefined, d.zero), C: celsius, F: fahrenheit };
   const prefixes: readonly (readonly [string, Decimal])[] = [
     ["k", dec("1e3")],
     ["K", dec("1e3")],
