@@ -80,12 +80,19 @@ export function formatMoney(amount: Decimal, currency: string, written: boolean,
 }
 
 /** The decimal places a currency writes, from WebKit's currency data, as 0 for JPY and 3 for KWD. */
+const placesByCurrency = new Map<string, number>();
+
 export function currencyPlaces(currency: string): number {
-  try {
-    return new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
+  let found = placesByCurrency.get(currency);
+  if (found === undefined) {
+    try {
+      found = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    } catch {
+      found = 2;
+    }
+    placesByCurrency.set(currency, found);
   }
+  return found;
 }
 
 /** A percent to 10 places, as 71.4285714286%. */

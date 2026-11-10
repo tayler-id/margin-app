@@ -1,7 +1,7 @@
 import { type EditorState, type Extension, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { CalcRegion } from "../bridge/protocol";
-import { evaluate, plainOf, totalOf, type Env, type Value } from "../calc/evaluate";
+import { plainOf, run, totalOf, type Env, type Run, type Value } from "../calc/evaluate";
 import rates from "../calc/rates.json";
 import { scopesOf, type Scope } from "../calc/scope";
 import { calcOf } from "../flavors/front-matter";
@@ -23,6 +23,10 @@ export interface Sheet {
   /** The values a total adds: answers, without declarations, totals or a line another reads through `prev`. */
   readonly counted: ReadonlyMap<number, Value>;
   readonly env?: Env;
+  /** The evaluation behind these answers, which the next one starts from after an edit. */
+  readonly run?: Run;
+  /** Whether the text says "calc" anywhere, without which no edit away from it can make a scope. */
+  readonly mentions?: true;
 }
 
 const empty: Sheet = { answers: new Map(), scopes: [], counted: new Map() };
@@ -49,14 +53,16 @@ function envOf(region: CalcRegion): Env {
 }
 
 /** Every answer in the text's calc scopes. The column is as wide as the scope's widest answer, from 8 to 30 characters. */
-export function sheetOf(text: string, region: CalcRegion, definitions = ""): Sheet {
+export function sheetOf(text: string, region: CalcRegion, definitions = "", previous?: { readonly sheet: Sheet; readonly from: number }): Sheet {
   // Most notes hold no calculation, so they skip the scope scan.
   if (!text.includes("calc")) return empty;
   const scopes = scopesOf(text, calcOf(text));
-  if (scopes.length === 0) return empty;
+  if (scopes.length === 0) return { ...empty, mentions: true };
   const lines = text.split("\n");
   const env: Env = definitions === "" ? envOf(region) : { ...envOf(region), definitions };
-  const results = evaluate(lines, scopes, env);
+  const before = previous?.sheet.run;
+  const evaluated = run(lines, scopes, env, before === undefined ? undefined : { run: before, from: previous?.from ?? 0 });
+  const results = evaluated.results;
   const answers = new Map<number, Answer>();
   const counted = new Map<number, Value>();
   const used = new Set<number>();
@@ -64,6 +70,12 @@ export function sheetOf(text: string, region: CalcRegion, definitions = ""): She
     if (result.kind === "answer") {
       counted.set(line, result.value);
       for (const read of result.uses) used.add(read);
+    }
+    // A line the run kept from the one before keeps its answer, so a keystroke formats only the lines it read again.
+    const kept = before !== undefined && before.results[line] === result ? previous?.sheet.answers.get(line) : undefined;
+    if (kept !== undefined) {
+      answers.set(line, kept);
+      continue;
     }
     if (result.kind === "none") {
       if (result.reason !== undefined) answers.set(line, { text: result.reason, plain: "", title: result.reason, reason: true });
@@ -79,7 +91,7 @@ export function sheetOf(text: string, region: CalcRegion, definitions = ""): She
     return { ...scope, width: Math.min(Math.max(widest, 8), 30) };
   });
   for (const line of used) counted.delete(line);
-  return { answers, scopes: widths, counted, env };
+  return { answers, scopes: widths, counted, env, run: evaluated, mentions: true };
 }
 
 /** The footer's total: the selected lines' under Selection, or else the caret's scope's under Total, or null. */
@@ -139,9 +151,37 @@ export function plainWithAnswers(text: string): string {
 let copy: (text: string) => void = () => {};
 const regionChanged = StateEffect.define<null>();
 
+/** The note's answers, measured as `calc-evaluate` for the perf probe, which clears each measure. */
+function measuredSheet(text: string, previous?: { readonly sheet: Sheet; readonly from: number }): Sheet {
+  const start = performance.now();
+  const found = sheetOf(text, region, definitions, previous);
+  if (found.scopes.length > 0) {
+    performance.measure("calc-evaluate", { start });
+    performance.clearMeasures("calc-evaluate");
+  }
+  return found;
+}
+
 const sheet = StateField.define<Sheet>({
-  create: (state) => sheetOf(state.doc.toString(), region, definitions),
-  update: (value, tr) => (tr.docChanged || tr.effects.some((effect) => effect.is(regionChanged)) ? sheetOf(tr.state.doc.toString(), region, definitions) : value),
+  create: (state) => measuredSheet(state.doc.toString()),
+  update: (value, tr) => {
+    if (tr.effects.some((effect) => effect.is(regionChanged))) return measuredSheet(tr.state.doc.toString());
+    if (!tr.docChanged) return value;
+    // A note that never said "calc" gains a scope only where an edit wrote it, so a 1 MB note of prose is not copied on each keystroke.
+    if (value.mentions === undefined) {
+      let wrote = false;
+      tr.changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
+        wrote ||= tr.state.doc.sliceString(Math.max(0, fromB - 3), Math.min(tr.state.doc.length, toB + 3)).includes("calc");
+      });
+      if (!wrote) return value;
+    }
+    // Lines above the first one an edit touched read the same, so evaluation starts again there.
+    let from = Number.POSITIVE_INFINITY;
+    tr.changes.iterChangedRanges((fromA) => {
+      from = Math.min(from, tr.startState.doc.lineAt(fromA).number - 1);
+    });
+    return measuredSheet(tr.state.doc.toString(), { sheet: value, from });
+  },
 });
 
 class AnswerWidget extends WidgetType {

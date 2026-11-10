@@ -48,6 +48,7 @@ export const required = [
   "Schema check, 300-table note",
   "Agent search_notes over the socket, 5,000-note corpus",
   "Base evaluation, 5,000-note corpus",
+  "Calc re-evaluation per keystroke, 500-line calc note",
   "Index build, 5,000 notes",
   "Preview update, 2,000-line mixed note",
   "Cold launch to panel-ready",

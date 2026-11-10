@@ -7,7 +7,7 @@ import { currencyOf, type Snapshot } from "./currencies";
 import { clockText, dateTimeJoin, instantOf, offsetAt, wallAt, zoneNamed, type Zone } from "./zones";
 import type { Scope } from "./scope";
 import { strip } from "./strip";
-import { addCustomUnit, clearCustomUnits, defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, type Css, type Unit } from "./units";
+import { addCustomUnit, clearCustomUnits, customUnits, defaultCss, paceOf, perOf, powerOf, productOf, sameDims, unitNamed, useCustomUnits, type Css, type Unit } from "./units";
 
 /** `written` keeps the notation a line wrote, such as `$2k`, for the answer. */
 export type Value =
@@ -59,13 +59,17 @@ export interface Env {
 }
 
 /** A line Margin cannot read, which shows no answer. */
-class Unreadable extends Error {}
+class Unreadable {
+  // Not an Error, since the parser throws one to back off and try a shorter reading, and an Error
+  // records a stack each time; that took 3 ms of a 500-line note's 14 ms.
+  constructor(readonly reason: string) {}
+}
 
 /** A conversion between currencies with no rate, which answers "no EUR rate" so the user sees why. Not Unreadable, so no shorter reading of the line takes its place. */
 class NoRate extends Error {}
 
 /** Exchange rates as units of the second code per one of the first, keyed `EUR>USD`: the note's rate lines above, and the line's own `at` rate. */
-let rates = new Map<string, Decimal>();
+let rates: ReadonlyMap<string, Decimal> = new Map();
 let lineRates = new Map<string, Decimal>();
 /** The snapshot's rates in the same keys, its date, and whether the line being read used it. */
 let snapshot: ReadonlyMap<string, Decimal> | undefined;
@@ -1114,8 +1118,15 @@ function lineOf(raw: string): Line {
 }
 
 /** Each declared name, and `prev`, as a value in place of its words, longest name first. */
+/** Each map's names as words, longest first, kept while the map is, since a sheet passes the same one from line to line. */
+const nameWords = new WeakMap<ReadonlyMap<string, Value>, string[][]>();
+
 function withNames(tokens: readonly Token[], names: ReadonlyMap<string, Value>, prev: Value | undefined): { reads: Read[]; usedPrev: boolean } {
-  const known = [...names.keys()].map((name) => name.split(" ")).sort((a, b) => b.length - a.length);
+  let known = nameWords.get(names);
+  if (known === undefined) {
+    known = [...names.keys()].map((name) => name.split(" ")).sort((a, b) => b.length - a.length);
+    nameWords.set(names, known);
+  }
   const reads: Read[] = [];
   let usedPrev = false;
   for (let at = 0; at < tokens.length; at += 1) {
@@ -1312,7 +1323,10 @@ function withoutProse(tokens: readonly Read[]): Read[] {
 /** A line's expression, with words left over at its end read as prose. */
 function readTokens(sentence: readonly Read[], start?: Value): Value {
   if (start === undefined) {
+    // A sentence can fit only when every literal word of it is on the line, which rules most out before fit backtracks.
+    const present = new Set(sentence.map((token) => (token.t === "word" ? token.w : token.t === "op" ? token.o : "")));
     for (const [pattern, make] of sentences) {
+      if (!pattern.every((part) => part === "$" || present.has(part))) continue;
       const slots = fit(pattern, 0, sentence, 0);
       if (!slots) continue;
       // A sentence whose slots do not read gives way, as `midpoint between March 12 and April 5` fits `$ between $ and $`.
@@ -1412,7 +1426,65 @@ const valueOf = (result: LineResult | undefined): Value | undefined => (result =
  * Lines outside every scope, and lines Margin cannot read, show no answer.
  */
 export function evaluate(lines: readonly string[], scopes: readonly Scope[], env: Env): LineResult[] {
-  css = defaultCss;
+  return [...run(lines, scopes, env).results];
+}
+
+/** What the lines above a scope's line declared and set: names, rates, CSS sizes and custom units. */
+interface Before {
+  readonly names: ReadonlyMap<string, Value>;
+  readonly rates: ReadonlyMap<string, Decimal>;
+  readonly css: Css;
+  readonly units: ReadonlyMap<string, Unit>;
+}
+
+/** One evaluation of a note, kept so the next can start again at the first line an edit changed. */
+export interface Run {
+  readonly lines: readonly string[];
+  readonly results: readonly LineResult[];
+  readonly before: readonly (Before | undefined)[];
+  readonly key: string;
+  readonly scopes: readonly Scope[];
+  readonly defined: ReadonlyMap<string, Value>;
+}
+
+/** A blank line, `---` or a heading, which ends the lines a total adds and a `prev` reads. */
+const blockEdge = (raw: string): boolean => {
+  const trimmed = raw.trim();
+  return trimmed === "" || trimmed === "---" || /^#{1,6}(?:\s|$)/.test(strip(trimmed));
+};
+
+/** A line that declares nothing and sets nothing, so the lines below read it only through `prev` or a total. */
+const plainLine = (raw: string): boolean => {
+  if (blockEdge(raw)) return false;
+  const line = lineOf(raw);
+  return line.kind === "none" || line.kind === "total" || line.kind === "difference" || (line.kind === "expression" && line.assign === undefined);
+};
+
+/** Whether a line may read the one above it, through `prev` or by starting with an operator, read wide so no reader is missed. */
+const readsAbove = (raw: string): boolean => /\bprev\b/i.test(raw) || /^\s*(?:[-+*/^×÷−–]|(?:plus|minus|times|multiplied|divided)\b)/i.test(strip(raw));
+
+/**
+ * The one line an edit changed when it changed one plain line and kept the line count and the
+ * scopes, so only that line, the lines that read it through `prev` and the totals below it need
+ * reading again.
+ */
+function quickLine(before: Run, lines: readonly string[], scopes: readonly Scope[]): number | undefined {
+  const old = before.lines;
+  if (old.length !== lines.length || JSON.stringify(before.scopes) !== JSON.stringify(scopes)) return undefined;
+  let line = 0;
+  while (line < lines.length && lines[line] === old[line]) line += 1;
+  if (line === lines.length) return undefined;
+  for (let other = line + 1; other < lines.length; other += 1) if (lines[other] !== old[other]) return undefined;
+  return before.before[line] !== undefined && plainLine(old[line] ?? "") && plainLine(lines[line] ?? "") ? line : undefined;
+}
+
+/**
+ * Every line's result. With `previous`, an earlier run of the same note whose lines above `from`
+ * are unchanged, it keeps those lines' results and starts again from the state before the nearest
+ * scope line at or above `from`, since a line reads only what is above it. A change to the
+ * settings or the day reads the whole note again.
+ */
+export function run(lines: readonly string[], scopes: readonly Scope[], env: Env, previous?: { readonly run: Run; readonly from: number }): Run {
   const here = env.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const now = env.now ?? Date.now();
   clock = { today: todayIn(now, here), locale: env.locale, now, zone: { iana: here } };
@@ -1425,24 +1497,55 @@ export function evaluate(lines: readonly string[], scopes: readonly Scope[], env
     return amount === null ? [] : [[`${given.base}>${code}`, amount] as const];
   }));
   snapshotDate = given?.date ?? "";
+  const sorted = [...scopes].sort((a, b) => a.from - b.from);
+  const key = JSON.stringify([env.locale, here, env.marks, env.format, env.definitions, given?.date, clock.today]);
+  const quick = previous !== undefined && previous.run.key === key ? quickLine(previous.run, lines, sorted) : undefined;
+  if (previous !== undefined && quick !== undefined) return sheet(lines, sorted, env, new Map(), previous.run.defined, key, undefined, { line: quick, run: previous.run }).run;
+  // Whether a line above `from` sits in a scope depends only on the lines above it, which the edit left alone.
+  if (previous !== undefined && previous.run.key === key) {
+    let start = Math.min(previous.from, lines.length);
+    while (start >= 0 && previous.run.before[start] === undefined) start -= 1;
+    const state = previous.run.before[start];
+    if (state !== undefined) {
+      rates = state.rates;
+      css = state.css;
+      useCustomUnits(state.units);
+      return sheet(lines, sorted, env, state.names, previous.run.defined, key, { from: start, run: previous.run }).run;
+    }
+  }
+  css = defaultCss;
+  rates = new Map();
   clearCustomUnits();
-  const defined = new Map<string, Value>();
+  let defined: ReadonlyMap<string, Value> = new Map();
   if (env.definitions !== undefined) {
     const own = env.definitions.split(/\r?\n/);
-    sheet(own, [{ from: 0, to: own.length, kind: "note" }], env, defined, new Map());
+    defined = sheet(own, [{ from: 0, to: own.length, kind: "note" }], env, new Map(), new Map(), key).names;
   }
-  return sheet(lines, scopes, env, new Map(), defined);
+  return sheet(lines, sorted, env, new Map(), defined, key).run;
 }
 
 /**
  * One note's lines in its scopes. `names` takes the note's declarations, and `defined` holds the
  * definitions note's, which the note's own override and a `---` line keeps.
  */
-function sheet(lines: readonly string[], scopes: readonly Scope[], env: Env, names: Map<string, Value>, defined: ReadonlyMap<string, Value>): LineResult[] {
+function sheet(
+  lines: readonly string[],
+  scopes: readonly Scope[],
+  env: Env,
+  start: ReadonlyMap<string, Value>,
+  defined: ReadonlyMap<string, Value>,
+  key: string,
+  resume?: { readonly from: number; readonly run: Run },
+  quick?: { readonly line: number; readonly run: Run },
+): { readonly run: Run; readonly names: ReadonlyMap<string, Value> } {
+  let names = start;
   /** The sizes to put back after a line that set its own density. */
   let lineCss: Css | null = null;
-  const results: LineResult[] = lines.map(() => ({ kind: "none" }));
-  const known = () => (defined.size === 0 ? names : new Map([...defined, ...names]));
+  const results: LineResult[] = quick !== undefined ? [...quick.run.results] : lines.map((_, index) => (resume !== undefined && index < resume.from ? (resume.run.results[index] ?? { kind: "none" }) : { kind: "none" }));
+  const before: (Before | undefined)[] = quick !== undefined ? [...quick.run.before] : resume === undefined ? [] : resume.run.before.slice(0, resume.from);
+  // The names a line reads, built again only after a declaration or a `---` changes them, and never changed after.
+  let snapshot: ReadonlyMap<string, Value> | null = null;
+  const known = () => (snapshot ??= new Map([...defined, ...names]));
 
   /** The answers above `index` back to a blank line, a heading, `---`, an earlier total or the scope's start. */
   function above(index: number, from: number): number[] {
@@ -1459,7 +1562,8 @@ function sheet(lines: readonly string[], scopes: readonly Scope[], env: Env, nam
   function lineResult(index: number, from: number): LineResult {
     const raw = lines[index] ?? "";
     if (raw.trim() === "---") {
-      names.clear();
+      names = new Map();
+      snapshot = null;
       return { kind: "none" };
     }
     const line = lineOf(raw);
@@ -1523,8 +1627,9 @@ function sheet(lines: readonly string[], scopes: readonly Scope[], env: Env, nam
       // `EUR = 1.09 USD` sets a rate for the lines below, and is no amount of its own.
       const code = currencyOf(written, true);
       if (op === "=" && code !== undefined && value.kind === "money" && value.currency !== code) {
-        rates.delete(`${value.currency}>${code}`);
-        rates.set(`${code}>${value.currency}`, value.amount);
+        const next = new Map(rates);
+        next.delete(`${value.currency}>${code}`);
+        rates = next.set(`${code}>${value.currency}`, value.amount);
         // A rate shows its currency's places, or more when it was written with more, as $1.10 or $0.0067.
         const places = Math.max(value.amount.s, currencyPlaces(value.currency));
         return { kind: "assign", name, value, shown: shown({ ...value, rounded: places }, env), rate: true };
@@ -1541,7 +1646,8 @@ function sheet(lines: readonly string[], scopes: readonly Scope[], env: Env, nam
         if (held === undefined) return { kind: "none" };
         value = addValues(held, value, op === "+=" ? 1 : -1);
       }
-      names.set(name, value);
+      names = new Map(names).set(name, value);
+      snapshot = null;
       return { kind: "assign", name, value, shown: shown(value, env, true), ...dated() };
     } catch (error) {
       if (error instanceof Unreadable) return { kind: "none" };
@@ -1550,8 +1656,39 @@ function sheet(lines: readonly string[], scopes: readonly Scope[], env: Env, nam
     }
   }
 
-  for (const scope of [...scopes].sort((a, b) => a.from - b.from)) {
-    for (let index = scope.from; index < Math.min(scope.to, lines.length); index += 1) {
+  // One plain line changed: read it again, then a line below only when it reads one read again
+  // through `prev`, or when it is a total and a line above it was read again since the last total.
+  if (quick !== undefined) {
+    const reread = new Set<number>();
+    for (const scope of scopes) {
+      let pending = false;
+      for (let index = Math.max(scope.from, quick.line); index < Math.min(scope.to, lines.length); index += 1) {
+        const raw = lines[index] ?? "";
+        const total: boolean = pending && lineOf(raw).kind === "total";
+        if (index !== quick.line && !total && !(reread.has(index - 1) && readsAbove(raw))) continue;
+        const state = quick.run.before[index];
+        if (state !== undefined) {
+          names = state.names;
+          snapshot = null;
+          rates = state.rates;
+          css = state.css;
+          useCustomUnits(state.units);
+        }
+        results[index] = lineResult(index, scope.from);
+        reread.add(index);
+        // A later total stops at this one, so only a total's own readers follow it.
+        pending = !total;
+        if (lineCss !== null) {
+          css = lineCss;
+          lineCss = null;
+        }
+      }
+    }
+    return { run: { lines, results, before, key, scopes, defined }, names };
+  }
+  for (const scope of scopes) {
+    for (let index = Math.max(scope.from, resume?.from ?? 0); index < Math.min(scope.to, lines.length); index += 1) {
+      before[index] = { names, rates, css, units: customUnits() };
       results[index] = lineResult(index, scope.from);
       if (lineCss !== null) {
         css = lineCss;
@@ -1559,7 +1696,7 @@ function sheet(lines: readonly string[], scopes: readonly Scope[], env: Env, nam
       }
     }
   }
-  return results;
+  return { run: { lines, results, before, key, scopes, defined }, names };
 }
 
 /** The names declared above `line` in the scopes, after the last `---`, for the completion list. */

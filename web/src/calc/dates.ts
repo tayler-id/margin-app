@@ -66,8 +66,15 @@ export function easter(y: number): Civil {
 }
 
 /** Today's date where the Mac is, from the clock. */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function todayIn(now: number, zone: string): Civil {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date(now));
+  let format = dayFormats.get(zone);
+  if (format === undefined) {
+    format = new Intl.DateTimeFormat("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" });
+    dayFormats.set(zone, format);
+  }
+  const parts = format.formatToParts(new Date(now));
   const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? "0");
   return { y: part("year"), m: part("month"), d: part("day") };
 }
@@ -76,13 +83,26 @@ const tag = (locale: string): string => locale.replace("_", "-");
 const utc = (c: Civil): Date => new Date(Date.UTC(c.y, c.m - 1, c.d));
 
 /** A date in the region's words, without the year when it is this year's, as 1 July or March 28, 2027. */
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+/** One formatter per region and set of options, since building one is slow next to using it. */
+function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let made = formatters.get(key);
+  if (made === undefined) {
+    made = new Intl.DateTimeFormat(tag(locale), { ...options, timeZone: "UTC" });
+    formatters.set(key, made);
+  }
+  return made;
+}
+
 export function formatCivil(c: Civil, today: Civil, locale: string): string {
-  return new Intl.DateTimeFormat(tag(locale), { day: "numeric", month: "long", ...(c.y === today.y ? {} : { year: "numeric" }), timeZone: "UTC" }).format(utc(c));
+  return formatter(locale, { day: "numeric", month: "long", ...(c.y === today.y ? {} : { year: "numeric" }) }).format(utc(c));
 }
 
 /** A date in a pattern of EEEE, MMMM, MMM, MM, M, dd, d, yyyy and yy, as `March 12, 2023 as EEEE, MMM d, yyyy`. */
 export function formatPattern(c: Civil, pattern: string, locale: string): string {
-  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag(locale), { ...options, timeZone: "UTC" }).format(utc(c));
+  const format = (options: Intl.DateTimeFormatOptions) => formatter(locale, options).format(utc(c));
   const fields: Readonly<Record<string, () => string>> = {
     EEEE: () => format({ weekday: "long" }),
     EEE: () => format({ weekday: "short" }),

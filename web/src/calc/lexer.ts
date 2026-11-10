@@ -46,9 +46,22 @@ export interface Marks {
 
 const escaped = (mark: string) => mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const patterns = new Map<string, RegExp>();
+
+/** A number in the region's marks, built once per pair of marks. */
+function numberPattern(marks: Marks): RegExp {
+  const key = `${marks.group}|${marks.decimal}`;
+  let made = patterns.get(key);
+  if (made === undefined) {
+    made = new RegExp(`^(?:\\d[\\d_]*(?:${escaped(marks.group)}\\d{3}(?!\\d))*(?:${escaped(marks.decimal)}\\d+)?|${escaped(marks.decimal)}\\d+)`);
+    patterns.set(key, made);
+  }
+  return made;
+}
+
 export function lex(line: string, marks: Marks = { group: ",", decimal: "." }): Token[] {
   // A number: digits with _ or the region's group mark between thousands, then its decimal mark.
-  const decimalPattern = new RegExp(`^(?:\\d[\\d_]*(?:${escaped(marks.group)}\\d{3}(?!\\d))*(?:${escaped(marks.decimal)}\\d+)?|${escaped(marks.decimal)}\\d+)`);
+  const decimalPattern = numberPattern(marks);
   const out: Token[] = [];
   let at = 0;
   while (at < line.length) {

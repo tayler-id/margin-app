@@ -129,11 +129,20 @@ const exactly: Readonly<Record<string, Unit>> = (() => {
 })();
 
 /** The unit a word names, sized for the note's CSS, or undefined when it names none. */
-/** Units the definitions note and the note define, by name and plural, which win over Margin's own. */
-const custom = new Map<string, Unit>();
+/**
+ * Units the definitions note and the note define, by name and plural, which win over Margin's own.
+ * Each change makes a new map, so a sheet can keep the one before each line and start again there.
+ */
+let custom: ReadonlyMap<string, Unit> = new Map();
 
 export function clearCustomUnits(): void {
-  custom.clear();
+  custom = new Map();
+}
+
+export const customUnits = (): ReadonlyMap<string, Unit> => custom;
+
+export function useCustomUnits(units: ReadonlyMap<string, Unit>): void {
+  custom = units;
 }
 
 /** The English plural Soulver reads for a custom unit, as watermelons, boxes and berries. */
@@ -146,8 +155,7 @@ function pluralOf(name: string): string {
 /** `1 watermelon = 20 lb` is 20 lb in base units, and `operation = new unit` one of a kind of its own. */
 export function addCustomUnit(name: string, base: { readonly dims: Dims; readonly factor: Decimal }): void {
   const made = unit(base.dims, base.factor, name, pluralOf(name));
-  custom.set(name, made);
-  custom.set(pluralOf(name), made);
+  custom = new Map(custom).set(name, made).set(pluralOf(name), made);
 }
 
 export function unitNamed(raw: string, css: Css): Unit | undefined {

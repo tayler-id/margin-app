@@ -70,3 +70,63 @@ test("the plain text export writes each scope's answers after a bar, none on a d
   const sheet = ["---", "calc: true", "---", "Airfares $420 × 2 flights", "Hotel $150 × 4 nights"].join("\n");
   expect(plainWithAnswers(sheet)).toBe(["---", "calc: true", "---", "Airfares $420 × 2 flights | $840.00", "Hotel $150 × 4 nights     | $600.00"].join("\n"));
 });
+
+test("an evaluation that starts again at the edited line gives the answers a whole new evaluation gives", () => {
+  const start = note(
+    "rate = $10",
+    "EUR = 1.10 USD",
+    "1 sprint = 2 weeks",
+    "rate * 3",
+    "prev + 1",
+    "€10 in USD",
+    "3 sprints in days",
+    "",
+    "$5",
+    "$7",
+    "total",
+    "---",
+    "rate * 2",
+    "fee = $4",
+    "fee * 2",
+  );
+  const lines = start.split("\n");
+  const edits: readonly (readonly [number, string | null])[] = [
+    [3, "rate = $20"],
+    [4, "EUR = 1.30 USD"],
+    [5, "1 sprint = 3 weeks"],
+    [12, "$6"],
+    [14, "fee"],
+    [16, "fee = $5"],
+    [7, null],
+    [10, "$5\n$8"],
+    [17, "fee * 3\nfee * 4"],
+    [0, "---\ncalc: true\n---\n# Heading"],
+    // One plain line, read again with the lines that read it through prev and the total below it.
+    [6, "rate * 4"],
+    [7, "prev + 5"],
+    [8, "€20 in USD"],
+    [9, "4 sprints in days"],
+    [11, "$9"],
+    [13, "average"],
+    [15, "rate * 5"],
+    [17, "words"],
+    [6, "+ 2"],
+  ];
+  const texts = (sheet: ReturnType<typeof sheetOf>) => [...sheet.answers].map(([line, answer]) => `${line} ${answer.text}`);
+  for (const [line, replacement] of edits) {
+    const before = sheetOf(start, us);
+    const edited = [...lines.slice(0, line), ...(replacement === null ? [] : [replacement]), ...lines.slice(line + 1)].join("\n");
+    expect(texts(sheetOf(edited, us, "", { sheet: before, from: line })), `line ${line}`).toEqual(texts(sheetOf(edited, us)));
+  }
+  // Another region reads every line again, as each answer is written in its marks.
+  const german: CalcRegion = { locale: "de-DE", timeZone: "UTC", decimal: ",", group: "." };
+  const edited = [...lines.slice(0, 6), "rate * 4,5", ...lines.slice(7)].join("\n");
+  expect(texts(sheetOf(edited, german, "", { sheet: sheetOf(start, us), from: 6 }))).toEqual(texts(sheetOf(edited, german)));
+});
+
+test("a note that never said calc gains its scope when an edit writes the word, even across the edit's edges", () => {
+  let state = EditorState.create({ doc: "Prose 2 + 2\n\n```cal\n5 + 5\n```", extensions: answerColumn });
+  expect(totalAt(state.doc.toString(), state.doc.length - 6)).toBeNull();
+  state = state.update({ changes: { from: state.doc.toString().indexOf("cal") + 3, insert: "c" } }).state;
+  expect(footerTotal(state.update({ selection: { anchor: state.doc.toString().indexOf("5 + 5") } }).state)).toEqual({ label: "Total", text: "10" });
+});
