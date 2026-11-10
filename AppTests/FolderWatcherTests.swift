@@ -172,7 +172,9 @@ final class FolderWatchTests: XCTestCase {
     /// 1,000 creates across ten folders. Once the index holds them, an edit to every third note, a
     /// delete of every fifth, and a move of one folder of 100, as fast as the file system takes
     /// them, so the deletes and the move land on notes the index already has. Tokens are fixed
-    /// width, so a prefix search for one matches only that note.
+    /// width, so a prefix search for one matches only that note. Each note links to another by
+    /// title, so the link graph sees creates, edits that change a link, deletes that leave a link
+    /// missing, and a move that keeps it (M16.1).
     func testAStormOfOutsideChangesLeavesTheIndexAndListMatchingTheDisk() async throws {
         let token = { (kind: String, n: Int) in kind + String(format: "%04d", n) }
         let created = { (n: Int) in "Storm/F\(n % 10)/N\(n).md" }
@@ -181,12 +183,12 @@ final class FolderWatchTests: XCTestCase {
             guard let disk = try? notesOnDisk() else { return false }
             return await model.index.ids == Set(disk.map(NoteID.init(relativePath:)))
         }
-        for n in 0..<1000 { try write(created(n), "storm \(token("c", n))\n") }
+        for n in 0..<1000 { try write(created(n), "storm \(token("c", n)) [[N\((n + 1) % 1000)]]\n") }
         await waitUntilAsync(timeout: .seconds(60)) { await indexMatchesDisk() }
         let afterCreates = await model.index.count
         XCTAssertEqual(afterCreates, 1002)
 
-        for n in stride(from: 0, to: 1000, by: 3) { try write(created(n), "storm \(token("c", n)) \(token("e", n))\n") }
+        for n in stride(from: 0, to: 1000, by: 3) { try write(created(n), "storm \(token("c", n)) \(token("e", n)) [[N\((n + 2) % 1000)]]\n") }
         for n in stride(from: 0, to: 1000, by: 5) { try FileManager.default.removeItem(at: root.appendingPathComponent(created(n))) }
         try FileManager.default.moveItem(at: root.appendingPathComponent("Storm/F9"), to: root.appendingPathComponent("Storm/G9"))
         let expected = try notesOnDisk()
@@ -199,6 +201,15 @@ final class FolderWatchTests: XCTestCase {
             if hits != (n % 5 == 0 ? [] : [final(n)]) { wrong.append("\(token("e", n)) -> \(hits)") }
         }
         XCTAssertEqual(wrong, [], "every edit is in the index under the note's final path, and no deleted note is")
+
+        let fresh = LinkGraph(notes: try model.notes.map { note in
+            (note, LinkScan.links(in: try String(contentsOf: root.appendingPathComponent(note.id.relativePath), encoding: .utf8)))
+        })
+        let graph = await model.index.links
+        XCTAssertEqual(graph, fresh, "the link graph after the storm is the one a fresh build of the disk gives")
+        // N8 is untouched and links to N9, which moved to G9. N6 was edited to link to N8, and N7 is untouched and links to N8.
+        XCTAssertEqual(graph.backlinks(to: NoteID(relativePath: final(9))), [NoteID(relativePath: final(8))])
+        XCTAssertEqual(graph.backlinks(to: NoteID(relativePath: final(8))), [final(6), final(7)].map(NoteID.init(relativePath:)))
     }
 
     /// M4-P2-5: the skipped paths are delivered for certain, by a sentinel written after them and

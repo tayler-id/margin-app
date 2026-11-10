@@ -471,9 +471,17 @@ struct SearchCore: Sendable {
 /// Holds every note's folded text in memory and answers queries by scanning it.
 actor NoteIndex {
     private var core = SearchCore()
+    /// Which notes link to which, from the same reads and deliveries as the search text (M16.1).
+    private(set) var links = LinkGraph()
 
     func update(_ meta: NoteMeta, text: String) {
         core.update(IndexedNote(meta: meta, text: text))
+        links.update(meta, links: LinkScan.links(in: text))
+    }
+
+    /// The other notes that link to `id`, by path.
+    func backlinks(to id: NoteID) -> [NoteID] {
+        links.backlinks(to: id)
     }
 
     func properties(of id: NoteID) -> NoteProperties? {
@@ -512,6 +520,7 @@ actor NoteIndex {
 
     func remove(_ id: NoteID) {
         core.remove(id)
+        links.remove(id)
     }
 
     /// Reads and folds every note in a task group, off this actor, then stores the results. A note
@@ -522,32 +531,42 @@ actor NoteIndex {
         let signposter = OSSignposter(subsystem: "com.tayler.margin", category: "index")
         let interval = signposter.beginInterval("index build", "\(metas.count) notes")
         defer { signposter.endInterval("index build", interval) }
-        for note in await read(root: root, notes: metas) { core.update(note) }
+        let (read, found) = await read(root: root, notes: metas)
+        for note in read { core.update(note) }
         for id in before.subtracting(metas.map(\.id)) { core.remove(id) }
+        // A note this read could not open keeps the text and links it had.
+        let kept = links
+        links = LinkGraph(notes: core.notes.values.map { ($0.meta, found[$0.meta.id] ?? kept.raw[$0.meta.id] ?? []) })
     }
 
     /// Reads with at most a few notes per core in flight and packs each as it arrives. Reading all
     /// of them first left every note's small arrays alive at once, and the heap kept their pages
     /// after packing (M12.1).
-    private nonisolated func read(root: URL, notes metas: [NoteMeta], inMemory: Bool = false) async -> [IndexedNote] {
-        let packed = await withTaskGroup(of: IndexedNote?.self, returning: [IndexedNote]?.self) { group in
+    /// Each note's links are found in the same task that folds its text, from the text as written.
+    private nonisolated func read(root: URL, notes metas: [NoteMeta], inMemory: Bool = false) async -> ([IndexedNote], [NoteID: [RawLink]]) {
+        let packed = await withTaskGroup(of: (IndexedNote, [RawLink])?.self, returning: ([IndexedNote], [NoteID: [RawLink]])?.self) { group in
             var packer = IndexedNote.Packer(inMemory: inMemory)
+            var found: [NoteID: [RawLink]] = [:]
             var queue = metas.makeIterator()
             func readNext() {
                 guard let meta = queue.next() else { return }
                 group.addTask {
                     guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.id.relativePath)) else {
-                        return meta.isPlaceholder ? IndexedNote(meta: meta, text: "") : nil
+                        return meta.isPlaceholder ? (IndexedNote(meta: meta, text: ""), []) : nil
                     }
-                    return IndexedNote(meta: meta, text: TextCodec.decode(data).text)
+                    let text = TextCodec.decode(data).text
+                    return (IndexedNote(meta: meta, text: text), LinkScan.links(in: text))
                 }
             }
             for _ in 0..<(2 * ProcessInfo.processInfo.activeProcessorCount) { readNext() }
-            for await note in group {
-                if let note { packer.append(note) }
+            for await result in group {
+                if let (note, links) = result {
+                    packer.append(note)
+                    if !links.isEmpty { found[note.meta.id] = links }
+                }
                 readNext()
             }
-            return packer.finish()
+            return packer.finish().map { ($0, found) }
         }
         if let packed { return packed }
         return await read(root: root, notes: metas, inMemory: true)

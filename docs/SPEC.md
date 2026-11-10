@@ -538,7 +538,7 @@ A storm test creates, edits and deletes 1,000 files outside the app and checks t
 
 ### Search
 
-`NoteIndex` is an actor that keeps, for each note, the title, folder and body folded for case and diacritics with `String.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)`, plus heading line ranges. Queries scan in memory. The index builds at launch with a task group reading files concurrently. The list shows titles from the directory scan before the bodies finish indexing.
+`NoteIndex` is an actor that keeps, for each note, the title, folder and body folded for case and diacritics with `String.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)`, plus heading line ranges. Queries scan in memory. The index builds at launch with a task group reading files concurrently. The list shows titles from the directory scan before the bodies finish indexing. The same read finds each note's links outside code, wikilinks, embeds, Markdown links and images, from the text as written, and the index keeps them in a link graph with the notes that link to each note. A wikilink names a note by the rule the preview follows, through maps built once per note list; a change to which notes exist resolves every link again, and an edit resolves only its note's. The graph keeps each note's links as written and works out what they name when asked, so a large folder's graph stays small.
 
 If the in-memory scan misses the search budget on the 5,000-note corpus, switch to SQLite FTS5 with the trigram tokenizer through the system `libsqlite3`, and log the measurement that forced it.
 
