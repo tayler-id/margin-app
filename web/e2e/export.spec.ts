@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { openEditorPage, receive } from "./editor-page";
 
@@ -116,3 +117,15 @@ test("in a calc note the exported document shows the answer of a list item that 
     ["Food $10 × 2", "$20.00"],
   ]);
 });
+
+// M15.2: native turns these documents into the rich text Share sends, and AppTests reads the same
+// files, so the page must still render each note's body as the fixture holds it.
+for (const name of ["share-note", "share-calc-note"]) {
+  test(`renderHTML renders ${name}.md as bridge/fixtures/documents/${name}.html holds it`, async ({ page }) => {
+    const fixture = (extension: string) => readFileSync(new URL(`../../bridge/fixtures/documents/${name}.${extension}`, import.meta.url), "utf8");
+    await openNote(page, "Trip.md", fixture("md"));
+    const rendered = (await receive(page, { type: "renderHTML" })) as { html: string };
+    const body = (html: string) => html.slice(html.indexOf("<body>"));
+    expect(body(rendered.html)).toBe(body(fixture("html")));
+  });
+}

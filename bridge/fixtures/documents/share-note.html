@@ -1,0 +1,506 @@
+<!doctype html><html lang="en" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Trip</title><style>/* Preview typography. Neutral tokens only: links are text with an underline, marks and code sit
+   on a neutral surface, and callouts differ by glyph and word, so the preview reads in greyscale. */
+
+:root {
+  --code-surface: rgba(0, 0, 0, 0.045);
+  --check: rgb(110, 110, 115);
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --code-surface: rgba(255, 255, 255, 0.07);
+    --check: rgb(174, 174, 178);
+  }
+}
+
+.preview {
+  overflow-wrap: break-word;
+}
+
+.preview ::selection {
+  background: var(--selection);
+}
+
+/* Comments mark the blocks, and :first-child skips them. */
+.preview > :first-child {
+  margin-top: 0;
+}
+
+.preview h1,
+.preview h2,
+.preview h3,
+.preview h4,
+.preview h5,
+.preview h6 {
+  margin: 1.4em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.preview h1 {
+  font-size: 1.571em;
+}
+
+.preview h2 {
+  font-size: 1.286em;
+}
+
+.preview h3 {
+  font-size: 1.071em;
+}
+
+.preview h4,
+.preview h5,
+.preview h6 {
+  font-size: 1em;
+}
+
+.preview h6 {
+  color: var(--secondary-label);
+}
+
+.preview p,
+.preview ul,
+.preview ol,
+.preview dl,
+.preview blockquote,
+.preview pre,
+.preview table,
+.preview details,
+.preview .callout,
+.preview .mermaid-diagram,
+.preview .katex-display {
+  margin: 0 0 0.85em;
+}
+
+.preview a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--tertiary-label);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.preview a:hover {
+  text-decoration-color: var(--label);
+}
+
+.preview ul,
+.preview ol {
+  padding-left: 1.5em;
+}
+
+.preview li + li,
+.preview li > ul,
+.preview li > ol {
+  margin-top: 0.2em;
+}
+
+.preview li > ul,
+.preview li > ol {
+  margin-bottom: 0;
+}
+
+.preview li:has(> input[type="checkbox"]),
+.preview li:has(> p:first-child > input[type="checkbox"]:first-child) {
+  list-style: none;
+}
+
+.preview li > input[type="checkbox"],
+.preview li > p:first-child > input[type="checkbox"]:first-child {
+  margin: 0 0.45em 0 -1.35em;
+  accent-color: var(--check);
+  vertical-align: -1px;
+}
+
+.preview li:has(> input[type="checkbox"]:checked) {
+  color: var(--secondary-label);
+}
+
+.preview blockquote {
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--hairline);
+  color: var(--secondary-label);
+}
+
+.preview hr,
+.preview .footnotes-sep {
+  height: 1px;
+  margin: 1.5em 0;
+  border: none;
+  background: var(--hairline);
+}
+
+/* Sizes are in em, so they follow the text size the editor uses. */
+.preview code,
+.preview kbd,
+.preview pre {
+  font-family: var(--mono);
+  font-size: 0.893em;
+}
+
+.preview pre code {
+  font-size: 1em;
+}
+
+.preview :not(pre) > code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--code-surface);
+}
+
+.preview pre {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--code-surface);
+  line-height: 1.5;
+}
+
+/* Shiki writes its light theme inline. The neutral surface replaces its background. */
+.preview pre.shiki {
+  background-color: var(--code-surface) !important;
+}
+
+/* An exported document is black on white in any appearance, so it keeps the light theme. */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-export]) .preview .shiki,
+  :root:not([data-export]) .preview .shiki span {
+    color: var(--shiki-dark) !important;
+  }
+}
+
+.preview kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--code-surface);
+  font-size: 0.821em;
+}
+
+.preview table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview th,
+.preview td {
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+/* A column's align attribute sets its cells, so only header cells without one move off center. */
+.preview th {
+  font-weight: 600;
+}
+
+.preview th:not([align]) {
+  text-align: left;
+}
+
+.preview caption {
+  padding-bottom: 4px;
+  color: var(--secondary-label);
+  font-size: 0.857em;
+  text-align: left;
+}
+
+.preview img {
+  max-width: 100%;
+  height: auto;
+}
+
+.preview mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: var(--search-term);
+  color: inherit;
+}
+
+.preview ins {
+  text-decoration: underline;
+  text-decoration-color: var(--tertiary-label);
+}
+
+.preview del,
+.preview s {
+  color: var(--secondary-label);
+}
+
+.preview .critic-comment {
+  color: var(--secondary-label);
+  font-style: italic;
+}
+
+.preview abbr[title] {
+  text-decoration: underline dotted;
+  text-decoration-color: var(--tertiary-label);
+  cursor: help;
+}
+
+.preview .tag {
+  color: var(--secondary-label);
+  font-weight: 500;
+}
+
+.preview dt {
+  font-weight: 600;
+}
+
+.preview dd {
+  margin: 0 0 0.4em 1.5em;
+}
+
+.preview .footnotes {
+  color: var(--secondary-label);
+  font-size: 0.893em;
+}
+
+.preview .toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preview .toc-2 {
+  padding-left: 1em;
+}
+
+.preview .toc-3 {
+  padding-left: 2em;
+}
+
+.preview .toc-4,
+.preview .toc-5,
+.preview .toc-6 {
+  padding-left: 3em;
+}
+
+.preview .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.preview .mermaid-diagram {
+  overflow-x: auto;
+}
+
+.preview .mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.preview pre.mermaid[data-error]::after {
+  content: "Diagram error: " attr(data-error);
+  display: block;
+  margin-top: 6px;
+  color: var(--secondary-label);
+  font-family: -apple-system, sans-serif;
+  white-space: normal;
+}
+
+/* Callouts, GitHub alerts and admonitions: a hairline box with no fill, a glyph and a word. */
+.preview .callout {
+  padding: 8px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: transparent;
+}
+
+.preview .callout > :last-child {
+  margin-bottom: 0;
+}
+
+.preview .callout-title {
+  margin: 0 0 0.35em;
+  font-weight: 600;
+}
+
+.preview details.callout > .callout-title {
+  cursor: default;
+}
+
+.preview .callout-title::before {
+  content: "\24D8";
+  display: inline-block;
+  width: 1.3em;
+  font-weight: 400;
+}
+
+.preview [data-callout="tip"] > .callout-title::before,
+.preview [data-callout="hint"] > .callout-title::before {
+  content: "\2726";
+}
+
+.preview [data-callout="important"] > .callout-title::before,
+.preview [data-callout="attention"] > .callout-title::before {
+  content: "!";
+  font-weight: 700;
+}
+
+.preview [data-callout="warning"] > .callout-title::before,
+.preview [data-callout="caution"] > .callout-title::before {
+  content: "\26A0\FE0E";
+}
+
+.preview [data-callout="danger"] > .callout-title::before,
+.preview [data-callout="error"] > .callout-title::before,
+.preview [data-callout="failure"] > .callout-title::before,
+.preview [data-callout="fail"] > .callout-title::before,
+.preview [data-callout="missing"] > .callout-title::before {
+  content: "\2715";
+}
+
+.preview [data-callout="success"] > .callout-title::before,
+.preview [data-callout="check"] > .callout-title::before,
+.preview [data-callout="done"] > .callout-title::before {
+  content: "\2713";
+}
+
+.preview [data-callout="question"] > .callout-title::before,
+.preview [data-callout="help"] > .callout-title::before,
+.preview [data-callout="faq"] > .callout-title::before {
+  content: "?";
+  font-weight: 700;
+}
+
+.preview [data-callout="quote"] > .callout-title::before,
+.preview [data-callout="cite"] > .callout-title::before {
+  content: "\275D";
+}
+
+.preview [data-callout="example"] > .callout-title::before {
+  content: "\25B8";
+}
+
+.preview [data-callout="bug"] > .callout-title::before {
+  content: "\2731";
+}
+
+.preview [data-callout="abstract"] > .callout-title::before,
+.preview [data-callout="summary"] > .callout-title::before,
+.preview [data-callout="tldr"] > .callout-title::before {
+  content: "\2261";
+}
+
+.preview [data-callout="todo"] > .callout-title::before {
+  content: "\2610";
+}
+
+/* ⌘P prints the preview alone, black on white, in either appearance. */
+@media print {
+  :root {
+    color-scheme: light;
+    --label: #000;
+    --secondary-label: #444;
+    --tertiary-label: #888;
+    --hairline: #ccc;
+    --code-surface: #f2f2f2;
+    --search-term: rgba(0, 0, 0, 0.1);
+    --check: #444;
+  }
+
+  html,
+  body {
+    height: auto;
+    background: #fff;
+  }
+
+  body > .banner,
+  body > .toast,
+  body > .counts,
+  body > .sheet-backdrop,
+  .panes > .cm-editor {
+    display: none !important;
+  }
+
+  .panes {
+    display: block;
+  }
+
+  .panes[data-mode] > .preview {
+    display: block;
+    overflow: visible;
+    padding: 0;
+    border: none;
+    color: #000;
+  }
+
+  .preview pre,
+  .preview table,
+  .preview .callout,
+  .preview .mermaid-diagram,
+  .preview img,
+  .preview .katex-display {
+    break-inside: avoid;
+  }
+
+  .preview h1,
+  .preview h2,
+  .preview h3,
+  .preview h4 {
+    break-after: avoid;
+  }
+
+  .preview a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    color: var(--secondary-label);
+    font-size: 0.85em;
+  }
+}
+
+/* M14.16: a calc scope's lines with their answers at the right, in the secondary label color with
+   tabular digits and no box, as the editor's answer column draws them. */
+.preview .calc-block {
+  margin: 0 0 1em;
+  font-family: var(--code-font, ui-monospace, monospace);
+}
+
+.preview .calc-row {
+  display: flex;
+  gap: 2ch;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.preview .calc-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.preview .calc-answer {
+  flex: none;
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.preview .calc-answer.calc-reason {
+  color: var(--tertiary-label);
+}
+
+:root {
+  color-scheme: light;
+  --label: #000;
+  --secondary-label: #444;
+  --tertiary-label: #888;
+  --hairline: #ccc;
+  --code-surface: #f2f2f2;
+  --search-term: rgba(0, 0, 0, 0.1);
+  --selection: rgba(0, 0, 0, 0.12);
+  --check: #444;
+  --text-size: 15px;
+}
+body { margin: 0; background: #fff; color: #000; font: 15px/1.55 -apple-system, "Helvetica Neue", sans-serif; }
+.preview { max-width: 46em; margin: 0 auto; padding: 32px 24px; font-size: var(--text-size); line-height: 1.55; }
+.katex-html { display: none; }</style></head><body><article class="preview"><h1 id="trip">Trip</h1>
+<ul>
+<li>Flights</li>
+<li>Hotel</li>
+</ul>
+<p>See <a href="https://example.com/plan">the plan</a>.</p>
+<p><img src="margin-file:///attachments/map.png" alt="map"></p>
+<div class="calc-block"><div class="calc-row" data-calc-line="10"><span class="calc-text">rent = $1,850</span><span class="calc-answer" title="$1,850">$1,850</span></div><div class="calc-row" data-calc-line="11"><span class="calc-text">rent * 2</span><span class="calc-answer" title="$3,700.00">$3,700.00</span></div></div>
+</article></body></html>

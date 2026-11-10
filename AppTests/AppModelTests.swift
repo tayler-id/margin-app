@@ -480,6 +480,41 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(picker.shown.last as? URL, root.appendingPathComponent("A.md"))
     }
 
+    /// M15.2: the rich text Share sends reads as the preview does, each calc line with its answer
+    /// after a tab, the note's image as one attachment and the link kept, and the file item is the
+    /// note's own bytes. The documents are the page's, from bridge/fixtures/documents.
+    func testSharedRichTextCarriesWhatThePreviewShows() async throws {
+        let documents = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("bridge/fixtures/documents")
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("attachments"), withIntermediateDirectories: true)
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
+        try png.write(to: root.appendingPathComponent("attachments/map.png"))
+        let cases: [(name: String, text: String, attachments: Int)] = [
+            ("share-note", "Trip\n\t•\tFlights\n\t•\tHotel\nSee the plan.\n\u{FFFC}\nrent = $1,850\t$1,850\nrent * 2\t$3,700.00\n", 1),
+            ("share-calc-note", "Trip Costs\nAirfares $420 × 2 flights\t$840.00\nHotel $150 × 4 nights\t$600.00\n\t•\tMeals $65 × 4 days\t$260.00\n\t•\tFees $5 × 3\t$15.00\n\t◦\tTip $1 × 2\t$2.00\nJust words\n", 0),
+        ]
+        for (name, text, attachments) in cases {
+            let note = try Data(contentsOf: documents.appendingPathComponent("\(name).md"))
+            try note.write(to: root.appendingPathComponent("\(name).md"))
+            await changed("\(name).md")
+            await model.open(NoteID(relativePath: "\(name).md"))
+            editor.renderReply = RenderedHTML(title: "Trip", html: try String(contentsOf: documents.appendingPathComponent("\(name).html"), encoding: .utf8), text: "")
+            let items = try await model.shareItems()
+            XCTAssertEqual(items.count, 2, name)
+            guard case .renderedNote(let rich) = items[0], case .markdownFile(let file) = items[1] else { return XCTFail("\(name): items out of order") }
+            XCTAssertEqual(rich.string, text, name)
+            var found = 0
+            rich.enumerateAttribute(.attachment, in: NSRange(location: 0, length: rich.length)) { value, _, _ in if value != nil { found += 1 } }
+            XCTAssertEqual(found, attachments, "\(name) attachments")
+            XCTAssertEqual(try Data(contentsOf: file), note, "\(name): the file item is the note's bytes")
+            let plan = (rich.string as NSString).range(of: "the plan")
+            if plan.location != NSNotFound {
+                XCTAssertEqual(rich.attribute(.link, at: plan.location, effectiveRange: nil) as? URL, URL(string: "https://example.com/plan"))
+            } else {
+                XCTAssertEqual(name, "share-calc-note", "only the calc note has no link")
+            }
+        }
+    }
+
     /// M15.1: Share saves the open note first, so the file it sends holds what the editor shows.
     func testShareSavesTheOpenNoteBeforeItSendsTheFile() async throws {
         await model.open(NoteID(relativePath: "A.md"))
