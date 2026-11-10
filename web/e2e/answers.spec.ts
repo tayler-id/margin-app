@@ -152,3 +152,12 @@ test("the definitions note native sends gives every scope its values and units, 
   await receive(page, { type: "calcDefinitions", text: "" });
   await expect(answers(page)).toHaveText(["40 lb"]);
 });
+
+test("Settings' defaults for notation and decimal places reach every answer", async ({ page }) => {
+  await openNote(page, fence("1/3", "3,500,000 * 2"));
+  await expect(answers(page)).toHaveText(["0.3333333333", "7M"]);
+  await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true, calcNotation: false, calcPlaces: 2 } });
+  await expect(answers(page)).toHaveText(["0.33", "7,000,000"]);
+  await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true, calcNotation: true } });
+  await expect(answers(page)).toHaveText(["0.3333333333", "7M"]);
+});

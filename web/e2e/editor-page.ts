@@ -93,7 +93,7 @@ export async function scrollToEnd(page: Page, text: string): Promise<void> {
 function withDefaults(message: unknown): unknown {
   const sent = message as { type?: string; settings?: object };
   const region = { locale: "en-US", timeZone: "UTC", decimal: ".", group: "," };
-  return sent.type === "setSettings" ? { ...sent, settings: { sqlDialect: "postgresql 17", region, ...sent.settings } } : message;
+  return sent.type === "setSettings" ? { ...sent, settings: { sqlDialect: "postgresql 17", region, calcNotation: true, ...sent.settings } } : message;
 }
 
 export function receive(page: Page, message: unknown): Promise<unknown> {

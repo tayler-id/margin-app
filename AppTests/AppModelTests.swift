@@ -1241,6 +1241,16 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.reloads, [], "the page keeps its place")
     }
 
+    /// M14.22: each math default changed in Settings reaches the page at once.
+    func testEachMathDefaultReachesThePage() async {
+        let sent = { [editor] in editor!.sent.compactMap { message -> EditorSettings? in if case .setSettings(let set) = message { set.settings } else { nil } } }
+        await model.change(.calcNotation(false))
+        await model.change(.calcPlaces(3))
+        await model.change(.calcPlaces(nil))
+        XCTAssertEqual(sent().map(\.calcNotation), [false, false, false])
+        XCTAssertEqual(sent().map(\.calcPlaces), [nil, 3, nil])
+    }
+
     /// A setting changed in Settings reaches the open note at once.
     func testAnEditorSettingReachesThePageAtOnce() async {
         await model.change(.lineNumbers(true))

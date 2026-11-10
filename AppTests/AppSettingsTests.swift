@@ -43,6 +43,19 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(CalcRegion.of(Locale(identifier: "en_US@rg=dezzzz"), zone: berlin).locale, "en-US-u-rg-dezzzz")
     }
 
+    /// M14.22: answers start with notation on and automatic places, and Settings' choices are kept.
+    func testTheMathDefaultsStartAtNotationAndAutomaticPlacesAndAreKept() {
+        let storage = MemorySettings()
+        XCTAssertEqual(AppSettings(defaults: storage).editor.calcNotation, true)
+        XCTAssertNil(AppSettings(defaults: storage).editor.calcPlaces)
+        AppSettings(defaults: storage).apply(.calcNotation(false))
+        AppSettings(defaults: storage).apply(.calcPlaces(2))
+        XCTAssertEqual(AppSettings(defaults: storage).editor.calcNotation, false)
+        XCTAssertEqual(AppSettings(defaults: storage).editor.calcPlaces, 2)
+        AppSettings(defaults: storage).apply(.calcPlaces(nil))
+        XCTAssertNil(AppSettings(defaults: storage).editor.calcPlaces, "automatic again")
+    }
+
     func testTheDefaultSQLDialectStartsAtTheNewestAndIsKept() {
         let storage = MemorySettings()
         XCTAssertEqual(AppSettings(defaults: storage).editor.sqlDialect, .postgresql17)

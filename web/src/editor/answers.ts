@@ -49,7 +49,7 @@ function envOf(region: CalcRegion): Env {
       return fallback.timeZone;
     }
   })();
-  return { locale, zone, format: { notation: true }, marks: { group: region.group, decimal: region.decimal }, rates };
+  return { locale, zone, format, marks: { group: region.group, decimal: region.decimal }, rates };
 }
 
 /** Every answer in the text's calc scopes. The column is as wide as the scope's widest answer, from 8 to 30 characters. */
@@ -124,6 +124,8 @@ export function withAnswers(lines: readonly { readonly text: string; readonly an
 }
 
 let region: CalcRegion = fallback;
+/** Settings' defaults for notation and decimal places (M14.22). */
+let format: Env["format"] = { notation: true };
 /** The definitions note's text, empty when none is picked (M14.13). */
 let definitions = "";
 
@@ -235,12 +237,15 @@ function decorationsOf(state: EditorState): DecorationSet {
 /** The answer column beside each line of a calc scope (M14.14). Answers never enter the text. */
 export const answerColumn: Extension = [sheet, EditorView.decorations.compute([sheet], decorationsOf)];
 
-/** Native's region and time zone, the definitions note, and how a copy reaches the pasteboard. A view gets its answers again after either of the first two. */
-export function configureAnswers(next: { region?: CalcRegion; definitions?: string; copy?: (text: string) => void }, view?: EditorView): void {
+/**
+ * Native's settings for answers, which arrive together, the definitions note, and how a copy
+ * reaches the pasteboard. A view gets its answers again after either of the first two.
+ */
+export function configureAnswers(next: { settings?: { readonly region: CalcRegion; readonly format: Env["format"] }; definitions?: string; copy?: (text: string) => void }, view?: EditorView): void {
   if (next.copy !== undefined) copy = next.copy;
-  if (next.region !== undefined) region = next.region;
+  if (next.settings !== undefined) ({ region, format } = next.settings);
   if (next.definitions !== undefined) definitions = next.definitions;
-  if (next.region !== undefined || next.definitions !== undefined) view?.dispatch({ effects: regionChanged.of(null) });
+  if (next.settings !== undefined || next.definitions !== undefined) view?.dispatch({ effects: regionChanged.of(null) });
 }
 
 const caretLine = (view: EditorView) => view.state.doc.lineAt(view.state.selection.main.head).number - 1;

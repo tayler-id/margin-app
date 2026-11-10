@@ -165,6 +165,9 @@ export interface EditorSettings {
   sqlDialect: string;
   /** The Mac's region, which answers in calc scopes are read and written in (M14.14). */
   region: CalcRegion;
+  /** Whether a large answer shows in notation, as 1.5M, and every answer's decimal places, absent for automatic (M14.22). */
+  calcNotation: boolean;
+  calcPlaces?: number;
 }
 
 /** The Mac's region as a BCP 47 tag, its number marks, which System Settings may set apart from the region, and its time zone. */
@@ -512,8 +515,10 @@ function settings(r: Reader): EditorSettings {
     hideSyntax: r.boolean("hideSyntax"),
     sqlDialect: r.string("sqlDialect"),
     region: region(r.object("region")),
+    calcNotation: r.boolean("calcNotation"),
   };
   if (r.has("maxLineWidth")) decoded.maxLineWidth = r.wholeNumber("maxLineWidth");
+  if (r.has("calcPlaces")) decoded.calcPlaces = r.wholeNumber("calcPlaces");
   return r.done(decoded);
 }
 

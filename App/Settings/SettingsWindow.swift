@@ -183,6 +183,8 @@ import SwiftUI
         case .fontSize(let size): editor.fontSize = size
         case .maxLineWidth(let width): editor.maxLineWidth = width
         case .lineNumbers(let on): editor.lineNumbers = on
+        case .calcNotation(let on): editor.calcNotation = on
+        case .calcPlaces(let places): editor.calcPlaces = places
         case .spellCheck(let on): editor.spellCheck = on
         case .remoteImages(let on): editor.remoteImages = on
         case .hideSyntax(let on): editor.hideSyntax = on
@@ -378,6 +380,13 @@ struct SettingsView: View {
                     .accessibilityIdentifier("RemoteImages")
             }
             Section("Math") {
+                Toggle("Show large answers as 1.5M", isOn: setting(\.calcNotation, { .calcNotation($0) }))
+                    .accessibilityIdentifier("CalcNotation")
+                Picker("Decimal places", selection: Binding(get: { model.editor.calcPlaces ?? -1 }, set: { model.change(.calcPlaces($0 < 0 ? nil : $0)) })) {
+                    Text("Automatic").tag(-1)
+                    ForEach(0...10, id: \.self) { Text("\($0)").tag($0) }
+                }
+                .accessibilityIdentifier("CalcPlaces")
                 LabeledContent("Definitions note") {
                     HStack {
                         Text(model.definitionsLabel)

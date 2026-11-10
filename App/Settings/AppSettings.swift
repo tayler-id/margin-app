@@ -34,12 +34,15 @@ final class MemorySettings: SettingsStorage {
 
     /// One editor setting the user changed in Settings.
     enum EditorSetting: Equatable, Sendable {
-        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), sqlDialect(SQLDialect)
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?)
     }
 
     /// Every editor setting, as the page receives them.
     var editor: EditorSettings {
-        EditorSettings(profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck, remoteImages: remoteImages, hideSyntax: hideSyntax, sqlDialect: sqlDialect)
+        EditorSettings(
+            profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck,
+            remoteImages: remoteImages, hideSyntax: hideSyntax, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces
+        )
     }
 
     func apply(_ setting: EditorSetting) {
@@ -49,6 +52,8 @@ final class MemorySettings: SettingsStorage {
         case .fontSize(let size): fontSize = size
         case .maxLineWidth(let width): maxLineWidth = width
         case .lineNumbers(let on): lineNumbers = on
+        case .calcNotation(let on): calcNotation = on
+        case .calcPlaces(let places): calcPlaces = places
         case .spellCheck(let on): spellCheck = on
         case .remoteImages(let on): remoteImages = on
         case .hideSyntax(let on): hideSyntax = on
@@ -142,6 +147,18 @@ final class MemorySettings: SettingsStorage {
     var hideSyntax: Bool {
         get { defaults.object(forKey: "hideSyntax") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "hideSyntax") }
+    }
+
+    /// Whether a large answer shows in notation, as 1.5M (M14.22).
+    var calcNotation: Bool {
+        get { defaults.object(forKey: "calcNotation") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "calcNotation") }
+    }
+
+    /// Decimal places for every answer, 0 to 10, nil for automatic (M14.22).
+    var calcPlaces: Int? {
+        get { (defaults.object(forKey: "calcPlaces") as? Int).map { min(max($0, 0), 10) } }
+        set { defaults.set(newValue, forKey: "calcPlaces") }
     }
 
     /// The note whose variables, units and rates apply in every calc scope, by its path in the notes folder (M14.13).

@@ -35,6 +35,10 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var sqlDialect = SQLDialect.postgresql17
     /// The Mac's region, which answers in calc scopes are read and written in (M14.14).
     var region = CalcRegion()
+    /// Whether a large answer shows in notation, as 1.5M, and how many decimal places every answer
+    /// shows, nil for automatic (M14.22).
+    var calcNotation = true
+    var calcPlaces: Int?
 }
 
 /// The Mac's region as a BCP 47 tag, its number marks, which System Settings may set apart from

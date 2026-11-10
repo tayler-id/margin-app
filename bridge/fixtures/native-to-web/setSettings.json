@@ -15,6 +15,8 @@
       "timeZone": "Europe/Berlin",
       "decimal": ",",
       "group": "."
-    }
+    },
+    "calcNotation": false,
+    "calcPlaces": 2
   }
 }
