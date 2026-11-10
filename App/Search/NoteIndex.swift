@@ -194,6 +194,8 @@ struct Query: Sendable {
     let filters: [Filter]
     /// The terms joined by single spaces, compared with titles for the two title tiers.
     let normalized: String
+    /// A query that starts with # matches headings alone (M16.4). Tags filter as `tag:`.
+    let headingsOnly: Bool
     fileprivate let termBytes: [[UInt8]]
     fileprivate let normalizedBytes: [UInt8]
 
@@ -253,6 +255,7 @@ struct Query: Sendable {
         flush()
         self.terms = terms
         self.filters = filters
+        headingsOnly = raw.drop { $0.isWhitespace }.first == "#"
         normalized = terms.map(\.text).joined(separator: " ")
         termBytes = terms.map { Array($0.text.utf8) }
         normalizedBytes = Array(normalized.utf8)
@@ -341,7 +344,13 @@ struct IndexedNote: Sendable {
 
     /// ATX heading text outside fenced code blocks.
     static func headings(in text: String) -> [String] {
-        var headings: [String] = []
+        headingLines(in: text).map { String($0) }
+    }
+
+    /// Each ATX heading's text outside fenced code blocks, as a slice of `text`, so its indices give
+    /// where the heading sits (M16.4).
+    static func headingLines(in text: String) -> [Substring] {
+        var headings: [Substring] = []
         var fence: Substring?
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
             let trimmed = line.drop { $0 == " " }
@@ -356,15 +365,17 @@ struct IndexedNote: Sendable {
             let hashes = trimmed.prefix { $0 == "#" }
             let rest = trimmed.dropFirst(hashes.count)
             if (1...6).contains(hashes.count), rest.isEmpty || rest.first == " " || rest.first == "\t" {
-                headings.append(String(rest))
+                headings.append(rest)
             }
         }
         return headings
     }
 }
 
-enum Tier: Int, Comparable, Sendable {
-    case exactTitle, titlePrefix, allInTitle, inHeading, anywhere
+enum Tier: Int, Comparable, CaseIterable, Sendable {
+    /// A search that starts with # ranks by a heading equal to the query, then one that starts with
+    /// it, then the headings holding every word (M16.4); the others rank by title first.
+    case exactTitle, titlePrefix, allInTitle, exactHeading, headingPrefix, inHeading, anywhere
 
     static func < (a: Tier, b: Tier) -> Bool { a.rawValue < b.rawValue }
 }
@@ -373,6 +384,16 @@ enum Tier: Int, Comparable, Sendable {
 /// or text.
 func rank(query: Query, note: IndexedNote) -> Tier? {
     let pairs = zip(query.terms, query.termBytes)
+    if query.headingsOnly {
+        guard !note.headings.bytes.isEmpty, pairs.allSatisfy({ note.headings.matches($0, bytes: $1) }) else { return nil }
+        var best = Tier.inHeading
+        for line in note.headings.text.split(separator: "\n") {
+            let words = FoldedText.words(in: String(line)).joined(separator: " ")
+            if words == query.normalized { return .exactHeading }
+            if words.hasPrefix(query.normalized) { best = .headingPrefix }
+        }
+        return best
+    }
     for (term, bytes) in pairs where !(note.title.matches(term, bytes: bytes) || note.folder.matches(term, bytes: bytes) || note.body.matches(term, bytes: bytes)) {
         return nil
     }
@@ -454,8 +475,10 @@ struct SearchCore: Sendable {
             candidates = Array(ordered.indices)
         }
         if !query.filters.isEmpty { candidates = candidates.filter { query.admits(ordered[$0].properties) } }
-        var tiers = [[Int]](repeating: [], count: 5)
-        if query.terms.isEmpty {
+        var tiers = [[Int]](repeating: [], count: Tier.allCases.count)
+        if query.terms.isEmpty, query.headingsOnly {
+            tiers[Tier.inHeading.rawValue] = candidates.filter { !ordered[$0].headings.bytes.isEmpty }
+        } else if query.terms.isEmpty {
             tiers[Tier.anywhere.rawValue] = candidates
         } else {
             for index in candidates {

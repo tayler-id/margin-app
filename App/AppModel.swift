@@ -444,9 +444,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             movedFrom = nil
             epoch += 1
             downloading = nil
-            let terms = Query(query).terms.map(\.text)
+            let search = Query(query)
+            let terms = search.terms.map(\.text)
             let authorship = await store.authorship(of: id)
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
+            let heading = search.headingsOnly ? Self.heading(in: note.text, holding: search) : nil
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: heading.map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
             log.notice("opened \(id.relativePath, privacy: .public)")
             backlinksSent = nil
             await sendBacklinks()
@@ -464,6 +466,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Where the first heading that holds every word of a # search starts, in the editor's UTF-16
+    /// positions, so the note opens at it (M16.4).
+    static func heading(in text: String, holding query: Query) -> Int? {
+        guard !query.terms.isEmpty else { return nil }
+        for line in IndexedNote.headingLines(in: text) {
+            let start = line.drop { $0 == " " || $0 == "\t" }
+            let folded = FoldedText(String(start))
+            if query.terms.allSatisfy({ folded.matches($0) }) { return text.utf16.distance(from: text.startIndex, to: start.startIndex) }
+        }
+        return nil
     }
 
     enum ExportError: LocalizedError {

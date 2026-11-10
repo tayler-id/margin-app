@@ -460,6 +460,32 @@ final class AppModelTests: XCTestCase {
         ]))
     }
 
+    /// M16.4: with a search that starts with #, opening a note puts the caret at the first heading
+    /// that holds every word, and without one it opens as before.
+    func testAHeadingSearchOpensTheNoteAtTheHeading() async throws {
+        await model.stopWatching()
+        let text = "beta\n\n# Intro\n\n## Pricing tiers\n\nmore\n"
+        try Data(text.utf8).write(to: root.appendingPathComponent("B.md"))
+        await changed("B.md")
+        await model.search("#pricing")
+        editor.sent = []
+        await model.open(NoteID(relativePath: "B.md"))
+        let at = (text as NSString).range(of: "Pricing tiers").location
+        XCTAssertEqual(documentsOpened.last?.selection, TextSelection(anchor: at, head: at))
+        await model.search("pricing")
+        editor.sent = []
+        await model.open(NoteID(relativePath: "B.md"))
+        XCTAssertNotNil(documentsOpened.last)
+        XCTAssertNil(documentsOpened.last?.selection)
+    }
+
+    private var documentsOpened: [OpenDocument] {
+        editor.sent.compactMap { message -> OpenDocument? in
+            if case .openDocument(let open) = message { return open }
+            return nil
+        }
+    }
+
     private var definitionsSent: [String] { editor.sent.compactMap { if case .calcDefinitions(let sent) = $0 { sent.text } else { nil } } }
 
     /// On 2026-11-09 iCloud Drive stalled ~/Documents, and FSEventStreamCreate, which opens every

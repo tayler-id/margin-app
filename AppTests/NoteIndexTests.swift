@@ -34,6 +34,33 @@ final class NoteIndexTests: XCTestCase {
         XCTAssertEqual(results, ["Groceries.md", "Groceries list.md", "Weekly groceries.md", "Plan.md", "Journal.md"])
     }
 
+    /// M16.4: a search that starts with # matches headings alone: a heading equal to the query, then
+    /// one that starts with it, then one that holds every word, newest first in each. A title, the
+    /// body and a # inside a code fence do not count.
+    func testAHashSearchMatchesHeadingsAloneInTiersOfItsOwn() async {
+        // The notes whose headings only start with or hold the word are the newest, so only the
+        // tiers put the exact headings first.
+        let index = await index([
+            ("Exact.md", "# Intro\n\n## Pricing\n", 40),
+            ("Exact too.md", "### pricing\n", 30),
+            ("Tiers.md", "# Pricing tiers\n", 20),
+            ("Old.md", "## Old pricing notes\n", 10),
+            ("Pricing.md", "no heading here\n", 70),
+            ("Body.md", "pricing in the body only\n", 80),
+            ("Code.md", "```\n# pricing\n```\n", 90),
+        ])
+        let headings = await search(index, "#pricing")
+        XCTAssertEqual(headings, ["Exact too.md", "Exact.md", "Tiers.md", "Old.md"])
+        let spaced = await search(index, "# old pricing")
+        XCTAssertEqual(spaced, ["Old.md"])
+        let prefix = await search(index, "#pri")
+        XCTAssertEqual(prefix, ["Tiers.md", "Exact too.md", "Exact.md", "Old.md"])
+        let any = await search(index, "#")
+        XCTAssertEqual(any, ["Old.md", "Tiers.md", "Exact too.md", "Exact.md"], "# alone lists the notes with a heading, newest first")
+        let plain = await search(index, "pricing")
+        XCTAssertEqual(plain, ["Pricing.md", "Old.md", "Tiers.md", "Exact too.md", "Exact.md", "Body.md", "Code.md"], "a search without # ranks as before")
+    }
+
     func testASingleWordMatchesAsAWordPrefixNotAnywhereInAWord() async {
         let index = await index(groceryNotes)
         let prefix = await search(index, "gro")
