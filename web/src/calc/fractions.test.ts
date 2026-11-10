@@ -1,0 +1,27 @@
+import { expect, test } from "vitest";
+import { evaluate, type Env, type LineResult } from "./evaluate";
+import { examplesOf, expected } from "./fixtures";
+
+const shown = (result: LineResult | undefined) => (result === undefined ? "" : result.kind === "none" ? (result.reason ?? "") : result.shown);
+const us: Env = { locale: "en_US", format: { notation: true } };
+const run = (lines: readonly string[]) => evaluate(lines, [{ from: 0, to: lines.length, kind: "fence" }], us).map(shown);
+
+test.each(examplesOf("M14.18").map(({ example }) => [example.lines.map(([line]) => line).join(" / "), example] as const))("M14.18 fixture: %s", (_name, example) => {
+  expect(run(example.lines.map(([line]) => line))).toEqual(example.lines.map(expected));
+});
+
+test("as fraction reduces, keeps a sign and leaves a whole number whole, and a repeating decimal finds its fraction", () => {
+  expect(run(["0.75 as fraction", "1/3 as fraction", "-0.25 as fraction", "2 as fraction", "150% to fraction"])).toEqual(["3/4", "1/3", "-1/4", "2", "3/2"]);
+});
+
+test("a fraction stands in for a percent in of, on and off, and a plain number does not", () => {
+  expect(run(["1/4 off $100", "1/2 on 10", "3/4 of 200", "2 of 600"])).toEqual(["$75.00", "15", "150", ""]);
+});
+
+test("rounding to an ordinal writes the count of that part, with whole units first, as Soulver's woodworking rows do", () => {
+  expect(run(["3.192 to nearest 32nd", "7.3 to nearest 4th", "1.26 rounded to nearest 2nd", "0.01 to nearest 16th"])).toEqual(["3 6/32", "7 1/4", "1 1/2", "0"]);
+});
+
+test("odds keep the count asked for", () => {
+  expect(run(["5% is 2 in what", "25% is 1 in what"])).toEqual(["2/40", "1/4"]);
+});

@@ -5,7 +5,7 @@ import type { Snapshot } from "./currencies";
  * shows. `make calc-doc` writes docs/calc.md from this table, and each M14 box runs the rows it names.
  */
 
-export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13";
+export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13" | "M14.18";
 
 /** Margin's answer where it differs from the page's, and why. */
 export interface Differs {
@@ -56,7 +56,6 @@ const soulver = (path: string) => `https://documentation.soulver.app/${path}.md`
 const numi = "https://github.com/nikolaeu/numi/wiki";
 
 const liveRate = "Answers with the rate on the day the page was written, which no build's snapshot matches.";
-const fraction = "Answers as a fraction, which no M14 box plans.";
 const multiplier = "Answers as a multiplier, which no M14 box plans.";
 
 // The page's relative dates fit one clock, Friday 10 September 2021, in an Australian region.
@@ -216,7 +215,8 @@ export const calcTopics: readonly CalcTopic[] = [
   {
     topic: "Percentages",
     source: soulver("syntax-reference/percentages"),
-    examples: each("M14.7", [
+    examples: [
+      ...each("M14.7", [
       ["10% of 200", "20"],
       ["25% × 200", "50"],
       ["200 + 10%", "220"],
@@ -247,14 +247,9 @@ export const calcTopics: readonly CalcTopic[] = [
       ["100% + 2 + 30%", "330%"],
       ["50% × 30", "15"],
       ["30 × 50%", "15"],
-    ]),
+      ]),
+    ],
     leftOut: [
-      ["2/10 as fraction", fraction],
-      ["50% as fraction", fraction],
-      ["5% is 1 in what", fraction],
-      ["40% is 1 in what", fraction],
-      ["2/3 of 600", fraction],
-      ["50 is 1/5 of what", fraction],
       ["20/5 as multiplier", multiplier],
       ["50 as x of 5", multiplier],
       ["2 as multiplier of 1", multiplier],
@@ -267,7 +262,8 @@ export const calcTopics: readonly CalcTopic[] = [
   {
     topic: "Rounding",
     source: soulver("syntax-reference/general/number-rounding"),
-    examples: each("M14.10", [
+    examples: [
+      ...each("M14.10", [
       ["1/3 to 2 dp", "0.33"],
       ["π to 5 digits", "3.14159"],
       ["5.5 rounded", "6"],
@@ -278,8 +274,8 @@ export const calcTopics: readonly CalcTopic[] = [
       ["2,100 to nearest thousand", "2,000"],
       ["21 rounded up to nearest 5", "25"],
       ["17 rounded down to nearest 3", "15"],
-    ]),
-    leftOut: [["0.534 to nearest 16th", fraction]],
+      ]),
+    ],
   },
   {
     topic: "Bases",
@@ -651,6 +647,24 @@ export const calcTopics: readonly CalcTopic[] = [
       { lines: [["round(1 month in days)", "30 days"]], box: "M14.9", worked: true, ...september2021 },
       { lines: [["fromunix(1446587186)", "3 November 2015 at 9:46 pm"]], box: "M14.9b", worked: true, now: "2021-09-10T12:00:00+00:00", zone: "UTC", locale: "en_AU" },
     ],
+  },
+  // M14.18 rows sit after the first 120, which M14.2's spike measured, so that slice stays as it was.
+  {
+    topic: "Fractions",
+    source: soulver("syntax-reference/percentages"),
+    examples: each("M14.18", [
+      ["2/10 as fraction", "1/5"],
+      ["50% as fraction", "1/2"],
+      ["5% is 1 in what", "1/20"],
+      ["40% is 1 in what", "1/2.5"],
+      ["2/3 of 600", "400"],
+      ["50 is 1/5 of what", "250"],
+    ]),
+  },
+  {
+    topic: "Rounding to fractions",
+    source: soulver("syntax-reference/general/number-rounding"),
+    examples: each("M14.18", [["0.534 to nearest 16th", "9/16"]]),
   },
 ];
 

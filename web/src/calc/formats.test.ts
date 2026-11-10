@@ -45,7 +45,7 @@ const germanWords: Readonly<Record<string, string>> = {
   "11:30 pm": "23:30",
 };
 
-const built: readonly CalcBox[] = ["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.8b", "M14.9", "M14.9b", "M14.10", "M14.11"];
+const built: readonly CalcBox[] = ["M14.3", "M14.4", "M14.5", "M14.6", "M14.7", "M14.8", "M14.8b", "M14.9", "M14.9b", "M14.10", "M14.11", "M14.18"];
 const everyRow = calcTopics.flatMap(({ examples }) => examples.filter((example) => built.includes(example.box))).map((example) => [example.lines.map(([line]) => line).join(" / "), example] as const);
 const envIn = (locale: string, example: CalcExample): Env => ({
   locale,
@@ -98,8 +98,8 @@ test("a French region reads groups typed with a space or pasted with its narrow 
   expect(run(["5 300.5", "1234 567 + 1"], us)).toEqual(["5,300.5", ""]);
 });
 
-test("an ordinal after nearest is a fraction of one, so a sixteenth rounds to 0.5625, and an ordinal date reads as its day", () => {
-  expect(run(["0.534 to nearest 16th", "7.3 to nearest 4th", "1.26 rounded to nearest 2nd"], us)).toEqual(["0.5625", "7.25", "1.5"]);
+test("an ordinal after nearest is a fraction of one, so a sixteenth rounds to 9/16, and an ordinal date reads as its day", () => {
+  expect(run(["0.534 to nearest 16th", "7.3 to nearest 4th", "1.26 rounded to nearest 2nd"], us)).toEqual(["9/16", "7 1/4", "1 1/2"]);
   expect(run(["June 12th + 3 weeks", "the 3rd item costs $5"], { ...us, now: Date.parse("2026-11-09T12:00:00Z"), zone: "UTC" })).toEqual(["July 3", "$5.00"]);
 });
 

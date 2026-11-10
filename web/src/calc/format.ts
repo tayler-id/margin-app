@@ -60,6 +60,35 @@ export function formatNumber(value: Decimal, written: boolean, shape: Shape): st
   return grouped(decimalText(round(value, shape.places ?? places, "half-up")));
 }
 
+/** A number as the nearest fraction with a denominator up to a million, reduced, as 1/5 or -1/4; one with none close writes as a decimal. */
+export function formatFraction(value: Decimal): string {
+  const x = toNumber(value);
+  const sign = x < 0 ? "-" : "";
+  const target = Math.abs(x);
+  // Continued fractions give the best fraction for each size of denominator.
+  let [p0, q0, p1, q1] = [0, 1, 1, 0];
+  let rest = target;
+  for (let step = 0; step < 40; step += 1) {
+    const whole = Math.floor(rest);
+    [p0, q0, p1, q1] = [p1, q1, whole * p1 + p0, whole * q1 + q0];
+    if (q1 > 1_000_000) break;
+    if (Math.abs(target - p1 / q1) < 1e-9) return q1 === 1 ? `${sign}${grouped(String(p1))}` : `${sign}${p1}/${q1}`;
+    if (rest - whole < 1e-12) break;
+    rest = 1 / (rest - whole);
+  }
+  return grouped(decimalText(round(value, places, "half-up")));
+}
+
+/** A number in parts of `over`, whole units first, as 3 6/32 or 9/16, the way a rounding to that part reads. */
+export function formatOver(value: Decimal, over: number): string {
+  const parts = Math.round(toNumber(value) * over);
+  const sign = parts < 0 ? "-" : "";
+  const whole = Math.floor(Math.abs(parts) / over);
+  const left = Math.abs(parts) % over;
+  if (left === 0) return `${sign}${grouped(String(whole))}`;
+  return whole === 0 ? `${sign}${left}/${over}` : `${sign}${grouped(String(whole))} ${left}/${over}`;
+}
+
 /** A number in scientific notation, as 5.3e3. */
 export function formatScientific(value: Decimal): string {
   const x = toNumber(value);

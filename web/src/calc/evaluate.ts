@@ -1,6 +1,6 @@
 import * as d from "./decimal";
 import type { Decimal } from "./decimal";
-import { currencyPlaces, formatMoney, formatNumber, formatPercent, formatQuantity, formatScientific, setMarks } from "./format";
+import { currencyPlaces, formatFraction, formatMoney, formatNumber, formatOver, formatPercent, formatQuantity, formatScientific, setMarks } from "./format";
 import { addDays, addMonths, compareCivil, dayNumber, dayOfYear, daysInMonth, easter, formatCivil, formatPattern, fromDayNumber, isoWeek, span, spanText, todayIn, weekday, type Civil } from "./dates";
 import { lex, type Marks, type Token } from "./lexer";
 import { currencyOf, type Snapshot } from "./currencies";
@@ -13,7 +13,25 @@ import { addCustomUnit, clearCustomUnits, customUnits, defaultCss, paceOf, perOf
 export type Value =
   /** `bare` marks a unit written without a number, as `meters` in `meters in 10 km`. */
   /** `radix` and `sci` say how the answer is written, as `255 in hex` is 0xff. */
-  | { readonly kind: "number"; readonly value: Decimal; readonly written: boolean; readonly unit?: Unit; readonly bare?: boolean; readonly parts?: readonly Part[]; readonly radix?: 2 | 8 | 16; readonly sci?: true }
+  /**
+   * `fraction` writes the number as a reduced fraction, `over` as a count of that denominator as
+   * `nearest 16th` reads, and `odds` as that many in some number, as `5% is 1 in what` is 1/20.
+   * `share` marks a number written as a division, which `of`, `on` and `off` take as a percent.
+   */
+  | {
+      readonly kind: "number";
+      readonly value: Decimal;
+      readonly written: boolean;
+      readonly unit?: Unit;
+      readonly bare?: boolean;
+      readonly parts?: readonly Part[];
+      readonly radix?: 2 | 8 | 16;
+      readonly sci?: true;
+      readonly fraction?: true;
+      readonly over?: number;
+      readonly odds?: Decimal;
+      readonly share?: true;
+    }
   /** `per` makes money a rate, as $99/week. */
   | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean; readonly per?: Unit; readonly rounded?: number }
   /** `ratio` is the fraction of one, so 10% holds 0.1. */
@@ -286,6 +304,8 @@ function multiplyValues(a: Value, b: Value): Value {
 function divideValues(a: Value, b: Value): Value {
   const quotient = (x: Decimal, y: Decimal) => exact(d.div(x, y));
   if (a.kind === "percent" && b.kind !== "percent") return percent(quotient(a.ratio, amountOf(b)));
+  // 2/3 is a share as well as a number, so `2/3 of 600` reads as Soulver's percentage functions do.
+  if (a.kind === "number" && b.kind === "number" && a.unit === undefined && b.unit === undefined) return { kind: "number", value: quotient(a.value, b.value), written: written(a, b), share: true };
   const ua = unitOf(a);
   const ub = unitOf(b);
   // Over a unit with no number, an amount becomes a rate: 3 hours/day, $30/day, 30/week.
@@ -471,6 +491,8 @@ const sentences: readonly (readonly [readonly string[], (slots: Value[]) => Valu
   // Before `$ is $, what is $`, which would read `if 20` as its first slot.
   [["if", "$", "is", "$", ",", "what", "is", "$"], ([a, p, q]) => withAmount(need(a), exact(d.div(d.mul(ratioOf(a), ratioOf(q)), ratioOf(p))))],
   [["$", "is", "$", "of", "what"], ([a, p]) => wholeOf(a, ratioOf(p))],
+  // Soulver's odds: `5% is 1 in what` is 1/20.
+  [["$", "is", "$", "in", "what"], ([p, n]) => ({ kind: "number", value: ratioOf(p), written: false, odds: ratioOf(n) })],
   [["$", "is", "$", "off", "what"], ([a, p]) => wholeOf(a, d.sub(d.one, ratioOf(p)))],
   [["$", "is", "$", "on", "what"], ([a, p]) => wholeOf(a, d.add(d.one, ratioOf(p)))],
   [["$", "of", "what", "is", "$"], ([p, b]) => wholeOf(b, ratioOf(p))],
@@ -551,9 +573,11 @@ function roundedTo(value: Value, places: number, mode: d.Rounding): Value {
 }
 
 /** A value to the nearest multiple of `step`. */
-function nearest(value: Value, step: Decimal, mode: d.Rounding): Value {
-  const amount = d.mul(d.round(exact(d.div(amountOf(value), step)), 0, mode), step);
+function nearest(value: Value, step: { readonly size: Decimal; readonly over?: number }, mode: d.Rounding): Value {
+  const amount = d.mul(d.round(exact(d.div(amountOf(value), step.size)), 0, mode), step.size);
   if (value.kind === "money") return { ...value, amount, rounded: 0 };
+  // `nearest 16th` answers in sixteenths, as 9/16.
+  if (step.over !== undefined && value.kind === "number" && value.unit === undefined) return { kind: "number", value: amount, written: false, over: step.over };
   return withAmount(value, amount);
 }
 
@@ -741,20 +765,20 @@ function expression(tokens: readonly Read[], start?: Value): Value {
   }
 
   /** The step after `nearest`: a number, or ten, hundred, thousand or million. */
-  function step(): Decimal {
+  function step(): { readonly size: Decimal; readonly over?: number } {
     const named: Readonly<Record<string, bigint>> = { ten: 10n, hundred: 100n, thousand: 1000n, million: 1000000n };
     const token = peek();
     // `nearest 16th` is a sixteenth.
     if (token?.t === "num" && token.ordinal) {
       at += 1;
-      return exact(d.div(d.one, numberOf(token)));
+      return { size: exact(d.div(d.one, numberOf(token))), over: Number(token.digits) };
     }
     const size = token?.t === "word" ? named[token.w] : undefined;
     if (size !== undefined) {
       at += 1;
-      return d.fromInt(size);
+      return { size: d.fromInt(size) };
     }
-    return amountOf(primary());
+    return { size: amountOf(primary()) };
   }
 
   /** The unit the words at `k` name, with `sq`, `square`, `cu` or `cubic` before a length, and how many words it takes. */
@@ -836,6 +860,13 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (word("number") || word("decimal") || word("dec")) {
       at += 1;
       return number(amountOf(value), value.written);
+    }
+    // `2/10 as fraction` is 1/5, and `50% as fraction` 1/2.
+    if (word("fraction") || word("fractions")) {
+      if (value.kind !== "number" && value.kind !== "percent") throw new Unreadable("a fraction of a number");
+      if (value.kind === "number" && value.unit !== undefined) throw new Unreadable("a fraction with a unit");
+      at += 1;
+      return { kind: "number", value: amountOf(value), written: false, fraction: true };
     }
     // `in hex`, `in binary`, `to octal`, `as base 8`, `in sci`.
     const radixWords: Readonly<Record<string, 2 | 8 | 16>> = { hex: 16, hexadecimal: 16, binary: 2, octal: 8 };
@@ -1011,10 +1042,11 @@ function expression(tokens: readonly Read[], start?: Value): Value {
     if (w === "multiplied" && word("by", 1) && binds(20)) return binary(2, 20, multiplyValues);
     if ((w === "divided" || w === "divide") && binds(20)) return binary(word("by", 1) ? 2 : 1, 20, divideValues);
     if (w === "mod" && binds(20)) return binary(1, 20, modulo);
-    if (left.kind === "percent" && (w === "of" || w === "on" || w === "off") && binds(25)) {
+    const portion = left.kind === "percent" ? left.ratio : left.kind === "number" && left.share ? left.value : undefined;
+    if (portion !== undefined && (w === "of" || w === "on" || w === "off") && binds(25)) {
       at += 1;
       const whole = parse(25);
-      const share = w === "of" ? left.ratio : w === "on" ? d.add(d.one, left.ratio) : d.sub(d.one, left.ratio);
+      const share = w === "of" ? portion : w === "on" ? d.add(d.one, portion) : d.sub(d.one, portion);
       return withAmount(whole, d.mul(amountOf(whole), share));
     }
     if (w === "xor" && binds(4)) return bits(1, 4, (x, y) => x ^ y);
@@ -1062,7 +1094,7 @@ const vocabulary = new Set([
   ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
   ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if", "per", "at"],
   ...["after", "before", "ago", "since", "till", "until", "through", "halfway", "fromunix"],
-  ...["rounded", "down", "up", "nearest", "dp", "digits", "hex", "hexadecimal", "binary", "octal", "sci", "scientific", "ten", "hundred", "int", "bin", "oct"],
+  ...["rounded", "down", "up", "nearest", "dp", "digits", "hex", "hexadecimal", "binary", "octal", "sci", "scientific", "ten", "hundred", "int", "bin", "oct", "fraction", "fractions"],
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
 const openers = new Set([...Object.keys(functions), "fromunix", "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
@@ -1397,6 +1429,9 @@ function shown(value: Value, env: Env, declared = false): string {
   if (value.kind === "date") return formatCivil(value.date, clock.today, clock.locale);
   if (value.kind === "span") return spanText(span(value.from, value.inclusive ? addDays(value.to, 1) : value.to));
   if (value.kind === "percent") return formatPercent(value.ratio);
+  if (value.kind === "number" && value.fraction) return formatFraction(value.value);
+  if (value.kind === "number" && value.over !== undefined) return formatOver(value.value, value.over);
+  if (value.kind === "number" && value.odds !== undefined) return `${formatNumber(value.odds, false, env.format)}/${formatNumber(exact(d.div(value.odds, value.value)), false, env.format)}`;
   if (value.kind === "number" && value.radix !== undefined) {
     const whole = d.toBigInt(value.value);
     return `${whole < 0n ? "-" : ""}${{ 16: "0x", 8: "0o", 2: "0b" }[value.radix]}${(whole < 0n ? -whole : whole).toString(value.radix)}`;
