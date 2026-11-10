@@ -31,6 +31,8 @@ export type Value =
       readonly over?: number;
       readonly odds?: Decimal;
       readonly share?: true;
+      /** A multiplier, written as 4x. */
+      readonly times?: true;
     }
   /** `per` makes money a rate, as $99/week. */
   | { readonly kind: "money"; readonly amount: Decimal; readonly currency: string; readonly written: boolean; readonly per?: Unit; readonly rounded?: number }
@@ -460,6 +462,8 @@ function atRate(left: Value, rate: Value): Value {
 }
 /** The change from one amount to another, as a percent of the first. */
 const changeOf = (from: Value | undefined, to: Value | undefined): Value => percent(exact(d.div(d.sub(ratioOf(to), ratioOf(from)), ratioOf(from))));
+const multiplier = (value: Decimal): Value => ({ kind: "number", value, written: false, times: true });
+
 /** The whole that `part` is `share` of, in the part's kind. */
 const wholeOf = (part: Value | undefined, share: Decimal): Value => withAmount(need(part), exact(d.div(ratioOf(part), share)));
 
@@ -507,6 +511,14 @@ const sentences: readonly (readonly [readonly string[], (slots: Value[]) => Valu
   [["$", "as", "a", "%", "on", "$"], ([a, b]) => changeOf(b, a)],
   [["$", "is", "what", "%", "of", "$"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
   [["$", "as", "a", "%", "of", "$"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
+  // Soulver's multipliers mirror the percent sentences: `50 as x of 5` is 10x, `2 as x on 1` 1x, `1 as x off 2` 0.5x.
+  ...["x", "multiplier", "multiple"].flatMap((w): (readonly [readonly string[], (slots: Value[]) => Value])[] => [
+    [["$", "as", w, "of", "$"], ([a, b]) => multiplier(exact(d.div(ratioOf(a), ratioOf(b))))],
+    [["$", "as", w, "on", "$"], ([a, b]) => multiplier(exact(d.div(d.sub(ratioOf(a), ratioOf(b)), ratioOf(b))))],
+    [["$", "as", w, "off", "$"], ([a, b]) => multiplier(exact(d.div(d.sub(ratioOf(b), ratioOf(a)), ratioOf(b))))],
+    [["$", "to", "$", "is", "what", w], ([a, b]) => multiplier(exact(d.div(ratioOf(b), ratioOf(a))))],
+    [["$", "to", "$", "as", w], ([a, b]) => multiplier(exact(d.div(ratioOf(b), ratioOf(a))))],
+  ]),
   [["$", "in", "$", "is", "what", "%"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
   [["$", "is", "what", "%"], ([a]) => percent(ratioOf(a))],
   [["$", "is", "what", "per", "$"], ([a, period]) => perIn(a, period)],
@@ -861,6 +873,13 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       at += 1;
       return number(amountOf(value), value.written);
     }
+    // `20/5 as multiplier` is 4x, and `150% as x` 1.5x.
+    if (word("x") || word("multiplier") || word("multiple")) {
+      if (value.kind !== "number" && value.kind !== "percent") throw new Unreadable("a multiplier of a number");
+      if (value.kind === "number" && value.unit !== undefined) throw new Unreadable("a multiplier with a unit");
+      at += 1;
+      return multiplier(amountOf(value));
+    }
     // `2/10 as fraction` is 1/5, and `50% as fraction` 1/2.
     if (word("fraction") || word("fractions")) {
       if (value.kind !== "number" && value.kind !== "percent") throw new Unreadable("a fraction of a number");
@@ -1094,7 +1113,7 @@ const vocabulary = new Set([
   ...["half", "square", "cube", "root", "base", "larger", "greater", "smaller", "lesser", "midpoint", "between", "gcd", "lcm", "clamp", "from"],
   ...["remainder", "is", "what", "pi", "e", "°", "degrees", "degree", "on", "off", "a", "percent", "if", "per", "at"],
   ...["after", "before", "ago", "since", "till", "until", "through", "halfway", "fromunix"],
-  ...["rounded", "down", "up", "nearest", "dp", "digits", "hex", "hexadecimal", "binary", "octal", "sci", "scientific", "ten", "hundred", "int", "bin", "oct", "fraction", "fractions"],
+  ...["rounded", "down", "up", "nearest", "dp", "digits", "hex", "hexadecimal", "binary", "octal", "sci", "scientific", "ten", "hundred", "int", "bin", "oct", "fraction", "fractions", "x", "multiplier", "multiple"],
 ]);
 /** Words that can open an expression, so they are never skipped to find a shorter one. */
 const openers = new Set([...Object.keys(functions), "fromunix", "half", "square", "cube", "root", "larger", "greater", "smaller", "lesser", "midpoint", "gcd", "lcm", "clamp", "remainder", "pi", "e"]);
@@ -1430,6 +1449,7 @@ function shown(value: Value, env: Env, declared = false): string {
   if (value.kind === "span") return spanText(span(value.from, value.inclusive ? addDays(value.to, 1) : value.to));
   if (value.kind === "percent") return formatPercent(value.ratio);
   if (value.kind === "number" && value.fraction) return formatFraction(value.value);
+  if (value.kind === "number" && value.times) return `${formatNumber(value.value, false, env.format)}x`;
   if (value.kind === "number" && value.over !== undefined) return formatOver(value.value, value.over);
   if (value.kind === "number" && value.odds !== undefined) return `${formatNumber(value.odds, false, env.format)}/${formatNumber(exact(d.div(value.odds, value.value)), false, env.format)}`;
   if (value.kind === "number" && value.radix !== undefined) {

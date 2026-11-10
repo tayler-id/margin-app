@@ -5,7 +5,7 @@ import type { Snapshot } from "./currencies";
  * shows. `make calc-doc` writes docs/calc.md from this table, and each M14 box runs the rows it names.
  */
 
-export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13" | "M14.18";
+export type CalcBox = "M14.3" | "M14.4" | "M14.5" | "M14.6" | "M14.7" | "M14.8" | "M14.8b" | "M14.9" | "M14.9b" | "M14.10" | "M14.11" | "M14.12" | "M14.13" | "M14.18" | "M14.19";
 
 /** Margin's answer where it differs from the page's, and why. */
 export interface Differs {
@@ -56,7 +56,6 @@ const soulver = (path: string) => `https://documentation.soulver.app/${path}.md`
 const numi = "https://github.com/nikolaeu/numi/wiki";
 
 const liveRate = "Answers with the rate on the day the page was written, which no build's snapshot matches.";
-const multiplier = "Answers as a multiplier, which no M14 box plans.";
 
 // The page's relative dates fit one clock, Friday 10 September 2021, in an Australian region.
 const september2021: CalcSettings = { now: "2021-09-10T12:00:00+10:00", zone: "Australia/Sydney", locale: "en_AU" };
@@ -249,15 +248,7 @@ export const calcTopics: readonly CalcTopic[] = [
       ["30 × 50%", "15"],
       ]),
     ],
-    leftOut: [
-      ["20/5 as multiplier", multiplier],
-      ["50 as x of 5", multiplier],
-      ["2 as multiplier of 1", multiplier],
-      ["2 as multiplier on 1", multiplier],
-      ["1 as x off 2", multiplier],
-      ["50 to 75 is what x", multiplier],
-      ["20 to 40 as x", multiplier],
-    ],
+
   },
   {
     topic: "Rounding",
@@ -665,6 +656,19 @@ export const calcTopics: readonly CalcTopic[] = [
     topic: "Rounding to fractions",
     source: soulver("syntax-reference/general/number-rounding"),
     examples: each("M14.18", [["0.534 to nearest 16th", "9/16"]]),
+  },
+  {
+    topic: "Multipliers",
+    source: soulver("syntax-reference/percentages"),
+    examples: each("M14.19", [
+      ["20/5 as multiplier", "4x"],
+      ["50 as x of 5", "10x"],
+      ["2 as multiplier of 1", "2x"],
+      ["2 as multiplier on 1", "1x"],
+      ["1 as x off 2", "0.5x"],
+      ["50 to 75 is what x", "1.5x"],
+      ["20 to 40 as x", "2x"],
+    ]),
   },
 ];
 
