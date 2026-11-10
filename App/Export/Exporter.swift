@@ -130,21 +130,30 @@ enum PDFPages {
     }
 
     /// Export as Plain Text: the note with each calc scope's answers in `expression | answer` lines (M14.16).
+    /// Why Export as Markdown refused the folder the user chose.
+    enum MarkdownExportError: LocalizedError {
+        case overlapsNotes
+        var errorDescription: String? { "Choose a folder outside the notes folder." }
+    }
+
     /// Export as Markdown (M15.3): `<folder>/<title>.md`, with each image the note shows copied into
-    /// `<folder>/attachments/` under the name the page gave it. Only a file inside the notes folder is
-    /// read, a name that is not one file name is skipped, a missing image is left out, and a file
-    /// from an earlier export to the same folder is replaced.
-    static func writeMarkdownBundle(_ bundle: MarkdownBundle, from root: URL, to folder: URL) throws {
+    /// `<folder>/attachments/` under the name the page gave it. The folder may not be the notes
+    /// folder, sit inside it or hold it, so the export never writes over a note or an image it
+    /// reads (M15.F1). A folder that already exists, which the save panel's Replace confirmed, goes
+    /// to the Trash first. Only a file inside the notes folder is read, a name that is not one file
+    /// name is skipped, and a missing image is left out.
+    static func writeMarkdownBundle(_ bundle: MarkdownBundle, from root: URL, to folder: URL, trash: (URL) throws -> URL = NoteStore.systemTrash) throws {
         let files = FileManager.default
+        let notes = root.standardizedFileURL.resolvingSymlinksInPath().path
+        let target = folder.standardizedFileURL.resolvingSymlinksInPath().path
+        guard target != notes, !target.hasPrefix(notes + "/"), !notes.hasPrefix(target + "/") else { throw MarkdownExportError.overlapsNotes }
+        if files.fileExists(atPath: folder.path) { _ = try trash(folder) }
         let attachments = folder.appendingPathComponent("attachments")
         try files.createDirectory(at: attachments, withIntermediateDirectories: true)
-        let inside = root.standardizedFileURL.resolvingSymlinksInPath().path + "/"
         for image in bundle.images {
             let source = root.appendingPathComponent(image.path).standardizedFileURL.resolvingSymlinksInPath()
-            guard source.path.hasPrefix(inside), !image.name.isEmpty, !image.name.contains("/"), image.name != ".", image.name != "..", files.fileExists(atPath: source.path) else { continue }
-            let target = attachments.appendingPathComponent(image.name)
-            if files.fileExists(atPath: target.path) { try files.removeItem(at: target) }
-            try files.copyItem(at: source, to: target)
+            guard source.path.hasPrefix(notes + "/"), !image.name.isEmpty, !image.name.contains("/"), image.name != ".", image.name != "..", files.fileExists(atPath: source.path) else { continue }
+            try files.copyItem(at: source, to: attachments.appendingPathComponent(image.name))
         }
         if (try? files.contentsOfDirectory(atPath: attachments.path))?.isEmpty == true { try files.removeItem(at: attachments) }
         try Data(bundle.text.utf8).write(to: folder.appendingPathComponent("\(bundle.title).md"), options: .atomic)

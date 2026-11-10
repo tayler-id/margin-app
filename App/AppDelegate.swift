@@ -440,7 +440,7 @@ import OSLog
                 case .html: try Exporter.writeHTML(rendered.html, to: url)
                 case .markdown:
                     guard let root = model.folder else { return }
-                    try Exporter.writeMarkdownBundle(try await model.markdownBundle(), from: root, to: url)
+                    try Exporter.writeMarkdownBundle(try await model.markdownBundle(), from: root, to: url, trash: model.trashItem)
                 }
             } catch {
                 _ = try? await editor.send(.notice(Notice(text: "Could not export the note. \(error.localizedDescription)")))

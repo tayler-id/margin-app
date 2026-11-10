@@ -99,9 +99,15 @@ final class ExportTests: XCTestCase {
         XCTAssertFalse(files.fileExists(atPath: out.appendingPathComponent("escape.png").path))
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("Journal/Trip.md")), note, "the note is unchanged")
 
-        // Exporting again over the same folder replaces its files instead of failing.
-        XCTAssertNoThrow(try Exporter.writeMarkdownBundle(bundle, from: root, to: out), "a second export replaces the first")
+        // Exporting again over the same folder, which the save panel's Replace confirmed, moves the first to the Trash.
+        try Data("stale".utf8).write(to: out.appendingPathComponent("attachments/old.png"))
+        try Data("# Old\n".utf8).write(to: out.appendingPathComponent("Old.md"))
+        let trashed = out.deletingLastPathComponent().appendingPathComponent("Trash")
+        XCTAssertNoThrow(try Exporter.writeMarkdownBundle(bundle, from: root, to: out, trash: NoteStoreTests.trash(into: trashed)), "a second export replaces the first")
         XCTAssertEqual(try String(contentsOf: out.appendingPathComponent("Trip.md"), encoding: .utf8), bundle.text)
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: out.path).sorted(), ["Trip.md", "attachments"])
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: out.appendingPathComponent("attachments").path).sorted(), ["a b.png", "beach.png"])
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: trashed.path).count, 1, "the first export is in the Trash")
 
         // A note with no images is its file alone.
         let plain = out.deletingLastPathComponent().appendingPathComponent("Plain")
@@ -204,5 +210,31 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(board.string(forType: .string), "Groceries\n\n- oat milk")
         XCTAssertNil(board.string(forType: markdown), "the Markdown from before is gone")
         XCTAssertNil(board.string(forType: .html))
+    }
+
+    /// M15.F1: Export as Markdown never writes into the notes folder, a folder inside it or a folder
+    /// that holds it, so the note and its images stay as they are.
+    func testMarkdownExportRefusesTheNotesFolderAndFoldersInOrAboveIt() throws {
+        let files = FileManager.default
+        // A notes folder of its own inside an outer one, so the folder that holds it is the test's alone.
+        let outer = files.temporaryDirectory.appendingPathComponent("ExportTests-outer-\(UUID().uuidString)")
+        let notes = outer.appendingPathComponent("Notes")
+        defer { try? files.removeItem(at: outer) }
+        try files.createDirectory(at: notes.appendingPathComponent("attachments"), withIntermediateDirectories: true)
+        try png.write(to: notes.appendingPathComponent("attachments/a b.png"))
+        let note = Data("# Trip\n\n![a](attachments/a%20b.png)\n".utf8)
+        try note.write(to: notes.appendingPathComponent("Trip.md"))
+        let bundle = MarkdownBundle(title: "Trip", text: "# Trip changed\n", images: [BundleImage(path: "attachments/a b.png", name: "a b.png")])
+        let trashed = files.temporaryDirectory.appendingPathComponent("ExportTests-trash-\(UUID().uuidString)")
+        defer { try? files.removeItem(at: trashed) }
+        for folder in [notes, notes.appendingPathComponent("Exports/Trip"), outer] {
+            XCTAssertThrowsError(try Exporter.writeMarkdownBundle(bundle, from: notes, to: folder, trash: NoteStoreTests.trash(into: trashed)), folder.path) { error in
+                XCTAssertEqual(error.localizedDescription, "Choose a folder outside the notes folder.")
+            }
+            XCTAssertEqual(try? Data(contentsOf: notes.appendingPathComponent("attachments/a b.png")), png, "the image is still there")
+            XCTAssertEqual(try? Data(contentsOf: notes.appendingPathComponent("Trip.md")), note, "the note is unchanged")
+        }
+        XCTAssertFalse(files.fileExists(atPath: notes.appendingPathComponent("Exports").path))
+        XCTAssertFalse(files.fileExists(atPath: trashed.path), "nothing went to the Trash")
     }
 }
