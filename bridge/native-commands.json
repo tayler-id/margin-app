@@ -249,6 +249,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.showNoteHealth",
+    "place" : "panel",
+    "title" : "Note Health"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "Enter",
         "mods" : [

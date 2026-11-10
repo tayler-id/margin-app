@@ -245,6 +245,96 @@ body {
   display: none;
 }
 
+/* M16.3: the Note Health panel above the editor. Rows sit on hairlines, and the actions are plain text. */
+.cm-panels-top .cm-note-health {
+  padding: 8px 20px 10px;
+  border-bottom: 1px solid var(--hairline);
+  background-color: var(--sheet-surface);
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.cm-note-health header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.cm-note-health h2 {
+  margin: 0;
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cm-note-health ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cm-note-health li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.cm-note-health button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: default;
+}
+
+.cm-note-health header button,
+.cm-note-health-action {
+  color: var(--secondary-label);
+}
+
+.cm-note-health header button:hover,
+.cm-note-health-action:hover {
+  color: var(--label);
+}
+
+.cm-note-health-go {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+
+.cm-note-health-line {
+  flex: none;
+  width: 52px;
+  color: var(--tertiary-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-note-health-target {
+  overflow: hidden;
+  color: var(--label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-note-health-kind {
+  margin-left: auto;
+  flex: none;
+  color: var(--secondary-label);
+}
+
+.cm-note-health-none {
+  margin: 6px 0 0;
+  color: var(--secondary-label);
+}
+
 /* M16.2: the notes that link here, and their list above the footer, on the popover's surface. */
 .counts {
   position: relative;

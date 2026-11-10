@@ -34,6 +34,7 @@ import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
 import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
 import { BacklinksFooter } from "./editor/backlinks";
+import { noteHealthPanel, setHealth } from "./editor/note-health";
 import { annotateAnswers, previewLineOf } from "./preview/calc-answers";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
@@ -448,6 +449,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       following,
       richPaste,
       pasteMenu,
+      noteHealthPanel((target) => void post({ type: "openWikiLink", target, create: true })),
       findInNote,
       outlineInNote,
       selectionPopover,
@@ -738,6 +740,9 @@ connect((message: NativeToWeb) => {
       return markdownBundle(current.id, view.state.doc.toString(), activeProfile);
     case "backlinks":
       backlinks.set(message.id, current.id, message.notes);
+      return null;
+    case "noteHealth":
+      if (message.id === current.id) view.dispatch({ effects: setHealth.of({ id: message.id, issues: message.issues }) });
       return null;
     case "readBaseFilter":
       return savedFilter(message.text);

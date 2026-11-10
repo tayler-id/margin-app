@@ -25,6 +25,7 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(items.first { $0.title == "Share…" }?.action, #selector(AppDelegate.shareNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Copy as Markdown" }?.action, #selector(AppDelegate.copyAsMarkdown(_:)))
         XCTAssertEqual(items.first { $0.title == "Copy as Plain Text" }?.action, #selector(AppDelegate.copyAsPlainText(_:)))
+        XCTAssertEqual(items.first { $0.title == "Note Health" }?.action, #selector(AppDelegate.showNoteHealth(_:)))
     }
 
     /// ⌥⇧⌘V sends `pasteAsPlainText:`, which the editor's web view and the search field's editor

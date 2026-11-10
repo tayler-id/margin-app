@@ -395,6 +395,12 @@ struct BacklinkNote: Codable, Equatable, Sendable {
     var folder: String
 }
 
+/// The open note's links that lead nowhere, for the Note Health panel (M16.3).
+struct NoteHealthReport: Codable, Equatable, Sendable {
+    var id: NoteID
+    var issues: [HealthIssue]
+}
+
 /// The notes that link to `id`, the open note (M16.2).
 struct Backlinks: Codable, Equatable, Sendable {
     var id: NoteID
@@ -454,6 +460,8 @@ enum NativeToWeb: Equatable, Sendable {
     case markdownBundle
     /// The notes that link to the open note, for the footer (M16.2).
     case backlinks(Backlinks)
+    /// The open note's links that lead nowhere, for the Note Health panel (M16.3).
+    case noteHealth(NoteHealthReport)
     /// Asks the page for a base's filter, for a saved search (M28.8).
     case readBaseFilter(ReadBaseFilter)
 }
@@ -662,6 +670,7 @@ extension NativeToWeb: Codable {
         case "renderHTML": self = .renderHTML
         case "markdownBundle": self = .markdownBundle
         case "backlinks": self = .backlinks(try decodeStrict(Backlinks.self, from: decoder, envelope: ["type"]))
+        case "noteHealth": self = .noteHealth(try decodeStrict(NoteHealthReport.self, from: decoder, envelope: ["type"]))
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         default: throw unknownType(type, in: decoder)
         }
@@ -743,6 +752,9 @@ extension NativeToWeb: Codable {
             try container.encode("markdownBundle", forKey: .type)
         case .backlinks(let payload):
             try container.encode("backlinks", forKey: .type)
+            try payload.encode(to: encoder)
+        case .noteHealth(let payload):
+            try container.encode("noteHealth", forKey: .type)
             try payload.encode(to: encoder)
         case .readBaseFilter(let payload):
             try container.encode("readBaseFilter", forKey: .type)

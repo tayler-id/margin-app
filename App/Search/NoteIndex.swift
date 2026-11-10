@@ -484,6 +484,16 @@ actor NoteIndex {
         links.backlinks(to: id)
     }
 
+    /// What each link in `text`, the text of `id`, names (M16.3).
+    func resolvedLinks(in text: String, of id: NoteID) -> [(link: RawLink, target: LinkTarget)] {
+        links.resolved(LinkScan.links(in: text), from: id)
+    }
+
+    /// A note's headings, folded as search keeps them, or nil for a note the index does not hold.
+    func headings(of id: NoteID) -> [String]? {
+        core.notes[id].map { $0.headings.text.split(separator: "\n").map(String.init) }
+    }
+
     func properties(of id: NoteID) -> NoteProperties? {
         core.notes[id]?.properties
     }

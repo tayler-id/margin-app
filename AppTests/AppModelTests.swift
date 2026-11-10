@@ -442,6 +442,24 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(backlinksSent.count, before + 1, "an unchanged list is not sent again")
     }
 
+    /// M16.3: Note Health reads the open note as saved, with its last keystrokes, and finds a
+    /// missing note, a missing image and a heading the linked note no longer has.
+    func testNoteHealthFindsTheOpenNotesLinksThatLeadNowhere() async throws {
+        await model.stopWatching()
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("attachments"), withIntermediateDirectories: true)
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: root.appendingPathComponent("attachments/here.png"))
+        try Data("# Real\n\nbeta\n".utf8).write(to: root.appendingPathComponent("B.md"))
+        await changed("B.md")
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "[[B#Real]] [[B#Nope]]\n[[Ghost]] ![a](attachments/here.png) ![b](attachments/gone.png)\n")
+        let report = try await model.noteHealth()
+        XCTAssertEqual(report, NoteHealthReport(id: NoteID(relativePath: "A.md"), issues: [
+            HealthIssue(kind: .missingHeading, line: 0, target: "B#Nope"),
+            HealthIssue(kind: .missingNote, line: 1, target: "Ghost"),
+            HealthIssue(kind: .missingFile, line: 1, target: "attachments/gone.png"),
+        ]))
+    }
+
     private var definitionsSent: [String] { editor.sent.compactMap { if case .calcDefinitions(let sent) = $0 { sent.text } else { nil } } }
 
     /// On 2026-11-09 iCloud Drive stalled ~/Documents, and FSEventStreamCreate, which opens every

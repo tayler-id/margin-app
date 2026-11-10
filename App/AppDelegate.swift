@@ -392,6 +392,17 @@ import OSLog
         }
     }
 
+    /// Note Health: the open note's links that lead nowhere, in a panel above the editor (M16.3).
+    @objc func showNoteHealth(_ sender: Any?) {
+        Task {
+            do {
+                _ = try await editor.send(.noteHealth(try await model.noteHealth()))
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
+            }
+        }
+    }
+
     /// Copy as Markdown: the note's source on the pasteboard as text and as Markdown.
     @objc func copyAsMarkdown(_ sender: Any?) {
         Task {

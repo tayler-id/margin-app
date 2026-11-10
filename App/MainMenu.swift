@@ -41,6 +41,7 @@ import AppKit
         let reveal = note.addItem(withTitle: "Reveal in Finder", action: #selector(AppDelegate.revealNote(_:)), keyEquivalent: "r")
         reveal.keyEquivalentModifierMask = [.command, .shift]
         note.addItem(withTitle: "Find Notes", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "l")
+        note.addItem(withTitle: "Note Health", action: #selector(AppDelegate.showNoteHealth(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
         note.addItem(.separator())
         note.addItem(withTitle: "Share…", action: #selector(AppDelegate.shareNote(_:)), keyEquivalent: "")

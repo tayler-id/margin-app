@@ -261,6 +261,16 @@ struct LinkGraph: Sendable {
         (raw[id] ?? []).map { LinkRef(target: resolve($0, from: id), line: $0.line, kind: $0.kind) }
     }
 
+    /// Each link in `id` as written, with what it names.
+    func resolved(of id: NoteID) -> [(link: RawLink, target: LinkTarget)] {
+        resolved(raw[id] ?? [], from: id)
+    }
+
+    /// What `links`, written in `id`, name, for text the graph may not have yet.
+    func resolved(_ links: [RawLink], from id: NoteID) -> [(link: RawLink, target: LinkTarget)] {
+        links.map { ($0, resolve($0, from: id)) }
+    }
+
     /// The other notes that link to `id`, by path.
     func backlinks(to id: NoteID) -> [NoteID] {
         (incoming[id] ?? []).sorted { $0.relativePath < $1.relativePath }

@@ -1507,6 +1507,26 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await sendBacklinks()
     }
 
+    /// Note Health (M16.3): the open note's links that lead nowhere, from its text as saved.
+    func noteHealth() async throws -> NoteHealthReport {
+        guard let store, let id = openNote else { throw NoteHealthError.nothingOpen }
+        _ = await flush()
+        let text = try await store.read(id).text
+        let links = await index.resolvedLinks(in: text, of: id)
+        var headings: [NoteID: [String]] = [:]
+        for case .heading(let target, _) in links.map(\.target) where headings[target] == nil {
+            headings[target] = await index.headings(of: target)
+        }
+        let root = store.root
+        let issues = NoteHealth.issues(in: links, fileExists: { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }, headings: { headings[$0] })
+        return NoteHealthReport(id: id, issues: issues)
+    }
+
+    enum NoteHealthError: LocalizedError {
+        case nothingOpen
+        var errorDescription: String? { "Open a note to check its links." }
+    }
+
     /// The open note and the backlinks the page last heard for it (M16.2).
     private var backlinksSent: (note: NoteID, links: [NoteID])?
 
