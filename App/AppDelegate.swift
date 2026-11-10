@@ -268,6 +268,7 @@ import OSLog
         connectHeader(model: model, panel: panel, list: list, field: panel.searchField) { [weak self] action in
             switch action {
             case .copyHTML: self?.copyAsHTML(nil)
+            case .share: self?.shareNote(nil)
             case .export: self?.exportNote(nil)
             case .print: self?.printNote(nil)
             case .trash: if let id = self?.model.openNote { self?.trash(id) }
@@ -385,6 +386,20 @@ import OSLog
         Task {
             do {
                 Clipboard.copyHTML(try await model.renderedHTML().html)
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
+            }
+        }
+    }
+
+    /// Share…: the share picker with the note as rich text and its Markdown file (D16), under the
+    /// header's note menu.
+    @objc func shareNote(_ sender: Any?) {
+        let header = panel.editorHeader
+        guard let anchor = header.isHidden ? panel.panel.contentView : header.noteMenu else { return }
+        Task {
+            do {
+                try await ShareAction(model: model, picker: SystemSharePicker()).run(over: anchor)
             } catch {
                 _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
             }

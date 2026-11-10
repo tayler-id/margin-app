@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import os
 import XCTest
@@ -76,6 +77,11 @@ final class AppModelTests: XCTestCase {
     private var root: URL!
     private var editor: FakeEditor!
     private var model: AppModel!
+
+    @MainActor final class FakeSharePicker: SharePicking {
+        var shown: [Any] = []
+        func show(_ items: [Any], relativeTo rect: NSRect, of view: NSView) { shown = items }
+    }
 
     override func setUp() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("AppModelTests-\(UUID().uuidString)")
@@ -461,6 +467,53 @@ final class AppModelTests: XCTestCase {
         await model.setDefinitions(nil)
         XCTAssertEqual(definitionsSent.count, 4)
         XCTAssertNil(model.definitionsNote)
+    }
+
+    /// M15.1 (D16): Share shows exactly two items, the note rendered as rich text and its Markdown file, and no PDF.
+    func testShareShowsTheRenderedNoteAndItsMarkdownFile() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.renderReply = RenderedHTML(title: "A", html: "<h1>Trip</h1><p>Rent $5</p>", text: "")
+        let picker = FakeSharePicker()
+        try await ShareAction(model: model, picker: picker).run(over: NSView(frame: NSRect(x: 0, y: 0, width: 20, height: 20)))
+        XCTAssertEqual(picker.shown.count, 2)
+        XCTAssertEqual((picker.shown.first as? NSAttributedString)?.string, "Trip\nRent $5\n")
+        XCTAssertEqual(picker.shown.last as? URL, root.appendingPathComponent("A.md"))
+    }
+
+    /// M15.1: Share saves the open note first, so the file it sends holds what the editor shows.
+    func testShareSavesTheOpenNoteBeforeItSendsTheFile() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.renderReply = RenderedHTML(title: "A", html: "<p>alpha typed</p>", text: "")
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha typed\n")
+        let items = try await model.shareItems()
+        guard case .markdownFile(let file) = try XCTUnwrap(items.last) else { return XCTFail("no file item") }
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "alpha typed\n")
+    }
+
+    /// M15.1: Mail, Messages and AirDrop each take the two items, as AppKit answers for them.
+    func testMailMessagesAndAirDropEachTakeTheSharedItems() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.renderReply = RenderedHTML(title: "A", html: "<p>Rent $5</p>", text: "")
+        let items = try await model.shareItems().map(\.object)
+        XCTAssertEqual(items.count, 2)
+        for name: NSSharingService.Name in [.composeEmail, .composeMessage, .sendViaAirDrop] {
+            XCTAssertTrue(try XCTUnwrap(NSSharingService(named: name)).canPerform(withItems: items), name.rawValue)
+        }
+    }
+
+    /// M15.1: with no note open, Share says why and shows nothing.
+    func testShareWithNoNoteOpenSaysWhy() async throws {
+        let empty = root.appendingPathExtension("empty")
+        try FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        try await model.choose(empty, remember: false)
+        let picker = FakeSharePicker()
+        do {
+            try await ShareAction(model: model, picker: picker).run(over: NSView())
+            XCTFail("Share ran with no note open")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "Open a note to copy, share, export or print it.")
+        }
+        XCTAssertTrue(picker.shown.isEmpty)
     }
 
     /// M14.F4: the definitions note belongs to the folder it was picked in, so another folder's

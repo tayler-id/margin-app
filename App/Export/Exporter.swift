@@ -145,8 +145,7 @@ enum PDFPages {
     static func copyHTML(_ html: String, to board: NSPasteboard = .general) {
         board.clearContents()
         board.setString(html, forType: .html)
-        let options: [NSAttributedString.DocumentReadingOptionKey: Any] = [.documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue]
-        guard let attributed = try? NSAttributedString(data: Data(html.utf8), options: options, documentAttributes: nil) else { return }
+        guard let attributed = Sharing.attributed(html: html) else { return }
         let whole = NSRange(location: 0, length: attributed.length)
         if let rtf = try? attributed.data(from: whole, documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]) {
             board.setData(rtf, forType: .rtf)

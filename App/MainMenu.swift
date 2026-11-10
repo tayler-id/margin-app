@@ -41,6 +41,7 @@ import AppKit
         note.addItem(withTitle: "Find Notes", action: #selector(AppDelegate.focusSearch(_:)), keyEquivalent: "l")
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
         note.addItem(.separator())
+        note.addItem(withTitle: "Share…", action: #selector(AppDelegate.shareNote(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Export…", action: #selector(AppDelegate.exportNote(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Print…", action: #selector(AppDelegate.printNote(_:)), keyEquivalent: "p")
         note.addItem(.separator())

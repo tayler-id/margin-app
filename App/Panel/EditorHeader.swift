@@ -58,7 +58,7 @@ final class ModeButton: NSButton {
 /// The 38-point bar over the editor column (SPEC "Panel anatomy", U11): the open note's folder and
 /// title, the mode buttons and the note menu, with a hairline along the bottom.
 final class EditorHeader: NSView {
-    enum Action: Equatable { case pin, rename, reveal, copyHTML, export, print, fullScreen, trash }
+    enum Action: Equatable { case pin, rename, reveal, copyHTML, share, export, print, fullScreen, trash }
 
     static let height: CGFloat = 38
 
@@ -145,6 +145,7 @@ final class EditorHeader: NSView {
             (NSMenuItem(title: "Rename…", action: nil, keyEquivalent: ""), .rename),
             (NSMenuItem(title: "Reveal in Finder", action: nil, keyEquivalent: ""), .reveal),
             (NSMenuItem(title: "Copy as HTML", action: nil, keyEquivalent: ""), .copyHTML),
+            (NSMenuItem(title: "Share…", action: nil, keyEquivalent: ""), .share),
             (NSMenuItem(title: "Export…", action: nil, keyEquivalent: ""), .export),
             (NSMenuItem(title: "Print…", action: nil, keyEquivalent: ""), .print),
         ]

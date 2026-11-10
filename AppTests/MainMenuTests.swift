@@ -16,12 +16,13 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(keyed("/"), #selector(AppDelegate.showShortcuts(_:)))
     }
 
-    /// ⌥⌘C copies the note as HTML, Export… saves it, and ⌘P prints it.
-    func testCopyExportAndPrintAreMenuItems() {
+    /// ⌥⌘C copies the note as HTML, Share… sends it, Export… saves it, and ⌘P prints it.
+    func testCopyShareExportAndPrintAreMenuItems() {
         let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
         XCTAssertEqual(items.first { $0.keyEquivalent == "c" && $0.keyEquivalentModifierMask == [.command, .option] }?.action, #selector(AppDelegate.copyAsHTML(_:)))
         XCTAssertEqual(items.first { $0.keyEquivalent == "p" && $0.keyEquivalentModifierMask == .command }?.action, #selector(AppDelegate.printNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Export…" }?.action, #selector(AppDelegate.exportNote(_:)))
+        XCTAssertEqual(items.first { $0.title == "Share…" }?.action, #selector(AppDelegate.shareNote(_:)))
     }
 
     /// ⌥⇧⌘V sends `pasteAsPlainText:`, which the editor's web view and the search field's editor

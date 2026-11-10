@@ -466,7 +466,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     enum ExportError: LocalizedError {
         case nothingOpen
-        var errorDescription: String? { "Open a note to copy, export or print it." }
+        var errorDescription: String? { "Open a note to copy, share, export or print it." }
     }
 
     /// The open note as one HTML document from the page, with its images read in as data URLs.
@@ -479,6 +479,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         var html = HTMLDocument.inlineImages(rendered.html, root: store.root)
         if !settings.remoteImages { html = HTMLDocument.blockingRemoteImages(html) }
         return RenderedHTML(title: rendered.title, html: html, text: rendered.text)
+    }
+
+    /// Share… (D16): the open note as rich text and its Markdown file, saved first so the file
+    /// holds what the editor shows.
+    func shareItems() async throws -> [ShareItem] {
+        guard let store, let id = openNote else { throw ExportError.nothingOpen }
+        _ = await flush()
+        let rendered = try await renderedHTML()
+        return Sharing.items(html: rendered.html, file: store.root.appendingPathComponent(id.relativePath))
     }
 
     enum FontSizeChange: Sendable { case bigger, smaller, reset }
