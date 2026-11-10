@@ -89,7 +89,7 @@ test("renderHTML's document holds the answers beside a calc block's lines, and i
     return { rows: [...doc.querySelectorAll(".calc-row")].map((row) => row.textContent), lined: doc.querySelector("[data-source-line]") !== null };
   }, rendered.html);
   expect(read).toEqual({ rows: ["rent = $1,850$1,850", "rent * 2$3,700.00"], lined: false });
-  expect(rendered.text).toBe(["# Budget", "", "```calc", "rent = $1,850", "rent * 2 | $3,700.00", "```", "", "Plain words 2 + 2"].join("\n"));
+  expect(rendered.text).toBe(["Budget", "", "rent = $1,850", "rent * 2 | $3,700.00", "", "Plain words 2 + 2"].join("\n"));
 });
 
 test("the preview shows a calc block's answers, and in a calc note each answer at the right of its line, kept up to date as the note changes", async ({ page }) => {

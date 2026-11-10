@@ -1,5 +1,5 @@
 import type { RenderedHTML } from "./bridge/protocol";
-import { plainWithAnswers, sheetFor } from "./editor/answers";
+import { sheetFor } from "./editor/answers";
 import { titleOf } from "./editor/wikilinks";
 import type { Profile } from "./bridge/protocol";
 import { createMarkdown } from "./flavors/profiles";
@@ -7,6 +7,7 @@ import { resolveImages } from "./preview/images";
 import { highlightCode, renderMath, renderMermaid } from "./preview/post-render";
 import previewStyles from "./preview/preview.css?raw";
 import { annotateAnswers, renderWithLines } from "./preview/calc-answers";
+import { plainText } from "./plain-text";
 
 // Black on white in any appearance, as print is. Math shows as MathML, which needs no fonts, so
 // KaTeX's HTML half is hidden. The tokens come after the preview's styles, which set their own.
@@ -43,5 +44,5 @@ export async function renderDocument(noteId: string, text: string, profile: Prof
   await Promise.all([renderMath(holder), highlightCode(holder), renderMermaid(holder)]);
   const title = titleOf(noteId).title;
   const html = `<!doctype html><html lang="en" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style></head><body><article class="preview">${holder.innerHTML}</article></body></html>`;
-  return { title, html, text: plainWithAnswers(text) };
+  return { title, html, text: plainText(text, profile) };
 }

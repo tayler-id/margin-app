@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { CalcRegion } from "../bridge/protocol";
 import { EditorState } from "@codemirror/state";
-import { answerColumn, footerTotal, plainWithAnswers, sheetOf, withAnswers } from "./answers";
+import { answerColumn, footerTotal, sheetOf, withAnswers } from "./answers";
 
 const us: CalcRegion = { locale: "en-US", timeZone: "UTC", decimal: ".", group: "," };
 const fence = (...lines: string[]) => ["```calc", ...lines, "```"].join("\n");
@@ -62,13 +62,6 @@ test("outside a scope, with nothing counted, or where answers do not add, there 
   const prose = "Words before\n\n```calc\n$5\n$7\n```";
   expect(totalAt(prose, 0)).toBeNull();
   expect(totalAt(prose, prose.indexOf("$7"))).toEqual({ label: "Total", text: "$12.00" });
-});
-
-test("the plain text export writes each scope's answers after a bar, none on a declaration or a line that only says why", () => {
-  const text = ["# Budget", "Words 2 + 2", "", "```calc", "rent = $1,850", "rent * 2", "30 EUR to AED", "```", "---", "calc: true", "---"].join("\n");
-  expect(plainWithAnswers(text)).toBe(["# Budget", "Words 2 + 2", "", "```calc", "rent = $1,850", "rent * 2 | $3,700.00", "30 EUR to AED", "```", "---", "calc: true", "---"].join("\n"));
-  const sheet = ["---", "calc: true", "---", "Airfares $420 × 2 flights", "Hotel $150 × 4 nights"].join("\n");
-  expect(plainWithAnswers(sheet)).toBe(["---", "calc: true", "---", "Airfares $420 × 2 flights | $840.00", "Hotel $150 × 4 nights     | $600.00"].join("\n"));
 });
 
 test("an evaluation that starts again at the edited line gives the answers a whole new evaluation gives", () => {

@@ -162,6 +162,19 @@ enum PDFPages {
 @MainActor enum Clipboard {
     /// ⌥⌘C: the HTML for apps that take it, rich text for apps that take that instead, and the
     /// rendered text for plain-text fields.
+    /// Copy as Markdown (M15.4): the note's source as text, and as Markdown for apps that take it.
+    static func copyMarkdown(_ text: String, to board: NSPasteboard = .general) {
+        board.clearContents()
+        board.setString(text, forType: .string)
+        board.setString(text, forType: NSPasteboard.PasteboardType("net.daringfireball.markdown"))
+    }
+
+    /// Copy as Plain Text (M15.4): the plain text alone, so a rich editor pastes no formatting.
+    static func copyPlainText(_ text: String, to board: NSPasteboard = .general) {
+        board.clearContents()
+        board.setString(text, forType: .string)
+    }
+
     static func copyHTML(_ html: String, to board: NSPasteboard = .general) {
         board.clearContents()
         board.setString(html, forType: .html)

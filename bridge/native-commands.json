@@ -145,6 +145,24 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Edit",
+    "id" : "native.copyAsMarkdown",
+    "place" : "panel",
+    "title" : "Copy as Markdown"
+  },
+  {
+    "defaultKeys" : [
+
+    ],
+    "group" : "Edit",
+    "id" : "native.copyAsPlainText",
+    "place" : "panel",
+    "title" : "Copy as Plain Text"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "n",
         "mods" : [

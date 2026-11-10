@@ -25,6 +25,8 @@ import AppKit
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let copyHTML = edit.addItem(withTitle: "Copy as HTML", action: #selector(AppDelegate.copyAsHTML(_:)), keyEquivalent: "c")
         copyHTML.keyEquivalentModifierMask = [.command, .option]
+        edit.addItem(withTitle: "Copy as Markdown", action: #selector(AppDelegate.copyAsMarkdown(_:)), keyEquivalent: "")
+        edit.addItem(withTitle: "Copy as Plain Text", action: #selector(AppDelegate.copyAsPlainText(_:)), keyEquivalent: "")
         main.addItem(submenu: edit)
 
         // Menu keys reach the app before the search field's editor does, so ⌘Enter lands here.

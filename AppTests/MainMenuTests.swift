@@ -23,6 +23,8 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(items.first { $0.keyEquivalent == "p" && $0.keyEquivalentModifierMask == .command }?.action, #selector(AppDelegate.printNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Export…" }?.action, #selector(AppDelegate.exportNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Share…" }?.action, #selector(AppDelegate.shareNote(_:)))
+        XCTAssertEqual(items.first { $0.title == "Copy as Markdown" }?.action, #selector(AppDelegate.copyAsMarkdown(_:)))
+        XCTAssertEqual(items.first { $0.title == "Copy as Plain Text" }?.action, #selector(AppDelegate.copyAsPlainText(_:)))
     }
 
     /// ⌥⇧⌘V sends `pasteAsPlainText:`, which the editor's web view and the search field's editor

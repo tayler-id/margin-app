@@ -481,6 +481,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return RenderedHTML(title: rendered.title, html: html, text: rendered.text)
     }
 
+    /// Copy as Markdown (M15.4): the open note's source, saved first so it holds the last keystrokes.
+    func markdownSource() async throws -> String {
+        guard let store, let id = openNote else { throw ExportError.nothingOpen }
+        _ = await flush()
+        return try await store.read(id).text
+    }
+
     /// Export as Markdown (M15.3): the open note's text with its images pointed at `attachments/`.
     func markdownBundle() async throws -> MarkdownBundle {
         guard openNote != nil else { throw ExportError.nothingOpen }

@@ -392,6 +392,28 @@ import OSLog
         }
     }
 
+    /// Copy as Markdown: the note's source on the pasteboard as text and as Markdown.
+    @objc func copyAsMarkdown(_ sender: Any?) {
+        Task {
+            do {
+                Clipboard.copyMarkdown(try await model.markdownSource())
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
+            }
+        }
+    }
+
+    /// Copy as Plain Text: the note as plain text with its answers, as Export as Plain Text writes it.
+    @objc func copyAsPlainText(_ sender: Any?) {
+        Task {
+            do {
+                Clipboard.copyPlainText(try await model.renderedHTML().text)
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
+            }
+        }
+    }
+
     /// Share…: the share picker with the note as rich text and its Markdown file (D16), under the
     /// header's note menu.
     @objc func shareNote(_ sender: Any?) {

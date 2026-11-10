@@ -189,4 +189,20 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(plain.contains("oat milk"))
         XCTAssertFalse(plain.contains("<"))
     }
+
+    /// M15.4: Copy as Markdown puts the note's source on the pasteboard as text and as Markdown,
+    /// and Copy as Plain Text puts the plain text alone, so a rich editor pastes no formatting.
+    func testCopyAsMarkdownAndCopyAsPlainTextPutEachTypeOnThePasteboard() {
+        let board = NSPasteboard(name: NSPasteboard.Name("ExportTests-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        let markdown = NSPasteboard.PasteboardType("net.daringfireball.markdown")
+        Clipboard.copyMarkdown("# Groceries\n\n- **oat** milk\n", to: board)
+        XCTAssertEqual(board.string(forType: .string), "# Groceries\n\n- **oat** milk\n")
+        XCTAssertEqual(board.string(forType: markdown), "# Groceries\n\n- **oat** milk\n")
+        XCTAssertNil(board.data(forType: .rtf))
+        Clipboard.copyPlainText("Groceries\n\n- oat milk", to: board)
+        XCTAssertEqual(board.string(forType: .string), "Groceries\n\n- oat milk")
+        XCTAssertNil(board.string(forType: markdown), "the Markdown from before is gone")
+        XCTAssertNil(board.string(forType: .html))
+    }
 }

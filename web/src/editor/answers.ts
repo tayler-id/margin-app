@@ -132,24 +132,6 @@ let definitions = "";
 /** The note's answers in the region and with the definitions native last sent, for the preview and the exports. */
 export const sheetFor = (text: string): Sheet => sheetOf(text, region, definitions);
 
-/** The note as plain text with each scope's answers in `expression | answer` lines, and no answer on a declaration (M14.16). */
-export function plainWithAnswers(text: string): string {
-  const found = sheetFor(text);
-  const lines = text.split("\n");
-  const out = [...lines];
-  for (const scope of found.scopes) {
-    const part = lines.slice(scope.from, scope.to).map((line, index) => {
-      const answer = found.answers.get(scope.from + index);
-      return { text: line, ...(answer === undefined || answer.declared ? {} : { answer }) };
-    });
-    withAnswers(part)
-      .split("\n")
-      .forEach((line, index) => {
-        out[scope.from + index] = line;
-      });
-  }
-  return out.join("\n");
-}
 let copy: (text: string) => void = () => {};
 const regionChanged = StateEffect.define<null>();
 

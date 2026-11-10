@@ -517,6 +517,14 @@ final class AppModelTests: XCTestCase {
         }
     }
 
+    /// M15.4: Copy as Markdown copies the open note's source as saved, after the editor's last keystrokes.
+    func testCopyAsMarkdownCopiesTheNoteAsSavedWithTheLatestEdit() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "A.md"), epoch: model.epoch, version: 1, text: "alpha **typed**\n")
+        let source = try await model.markdownSource()
+        XCTAssertEqual(source, "alpha **typed**\n")
+    }
+
     /// M15.1: Share saves the open note first, so the file it sends holds what the editor shows.
     func testShareSavesTheOpenNoteBeforeItSendsTheFile() async throws {
         await model.open(NoteID(relativePath: "A.md"))
