@@ -23,6 +23,11 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginNotesRoot"]).notesRoot)
     }
 
+    func testPanelWidthComesFromTheArgumentAfterTheFlag() {
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginPanelWidth", "480"]).panelWidth, 480)
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginPanelWidth", "wide"]).panelWidth)
+    }
+
     func testPanelProbeOutputComesFromTheArgumentAfterTheFlag() {
         let options = LaunchOptions(arguments: ["Margin", "-MarginPanelProbe", "/tmp/perf/panel-open.json"])
         XCTAssertEqual(options.panelProbeOutput, URL(fileURLWithPath: "/tmp/perf/panel-open.json"))

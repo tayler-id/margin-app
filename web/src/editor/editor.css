@@ -1370,10 +1370,11 @@ pre.base-source.base-drawn {
 }
 
 
-/* M14.14: answers sit at the right of a calc scope's lines, which wrap short of the column. */
+/* M14.14: answers sit at the right of a calc scope's lines, which wrap short of the column. The
+   column takes at most half a line, so a narrow panel leaves the text the other half. */
 .cm-line.cm-calc {
   position: relative;
-  padding-right: calc(var(--answer-width) + 2ch);
+  padding-right: min(calc(var(--answer-width) + 2ch), 50%);
 }
 
 .cm-answer {
@@ -1381,7 +1382,7 @@ pre.base-source.base-drawn {
   top: 0;
   right: 2px;
   /* Half a character over the widest answer, which a column of exactly its width cuts by a fraction of a pixel. */
-  max-width: calc(var(--answer-width) + 0.5ch);
+  max-width: min(calc(var(--answer-width) + 0.5ch), calc(50% - 1.5ch));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

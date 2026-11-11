@@ -201,6 +201,8 @@ class AnswerWidget extends WidgetType {
   }
 }
 
+const atxHeading = /^#{1,6}(?:\s|$)/;
+
 function decorationsOf(state: EditorState): DecorationSet {
   const { answers, scopes } = state.field(sheet);
   const builder = new RangeSetBuilder<Decoration>();
@@ -208,7 +210,9 @@ function decorationsOf(state: EditorState): DecorationSet {
     const column = Decoration.line({ class: "cm-calc", attributes: { style: `--answer-width: ${scope.width}ch` } });
     for (let index = scope.from; index < Math.min(scope.to, state.doc.lines); index += 1) {
       const line = state.doc.line(index + 1);
-      builder.add(line.from, line.from, column);
+      // A heading shows no answer, and a column in its larger font's characters took most of a
+      // narrow line, so its words broke letter by letter.
+      if (!atxHeading.test(line.text.trimStart())) builder.add(line.from, line.from, column);
       const answer = answers.get(index);
       if (answer !== undefined) builder.add(line.to, line.to, Decoration.widget({ widget: new AnswerWidget(answer), side: 1 }));
     }

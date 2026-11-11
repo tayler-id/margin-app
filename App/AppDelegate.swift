@@ -76,6 +76,12 @@ import OSLog
             panel.rememberedSize = settings.panelSize
             panel.rememberSize = { settings.panelSize = $0 }
         }
+        #if DEBUG
+        // make shot WIDTH=<pt> opens a test run's panel at that width, as a user's resize would.
+        if isolated, let width = LaunchOptions(arguments: CommandLine.arguments).panelWidth {
+            panel.rememberedSize = CGSize(width: width, height: PanelController.defaultSize.height)
+        }
+        #endif
     }
 
     #if DEBUG || PERF_PROBES

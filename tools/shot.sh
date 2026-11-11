@@ -79,6 +79,8 @@ if [[ -n "${DATABASE:-}" ]]; then
   find+=(-MarginDatabase "$notes/.probe.sqlite")
 fi
 [[ -n "${QUERY:-}" ]] && find+=(-MarginRunQuery "$QUERY")
+# WIDTH=<pt> opens the panel at that width, no narrower than its 480-point minimum.
+[[ -n "${WIDTH:-}" ]] && find+=(-MarginPanelWidth "$WIDTH")
 "$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" ${find[@]+"${find[@]}"} > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT

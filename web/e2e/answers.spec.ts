@@ -87,6 +87,46 @@ test("a line that wraps keeps its answer on its first row", async ({ page }) => 
   expect(Math.max(...rights)).toBeLessThanOrEqual(answer.x);
 });
 
+test("in a narrow editor the column takes at most half of each line, so a heading breaks between words", async ({ page }) => {
+  // The editor's width in a 480-point panel with the note list showing.
+  await page.setViewportSize({ width: 232, height: 600 });
+  await openNote(page, "---\ncalc: true\n---\n# Trip budget\n\n1/3 + 1/4\n$2,280 * 1");
+  await expect(answers(page)).toHaveCount(2);
+  const lines = await page.locator(".cm-line.cm-calc").evaluateAll((all) =>
+    all.map((line) => {
+      const style = getComputedStyle(line);
+      return { padding: parseFloat(style.paddingRight), width: line.clientWidth };
+    }),
+  );
+  expect(lines.length).toBeGreaterThan(2);
+  expect(lines.filter(({ padding, width }) => padding > width / 2)).toEqual([]);
+  // Each word of the heading sits on one row.
+  const broken = await page.locator(".cm-line", { hasText: "Trip" }).evaluate((line) => {
+    const words: string[] = [];
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+      for (const match of (text.textContent ?? "").matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, match.index);
+        range.setEnd(text, match.index + match[0].length);
+        if (new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) words.push(match[0]);
+      }
+    }
+    return words;
+  });
+  expect(broken).toEqual([]);
+  // An answer cut by the narrower column stays inside it, and keeps its full value on hover.
+  const third = page.locator(".cm-line", { hasText: "1/3" });
+  const inside = await third.evaluate((line) => {
+    const answer = line.querySelector(".cm-answer");
+    if (answer === null) throw new Error("no answer on the line");
+    const column = line.getBoundingClientRect().right - parseFloat(getComputedStyle(line).paddingRight);
+    return answer.getBoundingClientRect().left >= column;
+  });
+  expect(inside).toBe(true);
+  await expect(third.locator(".cm-answer")).toHaveAttribute("title", "0.5833333333");
+});
+
 test("a click on an answer copies it and reads Copied for a second", async ({ page }) => {
   await openNote(page, budget);
   const total = page.locator(".cm-line", { hasText: "rent + food" }).locator(".cm-answer");
