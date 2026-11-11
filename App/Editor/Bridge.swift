@@ -504,6 +504,7 @@ enum WebToNative: Equatable, Sendable {
     case openLink(OpenLink)
     case openWikiLink(OpenWikiLink)
     case pasteImage(PasteImage)
+    case renameHeading(RenameHeading)
     case perf(Perf)
     case listNotes
     case paletteClosed(PaletteClosed)
@@ -550,6 +551,20 @@ struct ApplyResult: Codable, Equatable, Sendable {
 
 /// The reply to pasteImage.
 struct PasteImageResult: Codable, Equatable, Sendable { var relativePath: String }
+
+/// Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as
+/// the page holds it, in UTF-16 offsets (M16.8).
+struct RenameHeading: Codable, Equatable, Sendable {
+    var id: NoteID
+    var epoch: Int
+    var text: String
+    var from: Int
+    var to: Int
+}
+
+/// The reply to renameHeading: the edits the page makes to the open note, none when the user
+/// cancelled or the request was for another opening.
+struct HeadingRenamed: Codable, Equatable, Sendable { var edits: [HeadingRewrite.Edit] }
 
 /// The reply to listNotes: every note in the notes folder, sorted by path.
 struct NoteListResult: Codable, Equatable, Sendable { var ids: [NoteID] }
@@ -775,6 +790,7 @@ extension WebToNative: Codable {
         case "openLink": self = .openLink(try decodeStrict(OpenLink.self, from: decoder, envelope: ["type"]))
         case "openWikiLink": self = .openWikiLink(try decodeStrict(OpenWikiLink.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
+        case "renameHeading": self = .renameHeading(try decodeStrict(RenameHeading.self, from: decoder, envelope: ["type"]))
         case "perf": self = .perf(try decodeStrict(Perf.self, from: decoder, envelope: ["type"]))
         case "paletteClosed": self = .paletteClosed(try decodeStrict(PaletteClosed.self, from: decoder, envelope: ["type"]))
         case "aiRun": self = .aiRun(try decodeStrict(AIRun.self, from: decoder, envelope: ["type"]))
@@ -816,6 +832,7 @@ extension WebToNative: Codable {
         case .openLink: "openLink"
         case .openWikiLink: "openWikiLink"
         case .pasteImage: "pasteImage"
+        case .renameHeading: "renameHeading"
         case .perf: "perf"
         case .listNotes: "listNotes"
         case .paletteClosed: "paletteClosed"
@@ -850,6 +867,7 @@ extension WebToNative: Codable {
         case .openLink(let payload): try payload.encode(to: encoder)
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
+        case .renameHeading(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
         case .listNotes, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
         case .agentDone(let payload): try payload.encode(to: encoder)

@@ -28,8 +28,11 @@ export const calcCommands: readonly CommandSpec[] = [
   { id: "calc.insertAnswer" as CommandId, title: "Insert Answer", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
 ];
 
-/** Opens every fold in the note (M16.6). It has no default key, so it lives in the palette. */
-export const foldCommands: readonly CommandSpec[] = [{ id: "editor.unfoldAll" as CommandId, title: "Unfold all sections", place: "editor", owner: "web", group: "View", defaultKeys: [] }];
+/** M16's commands with no default key, which live in the palette. */
+export const structureCommands: readonly CommandSpec[] = [
+  { id: "editor.unfoldAll" as CommandId, title: "Unfold all sections", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.renameHeading" as CommandId, title: "Rename heading…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+];
 
 /** Every command the editor runs, in the order the shortcut sheet lists each group. */
 export const editorCommands: readonly CommandSpec[] = [

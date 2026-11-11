@@ -453,6 +453,25 @@ actor NoteStore {
         return updates
     }
 
+    /// Reads each note in `notes` but `skipped` that mentions `target`'s title and points its links
+    /// to `target`'s heading `old` at `new` (M16.8). A note that cannot be read, or that opens
+    /// read-only, is left out.
+    func headingLinkUpdates(target: NoteID, from old: String, to new: String, among notes: [NoteMeta], except skipped: NoteID) -> [LinkUpdate] {
+        let title = ((target.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+        let mentions = [title, title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title]
+        var updates: [LinkUpdate] = []
+        for meta in notes where !meta.isPlaceholder && meta.id != skipped {
+            guard let url = try? url(for: meta.id), let data = try? coordinatedRead(url) else { continue }
+            let decoded = TextCodec.decode(data)
+            guard decoded.readOnlyReason == nil, mentions.contains(where: { decoded.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
+            let edits = HeadingRewrite.edits(in: decoded.text, of: meta.id, target: target, from: old, to: new, among: notes)
+            if !edits.isEmpty {
+                updates.append(LinkUpdate(note: meta.id, text: HeadingRewrite.applying(edits, to: decoded.text), count: edits.count, shape: decoded.shape, digest: TextCodec.digest(data)))
+            }
+        }
+        return updates
+    }
+
     /// Writes one link update as an outside edit, so an open note shows it through the usual
     /// reload, after a snapshot of the old text. Returns false without writing when the note
     /// changed on disk since the update was read.

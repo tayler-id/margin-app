@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { formats } from "../editor/popover";
-import { editorShortcuts } from "../editor/shortcuts";
+import { editorShortcuts, hasEditorCommand } from "../editor/shortcuts";
 import { slashItems } from "../editor/slash";
 import { allCommands, keyLabel, resolvedKeys, setNativeCommands, setUserBindings } from "./registry";
 import { resolveKeys } from "./keys";
-import { editorCommands } from "./table";
+import { calcCommands, databaseCommands, editorCommands, noteCommands, structureCommands } from "./table";
 
 afterEach(() => {
   setNativeCommands([]);
@@ -66,8 +66,16 @@ test("no default editor chord is one macOS's text system keeps", () => {
   expect(resolveKeys(allCommands(), { version: 1, bindings: {} }).textSystem.map(({ id }) => id)).toEqual([]);
 });
 
-test("the palette lists Unfold all sections, which has no key", () => {
-  expect(allCommands().filter(({ id }) => id === "editor.unfoldAll").map(({ title, group, defaultKeys }) => [title, group, defaultKeys.length])).toEqual([["Unfold all sections", "View", 0]]);
+test("every command the palette lists with no key runs in the page", () => {
+  expect([...noteCommands, ...databaseCommands, ...calcCommands, ...structureCommands].filter(({ id }) => !hasEditorCommand(id)).map(({ id }) => id)).toEqual([]);
+});
+
+test("the palette lists M16's commands that have no key", () => {
+  const listed = allCommands().filter(({ id }) => id === "editor.unfoldAll" || id === "editor.renameHeading");
+  expect(listed.map(({ title, group, defaultKeys }) => [title, group, defaultKeys.length])).toEqual([
+    ["Unfold all sections", "View", 0],
+    ["Rename heading…", "Blocks", 0],
+  ]);
 });
 
 test("a row's label reads the registry", () => {

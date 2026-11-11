@@ -132,6 +132,8 @@ final class EditorContainerView: NSView {
     var onListNotes: (() -> [NoteID])?
     /// Writes a pasted or dropped image and answers with its path from the notes root.
     var onPasteImage: ((PasteImage) async throws -> PasteImageResult)?
+    /// Asks the user for a heading's new name and answers the open note's edits (M16.8).
+    var onRenameHeading: ((RenameHeading) async -> HeadingRenamed)?
     /// The notes folder, which margin-file:// serves from.
     var notesRoot: URL?
     private var reloading = false
@@ -245,6 +247,9 @@ final class EditorContainerView: NSView {
                 } catch {
                     return (nil, error.localizedDescription)
                 }
+            case .renameHeading(let request):
+                let reply = await onRenameHeading?(request) ?? HeadingRenamed(edits: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .paletteClosed(let closed):
                 onPaletteClosed?(closed)
             case .aiPrepare:

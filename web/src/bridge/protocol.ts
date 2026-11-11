@@ -250,6 +250,8 @@ export type WebToNative =
   | { type: "openLink"; href: string }
   | { type: "openWikiLink"; target: string; create: boolean }
   | { type: "pasteImage"; mime: string; base64: string }
+  /** Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as the page holds it (M16.8). */
+  | { type: "renameHeading"; id: NoteId; epoch: number; text: string; from: number; to: number }
   | { type: "perf"; name: string; ms: number }
   /** `[[` completion asks for every note when its list opens. */
   | { type: "listNotes" }
@@ -310,6 +312,18 @@ export interface ApplyResult {
 /** The reply to pasteImage. */
 export interface PasteImageResult {
   relativePath: string;
+}
+
+/** One change to the open note, in UTF-16 offsets of the text the request sent. */
+export interface HeadingEdit {
+  from: number;
+  to: number;
+  insert: string;
+}
+
+/** The reply to renameHeading. No edits when the user cancelled or the request was for another opening. */
+export interface HeadingRenamed {
+  edits: HeadingEdit[];
 }
 
 export class BridgeError extends Error {}
@@ -659,6 +673,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, target: r.string("target"), create: r.boolean("create") });
     case "pasteImage":
       return r.done({ type, mime: r.string("mime"), base64: r.string("base64") });
+    case "renameHeading":
+      return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), from: r.wholeNumber("from"), to: r.wholeNumber("to") });
     case "perf":
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
@@ -946,6 +962,12 @@ export function decodeAIPrepared(json: unknown): AIPrepared {
   const decoded: AIPrepared = { context: r.objects("context", contextRow) };
   if (r.has("refusal")) decoded.refusal = r.string("refusal");
   return r.done(decoded);
+}
+
+export function decodeHeadingRenamed(json: unknown): HeadingRenamed {
+  if (!isFields(json)) throw new BridgeError("renameHeading reply must be an object");
+  const r = new Reader(json, "renameHeading reply");
+  return r.done({ edits: r.objects("edits", (edit) => ({ from: edit.wholeNumber("from"), to: edit.wholeNumber("to"), insert: edit.string("insert") })) });
 }
 
 export function decodePasteImageResult(json: unknown): PasteImageResult {

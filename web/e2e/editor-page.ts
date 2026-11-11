@@ -25,15 +25,19 @@ const types: Record<string, string> = {
  */
 export async function openEditorPage(
   page: Page,
-  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown } = {},
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs }) => {
       const sent: unknown[] = [];
       const postMessage = (message: { type: string }) => {
         sent.push(message);
         if (message.type === "listNotes") return Promise.resolve({ ids: noteIds });
         if (message.type === "aiPrepare") return Promise.resolve(aiPrepared);
+        if (message.type === "renameHeading") {
+          const reply = headingReplies.shift() ?? { edits: [] };
+          return new Promise((resolve) => setTimeout(() => resolve(reply), headingDelayMs));
+        }
         if (message.type === "importSchema") return schemaReply === "hold" ? new Promise(() => {}) : Promise.resolve(schemaReply);
         if (message.type === "pasteImage") {
           const reply = imageReplies.shift();
@@ -57,6 +61,8 @@ export async function openEditorPage(
       noteIds: options.noteIds ?? [],
       imageReplies: options.imageReplies ?? [],
       imageDelayMs: options.imageDelayMs ?? 0,
+      headingReplies: options.headingReplies ?? [],
+      headingDelayMs: options.headingDelayMs ?? 0,
     },
   );
   await page.route(`${origin}/**`, async (route) => {

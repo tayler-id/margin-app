@@ -332,6 +332,8 @@ final class AgentToolsTests: XCTestCase {
 
     /// An update waits on the index, so another can finish inside it. The first must not write back a list that lacks the second's note.
     func testTwoFolderUpdatesAtOnceKeepEachOthersNotes() async throws {
+        // The watcher's own deliveries would interleave with the two this test makes.
+        await model.stopWatching()
         var nested = false
         model.whileDelivering = { [self] step in
             guard step == .indexed, !nested else { return }
@@ -342,6 +344,24 @@ final class AgentToolsTests: XCTestCase {
         try write("Work/Roadmap.md", "Changed.\n")
         await model.apply(FolderEvents(paths: [root.appendingPathComponent("Work/Roadmap.md").path], rescan: false))
         XCTAssertTrue(model.notes.contains { $0.id.relativePath == "Work/Late.md" })
+    }
+
+    /// A rescan reads the folder, then waits on the index, so an update can finish inside it. What
+    /// that update added or removed stands over the rescan's older read.
+    func testAnUpdateInsideARescanKeepsWhatItAddedAndRemoved() async throws {
+        await model.stopWatching()
+        var nested = false
+        model.whileDelivering = { [self] step in
+            guard step == .indexed, !nested else { return }
+            nested = true
+            try? write("Work/Late.md", "Late.\n")
+            try? FileManager.default.removeItem(at: root.appendingPathComponent("Work/Roadmap.md"))
+            await model.apply(FolderEvents(paths: ["Work/Late.md", "Work/Roadmap.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        }
+        try write("Work/Found.md", "Only the rescan sees this.\n")
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        let listed = Set(model.notes.map(\.id.relativePath))
+        XCTAssertEqual([listed.contains("Work/Late.md"), listed.contains("Work/Roadmap.md"), listed.contains("Work/Found.md")], [true, false, true])
     }
 
     func testAnUnknownToolSaysSo() async {

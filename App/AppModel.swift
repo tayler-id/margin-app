@@ -1266,6 +1266,54 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return Renamed(from: id, to: renamed, links: updates.reduce(0) { $0 + $1.count }, notes: updates.count)
     }
 
+    /// What the user is asked before a heading is renamed: the heading, and how many links in how
+    /// many notes point to it, the open note's own among them.
+    struct HeadingQuestion: Equatable, Sendable {
+        let heading: String
+        let links: Int
+        let notes: Int
+    }
+
+    /// The new heading, and whether the links to the old one follow it.
+    struct HeadingAnswer: Equatable, Sendable {
+        let name: String
+        let updateLinks: Bool
+    }
+
+    /// Renames a heading of the open note (M16.8). It counts the links to it, asks, then rewrites
+    /// the links in other notes on disk and answers the open note's edits for the page to make.
+    func renameHeading(_ request: RenameHeading, ask: (HeadingQuestion) async -> HeadingAnswer?) async -> HeadingRenamed {
+        let none = HeadingRenamed(edits: [])
+        guard let store, request.id == openNote, request.epoch == epoch else { return none }
+        let units = Array(request.text.utf16)
+        guard request.from >= 0, request.from < request.to, request.to <= units.count else { return none }
+        let old = String(decoding: units[request.from..<request.to], as: UTF16.self)
+        let id = request.id
+        let listed = notes
+        // The open note's own links, which the page changes itself.
+        let own = { (new: String) in HeadingRewrite.edits(in: request.text, of: id, target: id, from: old, to: new, among: listed) }
+        let counted = own(old)
+        let others = await store.headingLinkUpdates(target: id, from: old, to: old, among: listed, except: id)
+        let question = HeadingQuestion(heading: old, links: counted.count + others.reduce(0) { $0 + $1.count }, notes: (counted.isEmpty ? 0 : 1) + others.count)
+        guard let answer = await ask(question) else { return none }
+        let name = answer.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != old, !name.contains(where: \.isNewline) else { return none }
+        var edits = [HeadingRewrite.Edit(from: request.from, to: request.to, insert: name)]
+        if answer.updateLinks {
+            edits += own(name)
+            var written: [String] = []
+            for update in await store.headingLinkUpdates(target: id, from: old, to: name, among: listed, except: id) {
+                do {
+                    if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) }
+                } catch {
+                    log.error("could not update heading links in \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+                }
+            }
+            await apply(FolderEvents(paths: written, rescan: false), from: store)
+        }
+        return HeadingRenamed(edits: edits.sorted { $0.from < $1.from })
+    }
+
     /// Points every link to a renamed note's old name at its new one, once the user agreed. The
     /// open note is saved first and shows the change in place, through the outside-edit reload.
     func updateLinks(_ renamed: Renamed) async {
@@ -1592,6 +1640,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private func apply(_ events: FolderEvents, from store: NoteStore) async {
         guard self.store === store else { return }
         if events.rescan {
+            let listed = Set(notes.map(\.id))
             guard let scanned = try? await store.scan(), self.store === store else { return }
             let kept = Set(scanned.map(\.id))
             let before = Set(notes.map(\.id))
@@ -1602,7 +1651,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await notesChanged()
             await sendDefinitions()
             guard self.store === store else { return }
-            notes = scanned
+            // An update can finish inside the awaits since the scan, and what it added or removed
+            // is newer than the scan.
+            let now = Set(notes.map(\.id))
+            let added = notes.filter { !listed.contains($0.id) && !kept.contains($0.id) }
+            notes = scanned.filter { now.contains($0.id) || !listed.contains($0.id) } + added
             await restoreHeldPins(store: store)
             if let open = openNote {
                 await openNoteLeft(open, gone: !kept.contains(open), candidates: scanned.map(\.id).filter { !before.contains($0) })

@@ -8,6 +8,7 @@ import {
   decodeMarkdownBundle,
   decodeRenderedHTML,
   decodeNativeToWeb,
+  decodeHeadingRenamed,
   decodePasteImageResult,
   decodeSaveResult,
   decodeWebToNative,
@@ -94,6 +95,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   openLink: { type: "openLink", href: "https://commonmark.org/help/" },
   openWikiLink: { type: "openWikiLink", target: "Groceries", create: true },
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
+  renameHeading: { type: "renameHeading", id: "Journal/Café.md", epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10 },
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
   aiPrepare: { type: "aiPrepare" },
@@ -139,6 +141,7 @@ describe("bridge fixtures", () => {
     expect(decodeFlushResult(fixture("replies/flush.json"))).toEqual({ id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [aiSpan] });
     expect(decodeFlushResult(fixture("replies/flush-empty.json"))).toBeNull();
     expect(decodePasteImageResult(fixture("replies/pasteImage.json"))).toEqual({ relativePath: "attachments/2026-10-25 14.20.03.png" });
+    expect(decodeHeadingRenamed(fixture("replies/renameHeading.json"))).toEqual({ edits: [{ from: 2, to: 10, insert: "Aims" }, { from: 18, to: 26, insert: "Aims" }] });
     expect(decodeSaveResult(fixture("replies/save.json"))).toEqual({ outcome: "written" });
     expect(decodeSaveResult(fixture("replies/save-failed.json"))).toEqual({ outcome: "failed", reason: "The disk is full." });
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
@@ -176,7 +179,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renameHeading", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

@@ -46,7 +46,7 @@ enum LinkRewrite {
 
     /// The index of the "]]" that closes a wikilink whose inside starts at `start`, on the same
     /// line and with no bracket inside.
-    private static func wikilinkEnd(_ chars: [Character], from start: Int) -> Int? {
+    static func wikilinkEnd(_ chars: [Character], from start: Int) -> Int? {
         var j = start
         while j + 1 < chars.count {
             let c = chars[j]
@@ -58,7 +58,7 @@ enum LinkRewrite {
     }
 
     /// A link destination starting at `start`, either `<...>` or a run without spaces or ")".
-    private static func destination(_ chars: [Character], from start: Int) -> (href: String, angled: Bool, end: Int)? {
+    static func destination(_ chars: [Character], from start: Int) -> (href: String, angled: Bool, end: Int)? {
         guard start < chars.count else { return nil }
         if chars[start] == "<" {
             var j = start + 1
@@ -86,7 +86,7 @@ enum LinkRewrite {
 
     /// Characters a file name may keep in a link destination. Spaces and parentheses would end
     /// the destination early, so they are escaped.
-    private static let destinationAllowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/() "))
+    static let destinationAllowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/() "))
 
     /// `href` with its last path segment replaced by the new file name, keeping the folder and the
     /// fragment or query.
@@ -100,7 +100,7 @@ enum LinkRewrite {
     }
 
     /// True for each character inside a fenced code block or an inline code span.
-    private static func codeMask(_ chars: [Character]) -> [Bool] {
+    static func codeMask(_ chars: [Character]) -> [Bool] {
         var code = [Bool](repeating: false, count: chars.count)
         var lineStart = 0
         var fence: (mark: Character, length: Int)?

@@ -1097,6 +1097,61 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(unchanged, "a title that makes the same name renames nothing")
     }
 
+    /// B.md, the open note, as the page holds it, with the heading's "Goals" between offsets 17 and
+    /// 22. It mentions its own title, so the store would read it if it did not skip the open note.
+    private let headingPage = "see [[#Goals]]\n# Goals\nby B\n"
+
+    func testRenamingAHeadingAsksWithItsLinksThenRewritesThemAndAnswersTheOpenNotesEdits() async throws {
+        await model.stopWatching()
+        try Data("[[B#Goals]] and [g](B.md#goals) and [[B#Other]]\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        try Data(headingPage.utf8).write(to: root.appendingPathComponent("B.md"))
+        var asked: [AppModel.HeadingQuestion] = []
+        let reply = await model.renameHeading(RenameHeading(id: NoteID(relativePath: "B.md"), epoch: model.epoch, text: headingPage, from: 17, to: 22)) { question in
+            asked.append(question)
+            return AppModel.HeadingAnswer(name: " Aims ", updateLinks: true)
+        }
+        XCTAssertEqual(asked, [AppModel.HeadingQuestion(heading: "Goals", links: 3, notes: 2)])
+        XCTAssertEqual(reply, HeadingRenamed(edits: [HeadingRewrite.Edit(from: 7, to: 12, insert: "Aims"), HeadingRewrite.Edit(from: 17, to: 22, insert: "Aims")]), "in order, as the page makes them")
+        XCTAssertEqual(try text("A.md"), "[[B#Aims]] and [g](B.md#aims) and [[B#Other]]\n")
+        XCTAssertEqual(try text("B.md"), headingPage, "the open note changes through the page, which saves it")
+    }
+
+    func testRenamingOnlyTheHeadingLeavesItsLinksAlone() async throws {
+        try Data("[[B#Goals]]\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await model.stopWatching()
+        let reply = await model.renameHeading(RenameHeading(id: NoteID(relativePath: "B.md"), epoch: model.epoch, text: headingPage, from: 17, to: 22)) { _ in
+            AppModel.HeadingAnswer(name: "Aims", updateLinks: false)
+        }
+        XCTAssertEqual(reply, HeadingRenamed(edits: [HeadingRewrite.Edit(from: 17, to: 22, insert: "Aims")]))
+        XCTAssertEqual(try text("A.md"), "[[B#Goals]]\n")
+    }
+
+    func testAHeadingRenameThatIsCancelledUnchangedOrStaleChangesNothing() async throws {
+        try Data("[[B#Goals]]\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await model.stopWatching()
+        let request = RenameHeading(id: NoteID(relativePath: "B.md"), epoch: model.epoch, text: headingPage, from: 17, to: 22)
+        let cancelled = await model.renameHeading(request) { _ in nil }
+        let same = await model.renameHeading(request) { _ in AppModel.HeadingAnswer(name: "Goals", updateLinks: true) }
+        let blank = await model.renameHeading(request) { _ in AppModel.HeadingAnswer(name: "  ", updateLinks: true) }
+        let lines = await model.renameHeading(request) { _ in AppModel.HeadingAnswer(name: "Ai\nms", updateLinks: true) }
+        var asked = 0
+        var stale = request
+        stale.epoch += 1
+        let old = await model.renameHeading(stale) { _ in
+            asked += 1
+            return AppModel.HeadingAnswer(name: "Aims", updateLinks: true)
+        }
+        var other = request
+        other.id = NoteID(relativePath: "A.md")
+        let elsewhere = await model.renameHeading(other) { _ in
+            asked += 1
+            return AppModel.HeadingAnswer(name: "Aims", updateLinks: true)
+        }
+        XCTAssertEqual([cancelled, same, blank, lines, old, elsewhere], Array(repeating: HeadingRenamed(edits: []), count: 6))
+        XCTAssertEqual(asked, 0, "a request for another opening asks nothing")
+        XCTAssertEqual(try text("A.md"), "[[B#Goals]]\n")
+    }
+
     func testUpdatingLinksRewritesTheLinkingNotesAndShowsTheOpenOneInPlace() async throws {
         try Data("[[A]] and [a](A.md)\n".utf8).write(to: root.appendingPathComponent("B.md"))
         await model.stopWatching()
