@@ -100,7 +100,7 @@ import OSLog
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.mainMenu = MainMenu.make()
+        NSApp.mainMenu = MainMenu.make(delegate: self)
         startModel()
         startAgents()
         startDatabases()

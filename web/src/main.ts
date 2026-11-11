@@ -1,4 +1,5 @@
-import { history, defaultKeymap, historyKeymap, redo, undo } from "@codemirror/commands";
+import { history, redo, undo } from "@codemirror/commands";
+import { builtinKeys } from "./editor/builtin-keys";
 import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } from "@codemirror/state";
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
@@ -459,9 +460,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       outlineInNote,
       selectionPopover,
       countsFollow,
-      // Esc belongs to native, which closes the panel, so CodeMirror's Esc that collapses a selection
-      // is left out, and ⌘/ belongs to the View menu's shortcut sheet, not to comment toggling.
-      keymap.of([...defaultKeymap.filter((binding) => binding.key !== "Escape" && binding.key !== "Mod-/"), ...historyKeymap]),
+      keymap.of(builtinKeys),
       languageSlot.of(languageFor(profile)),
       followFlavor,
       EditorView.lineWrapping,

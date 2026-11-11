@@ -3,7 +3,7 @@ import AppKit
 /// An LSUIElement app has no menu bar, so without this hidden menu ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z
 /// do nothing in its text fields. See spikes/menubar-xcuitest/README.md.
 @MainActor enum MainMenu {
-    static func make() -> NSMenu {
+    static func make(delegate: AnyObject? = nil) -> NSMenu {
         let main = NSMenu()
 
         let app = NSMenu(title: "Margin")
@@ -69,8 +69,11 @@ import AppKit
         hideSyntax.keyEquivalentModifierMask = [.command, .shift]
         view.addItem(withTitle: "Show Authorship", action: #selector(AppDelegate.toggleAuthorship(_:)), keyEquivalent: "")
         view.addItem(.separator())
-        view.addItem(withTitle: "Back", action: #selector(AppDelegate.goBack(_:)), keyEquivalent: "[")
-        view.addItem(withTitle: "Forward", action: #selector(AppDelegate.goForward(_:)), keyEquivalent: "]")
+        // WKWebView answers goBack: and goForward: itself, so these go straight to the app delegate
+        // instead of the responder chain, where the focused editor would take them.
+        for (title, action, key) in [("Back", #selector(AppDelegate.goBack(_:)), "["), ("Forward", #selector(AppDelegate.goForward(_:)), "]")] {
+            view.addItem(withTitle: title, action: action, keyEquivalent: key).target = delegate
+        }
         view.addItem(.separator())
         view.addItem(withTitle: "Keyboard Shortcuts", action: #selector(AppDelegate.showShortcuts(_:)), keyEquivalent: "/")
         let palette = view.addItem(withTitle: "Command Palette…", action: #selector(AppDelegate.showPalette(_:)), keyEquivalent: "p")

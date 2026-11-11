@@ -19,6 +19,22 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(keyed("]"), #selector(AppDelegate.goForward(_:)))
     }
 
+    /// An item AppDelegate answers reaches it from wherever focus is. A view or window ahead of the
+    /// app delegate in the responder chain that answers the same action would take it, as WKWebView
+    /// took goBack: and goForward:, so with the editor focused ⌘[ walked the web view's own empty
+    /// history (M16.5).
+    func testNoViewInThePanelTakesAnItemMeantForTheAppDelegate() throws {
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        // The menu the app installed at launch, so the delegate's own wiring counts too.
+        let items = try XCTUnwrap(NSApp.mainMenu).items.flatMap { $0.submenu?.items ?? [] }
+        let ahead: [AnyClass] = [WKWebView.self, NSTextView.self, NSTableView.self, NSSearchField.self, NSPanel.self]
+        let taken = items.filter { item in
+            guard let action = item.action, AppDelegate.instancesRespond(to: action) else { return false }
+            return item.target !== delegate && ahead.contains { $0.instancesRespond(to: action) }
+        }
+        XCTAssertEqual(taken.map(\.title), [])
+    }
+
     /// ⌥⌘C copies the note as HTML, Share… sends it, Export… saves it, and ⌘P prints it.
     func testCopyShareExportAndPrintAreMenuItems() {
         let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
