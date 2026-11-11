@@ -185,12 +185,22 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     /// the status item, are not seen here.
     private func watchOutsideClicks() {
         guard outsideClicks == nil else { return }
-        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
+            let window = event.windowNumber
             Task { @MainActor in
                 guard let self, self.isOpen, self.closesOnOutsideClick else { return }
+                guard Self.closes(onClickInWindow: window, ownWindows: NSApp.windows.map(\.windowNumber)) else { return }
+                log.notice("a click outside Margin closed the panel")
                 self.close()
             }
         }
+    }
+
+    /// Whether a click the global monitor reports in window `number` closes the panel. The system
+    /// can report a click in a window of Margin's own, such as a sheet on the panel, and that one
+    /// is not outside.
+    static func closes(onClickInWindow number: Int, ownWindows: [Int]) -> Bool {
+        !ownWindows.contains(number)
     }
 
     private func stopWatchingOutsideClicks() {

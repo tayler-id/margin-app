@@ -89,6 +89,12 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Pin panel")
     }
 
+    /// A click in the Rename Tag sheet's field reached the outside-click monitor as a click in the
+    /// sheet's own window, and closed the panel and the sheet with it (M28.9's e2e test).
+    func testAClickInAWindowOfMarginsOwnIsNotOutside() {
+        XCTAssertEqual([7, 9].map { PanelController.closes(onClickInWindow: $0, ownWindows: [3, 7]) }, [false, true])
+    }
+
     func testEscThatReachesThePanelClosesIt() async throws {
         let panel = PanelController(editor: NSView())
         var closed = 0

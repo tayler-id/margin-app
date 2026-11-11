@@ -43,7 +43,8 @@ final class BasesUITests: XCTestCase {
         app.typeText("work")
         let count = sheet.staticTexts["BulkEditCount"]
         let counted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '2 notes have #work.'"), object: count)
-        XCTAssertEqual(XCTWaiter().wait(for: [counted], timeout: 5), .completed, "the count comes before anything changes")
+        _ = XCTWaiter().wait(for: [counted], timeout: 5)
+        XCTAssertEqual(count.value as? String, "2 notes have #work.", "the count comes before anything changes")
         XCTAssertTrue(try file(app, "Plan.md", holds: plan))
         sheet.textFields["New name"].click()
         app.typeText("job")
