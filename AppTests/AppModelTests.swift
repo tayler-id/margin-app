@@ -475,6 +475,35 @@ final class AppModelTests: XCTestCase {
         ]))
     }
 
+    /// M16.F3: Note Health takes a linked note's headings from the index, and finds one of several
+    /// words as written and by the id the preview gives it, numbered for a repeat.
+    func testNoteHealthFindsAHeadingAsWrittenAndByThePreviewsID() async throws {
+        await model.stopWatching()
+        try Data("# Launch dates\n\n## Intro\n\ntext\n\n## Intro\n".utf8).write(to: root.appendingPathComponent("B.md"))
+        await changed("B.md")
+        let a = NoteID(relativePath: "A.md")
+        await model.open(a)
+        editor.flushReply = FlushResult(id: a, epoch: model.epoch, version: 1, text: "[[B#Launch dates]] [x](B.md#launch-dates) [y](B.md#intro-1) [z](B.md#intro-2)\n")
+        let report = try await model.noteHealth()
+        XCTAssertEqual(report.issues, [HealthIssue(kind: .missingHeading, line: 0, target: "B.md#intro-2")])
+    }
+
+    /// M16.F3: when the open note's text cannot be saved, the file holds older text, so Note Health
+    /// says so and checks nothing.
+    func testNoteHealthSaysSoWhenTheNoteCannotBeSaved() async throws {
+        await model.stopWatching()
+        let a = NoteID(relativePath: "A.md")
+        await model.open(a)
+        editor.flushReply = FlushResult(id: a, epoch: model.epoch, version: 1, text: "[[Ghost]]\n")
+        try lockFolder()
+        do {
+            let report = try await model.noteHealth()
+            XCTFail("Note Health checked text it could not save and found \(report.issues.count) issues")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "Margin could not save this note, so its links were not checked.")
+        }
+    }
+
     /// M16.4: with a search that starts with #, opening a note puts the caret at the first heading
     /// that holds every word, and without one it opens as before.
     func testAHeadingSearchOpensTheNoteAtTheHeading() async throws {

@@ -20,7 +20,7 @@ enum HeadingRewrite {
         for (at, char) in chars.enumerated() { offsets[at + 1] = offsets[at] + char.utf16.count }
         let code = LinkRewrite.codeMask(chars)
         let wanted = folded(old)
-        let oldSlug = slug(old)
+        let oldSlug = HeadingID.slug(old)
         let inTarget = same(note, target)
         var edits: [Edit] = []
         var i = 0
@@ -54,7 +54,7 @@ enum HeadingRewrite {
                     let raw = String(chars[(hash + 1)..<hrefEnd])
                     let fragment = raw.removingPercentEncoding ?? raw
                     if names, fragment == oldSlug {
-                        edits.append(Edit(from: offsets[hash + 1], to: offsets[hrefEnd], insert: slug(new)))
+                        edits.append(Edit(from: offsets[hash + 1], to: offsets[hrefEnd], insert: HeadingID.slug(new)))
                     } else if names, folded(fragment) == wanted {
                         let written = destination.angled ? new : (new.addingPercentEncoding(withAllowedCharacters: LinkRewrite.destinationAllowed) ?? new)
                         edits.append(Edit(from: offsets[hash + 1], to: offsets[hrefEnd], insert: written))
@@ -73,17 +73,6 @@ enum HeadingRewrite {
         var units = Array(text.utf16)
         for edit in edits.reversed() { units.replaceSubrange(edit.from..<edit.to, with: Array(edit.insert.utf16)) }
         return String(decoding: units, as: UTF16.self)
-    }
-
-    /// The slug the preview gives a heading, as headingAnchors in web/src/flavors/rules.ts makes it:
-    /// lowercase, with only letters, marks, numbers, connectors, spaces and hyphens, spaces to hyphens.
-    static func slug(_ heading: String) -> String {
-        let kept: Set<Unicode.GeneralCategory> = [
-            .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
-            .nonspacingMark, .spacingMark, .enclosingMark, .decimalNumber, .letterNumber, .otherNumber, .connectorPunctuation,
-        ]
-        let scalars = heading.lowercased().unicodeScalars.filter { kept.contains($0.properties.generalCategory) || $0 == " " || $0 == "-" }
-        return String(String.UnicodeScalarView(scalars)).replacingOccurrences(of: " ", with: "-")
     }
 
     private static func folded(_ heading: String) -> String {

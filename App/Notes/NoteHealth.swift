@@ -31,14 +31,13 @@ enum NoteHealth {
         }
     }
 
-    /// Whether `heading` names one of `headings`, as written or as the slug a Markdown link's
-    /// fragment uses, such as `launch-dates` for "Launch dates".
+    /// Whether `heading` names one of `headings`, as written or by the id the preview gives it,
+    /// such as `launch-dates` for "Launch dates" and `intro-1` for a second "Intro". The index keeps
+    /// a heading with the space after its marks, so each is trimmed first.
     private static func names(_ heading: String, among headings: [String]) -> Bool {
         let wanted = FoldedText.fold(heading).trimmingCharacters(in: .whitespaces)
-        return headings.contains { $0 == wanted || slug($0) == wanted }
-    }
-
-    private static func slug(_ heading: String) -> String {
-        String(heading.trimmingCharacters(in: .whitespaces).filter { $0.isLetter || $0.isNumber || $0 == " " || $0 == "-" || $0 == "_" }).replacingOccurrences(of: " ", with: "-")
+        guard !wanted.isEmpty else { return false }
+        let known = headings.map { $0.trimmingCharacters(in: .whitespaces) }
+        return known.contains(wanted) || HeadingID.ids(of: known).contains(wanted)
     }
 }

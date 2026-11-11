@@ -1615,10 +1615,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if let store, !FileManager.default.fileExists(atPath: store.root.appendingPathComponent(target.relativePath).path) { history.forget([target]) }
     }
 
-    /// Note Health (M16.3): the open note's links that lead nowhere, from its text as saved.
+    /// Note Health (M16.3): the open note's links that lead nowhere, from its text as saved. Text
+    /// that cannot be saved stops the check, since the file would hold older lines (M16.F3).
     func noteHealth() async throws -> NoteHealthReport {
         guard let store, let id = openNote else { throw NoteHealthError.nothingOpen }
-        _ = await flush()
+        if await flush()?.outcome == .failed { throw NoteHealthError.unsaved }
         let text = try await store.read(id).text
         let links = await index.resolvedLinks(in: text, of: id)
         var headings: [NoteID: [String]] = [:]
@@ -1631,8 +1632,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     enum NoteHealthError: LocalizedError {
-        case nothingOpen
-        var errorDescription: String? { "Open a note to check its links." }
+        case nothingOpen, unsaved
+        var errorDescription: String? {
+            switch self {
+            case .nothingOpen: "Open a note to check its links."
+            case .unsaved: "Margin could not save this note, so its links were not checked."
+            }
+        }
     }
 
     /// The open note and the backlinks the page last heard for it (M16.2).

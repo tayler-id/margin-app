@@ -1,0 +1,17 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+import { createMarkdown } from "./profiles";
+
+// AppTests/NoteHealthTests.swift reads the same file, so the ids native gives a note's headings
+// are the ones the preview renders (M16.F3).
+const { cases } = JSON.parse(readFileSync(new URL("./heading-ids-fixtures.json", import.meta.url), "utf8")) as { cases: { name: string; headings: string[]; ids: string[] }[] };
+
+test("the fixture file holds every case", () => {
+  expect(cases.length).toBe(10);
+});
+
+test.each(cases)("heading ids: $name", ({ headings, ids }) => {
+  const html = createMarkdown("all").render(headings.map((heading) => `## ${heading}`).join("\n\n"));
+  const opened = [...html.matchAll(/<h2([^>]*)>/g)].map((tag) => /\bid="([^"]*)"/.exec(tag[1] ?? "")?.[1] ?? "");
+  expect(opened).toEqual(ids);
+});

@@ -53,6 +53,84 @@ test("Remove Link leaves the link's text and drops the row, and Create Note asks
   expect(asked).toEqual([{ type: "openWikiLink", target: "Gone Note", create: true }]);
 });
 
+// M16.F3: the rows keep to their links while the note is edited under the open panel.
+const twins = ["# Day", "[[Ghost]] first", "[[Ghost]] second", "Both [[Ghost]] and [[Ghost|again]]."].join("\n");
+const twinIssues = [
+  { kind: "missingNote", line: 1, target: "Ghost" },
+  { kind: "missingNote", line: 2, target: "Ghost" },
+  { kind: "missingNote", line: 3, target: "Ghost" },
+  { kind: "missingNote", line: 3, target: "Ghost" },
+];
+const lineLabels = (page: Page) => rows(page).locator(".cm-note-health-line");
+
+async function openTwins(page: Page): Promise<void> {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id, epoch: 1, text: twins, profile: "all" });
+  await page.locator(".cm-content").focus();
+  await receive(page, { type: "noteHealth", id, issues: twinIssues });
+  await expect(lineLabels(page)).toHaveText(["Line 2", "Line 3", "Line 4", "Line 4"]);
+}
+
+test("a line typed above moves each row with its link, and Remove Link takes that row's own link", async ({ page }) => {
+  await openTwins(page);
+  await page.keyboard.press("Meta+ArrowUp");
+  await page.keyboard.type("Top");
+  await page.keyboard.press("Enter");
+  expect((await noteText(page)).split("\n").slice(0, 2)).toEqual(["Top", "# Day"]);
+  await expect(lineLabels(page)).toHaveText(["Line 3", "Line 4", "Line 5", "Line 5"]);
+  await rows(page).nth(1).getByRole("button", { name: "Remove Link" }).click();
+  await expect(rows(page)).toHaveCount(3);
+  expect((await noteText(page)).split("\n").slice(2, 4)).toEqual(["[[Ghost]] first", "Ghost second"]);
+  // The last row is the second link to Ghost on its line.
+  await rows(page).nth(2).getByRole("button", { name: "Remove Link" }).click();
+  expect((await noteText(page)).split("\n")[4]).toBe("Both [[Ghost]] and again.");
+  await expect(lineLabels(page)).toHaveText(["Line 3", "Line 5"]);
+  await rows(page).nth(0).locator(".cm-note-health-go").click();
+  await page.keyboard.type("X");
+  expect((await noteText(page)).split("\n")[2]).toBe("X[[Ghost]] first");
+});
+
+test("a row stays through typing beside its link and goes when the link is deleted", async ({ page }) => {
+  await openTwins(page);
+  await rows(page).nth(0).locator(".cm-note-health-go").click();
+  await page.keyboard.type("See ");
+  await expect(rows(page)).toHaveCount(4);
+  await rows(page).nth(1).locator(".cm-note-health-go").click();
+  await page.keyboard.press("Meta+Shift+ArrowRight");
+  await page.keyboard.press("Backspace");
+  expect((await noteText(page)).split("\n").slice(1, 3)).toEqual(["See [[Ghost]] first", ""]);
+  await expect(lineLabels(page)).toHaveText(["Line 2", "Line 4", "Line 4"]);
+  await rows(page).nth(0).getByRole("button", { name: "Remove Link" }).click();
+  expect((await noteText(page)).split("\n")[1]).toBe("See Ghost first");
+  await expect(lineLabels(page)).toHaveText(["Line 4", "Line 4"]);
+});
+
+test("Create Note takes a target whose percent escape is not one", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id, epoch: 1, text: "A [sale](100%.md) link.", profile: "all" });
+  await receive(page, { type: "noteHealth", id, issues: [{ kind: "missingNote", line: 0, target: "100%.md" }] });
+  await rows(page).nth(0).getByRole("button", { name: "Create Note" }).click();
+  const asked = (await sent(page)).filter((m) => (m as { type: string }).type === "openWikiLink");
+  expect(asked).toEqual([{ type: "openWikiLink", target: "100%", create: true }]);
+});
+
+test("a later report replaces the rows in the open panel", async ({ page }) => {
+  await open(page);
+  await receive(page, { type: "noteHealth", id, issues: [] });
+  await expect(panel(page).locator(".cm-note-health-none")).toHaveCount(1);
+  await receive(page, { type: "noteHealth", id, issues });
+  await expect(panel(page).locator(".cm-note-health-none")).toHaveCount(0);
+  await expect(rows(page).locator(".cm-note-health-target")).toHaveText(["Ghost", "Plan#Pricing", "Gone%20Note.md", "attachments/gone.png"]);
+  // As many issues as before, each another link.
+  await receive(page, { type: "noteHealth", id, issues: [...issues].reverse() });
+  await expect(rows(page).locator(".cm-note-health-target")).toHaveText(["attachments/gone.png", "Gone%20Note.md", "Plan#Pricing", "Ghost"]);
+  await expect(lineLabels(page)).toHaveText(["Line 4", "Line 3", "Line 2", "Line 2"]);
+  await receive(page, { type: "noteHealth", id, issues: [] });
+  await expect(rows(page)).toHaveCount(0);
+  await expect(panel(page).locator("ul")).toHaveCount(0);
+  await expect(panel(page).locator(".cm-note-health-none")).toHaveText("No broken links or missing images.");
+});
+
 test("a healthy note says so, and Esc or Done closes the panel", async ({ page }) => {
   await open(page);
   await receive(page, { type: "noteHealth", id, issues: [] });
