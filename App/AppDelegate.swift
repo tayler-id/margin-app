@@ -155,7 +155,14 @@ import OSLog
                 }
                 if let find = self?.launchOptions.find { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "find", text: find))) }
                 if let command = self?.launchOptions.command {
-                    if command == "palette" { self?.showPalette(nil) } else { _ = try? await self?.editor.send(.runCommand(RunCommand(name: command))) }
+                    if command == "palette" {
+                        self?.showPalette(nil)
+                    } else if command.hasPrefix("native."), let menu = NSApp.mainMenu {
+                        // A menu command, such as make shot COMMAND=native.toggleAuthorship.
+                        NativeCommands.run(command, in: menu)
+                    } else {
+                        _ = try? await self?.editor.send(.runCommand(RunCommand(name: command)))
+                    }
                 }
                 // make shot QUERY=<text> runs the SQL block that holds the text, against the -MarginDatabase connection.
                 if let text = self?.launchOptions.runQuery { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "runQuery", text: text))) }
