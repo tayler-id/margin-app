@@ -18,33 +18,40 @@ final class PaletteUITests: XCTestCase {
         XCTAssertTrue(app.noteRows.firstMatch.waitForNonExistence(timeout: 5), "Show or Hide Note List ran")
     }
 
+    /// Keeps a shot of the panel's frame on screen under `name`, for a failure to show.
+    @MainActor
+    private func keepPanel(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.panel.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// SPEC "AI": a file in `.margin/commands/` runs through the real folder, bridge and provider seam.
     @MainActor
     func testASavedCommandRunsFromThePalette() throws {
         let command = Data("# Make a Haiku\n\nTurn this into a haiku.\n".utf8)
         let app = try launchMargin(
-            notes: [(path: "Plan.md", text: "Words\n", modified: Date())],
-            arguments: ["-MarginAIReply", "Short words"],
+            // Lowercase words, since a capitalized word the reply drops reads as a changed name,
+            // which Accept All leaves for the user.
+            notes: [(path: "Plan.md", text: "some words\n", modified: Date())],
+            arguments: ["-MarginAIReply", "short words"],
             files: [(path: ".margin/commands/Haiku.md", data: command)]
         )
         let root = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last))
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
         app.noteRows.firstMatch.click()
-        app.typeKey("j", modifierFlags: .command)
+        app.typeKey("p", modifierFlags: [.command, .shift])
         let field = app.comboBoxes["Command"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the palette opened")
         app.typeText("Make a Haiku")
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(app.buttons["Accept All"].waitForExistence(timeout: 5), "the reply came back as a proposal")
-        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Plan.md"), encoding: .utf8), "Words\n", "nothing changes before Accept")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Plan.md"), encoding: .utf8), "some words\n", "nothing changes before Accept")
+        keepPanel(app, "saved-command-proposal")
         app.buttons["Accept All"].click()
-        let written = expectation(description: "the note holds the reply")
-        Task {
-            while (try? String(contentsOf: root.appendingPathComponent("Plan.md"), encoding: .utf8)) != "Short words\n" { try await Task.sleep(for: .milliseconds(100)) }
-            written.fulfill()
-        }
-        wait(for: [written], timeout: 10)
+        XCTAssertEqual(try text(of: "Plan.md", in: app, after: "some words\n"), "short words\n", "the note holds the reply")
     }
 
     /// SPEC "AI": one Undo restores every note of a change across notes, through the real store.
@@ -59,7 +66,7 @@ final class PaletteUITests: XCTestCase {
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
         app.noteRows.firstMatch.click()
-        app.typeKey("j", modifierFlags: .command)
+        app.typeKey("p", modifierFlags: [.command, .shift])
         let field = app.comboBoxes["Command"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the palette opened")
         app.typeText("Change Across")
@@ -75,7 +82,8 @@ final class PaletteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Accept All"].waitForExistence(timeout: 10), "both replies came back")
         XCTAssertEqual(try read("A.md"), "first text\n", "nothing changes before Apply")
         app.buttons["Accept All"].click()
-        app.buttons["Apply 4 changes"].click()
+        // One changed line in each note.
+        app.buttons["Apply 2 changes"].click()
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 5), "the set was applied")
         XCTAssertEqual(try read("A.md"), "same reply\n")
         XCTAssertEqual(try read("B.md"), "same reply\n")

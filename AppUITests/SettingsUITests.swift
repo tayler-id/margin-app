@@ -68,6 +68,15 @@ final class SettingsUITests: XCTestCase {
         }
     }
 
+    /// Keeps a shot of the Settings window in the result bundle under `name`.
+    @MainActor
+    private func keep(_ settings: XCUIElement, _ name: String) {
+        let shot = XCTAttachment(screenshot: settings.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     /// Closes Settings and opens the panel again.
     @MainActor
     private func backToThePanel(_ app: XCUIApplication, from settings: XCUIElement) {
@@ -145,11 +154,15 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the Bold row is there")
         field.click()
         app.typeKey("j", modifierFlags: .command)
+        keep(settings, "settings-shortcuts")
         backToThePanel(app, from: settings)
-        app.typeKey(XCUIKeyboardKey.tab.rawValue, modifierFlags: [])
+        // Return opens the selected note and puts focus in the editor.
+        app.typeKey(.return, modifierFlags: [])
         app.typeKey("a", modifierFlags: .command)
         app.typeKey("j", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["**word**"].waitForExistence(timeout: 5) || app.panel.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS '**word**'")).firstMatch.waitForExistence(timeout: 5), "the new key formats the note")
+        // The note's file, since hidden syntax draws no marks and a query over the page's every
+        // element outlasts XCTest's snapshot limit.
+        XCTAssertEqual(try text(of: "Plan.md", in: app, after: "word\n"), "**word**\n", "the new key formats the note")
     }
 
     /// SPEC "AI": each choice turns on from the AI tab, and Claude asks for a key that stays out of the window.
@@ -169,6 +182,7 @@ final class SettingsUITests: XCTestCase {
         settings.menuItems["Claude"].click()
         XCTAssertTrue(settings.descendants(matching: .any)["AIKey"].firstMatch.waitForExistence(timeout: 5), "Claude asks for a key")
         XCTAssertTrue(settings.descendants(matching: .any)["ClaudeModel"].firstMatch.exists, "Claude offers a model")
+        keep(settings, "settings-ai")
         choice.click()
         settings.menuItems["Off"].click()
         XCTAssertTrue(settings.descendants(matching: .any)["AIKey"].firstMatch.waitForNonExistence(timeout: 5), "Off hides it")
@@ -190,6 +204,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(settings.descendants(matching: .any)["AgentsProblem"].firstMatch.exists, "the socket opened")
         XCTAssertTrue(settings.descendants(matching: .any)["CopySetup-Claude Code"].firstMatch.exists, "the setup is there")
         XCTAssertTrue(settings.descendants(matching: .any)["AgentsNotALock"].firstMatch.exists, "the warning is there")
+        keep(settings, "settings-agents")
     }
 
     /// SPEC "Databases": a SQLite connection is added from the Databases tab, and Test reaches the file.
@@ -222,6 +237,62 @@ final class SettingsUITests: XCTestCase {
         XCTAssertEqual(result.value as? String, "Connected.")
         settings.descendants(matching: .any)["SaveConnection"].firstMatch.click()
         XCTAssertTrue(settings.descendants(matching: .any)["Connection-local"].firstMatch.waitForExistence(timeout: 5), "the list shows it")
+        keep(settings, "settings-databases")
+    }
+
+    /// M27.8: PostgreSQL in the connection sheet asks for a server, with 5432 as the port's hint.
+    @MainActor
+    func testThePostgreSQLConnectionSheetAsksForAServer() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "word\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        settings.radioButtons["Databases"].click()
+        let add = settings.descendants(matching: .any)["AddConnection"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "the Databases tab shows Add")
+        add.click()
+        let engine = settings.descendants(matching: .any)["ConnectionEngine"].firstMatch
+        XCTAssertTrue(engine.waitForExistence(timeout: 5), "the editor shows the engine")
+        engine.click()
+        settings.menuItems["PostgreSQL"].click()
+        let port = settings.descendants(matching: .any)["ConnectionPort"].firstMatch
+        XCTAssertTrue(port.waitForExistence(timeout: 5), "PostgreSQL asks for a port")
+        XCTAssertEqual(port.placeholderValue, "5432")
+        for field in ["ConnectionHost", "ConnectionDatabase", "ConnectionUser", "ConnectionPassword"] {
+            XCTAssertTrue(settings.descendants(matching: .any)[field].firstMatch.exists, "PostgreSQL asks for \(field)")
+        }
+        XCTAssertFalse(settings.descendants(matching: .any)["ConnectionFile"].firstMatch.exists, "a server has no file")
+        for control in ["ConnectionPassword", "TestConnection", "SaveConnection"] {
+            XCTAssertTrue(settings.descendants(matching: .any)[control].firstMatch.isHittable, "the sheet shows \(control) without scrolling")
+        }
+        let sheet = settings.sheets.firstMatch
+        keep(sheet.exists ? sheet : settings, "settings-postgres")
+        // M27.9: MySQL asks for the same server fields, with its own port.
+        engine.click()
+        settings.menuItems["MySQL"].click()
+        let mysqlPort = NSPredicate(format: "placeholderValue == '3306'")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: mysqlPort, object: port)], timeout: 5), .completed, "MySQL's port hint is 3306")
+        keep(sheet.exists ? sheet : settings, "settings-mysql")
+    }
+
+    /// M14.22: the General tab's Math section starts with notation on, automatic places and no
+    /// definitions note.
+    @MainActor
+    func testTheMathSectionShowsItsDefaults() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "word\n", modified: Date())])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        let notation = settings.descendants(matching: .any)["CalcNotation"].firstMatch
+        XCTAssertTrue(notation.waitForExistence(timeout: 5), "the General tab holds the Math section")
+        for _ in 0..<12 where !notation.isHittable {
+            settings.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -120)
+        }
+        XCTAssertTrue(notation.isHittable, "the Math section scrolled into view")
+        XCTAssertEqual(notation.value as? Int, 1, "large answers show as 1.5M")
+        XCTAssertEqual(settings.descendants(matching: .any)["CalcPlaces"].firstMatch.value as? String, "Automatic")
+        XCTAssertTrue(settings.staticTexts["None"].exists, "no definitions note")
+        keep(settings, "settings-math")
     }
 
     /// ⌘+ in the panel shows in Settings at once, even with Settings already open behind it.

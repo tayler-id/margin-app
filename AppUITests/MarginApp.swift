@@ -21,6 +21,20 @@ extension XCUIElement {
 }
 
 extension XCTestCase {
+    /// What the notes folder's `name` holds once it stops holding `old`, or `old` after `timeout`.
+    /// A test compares the result to a literal, so a wrong write fails with the text it wrote.
+    @MainActor
+    func text(of name: String, in app: XCUIApplication, after old: String, timeout: TimeInterval = 10) throws -> String {
+        let url = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last)).appendingPathComponent(name)
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        var now = try String(contentsOf: url, encoding: .utf8)
+        while now == old, Date() < deadline {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            now = (try? String(contentsOf: url, encoding: .utf8)) ?? now
+        }
+        return now
+    }
+
     /// Launches Margin against a fresh temporary notes folder and checks the two things every
     /// e2e test relies on: the status item exists, and the editor page reported the same bundle
     /// hash as App/Resources/Web/bundle-hash.txt. A stale web bundle fails every test here. The

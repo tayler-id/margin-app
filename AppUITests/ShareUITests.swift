@@ -12,16 +12,20 @@ final class ShareUITests: XCTestCase {
         let app = try launchMargin(notes: [(path: "Trip.md", text: "# Trip\n\nRent $5\n", modified: Date())])
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
-        let menu = app.panel.popUpButtons["NoteMenu"]
+        // A pull-down NSPopUpButton reports itself as a menu button.
+        let menu = app.panel.menuButtons["NoteMenu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "the note menu is there")
         menu.click()
-        let share = app.menuItems["Share…"]
+        // The hidden main menu holds a Share… too.
+        let share = menu.menuItems["Share…"]
         XCTAssertTrue(share.waitForExistence(timeout: 5), "the note menu has Share…")
         share.click()
-        let mail = app.menuItems["Mail"]
+        // The picker is a popover of buttons, drawn by the system's sharing process.
+        let picker = app.popovers.firstMatch
+        let mail = picker.buttons["Mail"]
         XCTAssertTrue(mail.waitForExistence(timeout: 5), "the share picker lists Mail")
         for title in ["Messages", "AirDrop"] {
-            XCTAssertTrue(app.menuItems[title].exists, "the share picker lists \(title)")
+            XCTAssertTrue(picker.buttons[title].exists, "the share picker lists \(title)")
         }
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(mail.waitForNonExistence(timeout: 5), "Esc closes the share picker")

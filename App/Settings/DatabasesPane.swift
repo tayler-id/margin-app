@@ -117,5 +117,8 @@ private struct ConnectionEditor: View {
         }
         .formStyle(.grouped)
         .frame(width: 420)
+        // The grouped form scrolls, and a sheet sized to its scroll view hid Password, Test and
+        // Save below the fold on a short Settings window (M27.8). It takes its full height.
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
