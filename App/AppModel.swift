@@ -1581,20 +1581,27 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// ⌘[: the note opened before this one.
     func goBack() async {
+        let before = history
         guard let target = history.goBack(from: openNote) else { return }
-        await navigate(to: target)
+        await navigate(to: target, restoring: before)
     }
 
     /// ⌘]: the note left by ⌘[.
     func goForward() async {
+        let before = history
         guard let target = history.goForward(from: openNote) else { return }
-        await navigate(to: target)
+        await navigate(to: target, restoring: before)
     }
 
-    private func navigate(to target: NoteID) async {
+    /// Opens a note from the stacks. One that does not open, as when the open note's text cannot be
+    /// saved, leaves the stacks as they were, without the note when its file is gone (M16.F1).
+    private func navigate(to target: NoteID, restoring before: History) async {
         navigating = true
-        defer { navigating = false }
         await open(target)
+        navigating = false
+        guard openNote != target else { return }
+        history = before
+        if let store, !FileManager.default.fileExists(atPath: store.root.appendingPathComponent(target.relativePath).path) { history.forget([target]) }
     }
 
     /// Note Health (M16.3): the open note's links that lead nowhere, from its text as saved.
@@ -1644,6 +1651,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             guard let scanned = try? await store.scan(), self.store === store else { return }
             let kept = Set(scanned.map(\.id))
             let before = Set(notes.map(\.id))
+            history.forget(before.subtracting(kept))
             for meta in notes where !kept.contains(meta.id) { await index.remove(meta.id) }
             await followPins(gone: before.subtracting(kept), candidates: scanned.map(\.id).filter { !before.contains($0) }, store: store)
             await index.build(root: store.root, notes: scanned)
@@ -1716,6 +1724,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         lastAcross = []
         noteWrites = []
         lastBulk = []
+        // A note at the same path in another folder is another note (M16.F2).
+        history = History()
         let dropsProposals = !agentProposals.isEmpty
         agentProposals = []
         semanticBuild?.cancel()

@@ -512,6 +512,49 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Beta.md"), "the deleted note left the forward stack")
     }
 
+    /// M16.F1: ⌘[ that does not open its note leaves the stacks as they were.
+    func testBackChangesNothingWhenUnsavedTextKeepsTheNoteOpen() async throws {
+        await model.stopWatching()
+        let a = NoteID(relativePath: "A.md"), b = NoteID(relativePath: "B.md")
+        await model.open(a)
+        editor.flushReply = FlushResult(id: a, epoch: model.epoch, version: 1, text: "alpha typed\n")
+        try lockFolder()
+        await model.goBack()
+        XCTAssertEqual(model.openNote, a, "the unsaved text kept A open")
+        XCTAssertEqual([model.history.back, model.history.forward], [[b], []])
+    }
+
+    func testBackToANoteThatIsGoneDropsItAndStaysPut() async throws {
+        await model.stopWatching()
+        let a = NoteID(relativePath: "A.md")
+        await model.open(a)
+        try FileManager.default.removeItem(at: root.appendingPathComponent("B.md"))
+        await model.goBack()
+        XCTAssertEqual(model.openNote, a)
+        XCTAssertEqual([model.history.back, model.history.forward], [[], []])
+    }
+
+    func testARescanForgetsTheNotesItFindsGone() async throws {
+        await model.stopWatching()
+        await model.open(NoteID(relativePath: "A.md"))
+        try FileManager.default.removeItem(at: root.appendingPathComponent("B.md"))
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        XCTAssertEqual(model.history.back, [])
+    }
+
+    /// M16.F2: a note at the same path in another folder is another note.
+    func testAnotherNotesFolderStartsWithEmptyStacks() async throws {
+        await model.stopWatching()
+        await model.open(NoteID(relativePath: "A.md"))
+        let other = root.appendingPathExtension("other")
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: other) }
+        try Data("other b\n".utf8).write(to: other.appendingPathComponent("B.md"))
+        try await model.choose(other, remember: false)
+        await model.stopWatching()
+        XCTAssertEqual(model.history, History())
+    }
+
     private var definitionsSent: [String] { editor.sent.compactMap { if case .calcDefinitions(let sent) = $0 { sent.text } else { nil } } }
 
     /// On 2026-11-09 iCloud Drive stalled ~/Documents, and FSEventStreamCreate, which opens every
