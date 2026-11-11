@@ -1169,6 +1169,37 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try text("A.md"), "[[B#Goals]]\n")
     }
 
+    /// M16.F2: a wikilink cannot hold | or brackets, so such a name renames the heading alone.
+    func testAHeadingNameALinkCannotHoldRenamesTheHeadingAlone() async throws {
+        await model.stopWatching()
+        try Data("[[B#Goals]] and [g](B.md#goals)\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        for name in ["Q | A", "Notes [draft]"] {
+            editor.sent = []
+            let reply = await model.renameHeading(RenameHeading(id: NoteID(relativePath: "B.md"), epoch: model.epoch, text: headingPage, from: 17, to: 22)) { _ in
+                AppModel.HeadingAnswer(name: name, updateLinks: true)
+            }
+            XCTAssertEqual(reply, HeadingRenamed(edits: [HeadingRewrite.Edit(from: 17, to: 22, insert: name)]), name)
+            XCTAssertEqual(try text("A.md"), "[[B#Goals]] and [g](B.md#goals)\n", name)
+            XCTAssertEqual(editor.sent, [.notice(Notice(text: "Renamed the heading only, since a link cannot hold | or brackets."))], name)
+        }
+    }
+
+    func testALinkingNoteChangedBeforeTheWriteKeepsItsLinksAndIsReported() async throws {
+        await model.stopWatching()
+        try Data("[[B#Goals]]\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        model.whileDelivering = { [self] step in
+            guard step == .headingLinksRead else { return }
+            try? Data("[[B#Goals]] edited\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        }
+        editor.sent = []
+        _ = await model.renameHeading(RenameHeading(id: NoteID(relativePath: "B.md"), epoch: model.epoch, text: headingPage, from: 17, to: 22)) { _ in
+            AppModel.HeadingAnswer(name: "Aims", updateLinks: true)
+        }
+        XCTAssertEqual(try text("A.md"), "[[B#Goals]] edited\n", "the newer text stays")
+        let notices = editor.sent.filter { if case .notice = $0 { true } else { false } }
+        XCTAssertEqual(notices, [.notice(Notice(text: "1 note changed on disk meanwhile and still links to \"Goals\"."))])
+    }
+
     func testAHeadingRenameThatIsCancelledUnchangedOrStaleChangesNothing() async throws {
         try Data("[[B#Goals]]\n".utf8).write(to: root.appendingPathComponent("A.md"))
         await model.stopWatching()

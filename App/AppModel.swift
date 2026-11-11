@@ -238,7 +238,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var onOpened: ((NoteID) -> Void)?
 
     /// The awaits in a delivery where the user can open another note or switch folders.
-    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving }
+    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving, headingLinksRead }
     /// Runs at each DeliveryStep, so a test can act as the user there.
     var whileDelivering: (@MainActor (DeliveryStep) async -> Void)?
 
@@ -1299,17 +1299,28 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let name = answer.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != old, !name.contains(where: \.isNewline) else { return none }
         var edits = [HeadingRewrite.Edit(from: request.from, to: request.to, insert: name)]
-        if answer.updateLinks {
+        if answer.updateLinks, name.contains(where: { "|[]".contains($0) }) {
+            // A wikilink cannot hold | or brackets, so the links would stop naming the heading (M16.F2).
+            _ = try? await editor.send(.notice(Notice(text: "Renamed the heading only, since a link cannot hold | or brackets.")))
+        } else if answer.updateLinks {
             edits += own(name)
+            let updates = await store.headingLinkUpdates(target: id, from: old, to: name, among: listed, except: id)
+            await reached(.headingLinksRead)
             var written: [String] = []
-            for update in await store.headingLinkUpdates(target: id, from: old, to: name, among: listed, except: id) {
+            var skipped = 0
+            for update in updates {
                 do {
-                    if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) }
+                    if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) } else { skipped += 1 }
                 } catch {
+                    skipped += 1
                     log.error("could not update heading links in \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
                 }
             }
             await apply(FolderEvents(paths: written, rescan: false), from: store)
+            if skipped > 0 {
+                let text = skipped == 1 ? "1 note changed on disk meanwhile and still links to \"\(old)\"." : "\(skipped) notes changed on disk meanwhile and still link to \"\(old)\"."
+                _ = try? await editor.send(.notice(Notice(text: text)))
+            }
         }
         return HeadingRenamed(edits: edits.sorted { $0.from < $1.from })
     }
