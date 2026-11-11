@@ -79,6 +79,19 @@ final class LinkGraphTests: XCTestCase {
     }
 
     /// Any order of creates, edits and deletes leaves the graph a fresh build of the same notes gives.
+    /// M16.F5: a delivery of many notes resolves every link once, not once per note, and leaves the
+    /// graph a fresh build gives.
+    func testADeliveryOfNotesResolvesEveryLinkOnce() {
+        let base = (0..<50).map { (meta: meta("Note \($0).md"), links: LinkScan.links(in: "[[Note \(($0 + 1) % 50)]]")) }
+        let fresh = (0..<2000).map { (meta: meta("New/Fresh \($0).md"), links: LinkScan.links(in: "[[Note 1]] [[Fresh \($0 + 1)]]")) }
+        var graph = LinkGraph(notes: base)
+        let before = graph.resolutions
+        graph.update(fresh)
+        graph.remove((0..<1000).map { NoteID(relativePath: "New/Fresh \($0).md") })
+        XCTAssertEqual(graph.resolutions - before, 2, "one for the notes that came and one for those that went")
+        XCTAssertEqual(graph, LinkGraph(notes: base + fresh.dropFirst(1000)))
+    }
+
     func testSeededChangesLeaveTheGraphAFreshBuildGives() {
         let names = ["A", "B", "C", "Folder/D", "Folder/E", "Deep/Folder/F", "G"]
         let targets = names.map { "[[\($0)]]" } + ["[[D]]", "[[F#Part]]", "[x](A.md)", "[y](../B.md)", "[[Nowhere]]", "![p](pic.png)"]

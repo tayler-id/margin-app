@@ -502,6 +502,12 @@ actor NoteIndex {
         links.update(meta, links: LinkScan.links(in: text))
     }
 
+    /// A delivery's notes, with the link graph resolved once for all of them (M16.F5).
+    func update(_ batch: [(meta: NoteMeta, text: String)]) {
+        for (meta, text) in batch { core.update(IndexedNote(meta: meta, text: text)) }
+        links.update(batch.map { (meta: $0.meta, links: LinkScan.links(in: $0.text)) })
+    }
+
     /// The other notes that link to `id`, by path.
     func backlinks(to id: NoteID) -> [NoteID] {
         links.backlinks(to: id)
@@ -554,6 +560,11 @@ actor NoteIndex {
     func remove(_ id: NoteID) {
         core.remove(id)
         links.remove(id)
+    }
+
+    func remove(_ ids: [NoteID]) {
+        for id in ids { core.remove(id) }
+        links.remove(ids)
     }
 
     /// Reads and folds every note in a task group, off this actor, then stores the results. A note

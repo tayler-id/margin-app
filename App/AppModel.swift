@@ -1663,7 +1663,6 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let kept = Set(scanned.map(\.id))
             let before = Set(notes.map(\.id))
             history.forget(before.subtracting(kept))
-            for meta in notes where !kept.contains(meta.id) { await index.remove(meta.id) }
             await followPins(gone: before.subtracting(kept), candidates: scanned.map(\.id).filter { !before.contains($0) }, store: store)
             await index.build(root: store.root, notes: scanned)
             await reached(.indexed)
@@ -1687,15 +1686,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 changes.gone.contains { note.id.relativePath == $0 || note.id.relativePath.hasPrefix($0 + "/") }
             }.map(\.id))
             history.forget(gone)
-            for id in gone {
-                await index.remove(id)
-                await semantic?.remove(id)
-            }
+            await index.remove(Array(gone))
+            for id in gone { await semantic?.remove(id) }
             await followPins(gone: gone, candidates: changes.updated.map(\.meta.id), store: store)
-            for note in changes.updated {
-                await index.update(note.meta, text: note.text)
-                await refreshSemantic(note.meta.id, text: note.text)
-            }
+            await index.update(changes.updated.map { (meta: $0.meta, text: $0.text) })
+            for note in changes.updated { await refreshSemantic(note.meta.id, text: note.text) }
             await reached(.indexed)
             if !gone.isEmpty || !changes.updated.isEmpty { await notesChanged() }
             if let path = settings.calcDefinitions,

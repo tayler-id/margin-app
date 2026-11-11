@@ -256,6 +256,33 @@ struct LinkGraph: Sendable {
         resolveAll()
     }
 
+    /// How many times every link was resolved again, so a test can count them (M16.F5).
+    private(set) var resolutions = 0
+
+    /// A delivery's notes at once. When any is new, every link resolves again once, after all of
+    /// them, rather than once per note, which took minutes for a checkout of 2,000 notes (M16.F5).
+    mutating func update(_ batch: [(meta: NoteMeta, links: [RawLink])]) {
+        guard batch.contains(where: { notes[$0.meta.id] == nil }) else {
+            for (meta, links) in batch { update(meta, links: links) }
+            return
+        }
+        for (meta, links) in batch {
+            notes[meta.id] = meta
+            raw[meta.id] = links.isEmpty ? nil : links
+        }
+        resolveAll()
+    }
+
+    /// Notes that left the folder, with every link resolved again once.
+    mutating func remove(_ ids: [NoteID]) {
+        var removed = false
+        for id in ids where notes.removeValue(forKey: id) != nil {
+            raw[id] = nil
+            removed = true
+        }
+        if removed { resolveAll() }
+    }
+
     /// What each link in `id` names, in the order the note writes them.
     func outgoing(of id: NoteID) -> [LinkRef] {
         (raw[id] ?? []).map { LinkRef(target: resolve($0, from: id), line: $0.line, kind: $0.kind) }
@@ -277,6 +304,7 @@ struct LinkGraph: Sendable {
     }
 
     private mutating func resolveAll() {
+        resolutions += 1
         resolver = LinkResolver(notes: notes.values)
         incoming = [:]
         for (source, links) in raw {

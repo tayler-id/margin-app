@@ -444,6 +444,21 @@ final class AppModelTests: XCTestCase {
 
     /// M16.3: Note Health reads the open note as saved, with its last keystrokes, and finds a
     /// missing note, a missing image and a heading the linked note no longer has.
+    /// M16.F5: one delivery of many notes resolves the link graph once, as they come and as they go.
+    func testOneDeliveryOfManyNotesResolvesTheLinksOnce() async throws {
+        await model.stopWatching()
+        let paths = (0..<50).map { root.appendingPathComponent("New \($0).md").path }
+        for path in paths { try Data("[[A]]\n".utf8).write(to: URL(fileURLWithPath: path)) }
+        var counts = [await model.index.links.resolutions]
+        await model.apply(FolderEvents(paths: paths, rescan: false))
+        counts.append(await model.index.links.resolutions)
+        let linking = await model.index.backlinks(to: NoteID(relativePath: "A.md")).count
+        for path in paths { try FileManager.default.removeItem(atPath: path) }
+        await model.apply(FolderEvents(paths: paths, rescan: false))
+        counts.append(await model.index.links.resolutions)
+        XCTAssertEqual([counts[1] - counts[0], counts[2] - counts[1], linking], [1, 1, 50])
+    }
+
     func testNoteHealthFindsTheOpenNotesLinksThatLeadNowhere() async throws {
         await model.stopWatching()
         try FileManager.default.createDirectory(at: root.appendingPathComponent("attachments"), withIntermediateDirectories: true)
