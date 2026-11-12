@@ -34,6 +34,8 @@ export function wikilinkOptions(ids: readonly string[]): WikilinkOption[] {
 }
 
 export const code: ReadonlySet<string> = new Set(["InlineCode", "FencedCode", "CodeBlock", "CodeText", "HTMLBlock", "CommentBlock"]);
+/** The places that are not prose, where the slash menu stays shut and a prose snippet does not expand. */
+export const notProse: ReadonlySet<string> = new Set([...code, "FrontMatter", "InlineMath", "BlockMath"]);
 
 /** Whether `pos` sits inside a node named in `names`. */
 export function inside(state: EditorState, pos: number, names: ReadonlySet<string>): boolean {

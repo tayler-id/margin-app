@@ -20,6 +20,7 @@ import { compareWithDatabase } from "./compare-schema";
 import { importSchema } from "./import-schema";
 import { openPropertiesSheet } from "./properties-sheet";
 import { runSqlBlock } from "./query";
+import { leaveSnippet } from "./snippets";
 import { shiftTab, tab } from "./tab";
 
 export interface Shortcut {
@@ -76,7 +77,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.renameHeading": { run: renameHeading },
   "editor.unfoldSection": { run: unfoldCode },
   "editor.unfoldAll": { run: unfoldAll },
-  "editor.closeFind": { run: (view) => closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
+  "editor.closeFind": { run: (view) => leaveSnippet(view) || closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   "editor.copyAnswer": { run: copyAnswer },
   "calc.copyUnformattedAnswer": { run: copyUnformattedAnswer },
   "calc.copyWithAnswers": { run: copyWithAnswers },

@@ -26,6 +26,9 @@ import { pasteMenu } from "./editor/paste-menu";
 import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { choiceSource, snippets } from "./editor/snippets";
+import { builtinSnippets } from "./snippets/builtin";
+import { snippetValues } from "./snippets/values";
 import { acrossDone, acrossText } from "./ai/across";
 import { askDone, askText } from "./ai/ask";
 import { authorship, authorshipHistory, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
@@ -52,7 +55,7 @@ import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
 import { StateCache } from "./editor/state-cache";
 import { editorLanguage } from "./editor/syntax";
 import { slashKeycaps, slashSource } from "./editor/slash";
-import { wikilinkSource } from "./editor/wikilinks";
+import { titleOf, wikilinkSource } from "./editor/wikilinks";
 import { profileOf, sqlOf } from "./flavors/front-matter";
 import { profiles } from "./flavors/names";
 import { createMarkdown } from "./flavors/profiles";
@@ -421,7 +424,7 @@ async function listNotes(): Promise<readonly string[]> {
 }
 
 const completion = autocompletion({
-  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name)), calcNameSource()],
+  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name)), calcNameSource(), choiceSource],
   icons: false,
   interactionDelay: 0,
   addToOptions: [slashKeycaps],
@@ -435,6 +438,7 @@ const images = imageInput({
 });
 
 const imagesUnderLines = inlineImages(() => current.id);
+const snippetEngine = snippets({ list: () => builtinSnippets, values: () => snippetValues(titleOf(current.id).title, new Date()) });
 
 function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false, profile: Profile = "all"): EditorState {
   const clamp = (n: number) => Math.min(Math.max(n, 0), text.length);
@@ -457,6 +461,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       images,
       urlPaste,
       completion,
+      snippetEngine,
       following,
       richPaste,
       pasteMenu,

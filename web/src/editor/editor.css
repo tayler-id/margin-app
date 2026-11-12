@@ -1442,3 +1442,10 @@ pre.base-source.base-drawn {
 .cm-content > .cm-line:has(> br:only-child):not(.cm-code-line):not(.cm-code-indented) {
   padding-bottom: calc(var(--paragraph-space, 0) * 1em);
 }
+
+/* A snippet's fields (M18.2): a neutral fill under each place Tab stops, with no edge. The field
+   the caret is in shows as the selection. */
+.cm-snippet-field {
+  background: var(--field-focus);
+  border-radius: 3px;
+}

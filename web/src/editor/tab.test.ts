@@ -1,19 +1,36 @@
-import { EditorSelection, EditorState, type Transaction } from "@codemirror/state";
+import { EditorSelection, EditorState, type Extension, type Transaction } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
 import { expect, test } from "vitest";
+import { parseSnippet } from "../snippets/parse";
+import { insertSnippet, snippets } from "./snippets";
 import { editorLanguage } from "./syntax";
+import { builtinSnippets } from "../snippets/builtin";
 import { rowFor, runRows, shiftTab, shiftTabRows, tab, tabRows, type TabRow } from "./tab";
 
 /** A note with the caret at `§`, which leaves `|` free for a table's pipes. */
-function note(before: string, readOnly = false): EditorState {
+function note(before: string, readOnly = false, more: Extension = []): EditorState {
   const at = before.indexOf("§");
   if (at < 0) throw new Error(`no caret in ${JSON.stringify(before)}`);
   return EditorState.create({
     doc: before.replace("§", ""),
     selection: EditorSelection.cursor(at),
-    extensions: [editorLanguage("all"), EditorState.readOnly.of(readOnly)],
+    extensions: [editorLanguage("all"), EditorState.readOnly.of(readOnly), more],
   });
 }
+
+const values = { TITLE: "", DATE: "", TIME: "", CLIPBOARD: "" };
+/** The built-in snippets, switched on as the page has them. */
+const engine = (): Extension => snippets({ list: () => [], values: () => values });
+const withBuiltins = (): Extension => snippets({ list: () => builtinSnippets, values: () => values });
+
+/** The state after `command`, for a test that reads more than the caret. */
+function after(command: Command, state: EditorState): EditorState {
+  let next = state;
+  command({ state, dispatch: (tr: Transaction) => (next = tr.state) } as unknown as EditorView);
+  return next;
+}
+
+const selected = (state: EditorState): string => state.sliceDoc(state.selection.main.from, state.selection.main.to);
 
 /** Runs `command` on `state` and gives whether it took the key and the text after, with `§` at the caret. */
 function press(command: Command, state: EditorState): { took: boolean; text: string } {
@@ -79,7 +96,29 @@ test("a fenced code block inside a list item is not the list row's", () => {
   expect(press(tab, state)).toEqual({ took: true, text: "- a\n- b\n\n  ```\n  x\t§\n  ```" });
 });
 
-test("the snippet, abbreviation and table rows apply nowhere until their boxes fill them", () => {
+test("a live snippet's field takes Tab and Shift-Tab ahead of the list row", () => {
+  const start = note("- a\n- §", false, engine());
+  const at = start.selection.main.head;
+  const live = after((view) => (insertSnippet(view, parseSnippet("${1:one} ${2:two}"), at, at, values), true), start);
+  expect(live.doc.toString()).toBe("- a\n- one two");
+  expect(applying(tabRows, live)).toEqual(["snippetField", "listItem", "typeTab"]);
+  expect(applying(shiftTabRows, live)).toEqual(["snippetField", "listItem", "typeTab"]);
+  const second = after(tab, live);
+  expect([second.doc.toString(), selected(second)]).toEqual(["- a\n- one two", "two"]);
+  const first = after(shiftTab, second);
+  expect([first.doc.toString(), selected(first)]).toEqual(["- a\n- one two", "one"]);
+  expect(after(shiftTab, first).doc.toString()).toBe("- a\n- one two");
+});
+
+test("a snippet's trigger takes Tab ahead of typing a tab, and Shift-Tab does not expand one", () => {
+  const state = note("```sql\nidx§\n```", false, withBuiltins());
+  expect(applying(tabRows, state)).toEqual(["snippetField", "typeTab"]);
+  expect(applying(shiftTabRows, state)).toEqual(["typeTab"]);
+  expect(after(tab, state).doc.toString()).toBe("```sql\nCREATE INDEX idx_table_column ON table (column);\n```");
+  expect(after(shiftTab, state).doc.toString()).toBe("```sql\nidx\n```");
+});
+
+test("the abbreviation and table rows apply nowhere until their boxes fill them", () => {
   const table = note("| a | b |\n| --- | --- |\n| c§ | d |");
   const fence = note("```sql\nsel§\n```");
   for (const rows of [tabRows, shiftTabRows]) {

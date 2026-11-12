@@ -1,6 +1,7 @@
 import type { EditorState } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
 import { indentListItems, inListItem, outdentListItems } from "./lists";
+import { expandTrigger, nextField, prevField, snippetActive, triggerAt } from "./snippets";
 
 export type TabRowName = "snippetField" | "schemaAbbreviation" | "tableCell" | "listItem" | "typeTab";
 
@@ -25,11 +26,12 @@ const hold: Command = () => true;
 
 /**
  * Tab's rows (M18.1). The first that applies takes the key and no later row is asked, so a snippet's
- * field wins inside a table and a table's cell wins inside a list. M18.2 fills `snippetField`, M21.6
+ * field wins inside a table and a table's cell wins inside a list. The snippet row steps to the next
+ * field of a live snippet, or expands the trigger before the caret (M18.2). M21.6 fills
  * `schemaAbbreviation` and M19.1 `tableCell`.
  */
 export const tabRows: readonly TabRow[] = [
-  { name: "snippetField", applies: never, run: declines },
+  { name: "snippetField", applies: (state) => snippetActive(state) || triggerAt(state) !== null, run: (view) => nextField(view) || expandTrigger(view) },
   { name: "schemaAbbreviation", applies: never, run: declines },
   { name: "tableCell", applies: never, run: declines },
   { name: "listItem", applies: inListItem, run: indentListItems },
@@ -38,7 +40,7 @@ export const tabRows: readonly TabRow[] = [
 
 /** ⇧Tab's rows, in Tab's order. An abbreviation only expands forward, so its row here stays empty. */
 export const shiftTabRows: readonly TabRow[] = [
-  { name: "snippetField", applies: never, run: declines },
+  { name: "snippetField", applies: snippetActive, run: prevField },
   { name: "schemaAbbreviation", applies: never, run: declines },
   { name: "tableCell", applies: never, run: declines },
   { name: "listItem", applies: inListItem, run: outdentListItems },

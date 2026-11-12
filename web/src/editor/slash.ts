@@ -3,7 +3,7 @@ import type { EditorView } from "@codemirror/view";
 import { openAIMenu } from "../ai/run";
 import { aiEnabled, keyLabel } from "../commands/registry";
 import type { ExtensionName } from "../flavors/names";
-import { code, inside } from "./wikilinks";
+import { inside, notProse } from "./wikilinks";
 
 export interface SlashItem {
   title: string;
@@ -58,7 +58,7 @@ export function slashInsert({ before, after = "" }: SlashItem, lineBefore: strin
 }
 
 const typed = /\/[\w -]*$/;
-export const notProse: ReadonlySet<string> = new Set([...code, "FrontMatter", "InlineMath", "BlockMath"]);
+export { notProse };
 
 interface SlashCompletion extends Completion {
   keys?: string;
