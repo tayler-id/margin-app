@@ -188,6 +188,7 @@ import SwiftUI
         case .spellCheck(let on): editor.spellCheck = on
         case .remoteImages(let on): editor.remoteImages = on
         case .hideSyntax(let on): editor.hideSyntax = on
+        case .focusMode(let on): editor.focusMode = on
         case .sqlDialect(let dialect): editor.sqlDialect = dialect
         }
         onEditorChange(setting)
@@ -376,6 +377,8 @@ struct SettingsView: View {
                     .accessibilityIdentifier("SpellCheck")
                 Toggle("Hide Markdown syntax away from the caret", isOn: setting(\.hideSyntax, { .hideSyntax($0) }))
                     .accessibilityIdentifier("HideSyntax")
+                Toggle("Focus Mode dims all but the caret's paragraph", isOn: setting(\.focusMode, { .focusMode($0) }))
+                    .accessibilityIdentifier("FocusMode")
                 Toggle("Load remote images in the preview", isOn: setting(\.remoteImages, { .remoteImages($0) }))
                     .accessibilityIdentifier("RemoteImages")
             }

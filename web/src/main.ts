@@ -66,6 +66,7 @@ import "./editor/editor.css";
 import "./preview/preview.css";
 import { headingLines } from "./editor/headings";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
+import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
 import { selectionPopover } from "./editor/popover";
 import { sourceMarks } from "./editor/source-marks";
@@ -370,16 +371,18 @@ function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
 }
 
 /** Line numbers and spell check live in every note's state, so a cached state takes them again on open. */
-let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "remoteImages" | "sqlDialect"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, remoteImages: false, sqlDialect: "postgresql 17" };
+let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "focusMode" | "remoteImages" | "sqlDialect"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, focusMode: false, remoteImages: false, sqlDialect: "postgresql 17" };
 const keySlot = new Compartment();
 const gutterSlot = new Compartment();
 const spellSlot = new Compartment();
 const hideSlot = new Compartment();
+const focusSlot = new Compartment();
 const imageSlot = new Compartment();
 const sqlSlot = new Compartment();
 const gutterFor = () => (prefs.lineNumbers ? lineNumbers() : []);
 const spellFor = () => EditorView.contentAttributes.of({ spellcheck: prefs.spellCheck ? "true" : "false" });
 const hideFor = () => (prefs.hideSyntax ? hiddenSyntax : []);
+const focusFor = () => (prefs.focusMode ? focusMode : []);
 const imagesFor = () => remoteImagesOn.of(prefs.remoteImages);
 const sqlFor = () => schemaDefault(parseDialect(prefs.sqlDialect) ?? defaultDialect);
 
@@ -474,6 +477,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       answerColumn,
       imagesUnderLines,
       hideSlot.of(hideFor()),
+      focusSlot.of(focusFor()),
       theme,
       highlighting,
       headingLines,
@@ -633,7 +637,7 @@ connect((message: NativeToWeb) => {
       const cached = states.get(message.id);
       if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
         view.setState(cached);
-        view.dispatch({ effects: [keySlot.reconfigure(keymapFor(resolved())), gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
+        view.dispatch({ effects: [keySlot.reconfigure(keymapFor(resolved())), gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), focusSlot.reconfigure(focusFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
         if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
       } else {
         view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
@@ -809,9 +813,12 @@ connect((message: NativeToWeb) => {
         root.dataset.lineWidth = "";
         root.style.setProperty("--line-width", `${settings.maxLineWidth}ch`);
       }
-      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect };
+      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, focusMode: settings.focusMode, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect };
+      // The footer goes with the dimmed lines, by a rule in editor.css (M17.1).
+      if (settings.focusMode) root.dataset.focus = "";
+      else delete root.dataset.focus;
       configureAnswers({ settings: { region: settings.region, format: { notation: settings.calcNotation, ...(settings.calcPlaces === undefined ? {} : { places: settings.calcPlaces }) } } }, view);
-      const effects = [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor())];
+      const effects = [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), focusSlot.reconfigure(focusFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor())];
       fallbackProfile = settings.profile;
       const next = profileOf(view.state.doc.sliceString(0, 65536), fallbackProfile);
       if (next !== activeProfile) {

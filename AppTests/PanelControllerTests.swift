@@ -37,6 +37,39 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual([String(panel.listShown), String(list.isHidden), "\(list.frame.width)"], ["true", "false", "\(PanelController.listWidth)"])
     }
 
+    /// M17.1: ⌘D is Focus Mode. It hides the note list on the way in and puts it back on the way
+    /// out. A list the user hid before stays hidden, and ⌘\ still works in between.
+    func testFocusModeHidesTheListAndPutsItBack() throws {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        let focus = try XCTUnwrap(items.first { $0.keyEquivalent == "d" && $0.keyEquivalentModifierMask == .command })
+        XCTAssertEqual([focus.title, focus.action.map(NSStringFromSelector)], ["Focus Mode", "toggleFocusMode:"])
+        let list = NSView()
+        let panel = PanelController(editor: NSView(), list: list)
+        let state = { () -> [String] in
+            panel.panel.contentView?.layoutSubtreeIfNeeded()
+            return [String(panel.listShown), String(list.isHidden), "\(list.frame.width)"]
+        }
+        let shown = ["true", "false", "\(PanelController.listWidth)"], hidden = ["false", "true", "0.0"]
+        panel.setFocusMode(true)
+        XCTAssertEqual(state(), hidden)
+        panel.setFocusMode(true)
+        panel.setFocusMode(false)
+        XCTAssertEqual(state(), shown, "a second on changes nothing, and off puts the list back")
+        panel.toggleList()
+        panel.setFocusMode(true)
+        panel.setFocusMode(false)
+        XCTAssertEqual(state(), hidden, "a list hidden before Focus Mode stays hidden after it")
+        panel.setFocusMode(true)
+        panel.toggleList()
+        XCTAssertEqual(state(), shown, "⌘\\ shows the list inside Focus Mode")
+        panel.setFocusMode(false)
+        XCTAssertEqual(state(), shown, "and leaving Focus Mode leaves it showing")
+        panel.setFocusMode(true)
+        panel.toggleList()
+        panel.setFocusMode(false)
+        XCTAssertEqual(state(), shown, "a list shown before Focus Mode and shown again inside it is left alone")
+    }
+
     func testAToastShowsItsTextAndUndoAndLeavesAfterItsTime() async throws {
         let panel = PanelController(editor: NSView())
         var undone = 0

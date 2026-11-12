@@ -87,6 +87,7 @@ Sizes are CSS pixels in the page. `docs/next/ui-research.md` U12 to U18 gives ea
   - Fence lines, front matter, tables, math, HTML and footnote marks show as they do with hidden syntax off.
   - Marks come back for the caret's whole line, which `spikes/live/README.md` measured against the caret's span. They come back once the mouse is up and the double-click window has passed, so a double-click or a drag acts on the text it started on.
   - View, Hide Markdown Syntax (⌘⇧M) switches it, with a checkmark, and so does the Settings switch. A read-only note follows the same rule.
+- **Focus Mode (M17.1).** View, Focus Mode (⌘D) dims every line outside the caret's block to 40 percent opacity, hides the footer, and hides the note list. The block is the caret's paragraph, heading, code block, quote or table, or its list item with what the item holds, and the caret's own line when it sits between blocks. Opacity keeps every line's size, so the text does not move as the caret does. ⌘\ still shows and hides the list, and leaving Focus Mode puts the list back when it was showing on the way in and is hidden still. The menu item carries a checkmark, the Settings switch does the same, and the choice is kept through a relaunch. It is off by default.
 - **Images (U16).** A line that holds `![alt](path)` or `![[image.png]]` shows the image under the line in both modes, at most the measure's width and 320 px tall, contained, with a 6 px radius, loaded lazily through `margin-file:`. A remote image shows only when Settings allows remote images. An image that does not load shows "Image not found" and its path in 12 px `secondaryLabelColor`. With hidden syntax on, the syntax hides on lines away from the caret, so the image stands alone.
 - **Slash menu (U17).** Typing `/` at the start of a line, or after a space, in prose opens a list under the caret. It never opens inside code, front matter or math. The rows, in order, are Heading 1, Heading 2, Heading 3, Bullet list, Numbered list, Task, Quote, Code block, Table, Divider, Image, Math block, Calc block, which opens a ` ```calc ` fence, Mermaid diagram and Callout, each with its name in 13 px and the keycaps of its shortcut at the right when it has one. Typing after `/` filters the rows, ignoring case. Enter replaces `/` and the typed text with the block in one undo step and puts the caret where the user types next. Esc closes the list and keeps the typed text. The chosen row sits on the neutral `--chosen` surface, as in the `[[` list. Callout and Mermaid appear only in profiles that render them. The slash menu and the `[[` list share one completion config.
 - **Selection popover (U18).** When a mouse drag or a double-click ends with text selected in prose, a popover appears 8 px above the selection's top center, or below it when there is no room. It holds five 28 by 26 px buttons, Bold, Italic, Strikethrough, Code and Link, each a 14 px glyph in `secondaryLabelColor`. A button whose format the selection already has sits on `--chosen` with a `labelColor` glyph. Holding the pointer on a button for 400 ms shows its name and keycaps, "Bold ⌘B". The popover uses a solid surface, since it sits over text, with a hairline, an 8 px radius and the `[[` list's shadow. It hides on a key press, Esc, a collapsed selection, a scroll that moved the text or a blur, and Esc stops there and leaves the panel open. A keyboard selection shows no popover. Each button runs the same command as its shortcut, so one ⌘Z undoes it.
@@ -122,6 +123,7 @@ A small native Settings window, opened with ⌘, or from the status item menu.
 - Default Markdown flavor profile.
 - Editor font family (System, Monospaced, Serif) and size (default 15).
 - Hide Markdown syntax away from the caret (on by default).
+- Focus Mode (off by default).
 - Maximum line width in characters (off by default, 72 when turned on, 40 to 200).
 - Show line numbers (off by default).
 - Spell check (on by default).
@@ -149,6 +151,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘[ ⌘] | Back and forward through the notes opened this session | Panel |
 | ⌘1 ⌘2 ⌘3 | Editor, split, preview | Panel |
 | ⌘⇧M | Hide or show Markdown syntax away from the caret | Panel |
+| ⌘D | Focus Mode on or off | Panel |
 | ⌃⌘P | Pin or unpin the panel | Panel |
 | ⌥⌘P | Pin or unpin the selected note | Panel |
 | ⌘⇧F, ⌃⌘F, Globe-F | Fill the screen with the panel, or put it back | Panel |

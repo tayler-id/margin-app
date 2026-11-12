@@ -32,6 +32,8 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var remoteImages: Bool
     /// Hides Markdown marks away from the caret.
     var hideSyntax: Bool
+    /// Focus Mode: the editor dims every block but the caret's and hides its footer (M17.1).
+    var focusMode = false
     var sqlDialect = SQLDialect.postgresql17
     /// The Mac's region, which answers in calc scopes are read and written in (M14.14).
     var region = CalcRegion()

@@ -9,6 +9,7 @@
     "spellCheck": true,
     "remoteImages": true,
     "hideSyntax": true,
+    "focusMode": true,
     "sqlDialect": "postgresql 16",
     "region": {
       "locale": "de-DE",

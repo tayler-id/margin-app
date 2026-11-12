@@ -450,6 +450,20 @@
   },
   {
     "defaultKeys" : [
+      {
+        "key" : "d",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.toggleFocusMode",
+    "place" : "panel",
+    "title" : "Focus Mode"
+  },
+  {
+    "defaultKeys" : [
 
     ],
     "group" : "View",

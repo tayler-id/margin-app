@@ -1698,6 +1698,20 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(settings.settings.maxLineWidth)
     }
 
+    /// M17.1: ⌘D flips Focus Mode and the page hears each flip. The second flip sends false only
+    /// because the first was kept, and AppSettingsTests reads the kept value.
+    func testFocusModeFlipsReachesThePageAndIsKept() async {
+        let flips = { [editor] in
+            editor.sent.compactMap { message -> Bool? in
+                if case .setSettings(let settings) = message { settings.settings.focusMode } else { nil }
+            }
+        }
+        await model.toggleFocusMode()
+        await model.toggleFocusMode()
+        XCTAssertEqual(flips(), [true, false])
+        XCTAssertEqual(editor.reloads, [], "the page keeps its place")
+    }
+
     /// ⌘⇧M flips the setting, and the page hears each flip.
     func testHideSyntaxFlipsAndReachesThePage() async {
         let flips = { [editor] in

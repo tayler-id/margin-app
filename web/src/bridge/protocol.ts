@@ -161,6 +161,8 @@ export interface EditorSettings {
   remoteImages: boolean;
   /** Hides Markdown marks away from the caret. */
   hideSyntax: boolean;
+  /** Focus Mode: the editor dims every block but the caret's and hides its footer (M17.1). */
+  focusMode: boolean;
   /** The SQL dialect for notes whose front matter names none. */
   sqlDialect: string;
   /** The Mac's region, which answers in calc scopes are read and written in (M14.14). */
@@ -533,6 +535,7 @@ function settings(r: Reader): EditorSettings {
     spellCheck: r.boolean("spellCheck"),
     remoteImages: r.boolean("remoteImages"),
     hideSyntax: r.boolean("hideSyntax"),
+    focusMode: r.boolean("focusMode"),
     sqlDialect: r.string("sqlDialect"),
     region: region(r.object("region")),
     calcNotation: r.boolean("calcNotation"),

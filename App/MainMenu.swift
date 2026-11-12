@@ -67,6 +67,7 @@ import AppKit
         view.addItem(.separator())
         let hideSyntax = view.addItem(withTitle: "Hide Markdown Syntax", action: #selector(AppDelegate.toggleHideSyntax(_:)), keyEquivalent: "m")
         hideSyntax.keyEquivalentModifierMask = [.command, .shift]
+        view.addItem(withTitle: "Focus Mode", action: #selector(AppDelegate.toggleFocusMode(_:)), keyEquivalent: "d")
         view.addItem(withTitle: "Show Authorship", action: #selector(AppDelegate.toggleAuthorship(_:)), keyEquivalent: "")
         view.addItem(.separator())
         // WKWebView answers goBack: and goForward: itself, so these go straight to the app delegate

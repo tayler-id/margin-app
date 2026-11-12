@@ -1395,3 +1395,13 @@ pre.base-source.base-drawn {
 .cm-answer.cm-answer-reason {
   color: var(--tertiary-label);
 }
+
+/* Focus Mode (M17.1): lines outside the caret's block step back, and the footer goes. Opacity keeps
+   every line's size, so the text does not move when the caret does. */
+.cm-unfocused {
+  opacity: 0.4;
+}
+
+:root[data-focus] .counts {
+  display: none;
+}

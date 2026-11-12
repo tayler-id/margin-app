@@ -107,6 +107,7 @@ import OSLog
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make(delegate: self)
+        panel.setFocusMode(settings.focusMode)
         startModel()
         startAgents()
         startDatabases()
@@ -342,7 +343,12 @@ import OSLog
     /// The panel toggles on the shortcut in settings, and Settings can change it. The unit test
     /// host registers none, so ⌃⌥N during make check never opens a panel.
     private func startHotkey() {
-        settingsWindow.model.onEditorChange = { [model] setting in Task { await model.change(setting) } }
+        settingsWindow.model.onEditorChange = { [model, panel] setting in
+            Task {
+                await model.change(setting)
+                if case .focusMode(let on) = setting { panel.setFocusMode(on) }
+            }
+        }
         settingsWindow.model.onFileChange = { [model] setting in Task { await model.change(setting) } }
         settingsWindow.model.onLaunchAtLoginChange = { [weak self] on in self?.setLaunchAtLogin(on) }
         settingsWindow.model.show(hotkey: settings.hotkey)
@@ -803,6 +809,15 @@ import OSLog
         changeFontSize(.reset)
     }
 
+    /// ⌘D, which Settings shows too. The panel hides its note list in Focus Mode (M17.1).
+    @objc func toggleFocusMode(_ sender: Any?) {
+        Task { [model, settings, settingsWindow, panel] in
+            await model.toggleFocusMode()
+            settingsWindow.model.show(editor: settings.editor)
+            panel.setFocusMode(settings.focusMode)
+        }
+    }
+
     /// ⌘⇧M, which Settings shows too.
     @objc func toggleHideSyntax(_ sender: Any?) {
         Task { [model, settings, settingsWindow] in
@@ -891,6 +906,7 @@ extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleLaunchAtLogin(_:)) { menuItem.state = loginItem.isEnabled ? .on : .off }
         if menuItem.action == #selector(toggleHideSyntax(_:)) { menuItem.state = settings.hideSyntax ? .on : .off }
+        if menuItem.action == #selector(toggleFocusMode(_:)) { menuItem.state = settings.focusMode ? .on : .off }
         if menuItem.action == #selector(toggleAuthorship(_:)) { menuItem.state = showsAuthorship ? .on : .off }
         if menuItem.action == #selector(togglePinNote(_:)) {
             let id = list.selectedNote ?? model.openNote

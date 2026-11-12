@@ -557,6 +557,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await change(.hideSyntax(!settings.hideSyntax))
     }
 
+    /// ⌘D: Focus Mode on or off, and the choice is kept (M17.1).
+    func toggleFocusMode() async {
+        await change(.focusMode(!settings.focusMode))
+    }
+
     /// Applies one editor setting from Settings and shows it in the open note. Remote images
     /// change the page's security policy, so the open note is saved and the page loads again.
     func change(_ setting: AppSettings.EditorSetting) async {

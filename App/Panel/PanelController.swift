@@ -346,6 +346,21 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     /// False while ⌘\ has the note list hidden, which gives the editor the panel's full width.
     private(set) var listShown = true
 
+    /// Whether the list was showing when Focus Mode began, and nil outside Focus Mode.
+    private var listBeforeFocus: Bool?
+
+    /// Focus Mode (M17.1) hides the note list on the way in and puts it back on the way out, when
+    /// it was showing before and is hidden still. ⌘\ keeps working in between.
+    func setFocusMode(_ on: Bool) {
+        if on, listBeforeFocus == nil {
+            listBeforeFocus = listShown
+            if listShown { toggleList() }
+        } else if !on, let before = listBeforeFocus {
+            listBeforeFocus = nil
+            if before, !listShown { toggleList() }
+        }
+    }
+
     /// ⌘\: hides the note list and its divider, or shows them again.
     func toggleList() {
         listShown.toggle()
