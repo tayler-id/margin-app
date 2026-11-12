@@ -202,6 +202,9 @@ export const theme = EditorView.theme({
   ".cm-schema-word": { display: "block", fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.04em", color: dimmed },
   ".cm-schema-title": { display: "block", fontWeight: "600" },
   ".cm-schema-why": { display: "block", color: dimmed },
+  ".cm-schema-name-tip .cm-schema-title": { marginBottom: "2px" },
+  ".cm-schema-fact": { fontFamily: monospaced, fontSize: "12px", color: dimmed, whiteSpace: "pre" },
+  ".cm-schema-reference": { backgroundColor: "var(--chosen)", borderRadius: "3px" },
   "&.cm-editor .cm-tooltip.cm-proposal-popover": { border: "1px solid var(--hairline)", backgroundColor: "var(--sheet-surface)" },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete": {
     border: "1px solid var(--hairline)",

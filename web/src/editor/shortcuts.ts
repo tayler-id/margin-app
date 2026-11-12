@@ -12,6 +12,7 @@ import { closeFind, findNext, findPrevious, openFind, useSelection } from "./fin
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 import { continueList } from "./lists";
 import { closeOutline, openOutline } from "./outline";
+import { clearReferences, findReferences, goToDefinition } from "./schema-names";
 import { foldSection } from "./folding";
 import { renameHeading } from "./heading-rename";
 import { moveSectionDown, moveSectionUp } from "./sections";
@@ -81,13 +82,15 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.renameHeading": { run: renameHeading },
   "editor.unfoldSection": { run: unfoldCode },
   "editor.unfoldAll": { run: unfoldAll },
-  "editor.closeFind": { run: (view) => leaveSnippet(view) || closeFind(view) || closeOutline(view) || closePopover(view), preventDefault: false },
+  "editor.closeFind": { run: (view) => leaveSnippet(view) || closeFind(view) || clearReferences(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   "editor.copyAnswer": { run: copyAnswer },
   "calc.copyUnformattedAnswer": { run: copyUnformattedAnswer },
   "calc.copyWithAnswers": { run: copyWithAnswers },
   "calc.insertAnswer": { run: editing(insertAnswer) },
   "database.importSchema": { run: importSchema },
   "database.compare": { run: compareWithDatabase },
+  "schema.goToDefinition": { run: goToDefinition },
+  "schema.findReferences": { run: findReferences },
   "note.properties": { run: openPropertiesSheet },
   ...Object.fromEntries(Object.entries(tableCommands).map(([id, run]) => [id, { run: editing(run) }])),
 };

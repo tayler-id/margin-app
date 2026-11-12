@@ -20,6 +20,7 @@ import { connectHeadingRename } from "./editor/heading-rename";
 import { connectResults, queryResults } from "./editor/query-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
 import { schemaSource } from "./editor/schema-complete";
+import { connectSchemaNames, schemaNames } from "./editor/schema-names";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
@@ -166,6 +167,7 @@ connectTemplates({
 });
 
 connectTables({ notice: (text) => showToast(text) });
+connectSchemaNames({ notice: (text) => showToast(text) });
 
 connectQuery({
   target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
@@ -526,6 +528,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       imageSlot.of(imagesFor()),
       sqlSlot.of(sqlFor()),
       schemaCheck,
+      schemaNames,
       queryResults,
       answerColumn,
       imagesUnderLines,

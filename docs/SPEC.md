@@ -17,7 +17,7 @@ The model is Notational Velocity and nvALT. One field both searches and creates.
 - Left-click the status item to toggle the panel. It drops down directly under the icon, on the display whose menu bar was clicked.
 - Press the global hotkey to toggle the panel from any app. The default is ⌃⌥N. Settings can change it.
 - The panel opens with the search field focused and the last open note visible. The first frame appears within the budget in "Performance budgets".
-- Esc closes the panel, with five exceptions. If the search field has text, Esc clears it first. If the in-note find bar or the outline is open, Esc closes it first. If the `[[` completion list is open, Esc closes the list first. If the shortcut sheet is open, Esc closes the sheet first. If a snippet's fields are live, Esc ends the snippet first (M18.2).
+- Esc closes the panel, with six exceptions. If the search field has text, Esc clears it first. If the in-note find bar or the outline is open, Esc closes it first. If the `[[` completion list is open, Esc closes the list first. If the shortcut sheet is open, Esc closes the sheet first. If a snippet's fields are live, Esc ends the snippet first (M18.2). If Find References has marked a name's uses, Esc takes the marks away first (M21.2).
 - Clicking outside the panel closes it, unless the panel is pinned. ⌃⌘P or the pin glyph toggles pinning. A pinned panel stays open until Esc, ⌘W, the hotkey or the icon closes it.
 - The panel appears over full-screen apps and on every Space.
 - Drag the panel's bottom corners to resize it. Margin remembers the size. Minimum 480 by 360 points. Default 760 by 540.
@@ -338,6 +338,13 @@ A note's ` ```sql ` blocks are its schema (D19). Margin reads the dialect's own 
 - For an index it lists the tables after `ON`, the methods `btree`, `hash`, `gist`, `spgist`, `gin` and `brin` after `USING`, the table's columns inside the parentheses, and after them `INCLUDE`, `NULLS NOT DISTINCT`, `WITH`, `TABLESPACE` and `WHERE`.
 - Where only a name from the note can go, as after `REFERENCES`, the list opens with nothing typed. A type or an option waits for a letter. A word typed out in full is not offered, so Enter after it is a new line.
 - Nothing is offered where the next word is the user's to make up, such as a new column's name or a default's value, in a comment, a string or a number, or outside a ` ```sql ` block.
+
+**Names (M21.2).** A table's or a column's name in a ` ```sql ` block is known wherever it is written: where it is defined, after `REFERENCES` and inside its parentheses, in a key's or an index's column list, after an index's `ON`, and after `ALTER TABLE`. A table the note drops is no longer in its schema, so its name names nothing.
+
+- Hover on a table's name shows the name and one line for each column with its type, such as `email text`. Past twelve lines the last says how many more there are. Hover on a column's name shows `table.column`, its type, and one line for each thing the table says about it: `NOT NULL`, its default, `PRIMARY KEY`, `UNIQUE`, and `REFERENCES teams (id)` with its actions. A key of several columns is written with all of them. A primary key column shows `PRIMARY KEY` and not `NOT NULL` as well.
+- ⌘-click on a name puts the caret at the start of the name where it is defined. Go to Definition in the palette does the same for the name the caret is on. A ⌘-click anywhere else keeps the meaning it had.
+- Find References in the palette marks every place the caret's name is written, on the neutral `--chosen` surface, and a toast says how many, as "3 uses of users". The marks go at the next edit or at Esc.
+- A name the note has no table or column for names nothing, so it has no hover and nowhere to go. With the caret on no name, either command changes nothing and a toast says "Put the caret on a table's or a column's name in a sql block."
 
 **One note, one schema.** All of a note's ` ```sql ` blocks parse into one model in note order, so a table in one block can reference a table in another. Every element keeps its span in note offsets. A block in a note with no schema statement shows nothing.
 
