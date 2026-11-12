@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc calc rates install
+.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc calc rates install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -137,6 +137,9 @@ bases-doc: ## Regenerates docs/bases.md from syntax.ts
 
 calc-doc: ## Regenerates docs/calc.md from the calculation fixtures
 	cd web && MARGIN_WRITE_CALC_DOC=1 npx vitest run src/calc/calc-doc.test.ts
+
+schema-doc: ## Regenerates docs/schema-abbreviations.md from the abbreviation fixtures
+	cd web && MARGIN_WRITE_SCHEMA_DOC=1 npx vitest run src/schema/abbrev-doc.test.ts
 
 calc: ## Prints each line of FILE=<path>, or of what you type, with the answer Margin's math gives it. LOCALE=de_DE for another region. No window
 	mkdir -p build
