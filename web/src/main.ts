@@ -70,6 +70,7 @@ import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
 import { selectionPopover } from "./editor/popover";
 import { sourceMarks } from "./editor/source-marks";
+import { typewriter } from "./editor/typewriter";
 import { highlighting, theme } from "./editor/theme";
 
 /**
@@ -371,18 +372,20 @@ function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
 }
 
 /** Line numbers and spell check live in every note's state, so a cached state takes them again on open. */
-let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "focusMode" | "remoteImages" | "sqlDialect"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, focusMode: false, remoteImages: false, sqlDialect: "postgresql 17" };
+let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "focusMode" | "typewriter" | "remoteImages" | "sqlDialect"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, focusMode: false, typewriter: false, remoteImages: false, sqlDialect: "postgresql 17" };
 const keySlot = new Compartment();
 const gutterSlot = new Compartment();
 const spellSlot = new Compartment();
 const hideSlot = new Compartment();
 const focusSlot = new Compartment();
+const typewriterSlot = new Compartment();
 const imageSlot = new Compartment();
 const sqlSlot = new Compartment();
 const gutterFor = () => (prefs.lineNumbers ? lineNumbers() : []);
 const spellFor = () => EditorView.contentAttributes.of({ spellcheck: prefs.spellCheck ? "true" : "false" });
 const hideFor = () => (prefs.hideSyntax ? hiddenSyntax : []);
 const focusFor = () => (prefs.focusMode ? focusMode : []);
+const typewriterFor = () => (prefs.typewriter ? typewriter : []);
 const imagesFor = () => remoteImagesOn.of(prefs.remoteImages);
 const sqlFor = () => schemaDefault(parseDialect(prefs.sqlDialect) ?? defaultDialect);
 
@@ -478,6 +481,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       imagesUnderLines,
       hideSlot.of(hideFor()),
       focusSlot.of(focusFor()),
+      typewriterSlot.of(typewriterFor()),
       theme,
       highlighting,
       headingLines,
@@ -637,7 +641,7 @@ connect((message: NativeToWeb) => {
       const cached = states.get(message.id);
       if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
         view.setState(cached);
-        view.dispatch({ effects: [keySlot.reconfigure(keymapFor(resolved())), gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), focusSlot.reconfigure(focusFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
+        view.dispatch({ effects: [keySlot.reconfigure(keymapFor(resolved())), gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), focusSlot.reconfigure(focusFor()), typewriterSlot.reconfigure(typewriterFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
         if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
       } else {
         view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
@@ -813,18 +817,24 @@ connect((message: NativeToWeb) => {
         root.dataset.lineWidth = "";
         root.style.setProperty("--line-width", `${settings.maxLineWidth}ch`);
       }
-      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, focusMode: settings.focusMode, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect };
+      const centre = settings.typewriter && !prefs.typewriter;
+      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, focusMode: settings.focusMode, typewriter: settings.typewriter, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect };
+      // Typewriter scrolling needs half the editor's height above the first line and below the last, by a rule in editor.css (M17.2).
+      if (settings.typewriter) root.dataset.typewriter = "";
+      else delete root.dataset.typewriter;
       // The footer goes with the dimmed lines, by a rule in editor.css (M17.1).
       if (settings.focusMode) root.dataset.focus = "";
       else delete root.dataset.focus;
       configureAnswers({ settings: { region: settings.region, format: { notation: settings.calcNotation, ...(settings.calcPlaces === undefined ? {} : { places: settings.calcPlaces }) } } }, view);
-      const effects = [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), focusSlot.reconfigure(focusFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor())];
+      const effects = [gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), focusSlot.reconfigure(focusFor()), typewriterSlot.reconfigure(typewriterFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor())];
       fallbackProfile = settings.profile;
       const next = profileOf(view.state.doc.sliceString(0, 65536), fallbackProfile);
       if (next !== activeProfile) {
         activeProfile = next;
         effects.push(languageSlot.reconfigure(languageFor(next)));
       }
+      // Turning it on puts the caret's line at the middle at once, without waiting for a key.
+      if (centre) effects.push(EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }));
       view.dispatch({ effects });
       schedulePreview();
       view.requestMeasure();

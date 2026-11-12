@@ -1698,6 +1698,23 @@ final class AppModelTests: XCTestCase {
         XCTAssertNil(settings.settings.maxLineWidth)
     }
 
+    /// M17.2: ⌥⌘T flips typewriter scrolling and the page hears each flip, the second being false
+    /// only because the first was kept. The menu holds it on ⌥⌘T.
+    func testTypewriterScrollingFlipsAndReachesThePage() async throws {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        let item = try XCTUnwrap(items.first { $0.title == "Typewriter Scrolling" })
+        XCTAssertEqual([item.keyEquivalent, item.action.map(NSStringFromSelector) ?? ""], ["t", "toggleTypewriter:"])
+        XCTAssertEqual(item.keyEquivalentModifierMask, [.command, .option])
+        let flips = { [editor] in
+            editor.sent.compactMap { message -> Bool? in
+                if case .setSettings(let settings) = message { settings.settings.typewriter } else { nil }
+            }
+        }
+        await model.toggleTypewriter()
+        await model.toggleTypewriter()
+        XCTAssertEqual(flips(), [true, false])
+    }
+
     /// M17.1: ⌘D flips Focus Mode and the page hears each flip. The second flip sends false only
     /// because the first was kept, and AppSettingsTests reads the kept value.
     func testFocusModeFlipsReachesThePageAndIsKept() async {

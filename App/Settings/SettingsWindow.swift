@@ -189,6 +189,7 @@ import SwiftUI
         case .remoteImages(let on): editor.remoteImages = on
         case .hideSyntax(let on): editor.hideSyntax = on
         case .focusMode(let on): editor.focusMode = on
+        case .typewriter(let on): editor.typewriter = on
         case .sqlDialect(let dialect): editor.sqlDialect = dialect
         }
         onEditorChange(setting)
@@ -379,6 +380,8 @@ struct SettingsView: View {
                     .accessibilityIdentifier("HideSyntax")
                 Toggle("Focus Mode dims all but the caret's paragraph", isOn: setting(\.focusMode, { .focusMode($0) }))
                     .accessibilityIdentifier("FocusMode")
+                Toggle("Typewriter scrolling keeps the caret's line mid-screen", isOn: setting(\.typewriter, { .typewriter($0) }))
+                    .accessibilityIdentifier("Typewriter")
                 Toggle("Load remote images in the preview", isOn: setting(\.remoteImages, { .remoteImages($0) }))
                     .accessibilityIdentifier("RemoteImages")
             }

@@ -818,6 +818,14 @@ import OSLog
         }
     }
 
+    /// ⌥⌘T, which Settings shows too (M17.2).
+    @objc func toggleTypewriter(_ sender: Any?) {
+        Task { [model, settings, settingsWindow] in
+            await model.toggleTypewriter()
+            settingsWindow.model.show(editor: settings.editor)
+        }
+    }
+
     /// ⌘⇧M, which Settings shows too.
     @objc func toggleHideSyntax(_ sender: Any?) {
         Task { [model, settings, settingsWindow] in
@@ -907,6 +915,7 @@ extension AppDelegate: NSMenuItemValidation {
         if menuItem.action == #selector(toggleLaunchAtLogin(_:)) { menuItem.state = loginItem.isEnabled ? .on : .off }
         if menuItem.action == #selector(toggleHideSyntax(_:)) { menuItem.state = settings.hideSyntax ? .on : .off }
         if menuItem.action == #selector(toggleFocusMode(_:)) { menuItem.state = settings.focusMode ? .on : .off }
+        if menuItem.action == #selector(toggleTypewriter(_:)) { menuItem.state = settings.typewriter ? .on : .off }
         if menuItem.action == #selector(toggleAuthorship(_:)) { menuItem.state = showsAuthorship ? .on : .off }
         if menuItem.action == #selector(togglePinNote(_:)) {
             let id = list.selectedNote ?? model.openNote

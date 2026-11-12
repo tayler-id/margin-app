@@ -557,6 +557,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await change(.hideSyntax(!settings.hideSyntax))
     }
 
+    /// ⌥⌘T: typewriter scrolling on or off, and the choice is kept (M17.2).
+    func toggleTypewriter() async {
+        await change(.typewriter(!settings.typewriter))
+    }
+
     /// ⌘D: Focus Mode on or off, and the choice is kept (M17.1).
     func toggleFocusMode() async {
         await change(.focusMode(!settings.focusMode))

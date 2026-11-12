@@ -34,14 +34,14 @@ final class MemorySettings: SettingsStorage {
 
     /// One editor setting the user changed in Settings.
     enum EditorSetting: Equatable, Sendable {
-        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?)
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), typewriter(Bool), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?)
     }
 
     /// Every editor setting, as the page receives them.
     var editor: EditorSettings {
         EditorSettings(
             profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck,
-            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces
+            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, typewriter: typewriter, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces
         )
     }
 
@@ -58,6 +58,7 @@ final class MemorySettings: SettingsStorage {
         case .remoteImages(let on): remoteImages = on
         case .hideSyntax(let on): hideSyntax = on
         case .focusMode(let on): focusMode = on
+        case .typewriter(let on): typewriter = on
         case .sqlDialect(let dialect): sqlDialect = dialect
         }
     }
@@ -143,6 +144,12 @@ final class MemorySettings: SettingsStorage {
     var semanticSearch: Bool {
         get { defaults.object(forKey: "semanticSearch") as? Bool ?? false }
         set { defaults.set(newValue, forKey: "semanticSearch") }
+    }
+
+    /// Typewriter scrolling, off until the user turns it on, and kept through a relaunch (M17.2).
+    var typewriter: Bool {
+        get { defaults.object(forKey: "typewriter") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "typewriter") }
     }
 
     /// Focus Mode, off until the user turns it on, and kept through a relaunch (M17.1).

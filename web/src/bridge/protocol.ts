@@ -163,6 +163,8 @@ export interface EditorSettings {
   hideSyntax: boolean;
   /** Focus Mode: the editor dims every block but the caret's and hides its footer (M17.1). */
   focusMode: boolean;
+  /** Typewriter scrolling: the caret's line stays at the middle of the editor (M17.2). */
+  typewriter: boolean;
   /** The SQL dialect for notes whose front matter names none. */
   sqlDialect: string;
   /** The Mac's region, which answers in calc scopes are read and written in (M14.14). */
@@ -536,6 +538,7 @@ function settings(r: Reader): EditorSettings {
     remoteImages: r.boolean("remoteImages"),
     hideSyntax: r.boolean("hideSyntax"),
     focusMode: r.boolean("focusMode"),
+    typewriter: r.boolean("typewriter"),
     sqlDialect: r.string("sqlDialect"),
     region: region(r.object("region")),
     calcNotation: r.boolean("calcNotation"),

@@ -80,10 +80,10 @@ final class AppSettingsTests: XCTestCase {
 
     func testEachEditorSettingIsKeptAndALineWidthTurnedOffStaysOff() {
         let storage = MemorySettings()
-        for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false), .hideSyntax(false), .focusMode(true)] {
+        for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false), .hideSyntax(false), .focusMode(true), .typewriter(true)] {
             AppSettings(defaults: storage).apply(setting)
         }
-        XCTAssertEqual(AppSettings(defaults: storage).editor, EditorSettings(profile: .obsidian, fontFamily: .serif, fontSize: 17, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false, hideSyntax: false, focusMode: true))
+        XCTAssertEqual(AppSettings(defaults: storage).editor, EditorSettings(profile: .obsidian, fontFamily: .serif, fontSize: 17, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false, hideSyntax: false, focusMode: true, typewriter: true))
         AppSettings(defaults: storage).apply(.maxLineWidth(80))
         XCTAssertEqual(AppSettings(defaults: storage).editor.maxLineWidth, 80)
     }

@@ -464,6 +464,21 @@
   },
   {
     "defaultKeys" : [
+      {
+        "key" : "t",
+        "mods" : [
+          "alt",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.toggleTypewriter",
+    "place" : "panel",
+    "title" : "Typewriter Scrolling"
+  },
+  {
+    "defaultKeys" : [
 
     ],
     "group" : "View",

@@ -1405,3 +1405,10 @@ pre.base-source.base-drawn {
 :root[data-focus] .counts {
   display: none;
 }
+
+/* Typewriter scrolling (M17.2): half the editor's height above the first line and below the last,
+   so the caret's line can sit at the middle from the first line to the last. */
+:root[data-typewriter] .cm-content {
+  padding-top: 50cqh;
+  padding-bottom: 50cqh;
+}

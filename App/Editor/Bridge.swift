@@ -34,6 +34,8 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var hideSyntax: Bool
     /// Focus Mode: the editor dims every block but the caret's and hides its footer (M17.1).
     var focusMode = false
+    /// Typewriter scrolling: the caret's line stays at the middle of the editor (M17.2).
+    var typewriter = false
     var sqlDialect = SQLDialect.postgresql17
     /// The Mac's region, which answers in calc scopes are read and written in (M14.14).
     var region = CalcRegion()
