@@ -98,13 +98,16 @@ final class SettingsWindowTests: XCTestCase {
         model.change(.sqlDialect(.postgresql14))
         model.change(.focusMode(true))
         model.change(.typewriter(true))
+        model.change(.lineHeight(9))
+        model.change(.paragraphSpacing(5))
+        XCTAssertEqual([model.editor.lineHeight, model.editor.paragraphSpacing], [2.0, 1.5], "the window shows what native will keep")
         XCTAssertEqual(model.editor.focusMode, true)
         XCTAssertEqual(model.editor.typewriter, true)
         XCTAssertEqual(model.editor.maxLineWidth, 64)
         XCTAssertEqual(model.editor.spellCheck, true)
         XCTAssertEqual(model.editor.hideSyntax, false)
         XCTAssertEqual(model.editor.sqlDialect, .postgresql14)
-        XCTAssertEqual(told, [.maxLineWidth(64), .spellCheck(true), .hideSyntax(false), .sqlDialect(.postgresql14), .focusMode(true), .typewriter(true)])
+        XCTAssertEqual(told, [.maxLineWidth(64), .spellCheck(true), .hideSyntax(false), .sqlDialect(.postgresql14), .focusMode(true), .typewriter(true), .lineHeight(2.0), .paragraphSpacing(1.5)])
     }
 
     /// A file change reaches native once, and a name that cannot be a folder says why instead.

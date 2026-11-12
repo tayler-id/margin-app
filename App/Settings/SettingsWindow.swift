@@ -190,6 +190,13 @@ import SwiftUI
         case .hideSyntax(let on): editor.hideSyntax = on
         case .focusMode(let on): editor.focusMode = on
         case .typewriter(let on): editor.typewriter = on
+        // The window shows the value native will keep, inside its limits, and tells native that one.
+        case .lineHeight(let height):
+            editor.lineHeight = AppSettings.spacing(height, in: AppSettings.lineHeights)
+            return onEditorChange(.lineHeight(editor.lineHeight))
+        case .paragraphSpacing(let space):
+            editor.paragraphSpacing = AppSettings.spacing(space, in: AppSettings.paragraphSpacings)
+            return onEditorChange(.paragraphSpacing(editor.paragraphSpacing))
         case .sqlDialect(let dialect): editor.sqlDialect = dialect
         }
         onEditorChange(setting)
@@ -372,6 +379,14 @@ struct SettingsView: View {
                     }
                     .accessibilityIdentifier("LineWidth")
                 }
+                Stepper(value: Binding(get: { model.editor.lineHeight }, set: { model.change(.lineHeight($0)) }), in: AppSettings.lineHeights, step: 0.1) {
+                    LabeledContent("Line height", value: model.editor.lineHeight.formatted(.number.precision(.fractionLength(0...2))))
+                }
+                .accessibilityIdentifier("LineHeight")
+                Stepper(value: Binding(get: { model.editor.paragraphSpacing }, set: { model.change(.paragraphSpacing($0)) }), in: AppSettings.paragraphSpacings, step: 0.25) {
+                    LabeledContent("Paragraph spacing", value: model.editor.paragraphSpacing.formatted(.number.precision(.fractionLength(0...2))))
+                }
+                .accessibilityIdentifier("ParagraphSpacing")
                 Toggle("Show line numbers", isOn: setting(\.lineNumbers, { .lineNumbers($0) }))
                     .accessibilityIdentifier("LineNumbers")
                 Toggle("Check spelling", isOn: setting(\.spellCheck, { .spellCheck($0) }))

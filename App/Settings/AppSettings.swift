@@ -34,14 +34,14 @@ final class MemorySettings: SettingsStorage {
 
     /// One editor setting the user changed in Settings.
     enum EditorSetting: Equatable, Sendable {
-        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), typewriter(Bool), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?)
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), typewriter(Bool), lineHeight(Double), paragraphSpacing(Double), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?)
     }
 
     /// Every editor setting, as the page receives them.
     var editor: EditorSettings {
         EditorSettings(
             profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck,
-            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, typewriter: typewriter, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces
+            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, typewriter: typewriter, lineHeight: lineHeight, paragraphSpacing: paragraphSpacing, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces
         )
     }
 
@@ -59,6 +59,8 @@ final class MemorySettings: SettingsStorage {
         case .hideSyntax(let on): hideSyntax = on
         case .focusMode(let on): focusMode = on
         case .typewriter(let on): typewriter = on
+        case .lineHeight(let height): lineHeight = height
+        case .paragraphSpacing(let space): paragraphSpacing = space
         case .sqlDialect(let dialect): sqlDialect = dialect
         }
     }
@@ -144,6 +146,27 @@ final class MemorySettings: SettingsStorage {
     var semanticSearch: Bool {
         get { defaults.object(forKey: "semanticSearch") as? Bool ?? false }
         set { defaults.set(newValue, forKey: "semanticSearch") }
+    }
+
+    /// The limits of the line height, a multiple of the text size, and of the space under a
+    /// paragraph, in text sizes (M17.3).
+    static let lineHeights = 1.2...2.0
+    static let paragraphSpacings = 0.0...1.5
+
+    /// A spacing value inside its limits, to two decimal places, so a stepper's
+    /// 1.7000000000000002 is kept, shown and sent as 1.7.
+    static func spacing(_ value: Double, in limits: ClosedRange<Double>) -> Double {
+        (min(max(value, limits.lowerBound), limits.upperBound) * 100).rounded() / 100
+    }
+
+    var lineHeight: Double {
+        get { Self.spacing(defaults.object(forKey: "lineHeight") as? Double ?? 1.6, in: Self.lineHeights) }
+        set { defaults.set(Self.spacing(newValue, in: Self.lineHeights), forKey: "lineHeight") }
+    }
+
+    var paragraphSpacing: Double {
+        get { Self.spacing(defaults.object(forKey: "paragraphSpacing") as? Double ?? 0, in: Self.paragraphSpacings) }
+        set { defaults.set(Self.spacing(newValue, in: Self.paragraphSpacings), forKey: "paragraphSpacing") }
     }
 
     /// Typewriter scrolling, off until the user turns it on, and kept through a relaunch (M17.2).

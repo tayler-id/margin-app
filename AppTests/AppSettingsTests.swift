@@ -78,12 +78,35 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).editor.sqlDialect, .postgresql17)
     }
 
+    /// M17.3: line height keeps to 1.2 through 2.0 and paragraph spacing to 0 through 1.5, each to
+    /// two decimal places, so a stepper's 1.7000000000000002 is kept and sent as 1.7.
+    func testLineHeightAndParagraphSpacingKeepToTheirLimits() {
+        let kept = { (setting: AppSettings.EditorSetting) -> [Double] in
+            let storage = MemorySettings()
+            AppSettings(defaults: storage).apply(setting)
+            let editor = AppSettings(defaults: storage).editor
+            return [editor.lineHeight, editor.paragraphSpacing]
+        }
+        XCTAssertEqual(kept(.lineHeight(9)), [2.0, 0])
+        XCTAssertEqual(kept(.lineHeight(0.5)), [1.2, 0])
+        XCTAssertEqual(kept(.lineHeight(1.6 + 0.1)), [1.7, 0])
+        XCTAssertEqual(kept(.paragraphSpacing(5)), [1.6, 1.5])
+        XCTAssertEqual(kept(.paragraphSpacing(-1)), [1.6, 0])
+        XCTAssertEqual(kept(.paragraphSpacing(0.25 + 0.5)), [1.6, 0.75])
+        // A value stored outside the limits, by hand or by an older build, reads back inside them.
+        let stored = MemorySettings()
+        stored.set(9.0, forKey: "lineHeight")
+        stored.set(-3.0, forKey: "paragraphSpacing")
+        let read = AppSettings(defaults: stored).editor
+        XCTAssertEqual([read.lineHeight, read.paragraphSpacing], [2.0, 0])
+    }
+
     func testEachEditorSettingIsKeptAndALineWidthTurnedOffStaysOff() {
         let storage = MemorySettings()
-        for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false), .hideSyntax(false), .focusMode(true), .typewriter(true)] {
+        for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false), .hideSyntax(false), .focusMode(true), .typewriter(true), .lineHeight(1.8), .paragraphSpacing(0.5)] {
             AppSettings(defaults: storage).apply(setting)
         }
-        XCTAssertEqual(AppSettings(defaults: storage).editor, EditorSettings(profile: .obsidian, fontFamily: .serif, fontSize: 17, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false, hideSyntax: false, focusMode: true, typewriter: true))
+        XCTAssertEqual(AppSettings(defaults: storage).editor, EditorSettings(profile: .obsidian, fontFamily: .serif, fontSize: 17, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false, hideSyntax: false, focusMode: true, typewriter: true, lineHeight: 1.8, paragraphSpacing: 0.5))
         AppSettings(defaults: storage).apply(.maxLineWidth(80))
         XCTAssertEqual(AppSettings(defaults: storage).editor.maxLineWidth, 80)
     }

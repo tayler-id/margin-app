@@ -11,7 +11,7 @@ export const theme = EditorView.theme({
   // A size container, so the content's bottom padding can be a share of the editor's height.
   "&": { flex: "1", minHeight: "0", color: label, backgroundColor: "transparent", font: "-apple-system-body", fontSize: "var(--text-size)", containerType: "size" },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "inherit", lineHeight: "1.6" },
+  ".cm-scroller": { fontFamily: "inherit", lineHeight: "var(--line-height, 1.6)" },
   ".cm-content": { padding: "28px 32px 40cqh", caretColor: label },
   ".cm-cursor, .cm-dropCursor": { borderLeftColor: label, borderLeftWidth: "2px" },
   // Headings size the whole line, so the space above each is in the heading's own ems.

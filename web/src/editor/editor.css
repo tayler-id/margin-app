@@ -174,7 +174,8 @@ body {
   color: var(--label);
   font: -apple-system-body;
   font-size: var(--text-size);
-  line-height: 1.55;
+  /* The preview has always sat 0.05 tighter than the editor's 1.6, and follows the setting from there (M17.3). */
+  line-height: calc(var(--line-height, 1.6) - 0.05);
 }
 
 .panes[data-mode="split"] > .preview,
@@ -1411,4 +1412,10 @@ pre.base-source.base-drawn {
 :root[data-typewriter] .cm-content {
   padding-top: 50cqh;
   padding-bottom: 50cqh;
+}
+
+/* Paragraph spacing (M17.3): space under each line of prose, in body text sizes whatever the line's
+   own size. Lines of a code block keep their pitch, or the block would come apart. */
+.cm-content > .cm-line:not(.cm-code-line):not(.cm-code-indented) {
+  padding-bottom: calc(var(--paragraph-space, 0) * var(--text-size));
 }

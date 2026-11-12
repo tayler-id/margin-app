@@ -36,6 +36,10 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var focusMode = false
     /// Typewriter scrolling: the caret's line stays at the middle of the editor (M17.2).
     var typewriter = false
+    /// The body's line height as a multiple of its size, and the extra space under each paragraph in
+    /// body text sizes (M17.3).
+    var lineHeight = 1.6
+    var paragraphSpacing = 0.0
     var sqlDialect = SQLDialect.postgresql17
     /// The Mac's region, which answers in calc scopes are read and written in (M14.14).
     var region = CalcRegion()

@@ -165,6 +165,10 @@ export interface EditorSettings {
   focusMode: boolean;
   /** Typewriter scrolling: the caret's line stays at the middle of the editor (M17.2). */
   typewriter: boolean;
+  /** The body's line height as a multiple of its size, 1.6 by default (M17.3). */
+  lineHeight: number;
+  /** Extra space under each paragraph, in body text sizes, 0 by default (M17.3). */
+  paragraphSpacing: number;
   /** The SQL dialect for notes whose front matter names none. */
   sqlDialect: string;
   /** The Mac's region, which answers in calc scopes are read and written in (M14.14). */
@@ -539,6 +543,8 @@ function settings(r: Reader): EditorSettings {
     hideSyntax: r.boolean("hideSyntax"),
     focusMode: r.boolean("focusMode"),
     typewriter: r.boolean("typewriter"),
+    lineHeight: r.number("lineHeight"),
+    paragraphSpacing: r.number("paragraphSpacing"),
     sqlDialect: r.string("sqlDialect"),
     region: region(r.object("region")),
     calcNotation: r.boolean("calcNotation"),

@@ -817,6 +817,9 @@ connect((message: NativeToWeb) => {
         root.dataset.lineWidth = "";
         root.style.setProperty("--line-width", `${settings.maxLineWidth}ch`);
       }
+      // Line height and paragraph spacing reach the editor and the preview as two custom properties (M17.3).
+      root.style.setProperty("--line-height", String(settings.lineHeight));
+      root.style.setProperty("--paragraph-space", String(settings.paragraphSpacing));
       const centre = settings.typewriter && !prefs.typewriter;
       prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, focusMode: settings.focusMode, typewriter: settings.typewriter, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect };
       // Typewriter scrolling needs half the editor's height above the first line and below the last, by a rule in editor.css (M17.2).
