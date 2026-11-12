@@ -1,4 +1,4 @@
-import { Facet, StateEffect, StateField, type Extension } from "@codemirror/state";
+import { type EditorState, Facet, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, hoverTooltip, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { connectionOf, sqlOf } from "../flavors/front-matter";
 import { sqlBlocks } from "../schema/blocks";
@@ -50,6 +50,11 @@ const fallbackDialect = Facet.define<Dialect, Dialect>({ combine: (values) => va
 /** The dialect for a note whose front matter names none. */
 export function schemaDefault(dialect: Dialect): Extension {
   return fallbackDialect.of(dialect);
+}
+
+/** The dialect Settings holds, for whoever reads a note's schema outside the check. */
+export function schemaFallback(state: EditorState): Dialect {
+  return state.facet(fallbackDialect);
 }
 
 const setMarks = StateEffect.define<{ found: readonly SchemaMark[]; runnable: readonly number[] }>();

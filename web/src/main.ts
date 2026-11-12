@@ -19,6 +19,7 @@ import { connectQuery, runSqlBlock } from "./editor/query";
 import { connectHeadingRename } from "./editor/heading-rename";
 import { connectResults, queryResults } from "./editor/query-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
+import { schemaSource } from "./editor/schema-complete";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
@@ -462,7 +463,7 @@ let userTemplates: readonly Template[] = [];
 let userSnippets: readonly Snippet[] = [];
 
 const completion = autocompletion({
-  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates), () => userSnippets), calcNameSource(), choiceSource],
+  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates), () => userSnippets), calcNameSource(), choiceSource, schemaSource()],
   icons: false,
   interactionDelay: 0,
   addToOptions: [slashKeycaps],
