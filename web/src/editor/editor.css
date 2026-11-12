@@ -58,10 +58,12 @@
   }
 }
 
-/* Increase Contrast (M17.4): the quiet tokens reach 4.5 to 1 against the editor's surface, which is
-   white or rgb(30, 30, 30). Measured under this media feature, the system colors above leave
-   secondary text at 3.95 and a hairline at 1.25 on white, so these come after them and win. Every
-   mark, bullet, checkbox edge, keycap and answer reads one of the three. */
+/* Increase Contrast (M17.4): the quiet tokens reach 4.5 to 1 against what is behind them, the
+   editor's surface of white or rgb(30, 30, 30) with any fill between laid over it. Measured under
+   this media feature, the system colors above leave secondary text at 3.95 and a hairline at 1.25
+   on white, so these come after them and win. Every mark, bullet, checkbox edge, keycap and answer
+   reads one of the three. The dark values are set by the hardest place, a keycap on the chosen row
+   of the slash menu, where the row's fill is behind it (M17.F4). */
 @media (prefers-contrast: more) {
   :root {
     --secondary-label: rgba(0, 0, 0, 0.68);
@@ -72,9 +74,9 @@
 
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root {
-    --secondary-label: rgba(255, 255, 255, 0.72);
+    --secondary-label: rgba(255, 255, 255, 0.76);
     --tertiary-label: rgba(255, 255, 255, 0.62);
-    --hairline: rgba(255, 255, 255, 0.52);
+    --hairline: rgba(255, 255, 255, 0.64);
   }
 }
 

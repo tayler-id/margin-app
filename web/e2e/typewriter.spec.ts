@@ -103,6 +103,27 @@ test("at the start of a wrapped row the caret's own row is the one at the middle
   expect(Math.abs(home.top + linePitch / 2 - home.middle)).toBeLessThan(linePitch / 2);
 });
 
+// M17.F4, the critic's M17-P2-1: the note's extra space below makes the editor scroll further than the preview can follow.
+test("in split mode the caret's line stays at the middle and the preview never scrolls back", async ({ page }) => {
+  await open(page, true);
+  await receive(page, { type: "setMode", mode: "split" });
+  await page.locator(".cm-content").focus();
+  const previewTop = () => page.evaluate(() => document.querySelector(".preview")?.scrollTop ?? -1);
+  const tops: number[] = [];
+  const preview: number[] = [];
+  for (let line = 1; line <= 40; line += 1) {
+    await page.keyboard.type(`line ${line}`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    tops.push((await caret(page)).top);
+    preview.push(await previewTop());
+  }
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(linePitch);
+  expect(preview.every((top, i) => i === 0 || top >= (preview[i - 1] ?? 0))).toBe(true);
+  // 40 paragraphs are taller than the pane, so the preview did scroll.
+  expect(preview[39]).toBeGreaterThan(0);
+});
+
 test("a note kept from before typewriter scrolling came on centres when it is reopened", async ({ page }) => {
   const text = Array.from({ length: 80 }, (_, i) => `paragraph ${i + 1}`).join("\n");
   await open(page, false, text);

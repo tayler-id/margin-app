@@ -20,10 +20,16 @@ final class SpacingUITests: XCTestCase {
         let height = settings.descendants(matching: .any)["LineHeight"].firstMatch
         let space = settings.descendants(matching: .any)["ParagraphSpacing"].firstMatch
         XCTAssertTrue(height.waitForExistence(timeout: 5), "the Line height stepper is in Settings")
+        // The labels are written in the Mac's own number format, as Settings writes them, so "0.5"
+        // is "0,5" where the decimal mark is a comma. Neither label is there before the clicks.
+        let two = 2.0.formatted(.number.precision(.fractionLength(0...2)))
+        let half = 0.5.formatted(.number.precision(.fractionLength(0...2)))
+        XCTAssertFalse(settings.staticTexts[two].exists, "nothing in Settings reads \(two) before the line height changes")
+        XCTAssertFalse(settings.staticTexts[half].exists, "nothing in Settings reads \(half) before the spacing changes")
         for _ in 0..<4 { height.descendants(matching: .incrementArrow).firstMatch.click() }
         for _ in 0..<2 { space.descendants(matching: .incrementArrow).firstMatch.click() }
-        XCTAssertTrue(settings.staticTexts["2"].waitForExistence(timeout: 5), "four steps of 0.1 from 1.6 read 2")
-        XCTAssertTrue(settings.staticTexts["0.5"].waitForExistence(timeout: 5), "two steps of 0.25 read 0.5")
+        XCTAssertTrue(settings.staticTexts[two].waitForExistence(timeout: 5), "four steps of 0.1 from 1.6 read \(two)")
+        XCTAssertTrue(settings.staticTexts[half].waitForExistence(timeout: 5), "two steps of 0.25 read \(half)")
         settings.typeKey("w", modifierFlags: .command)
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel back")

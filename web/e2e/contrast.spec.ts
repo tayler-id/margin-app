@@ -15,8 +15,8 @@ const surfaces = { light: [255, 255, 255], dark: [30, 30, 30] } as const;
 
 type Scheme = keyof typeof surfaces;
 
-/** Opens the note and gives the heading mark's color, read while the caret is on the heading's line, where the mark shows. */
-async function open(page: Page, scheme: Scheme, contrast: "more" | "no-preference"): Promise<string> {
+/** Opens the note and gives the heading mark, read while the caret is on the heading's line, where the mark shows. */
+async function open(page: Page, scheme: Scheme, contrast: "more" | "no-preference"): Promise<Part> {
   await page.emulateMedia({ colorScheme: scheme, contrast });
   await openEditorPage(page);
   await receive(page, { type: "setSettings", settings });
@@ -24,7 +24,7 @@ async function open(page: Page, scheme: Scheme, contrast: "more" | "no-preferenc
   await receive(page, { type: "openDocument", id, epoch: 1, text, profile: "all", selection: { anchor: 3, head: 3 } });
   await page.locator(".cm-content").focus();
   await expect(page.locator(".cm-answer").first()).toBeVisible();
-  const mark = await page.locator(".cm-heading-mark").first().evaluate((element) => getComputedStyle(element).color);
+  const mark = await part(page, ".cm-heading-mark", "color", "text");
   // The slash menu shows keycaps beside the rows that have keys.
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.press("Enter");
@@ -33,27 +33,44 @@ async function open(page: Page, scheme: Scheme, contrast: "more" | "no-preferenc
   return mark;
 }
 
-/** What each quiet part is drawn in, as the browser computed it: a text color, a border or a fill. */
-const drawn = (page: Page, mark: string) =>
-  page.evaluate((headingMark) => {
-    const style = (selector: string, property: string): string => {
-      const element = document.querySelector(selector);
-      if (element === null) throw new Error(`nothing on the page matches ${selector}`);
-      return getComputedStyle(element).getPropertyValue(property);
-    };
-    return {
-      "heading mark": headingMark,
-      bullet: style(".cm-bullet", "color"),
-      "checkbox edge": style(".cm-task-box", "border-top-color"),
-      rule: style(".cm-rule", "background-color"),
-      "footer hairline": style("footer.counts", "border-top-color"),
-      answer: style(".cm-answer:not(.cm-answer-reason)", "color"),
-      "answer reason": style(".cm-answer.cm-answer-reason", "color"),
-      "keycap text": style(".keycap", "color"),
-      "keycap edge": style(".keycap", "border-top-color"),
-      "keycap fill": style(".keycap", "background-color"),
-    };
-  }, mark);
+interface Part {
+  /** The part's own color: a text color, an edge or a fill. */
+  readonly color: string;
+  /** The fills behind it on the page, outermost first. Most are transparent. */
+  readonly behind: readonly string[];
+}
+
+/**
+ * How one part is drawn, as the browser computed it (M17.F4). Text sits on its own element's fill and
+ * its ancestors'. An edge or a rule sits on its ancestors' alone.
+ */
+const part = (page: Page, selector: string, property: string, kind: "text" | "edge"): Promise<Part> =>
+  page.evaluate(
+    ([chosen, read, sort]) => {
+      const element = document.querySelector(chosen ?? "");
+      if (element === null) throw new Error(`nothing on the page matches ${chosen}`);
+      const behind: string[] = [];
+      for (let node: Element | null = sort === "text" ? element : element.parentElement; node !== null; node = node.parentElement) {
+        behind.unshift(getComputedStyle(node).backgroundColor);
+      }
+      return { color: getComputedStyle(element).getPropertyValue(read ?? ""), behind };
+    },
+    [selector, property, kind],
+  );
+
+/** The parts the box names, each with what is behind it. The slash menu is open, so its keycaps are on its surface. */
+async function drawn(page: Page): Promise<Record<string, Part>> {
+  return {
+    bullet: await part(page, ".cm-bullet", "color", "text"),
+    "checkbox edge": await part(page, ".cm-task-box", "border-top-color", "edge"),
+    rule: await part(page, ".cm-rule", "background-color", "edge"),
+    "footer hairline": await part(page, "footer.counts", "border-top-color", "edge"),
+    answer: await part(page, ".cm-answer:not(.cm-answer-reason)", "color", "text"),
+    "answer reason": await part(page, ".cm-answer.cm-answer-reason", "color", "text"),
+    "keycap text": await part(page, ".keycap", "color", "text"),
+    "keycap edge": await part(page, ".keycap", "border-top-color", "edge"),
+  };
+}
 
 function parse(color: string): [number, number, number, number] {
   const parts = color.match(/[\d.]+/g)?.map(Number);
@@ -79,16 +96,12 @@ function ratio(a: readonly number[], b: readonly number[]): number {
   return Math.round((((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)) * 100) / 100;
 }
 
-/** Each part's contrast ratio against what sits behind it: the surface, or for a keycap's text its fill on the surface. */
-async function ratios(page: Page, scheme: Scheme, mark: string): Promise<Record<string, number>> {
-  const colors = await drawn(page, mark);
-  const surface = surfaces[scheme];
-  const fill = over(colors["keycap fill"], surface);
+/** Each part's contrast ratio against what sits behind it: the editor's surface with every fill between it and the part laid over. */
+async function ratios(page: Page, scheme: Scheme, mark: Part): Promise<Record<string, number>> {
   const result: Record<string, number> = {};
-  for (const [name, color] of Object.entries(colors)) {
-    if (name === "keycap fill") continue;
-    const behind = name === "keycap text" ? fill : surface;
-    result[name] = ratio(over(color, behind), behind);
+  for (const [name, { color, behind }] of Object.entries({ "heading mark": mark, ...(await drawn(page)) })) {
+    const backdrop = behind.reduce<readonly number[]>((under, fill) => over(fill, under), surfaces[scheme]);
+    result[name] = ratio(over(color, backdrop), backdrop);
   }
   return result;
 }
@@ -101,10 +114,14 @@ test("the contrast arithmetic gives WCAG's own figures", () => {
   expect(over("rgb(10, 20, 30)", [255, 255, 255])).toEqual([10, 20, 30]);
 });
 
-/** The ratios the three tokens give under Increase Contrast, so a change to one of them shows here as a number. */
+/**
+ * The ratios the three tokens give under Increase Contrast, so a change to one of them shows here as
+ * a number. An answer sits on its code block's fill, and the keycap is on the chosen row of the slash
+ * menu, which is the hardest place for it.
+ */
 const measured: Record<Scheme, Record<string, number>> = {
-  light: { "heading mark": 7.86, bullet: 7.86, "checkbox edge": 7.86, rule: 4.94, "footer hairline": 4.94, answer: 7.86, "answer reason": 5.74, "keycap text": 7.43, "keycap edge": 4.94 },
-  dark: { "heading mark": 9.16, bullet: 9.16, "checkbox edge": 9.16, rule: 5.43, "footer hairline": 5.43, answer: 9.16, "answer reason": 7.13, "keycap text": 7.26, "keycap edge": 5.43 },
+  light: { "heading mark": 7.86, bullet: 7.86, "checkbox edge": 7.86, rule: 4.94, "footer hairline": 4.94, answer: 7.51, "answer reason": 5.55, "keycap text": 6.71, "keycap edge": 4.65 },
+  dark: { "heading mark": 10.07, bullet: 10.07, "checkbox edge": 10.07, rule: 7.51, "footer hairline": 7.51, answer: 8.33, "answer reason": 6.11, "keycap text": 4.73, "keycap edge": 4.81 },
 };
 
 for (const scheme of ["light", "dark"] as const) {
