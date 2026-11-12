@@ -1434,8 +1434,9 @@ pre.base-source.base-drawn {
   padding-bottom: 50cqh;
 }
 
-/* Paragraph spacing (M17.3): space under each line of prose, in body text sizes whatever the line's
-   own size. Lines of a code block keep their pitch, or the block would come apart. */
-.cm-content > .cm-line:not(.cm-code-line):not(.cm-code-indented) {
-  padding-bottom: calc(var(--paragraph-space, 0) * var(--text-size));
+/* Paragraph spacing (M17.3, M17.F1): space under the blank line between two blocks, in body text
+   sizes. A blank line holds a lone <br>. The lines of a paragraph, a table, a quote and a list keep
+   their pitch, as the preview keeps them in one block, and so does a blank line inside a code block. */
+.cm-content > .cm-line:has(> br:only-child):not(.cm-code-line):not(.cm-code-indented) {
+  padding-bottom: calc(var(--paragraph-space, 0) * 1em);
 }
