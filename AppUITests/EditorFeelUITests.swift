@@ -53,6 +53,30 @@ final class EditorFeelUITests: XCTestCase {
         }
     }
 
+    /// M18.3: a template in the notes folder reaches the slash list under its kicker, and Return
+    /// puts it in with the title filled and its first field selected.
+    @MainActor
+    func testATemplateFromTheNotesFolderGoesInFromTheSlashList() throws {
+        for appearance in ["light", "dark"] {
+            let app = try launchMargin(
+                notes: [(path: "Standup.md", text: "", modified: Date())],
+                arguments: ["-MarginAppearance", appearance],
+                files: [(path: ".margin/templates/Retro.md", data: Data("# $TITLE retro\n\n${1:What went well}\n".utf8))])
+            let editor = openEditor(app)
+            editor.click()
+            editor.typeText("/re")
+            let list = app.webViews.firstMatch.staticTexts
+            XCTAssertTrue(list.matching(NSPredicate(format: "title BEGINSWITH 'Retro'")).firstMatch.waitForExistence(timeout: 5), "the folder's template is in the list")
+            XCTAssertTrue(list.matching(NSPredicate(format: "title BEGINSWITH 'Research'")).firstMatch.exists, "after a built-in one")
+            keep(app.panel.screenshot(), as: "slash-templates-\(appearance)")
+            editor.typeText("tro")
+            editor.typeKey(.return, modifierFlags: [])
+            editor.typeText("Fast builds")
+            XCTAssertTrue(try note(app, "Standup.md", holds: "# Standup retro\n\nFast builds\n"), "Return put the template in, and typing took its first field's place")
+            app.terminate()
+        }
+    }
+
     @MainActor
     func testAMouseSelectionShowsThePopoverAndBoldWrapsTheWord() throws {
         for appearance in ["light", "dark"] {

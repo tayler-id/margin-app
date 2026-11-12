@@ -4,7 +4,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeHeadingRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -29,6 +29,7 @@ import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcut
 import { choiceSource, snippets } from "./editor/snippets";
 import { builtinSnippets } from "./snippets/builtin";
 import { snippetValues } from "./snippets/values";
+import { allTemplates, type Template } from "./templates/builtin";
 import { acrossDone, acrossText } from "./ai/across";
 import { askDone, askText } from "./ai/ask";
 import { authorship, authorshipHistory, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
@@ -423,8 +424,11 @@ async function listNotes(): Promise<readonly string[]> {
   }
 }
 
+/** The files in `.margin/templates/`, as native last sent them. */
+let userTemplates: readonly Template[] = [];
+
 const completion = autocompletion({
-  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name)), calcNameSource(), choiceSource],
+  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates)), calcNameSource(), choiceSource],
   icons: false,
   interactionDelay: 0,
   addToOptions: [slashKeycaps],
@@ -438,7 +442,11 @@ const images = imageInput({
 });
 
 const imagesUnderLines = inlineImages(() => current.id);
-const snippetEngine = snippets({ list: () => builtinSnippets, values: () => snippetValues(titleOf(current.id).title, new Date()) });
+const snippetEngine = snippets({
+  list: () => builtinSnippets,
+  values: () => snippetValues(titleOf(current.id).title, new Date()),
+  clipboard: async () => decodeClipboardResult(await post({ type: "readClipboard" })).text,
+});
 
 function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false, profile: Profile = "all"): EditorState {
   const clamp = (n: number) => Math.min(Math.max(n, 0), text.length);
@@ -777,6 +785,10 @@ connect((message: NativeToWeb) => {
     case "showAuthorship":
       authorshipShown = message.shown;
       view.dispatch({ effects: showAuthorship.of(message.shown) });
+      return null;
+    case "templates":
+      // The editor counts a line end as one character, so a file saved with \r\n would put every field after it too far along.
+      userTemplates = message.list.map(({ name, text }) => ({ name, body: text.replace(/\r\n?/g, "\n") }));
       return null;
     case "savedCommands":
       setSavedCommands(message.list);

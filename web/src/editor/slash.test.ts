@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ExtensionName } from "../flavors/names";
-import { slashInsert, slashItems, slashRows } from "./slash";
+import { slashInsert, slashItems, slashParts, slashRows, templateRows } from "./slash";
 
 const every = () => true;
 const titles = (query: string, has: (name: ExtensionName) => boolean = every) => slashRows(query, has).map(({ title }) => title);
@@ -25,6 +25,7 @@ test("the rows come in the spec's order", () => {
     "Image",
     "Math block",
     "Calc block",
+    "SQL block",
     "Mermaid diagram",
     "Callout",
   ]);
@@ -79,6 +80,53 @@ for (const [title, insert, typedAt] of [
     expect(slashInsert(item(title), "")).toEqual({ insert, caret: typedAt });
   });
 }
+
+test("SQL block opens a sql fence with the caret inside", () => {
+  expect(slashInsert(item("SQL block"), "")).toEqual({ insert: "```sql\n\n```", caret: 7 });
+  expect(slashInsert(item("SQL block"), "Some words ")).toEqual({ insert: "\n\n```sql\n\n```", caret: 9 });
+});
+
+test("a row with a snippet body gives the engine its parts, after a gap when text is on the line", () => {
+  expect(slashParts(item("Calc block"), "")).toEqual([
+    { kind: "text", text: "```calc\n" },
+    { kind: "field", index: 0, default: "" },
+    { kind: "text", text: "\n```" },
+  ]);
+  expect(slashParts(item("SQL block"), "Some words ")).toEqual([
+    { kind: "text", text: "\n\n```sql\n" },
+    { kind: "field", index: 0, default: "" },
+    { kind: "text", text: "\n```" },
+  ]);
+  expect(slashParts(item("Task"), "")).toBeNull();
+});
+
+const templates = [
+  { name: "Meeting notes", body: "# $TITLE\n\n${1:who}" },
+  { name: "Spec", body: "s" },
+];
+
+test("each template is a row under Templates, in the order given", () => {
+  expect(templateRows("", templates)).toEqual([
+    { title: "Meeting notes", body: "# $TITLE\n\n${1:who}", section: "Templates" },
+    { title: "Spec", body: "s", section: "Templates" },
+  ]);
+});
+
+test("typing filters the templates by name, ignoring case", () => {
+  expect(templateRows("SPE", templates).map(({ title }) => title)).toEqual(["Spec"]);
+  expect(templateRows("notes", templates).map(({ title }) => title)).toEqual(["Meeting notes"]);
+  expect(templateRows("zzz", templates)).toEqual([]);
+});
+
+test("a template row carries fields for the engine", () => {
+  const [row] = templateRows("meet", templates);
+  expect(row && slashParts(row, "")).toEqual([
+    { kind: "text", text: "# " },
+    { kind: "variable", name: "TITLE" },
+    { kind: "text", text: "\n\n" },
+    { kind: "field", index: 1, default: "who" },
+  ]);
+});
 
 test("a block after text on the line starts on a line of its own", () => {
   expect(slashInsert(item("Code block"), "Some words ")).toEqual({ insert: "\n\n```\n\n```", caret: 6 });

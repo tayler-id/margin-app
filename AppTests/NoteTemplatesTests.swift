@@ -1,0 +1,149 @@
+import XCTest
+@testable import Margin
+
+/// M18.3: the user's templates are the `.md` files in `<notes root>/.margin/templates/`.
+@MainActor
+final class NoteTemplatesTests: XCTestCase {
+    private func root() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NoteTemplatesTests-\(UUID().uuidString)").resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".margin/templates"), withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        return root
+    }
+
+    private func write(_ text: String, _ name: String, in root: URL) throws {
+        try Data(text.utf8).write(to: root.appendingPathComponent(".margin/templates/\(name)"))
+    }
+
+    func testEachMarkdownFileIsATemplateNamedForItsFileInFinderOrder() throws {
+        let root = try root()
+        try write("# $TITLE retro\n\n${1:What went well}\n", "Retro 10.md", in: root)
+        try write("two\n", "Retro 2.md", in: root)
+        try write("", "Empty.MD", in: root)
+        XCTAssertEqual(NoteTemplates.read(root: root), [
+            TemplateRow(name: "Empty", text: ""),
+            TemplateRow(name: "Retro 2", text: "two\n"),
+            TemplateRow(name: "Retro 10", text: "# $TITLE retro\n\n${1:What went well}\n"),
+        ])
+    }
+
+    func testOtherFilesHiddenFilesAndFoldersAreLeftOut() throws {
+        let root = try root()
+        try write("kept", "Kept.md", in: root)
+        try write("text", "Notes.txt", in: root)
+        try write("hidden", ".Hidden.md", in: root)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".margin/templates/Folder.md"), withIntermediateDirectories: true)
+        XCTAssertEqual(NoteTemplates.read(root: root), [TemplateRow(name: "Kept", text: "kept")])
+    }
+
+    func testAFileThatIsNotUTF8IsLeftOut() throws {
+        let root = try root()
+        try write("fine", "Fine.md", in: root)
+        try Data([0xFF, 0xFE, 0x41, 0xD8]).write(to: root.appendingPathComponent(".margin/templates/Broken.md"))
+        XCTAssertEqual(NoteTemplates.read(root: root), [TemplateRow(name: "Fine", text: "fine")])
+    }
+
+    func testAFolderWithNoTemplatesFolderHasNone() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NoteTemplatesTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        XCTAssertEqual(NoteTemplates.read(root: root), [])
+    }
+
+    private func model(_ editor: FakeEditor) -> AppModel {
+        let model = AppModel(editor: editor, settings: AppSettings(defaults: MemorySettings()))
+        model.startDownload = { _ in }
+        return model
+    }
+
+    func testTheModelSendsTheFoldersTemplatesWhenTheFolderOpens() async throws {
+        let root = try root()
+        try write("r", "Retro.md", in: root)
+        let editor = FakeEditor()
+        let model = model(editor)
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        try await model.choose(root, remember: false)
+        XCTAssertEqual(editor.sent.last { if case .templates = $0 { true } else { false } }, .templates(Templates(list: [TemplateRow(name: "Retro", text: "r")])))
+        await model.stopWatching()
+    }
+
+    private func bare() throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("NoteTemplatesTests-\(UUID().uuidString)").resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        return root
+    }
+
+    private func templatesSent(_ editor: FakeEditor) -> [NativeToWeb] {
+        editor.sent.filter { if case .templates = $0 { true } else { false } }
+    }
+
+    func testAFolderWithoutTemplatesSendsNothingToAPageThatHoldsNone() async throws {
+        let root = try bare()
+        let editor = FakeEditor()
+        let model = model(editor)
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        try await model.choose(root, remember: false)
+        XCTAssertEqual(templatesSent(editor), [])
+        await model.stopWatching()
+    }
+
+    func testAFolderWithoutTemplatesClearsWhatThePageHeldFromTheLastFolder() async throws {
+        let first = try root()
+        try write("r", "Retro.md", in: first)
+        let second = try bare()
+        let editor = FakeEditor()
+        let model = model(editor)
+        model.snapshotsBase = first.appendingPathExtension("snapshots")
+        try await model.choose(first, remember: false)
+        try await model.choose(second, remember: false)
+        XCTAssertEqual(templatesSent(editor), [.templates(Templates(list: [TemplateRow(name: "Retro", text: "r")])), .templates(Templates(list: []))])
+        await model.sendTemplates()
+        XCTAssertEqual(templatesSent(editor).count, 2, "a page that was cleared is not cleared again")
+        await model.stopWatching()
+    }
+
+    func testRemovingTheLastTemplateClearsThePage() async throws {
+        let root = try root()
+        try write("r", "Retro.md", in: root)
+        let editor = FakeEditor()
+        let model = model(editor)
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        try FileManager.default.removeItem(at: root.appendingPathComponent(".margin/templates/Retro.md"))
+        editor.sent.removeAll()
+        await model.sendTemplates()
+        XCTAssertEqual(editor.sent, [.templates(Templates(list: []))])
+    }
+
+    func testATemplateAddedToTheFolderReachesThePage() async throws {
+        let root = try root()
+        let editor = FakeEditor()
+        let model = model(editor)
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        try await model.choose(root, remember: false)
+        try write("late", "Late.md", in: root)
+        let wanted = NativeToWeb.templates(Templates(list: [TemplateRow(name: "Late", text: "late")]))
+        for _ in 0..<100 where !editor.sent.contains(wanted) { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(editor.sent.contains(wanted))
+        await model.stopWatching()
+    }
+
+    func testAReloadedPageGetsTheTemplatesAgainAndAPageWithNoneGetsNothing() async throws {
+        let root = try root()
+        try write("r", "Retro.md", in: root)
+        let editor = FakeEditor()
+        let model = model(editor)
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        editor.sent.removeAll()
+        await model.sendTemplates(reloaded: true)
+        XCTAssertEqual(editor.sent, [.templates(Templates(list: [TemplateRow(name: "Retro", text: "r")]))])
+        try FileManager.default.removeItem(at: root.appendingPathComponent(".margin/templates/Retro.md"))
+        editor.sent.removeAll()
+        await model.sendTemplates(reloaded: true)
+        XCTAssertEqual(editor.sent, [], "the reloaded page holds none, so there is nothing to clear")
+    }
+}

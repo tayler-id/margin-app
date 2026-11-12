@@ -214,6 +214,20 @@ export const theme = EditorView.theme({
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li": { display: "flex", alignItems: "center", boxSizing: "border-box", minHeight: "26px", padding: "3px 8px", borderRadius: "5px", color: "var(--label)" },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--chosen)", color: "var(--label)" },
   "&.cm-editor .cm-slash-keys": { display: "flex", marginLeft: "auto", paddingLeft: "24px" },
+  // The kicker over a group of rows, as the note list and the palette write theirs, under one hairline.
+  "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": {
+    display: "block",
+    margin: "4px 0 0",
+    padding: "8px 8px 3px",
+    border: "none",
+    borderTop: "1px solid var(--hairline)",
+    opacity: "1",
+    color: "var(--secondary-label)",
+    fontSize: "10px",
+    fontWeight: "700",
+    letterSpacing: "0.04em",
+    textTransform: "uppercase",
+  },
   "&.cm-editor .cm-completionDetail": { marginLeft: "8px", color: "var(--secondary-label)", fontStyle: "normal" },
   "&.cm-editor .cm-completionMatchedText": { textDecoration: "none", fontWeight: "600" },
   // The find bar. Focus shows as a brighter neutral surface, never a ring.

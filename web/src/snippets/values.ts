@@ -4,8 +4,8 @@ const two = (n: number): string => String(n).padStart(2, "0");
 
 /**
  * What a snippet's variables print: the note's title, and the date and time on the reader's clock.
- * `$CLIPBOARD` prints nothing yet. The page cannot read the clipboard outside a paste, so M18.3
- * asks native for it when it puts user-written templates in reach.
+ * `$CLIPBOARD` is empty here. The page cannot read the clipboard outside a paste, so the engine
+ * asks native for it when a snippet prints it.
  */
 export function snippetValues(title: string, now: Date): Record<VariableName, string> {
   return {

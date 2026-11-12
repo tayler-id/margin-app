@@ -19,20 +19,22 @@ const types: Record<string, string> = {
  * Loads the built editor page from App/Resources/Web, the same files the app ships, with a
  * fake window.webkit bridge that records every message the page posts to native. Saves are
  * answered from `saveReplies` in order, then with written. With `holdSaves`, no save is answered,
- * like a native write that has not finished. `listNotes` is answered with `noteIds`. Each
+ * like a native write that has not finished. `listNotes` is answered with `noteIds`, and
+ * `readClipboard` with `clipboard`. Each
  * `pasteImage` takes the next of `imageReplies` after `imageDelayMs`: a reply object, or a string
  * native refuses with.
  */
 export async function openEditorPage(
   page: Page,
-  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number } = {},
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard }) => {
       const sent: unknown[] = [];
       const postMessage = (message: { type: string }) => {
         sent.push(message);
         if (message.type === "listNotes") return Promise.resolve({ ids: noteIds });
+        if (message.type === "readClipboard") return Promise.resolve({ text: clipboard });
         if (message.type === "aiPrepare") return Promise.resolve(aiPrepared);
         if (message.type === "renameHeading") {
           const reply = headingReplies.shift() ?? { edits: [] };
@@ -63,6 +65,7 @@ export async function openEditorPage(
       imageDelayMs: options.imageDelayMs ?? 0,
       headingReplies: options.headingReplies ?? [],
       headingDelayMs: options.headingDelayMs ?? 0,
+      clipboard: options.clipboard ?? "",
     },
   );
   await page.route(`${origin}/**`, async (route) => {

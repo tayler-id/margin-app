@@ -4,7 +4,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult,
+  decodeBaseRows, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeClipboardResult,
   decodeMarkdownBundle,
   decodeRenderedHTML,
   decodeNativeToWeb,
@@ -84,6 +84,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   showAuthorship: { type: "showAuthorship", shown: true },
   agentProposals: { type: "agentProposals", list: [{ id: 1, client: "codex", why: "The date moved", path: "Plan.md", base: "Ship in May.\n", digest: "dp", text: "Ship in June.\n" }] },
   savedCommands: { type: "savedCommands", list: [{ id: "ai.saved.Haiku.md", title: "Make a Haiku" }, { id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title." }] },
+  templates: { type: "templates", list: [{ name: "Retro", text: "# $TITLE\n\n${1:What went well}\n" }, { name: "Empty", text: "" }] },
   setAI: { type: "setAI", enabled: true, claude: { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" } },
   aiText: { type: "aiText", run: 7, text: "The " },
   aiDone: { type: "aiDone", run: 7, finish: { kind: "refused", reason: "Claude declined this text." }, usage: { input: 120, output: 7, cacheRead: 40, cacheWrite: 900 } },
@@ -98,6 +99,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   renameHeading: { type: "renameHeading", id: "Journal/Café.md", epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10 },
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
+  readClipboard: { type: "readClipboard" },
   aiPrepare: { type: "aiPrepare" },
   paletteClosed: { type: "paletteClosed", ran: "native", id: "native.newNote" },
   aiRun: { type: "aiRun", run: 7, command: "ai.translate", scope: "selection", text: "teh note", detail: "French", note: "A.md" },
@@ -147,6 +149,7 @@ describe("bridge fixtures", () => {
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
     expect(decodeApplyResult(fixture("replies/applyExternalText-refused.json"))).toEqual({ applied: false, reason: "unsaved" });
     expect(decodeNoteListResult(fixture("replies/listNotes.json"))).toEqual({ ids: ["Groceries.md", "Journal/Café.md"] });
+    expect(decodeClipboardResult(fixture("replies/readClipboard.json"))).toEqual({ text: "copied in Safari\n" });
     expect(decodeQueryTarget(fixture("replies/queryTarget.json"))).toEqual({ name: "staging", engine: "sqlite", environment: "production", allowWrites: true });
     expect(decodeQueryTarget(fixture("replies/queryTarget-missing.json"))).toBeNull();
     expect(decodeQueryReply(fixture("replies/runQuery.json"))).toEqual({ columns: ["id", "title"], rows: [["1", "First"], ["2", null]], truncated: false });
@@ -179,7 +182,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renameHeading", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

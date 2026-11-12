@@ -1,0 +1,13 @@
+{
+  "type": "templates",
+  "list": [
+    {
+      "name": "Retro",
+      "text": "# $TITLE\n\n${1:What went well}\n"
+    },
+    {
+      "name": "Empty",
+      "text": ""
+    }
+  ]
+}

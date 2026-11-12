@@ -995,6 +995,20 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.savedCommands(SavedCommands(list: list.map(\.row))))
     }
 
+    /// The templates the page holds. The same list is not sent twice, so a page that holds none gets no
+    /// empty list, and a folder with none clears what the last folder left.
+    private var templatesSent: [TemplateRow] = []
+
+    /// The folder's templates, for the slash menu. A page that just reloaded holds none.
+    func sendTemplates(reloaded: Bool = false) async {
+        if reloaded { templatesSent = [] }
+        var list: [TemplateRow] = []
+        if let folder { list = await Task.detached { NoteTemplates.read(root: folder) }.value }
+        guard list != templatesSent else { return }
+        templatesSent = list
+        _ = try? await editor.send(.templates(Templates(list: list)))
+    }
+
     private func savedCommands() async -> [AISavedCommand] {
         guard let folder else { return [] }
         return await Task.detached { AISavedCommand.read(root: folder) }.value
@@ -1494,6 +1508,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             for await events in watcher.events {
                 await self?.apply(events, from: store)
                 if events.rescan || events.paths.contains(where: { $0.contains("/.margin/commands/") }) { await self?.sendSavedCommands() }
+                if events.rescan || events.paths.contains(where: { $0.contains("/\(NoteTemplates.folder)/") }) { await self?.sendTemplates() }
                 if events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") }) { self?.startSemanticIndex() }
             }
         }
@@ -1768,6 +1783,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         await watch(folder, store: store)
         await sendSavedCommands()
+        await sendTemplates()
         do {
             let scanned = try await store.scan()
             await reached(.folderScanned)

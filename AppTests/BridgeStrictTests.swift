@@ -152,6 +152,19 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(refused, "unknown field folder")
     }
 
+    /// A snippet that prints `$CLIPBOARD` asks for it (M18.3). No test here reads the Mac's own clipboard.
+    func testReadClipboardAnswersWithTheTextTheAppGives() async throws {
+        let host = host()
+        let (empty, _) = await host.receive(["type": "readClipboard"])
+        XCTAssertEqual(try XCTUnwrap(empty as? [String: Any])["text"] as? String, "")
+        host.onReadClipboard = { "copied in Safari\n" }
+        let (reply, error) = await host.receive(["type": "readClipboard"])
+        XCTAssertNil(error)
+        XCTAssertEqual(try XCTUnwrap(reply as? [String: Any])["text"] as? String, "copied in Safari\n")
+        let (_, refused) = await host.receive(["type": "readClipboard", "kind": "html"])
+        XCTAssertEqual(refused, "unknown field kind")
+    }
+
     /// M1-P2-1: a crashed web content process leaves a blank editor unless the page reloads.
     func testAWebContentCrashWaitsForTheReloadedPageAndReportsIt() async {
         let host = host()

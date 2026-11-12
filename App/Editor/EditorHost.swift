@@ -130,6 +130,8 @@ final class EditorContainerView: NSView {
     var onPaletteClosed: ((PaletteClosed) -> Void)?
     /// Every note, for `[[` completion.
     var onListNotes: (() -> [NoteID])?
+    /// The clipboard's plain text, for a snippet that prints `$CLIPBOARD`.
+    var onReadClipboard: (() -> String)?
     /// Writes a pasted or dropped image and answers with its path from the notes root.
     var onPasteImage: ((PasteImage) async throws -> PasteImageResult)?
     /// Asks the user for a heading's new name and answers the open note's edits (M16.8).
@@ -239,6 +241,8 @@ final class EditorContainerView: NSView {
             case .listNotes:
                 let reply = NoteListResult(ids: onListNotes?() ?? [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .readClipboard:
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(ClipboardResult(text: onReadClipboard?() ?? ""))), nil)
             case .pasteImage(let image):
                 guard let onPasteImage else { return (nil, "Margin is not ready to paste images yet.") }
                 do {

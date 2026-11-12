@@ -3,6 +3,10 @@ import type { EditorView } from "@codemirror/view";
 import { openAIMenu } from "../ai/run";
 import { aiEnabled, keyLabel } from "../commands/registry";
 import type { ExtensionName } from "../flavors/names";
+import { expandSnippet } from "../snippets/expand";
+import { parseSnippet, type SnippetPart } from "../snippets/parse";
+import type { Template } from "../templates/builtin";
+import { putSnippet } from "./snippets";
 import { inside, notProse } from "./wikilinks";
 
 export interface SlashItem {
@@ -13,9 +17,13 @@ export interface SlashItem {
   needs?: readonly ExtensionName[];
   /** Opens the list of AI commands rather than inserting, and shows only while AI is on. */
   ai?: true;
-  /** The caret lands between `before` and `after`. */
-  before: string;
+  /** The caret lands between `before` and `after`. A row has these or a `body`. */
+  before?: string;
   after?: string;
+  /** A snippet body. The snippet engine puts it in, so its fields take Tab (M18.3). */
+  body?: string;
+  /** The kicker the row sits under. Rows with none come first. */
+  section?: string;
 }
 
 const keyed = (command: string, row: Omit<SlashItem, "keys">): SlashItem => ({
@@ -39,7 +47,8 @@ export const slashItems: readonly SlashItem[] = [
   { title: "Divider", before: "---\n\n" },
   { title: "Image", before: "![](", after: ")" },
   { title: "Math block", before: "$$\n", after: "\n$$" },
-  { title: "Calc block", before: "```calc\n", after: "\n```" },
+  { title: "Calc block", body: "```calc\n$0\n```" },
+  { title: "SQL block", body: "```sql\n$0\n```" },
   { title: "Mermaid diagram", needs: ["mermaid"], before: "```mermaid\n", after: "\n```" },
   { title: "Callout", needs: ["callouts", "githubAlerts"], before: "> [!NOTE]\n> " },
   { title: "AI…", ai: true, before: "" },
@@ -51,9 +60,31 @@ export function slashRows(query: string, has: (name: ExtensionName) => boolean):
   return slashItems.filter(({ title, needs, ai }) => (needs?.some(has) ?? true) && (!ai || aiEnabled()) && title.toLowerCase().includes(wanted));
 }
 
-/** What a row puts in the note. A block after text on its line starts on a line of its own. */
-export function slashInsert({ before, after = "" }: SlashItem, lineBefore: string): { insert: string; caret: number } {
-  const gap = lineBefore.trim() === "" ? "" : "\n\n";
+/** A block after text on its line starts on a line of its own. */
+const gapAfter = (lineBefore: string): string => (lineBefore.trim() === "" ? "" : "\n\n");
+
+/** The snippet a row with a body puts in, or null for a row that has `before` and `after`. */
+export function slashParts({ body }: SlashItem, lineBefore: string): SnippetPart[] | null {
+  return body === undefined ? null : parseSnippet(gapAfter(lineBefore) + body);
+}
+
+/** One row for each template whose name `query` matches, ignoring case, under the Templates kicker. */
+export function templateRows(query: string, templates: readonly Template[]): SlashItem[] {
+  const wanted = query.toLowerCase();
+  return templates.filter(({ name }) => name.toLowerCase().includes(wanted)).map(({ name, body }) => ({ title: name, body, section: "Templates" }));
+}
+
+const unfilled = { TITLE: "", DATE: "", TIME: "", CLIPBOARD: "" };
+
+/** What a row puts in the note before any field or variable is filled, and where the caret goes. */
+export function slashInsert(item: SlashItem, lineBefore: string): { insert: string; caret: number } {
+  const parts = slashParts(item, lineBefore);
+  if (parts) {
+    const { text, stops } = expandSnippet(parts, unfilled);
+    return { insert: text, caret: stops[0]?.ranges[0]?.from ?? text.length };
+  }
+  const { before = "", after = "" } = item;
+  const gap = gapAfter(lineBefore);
   return { insert: gap + before + after, caret: gap.length + before.length };
 }
 
@@ -72,7 +103,13 @@ function apply(item: SlashItem) {
       return;
     }
     const line = view.state.doc.lineAt(from);
-    const { insert, caret } = slashInsert(item, view.state.sliceDoc(line.from, from));
+    const lineBefore = view.state.sliceDoc(line.from, from);
+    const parts = slashParts(item, lineBefore);
+    if (parts) {
+      putSnippet(view, parts, from, to);
+      return;
+    }
+    const { insert, caret } = slashInsert(item, lineBefore);
     view.dispatch({
       changes: { from, to, insert },
       selection: { anchor: from + caret },
@@ -84,10 +121,11 @@ function apply(item: SlashItem) {
 }
 
 /**
- * Typing `/` at a line's start or after a space, in prose, lists blocks to insert. The list filters
- * for itself, since autocomplete's own filter sorts by name and the rows have an order.
+ * Typing `/` at a line's start or after a space, in prose, lists blocks to insert, then the
+ * templates under their kicker. The list filters for itself, since autocomplete's own filter sorts
+ * by name and the rows have an order.
  */
-export function slashSource(has: (name: ExtensionName) => boolean) {
+export function slashSource(has: (name: ExtensionName) => boolean, templates: () => readonly Template[] = () => []) {
   return (context: CompletionContext): CompletionResult | null => {
     const match = context.matchBefore(typed);
     if (!match) return null;
@@ -95,11 +133,14 @@ export function slashSource(has: (name: ExtensionName) => boolean) {
     const before = context.state.sliceDoc(match.from - 1, match.from);
     if (match.from > line.from && !/\s/.test(before)) return null;
     if (inside(context.state, match.from, notProse)) return null;
-    const rows = slashRows(match.text.slice(1), has);
+    const query = match.text.slice(1);
+    const rows = [...slashRows(query, has), ...templateRows(query, templates())];
     return {
       from: match.from,
       filter: false,
-      options: rows.map((item): SlashCompletion => ({ label: item.title, apply: apply(item), ...(item.keys ? { keys: item.keys } : {}) })),
+      options: rows.map(
+        (item): SlashCompletion => ({ label: item.title, apply: apply(item), ...(item.keys ? { keys: item.keys } : {}), ...(item.section ? { section: item.section } : {}) }),
+      ),
     };
   };
 }

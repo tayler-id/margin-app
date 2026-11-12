@@ -103,6 +103,12 @@ export interface AcrossResult {
   held: { id: NoteId; reason: string }[];
 }
 
+/** A file in `.margin/templates/`: its name without `.md`, and its text in the snippet syntax. */
+export interface TemplateRow {
+  name: string;
+  text: string;
+}
+
 /** A file in `.margin/commands/`. `problem` says why it cannot run. */
 export interface SavedCommandRow {
   id: string;
@@ -232,6 +238,8 @@ export type NativeToWeb =
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
+  /** The user's templates, sent when the page is ready and when the folder's templates change. */
+  | { type: "templates"; list: TemplateRow[] }
   | { type: "showAuthorship"; shown: boolean }
   | { type: "agentProposals"; list: AgentProposal[] }
   /** The user's keybindings.json, which the page resolves against the table. The reply is ResolvedKeys. */
@@ -283,6 +291,8 @@ export type WebToNative =
   | { type: "runQuery"; connection: string; sql: string; confirmed: boolean }
   | { type: "cancelQuery"; connection: string }
   | { type: "copyText"; text: string }
+  /** Asks for the clipboard's text, for a snippet that prints `$CLIPBOARD`. Answered with a ClipboardResult. */
+  | { type: "readClipboard" }
   | { type: "aiAcrossRead"; ids: NoteId[] }
   | { type: "aiAcrossApply"; edits: AcrossEdit[] }
   | { type: "aiAcrossUndo" }
@@ -622,6 +632,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, list: r.objects("list", nativeCommand) });
     case "savedCommands":
       return r.done({ type, list: r.objects("list", savedCommand) });
+    case "templates":
+      return r.done({ type, list: r.objects("list", (row) => ({ name: row.string("name"), text: row.string("text") })) });
     case "showAuthorship":
       return r.done({ type, shown: r.boolean("shown") });
     case "agentProposals":
@@ -690,6 +702,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "perf":
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
+    case "readClipboard":
     case "aiPrepare":
     case "aiAcrossUndo":
     case "aiDependsRead":
@@ -819,6 +832,17 @@ export function decodeNoteListResult(json: unknown): NoteListResult {
   if (!isFields(json)) throw new BridgeError("listNotes reply must be an object");
   const r = new Reader(json, "listNotes reply");
   return r.done({ ids: r.strings("ids") });
+}
+
+/** The reply to readClipboard: the clipboard's plain text, or nothing when it holds none. */
+export interface ClipboardResult {
+  text: string;
+}
+
+export function decodeClipboardResult(json: unknown): ClipboardResult {
+  if (!isFields(json)) throw new BridgeError("readClipboard reply must be an object");
+  const r = new Reader(json, "readClipboard reply");
+  return r.done({ text: r.string("text") });
 }
 
 /** What would go with a run besides the note's own text. */

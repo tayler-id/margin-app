@@ -14,6 +14,8 @@ export type SnippetValues = Readonly<Record<VariableName, string>>;
 export interface SnippetHost {
   list(): readonly Snippet[];
   values(): SnippetValues;
+  /** The clipboard's text, which only native can read outside a paste. Without it `$CLIPBOARD` prints what `values` gives. */
+  clipboard?(): Promise<string>;
 }
 
 const host = Facet.define<SnippetHost, SnippetHost>({
@@ -186,11 +188,30 @@ export function triggerAt(state: EditorState): { snippet: Snippet; from: number 
   return snippet ? { snippet, from: main.head - snippet.trigger.length } : null;
 }
 
+/**
+ * Puts a snippet in with the host's values. One that prints `$CLIPBOARD` waits for native's answer
+ * first, and goes in only if the note's text did not change while it waited.
+ */
+export function putSnippet(view: EditorView, parts: readonly SnippetPart[], from: number, to: number): void {
+  const config = view.state.facet(host);
+  const read = config.clipboard?.bind(config);
+  if (!read || !parts.some((part) => part.kind === "variable" && part.name === "CLIPBOARD")) {
+    insertSnippet(view, parts, from, to, config.values());
+    return;
+  }
+  const { doc } = view.state;
+  void read()
+    .catch(() => "")
+    .then((text) => {
+      if (view.state.doc === doc) insertSnippet(view, parts, from, to, { ...config.values(), CLIPBOARD: text });
+    });
+}
+
 /** Tab after a trigger. The snippet takes the trigger's place. */
 export const expandTrigger: Command = (view) => {
   const found = triggerAt(view.state);
   if (!found) return false;
-  insertSnippet(view, found.snippet.parts, found.from, view.state.selection.main.head, view.state.facet(host).values());
+  putSnippet(view, found.snippet.parts, found.from, view.state.selection.main.head);
   return true;
 };
 

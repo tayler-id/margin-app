@@ -149,6 +149,14 @@ struct SavedCommandRow: Codable, Equatable, Sendable {
 
 struct SavedCommands: Codable, Equatable, Sendable { var list: [SavedCommandRow] }
 
+/// A file in `.margin/templates/`: its name without `.md`, and its text in the snippet syntax.
+struct TemplateRow: Codable, Equatable, Sendable {
+    var name: String
+    var text: String
+}
+
+struct Templates: Codable, Equatable, Sendable { var list: [TemplateRow] }
+
 /// The user's keybindings.json. A nil value unbinds that command.
 struct Bindings: Codable, Equatable, Sendable { var bindings: [String: [KeyChord]?] }
 
@@ -451,6 +459,7 @@ enum NativeToWeb: Equatable, Sendable {
     case runCommand(RunCommand)
     case commands(Commands)
     case savedCommands(SavedCommands)
+    case templates(Templates)
     case showAuthorship(ShowAuthorship)
     case agentProposals(AgentProposals)
     case bindings(Bindings)
@@ -499,6 +508,7 @@ struct PasteImage: Codable, Equatable, Sendable {
 
 /// `[[` completion asks for every note when its list opens. The message carries nothing else.
 struct ListNotes: Codable, Equatable, Sendable {}
+struct ReadClipboard: Codable, Equatable, Sendable {}
 struct AIPrepare: Codable, Equatable, Sendable {}
 
 struct Perf: Codable, Equatable, Sendable {
@@ -515,6 +525,7 @@ enum WebToNative: Equatable, Sendable {
     case renameHeading(RenameHeading)
     case perf(Perf)
     case listNotes
+    case readClipboard
     case paletteClosed(PaletteClosed)
     case aiPrepare
     case aiDependsRead
@@ -576,6 +587,9 @@ struct HeadingRenamed: Codable, Equatable, Sendable { var edits: [HeadingRewrite
 
 /// The reply to listNotes: every note in the notes folder, sorted by path.
 struct NoteListResult: Codable, Equatable, Sendable { var ids: [NoteID] }
+
+/// The reply to readClipboard: the clipboard's plain text, or nothing when it holds none.
+struct ClipboardResult: Codable, Equatable, Sendable { var text: String }
 
 struct AIPreparedContext: Codable, Equatable, Sendable {
     var title: String
@@ -679,6 +693,7 @@ extension NativeToWeb: Codable {
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
         case "commands": self = .commands(try Commands(from: decoder))
         case "savedCommands": self = .savedCommands(try SavedCommands(from: decoder))
+        case "templates": self = .templates(try Templates(from: decoder))
         case "showAuthorship": self = .showAuthorship(try ShowAuthorship(from: decoder))
         case "agentProposals": self = .agentProposals(try AgentProposals(from: decoder))
         case "bindings": self = .bindings(try Bindings(from: decoder))
@@ -743,6 +758,9 @@ extension NativeToWeb: Codable {
         case .savedCommands(let payload):
             try container.encode("savedCommands", forKey: .type)
             try payload.encode(to: encoder)
+        case .templates(let payload):
+            try container.encode("templates", forKey: .type)
+            try payload.encode(to: encoder)
         case .showAuthorship(let payload):
             try container.encode("showAuthorship", forKey: .type)
             try payload.encode(to: encoder)
@@ -806,6 +824,9 @@ extension WebToNative: Codable {
         case "listNotes":
             _ = try decodeStrict(ListNotes.self, from: decoder, envelope: ["type"])
             self = .listNotes
+        case "readClipboard":
+            _ = try decodeStrict(ReadClipboard.self, from: decoder, envelope: ["type"])
+            self = .readClipboard
         case "aiPrepare":
             _ = try decodeStrict(AIPrepare.self, from: decoder, envelope: ["type"])
             self = .aiPrepare
@@ -843,6 +864,7 @@ extension WebToNative: Codable {
         case .renameHeading: "renameHeading"
         case .perf: "perf"
         case .listNotes: "listNotes"
+        case .readClipboard: "readClipboard"
         case .paletteClosed: "paletteClosed"
         case .aiPrepare: "aiPrepare"
         case .aiDependsRead: "aiDependsRead"
@@ -877,7 +899,7 @@ extension WebToNative: Codable {
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .renameHeading(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .listNotes, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
         case .agentDone(let payload): try payload.encode(to: encoder)
         case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .queryTarget(let payload): try payload.encode(to: encoder)

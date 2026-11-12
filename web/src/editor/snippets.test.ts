@@ -5,7 +5,7 @@ import type { Command, EditorView } from "@codemirror/view";
 import { expect, test } from "vitest";
 import { builtinSnippets, type Snippet } from "../snippets/builtin";
 import { parseSnippet } from "../snippets/parse";
-import { choiceSource, expandTrigger, insertSnippet, leaveSnippet, nextField, prevField, snippetActive, snippets, triggerAt } from "./snippets";
+import { choiceSource, expandTrigger, insertSnippet, leaveSnippet, nextField, prevField, putSnippet, snippetActive, snippets, triggerAt } from "./snippets";
 import { editorLanguage } from "./syntax";
 
 const values = { TITLE: "Plan", DATE: "2026-11-12", TIME: "09:30", CLIPBOARD: "copied" };
@@ -234,6 +234,60 @@ test("a snippet whose first field has choices asks for the list as it goes in", 
   };
   expect(listed("${1|a,b|} $2")).toBe("pending");
   expect(listed("${1:a} $2")).toBeNull();
+});
+
+/** A note whose host answers a clipboard read with `answer`, or fails it. */
+function withClipboard(before: string, answer: string | Error): Editor {
+  const clipboard = (): Promise<string> => (answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer));
+  const note = editor(before);
+  note.state = EditorState.create({
+    doc: note.state.doc,
+    selection: note.state.selection,
+    extensions: [editorLanguage("all"), history(), snippets({ list: () => list, values: () => values, clipboard })],
+  });
+  return note;
+}
+
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("a snippet that prints the clipboard waits for native's answer, then goes in with it", async () => {
+  const note = withClipboard("§", "from another app");
+  putSnippet(note.view, parseSnippet("> $CLIPBOARD\n\n${1:why}"), 0, 0);
+  expect(note.shown()).toBe("§");
+  await settled();
+  expect(note.shown()).toBe("> from another app\n\n[why]");
+});
+
+test("a snippet with no clipboard in it goes in at once and asks native nothing", () => {
+  let asked = 0;
+  const note = editor("§");
+  note.state = EditorState.create({
+    doc: "",
+    extensions: [snippets({ list: () => list, values: () => values, clipboard: () => ((asked += 1), Promise.resolve("x")) })],
+  });
+  putSnippet(note.view, parseSnippet("# $TITLE"), 0, 0);
+  expect([note.shown(), asked]).toEqual(["# Plan§", 0]);
+});
+
+test("a clipboard that cannot be read prints nothing, and the rest of the snippet goes in", async () => {
+  const note = withClipboard("§", new Error("no pasteboard"));
+  putSnippet(note.view, parseSnippet("[$CLIPBOARD] ${1:x}"), 0, 0);
+  await settled();
+  expect(note.shown()).toBe("[] [x]");
+});
+
+test("a note that changed while the clipboard was read keeps its text", async () => {
+  const note = withClipboard("§", "late");
+  putSnippet(note.view, parseSnippet("$CLIPBOARD"), 0, 0);
+  note.type("typed meanwhile");
+  await settled();
+  expect(note.shown()).toBe("typed meanwhile§");
+});
+
+test("a host with no way to read the clipboard prints what its values hold", () => {
+  const note = editor("§");
+  putSnippet(note.view, parseSnippet("[$CLIPBOARD]"), 0, 0);
+  expect(note.shown()).toBe("[copied]§");
 });
 
 test("a snippet's variables print the host's values", () => {

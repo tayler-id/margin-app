@@ -18,7 +18,7 @@ const noteText = (page: Page) =>
 const list = (page: Page) => page.locator(".cm-tooltip-autocomplete");
 const rows = (page: Page) => list(page).locator("li .cm-completionLabel");
 
-const all = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "Mermaid diagram", "Callout"];
+const all = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "SQL block", "Mermaid diagram", "Callout", "Meeting notes", "Spec", "Research", "Journal", "Article"];
 
 test("/ at the start of a line lists every row, in order", async ({ page }) => {
   await open(page, "");

@@ -71,6 +71,7 @@ final class BridgeFixtureTests: XCTestCase {
             "showAuthorship": .showAuthorship(ShowAuthorship(shown: true)),
             "agentProposals": .agentProposals(AgentProposals(list: [AgentProposal(id: 1, client: "codex", why: "The date moved", path: NoteID(relativePath: "Plan.md"), base: "Ship in May.\n", digest: "dp", text: "Ship in June.\n")])),
             "savedCommands": .savedCommands(SavedCommands(list: [SavedCommandRow(id: "ai.saved.Haiku.md", title: "Make a Haiku"), SavedCommandRow(id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title.")])),
+            "templates": .templates(Templates(list: [TemplateRow(name: "Retro", text: "# $TITLE\n\n${1:What went well}\n"), TemplateRow(name: "Empty", text: "")])),
             "showShortcuts": .showShortcuts,
             "showPalette": .showPalette,
             "setAI": .setAI(SetAI(enabled: true, claude: AIClaudeState(model: "claude-opus-5-5", rates: AIRates(input: 4, output: 20, cacheRead: 0.2), pricesDate: "2026-10-06"))),
@@ -96,6 +97,7 @@ final class BridgeFixtureTests: XCTestCase {
             "renameHeading": .renameHeading(RenameHeading(id: NoteID(relativePath: "Journal/Café.md"), epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10)),
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
+            "readClipboard": .readClipboard,
             "aiPrepare": .aiPrepare,
             "aiDependsRead": .aiDependsRead,
             "agentDone": .agentDone(AgentDone(ids: [1, 2])),
@@ -124,12 +126,13 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readNote", "readNote-refused", "renameHeading", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
         try assertFixture("replies/renderHTML.json", decodesTo: RenderedHTML(title: "Café", html: "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>", text: "# Café\n\n```calc\nrent = $1,850\nrent * 2 | $3,700.00\n```\n"))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
+        try assertFixture("replies/readClipboard.json", decodesTo: ClipboardResult(text: "copied in Safari\n"))
         try assertFixture("replies/queryTarget.json", decodesTo: QueryTargetReply(target: QueryTargetInfo(name: "staging", engine: .sqlite, environment: .production, allowWrites: true)))
         try assertFixture("replies/queryTarget-missing.json", decodesTo: QueryTargetReply())
         try assertFixture("replies/runQuery.json", decodesTo: QueryReply(columns: ["id", "title"], rows: [["1", "First"], ["2", nil]]))

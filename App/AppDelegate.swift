@@ -241,6 +241,7 @@ import OSLog
                 await model.sendSettings()
                 await model.sendDefinitions()
                 await model.sendCommands()
+                await model.sendTemplates(reloaded: true)
                 await self?.sendAIState()
                 await model.loadBindings()
                 await model.reopen()
@@ -254,6 +255,7 @@ import OSLog
             await model.sendSettings()
             await model.sendDefinitions()
             await model.sendCommands()
+            await model.sendTemplates()
             await self?.sendAIState()
             await model.loadBindings()
             if let file = model.bindingsFile {
@@ -268,6 +270,8 @@ import OSLog
             }
         }
         editor.onListNotes = { [model] in model.noteIDs }
+        // The one place Margin reads the clipboard itself, and only when a snippet the user put in prints `$CLIPBOARD`.
+        editor.onReadClipboard = { NSPasteboard.general.string(forType: .string) ?? "" }
         editor.onPasteImage = { [model] image in try await model.pasteImage(image) }
         editor.onRenameHeading = { [model, panel] request in
             await model.renameHeading(request) { question in await HeadingRenameSheet.ask(question, over: panel.panel) }
