@@ -5,6 +5,7 @@ import { aiEnabled, keyLabel } from "../commands/registry";
 import type { ExtensionName } from "../flavors/names";
 import { expandSnippet } from "../snippets/expand";
 import { parseSnippet, type SnippetPart } from "../snippets/parse";
+import type { Snippet } from "../snippets/builtin";
 import type { Template } from "../templates/builtin";
 import { putSnippet } from "./snippets";
 import { inside, notProse } from "./wikilinks";
@@ -22,6 +23,8 @@ export interface SlashItem {
   after?: string;
   /** A snippet body. The snippet engine puts it in, so its fields take Tab (M18.3). */
   body?: string;
+  /** A snippet of the user's, already parsed, which goes in where the caret is (M18.5). */
+  parts?: readonly SnippetPart[];
   /** The kicker the row sits under. Rows with none come first. */
   section?: string;
 }
@@ -63,9 +66,22 @@ export function slashRows(query: string, has: (name: ExtensionName) => boolean):
 /** A block after text on its line starts on a line of its own. */
 const gapAfter = (lineBefore: string): string => (lineBefore.trim() === "" ? "" : "\n\n");
 
-/** The snippet a row with a body puts in, or null for a row that has `before` and `after`. */
-export function slashParts({ body }: SlashItem, lineBefore: string): SnippetPart[] | null {
+/** The snippet a row puts in, or null for a row that has `before` and `after`. A body starts on its own line, and the user's snippet goes in as it is. */
+export function slashParts({ body, parts }: SlashItem, lineBefore: string): SnippetPart[] | null {
+  if (parts) return [...parts];
   return body === undefined ? null : parseSnippet(gapAfter(lineBefore) + body);
+}
+
+/**
+ * One row for each of the user's prose snippets whose name or trigger `query` matches, ignoring
+ * case, under the Snippets kicker. A snippet for a fence has no row, since the list never opens
+ * in code.
+ */
+export function snippetRows(query: string, snippets: readonly Snippet[]): SlashItem[] {
+  const wanted = query.toLowerCase();
+  return snippets
+    .filter(({ name, trigger, scope }) => scope === "prose" && (name.toLowerCase().includes(wanted) || trigger.toLowerCase().includes(wanted)))
+    .map(({ name, parts }) => ({ title: name, parts, section: "Snippets" }));
 }
 
 /** One row for each template whose name `query` matches, ignoring case, under the Templates kicker. */
@@ -87,6 +103,9 @@ export function slashInsert(item: SlashItem, lineBefore: string): { insert: stri
   const gap = gapAfter(lineBefore);
   return { insert: gap + before + after, caret: gap.length + before.length };
 }
+
+/** The kickers, in the order their groups come after the block rows. */
+const sections: readonly string[] = ["Snippets", "Templates"];
 
 const typed = /\/[\w -]*$/;
 export { notProse };
@@ -125,7 +144,7 @@ function apply(item: SlashItem) {
  * templates under their kicker. The list filters for itself, since autocomplete's own filter sorts
  * by name and the rows have an order.
  */
-export function slashSource(has: (name: ExtensionName) => boolean, templates: () => readonly Template[] = () => []) {
+export function slashSource(has: (name: ExtensionName) => boolean, templates: () => readonly Template[] = () => [], snippets: () => readonly Snippet[] = () => []) {
   return (context: CompletionContext): CompletionResult | null => {
     const match = context.matchBefore(typed);
     if (!match) return null;
@@ -134,12 +153,12 @@ export function slashSource(has: (name: ExtensionName) => boolean, templates: ()
     if (match.from > line.from && !/\s/.test(before)) return null;
     if (inside(context.state, match.from, notProse)) return null;
     const query = match.text.slice(1);
-    const rows = [...slashRows(query, has), ...templateRows(query, templates())];
+    const rows = [...slashRows(query, has), ...snippetRows(query, snippets()), ...templateRows(query, templates())];
     return {
       from: match.from,
       filter: false,
       options: rows.map(
-        (item): SlashCompletion => ({ label: item.title, apply: apply(item), ...(item.keys ? { keys: item.keys } : {}), ...(item.section ? { section: item.section } : {}) }),
+        (item): SlashCompletion => ({ label: item.title, apply: apply(item), ...(item.keys ? { keys: item.keys } : {}), ...(item.section ? { section: { name: item.section, rank: sections.indexOf(item.section) } } : {}) }),
       ),
     };
   };

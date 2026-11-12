@@ -242,6 +242,7 @@ import OSLog
                 await model.sendDefinitions()
                 await model.sendCommands()
                 await model.sendTemplates(reloaded: true)
+                await model.sendSnippets(reloaded: true)
                 await self?.sendAIState()
                 await model.loadBindings()
                 await model.reopen()
@@ -256,6 +257,7 @@ import OSLog
             await model.sendDefinitions()
             await model.sendCommands()
             await model.sendTemplates()
+            await model.sendSnippets()
             await self?.sendAIState()
             await model.loadBindings()
             if let file = model.bindingsFile {

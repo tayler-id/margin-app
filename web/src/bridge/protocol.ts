@@ -238,6 +238,8 @@ export type NativeToWeb =
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
+  /** `.margin/snippets.json`: its text, or why native could not read it. Neither means the folder has no such file. */
+  | { type: "snippets"; text?: string; problem?: string }
   /** The user's templates, sent when the page is ready and when the folder's templates change. */
   | { type: "templates"; list: TemplateRow[] }
   | { type: "showAuthorship"; shown: boolean }
@@ -636,6 +638,12 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, list: r.objects("list", savedCommand) });
     case "templates":
       return r.done({ type, list: r.objects("list", (row) => ({ name: row.string("name"), text: row.string("text") })) });
+    case "snippets": {
+      const decoded: Extract<NativeToWeb, { type: "snippets" }> = { type };
+      if (r.has("text")) decoded.text = r.string("text");
+      if (r.has("problem")) decoded.problem = r.string("problem");
+      return r.done(decoded);
+    }
     case "showAuthorship":
       return r.done({ type, shown: r.boolean("shown") });
     case "agentProposals":

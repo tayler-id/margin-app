@@ -995,6 +995,20 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.savedCommands(SavedCommands(list: list.map(\.row))))
     }
 
+    /// The snippets file the page holds. The same one is not sent twice, so a folder with no file
+    /// sends nothing unless it has to clear the last folder's.
+    private var snippetsSent = SnippetsFile()
+
+    /// The folder's `.margin/snippets.json`, for the page to read. A page that just reloaded holds none.
+    func sendSnippets(reloaded: Bool = false) async {
+        if reloaded { snippetsSent = SnippetsFile() }
+        var file = SnippetsFile()
+        if let folder { file = await Task.detached { NoteSnippets.read(root: folder) }.value }
+        guard file != snippetsSent else { return }
+        snippetsSent = file
+        _ = try? await editor.send(.snippets(file))
+    }
+
     /// The templates the page holds. The same list is not sent twice, so a page that holds none gets no
     /// empty list, and a folder with none clears what the last folder left.
     private var templatesSent: [TemplateRow] = []
@@ -1511,6 +1525,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 await self?.apply(events, from: store)
                 if events.rescan || events.paths.contains(where: { $0.contains("/.margin/commands/") }) { await self?.sendSavedCommands() }
                 if events.rescan || events.paths.contains(where: { $0.contains("/\(NoteTemplates.folder)/") }) { await self?.sendTemplates() }
+                if events.rescan || events.paths.contains(where: { $0.hasSuffix("/\(NoteSnippets.file)") }) { await self?.sendSnippets() }
                 if events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") }) { self?.startSemanticIndex() }
             }
         }
@@ -1786,6 +1801,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await watch(folder, store: store)
         await sendSavedCommands()
         await sendTemplates()
+        await sendSnippets()
         do {
             let scanned = try await store.scan()
             await reached(.folderScanned)

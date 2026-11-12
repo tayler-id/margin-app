@@ -29,7 +29,8 @@ import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcut
 import { connectTemplates } from "./editor/template-commands";
 import { parseSnippet } from "./snippets/parse";
 import { choiceSource, putSnippet, snippets } from "./editor/snippets";
-import { builtinSnippets } from "./snippets/builtin";
+import { builtinSnippets, type Snippet } from "./snippets/builtin";
+import { snippetsFrom } from "./snippets/user";
 import { snippetValues } from "./snippets/values";
 import { allTemplates, type Template } from "./templates/builtin";
 import { acrossDone, acrossText } from "./ai/across";
@@ -450,9 +451,11 @@ async function listNotes(): Promise<readonly string[]> {
 
 /** The files in `.margin/templates/`, as native last sent them. */
 let userTemplates: readonly Template[] = [];
+/** The snippets of `.margin/snippets.json`, or none while the file is missing or cannot be used. */
+let userSnippets: readonly Snippet[] = [];
 
 const completion = autocompletion({
-  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates)), calcNameSource(), choiceSource],
+  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates), () => userSnippets), calcNameSource(), choiceSource],
   icons: false,
   interactionDelay: 0,
   addToOptions: [slashKeycaps],
@@ -467,7 +470,8 @@ const images = imageInput({
 
 const imagesUnderLines = inlineImages(() => current.id);
 const snippetEngine = snippets({
-  list: () => builtinSnippets,
+  // The user's come last, so one of theirs takes a trigger a built-in snippet has.
+  list: () => [...builtinSnippets, ...userSnippets],
   values: () => snippetValues(titleOf(current.id).title, new Date()),
   clipboard: async () => decodeClipboardResult(await post({ type: "readClipboard" })).text,
 });
@@ -814,6 +818,12 @@ connect((message: NativeToWeb) => {
       authorshipShown = message.shown;
       view.dispatch({ effects: showAuthorship.of(message.shown) });
       return null;
+    case "snippets": {
+      const { snippets, notice } = snippetsFrom(message);
+      userSnippets = snippets;
+      if (notice !== undefined) showToast(notice);
+      return null;
+    }
     case "templates":
       // The editor counts a line end as one character, so a file saved with \r\n would put every field after it too far along.
       userTemplates = message.list.map(({ name, text }) => ({ name, body: text.replace(/\r\n?/g, "\n") }));

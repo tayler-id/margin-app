@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { ExtensionName } from "../flavors/names";
-import { slashInsert, slashItems, slashParts, slashRows, templateRows } from "./slash";
+import { parseSnippet } from "../snippets/parse";
+import { slashInsert, slashItems, slashParts, slashRows, snippetRows, templateRows } from "./slash";
 
 const every = () => true;
 const titles = (query: string, has: (name: ExtensionName) => boolean = every) => slashRows(query, has).map(({ title }) => title);
@@ -126,6 +127,37 @@ test("a template row carries fields for the engine", () => {
     { kind: "text", text: "\n\n" },
     { kind: "field", index: 1, default: "who" },
   ]);
+});
+
+const yours = [
+  { name: "Signature", trigger: "sig", scope: "prose" as const, parts: parseSnippet("Best,\n${1:Tayler}") },
+  { name: "Select", trigger: "sel", scope: { fence: "sql" }, parts: parseSnippet("SELECT 1;") },
+  { name: "Divider line", trigger: "", scope: "prose" as const, parts: parseSnippet("---") },
+];
+
+test("each of the user's prose snippets is a row under Snippets, and one for a fence is not", () => {
+  expect(snippetRows("", yours).map(({ title, section }) => [title, section])).toEqual([
+    ["Signature", "Snippets"],
+    ["Divider line", "Snippets"],
+  ]);
+});
+
+test("typing filters the snippets by name or by trigger, ignoring case", () => {
+  expect(snippetRows("SIG", yours).map(({ title }) => title)).toEqual(["Signature"]);
+  expect(snippetRows("line", yours).map(({ title }) => title)).toEqual(["Divider line"]);
+  expect(snippetRows("sel", yours)).toEqual([]);
+  const regards = [{ name: "Regards", trigger: "bye", scope: "prose" as const, parts: parseSnippet("Kind regards") }];
+  expect(snippetRows("BYE", regards).map(({ title }) => title)).toEqual(["Regards"]);
+  expect(snippetRows("zzz", yours)).toEqual([]);
+});
+
+test("a snippet row goes in where the caret is, with no blank line before it", () => {
+  const [row] = snippetRows("sig", yours);
+  expect(row && slashParts(row, "Some words ")).toEqual([
+    { kind: "text", text: "Best,\n" },
+    { kind: "field", index: 1, default: "Tayler" },
+  ]);
+  expect(row && slashInsert(row, "Some words ")).toEqual({ insert: "Best,\nTayler", caret: 6 });
 });
 
 test("a block after text on the line starts on a line of its own", () => {

@@ -84,6 +84,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   showAuthorship: { type: "showAuthorship", shown: true },
   agentProposals: { type: "agentProposals", list: [{ id: 1, client: "codex", why: "The date moved", path: "Plan.md", base: "Ship in May.\n", digest: "dp", text: "Ship in June.\n" }] },
   savedCommands: { type: "savedCommands", list: [{ id: "ai.saved.Haiku.md", title: "Make a Haiku" }, { id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title." }] },
+  snippets: { type: "snippets", text: '{"version": 1, "snippets": [{"name": "Signature", "trigger": "sig", "body": "Best"}]}\n' },
   templates: { type: "templates", list: [{ name: "Retro", text: "# $TITLE\n\n${1:What went well}\n" }, { name: "Empty", text: "" }] },
   setAI: { type: "setAI", enabled: true, claude: { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" } },
   aiText: { type: "aiText", run: 7, text: "The " },
@@ -188,6 +189,12 @@ describe("bridge fixtures", () => {
 });
 
 const row = { id: "native.focusSearch", title: "Find Notes", place: "panel", group: "Note", defaultKeys: [{ key: "l", mods: ["cmd"] }] };
+
+test("a snippets message holds the file's text, why native could not read it, or neither when there is no file", () => {
+  expect(decodeNativeToWeb({ type: "snippets" })).toEqual({ type: "snippets" });
+  expect(decodeNativeToWeb({ type: "snippets", problem: "It is not UTF-8 text." })).toEqual({ type: "snippets", problem: "It is not UTF-8 text." });
+  expect(() => decodeNativeToWeb({ type: "snippets", text: 5 })).toThrow("text must be a string");
+});
 
 test("bindings with a bad chord are refused, and null is an unbind", () => {
   expect(() => decodeNativeToWeb({ type: "bindings", bindings: { "editor.bold": [{ key: "b", mods: ["hyper"] }] } })).toThrow("mods must hold only");

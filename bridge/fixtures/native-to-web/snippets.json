@@ -1,0 +1,4 @@
+{
+  "type": "snippets",
+  "text": "{\"version\": 1, \"snippets\": [{\"name\": \"Signature\", \"trigger\": \"sig\", \"body\": \"Best\"}]}\n"
+}
