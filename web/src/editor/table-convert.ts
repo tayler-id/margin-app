@@ -1,7 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorSelection, type EditorState, type Line } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
-import { parseDelimited, printCsv, rowsOfTable, tableOf } from "../tables/csv";
+import { endsInQuotes, parseDelimited, printCsv, rowsOfTable, tableOf } from "../tables/csv";
 import { tableRowsAt } from "./tables";
 
 /** What the conversions need from the page: a line for the user when there is nothing to convert. */
@@ -58,9 +58,33 @@ function textStart(state: EditorState, line: Line): number {
 /** A line with nothing on it but the indent and quote marks it sits under. */
 const blank = (line: Line): boolean => /^[ \t>]*$/.test(line.text);
 
+/** Whether the parser found a node of such a name on the line. */
+function lineHas(state: EditorState, line: Line, named: (name: string) => boolean): boolean {
+  let found = false;
+  (ensureSyntaxTree(state, line.to, 200) ?? syntaxTree(state)).iterate({
+    from: line.from,
+    to: line.to,
+    enter: (node) => {
+      found ||= named(node.name);
+    },
+  });
+  return found;
+}
+
+/** A line that starts a list item, which is a block of its own whatever stands above it. */
+const startsItem = (state: EditorState, line: Line): boolean => lineHas(state, line, (name) => name === "ListMark");
+
+/** A `#` heading, which is a block of one line. */
+const heading = (state: EditorState, line: Line): boolean => lineHas(state, line, (name) => name.startsWith("ATXHeading"));
+
+/** A line of text that a table must stand a blank line away from, or the two would run together. */
+const runsOn = (state: EditorState, line: Line): boolean => !blank(line) && !heading(state, line);
+
 /**
  * The lines Convert CSV or TSV to Table reads: the selection's lines, or with no selection the
- * lines around the caret up to a blank line each way. Null with the caret on a blank line.
+ * lines around the caret. Those stop at a blank line and at a heading each way, start no higher
+ * than the line that starts the caret's list item, and end before the next item. On a heading
+ * they are that line alone. Null with the caret on a blank line.
  */
 function linesToConvert(state: EditorState): readonly [Line, Line] | null {
   const { doc } = state;
@@ -70,8 +94,9 @@ function linesToConvert(state: EditorState): readonly [Line, Line] | null {
   let last = doc.lineAt(!empty && doc.lineAt(to).from === to ? to - 1 : to);
   if (!empty) return [first, last];
   if (blank(first)) return null;
-  while (first.number > 1 && !blank(doc.line(first.number - 1))) first = doc.line(first.number - 1);
-  while (last.number < doc.lines && !blank(doc.line(last.number + 1))) last = doc.line(last.number + 1);
+  if (heading(state, first)) return [first, last];
+  while (first.number > 1 && !startsItem(state, first) && runsOn(state, doc.line(first.number - 1))) first = doc.line(first.number - 1);
+  while (last.number < doc.lines && runsOn(state, doc.line(last.number + 1)) && !startsItem(state, doc.line(last.number + 1))) last = doc.line(last.number + 1);
   return [first, last];
 }
 
@@ -88,7 +113,8 @@ function put(view: EditorView, changes: { from: number; to: number; insert: stri
 /**
  * Convert CSV or TSV to Table (M19.3). The first row becomes the header, and the first header
  * cell is selected, as Tab selects a cell it arrives in. Text right above or below gets a blank
- * line between it and the table, which a table needs to be one.
+ * line between it and the table, which a table needs to be one. A heading and a list item do not,
+ * since each is a block of its own.
  */
 export const tableFromDelimited: Command = (view) => {
   const { state } = view;
@@ -98,6 +124,10 @@ export const tableFromDelimited: Command = (view) => {
   }
   const lines = linesToConvert(state);
   const block = lines && blockOf(state, textStart(state, lines[0]), lines[1]);
+  if (block && endsInQuotes(block.text)) {
+    host?.notice("A quoted field does not close in these lines. Select through its closing quote.");
+    return true;
+  }
   const rows = block && parseDelimited(block.text);
   if (!lines || !block || !rows) {
     host?.notice("Margin needs a comma or a tab in the first line to make a table.");
@@ -107,8 +137,10 @@ export const tableFromDelimited: Command = (view) => {
   // A blank line in a quote is its marks alone, with no space after the last.
   const gap = block.prefix.trimEnd();
   // A first line with a list mark starts a block of its own, so only a line that continues the text above needs the gap.
-  const above = first.number > 1 && !blank(state.doc.line(first.number - 1)) && state.sliceDoc(first.from, block.from) === block.prefix ? `${gap}\n${block.prefix}` : "";
-  const below = last.number < state.doc.lines && !blank(state.doc.line(last.number + 1)) ? `\n${gap}` : "";
+  const above = first.number > 1 && runsOn(state, state.doc.line(first.number - 1)) && state.sliceDoc(first.from, block.from) === block.prefix ? `${gap}\n${block.prefix}` : "";
+  // A blank line before the next list item would spread the list out, and the item ends the table without one.
+  const next = last.number < state.doc.lines ? state.doc.line(last.number + 1) : null;
+  const below = next && runsOn(state, next) && !startsItem(state, next) ? `\n${gap}` : "";
   const from = above === "" ? block.from : first.from;
   return put(view, { from, to: block.to, insert: `${above}${under(block, tableOf(rows))}${below}` }, (after) => {
     const cell = tableRowsAt(after, from + above.length)?.rows[0]?.cells[0];

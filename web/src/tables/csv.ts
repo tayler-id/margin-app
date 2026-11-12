@@ -47,10 +47,14 @@ function parseCsv(text: string): string[][] {
   return [...rows, [...row, field]];
 }
 
-/** Whether the first row holds a tab outside a quoted field, reading quotes as CSV does. */
-function tabbed(text: string): boolean {
+/**
+ * What reading the text's quotes as CSV finds: a tab outside a quoted field in the first row,
+ * which makes the text tab-separated, or the text ending inside a quoted field.
+ */
+function readQuotes(text: string): { tabbed: boolean; open: boolean } {
   let quoted = false;
   let fieldStart = true;
+  let firstRow = true;
   for (let at = 0; at < text.length; at += 1) {
     const char = text[at];
     if (quoted) {
@@ -58,12 +62,20 @@ function tabbed(text: string): boolean {
       else if (char === '"') quoted = false;
       continue;
     }
-    if (char === "\t") return true;
-    if (char === "\n") return false;
+    if (char === "\t" && firstRow) return { tabbed: true, open: false };
+    if (char === "\n") firstRow = false;
     if (char === '"' && fieldStart) quoted = true;
-    fieldStart = char === ",";
+    fieldStart = char === "," || char === "\n";
   }
-  return false;
+  return { tabbed: false, open: quoted };
+}
+
+/**
+ * Whether comma-separated text ends inside a quoted field, so its last field's closing quote is
+ * somewhere past it. Reading such text would drop the quote that opened the field.
+ */
+export function endsInQuotes(text: string): boolean {
+  return readQuotes(text).open;
 }
 
 /**
@@ -73,7 +85,7 @@ function tabbed(text: string): boolean {
  */
 export function parseDelimited(text: string): string[][] | null {
   const lines = text.replace(/\r\n?/g, "\n");
-  const rows = tabbed(lines) ? lines.split("\n").map((line) => line.split("\t")) : parseCsv(lines);
+  const rows = readQuotes(lines).tabbed ? lines.split("\n").map((line) => line.split("\t")) : parseCsv(lines);
   while (rows.at(-1)?.join("") === "" && (rows.at(-1)?.length ?? 0) === 1) rows.pop();
   return (rows[0]?.length ?? 0) >= 2 ? rows : null;
 }

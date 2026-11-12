@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { cellOf, parseDelimited, printCsv, rowsOfTable, tableOf, textOf } from "./csv";
+import { cellOf, endsInQuotes, parseDelimited, printCsv, rowsOfTable, tableOf, textOf } from "./csv";
 import { randomRows, seeded } from "./random-rows";
 
 const folder = join(import.meta.dirname, "fixtures");
@@ -109,6 +109,11 @@ test("a field that holds a tab is quoted, and a quoted tab in the first row leav
     ["x", 'a "q"\tb'],
     ["1", "2"],
   ]);
+  // Only the first row decides. A bare tab in a later row is a character of its field.
+  expect(parseDelimited("a,b\nc\td,e")).toEqual([
+    ["a", "b"],
+    ["c\td", "e"],
+  ]);
   // A quote in the middle of a field opens nothing, so the tab after it is a bare one.
   expect(parseDelimited('5" nail\tx\na\tb')).toEqual([
     ['5" nail', "x"],
@@ -171,6 +176,16 @@ test("a row with no pipe at its end keeps a last cell that ends in an escaped pi
     ["a", "b|"],
     ["c", ""],
   ]);
+});
+
+test("text ends inside a quoted field when a quote that opens one has no partner", () => {
+  expect(endsInQuotes('a,b\n"x')).toBe(true);
+  expect(endsInQuotes('a,"b ""c""')).toBe(true);
+  expect(endsInQuotes('a,b\n"x\n\ny",z')).toBe(false);
+  expect(endsInQuotes('a,"b"\n"c",d')).toBe(false);
+  expect(endsInQuotes('5" nail,b')).toBe(false);
+  // Tab-separated text has no quoting, so a quote there opens nothing.
+  expect(endsInQuotes('a\t"b\nc\td')).toBe(false);
 });
 
 test("a quote in the middle of an unquoted field is that character", () => {

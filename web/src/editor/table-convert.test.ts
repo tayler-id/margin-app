@@ -44,6 +44,7 @@ function run(name: string, before: string): { took: boolean; text: string } {
 const toTable = "table.fromDelimited";
 const toCsv = "table.toCsv";
 const needsMark = "Margin needs a comma or a tab in the first line to make a table.";
+const openQuote = "A quoted field does not close in these lines. Select through its closing quote.";
 
 test("the lines around the caret, up to a blank line each way, become a table with its first header cell selected", () => {
   expect(run(toTable, "intro\n\nName,Qty\napp§les,3\n\nafter")).toEqual({ took: true, text: "intro\n\n| [Name] | Qty |\n| --- | --- |\n| apples | 3 |\n\nafter" });
@@ -74,6 +75,36 @@ test("a table made in a quote or a list item stays in it", () => {
   expect(run(toTable, "> intro\n>\n> a,b\n> c§,d\n>\n> after")).toEqual({ took: true, text: "> intro\n>\n> | [a] | b |\n> | --- | --- |\n> | c | d |\n>\n> after" });
   // A list mark starts a block of its own, so the item above needs no blank line, and the mark stays.
   expect(run(toTable, "- one\n§- a,b\n  c,d§")).toEqual({ took: true, text: "- one\n- | [a] | b |\n  | --- | --- |\n  | c | d |" });
+});
+
+test("with no selection the lines stay inside the caret's list item, and the items around it keep their lines", () => {
+  expect(run(toTable, "- a,1\n- b§,2\n- c,3")).toEqual({ took: true, text: "- a,1\n- | [b] | 2 |\n  | --- | --- |\n- c,3" });
+  expect(run(toTable, "- x\n- a,1\n  b§,2\n- c,3")).toEqual({ took: true, text: "- x\n- | [a] | 1 |\n  | --- | --- |\n  | b | 2 |\n- c,3" });
+  // Lines above a list stop at its first item, which keeps its line and gets no blank line.
+  expect(run(toTable, "a,b\nc§,d\n- item")).toEqual({ took: true, text: "| [a] | b |\n| --- | --- |\n| c | d |\n- item" });
+});
+
+test("a heading is a block of its own, so CSV right under one converts and CSV right above one stops there", () => {
+  expect(run(toTable, "## Budget\nitem,cost\nrent§,1200")).toEqual({ took: true, text: "## Budget\n| [item] | cost |\n| --- | --- |\n| rent | 1200 |" });
+  expect(run(toTable, "a,b\nc§,d\n## Next")).toEqual({ took: true, text: "| [a] | b |\n| --- | --- |\n| c | d |\n## Next" });
+  // On the heading's own line, that line is all the command takes.
+  expect(run(toTable, "intro\n# a§,b\nc,d")).toEqual({ took: true, text: "intro\n\n| [# a] | b |\n| --- | --- |\n\nc,d" });
+  expect(notices).toEqual([]);
+});
+
+test("lines that end inside a quoted field are left as they are, and the user is told to select through its end", () => {
+  const cut = 'a§,b\n"x\n\ny",z';
+  expect(run(toTable, cut)).toEqual({ took: true, text: cut });
+  expect(run(toTable, '§a,b\n"x§\n\ny",z')).toEqual({ took: true, text: '[a,b\n"x]\n\ny",z' });
+  expect(notices).toEqual([openQuote, openQuote]);
+  // With all of the field's lines selected, the same text converts.
+  expect(run(toTable, '§a,b\n"x\n\ny",z§')).toEqual({ took: true, text: "| [a] | b |\n| --- | --- |\n| x<br><br>y | z |" });
+});
+
+test("a table of one column makes CSV with no comma, which does not convert back", () => {
+  expect(run(toCsv, "| a |\n| --- |\n| 1§ |")).toEqual({ took: true, text: "[a\n1]" });
+  expect(run(toTable, "§a\n1§")).toEqual({ took: true, text: "[a\n1]" });
+  expect(notices).toEqual([needsMark]);
 });
 
 test("where the lines written are not read as a table, as in a code block, the caret goes to their start", () => {

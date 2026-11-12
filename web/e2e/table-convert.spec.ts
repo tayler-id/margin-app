@@ -90,6 +90,26 @@ test("text with no comma or tab in its first line stays, and a toast says what a
   expect(await text()).toBe("just a sentence\n");
 });
 
+test("CSV right under a heading converts, and the heading keeps its line", async ({ page }) => {
+  const text = await open(page, "## Budget\nitem,cost\nrent§,1200\n");
+  await receive(page, { type: "runCommand", name: "table.fromDelimited" });
+  expect(await text()).toBe("## Budget\n| item | cost |\n| --- | --- |\n| rent | 1200 |\n");
+  expect(await selected(page)).toBe("item");
+});
+
+test("in a list the conversion stays inside the caret's item", async ({ page }) => {
+  const text = await open(page, "- a,1\n- b§,2\n- c,3\n");
+  await receive(page, { type: "runCommand", name: "table.fromDelimited" });
+  expect(await text()).toBe("- a,1\n- | b | 2 |\n  | --- | --- |\n- c,3\n");
+});
+
+test("lines that end inside a quoted field stay as they are, and a toast says to select through the closing quote", async ({ page }) => {
+  const text = await open(page, 'a§,b\n"x\n\ny",z\n');
+  await receive(page, { type: "runCommand", name: "table.fromDelimited" });
+  await expect(toast(page)).toHaveText("A quoted field does not close in these lines. Select through its closing quote.");
+  expect(await text()).toBe('a,b\n"x\n\ny",z\n');
+});
+
 test("with the caret in a table, converting to a table leaves it alone and a toast says why", async ({ page }) => {
   const text = await open(page, "| a, b | c |\n| --- | --- |\n| d§ | e |");
   await receive(page, { type: "runCommand", name: "table.fromDelimited" });
