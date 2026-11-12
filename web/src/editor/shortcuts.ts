@@ -22,6 +22,7 @@ import { openPropertiesSheet } from "./properties-sheet";
 import { runSqlBlock } from "./query";
 import { leaveSnippet } from "./snippets";
 import { shiftTab, tab } from "./tab";
+import { tableCommands } from "./table-commands";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 
@@ -88,6 +89,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "database.importSchema": { run: importSchema },
   "database.compare": { run: compareWithDatabase },
   "note.properties": { run: openPropertiesSheet },
+  ...Object.fromEntries(Object.entries(tableCommands).map(([id, run]) => [id, { run: editing(run) }])),
 };
 
 /** The command table with each row's command, as the shortcut sheet lists it. */

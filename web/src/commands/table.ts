@@ -1,7 +1,7 @@
 import type { CommandId, CommandSpec, KeyChord, Mod } from "./keys";
 
 /** The sheet's and the palette's groups in reading order, the ones used most first. */
-export const groupOrder: readonly string[] = ["Note", "Templates", "View", "Window", "Edit", "Search field", "Format", "Blocks", "Lists", "Links", "Find", "AI", "Margin"];
+export const groupOrder: readonly string[] = ["Note", "Templates", "View", "Window", "Edit", "Search field", "Format", "Blocks", "Lists", "Tables", "Links", "Find", "AI", "Margin"];
 
 const chord = (key: string, ...mods: Mod[]): KeyChord => ({ key, mods });
 
@@ -29,6 +29,30 @@ export const calcCommands: readonly CommandSpec[] = [
   { id: "calc.copyUnformattedAnswer" as CommandId, title: "Copy Unformatted Answer", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
   { id: "calc.copyWithAnswers" as CommandId, title: "Copy with Answers", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
   { id: "calc.insertAnswer" as CommandId, title: "Insert Answer", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
+];
+
+const tableRow = (id: string, title: string): CommandSpec => ({ id: `table.${id}` as CommandId, title, place: "editor", owner: "web", group: "Tables", defaultKeys: [] });
+
+/** The table commands (M19.2). They act on the table the caret is in, and have no default key, so they live in the palette. */
+export const tableCommandSpecs: readonly CommandSpec[] = [
+  tableRow("insertRowAbove", "Add Table Row Above"),
+  tableRow("insertRowBelow", "Add Table Row Below"),
+  tableRow("deleteRow", "Delete Table Row"),
+  tableRow("duplicateRow", "Duplicate Table Row"),
+  tableRow("moveRowUp", "Move Table Row Up"),
+  tableRow("moveRowDown", "Move Table Row Down"),
+  tableRow("insertColumnLeft", "Add Table Column Before"),
+  tableRow("insertColumnRight", "Add Table Column After"),
+  tableRow("deleteColumn", "Delete Table Column"),
+  tableRow("duplicateColumn", "Duplicate Table Column"),
+  tableRow("moveColumnLeft", "Move Table Column Left"),
+  tableRow("moveColumnRight", "Move Table Column Right"),
+  tableRow("alignLeft", "Align Table Column Left"),
+  tableRow("alignCenter", "Align Table Column Center"),
+  tableRow("alignRight", "Align Table Column Right"),
+  tableRow("alignNone", "Clear Table Column Alignment"),
+  tableRow("sortAscending", "Sort Table by Column, Ascending"),
+  tableRow("sortDescending", "Sort Table by Column, Descending"),
 ];
 
 /** M16's commands with no default key, which live in the palette. */

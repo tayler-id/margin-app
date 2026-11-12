@@ -7,7 +7,8 @@ import { slashItems } from "../editor/slash";
 import { builtinTemplates } from "../templates/builtin";
 import { allCommands, keyLabel, resolvedKeys, setNativeCommands, setTemplateNames, setUserBindings, templateOf } from "./registry";
 import { resolveKeys } from "./keys";
-import { calcCommands, databaseCommands, editorCommands, noteCommands, structureCommands } from "./table";
+import { tableCommands } from "../editor/table-commands";
+import { calcCommands, databaseCommands, editorCommands, noteCommands, structureCommands, tableCommandSpecs } from "./table";
 
 afterEach(() => {
   setNativeCommands([]);
@@ -157,4 +158,31 @@ test("the popover's tooltips follow a rebind", () => {
   expect(bold?.keys).toBe("⌘B");
   setUserBindings({ version: 1, bindings: { "editor.bold": [{ key: "j", mods: ["cmd"] }] } });
   expect(bold?.keys).toBe("⌘J");
+});
+
+test("each table command is in the table with a title that names the table, and the page can run it", () => {
+  expect(tableCommandSpecs.map(({ id }) => id as string)).toEqual(Object.keys(tableCommands));
+  expect(tableCommandSpecs.map(({ title }) => title)).toEqual([
+    "Add Table Row Above",
+    "Add Table Row Below",
+    "Delete Table Row",
+    "Duplicate Table Row",
+    "Move Table Row Up",
+    "Move Table Row Down",
+    "Add Table Column Before",
+    "Add Table Column After",
+    "Delete Table Column",
+    "Duplicate Table Column",
+    "Move Table Column Left",
+    "Move Table Column Right",
+    "Align Table Column Left",
+    "Align Table Column Center",
+    "Align Table Column Right",
+    "Clear Table Column Alignment",
+    "Sort Table by Column, Ascending",
+    "Sort Table by Column, Descending",
+  ]);
+  expect(tableCommandSpecs.every(({ group, place, owner, defaultKeys }) => group === "Tables" && place === "editor" && owner === "web" && defaultKeys.length === 0)).toBe(true);
+  expect(tableCommandSpecs.map(({ id }) => hasEditorCommand(id))).toEqual(Array(18).fill(true));
+  expect(allCommands().filter(({ group }) => group === "Tables").length).toBe(18);
 });

@@ -5,14 +5,14 @@ import type { Command, EditorView } from "@codemirror/view";
 type Node = ReturnType<typeof syntaxTree>["topNode"];
 
 /** One cell of a row: what to select on arriving in it, and where its space between the pipes ends. */
-interface Cell {
+export interface Cell {
   readonly from: number;
   readonly to: number;
   readonly end: number;
 }
 
 /** A header or body row that has a cell. A line that is only a pipe has none, and the keys pass over it. */
-interface Row {
+export interface Row {
   readonly from: number;
   readonly to: number;
   readonly cells: readonly [Cell, ...Cell[]];
@@ -20,15 +20,21 @@ interface Row {
 
 const lastOf = (cells: Row["cells"]): Cell => cells[cells.length - 1] ?? cells[0];
 
-/** The table the caret is in, without its line of dashes, and the caret's row and cell. */
-interface Place {
+/** A pipe table: its header and body rows, and its line of dashes between them. */
+export interface TableRows {
   readonly rows: readonly Row[];
+  readonly dashes: { readonly from: number; readonly to: number };
+  readonly from: number;
+  /** Where the table ends, which is its line of dashes when it has no body row yet. */
+  readonly end: number;
+}
+
+/** The table the caret is in, and the caret's row and cell. */
+export interface Place extends TableRows {
   readonly row: number;
   readonly cell: number;
   /** How many cells the header has, which is how many a new row gets. */
   readonly columns: number;
-  /** Where the table ends, which is its line of dashes when it has no body row yet. */
-  readonly end: number;
 }
 
 /**
@@ -62,21 +68,30 @@ function tableNode(state: EditorState, pos: number): Node | null {
   return null;
 }
 
-function tableAt(state: EditorState): Place | null {
-  const { from, to, head } = state.selection.main;
-  const table = tableNode(state, head);
+/** The table that holds `pos`, or null when there is none there or it has no line of dashes yet. */
+export function tableRowsAt(state: EditorState, pos: number): TableRows | null {
+  const table = tableNode(state, pos);
   if (!table) return null;
   const rows: Row[] = [];
+  let dashes: TableRows["dashes"] | undefined;
   for (let child = table.firstChild; child; child = child.nextSibling) {
+    if (child.name === "TableDelimiter") dashes = { from: child.from, to: child.to };
     if (child.name !== "TableHeader" && child.name !== "TableRow") continue;
     const [first, ...rest] = cellsOf(state, child);
     if (first) rows.push({ from: child.from, to: child.to, cells: [first, ...rest] });
   }
-  const row = rows.findIndex((each) => each.from <= from && to <= each.to);
-  const cells = rows[row]?.cells;
+  return dashes ? { rows, dashes, from: table.from, end: table.to } : null;
+}
+
+export function tableAt(state: EditorState): Place | null {
+  const { from, to, head } = state.selection.main;
+  const table = tableRowsAt(state, head);
+  if (!table) return null;
+  const row = table.rows.findIndex((each) => each.from <= from && to <= each.to);
+  const cells = table.rows[row]?.cells;
   if (!cells) return null;
   const cell = cells.findIndex((each) => head <= each.end);
-  return { rows, row, cell: cell < 0 ? cells.length - 1 : cell, columns: rows[0]?.cells.length ?? cells.length, end: table.to };
+  return { ...table, row, cell: cell < 0 ? cells.length - 1 : cell, columns: table.rows[0]?.cells.length ?? cells.length };
 }
 
 /** Whether the selection sits in one header or body row of a pipe table, so Tab, ⇧Tab and Enter are the table's (M19.1). */
@@ -90,7 +105,7 @@ function select(view: EditorView, cell: Cell): boolean {
 }
 
 /** What a line of the table starts with before its first cell: the indent and quote marks the table sits under. */
-function prefixOf(line: { text: string }): string {
+export function prefixOf(line: { text: string }): string {
   return /^[ \t>]*/.exec(line.text)?.[0] ?? "";
 }
 

@@ -2,7 +2,7 @@ import type { KeyChordRow, NativeCommand, ResolvedKeys, SavedCommandRow } from "
 import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resolution, resolveKeys, type UserBindings } from "./keys";
 import { aiCommands } from "../ai/commands";
 import { builtinTemplates } from "../templates/builtin";
-import { calcCommands, databaseCommands, editorCommands, groupOrder, noteCommands, structureCommands } from "./table";
+import { calcCommands, databaseCommands, editorCommands, groupOrder, noteCommands, structureCommands, tableCommandSpecs } from "./table";
 
 let native: readonly CommandSpec[] = [];
 let aiOn = false;
@@ -15,7 +15,7 @@ let current: Resolution | undefined;
 export function allCommands(): readonly CommandSpec[] {
   const yours = saved.map(({ id, title }): CommandSpec => ({ id: id as CommandId, title, place: "editor", owner: "web", group: "AI", defaultKeys: [] }));
   const fromTemplates = templates.map((name): CommandSpec => ({ id: (templatePrefix + name) as CommandId, title: `New ${name}`, place: "editor", owner: "web", group: "Templates", defaultKeys: [] }));
-  return [...native, ...editorCommands, ...noteCommands, ...fromTemplates, ...databaseCommands, ...calcCommands, ...structureCommands, ...(aiOn ? [...aiCommands, ...yours] : [])];
+  return [...native, ...editorCommands, ...noteCommands, ...fromTemplates, ...databaseCommands, ...calcCommands, ...structureCommands, ...tableCommandSpecs, ...(aiOn ? [...aiCommands, ...yours] : [])];
 }
 
 export function resolved(): Resolution {
