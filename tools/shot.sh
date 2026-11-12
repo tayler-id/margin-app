@@ -7,7 +7,8 @@
 # folder, FOLDER=<name> against a copy of tools/shot-folders/<name>/ instead of tools/shot-notes/,
 # SEARCH=<text> types into the search field, and MARKS=1 turns hidden syntax off. DATABASE=<file.sql>
 # builds a SQLite file from that seed in the shot's folder and adds it as the connection "probe",
-# and QUERY=<text> runs the SQL block that holds the text against it.
+# and QUERY=<text> runs the SQL block that holds the text against it. WRITES=1 lets that connection
+# write, so a write shows its sheet where it would otherwise be refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -79,6 +80,7 @@ if [[ -n "${DATABASE:-}" ]]; then
   find+=(-MarginDatabase "$notes/.probe.sqlite")
 fi
 [[ -n "${QUERY:-}" ]] && find+=(-MarginRunQuery "$QUERY")
+[[ -n "${WRITES:-}" ]] && find+=(-MarginDatabaseWrites)
 # WIDTH=<pt> opens the panel at that width, no narrower than its 480-point minimum.
 [[ -n "${WIDTH:-}" ]] && find+=(-MarginPanelWidth "$WIDTH")
 "$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" ${find[@]+"${find[@]}"} > /dev/null 2>&1 &

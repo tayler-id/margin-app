@@ -14,6 +14,8 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertEqual(options.queryLog, URL(fileURLWithPath: "/tmp/rows.txt"))
         let plain = LaunchOptions(arguments: ["Margin", "-MarginDatabase"])
         XCTAssertNil(plain.probeDatabase)
+        XCTAssertFalse(plain.probeWrites, "the probe connection is read-only unless a shot asks")
+        XCTAssertTrue(LaunchOptions(arguments: ["Margin", "-MarginDatabase", "/tmp/probe.db", "-MarginDatabaseWrites"]).probeWrites)
         XCTAssertNil(plain.runQuery)
         XCTAssertNil(plain.queryLog)
     }

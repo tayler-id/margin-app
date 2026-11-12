@@ -46,6 +46,8 @@ struct LaunchOptions: Equatable, Sendable {
     var webProcessOutput: URL?
     /// A SQLite file an isolated run holds as a read-only connection named probe, for the memory probe.
     var probeDatabase: String?
+    /// Whether the probe connection allows writes, so a shot can show the sheet a write asks through.
+    var probeWrites = false
     /// Runs the sql block holding this text once the note at launch is open, for the memory probe.
     var runQuery: String?
     /// Where each query's row count goes as it reaches the page, so the memory probe knows a result showed.
@@ -106,6 +108,7 @@ struct LaunchOptions: Equatable, Sendable {
         if let flag = arguments.firstIndex(of: "-MarginDatabase"), arguments.indices.contains(flag + 1) {
             probeDatabase = arguments[flag + 1]
         }
+        probeWrites = arguments.contains("-MarginDatabaseWrites")
         if let flag = arguments.firstIndex(of: "-MarginRunQuery"), arguments.indices.contains(flag + 1) {
             runQuery = arguments[flag + 1]
         }

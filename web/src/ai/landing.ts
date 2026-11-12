@@ -7,9 +7,13 @@ export interface Landing {
   frame: (reply: string) => string;
 }
 
-/** New text goes below the line that ends what it came from, with a blank line each side. */
+/**
+ * New text goes below the line that ends what it came from, with a blank line each side. A caret in
+ * the front matter, which is where a note with front matter opens, counts as the front matter's
+ * end, so the text lands under it and not in it.
+ */
 export function below(doc: string, at: number): Landing {
-  const last = doc.slice(0, at).trimEnd().length;
+  const last = doc.slice(0, Math.max(at, frontMatterEnd(doc))).trimEnd().length;
   const newline = doc.indexOf("\n", last);
   const end = newline < 0 ? doc.length : newline;
   const next = doc.slice(end + 1).split("\n", 1)[0] ?? "";

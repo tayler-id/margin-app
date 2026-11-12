@@ -51,7 +51,7 @@ import OSLog
         databases = DatabaseController(store: ConnectionStore(file: isolated ? nil : ConnectionStore.standardFile, passwords: isolated ? MemoryPasswords() : KeychainPasswords()))
         #if DEBUG || PERF_PROBES
         if isolated, let path = launchOptions.probeDatabase {
-            try? databases.store.add(Connection(id: UUID(), name: "probe", engine: .sqlite, host: "", port: nil, database: path, user: nil, environment: .development), password: nil)
+            try? databases.store.add(Connection(id: UUID(), name: "probe", engine: .sqlite, host: "", port: nil, database: path, user: nil, environment: .development, allowWrites: launchOptions.probeWrites), password: nil)
         }
         loginItem = isolated ? MemoryLoginItem() : SystemLoginItem()
         #else

@@ -5,13 +5,13 @@ import { openEditorPage, receive } from "./editor-page";
 const note = "---\nconnection: local\n---\n\nNotes on the shop.\n";
 const ddl = "CREATE TABLE notes (id INTEGER PRIMARY KEY, title TEXT);\n";
 
-async function importInto(page: Page, text: string, schemaReply: unknown): Promise<void> {
+async function importInto(page: Page, text: string, schemaReply: unknown, caret: "end" | "top" = "end"): Promise<void> {
   await page.setViewportSize({ width: 700, height: 600 });
   await openEditorPage(page, { schemaReply });
   await receive(page, { type: "openDocument", id: "Shop.md", epoch: 1, text, profile: "all" });
   await page.locator(".cm-line").first().waitFor();
   await page.locator(".cm-content").focus();
-  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press(caret === "end" ? "Meta+ArrowDown" : "Meta+ArrowUp");
   await receive(page, { type: "showPalette" });
   await page.getByRole("combobox", { name: "Command" }).fill("Import Schema");
   await page.keyboard.press("Enter");
@@ -33,6 +33,13 @@ test("a schema arrives as a proposal below the caret, and the note keeps its byt
   expect(reply?.text).toBe(`---\nconnection: local\n---\n\nNotes on the shop.\n\n\`\`\`sql\n${ddl}\`\`\`\n`);
   expect(reply?.authorship).toBeUndefined();
   await expect(toast(page)).toHaveCount(0);
+});
+
+test("with the caret at the top of the note, in its front matter, the schema goes under the front matter and not into it", async ({ page }) => {
+  await importInto(page, note, { sql: ddl, engine: "postgresql" }, "top");
+  await expect(proposal(page)).toBeVisible();
+  await proposal(page).getByRole("button", { name: "Accept All" }).click();
+  expect((await flushed(page))?.text).toBe(`---\nconnection: local\n---\n\n\`\`\`sql\n${ddl}\`\`\`\n\nNotes on the shop.\n`);
 });
 
 test("while native reads, the proposal says Reading and the note is untouched", async ({ page }) => {

@@ -53,6 +53,10 @@ describe("below", () => {
     ["a selection that stops inside a line", "one two three\n\nnext\n", 3, "one two three\n\nNew\n\nnext\n"],
     ["a selection that takes its newline", "one\ntwo\n", 4, "one\n\nNew\n\ntwo\n"],
     ["a line right after", "one\ntwo\n", 3, "one\n\nNew\n\ntwo\n"],
+    // A note opens with its caret at the top, which is inside the front matter when it has one.
+    ["a caret at the top of a note with front matter", "---\nconnection: probe\n---\n# Title\n", 0, "---\nconnection: probe\n---\n\nNew\n\n# Title\n"],
+    ["a caret on a line of the front matter", "---\nconnection: probe\n---\n\nText\n", 10, "---\nconnection: probe\n---\n\nNew\n\nText\n"],
+    ["a caret on the front matter's closing line", "---\na: 1\n---\n", 11, "---\na: 1\n---\n\nNew\n"],
   ])("%s", (_name, doc, at, result) => {
     expect(applied(doc, at)).toBe(result);
   });

@@ -54,6 +54,31 @@ final class PaletteUITests: XCTestCase {
         XCTAssertEqual(try text(of: "Plan.md", in: app, after: "some words\n"), "short words\n", "the note holds the reply")
     }
 
+    /// M25.7: an AI command's reply is a proposal over the note, and Discard leaves the note as it was.
+    /// The shots are the box's `ai-review` in each appearance.
+    @MainActor
+    func testAnAICommandsReplyIsAProposalThatDiscardLeavesUnapplied() throws {
+        for appearance in ["light", "dark"] {
+            let app = try launchMargin(notes: [(path: "Plan.md", text: "some words here\n", modified: Date())], arguments: ["-MarginAIReply", "some better words here", "-MarginAppearance", appearance])
+            let root = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last))
+            app.send("margin://toggle")
+            XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+            app.noteRows.firstMatch.click()
+            app.typeKey("p", modifierFlags: [.command, .shift])
+            XCTAssertTrue(app.comboBoxes["Command"].waitForExistence(timeout: 5), "the palette opened")
+            app.typeText("Fix Grammar")
+            XCTAssertTrue(app.staticTexts["Fix Grammar"].waitForExistence(timeout: 5), "the palette lists the command")
+            app.typeKey(.return, modifierFlags: [])
+            XCTAssertTrue(app.buttons["Accept All"].waitForExistence(timeout: 5), "the reply came back as a proposal")
+            XCTAssertTrue(app.buttons["Discard"].exists, "with Discard beside Accept All")
+            keepPanel(app, "ai-review-\(appearance)")
+            app.buttons["Discard"].click()
+            XCTAssertTrue(app.buttons["Accept All"].waitForNonExistence(timeout: 5), "Discard closed the proposal")
+            XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Plan.md"), encoding: .utf8), "some words here\n", "and the note is as it was")
+            app.terminate()
+        }
+    }
+
     /// SPEC "AI": one Undo restores every note of a change across notes, through the real store.
     @MainActor
     func testOneUndoRestoresAChangeAcrossNotes() throws {
