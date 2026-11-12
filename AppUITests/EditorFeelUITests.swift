@@ -36,6 +36,20 @@ final class EditorFeelUITests: XCTestCase {
         return false
     }
 
+    /// What the note's file holds once it holds `wanted`, or what it held last after five seconds,
+    /// so a failed comparison shows the text that was there.
+    private func text(of name: String, in app: XCUIApplication, becoming wanted: String) throws -> String {
+        let url = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last)).appendingPathComponent(name)
+        let deadline = Date(timeIntervalSinceNow: 5)
+        var held = ""
+        while Date() < deadline {
+            if let data = try? Data(contentsOf: url) { held = String(decoding: data, as: UTF8.self) }
+            if held == wanted { break }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+        }
+        return held
+    }
+
     @MainActor
     func testTheSlashListInsertsAHeadingAtTheCaret() throws {
         for appearance in ["light", "dark"] {
@@ -70,9 +84,16 @@ final class EditorFeelUITests: XCTestCase {
             XCTAssertTrue(list.matching(NSPredicate(format: "title BEGINSWITH 'Research'")).firstMatch.exists, "after a built-in one")
             keep(app.panel.screenshot(), as: "slash-templates-\(appearance)")
             editor.typeText("tro")
+            // The list refreshes for about a tenth of a second after a letter, and Return in that time is a
+            // line break. So the test waits, as a person reading the list does, until the other row is gone.
+            let research = list.matching(NSPredicate(format: "title BEGINSWITH 'Research'")).firstMatch
+            let narrowed = Date(timeIntervalSinceNow: 5)
+            while research.exists, Date() < narrowed { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05)) }
+            XCTAssertFalse(research.exists, "typing on narrowed the list to the one template")
             editor.typeKey(.return, modifierFlags: [])
             editor.typeText("Fast builds")
-            XCTAssertTrue(try note(app, "Standup.md", holds: "# Standup retro\n\nFast builds\n"), "Return put the template in, and typing took its first field's place")
+            let wanted = "# Standup retro\n\nFast builds\n"
+            XCTAssertEqual(try text(of: "Standup.md", in: app, becoming: wanted), wanted, "Return put the template in, and typing took its first field's place")
             app.terminate()
         }
     }

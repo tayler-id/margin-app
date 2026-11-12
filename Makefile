@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc calc rates install
+.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc calc rates install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -79,6 +79,9 @@ spec: ## Runs the vendored CommonMark and cmark-gfm spec examples through the pr
 
 e2e: ## XCUITests, with ONLY=<testName> to run one
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
+
+e2e-shots: ## Exports the screenshots the last make e2e run kept into build/e2e-shots/NAME/, each under its test's name for it
+	tools/e2e-shots.sh $(NAME)
 
 soak: ## Seeded random-action soak through the e2e harness, SEED=<n> MINUTES=<n> (30), with leaks; puts the panel on screen
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) SEED=$(SEED) MINUTES=$(MINUTES) tools/soak.sh

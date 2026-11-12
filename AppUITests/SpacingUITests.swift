@@ -7,6 +7,17 @@ final class SpacingUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// How far apart the tops of the note's two list lines are, read from the panel's own text elements.
+    @MainActor
+    private func listPitch(_ app: XCUIApplication) throws -> CGFloat {
+        let texts = app.webViews.firstMatch.staticTexts
+        let line = { (word: String) in texts.matching(NSPredicate(format: "value == %@ OR label == %@ OR title == %@", word, word, word)).firstMatch }
+        let (one, two) = (line("one"), line("two"))
+        XCTAssertTrue(one.waitForExistence(timeout: 5), "the panel shows the list line one")
+        XCTAssertTrue(two.waitForExistence(timeout: 5), "the panel shows the list line two")
+        return two.frame.minY - one.frame.minY
+    }
+
     @MainActor
     func testLineHeightAndParagraphSpacingChangeThePanel() throws {
         let words = Array(repeating: "Margin keeps every note as a plain Markdown file in a folder.", count: 3).joined(separator: " ")
@@ -14,6 +25,7 @@ final class SpacingUITests: XCTestCase {
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
         let before = app.panel.screenshot()
+        let pitchBefore = try listPitch(app)
         app.typeKey(",", modifierFlags: .command)
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5), "Settings opened")
@@ -34,6 +46,11 @@ final class SpacingUITests: XCTestCase {
         app.send("margin://toggle")
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel back")
         let after = app.panel.screenshot()
+        // The Settings labels come from the stepper itself, so they prove nothing about the note. The
+        // distance between two list lines in the panel does: the text is 15 points, so a line is 24
+        // points at the default 1.6 and 30 at 2.0.
+        XCTAssertEqual(pitchBefore, 24, accuracy: 0.5, "a list line is 24 points before the change")
+        XCTAssertEqual(try listPitch(app), 30, accuracy: 0.5, "and 30 points once the line height is 2.0")
         for (name, shot) in [("spacing-default", before), ("spacing", after)] {
             let attachment = XCTAttachment(screenshot: shot)
             attachment.name = name
