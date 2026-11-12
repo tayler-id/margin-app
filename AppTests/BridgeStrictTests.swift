@@ -152,6 +152,19 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(refused, "unknown field folder")
     }
 
+    /// New Note from Template (M18.4): the page names the template, and an extra field is refused.
+    func testNewNoteFromTemplateHandsTheTemplatesNameToTheApp() async throws {
+        let host = host()
+        var chosen: [String] = []
+        host.onNewNoteFromTemplate = { chosen.append($0) }
+        let (_, error) = await host.receive(["type": "newNoteFromTemplate", "template": "Meeting notes"])
+        XCTAssertNil(error)
+        XCTAssertEqual(chosen, ["Meeting notes"])
+        let (_, refused) = await host.receive(["type": "newNoteFromTemplate", "template": "Spec", "title": "Roadmap"])
+        XCTAssertEqual(refused, "unknown field title")
+        XCTAssertEqual(chosen, ["Meeting notes"])
+    }
+
     /// A snippet that prints `$CLIPBOARD` asks for it (M18.3). No test here reads the Mac's own clipboard.
     func testReadClipboardAnswersWithTheTextTheAppGives() async throws {
         let host = host()

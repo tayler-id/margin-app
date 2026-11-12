@@ -22,6 +22,7 @@ import { openPropertiesSheet } from "./properties-sheet";
 import { runSqlBlock } from "./query";
 import { leaveSnippet } from "./snippets";
 import { shiftTab, tab } from "./tab";
+import { templateCommand } from "./template-commands";
 
 export interface Shortcut {
   /** The CodeMirror key name the keymap binds. Rows without one describe a mouse action or a typed trigger. */
@@ -106,6 +107,8 @@ function runOf(id: string): Pick<Shortcut, "run" | "preventDefault"> | undefined
       },
     };
   }
+  const fromTemplate = templateCommand(id);
+  if (fromTemplate) return { run: fromTemplate };
   if (!id.startsWith("ai.")) return runs[id];
   return {
     run: (view) => {

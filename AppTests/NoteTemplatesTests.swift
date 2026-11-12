@@ -130,6 +130,32 @@ final class NoteTemplatesTests: XCTestCase {
         await model.stopWatching()
     }
 
+    /// What the page was asked to show and do, for the notes these tests create.
+    private func shown(_ editor: FakeEditor) -> [String] {
+        editor.sent.compactMap { message in
+            switch message {
+            case .openDocument(let open): "openDocument \(open.id.relativePath) holding \(open.text.count)"
+            case .runCommand(let command): "runCommand \(command.name) \(command.text ?? "no text")"
+            default: nil
+            }
+        }
+    }
+
+    func testANoteCreatedFromATemplateOpensEmptyAndThenThePageIsToldToPutTheTemplateIn() async throws {
+        let root = try bare()
+        let editor = FakeEditor()
+        let model = model(editor)
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        editor.sent.removeAll()
+        await model.create(title: "Roadmap", template: "Spec")
+        XCTAssertEqual(shown(editor), ["openDocument Roadmap.md holding 0", "runCommand insertTemplate Spec"])
+        editor.sent.removeAll()
+        await model.create(title: "Plain")
+        XCTAssertEqual(shown(editor), ["openDocument Plain.md holding 0"], "a plain new note asks for no template")
+    }
+
     func testAReloadedPageGetsTheTemplatesAgainAndAPageWithNoneGetsNothing() async throws {
         let root = try root()
         try write("r", "Retro.md", in: root)

@@ -130,6 +130,8 @@ final class EditorContainerView: NSView {
     var onPaletteClosed: ((PaletteClosed) -> Void)?
     /// Every note, for `[[` completion.
     var onListNotes: (() -> [NoteID])?
+    /// The template the user chose for a new note, by name.
+    var onNewNoteFromTemplate: ((String) -> Void)?
     /// The clipboard's plain text, for a snippet that prints `$CLIPBOARD`.
     var onReadClipboard: (() -> String)?
     /// Writes a pasted or dropped image and answers with its path from the notes root.
@@ -281,6 +283,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .openNote(let open):
                 onOpenNote?(open.id)
+                return (nil, nil)
+            case .newNoteFromTemplate(let request):
+                onNewNoteFromTemplate?(request.template)
                 return (nil, nil)
             case .readNote(let read):
                 let reply = await onReadNote?(read.id) ?? NoteRead(problem: "Margin could not read \(read.id.relativePath).")

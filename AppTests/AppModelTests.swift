@@ -299,6 +299,23 @@ final class AppModelTests: XCTestCase {
         await waitUntil { model.openNote == NoteID(relativePath: "A.md") }
     }
 
+    /// M18.4 through the panel's wiring: the template chosen for a new note reaches the page after
+    /// the note it names is open, and the editor then takes the keyboard.
+    func testATitleEnteredAfterATemplateWasChosenCreatesTheNoteAndSendsItsTemplate() async throws {
+        let field = NSSearchField()
+        let list = NoteListController()
+        var focused = 0
+        connectSearch(model: model, field: field, list: list, focusEditor: { focused += 1 })
+        list.beginNewNote(in: field, template: "Spec")
+        field.stringValue = "Roadmap"
+        XCTAssertTrue(list.control(field, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))))
+        await waitUntil { focused == 1 }
+        XCTAssertEqual(model.openNote?.relativePath, "Roadmap.md")
+        XCTAssertEqual(Array(shownKinds.suffix(2)), ["openDocument Roadmap.md", "other"], "after the open note was flushed")
+        // The note list's notesChanged can land after it, so it is left out, as in shownKinds.
+        XCTAssertEqual(pageMessages.last, .runCommand(RunCommand(name: "insertTemplate", text: "Spec")))
+    }
+
     /// U6 and U7 through the panel's wiring: the footer counts matches out of the notes, and the
     /// folder menu's last item shows the notes folder.
     func testTheListFooterCountsMatchesAndTheFolderMenuShowsTheNotesFolder() async throws {

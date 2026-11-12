@@ -270,6 +270,7 @@ import OSLog
             }
         }
         editor.onListNotes = { [model] in model.noteIDs }
+        editor.onNewNoteFromTemplate = { [weak self] template in self?.beginNewNote(template: template) }
         // The one place Margin reads the clipboard itself, and only when a snippet the user put in prints `$CLIPBOARD`.
         editor.onReadClipboard = { NSPasteboard.general.string(forType: .string) ?? "" }
         editor.onPasteImage = { [model] image in try await model.pasteImage(image) }
@@ -601,8 +602,14 @@ import OSLog
     }
 
     @objc func newNote(_ sender: Any?) {
+        beginNewNote(template: nil)
+    }
+
+    /// The search field asks for the new note's title. With a template, which the palette's New
+    /// Note from Template chose, the note starts from it.
+    private func beginNewNote(template: String?) {
         if !panel.isOpen { panel.open(below: statusItem?.anchor) }
-        list.beginNewNote(in: panel.searchField)
+        list.beginNewNote(in: panel.searchField, template: template)
         panel.focusSearch()
     }
 

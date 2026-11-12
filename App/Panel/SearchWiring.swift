@@ -26,6 +26,12 @@ import AppKit
             await focusEditor()
         }
     }
+    list.onCreateFromTemplate = { [weak model] title, template in
+        Task {
+            await model?.create(title: title, template: template)
+            await focusEditor()
+        }
+    }
     list.onClose = closePanel
     list.searchField = field
     list.onRename = { [weak model] id, title in

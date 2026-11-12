@@ -92,4 +92,35 @@ final class PaletteUITests: XCTestCase {
         XCTAssertEqual(try read("A.md"), "first text\n")
         XCTAssertEqual(try read("B.md"), "second text\n")
     }
+
+    /// M18.4: New Note from Template in the palette lists the templates, the search field asks for
+    /// the new note's title, and the note is written from the template with its title filled.
+    @MainActor
+    func testNewNoteFromTemplateMakesANoteThatStartsFromTheTemplate() throws {
+        let template = Data("# $TITLE retro\n\n${1:What went well}\n".utf8)
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "Words\n", modified: Date())], files: [(path: ".margin/templates/Retro.md", data: template)])
+        let root = URL(fileURLWithPath: try XCTUnwrap(app.launchArguments.last))
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        app.noteRows.firstMatch.click()
+        app.typeKey("p", modifierFlags: [.command, .shift])
+        let field = app.comboBoxes["Command"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the palette opened")
+        app.typeText("from template")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["New Retro"].waitForExistence(timeout: 5), "the palette lists the folder's template")
+        keepPanel(app, "template-list")
+        app.typeText("retro")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertFalse(field.waitForExistence(timeout: 1), "the palette closed")
+        app.typeText("Sprint 12")
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Fast builds")
+        let note = root.appendingPathComponent("Sprint 12.md")
+        let wanted = "# Sprint 12 retro\n\nFast builds\n"
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while Date() < deadline, (try? String(contentsOf: note, encoding: .utf8)) != wanted { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1)) }
+        keepPanel(app, "template-note")
+        XCTAssertEqual(try String(contentsOf: note, encoding: .utf8), wanted, "the note starts from the template, and typing took its first field's place")
+    }
 }

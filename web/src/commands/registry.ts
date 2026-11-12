@@ -1,18 +1,21 @@
 import type { KeyChordRow, NativeCommand, ResolvedKeys, SavedCommandRow } from "../bridge/protocol";
 import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resolution, resolveKeys, type UserBindings } from "./keys";
 import { aiCommands } from "../ai/commands";
+import { builtinTemplates } from "../templates/builtin";
 import { calcCommands, databaseCommands, editorCommands, groupOrder, noteCommands, structureCommands } from "./table";
 
 let native: readonly CommandSpec[] = [];
 let aiOn = false;
 let saved: readonly SavedCommandRow[] = [];
+let templates: readonly string[] = builtinTemplates.map(({ name }) => name);
 let user: UserBindings = { version: 1, bindings: {} };
 let current: Resolution | undefined;
 
 /** Every command, in the order the sheet and the palette list them. */
 export function allCommands(): readonly CommandSpec[] {
   const yours = saved.map(({ id, title }): CommandSpec => ({ id: id as CommandId, title, place: "editor", owner: "web", group: "AI", defaultKeys: [] }));
-  return [...native, ...editorCommands, ...noteCommands, ...databaseCommands, ...calcCommands, ...structureCommands, ...(aiOn ? [...aiCommands, ...yours] : [])];
+  const fromTemplates = templates.map((name): CommandSpec => ({ id: (templatePrefix + name) as CommandId, title: `New ${name}`, place: "editor", owner: "web", group: "Templates", defaultKeys: [] }));
+  return [...native, ...editorCommands, ...noteCommands, ...fromTemplates, ...databaseCommands, ...calcCommands, ...structureCommands, ...(aiOn ? [...aiCommands, ...yours] : [])];
 }
 
 export function resolved(): Resolution {
@@ -24,6 +27,19 @@ export function resolved(): Resolution {
 export function setNativeCommands(list: readonly NativeCommand[]): void {
   native = list.map(({ id, title, place, group, defaultKeys, fixed }) => ({ id: id as CommandId, title, place, owner: "native", group, defaultKeys, ...(fixed ? { fixed } : {}) }));
   current = undefined;
+}
+
+const templatePrefix = "template.new.";
+
+/** The templates the page holds, built-in and the folder's. Each is a command that starts a new note from it (M18.4). */
+export function setTemplateNames(names: readonly string[]): void {
+  templates = names;
+  current = undefined;
+}
+
+/** The template a command id names, among those the page holds. */
+export function templateOf(id: string): string | undefined {
+  return id.startsWith(templatePrefix) ? templates.find((name) => name === id.slice(templatePrefix.length)) : undefined;
 }
 
 /** The notes folder's saved commands, which change with the folder and its files. */

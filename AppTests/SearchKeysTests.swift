@@ -132,6 +132,49 @@ final class SearchKeysTests: XCTestCase {
         XCTAssertEqual(created, [""], "the store names a blank title Untitled")
     }
 
+    func testANewNoteFromATemplateAsksForItsTitleByTheTemplatesName() {
+        field.placeholderString = "Search or create"
+        list.beginNewNote(in: field, template: "Meeting notes")
+        XCTAssertEqual([field.stringValue, field.placeholderString], ["", "Title for new Meeting notes"])
+    }
+
+    func testEnterAfterATemplateWasChosenCreatesTheNoteFromIt() {
+        var created: [String] = []
+        var fromTemplate: [[String]] = []
+        list.onCreate = { created.append($0) }
+        list.onCreateFromTemplate = { fromTemplate.append([$0, $1]) }
+        field.placeholderString = "Search or create"
+        list.beginNewNote(in: field, template: "Spec")
+        field.stringValue = " Roadmap "
+        XCTAssertTrue(press(#selector(NSResponder.insertNewline(_:))))
+        XCTAssertEqual(fromTemplate, [["Roadmap", "Spec"]])
+        XCTAssertEqual(created, [], "the plain create is not also called")
+        XCTAssertEqual(field.placeholderString, "Search or create", "the field searches again")
+    }
+
+    func testEnterWithNoTitleNamesTheNoteForItsTemplate() {
+        var fromTemplate: [[String]] = []
+        list.onCreateFromTemplate = { fromTemplate.append([$0, $1]) }
+        list.beginNewNote(in: field, template: "Journal")
+        press(#selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual(fromTemplate, [["Journal", "Journal"]])
+    }
+
+    func testEscAfterATemplateWasChosenDropsItSoTheNextNewNoteIsPlain() {
+        var created: [String] = []
+        var fromTemplate: [[String]] = []
+        list.onCreate = { created.append($0) }
+        list.onCreateFromTemplate = { fromTemplate.append([$0, $1]) }
+        list.beginNewNote(in: field, template: "Spec")
+        press(#selector(NSResponder.cancelOperation(_:)))
+        list.beginNewNote(in: field)
+        XCTAssertEqual(field.placeholderString, "Title for new note")
+        field.stringValue = "Plain"
+        press(#selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual(created, ["Plain"])
+        XCTAssertEqual(fromTemplate, [])
+    }
+
     func testEscOrLeavingTheFieldAfterCommandNGoesBackToSearching() {
         var closed = 0
         list.onClose = { closed += 1 }

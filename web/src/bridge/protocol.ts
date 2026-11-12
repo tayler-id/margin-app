@@ -283,6 +283,8 @@ export type WebToNative =
   | { type: "importSchema"; connection: string }
   | { type: "evaluateBase"; filter: BaseFilter | null; columns: string[] }
   | { type: "openNote"; id: string }
+  /** New Note from Template: the template the user chose, by name. Native asks for the title and makes the note. */
+  | { type: "newNoteFromTemplate"; template: string }
   /** A base cell's edit to a note the editor does not have open (M28.6). */
   | { type: "readNote"; id: NoteId }
   | { type: "writeNote"; id: NoteId; digest: string; text: string }
@@ -715,6 +717,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, filter: r.filter("filter"), columns: r.strings("columns") });
     case "openNote":
       return r.done({ type, id: r.string("id") });
+    case "newNoteFromTemplate":
+      return r.done({ type, template: r.string("template") });
     case "readNote":
       return r.done({ type, id: r.string("id") });
     case "writeNote":

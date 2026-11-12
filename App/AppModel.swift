@@ -1182,13 +1182,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Writes an empty note named from `title` in `folder`, or else the scoped folder, numbered
     /// when the name is taken, puts it in the list at once, and opens it. A missing wikilink's
-    /// note goes to the top of the notes folder, as the spec says.
-    func create(title: String, in folder: String? = nil) async {
+    /// note goes to the top of the notes folder, as the spec says. With a template, the page then
+    /// puts it into the open note, since the page holds the templates and fills their fields.
+    func create(title: String, in folder: String? = nil, template: String? = nil) async {
         guard let store else { return }
         do {
             let id = try await store.create(title: title, in: folder ?? scope ?? "")
             await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
             await open(id)
+            if let template { _ = try? await editor.send(.runCommand(RunCommand(name: "insertTemplate", text: template))) }
         } catch {
             log.error("could not create \(title, privacy: .public): \(String(describing: error), privacy: .public)")
         }

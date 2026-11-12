@@ -106,6 +106,7 @@ final class BridgeFixtureTests: XCTestCase {
             "importSchema": .importSchema(ImportSchema(connection: "staging")),
             "evaluateBase": .evaluateBase(EvaluateBase(filter: .and([.test(#"file.hasTag("work")"#), .not([.test(#"status == "done""#)])]), columns: ["file.name", "status"])),
             "openNote": .openNote(OpenNote(id: "Projects/Plan.md")),
+            "newNoteFromTemplate": .newNoteFromTemplate(NewNoteFromTemplate(template: "Meeting notes")),
             "readNote": .readNote(ReadNote(id: NoteID(relativePath: "Projects/Plan.md"))),
             "writeNote": .writeNote(WriteNote(id: NoteID(relativePath: "Projects/Plan.md"), digest: "abc123", text: "---\nstatus: done\n---\n")),
             "undoNoteWrite": .undoNoteWrite(UndoNoteWrite(edit: 7, redo: false)),

@@ -4,13 +4,46 @@ import { afterEach, expect, test } from "vitest";
 import { formats } from "../editor/popover";
 import { editorShortcuts, hasEditorCommand } from "../editor/shortcuts";
 import { slashItems } from "../editor/slash";
-import { allCommands, keyLabel, resolvedKeys, setNativeCommands, setUserBindings } from "./registry";
+import { builtinTemplates } from "../templates/builtin";
+import { allCommands, keyLabel, resolvedKeys, setNativeCommands, setTemplateNames, setUserBindings, templateOf } from "./registry";
 import { resolveKeys } from "./keys";
 import { calcCommands, databaseCommands, editorCommands, noteCommands, structureCommands } from "./table";
 
 afterEach(() => {
   setNativeCommands([]);
   setUserBindings({ version: 1, bindings: {} });
+  setTemplateNames(builtinTemplates.map(({ name }) => name));
+});
+
+const templateRows = () => allCommands().filter(({ group }) => group === "Templates").map(({ id, title, place, owner, defaultKeys }) => [id, title, place, owner, defaultKeys.length]);
+
+test("each built-in template is a command that starts a new note from it", () => {
+  expect(templateRows()).toEqual([
+    ["template.new.Meeting notes", "New Meeting notes", "editor", "web", 0],
+    ["template.new.Spec", "New Spec", "editor", "web", 0],
+    ["template.new.Research", "New Research", "editor", "web", 0],
+    ["template.new.Journal", "New Journal", "editor", "web", 0],
+    ["template.new.Article", "New Article", "editor", "web", 0],
+  ]);
+  expect(allCommands().find(({ id }) => id === "note.newFromTemplate")).toEqual({ id: "note.newFromTemplate", title: "New Note from Template…", place: "editor", owner: "web", group: "Note", defaultKeys: [] });
+});
+
+test("the templates the page holds set the commands, and a command's template is read back from its id", () => {
+  setTemplateNames(["Spec", "Retro"]);
+  expect(templateRows()).toEqual([
+    ["template.new.Spec", "New Spec", "editor", "web", 0],
+    ["template.new.Retro", "New Retro", "editor", "web", 0],
+  ]);
+  expect(templateOf("template.new.Retro")).toBe("Retro");
+  expect(templateOf("template.new.Meeting notes")).toBeUndefined();
+  expect(templateOf("note.properties")).toBeUndefined();
+  // Thirteen other characters and then a template's name is not that template's command.
+  expect(templateOf("0123456789abcSpec")).toBeUndefined();
+});
+
+test("the page can run a template's command and New Note from Template, and no command for a template it does not hold", () => {
+  setTemplateNames(["Spec", "Retro"]);
+  expect(["template.new.Retro", "note.newFromTemplate", "template.new.Journal", "template.new."].map(hasEditorCommand)).toEqual([true, true, false, false]);
 });
 
 /** The table as `editorShortcuts` held it by hand before M13.1, so the move changes nothing. */

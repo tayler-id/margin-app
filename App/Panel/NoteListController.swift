@@ -58,6 +58,8 @@ import AppKit
     var onActivate: ((NoteID) -> Void)?
     /// Called with a title when the user creates a note from the search.
     var onCreate: ((String) -> Void)?
+    /// A title and the template the new note starts from.
+    var onCreateFromTemplate: ((String, String) -> Void)?
     /// Called with a note and its new title when the user renames it.
     var onRename: ((NoteID, String) -> Void)?
     /// The search field, which a double-click on a row fills with that note's title to rename.
@@ -70,7 +72,8 @@ import AppKit
     /// end on Enter, on Esc, or when focus leaves the field.
     private enum FieldMode {
         case search
-        case newNote
+        /// A title for a new note, and the template it starts from when the user chose one.
+        case newNote(template: String?)
         /// The note being renamed, and the search text to bring back afterwards.
         case rename(NoteID, query: String)
     }
@@ -516,9 +519,10 @@ extension NoteListController: NSSearchFieldDelegate {
             switch mode {
             case .search:
                 activateSelection()
-            case .newNote:
+            case .newNote(let template):
                 endFieldMode(in: field)
-                onCreate?(typed)
+                // With no title, a note from a template takes the template's name.
+                if let template { onCreateFromTemplate?(typed.isEmpty ? template : typed, template) } else { onCreate?(typed) }
             case .rename(let id, _):
                 endFieldMode(in: field)
                 if !typed.isEmpty { onRename?(id, typed) }
@@ -546,9 +550,10 @@ extension NoteListController: NSSearchFieldDelegate {
     }
 
     /// ⌘N: empties the search field and asks for a title. Enter then creates a note with the typed
-    /// title, even when a note already has it, and the field goes back to searching.
-    func beginNewNote(in field: NSSearchField) {
-        enterFieldMode(.newNote, in: field, placeholder: "Title for new note", text: "")
+    /// title, even when a note already has it, and the field goes back to searching. With a
+    /// template, the field names it, and the note starts from it.
+    func beginNewNote(in field: NSSearchField, template: String? = nil) {
+        enterFieldMode(.newNote(template: template), in: field, placeholder: template.map { "Title for new \($0)" } ?? "Title for new note", text: "")
         onSearch?("")
     }
 

@@ -110,6 +110,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   importSchema: { type: "importSchema", connection: "staging" },
   evaluateBase: { type: "evaluateBase", filter: { and: [{ test: 'file.hasTag("work")' }, { not: [{ test: 'status == "done"' }] }] }, columns: ["file.name", "status"] },
   openNote: { type: "openNote", id: "Projects/Plan.md" },
+  newNoteFromTemplate: { type: "newNoteFromTemplate", template: "Meeting notes" },
   readNote: { type: "readNote", id: "Projects/Plan.md" },
   writeNote: { type: "writeNote", id: "Projects/Plan.md", digest: "abc123", text: "---\nstatus: done\n---\n" },
   undoNoteWrite: { type: "undoNoteWrite", edit: 7, redo: false },

@@ -1,7 +1,7 @@
 import type { CommandId, CommandSpec, KeyChord, Mod } from "./keys";
 
 /** The sheet's and the palette's groups in reading order, the ones used most first. */
-export const groupOrder: readonly string[] = ["Note", "View", "Window", "Edit", "Search field", "Format", "Blocks", "Lists", "Links", "Find", "AI", "Margin"];
+export const groupOrder: readonly string[] = ["Note", "Templates", "View", "Window", "Edit", "Search field", "Format", "Blocks", "Lists", "Links", "Find", "AI", "Margin"];
 
 const chord = (key: string, ...mods: Mod[]): KeyChord => ({ key, mods });
 
@@ -13,7 +13,10 @@ const fixed = { fixed: true } as const;
 const headings = [1, 2, 3, 4, 5, 6].map((level) => row(`heading${level}`, `Heading ${level}`, "Blocks", [chord(String(level), "cmd", "alt")]));
 
 /** Commands over a note's front matter. The palette holds them, with no default key. */
-export const noteCommands: readonly CommandSpec[] = [{ id: "note.properties" as CommandId, title: "Properties", place: "editor", owner: "web", group: "Note", defaultKeys: [] }];
+export const noteCommands: readonly CommandSpec[] = [
+  { id: "note.properties" as CommandId, title: "Properties", place: "editor", owner: "web", group: "Note", defaultKeys: [] },
+  { id: "note.newFromTemplate" as CommandId, title: "New Note from Template…", place: "editor", owner: "web", group: "Note", defaultKeys: [] },
+];
 
 /** Commands over a note's connection. They have no default key, so they live in the palette. */
 export const databaseCommands: readonly CommandSpec[] = [

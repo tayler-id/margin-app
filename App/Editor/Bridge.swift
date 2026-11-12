@@ -241,6 +241,9 @@ struct AskPassage: Codable, Equatable, Sendable {
 struct QueryTargetRead: Codable, Equatable, Sendable { var connection: String }
 struct ImportSchema: Codable, Equatable, Sendable { var connection: String }
 struct OpenNote: Codable, Equatable, Sendable { var id: String }
+
+/// New Note from Template: the page names the template the user chose, and native asks for the title.
+struct NewNoteFromTemplate: Codable, Equatable, Sendable { var template: String }
 struct ReadBaseFilter: Codable, Equatable, Sendable { var text: String }
 /// The definitions note's text, whose variables, units and rates apply in every calc scope, or empty for none (M14.13).
 struct CalcDefinitions: Codable, Equatable, Sendable { var text: String }
@@ -535,6 +538,7 @@ enum WebToNative: Equatable, Sendable {
     case importSchema(ImportSchema)
     case evaluateBase(EvaluateBase)
     case openNote(OpenNote)
+    case newNoteFromTemplate(NewNoteFromTemplate)
     case readNote(ReadNote)
     case writeNote(WriteNote)
     case undoNoteWrite(UndoNoteWrite)
@@ -839,6 +843,7 @@ extension WebToNative: Codable {
         case "importSchema": self = .importSchema(try decodeStrict(ImportSchema.self, from: decoder, envelope: ["type"]))
         case "evaluateBase": self = .evaluateBase(try decodeStrict(EvaluateBase.self, from: decoder, envelope: ["type"]))
         case "openNote": self = .openNote(try decodeStrict(OpenNote.self, from: decoder, envelope: ["type"]))
+        case "newNoteFromTemplate": self = .newNoteFromTemplate(try decodeStrict(NewNoteFromTemplate.self, from: decoder, envelope: ["type"]))
         case "readNote": self = .readNote(try decodeStrict(ReadNote.self, from: decoder, envelope: ["type"]))
         case "writeNote": self = .writeNote(try decodeStrict(WriteNote.self, from: decoder, envelope: ["type"]))
         case "undoNoteWrite": self = .undoNoteWrite(try decodeStrict(UndoNoteWrite.self, from: decoder, envelope: ["type"]))
@@ -874,6 +879,7 @@ extension WebToNative: Codable {
         case .importSchema: "importSchema"
         case .evaluateBase: "evaluateBase"
         case .openNote: "openNote"
+        case .newNoteFromTemplate: "newNoteFromTemplate"
         case .readNote: "readNote"
         case .writeNote: "writeNote"
         case .undoNoteWrite: "undoNoteWrite"
@@ -906,6 +912,7 @@ extension WebToNative: Codable {
         case .importSchema(let payload): try payload.encode(to: encoder)
         case .evaluateBase(let payload): try payload.encode(to: encoder)
         case .openNote(let payload): try payload.encode(to: encoder)
+        case .newNoteFromTemplate(let payload): try payload.encode(to: encoder)
         case .readNote(let payload): try payload.encode(to: encoder)
         case .writeNote(let payload): try payload.encode(to: encoder)
         case .undoNoteWrite(let payload): try payload.encode(to: encoder)

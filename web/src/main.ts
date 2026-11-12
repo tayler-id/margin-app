@@ -26,7 +26,9 @@ import { pasteMenu } from "./editor/paste-menu";
 import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
-import { choiceSource, snippets } from "./editor/snippets";
+import { connectTemplates } from "./editor/template-commands";
+import { parseSnippet } from "./snippets/parse";
+import { choiceSource, putSnippet, snippets } from "./editor/snippets";
 import { builtinSnippets } from "./snippets/builtin";
 import { snippetValues } from "./snippets/values";
 import { allTemplates, type Template } from "./templates/builtin";
@@ -49,7 +51,7 @@ import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
 import { connectAI, endRun, openProposals, setClaude, setProposals } from "./ai/run";
-import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setUserBindings } from "./commands/registry";
+import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -119,6 +121,23 @@ function settle(note: Opening, version: number, before: number, result: SaveResu
   }
 }
 
+/**
+ * Puts a template into the open note, which native made a moment ago for New Note from Template
+ * (M18.4). The name matches in any case, as a file name on the Mac does.
+ */
+function insertTemplate(name: string): void {
+  const wanted = name.toLowerCase();
+  const template = allTemplates(userTemplates).find((each) => each.name.toLowerCase() === wanted);
+  if (!template) {
+    showToast(`Margin could not find the template ${name}.`);
+    return;
+  }
+  if (view.state.readOnly) return;
+  view.focus();
+  // At the start and over nothing, so text a note somehow holds already is never replaced.
+  putSnippet(view, parseSnippet(template.body), 0, 0);
+}
+
 /** ⇧⌘P, or ⌘J with `group` set to AI. */
 function showPalette(group?: string): void {
   togglePalette({
@@ -138,6 +157,11 @@ function showPalette(group?: string): void {
 }
 
 connectHeadingRename(async (text, from, to) => decodeHeadingRenamed(await post({ type: "renameHeading", id: current.id, epoch: current.epoch, text, from, to })).edits);
+connectTemplates({
+  pick: () => showPalette("Templates"),
+  create: (template) => void post({ type: "newNoteFromTemplate", template }),
+});
+
 connectQuery({
   target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
   run: async (connection, sql, confirmed) => decodeQueryReply(await post({ type: "runQuery", connection, sql, confirmed })),
@@ -752,6 +776,10 @@ connect((message: NativeToWeb) => {
         runSqlBlock(view);
         return null;
       }
+      if (message.name === "insertTemplate") {
+        insertTemplate(message.text ?? "");
+        return null;
+      }
       if (hasEditorCommand(message.name)) {
         runEditorCommand(message.name, view);
         return null;
@@ -789,6 +817,8 @@ connect((message: NativeToWeb) => {
     case "templates":
       // The editor counts a line end as one character, so a file saved with \r\n would put every field after it too far along.
       userTemplates = message.list.map(({ name, text }) => ({ name, body: text.replace(/\r\n?/g, "\n") }));
+      setTemplateNames(allTemplates(userTemplates).map(({ name }) => name));
+      view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
     case "savedCommands":
       setSavedCommands(message.list);
