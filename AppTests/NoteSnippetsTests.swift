@@ -34,6 +34,77 @@ final class NoteSnippetsTests: XCTestCase {
         XCTAssertEqual(NoteSnippets.read(root: root), SnippetsFile(problem: "It is not UTF-8 text."))
     }
 
+    func testAFolderNamedLikeTheFileIsAProblemThatSaysSo() throws {
+        let root = try root()
+        try FileManager.default.createDirectory(at: file(in: root), withIntermediateDirectories: true)
+        XCTAssertEqual(NoteSnippets.read(root: root), SnippetsFile(problem: "It is a folder, not a file."))
+    }
+
+    func testAFileThatCannotBeReadIsAProblemThatSaysSo() throws {
+        let root = try root(good)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file(in: root).path)
+        addTeardownBlock { [path = file(in: root).path] in try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path) }
+        XCTAssertEqual(NoteSnippets.read(root: root), SnippetsFile(problem: "Margin could not read it."))
+    }
+
+    func testAFileOverOneMegabyteIsNotReadAndSaysSo() throws {
+        let root = try root()
+        try Data(repeating: 0x20, count: NoteSnippets.limit).write(to: file(in: root))
+        XCTAssertEqual(NoteSnippets.read(root: root), SnippetsFile(text: String(repeating: " ", count: NoteSnippets.limit)), "exactly the limit is read")
+        try Data(repeating: 0x20, count: NoteSnippets.limit + 1).write(to: file(in: root))
+        XCTAssertEqual(NoteSnippets.read(root: root), SnippetsFile(problem: "It is larger than 1 MB."))
+    }
+
+    /// Counts calls from any thread, for a reader a test swaps in.
+    private final class Calls: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+        func next() -> Int {
+            lock.lock()
+            defer { lock.unlock() }
+            count += 1
+            return count
+        }
+        var made: Int {
+            lock.lock()
+            defer { lock.unlock() }
+            return count
+        }
+    }
+
+    func testAnOlderReadThatFinishesLateDoesNotReplaceANewerOne() async throws {
+        let root = try root()
+        let editor = FakeEditor()
+        let model = model(editor, at: root)
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        let calls = Calls()
+        let gate = DispatchSemaphore(value: 0)
+        model.readSnippets = { _ in
+            guard calls.next() == 1 else { return SnippetsFile(text: "new") }
+            gate.wait()
+            return SnippetsFile(text: "old")
+        }
+        async let first: Void = model.sendSnippets()
+        while calls.made < 1 { try await Task.sleep(for: .milliseconds(5)) }
+        await model.sendSnippets()
+        gate.signal()
+        await first
+        XCTAssertEqual(snippetsSent(editor), [.snippets(SnippetsFile(text: "new"))], "the read that began first is dropped")
+    }
+
+    func testMovingTheMarginFolderAwayClearsThePage() async throws {
+        let root = try root(good)
+        let editor = FakeEditor()
+        let model = model(editor, at: root)
+        try await model.choose(root, remember: false)
+        try FileManager.default.moveItem(at: root.appendingPathComponent(".margin"), to: root.appendingPathComponent(".margin-old"))
+        let wanted = NativeToWeb.snippets(SnippetsFile())
+        for _ in 0..<100 where !editor.sent.contains(wanted) { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertTrue(editor.sent.contains(wanted))
+        await model.stopWatching()
+    }
+
     private func model(_ editor: FakeEditor, at root: URL) -> AppModel {
         let model = AppModel(editor: editor, settings: AppSettings(defaults: MemorySettings()))
         model.startDownload = { _ in }

@@ -6,7 +6,7 @@ enum NoteTemplates {
     static let folder = ".margin/templates"
 
     /// Each file's name without `.md` and its text, in the order Finder lists them. A hidden file,
-    /// a folder and a file that is not UTF-8 text are left out.
+    /// a folder, a file over 1 MB and a file that is not UTF-8 text are left out.
     static func read(root: URL) -> [TemplateRow] {
         let folder = root.appendingPathComponent(folder)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
@@ -14,8 +14,9 @@ enum NoteTemplates {
             .filter { !$0.hasPrefix(".") && ($0 as NSString).pathExtension.lowercased() == "md" }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             .compactMap { name in
+                let file = folder.appendingPathComponent(name)
                 // Reading a folder fails too, so one named like a note is left out here.
-                guard let text = try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8) else { return nil }
+                guard !NoteSnippets.tooLarge(file), let text = try? String(contentsOf: file, encoding: .utf8) else { return nil }
                 return TemplateRow(name: (name as NSString).deletingPathExtension, text: text)
             }
     }

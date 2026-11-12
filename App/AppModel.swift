@@ -999,12 +999,23 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// sends nothing unless it has to clear the last folder's.
     private var snippetsSent = SnippetsFile()
 
+    /// Reads the folder's snippets file and its templates. Tests replace them to hold a read back.
+    var readSnippets: @Sendable (URL) -> SnippetsFile = NoteSnippets.read
+    var readTemplates: @Sendable (URL) -> [TemplateRow] = NoteTemplates.read
+    /// How many reads of each have begun, so only the newest one's answer is sent.
+    private var snippetReads = 0
+    private var templateReads = 0
+
     /// The folder's `.margin/snippets.json`, for the page to read. A page that just reloaded holds none.
     func sendSnippets(reloaded: Bool = false) async {
         if reloaded { snippetsSent = SnippetsFile() }
+        snippetReads += 1
+        let mine = snippetReads
         var file = SnippetsFile()
-        if let folder { file = await Task.detached { NoteSnippets.read(root: folder) }.value }
-        guard file != snippetsSent else { return }
+        let read = readSnippets
+        if let folder { file = await Task.detached { read(folder) }.value }
+        // A read that began before a later one holds older text, whichever finishes first.
+        guard mine == snippetReads, file != snippetsSent else { return }
         snippetsSent = file
         _ = try? await editor.send(.snippets(file))
     }
@@ -1016,9 +1027,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// The folder's templates, for the slash menu. A page that just reloaded holds none.
     func sendTemplates(reloaded: Bool = false) async {
         if reloaded { templatesSent = [] }
+        templateReads += 1
+        let mine = templateReads
         var list: [TemplateRow] = []
-        if let folder { list = await Task.detached { NoteTemplates.read(root: folder) }.value }
-        guard list != templatesSent else { return }
+        let read = readTemplates
+        if let folder { list = await Task.detached { read(folder) }.value }
+        guard mine == templateReads, list != templatesSent else { return }
         templatesSent = list
         _ = try? await editor.send(.templates(Templates(list: list)))
     }
@@ -1524,8 +1538,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             for await events in watcher.events {
                 await self?.apply(events, from: store)
                 if events.rescan || events.paths.contains(where: { $0.contains("/.margin/commands/") }) { await self?.sendSavedCommands() }
-                if events.rescan || events.paths.contains(where: { $0.contains("/\(NoteTemplates.folder)/") }) { await self?.sendTemplates() }
-                if events.rescan || events.paths.contains(where: { $0.hasSuffix("/\(NoteSnippets.file)") }) { await self?.sendSnippets() }
+                // Moving `.margin` itself away takes both with it, and that event names only the folder.
+                // So does moving the templates folder, whose own path ends without a slash.
+                let marginMoved = events.paths.contains { $0.hasSuffix("/.margin") }
+                let templatesTouched = events.paths.contains { $0.contains("/\(NoteTemplates.folder)/") || $0.hasSuffix("/\(NoteTemplates.folder)") }
+                if events.rescan || marginMoved || templatesTouched { await self?.sendTemplates() }
+                if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSnippets.file)") }) { await self?.sendSnippets() }
                 if events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") }) { self?.startSemanticIndex() }
             }
         }
