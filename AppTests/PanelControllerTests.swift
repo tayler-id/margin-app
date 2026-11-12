@@ -70,6 +70,27 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(state(), shown, "a list shown before Focus Mode and shown again inside it is left alone")
     }
 
+    /// M17.F2: under the first-run view the note list stays hidden whatever Focus Mode and ⌘\ do,
+    /// and once a folder is chosen it shows as they left it.
+    func testTheListStaysHiddenUnderTheFirstRunView() {
+        let list = NSView()
+        let panel = PanelController(editor: NSView(), list: list)
+        panel.showFirstRun(NSView())
+        XCTAssertTrue(list.isHidden)
+        panel.setFocusMode(true)
+        panel.setFocusMode(false)
+        XCTAssertTrue(list.isHidden, "Focus Mode going off showed the list over first run")
+        panel.toggleList()
+        panel.toggleList()
+        XCTAssertTrue(list.isHidden, "⌘\\ twice showed the list over first run")
+        panel.showEditor()
+        XCTAssertFalse(list.isHidden, "the list is back once a folder is chosen")
+        panel.showFirstRun(NSView())
+        panel.toggleList()
+        panel.showEditor()
+        XCTAssertTrue(list.isHidden, "a list hidden with ⌘\\ during first run stays hidden after it")
+    }
+
     func testAToastShowsItsTextAndUndoAndLeavesAfterItsTime() async throws {
         let panel = PanelController(editor: NSView())
         var undone = 0

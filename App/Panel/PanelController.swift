@@ -297,9 +297,8 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         ])
         editor.isHidden = true
         editorSurface.isHidden = true
-        list.isHidden = true
-        divider.isHidden = true
         firstRun = view
+        placeList()
         placeHeader()
     }
 
@@ -337,8 +336,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         firstRun = nil
         editor.isHidden = emptyFolder != nil
         editorSurface.isHidden = false
-        list.isHidden = !listShown
-        divider.isHidden = !listShown
+        placeList()
         placeHeader()
     }
 
@@ -364,9 +362,16 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     /// ⌘\: hides the note list and its divider, or shows them again.
     func toggleList() {
         listShown.toggle()
-        list.isHidden = !listShown
-        divider.isHidden = !listShown
+        placeList()
         listWidth.constant = listShown ? Self.listWidth : 0
+    }
+
+    /// The list and its divider show when ⌘\ has them shown and no first-run view covers them,
+    /// so nothing that toggles the list can show it over first run (M17.F2).
+    private func placeList() {
+        let hidden = !listShown || firstRun != nil
+        list.isHidden = hidden
+        divider.isHidden = hidden
     }
 
     /// The message at the bottom of the panel, such as Undo after a note goes to the Trash.
