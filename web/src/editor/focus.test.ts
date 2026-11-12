@@ -32,10 +32,13 @@ const note = [
 ];
 
 /** The 0-based lines Focus Mode leaves lit with the caret `at` characters into line `line`. */
-function lit(line: number, at = 0, lines: readonly string[] = note): number[] {
+function lit(line: number, at = 0, lines: readonly string[] = note, from?: readonly [number, number]): number[] {
   const text = lines.join("\n");
-  const caret = lines.slice(0, line).reduce((sum, one) => sum + one.length + 1, 0) + at;
-  const state = EditorState.create({ doc: text, selection: EditorSelection.cursor(caret), extensions: [editorLanguage("all")] });
+  const offset = (row: number, column: number) => lines.slice(0, row).reduce((sum, one) => sum + one.length + 1, 0) + column;
+  const caret = offset(line, at);
+  // With `from`, a selection from that line and column to the caret.
+  const selection = from === undefined ? EditorSelection.cursor(caret) : EditorSelection.range(offset(from[0], from[1]), caret);
+  const state = EditorState.create({ doc: text, selection, extensions: [editorLanguage("all")] });
   const block = focusedBlock(state);
   const first = state.doc.lineAt(block.from).number - 1;
   const last = state.doc.lineAt(block.to).number - 1;
@@ -57,6 +60,7 @@ test("the caret's block is its paragraph, heading, list item, code block, quote 
   // A blank line inside a code block does not split it.
   expect(lit(12, 2)).toEqual([11, 12, 13, 14, 15]);
   expect(lit(13)).toEqual([11, 12, 13, 14, 15]);
+  expect(lit(17, 4)).toEqual([17, 18]);
   expect(lit(18, 3)).toEqual([17, 18]);
   expect(lit(21, 2)).toEqual([20, 21, 22]);
   expect(lit(24, 4)).toEqual([24]);
@@ -87,4 +91,32 @@ test("the caret at a list item's start or end is in that item, not in the whole 
   expect(lit(0, 1, loose)).toEqual([0]);
   expect(lit(1, 0, loose)).toEqual([1]);
   expect(lit(2, 3, loose)).toEqual([2]);
+});
+
+// M17.F3: the critic's M17-P2-5 and M17-P3-3.
+test("inside a quote the caret's block is its paragraph or its list item, and a bare > line is its own", () => {
+  const quoted = ["> intro", ">", "> - one", "> - two", ">   more two", "", "after"];
+  expect(lit(0, 4, quoted)).toEqual([0]);
+  expect(lit(1, 1, quoted)).toEqual([1]);
+  expect(lit(2, 5, quoted)).toEqual([2]);
+  expect(lit(3, 5, quoted)).toEqual([3, 4]);
+  expect(lit(4, 6, quoted)).toEqual([3, 4]);
+  expect(lit(6, 2, quoted)).toEqual([6]);
+});
+
+test("front matter and an HTML block are each one block", () => {
+  const mixed = ["---", "title: Plan", "tags: [a]", "---", "", "<div>", "  <p>html</p>", "</div>", "", "text"];
+  expect(lit(1, 2, mixed)).toEqual([0, 1, 2, 3]);
+  expect(lit(6, 3, mixed)).toEqual([5, 6, 7]);
+  expect(lit(9, 1, mixed)).toEqual([9]);
+});
+
+test("a selection lights every block it touches and what lies between them", () => {
+  // From inside the first paragraph to inside the second list item, in either direction.
+  expect(lit(6, 4, note, [2, 5])).toEqual([2, 3, 4, 5, 6, 7, 8]);
+  expect(lit(2, 5, note, [6, 4])).toEqual([2, 3, 4, 5, 6, 7, 8]);
+  // Select All lights the whole note.
+  expect(lit(24, 9, note, [0, 0])).toEqual(Array.from({ length: 25 }, (_, i) => i));
+  // A selection inside one block lights that block alone.
+  expect(lit(3, 4, note, [2, 5])).toEqual([2, 3]);
 });

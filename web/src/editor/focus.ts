@@ -9,21 +9,30 @@ interface Block {
 }
 
 /**
- * The block the caret is in, which Focus Mode leaves lit (M17.1): the innermost list item with what
- * it holds, else the top-level block, such as a paragraph, a heading, a code block, a quote or a
- * table, else the caret's own line when it sits between blocks. Whole lines, as offsets.
+ * What Focus Mode leaves lit (M17.1): the caret's block, or with a selection every block from the
+ * one at its start to the one at its end (M17.F3). Whole lines, as offsets.
  */
 export function focusedBlock(state: EditorState): Block {
-  // The caret's line picks the block, so a caret at an item's first or last character is still in
-  // that item and not in the list around it.
-  const line = state.doc.lineAt(state.selection.main.head);
-  let block = childOn(syntaxTree(state).topNode, line);
+  const { head, anchor } = state.selection.main;
+  const at = blockAt(state, head);
+  if (anchor === head) return at;
+  const other = blockAt(state, anchor);
+  return { from: Math.min(at.from, other.from), to: Math.max(at.to, other.to) };
+}
+
+/**
+ * The block on the line that holds `pos`: the top-level block there, such as a paragraph, a heading,
+ * a code block or a table, and inside a list or a quote the innermost one, which is a list item with
+ * what it holds or a quote's own paragraph. A line with no block on it, between two blocks or a bare
+ * `>` in a quote, is its own block. The line picks the block, so a caret at an item's first or last
+ * character is still in that item and not in the list around it.
+ */
+function blockAt(state: EditorState, pos: number): Block {
+  const line = state.doc.lineAt(pos);
+  let block = blockOn(syntaxTree(state).topNode, line);
   while (block !== null) {
-    const list = lists.has(block.name);
-    const inner: SyntaxNode | null = list ? childOn(block, line) : block.name === "ListItem" ? listOn(block, line) : null;
-    // A blank line between a list's items is in none of them.
-    if (inner === null && list) block = null;
-    if (inner === null) break;
+    const inner = insideOf(block, line);
+    if (inner === undefined) break;
     block = inner;
   }
   return block === null ? { from: line.from, to: line.to } : { from: state.doc.lineAt(block.from).from, to: state.doc.lineAt(block.to).to };
@@ -31,17 +40,24 @@ export function focusedBlock(state: EditorState): Block {
 
 const lists: ReadonlySet<string> = new Set(["BulletList", "OrderedList"]);
 
-/** The child of `node` that holds part of `line`, if any. */
-function childOn(node: SyntaxNode, line: Block): SyntaxNode | null {
-  // The first child that ends on or after the line's start holds part of it when it starts by the line's end.
-  const child = node.childAfter(line.from - 1);
-  return child !== null && child.from <= line.to ? child : null;
+/**
+ * The block inside `block` on `line`. Null when `block` holds blocks and none is on the line,
+ * and undefined when `block` is as far in as Focus Mode goes.
+ */
+function insideOf(block: SyntaxNode, line: Block): SyntaxNode | null | undefined {
+  if (lists.has(block.name) || block.name === "Blockquote") return blockOn(block, line);
+  if (block.name !== "ListItem") return undefined;
+  // An item is lit with what it holds, unless the line is in a list nested in it.
+  const nested = blockOn(block, line);
+  return nested !== null && lists.has(nested.name) ? nested : undefined;
 }
 
-/** The list inside a list item that holds part of `line`, if any. */
-function listOn(item: SyntaxNode, line: Block): SyntaxNode | null {
-  const child = childOn(item, line);
-  return child !== null && lists.has(child.name) ? child : null;
+/** The first child of `node` on `line` that is a block, which a quote's `>` is not. */
+function blockOn(node: SyntaxNode, line: Block): SyntaxNode | null {
+  for (let child = node.childAfter(line.from - 1); child !== null && child.from <= line.to; child = child.nextSibling) {
+    if (child.name !== "QuoteMark") return child;
+  }
+  return null;
 }
 
 const unfocused = Decoration.line({ class: "cm-unfocused" });
