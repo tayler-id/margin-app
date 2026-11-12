@@ -129,6 +129,10 @@ struct ShortcutsPane: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
+            // The list scrolls under this edge. Flush against the field, a cut row read as drawn
+            // under it (M13.F5).
+            .padding(.bottom, 10)
+            Divider()
             Form {
                 if !warnings.isEmpty {
                     Section {

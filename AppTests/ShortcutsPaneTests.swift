@@ -96,6 +96,23 @@ final class ShortcutsPaneTests: XCTestCase {
         XCTAssertEqual(model.shortcutWarnings, ["⌘J is on Bold, Italic and Link."])
     }
 
+    /// M13.F5: the list starts 11 points below the Filter field, 10 of space and a hairline, so a
+    /// scrolled row is cut clear of the field and does not read as drawn under it. The window sits
+    /// off screen and is never ordered in.
+    func testTheListStartsClearOfTheFilterField() throws {
+        let model = SettingsModel()
+        model.show(shortcuts: ResolvedKeys(commands: (0..<40).map { row("editor.c\($0)", "Command \($0)") }, conflicts: [], textSystem: []), problem: nil)
+        let host = NSHostingView(rootView: ShortcutsPane(model: model).frame(width: 480))
+        let window = NSWindow(contentRect: NSRect(x: -4000, y: -4000, width: 480, height: 560), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let field = try XCTUnwrap(host.descendants.compactMap { $0 as? NSTextField }.first { ($0.placeholderString ?? $0.placeholderAttributedString?.string) == "Filter" })
+        let list = try XCTUnwrap(host.descendants.compactMap { $0 as? NSScrollView }.first)
+        let gap = list.convert(list.bounds, to: host).minY - field.convert(field.bounds, to: host).maxY
+        XCTAssertEqual(gap, 11, accuracy: 0.5)
+    }
+
     func testAKeyMacOSKeepsIsNamed() {
         let model = SettingsModel()
         let left = KeyChord(key: "ArrowLeft", mods: [.cmd])
