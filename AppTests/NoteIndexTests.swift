@@ -119,6 +119,97 @@ final class NoteIndexTests: XCTestCase {
         XCTAssertEqual(all, ["Unrelated.md", "Journal.md", "Plan.md", "Weekly groceries.md", "Groceries list.md", "Groceries.md"])
     }
 
+    /// M16.F4: the index reads a heading of each kind as its text alone. An ATX heading loses its
+    /// marks, a closing run of # that follows a space, and the spaces around it. The line above an
+    /// underline of = or - is a heading when it is a paragraph's line. Front matter, a fence, a list
+    /// item, a quote, a rule after a blank line and a table are not.
+    func testHeadingsOfEachKindReadAsTheirTextAlone() {
+        let text = [
+            "---", "title: Not a heading", "---",
+            "# Plain",
+            "## Closed ##",
+            "### Closed with spaces ###   ",
+            "#### C#",
+            "##### Escaped \\#",
+            "###### #",
+            "#",
+            "## ##",
+            "",
+            "Setext one",
+            "==========",
+            "",
+            "Setext two",
+            "---",
+            "",
+            "  Indented setext  ",
+            "  ===",
+            "",
+            "A paragraph's",
+            "last line names it",
+            "---",
+            "",
+            "- a list item",
+            "---",
+            "",
+            "> a quote",
+            "===",
+            "",
+            "---",
+            "",
+            "```",
+            "Not this",
+            "===",
+            "```",
+            "#NoSpace",
+            "####### Seven",
+            "",
+            "| a | b |",
+            "| --- | --- |",
+            "",
+            "1. numbered",
+            "===",
+            "",
+            "Some text",
+            "- then a list item",
+            "",
+            "***",
+            "===",
+            "",
+            "___",
+            "---",
+            "",
+            "2026 plan",
+            "===",
+            "",
+            "3.14 is pi",
+            "---",
+            "",
+            "1) numbered too",
+            "===",
+        ].joined(separator: "\n")
+        XCTAssertEqual(IndexedNote.headings(in: text), [
+            "Plain", "Closed", "Closed with spaces", "C#", "Escaped \\#",
+            "Setext one", "Setext two", "Indented setext", "last line names it",
+            "2026 plan", "3.14 is pi",
+        ])
+    }
+
+    /// M16.F4: Swift reads \r\n as one Character, so a note with those line ends is read line by line.
+    func testANoteWithCRLFLineEndsReadsItsHeadingsLineByLine() {
+        XCTAssertEqual(IndexedNote.headings(in: "# One\r\n\r\nTwo\r\n===\r\n\r\n## Three ##\r\n"), ["One", "Two", "Three"])
+    }
+
+    /// M16.F4: a # search finds a Setext heading, and front matter under its closing --- is no heading.
+    func testAHashSearchFindsASetextHeadingAndNotFrontMatter() async {
+        let index = await index([
+            ("Setext.md", "Pricing\n=======\n", 30),
+            ("Closed.md", "## Pricing ##\n", 20),
+            ("Front.md", "---\npricing: high\n---\nbody\n", 10),
+        ])
+        let found = await search(index, "#pricing")
+        XCTAssertEqual(found, ["Closed.md", "Setext.md"])
+    }
+
     func testHashesInsideCodeFencesAreNotHeadings() async {
         let index = await index([
             ("Script.md", "```sh\n# install the tools\n```\n", 1),

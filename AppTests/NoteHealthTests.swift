@@ -51,7 +51,8 @@ final class NoteHealthTests: XCTestCase {
     }
 
     /// M16.F3: a link names a heading as written or by the id the preview gives it, numbered for a
-    /// repeat. The headings are as the index keeps them, folded, with the space after the marks.
+    /// repeat. The headings are as the index keeps them since M16.F4, folded, each its text alone.
+    /// AppModelTests reads them through the real index.
     func testALinkNamesAHeadingAsWrittenOrByThePreviewsIDNumberedForARepeat() {
         let open = meta("A.md"), plan = meta("Plan.md")
         let text = """
@@ -60,7 +61,7 @@ final class NoteHealthTests: XCTestCase {
         """
         let graph = LinkGraph(notes: [(open, LinkScan.links(in: text)), (plan, [])])
         // "!!!" has no id, which a fragment of one space must not be taken for.
-        let headings: [NoteID: [String]] = [plan.id: [" launch dates", " intro", " q&a | final", " intro", " intro", " cafe menu", " !!!"]]
+        let headings: [NoteID: [String]] = [plan.id: ["launch dates", "intro", "q&a | final", "intro", "intro", "cafe menu", "!!!"]]
         let issues = NoteHealth.issues(in: graph.resolved(of: open.id), fileExists: { _ in true }) { headings[$0] }
         XCTAssertEqual(issues, [
             HealthIssue(kind: .missingHeading, line: 1, target: "Plan.md#intro-3"),

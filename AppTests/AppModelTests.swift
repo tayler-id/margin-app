@@ -488,6 +488,25 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(report.issues, [HealthIssue(kind: .missingHeading, line: 0, target: "B.md#intro-2")])
     }
 
+    /// M16.F4: Note Health and a # search see a Setext heading and one with closing marks, through
+    /// the real index.
+    func testNoteHealthAndAHeadingSearchSeeSetextAndClosedHeadings() async throws {
+        await model.stopWatching()
+        let text = "intro\n\nAims\n----\n\n## Goals ##\n"
+        try Data(text.utf8).write(to: root.appendingPathComponent("B.md"))
+        await changed("B.md")
+        let a = NoteID(relativePath: "A.md")
+        await model.open(a)
+        editor.flushReply = FlushResult(id: a, epoch: model.epoch, version: 1, text: "[[B#Aims]] [[B#Goals]] [x](B.md#goals) [[B#Nope]]\n")
+        let report = try await model.noteHealth()
+        XCTAssertEqual(report.issues, [HealthIssue(kind: .missingHeading, line: 0, target: "B#Nope")])
+        await model.search("#aims")
+        editor.sent = []
+        await model.open(NoteID(relativePath: "B.md"))
+        let at = (text as NSString).range(of: "Aims").location
+        XCTAssertEqual(documentsOpened.last?.selection, TextSelection(anchor: at, head: at))
+    }
+
     /// M16.F3: when the open note's text cannot be saved, the file holds older text, so Note Health
     /// says so and checks nothing.
     func testNoteHealthSaysSoWhenTheNoteCannotBeSaved() async throws {

@@ -32,12 +32,11 @@ enum NoteHealth {
     }
 
     /// Whether `heading` names one of `headings`, as written or by the id the preview gives it,
-    /// such as `launch-dates` for "Launch dates" and `intro-1` for a second "Intro". The index keeps
-    /// a heading with the space after its marks, so each is trimmed first.
+    /// such as `launch-dates` for "Launch dates" and `intro-1` for a second "Intro". `headings` hold
+    /// each heading's text alone, as the index reads it.
     private static func names(_ heading: String, among headings: [String]) -> Bool {
         let wanted = FoldedText.fold(heading).trimmingCharacters(in: .whitespaces)
         guard !wanted.isEmpty else { return false }
-        let known = headings.map { $0.trimmingCharacters(in: .whitespaces) }
-        return known.contains(wanted) || HeadingID.ids(of: known).contains(wanted)
+        return headings.contains(wanted) || HeadingID.ids(of: headings).contains(wanted)
     }
 }

@@ -342,22 +342,28 @@ struct IndexedNote: Sendable {
         self.properties = properties
     }
 
-    /// ATX heading text outside fenced code blocks.
+    /// The text of each heading outside front matter and fenced code blocks.
     static func headings(in text: String) -> [String] {
         headingLines(in: text).map { String($0) }
     }
 
-    /// Each ATX heading's text outside fenced code blocks, as a slice of `text`, so its indices give
-    /// where the heading sits (M16.4).
+    /// Each heading's text as a slice of `text`, so its indices give where the heading sits (M16.4).
+    /// An ATX heading is read without its marks, a closing run of # and the spaces around it. The
+    /// line above an underline of = or - is a Setext heading when it is a paragraph's line, and a
+    /// paragraph of several lines gives its last one (M16.F4). A heading with no text is left out.
     static func headingLines(in text: String) -> [Substring] {
         var headings: [Substring] = []
         var fence: Substring?
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        // The line before this one, when an underline below it would make it a heading.
+        var above: Substring?
+        for line in FrontMatter.lines(FrontMatter.split(text).body) {
             let trimmed = line.drop { $0 == " " }
             if let open = fence {
                 if trimmed.hasPrefix(open) { fence = nil }
                 continue
             }
+            let paragraph = above
+            above = nil
             if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
                 fence = trimmed.prefix(3)
                 continue
@@ -365,10 +371,56 @@ struct IndexedNote: Sendable {
             let hashes = trimmed.prefix { $0 == "#" }
             let rest = trimmed.dropFirst(hashes.count)
             if (1...6).contains(hashes.count), rest.isEmpty || rest.first == " " || rest.first == "\t" {
-                headings.append(rest)
+                let heading = atxText(rest)
+                if !heading.isEmpty { headings.append(heading) }
+                continue
             }
+            let content = spaceTrimmed(trimmed)
+            guard let first = content.first else { continue }
+            if first == "=" || first == "-", content.allSatisfy({ $0 == first }) {
+                if let paragraph { headings.append(paragraph) }
+                continue
+            }
+            if !opensBlock(content) { above = content }
         }
         return headings
+    }
+
+    /// An ATX heading's text from what follows its marks. A closing run of # counts only alone or
+    /// after a space, as CommonMark has it, so `# C#` keeps its #.
+    private static func atxText(_ rest: Substring) -> Substring {
+        let text = spaceTrimmed(rest)
+        var end = text.endIndex
+        while end > text.startIndex, text[text.index(before: end)] == "#" { end = text.index(before: end) }
+        guard end < text.endIndex else { return text }
+        guard end > text.startIndex else { return text[end..<end] }
+        let before = text[text.index(before: end)]
+        return before == " " || before == "\t" ? spaceTrimmed(text[..<end]) : text
+    }
+
+    private static func spaceTrimmed(_ text: Substring) -> Substring {
+        var text = text.drop { $0 == " " || $0 == "\t" }
+        while let last = text.last, last == " " || last == "\t" { text = text.dropLast() }
+        return text
+    }
+
+    /// Whether a line opens a quote or a list item, or is a rule of * or _, so an underline below
+    /// it makes no heading.
+    private static func opensBlock(_ line: Substring) -> Bool {
+        guard let first = line.first else { return true }
+        let spaced = { (next: Character?) in next == nil || next == " " || next == "\t" }
+        switch first {
+        case ">":
+            return true
+        case "-", "*", "+":
+            return spaced(line.dropFirst().first) || line.allSatisfy { $0 == first || $0 == " " }
+        case "_":
+            return line.allSatisfy { $0 == "_" || $0 == " " }
+        default:
+            let digits = line.prefix { $0.isASCII && $0.isNumber }
+            guard !digits.isEmpty, let mark = line.dropFirst(digits.count).first, mark == "." || mark == ")" else { return false }
+            return spaced(line.dropFirst(digits.count + 1).first)
+        }
     }
 }
 

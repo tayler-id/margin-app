@@ -476,9 +476,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     static func heading(in text: String, holding query: Query) -> Int? {
         guard !query.terms.isEmpty else { return nil }
         for line in IndexedNote.headingLines(in: text) {
-            let start = line.drop { $0 == " " || $0 == "\t" }
-            let folded = FoldedText(String(start))
-            if query.terms.allSatisfy({ folded.matches($0) }) { return text.utf16.distance(from: text.startIndex, to: start.startIndex) }
+            let folded = FoldedText(String(line))
+            if query.terms.allSatisfy({ folded.matches($0) }) { return text.utf16.distance(from: text.startIndex, to: line.startIndex) }
         }
         return nil
     }
