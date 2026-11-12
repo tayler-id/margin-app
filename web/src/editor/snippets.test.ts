@@ -258,6 +258,22 @@ test("a snippet that prints the clipboard waits for native's answer, then goes i
   expect(note.shown()).toBe("> from another app\n\n[why]");
 });
 
+test("a clipboard with Windows or old Mac line ends puts the fields after it where their text is", async () => {
+  const note = withClipboard("§", "a\r\nb\rc");
+  putSnippet(note.view, parseSnippet("> $CLIPBOARD\n\n${1:why} $1"), 0, 0);
+  await settled();
+  expect(note.shown()).toBe("> a\nb\nc\n\n[why] why");
+  note.type("x");
+  expect(note.shown()).toBe("> a\nb\nc\n\nx§ x");
+});
+
+test("a snippet that ends on a clipboard with Windows line ends still goes in", async () => {
+  const note = withClipboard("§", "a\r\nb\r\n");
+  putSnippet(note.view, parseSnippet("$CLIPBOARD$0"), 0, 0);
+  await settled();
+  expect(note.shown()).toBe("a\nb\n§");
+});
+
 test("a snippet with no clipboard in it goes in at once and asks native nothing", () => {
   let asked = 0;
   const note = editor("§");

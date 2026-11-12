@@ -829,8 +829,7 @@ connect((message: NativeToWeb) => {
       return null;
     }
     case "templates":
-      // The editor counts a line end as one character, so a file saved with \r\n would put every field after it too far along.
-      userTemplates = message.list.map(({ name, text }) => ({ name, body: text.replace(/\r\n?/g, "\n") }));
+      userTemplates = message.list.map(({ name, text }) => ({ name, body: text }));
       setTemplateNames(allTemplates(userTemplates).map(({ name }) => name));
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;

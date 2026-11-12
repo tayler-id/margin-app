@@ -173,6 +173,16 @@ test("a later list of templates replaces the one before it", async ({ page }) =>
   expect(await listed(page)).toEqual([...blocks, "[Templates]", ...builtin]);
 });
 
+test("a clipboard with Windows line ends prints as lines of the note, and the field after it is selected whole", async ({ page }) => {
+  const text = await open(page, "", { clipboard: "first line\r\nsecond line" });
+  await receive(page, { type: "templates", list: [{ name: "Excerpt", text: "> $CLIPBOARD\n\n${1:Why it matters}" }] });
+  await pick(page, "/excerpt", "Excerpt");
+  await expect(page.locator(".cm-snippet-field")).toHaveText(["Why it matters"]);
+  // Only the note's own line gives later lines a prefix, so the template's quote mark stays on its first line.
+  expect(await text()).toBe("> first line\nsecond line\n\nWhy it matters");
+  expect(await selected(page)).toBe("Why it matters");
+});
+
 test("a template that prints the clipboard asks native once and prints its answer", async ({ page }) => {
   const text = await open(page, "", { clipboard: "https://example.com/a" });
   await receive(page, { type: "templates", list: [{ name: "Link note", text: "Source: $CLIPBOARD\n\n${1:Why it matters}" }] });

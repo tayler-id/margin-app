@@ -85,6 +85,18 @@ test("each line after the first starts with the prefix, and the stops move with 
   expect(expandSnippet(parseSnippet("$CLIPBOARD!"), { ...values, CLIPBOARD: "one\ntwo" }, "> ").text).toBe("one\n> two!");
 });
 
+test("every line end prints as \\n, in a value, a default and the body's own text, so a stop is where its text is", () => {
+  expect(expandSnippet(parseSnippet("$CLIPBOARD ${1:x}"), { ...values, CLIPBOARD: "a\r\nb\rc" })).toEqual({
+    text: "a\nb\nc x",
+    stops: [
+      { index: 1, ranges: [{ from: 6, to: 7 }] },
+      { index: 0, ranges: [{ from: 7, to: 7 }] },
+    ],
+  });
+  expect(expand("one\r\n${1:two\r\nthree} $1").text).toBe("one\ntwo\nthree two\nthree");
+  expect(expandSnippet(parseSnippet("- $CLIPBOARD"), { ...values, CLIPBOARD: "a\r\nb" }, "  ").text).toBe("- a\n  b");
+});
+
 test("the prefix keeps a line's indent and quote marks and turns its list marker into spaces", () => {
   expect(continuationPrefix("")).toBe("");
   expect(continuationPrefix("word ")).toBe("");

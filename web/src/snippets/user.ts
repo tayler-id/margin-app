@@ -39,8 +39,7 @@ function snippetOf(entry: unknown, number: number): Snippet | string {
   if (/\s/.test(trigger)) return `${which} has a trigger with a space in it.`;
   const scope = scopeOf(entry.scope);
   if (scope === null) return `${which} has a scope that is neither "prose" nor a fence.`;
-  // The editor counts a line end as one character, so \r\n would put every field after it too far along.
-  return { name, trigger, scope, parts: parseSnippet(body.replace(/\r\n?/g, "\n")) };
+  return { name, trigger, scope, parts: parseSnippet(body) };
 }
 
 /**

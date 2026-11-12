@@ -21,7 +21,7 @@ export interface Expansion {
 /**
  * The text a snippet inserts and where its fields are (M18.2). Every place a field's number appears
  * prints the first default given for it, so linked fields start equal. With no `$0` the last stop
- * is the end of the text. Each line after the first starts with `prefix`.
+ * is the end of the text. Each line after the first starts with `prefix`, and every line end is `\n`.
  */
 export function expandSnippet(parts: readonly SnippetPart[], values: Readonly<Record<VariableName, string>>, prefix = ""): Expansion {
   const defaults = new Map<number, string>();
@@ -32,8 +32,10 @@ export function expandSnippet(parts: readonly SnippetPart[], values: Readonly<Re
     if (part.choices && !choices.has(part.index)) choices.set(part.index, part.choices);
   }
   let text = "";
+  // The editor counts a line end as one character. A \r\n from a file or the clipboard would put
+  // every stop after it too far along, so each line end prints as \n here, whatever brought it.
   const print = (piece: string): void => {
-    text += piece.replaceAll("\n", `\n${prefix}`);
+    text += piece.replace(/\r\n?/g, "\n").replaceAll("\n", `\n${prefix}`);
   };
   const ranges = new Map<number, StopRange[]>();
   for (const part of parts) {
