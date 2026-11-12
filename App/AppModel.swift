@@ -1665,6 +1665,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if events.rescan {
             let listed = Set(notes.map(\.id))
             guard let scanned = try? await store.scan(), self.store === store else { return }
+            let atScan = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             let kept = Set(scanned.map(\.id))
             let before = Set(notes.map(\.id))
             history.forget(before.subtracting(kept))
@@ -1678,7 +1679,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             // is newer than the scan.
             let now = Set(notes.map(\.id))
             let added = notes.filter { !listed.contains($0.id) && !kept.contains($0.id) }
-            notes = scanned.filter { now.contains($0.id) || !listed.contains($0.id) } + added
+            // A note the list holds differently than when the scan ended was read again by such an
+            // update, later than the scan read it, so its modified time and size stand (M16.F6).
+            let reread = Dictionary(notes.filter { atScan[$0.id] != $0 }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            notes = scanned.filter { now.contains($0.id) || !listed.contains($0.id) }.map { reread[$0.id] ?? $0 } + added
             await restoreHeldPins(store: store)
             if let open = openNote {
                 await openNoteLeft(open, gone: !kept.contains(open), candidates: scanned.map(\.id).filter { !before.contains($0) })

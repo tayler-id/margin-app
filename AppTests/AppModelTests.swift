@@ -597,6 +597,35 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual([model.history.back, model.history.forward], [[], []])
     }
 
+    /// M16.F6: a delivery that finishes inside a rescan's awaits read its note after the scan did,
+    /// so the rescan keeps that note's later modified time and size.
+    func testARescanKeepsWhatAnUpdateReadAfterTheScan() async throws {
+        await model.stopWatching()
+        let file = root.appendingPathComponent("B.md")
+        // New.md is on disk before the rescan and not yet in the list, so the scan is first to read it.
+        let fresh = root.appendingPathComponent("New.md")
+        try Data("new\n".utf8).write(to: fresh)
+        let later = Date(timeIntervalSince1970: 1_900_000_000)
+        model.whileDelivering = { step in
+            guard step == .indexed else { return }
+            self.model.whileDelivering = nil
+            try? Data("beta grew to thirty-one bytes.\n".utf8).write(to: file)
+            try? Data("new grew to ten\n".utf8).write(to: fresh)
+            for path in [file.path, fresh.path] { try? FileManager.default.setAttributes([.modificationDate: later], ofItemAtPath: path) }
+            await self.model.apply(FolderEvents(paths: [file.path, fresh.path], rescan: false))
+        }
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        let note = try XCTUnwrap(model.notes.first { $0.id == NoteID(relativePath: "B.md") })
+        XCTAssertEqual([Double(note.size), note.modified.timeIntervalSince1970], [31, 1_900_000_000])
+        let new = try XCTUnwrap(model.notes.first { $0.id == NoteID(relativePath: "New.md") })
+        XCTAssertEqual([Double(new.size), new.modified.timeIntervalSince1970], [16, 1_900_000_000])
+        XCTAssertEqual(model.notes.filter { $0.id.relativePath == "New.md" }.count, 1)
+        // A rescan with no update inside it takes the scan's reading, an older date included.
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000_000)], ofItemAtPath: file.path)
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        XCTAssertEqual(model.notes.first { $0.id == NoteID(relativePath: "B.md") }?.modified.timeIntervalSince1970, 1_000_000_000)
+    }
+
     func testARescanForgetsTheNotesItFindsGone() async throws {
         await model.stopWatching()
         await model.open(NoteID(relativePath: "A.md"))
