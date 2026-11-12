@@ -22,6 +22,7 @@ import { openPropertiesSheet } from "./properties-sheet";
 import { runSqlBlock } from "./query";
 import { leaveSnippet } from "./snippets";
 import { shiftTab, tab } from "./tab";
+import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 
 export interface Shortcut {
@@ -48,7 +49,8 @@ const editing =
 
 /** What each command in the table runs. Rows of the table that are not here are gestures. */
 const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> = {
-  "editor.continueList": { run: editing(continueList), preventDefault: false },
+  // In a table Enter goes down a row, which comes before a list or quote that the table sits in.
+  "editor.continueList": { run: editing((view) => enterInTable(view) || continueList(view)), preventDefault: false },
   "editor.removeMark": { run: editing(deleteMarkupBackward), preventDefault: false },
   "editor.nest": { run: tab },
   "editor.unnest": { run: shiftTab },

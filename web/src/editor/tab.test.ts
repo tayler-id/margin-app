@@ -118,14 +118,25 @@ test("a snippet's trigger takes Tab ahead of typing a tab, and Shift-Tab does no
   expect(after(shiftTab, state).doc.toString()).toBe("```sql\nidx\n```");
 });
 
-test("the abbreviation and table rows apply nowhere until their boxes fill them", () => {
-  const table = note("| a | b |\n| --- | --- |\n| c§ | d |");
+test("the abbreviation row applies nowhere until its box fills it", () => {
   const fence = note("```sql\nsel§\n```");
-  for (const rows of [tabRows, shiftTabRows]) {
-    expect(applying(rows, table)).toEqual(["typeTab"]);
-    expect(applying(rows, fence)).toEqual(["typeTab"]);
-  }
-  expect(press(tab, table)).toEqual({ took: true, text: "| a | b |\n| --- | --- |\n| c\t§ | d |" });
+  for (const rows of [tabRows, shiftTabRows]) expect(applying(rows, fence)).toEqual(["typeTab"]);
+});
+
+test("in a table the cell row takes Tab and Shift-Tab ahead of typing a tab", () => {
+  const table = note("| a | b |\n| --- | --- |\n| c§ | d |");
+  for (const rows of [tabRows, shiftTabRows]) expect(applying(rows, table)).toEqual(["tableCell", "typeTab"]);
+  expect(press(tab, table)).toEqual({ took: true, text: "| a | b |\n| --- | --- |\n| c | d§ |" });
+  expect(press(shiftTab, table)).toEqual({ took: true, text: "| a | b§ |\n| --- | --- |\n| c | d |" });
+  const dashes = note("| a | b |\n| --§- | --- |\n| c | d |");
+  expect(applying(tabRows, dashes)).toEqual(["typeTab"]);
+});
+
+test("a table's cell takes Tab ahead of the list item its table sits in", () => {
+  const state = note("- item\n\n  | a | b |\n  | - | - |\n  | c§ | d |");
+  expect(applying(tabRows, state)).toEqual(["tableCell", "listItem", "typeTab"]);
+  expect(applying(shiftTabRows, state)).toEqual(["tableCell", "listItem", "typeTab"]);
+  expect(press(tab, state)).toEqual({ took: true, text: "- item\n\n  | a | b |\n  | - | - |\n  | c | d§ |" });
 });
 
 test("a read-only note has no row for either key, and its text stays", () => {

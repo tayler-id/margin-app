@@ -2,6 +2,7 @@ import type { EditorState } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
 import { indentListItems, inListItem, outdentListItems } from "./lists";
 import { expandTrigger, nextField, prevField, snippetActive, triggerAt } from "./snippets";
+import { inTableRow, nextCell, prevCell } from "./tables";
 
 export type TabRowName = "snippetField" | "schemaAbbreviation" | "tableCell" | "listItem" | "typeTab";
 
@@ -27,13 +28,13 @@ const hold: Command = () => true;
 /**
  * Tab's rows (M18.1). The first that applies takes the key and no later row is asked, so a snippet's
  * field wins inside a table and a table's cell wins inside a list. The snippet row steps to the next
- * field of a live snippet, or expands the trigger before the caret (M18.2). M21.6 fills
- * `schemaAbbreviation` and M19.1 `tableCell`.
+ * field of a live snippet, or expands the trigger before the caret (M18.2). The table row goes to
+ * the next cell, and past the last one adds a row (M19.1). M21.6 fills `schemaAbbreviation`.
  */
 export const tabRows: readonly TabRow[] = [
   { name: "snippetField", applies: (state) => snippetActive(state) || triggerAt(state) !== null, run: (view) => nextField(view) || expandTrigger(view) },
   { name: "schemaAbbreviation", applies: never, run: declines },
-  { name: "tableCell", applies: never, run: declines },
+  { name: "tableCell", applies: inTableRow, run: nextCell },
   { name: "listItem", applies: inListItem, run: indentListItems },
   { name: "typeTab", applies: always, run: typeTab },
 ];
@@ -42,7 +43,7 @@ export const tabRows: readonly TabRow[] = [
 export const shiftTabRows: readonly TabRow[] = [
   { name: "snippetField", applies: snippetActive, run: prevField },
   { name: "schemaAbbreviation", applies: never, run: declines },
-  { name: "tableCell", applies: never, run: declines },
+  { name: "tableCell", applies: inTableRow, run: prevCell },
   { name: "listItem", applies: inListItem, run: outdentListItems },
   { name: "typeTab", applies: always, run: hold },
 ];

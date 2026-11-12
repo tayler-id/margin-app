@@ -1,0 +1,150 @@
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
+import { EditorSelection, type EditorState } from "@codemirror/state";
+import type { Command, EditorView } from "@codemirror/view";
+
+type Node = ReturnType<typeof syntaxTree>["topNode"];
+
+/** One cell of a row: what to select on arriving in it, and where its space between the pipes ends. */
+interface Cell {
+  readonly from: number;
+  readonly to: number;
+  readonly end: number;
+}
+
+/** A header or body row that has a cell. A line that is only a pipe has none, and the keys pass over it. */
+interface Row {
+  readonly from: number;
+  readonly to: number;
+  readonly cells: readonly [Cell, ...Cell[]];
+}
+
+const lastOf = (cells: Row["cells"]): Cell => cells[cells.length - 1] ?? cells[0];
+
+/** The table the caret is in, without its line of dashes, and the caret's row and cell. */
+interface Place {
+  readonly rows: readonly Row[];
+  readonly row: number;
+  readonly cell: number;
+  /** How many cells the header has, which is how many a new row gets. */
+  readonly columns: number;
+  /** Where the table ends, which is its line of dashes when it has no body row yet. */
+  readonly end: number;
+}
+
+/**
+ * A row's cells, from the pipes the parser found, so a pipe after a backslash stays in its cell.
+ * A cell's text is selected without the spaces around it. An empty cell is a caret place, after
+ * its first space when it has one.
+ */
+function cellsOf(state: EditorState, row: Node): Cell[] {
+  const pipes: { from: number; to: number }[] = [];
+  for (let child = row.firstChild; child; child = child.nextSibling) if (child.name === "TableDelimiter") pipes.push(child);
+  const starts = [row.from, ...pipes.map((pipe) => pipe.to)];
+  const ends = [...pipes.map((pipe) => pipe.from), row.to];
+  const cells: Cell[] = [];
+  for (const [at, start] of starts.entries()) {
+    const end = ends[at] ?? start;
+    const text = state.sliceDoc(start, end);
+    const edge = at === 0 || at === starts.length - 1;
+    // Before a first pipe and after a last one there is a cell only when something is written there.
+    if (edge && text.trim() === "") continue;
+    const lead = text.length - text.trimStart().length;
+    cells.push(text.trim() === "" ? { from: start + Math.min(1, text.length), to: start + Math.min(1, text.length), end } : { from: start + lead, to: start + text.trimEnd().length, end });
+  }
+  return cells;
+}
+
+function tableNode(state: EditorState, pos: number): Node | null {
+  const tree = ensureSyntaxTree(state, pos, 200) ?? syntaxTree(state);
+  for (const side of [-1, 1] as const) {
+    for (let node: Node | null = tree.resolveInner(pos, side); node; node = node.parent) if (node.name === "Table") return node;
+  }
+  return null;
+}
+
+function tableAt(state: EditorState): Place | null {
+  const { from, to, head } = state.selection.main;
+  const table = tableNode(state, head);
+  if (!table) return null;
+  const rows: Row[] = [];
+  for (let child = table.firstChild; child; child = child.nextSibling) {
+    if (child.name !== "TableHeader" && child.name !== "TableRow") continue;
+    const [first, ...rest] = cellsOf(state, child);
+    if (first) rows.push({ from: child.from, to: child.to, cells: [first, ...rest] });
+  }
+  const row = rows.findIndex((each) => each.from <= from && to <= each.to);
+  const cells = rows[row]?.cells;
+  if (!cells) return null;
+  const cell = cells.findIndex((each) => head <= each.end);
+  return { rows, row, cell: cell < 0 ? cells.length - 1 : cell, columns: rows[0]?.cells.length ?? cells.length, end: table.to };
+}
+
+/** Whether the selection sits in one header or body row of a pipe table, so Tab, ⇧Tab and Enter are the table's (M19.1). */
+export function inTableRow(state: EditorState): boolean {
+  return tableAt(state) !== null;
+}
+
+function select(view: EditorView, cell: Cell): boolean {
+  view.dispatch(view.state.update({ selection: EditorSelection.range(cell.from, cell.to), scrollIntoView: true, userEvent: "select" }));
+  return true;
+}
+
+/** What a line of the table starts with before its first cell: the indent and quote marks the table sits under. */
+function prefixOf(line: { text: string }): string {
+  return /^[ \t>]*/.exec(line.text)?.[0] ?? "";
+}
+
+/**
+ * Adds an empty row under the table's last line and puts the caret in its `column`. Only the new
+ * line is written, so every other row keeps its bytes.
+ */
+function addRow(view: EditorView, place: Place, column: number): boolean {
+  const { state } = view;
+  const line = state.doc.lineAt(place.end);
+  const prefix = prefixOf(line);
+  const insert = `\n${prefix}| ${Array<string>(place.columns).fill("").join(" | ")} |`;
+  // Each empty cell is two spaces between pipes, and the caret goes between them.
+  const caret = line.to + 1 + prefix.length + 2 + Math.min(column, place.columns - 1) * 3;
+  view.dispatch(state.update({ changes: { from: line.to, insert }, selection: EditorSelection.cursor(caret), scrollIntoView: true, userEvent: "input" }));
+  return true;
+}
+
+/** Takes an empty last row away and leaves the caret on a blank line under the table, as Enter on an empty list item ends a list. */
+function endTable(view: EditorView, row: Row): boolean {
+  const { state } = view;
+  const line = state.doc.lineAt(row.from);
+  const prefix = prefixOf(line).trimEnd();
+  view.dispatch(state.update({ changes: { from: line.from, to: line.to, insert: prefix }, selection: EditorSelection.cursor(line.from + prefix.length), scrollIntoView: true, userEvent: "delete" }));
+  return true;
+}
+
+function step(by: 1 | -1): Command {
+  return (view) => {
+    const place = tableAt(view.state);
+    if (!place) return false;
+    const cell = place.rows[place.row]?.cells[place.cell + by];
+    if (cell) return select(view, cell);
+    const other = place.rows[place.row + by];
+    if (!other) return by > 0 ? addRow(view, place, 0) : true;
+    return select(view, by > 0 ? other.cells[0] : lastOf(other.cells));
+  };
+}
+
+/** Tab in a table: the next cell, then the next row's first, and past the last cell a new row. */
+export const nextCell = step(1);
+/** ⇧Tab in a table: the cell before, then the row above's last. On the table's first cell it stays. */
+export const prevCell = step(-1);
+
+/**
+ * Enter in a table: the same column one row down. In the last row it adds a row, and on a last
+ * row that is empty it ends the table instead.
+ */
+export const enterInTable: Command = (view) => {
+  const place = tableAt(view.state);
+  if (!place) return false;
+  const next = place.rows[place.row + 1];
+  if (next) return select(view, next.cells[place.cell] ?? lastOf(next.cells));
+  const row = place.rows[place.row];
+  if (row && place.row > 0 && row.cells.every((cell) => cell.from === cell.to)) return endTable(view, row);
+  return addRow(view, place, place.cell);
+};
