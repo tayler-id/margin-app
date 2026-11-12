@@ -1,0 +1,4 @@
+{
+  "type": "schemaConfig",
+  "text": "{\"version\": 1, \"naming\": {\"pk\": \"{table}_pkey\"}}\n"
+}

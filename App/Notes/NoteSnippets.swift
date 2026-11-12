@@ -10,7 +10,11 @@ enum NoteSnippets {
 
     /// The file's text as it is, or why it could not be read. A folder with no file gives neither.
     static func read(root: URL) -> SnippetsFile {
-        let url = root.appendingPathComponent(file)
+        readFile(root.appendingPathComponent(file))
+    }
+
+    /// One file under `.margin` that the page reads as text, which the schema file is too (M21.3).
+    static func readFile(_ url: URL) -> SnippetsFile {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) else { return SnippetsFile() }
         if isFolder.boolValue { return SnippetsFile(problem: "It is a folder, not a file.") }

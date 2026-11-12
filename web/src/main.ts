@@ -20,6 +20,7 @@ import { connectHeadingRename } from "./editor/heading-rename";
 import { connectResults, queryResults } from "./editor/query-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
 import { schemaSource } from "./editor/schema-complete";
+import { schemaConfigFrom, setSchemaConfig } from "./schema/config";
 import { connectSchemaNames, schemaNames } from "./editor/schema-names";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
@@ -833,6 +834,12 @@ connect((message: NativeToWeb) => {
     case "snippets": {
       const { snippets, notice } = snippetsFrom(message);
       userSnippets = snippets;
+      if (notice !== undefined) showToast(notice);
+      return null;
+    }
+    case "schemaConfig": {
+      const { config, notice } = schemaConfigFrom(message);
+      setSchemaConfig(config);
       if (notice !== undefined) showToast(notice);
       return null;
     }

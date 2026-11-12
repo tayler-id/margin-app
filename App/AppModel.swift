@@ -1006,6 +1006,25 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var snippetReads = 0
     private var templateReads = 0
 
+    /// The schema file the page holds. The same one is not sent twice, as with the snippets file.
+    private var schemaSent = SnippetsFile()
+    var readSchemaFile: @Sendable (URL) -> SnippetsFile = NoteSchemaFile.read
+    private var schemaReads = 0
+
+    /// The folder's `.margin/schema.json`, for the page to read. A page that just reloaded holds none.
+    func sendSchemaConfig(reloaded: Bool = false) async {
+        if reloaded { schemaSent = SnippetsFile() }
+        schemaReads += 1
+        let mine = schemaReads
+        var file = SnippetsFile()
+        let read = readSchemaFile
+        if let folder { file = await Task.detached { read(folder) }.value }
+        // A read that began before a later one holds older text, whichever finishes first.
+        guard mine == schemaReads, file != schemaSent else { return }
+        schemaSent = file
+        _ = try? await editor.send(.schemaConfig(file))
+    }
+
     /// The folder's `.margin/snippets.json`, for the page to read. A page that just reloaded holds none.
     func sendSnippets(reloaded: Bool = false) async {
         if reloaded { snippetsSent = SnippetsFile() }
@@ -1544,6 +1563,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 let templatesTouched = events.paths.contains { $0.contains("/\(NoteTemplates.folder)/") || $0.hasSuffix("/\(NoteTemplates.folder)") }
                 if events.rescan || marginMoved || templatesTouched { await self?.sendTemplates() }
                 if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSnippets.file)") }) { await self?.sendSnippets() }
+                if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSchemaFile.file)") }) { await self?.sendSchemaConfig() }
                 if events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") }) { self?.startSemanticIndex() }
             }
         }
@@ -1820,6 +1840,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await sendSavedCommands()
         await sendTemplates()
         await sendSnippets()
+        await sendSchemaConfig()
         do {
             let scanned = try await store.scan()
             await reached(.folderScanned)

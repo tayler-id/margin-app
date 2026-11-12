@@ -1,0 +1,60 @@
+import { expect, test } from "vitest";
+import { defaultSchemaConfig, parseSchemaConfig, schemaConfigFrom } from "./config";
+
+const audit = ["created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP", "updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP"];
+const defaults = {
+  naming: { pk: "pk_{table}", fk: "fk_{table}_{column}", unique: "uq_{table}_{column}", index: "idx_{table}_{column}", check: "ck_{table}_{rule}" },
+  groups: { audit },
+};
+
+const problemOf = (value: unknown): string | undefined => {
+  const read = parseSchemaConfig(typeof value === "string" ? value : JSON.stringify(value));
+  return "problem" in read ? read.problem : undefined;
+};
+
+test("with no file the names are the ones the sql snippets have used since M18.2, and audit is the one group", () => {
+  expect(defaultSchemaConfig).toEqual(defaults);
+  expect(schemaConfigFrom({})).toEqual({ config: defaults });
+});
+
+test("a good file's naming and groups are read as written", () => {
+  const file = {
+    version: 1,
+    naming: { pk: "{table}_pkey", fk: "{table}_{column}_fkey", unique: "{table}_{column}_key", index: "{table}_{column}_idx", check: "{table}_{rule}_check" },
+    groups: { audit: ["created_at timestamptz NOT NULL DEFAULT now()"], soft_delete: ["deleted_at timestamptz"] },
+  };
+  expect(parseSchemaConfig(JSON.stringify(file))).toEqual({ config: { naming: file.naming, groups: file.groups } });
+  expect(schemaConfigFrom({ text: JSON.stringify(file) })).toEqual({ config: { naming: file.naming, groups: file.groups } });
+});
+
+test("what a file leaves out keeps its default, and a group it names is added to the built-in one", () => {
+  expect(parseSchemaConfig('{"version": 1}')).toEqual({ config: defaults });
+  expect(parseSchemaConfig('{"version": 1, "naming": {"pk": "{table}_pkey"}}')).toEqual({ config: { naming: { ...defaults.naming, pk: "{table}_pkey" }, groups: defaults.groups } });
+  expect(parseSchemaConfig('{"version": 1, "groups": {"owner": ["owner_id bigint NOT NULL"]}}')).toEqual({ config: { naming: defaults.naming, groups: { audit, owner: ["owner_id bigint NOT NULL"] } } });
+});
+
+test("a file that cannot be used keeps the defaults, and each fault has a sentence that names it", () => {
+  expect(problemOf("{ not json")).toBe("It is not valid JSON.");
+  expect(problemOf("[]")).toBe("It needs a version.");
+  expect(problemOf({ naming: {} })).toBe("It needs a version.");
+  expect(problemOf({ version: 2 })).toBe("Its version is 2, and this Margin reads version 1.");
+  expect(problemOf({ version: 1, names: {} })).toBe("It has a field Margin does not know, names.");
+  expect(problemOf({ version: 1, naming: [] })).toBe("Its naming is not a set of names.");
+  expect(problemOf({ version: 1, naming: { primary: "x" } })).toBe("Its naming has a name Margin does not know, primary.");
+  expect(problemOf({ version: 1, naming: { pk: 5 } })).toBe("Its naming for pk is not text.");
+  expect(problemOf({ version: 1, naming: { pk: "" } })).toBe("Its naming for pk is not text.");
+  expect(problemOf({ version: 1, naming: { pk: "pk {table}" } })).toBe('Its naming for pk, "pk {table}", holds a character a name cannot.');
+  expect(problemOf({ version: 1, naming: { pk: "pk_{column}" } })).toBe("Its naming for pk uses {column}, and pk can use {table}.");
+  expect(problemOf({ version: 1, naming: { fk: "fk_{rule}" } })).toBe("Its naming for fk uses {rule}, and fk can use {table} and {column}.");
+  expect(problemOf({ version: 1, naming: { check: "ck_{column}" } })).toBe("Its naming for check uses {column}, and check can use {table} and {rule}.");
+  expect(problemOf({ version: 1, groups: [] })).toBe("Its groups are not a set of lists.");
+  expect(problemOf({ version: 1, groups: { "two words": ["a int"] } })).toBe('Its group "two words" needs a name of letters, digits and underscores.');
+  expect(problemOf({ version: 1, groups: { audit: "created_at" } })).toBe("Its group audit needs a list of column definitions.");
+  expect(problemOf({ version: 1, groups: { audit: [] } })).toBe("Its group audit needs a list of column definitions.");
+  expect(problemOf({ version: 1, groups: { audit: ["a int", " "] } })).toBe("Its group audit needs a list of column definitions.");
+});
+
+test("the page's sentence names the file, for a fault of its own and for one native found", () => {
+  expect(schemaConfigFrom({ text: "{ not json" })).toEqual({ config: defaults, notice: "Margin could not use .margin/schema.json. It is not valid JSON." });
+  expect(schemaConfigFrom({ problem: "It is not UTF-8 text." })).toEqual({ config: defaults, notice: "Margin could not use .margin/schema.json. It is not UTF-8 text." });
+});

@@ -159,6 +159,7 @@ struct Templates: Codable, Equatable, Sendable { var list: [TemplateRow] }
 
 /// `.margin/snippets.json` as native found it: its text, or why it could not be read. Neither means
 /// the folder has no such file. The page reads the text, since it holds the snippet parser.
+/// `.margin/schema.json` travels the same way, as `schemaConfig` (M21.3).
 struct SnippetsFile: Codable, Equatable, Sendable {
     var text: String?
     var problem: String?
@@ -471,6 +472,7 @@ enum NativeToWeb: Equatable, Sendable {
     case savedCommands(SavedCommands)
     case templates(Templates)
     case snippets(SnippetsFile)
+    case schemaConfig(SnippetsFile)
     case showAuthorship(ShowAuthorship)
     case agentProposals(AgentProposals)
     case bindings(Bindings)
@@ -707,6 +709,7 @@ extension NativeToWeb: Codable {
         case "savedCommands": self = .savedCommands(try SavedCommands(from: decoder))
         case "templates": self = .templates(try Templates(from: decoder))
         case "snippets": self = .snippets(try SnippetsFile(from: decoder))
+        case "schemaConfig": self = .schemaConfig(try SnippetsFile(from: decoder))
         case "showAuthorship": self = .showAuthorship(try ShowAuthorship(from: decoder))
         case "agentProposals": self = .agentProposals(try AgentProposals(from: decoder))
         case "bindings": self = .bindings(try Bindings(from: decoder))
@@ -776,6 +779,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .snippets(let payload):
             try container.encode("snippets", forKey: .type)
+            try payload.encode(to: encoder)
+        case .schemaConfig(let payload):
+            try container.encode("schemaConfig", forKey: .type)
             try payload.encode(to: encoder)
         case .showAuthorship(let payload):
             try container.encode("showAuthorship", forKey: .type)
