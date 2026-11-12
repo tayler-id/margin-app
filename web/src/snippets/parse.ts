@@ -35,15 +35,15 @@ function until(body: string, from: number, stops: string, escapable: string): { 
   return null;
 }
 
-/** The choices of `${1|a,b|}`, read from after its first bar. */
+/** The choices of `${1|a,b|}`, read from after its first bar. An empty one is left out, and none at all is no field. */
 function choicesAt(body: string, from: number): { choices: string[]; end: number } | null {
   const choices: string[] = [];
   for (let at = from; ; ) {
     const read = until(body, at, ",|", ",|\\");
     if (!read) return null;
-    choices.push(read.text);
+    if (read.text !== "") choices.push(read.text);
     if (body[read.at] === ",") at = read.at + 1;
-    else return body[read.at + 1] === "}" ? { choices, end: read.at + 2 } : null;
+    else return body[read.at + 1] === "}" && choices.length > 0 ? { choices, end: read.at + 2 } : null;
   }
 }
 

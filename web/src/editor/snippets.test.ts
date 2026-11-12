@@ -1,5 +1,5 @@
 import { autocompletion, CompletionContext, completionStatus } from "@codemirror/autocomplete";
-import { history, undo } from "@codemirror/commands";
+import { history, redo, undo } from "@codemirror/commands";
 import { EditorSelection, EditorState, type Extension, Transaction, type TransactionSpec } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
 import { expect, test } from "vitest";
@@ -167,6 +167,40 @@ test("a change that touches two copies of a field at once is left as it was made
   expect(note.state.doc.toString()).toBe(fence("CREATE INDEX idx_a_column ON b (column);"));
 });
 
+test("a snippet with fields put into a linked field of a live one writes that place alone, and takes over", () => {
+  const note = editor(fence("idx§"));
+  note.run(expandTrigger);
+  const { from, to } = note.state.selection.main;
+  insertSnippet(note.view, parseSnippet("${1:a}_${2:b}"), from, to, values);
+  expect(note.shown()).toBe(fence("CREATE INDEX idx_[a]_b_column ON table (column);"));
+  note.type("x");
+  expect(note.shown()).toBe(fence("CREATE INDEX idx_x§_b_column ON table (column);"));
+  note.run(nextField);
+  expect(note.shown()).toBe(fence("CREATE INDEX idx_x_[b]_column ON table (column);"));
+});
+
+test("a snippet with no field put into a linked field goes into each copy, and the live snippet stays live", () => {
+  const note = editor(fence("idx§"));
+  note.run(expandTrigger);
+  const { from, to } = note.state.selection.main;
+  insertSnippet(note.view, parseSnippet("users"), from, to, values);
+  expect(note.shown()).toBe(fence("CREATE INDEX idx_users§_column ON users (column);"));
+  expect(snippetActive(note.state)).toBe(true);
+  note.run(nextField);
+  expect(note.shown()).toBe(fence("CREATE INDEX idx_users_[column] ON users (column);"));
+});
+
+test("a redo after an undo of a snippet puts its text back and starts no live snippet", () => {
+  const note = editor(fence("§"));
+  note.type("idx");
+  note.run(expandTrigger);
+  note.run(undo);
+  expect(note.run(redo)).toBe(true);
+  expect(note.state.doc.toString()).toBe(fence("CREATE INDEX idx_table_column ON table (column);"));
+  expect(snippetActive(note.state)).toBe(false);
+  expect(note.run(nextField)).toBe(false);
+});
+
 test("a snippet with no field leaves the caret at its end and starts nothing", () => {
   const note = editor(fence("  audit§"));
   note.run(expandTrigger);
@@ -298,6 +332,20 @@ test("a note that changed while the clipboard was read keeps its text", async ()
   note.type("typed meanwhile");
   await settled();
   expect(note.shown()).toBe("typed meanwhile§");
+});
+
+test("the host is told when a snippet was dropped because the note changed, and not when it went in", async () => {
+  let dropped = 0;
+  const host = { list: () => list, values: () => values, clipboard: () => Promise.resolve("late"), dropped: () => (dropped += 1) };
+  const note = editor("§");
+  note.state = EditorState.create({ doc: "", extensions: [history(), snippets(host)] });
+  putSnippet(note.view, parseSnippet("$CLIPBOARD"), 0, 0);
+  await settled();
+  expect([note.shown(), dropped]).toEqual(["late§", 0]);
+  putSnippet(note.view, parseSnippet("[$CLIPBOARD]"), 0, 0);
+  note.type("x");
+  await settled();
+  expect([note.shown(), dropped]).toEqual(["latex§", 1]);
 });
 
 test("a host with no way to read the clipboard prints what its values hold", () => {

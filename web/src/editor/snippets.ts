@@ -16,6 +16,8 @@ export interface SnippetHost {
   values(): SnippetValues;
   /** The clipboard's text, which only native can read outside a paste. Without it `$CLIPBOARD` prints what `values` gives. */
   clipboard?(): Promise<string>;
+  /** Told when a snippet that waited for the clipboard was not put in, because the note changed first. */
+  dropped?(): void;
 }
 
 const host = Facet.define<SnippetHost, SnippetHost>({
@@ -83,11 +85,14 @@ const session = StateField.define<Session | null>({
  * Linked fields. A change inside one copy of the active field goes to its other copies in the same
  * transaction, so one undo takes it back everywhere. A change that reaches outside one copy is left
  * as it was made, which is how an undo of linked typing arrives. Copies that touch are not linked,
- * since a change to one would land inside the other.
+ * since a change to one would land inside the other. A snippet with fields put into a copy is not
+ * copied either.
  */
 const mirror = EditorState.transactionFilter.of((tr) => {
   const value = tr.startState.field(session, false);
   if (!value || !tr.docChanged) return tr;
+  // A snippet with fields takes over from this one, so the copies could not follow what happens in it next.
+  if (tr.effects.some((effect) => effect.is(begin))) return tr;
   const ranges = value.stops[value.active]?.ranges ?? [];
   if (ranges.length < 2) return tr;
   const touched: (StopRange | undefined)[] = [];
@@ -190,7 +195,8 @@ export function triggerAt(state: EditorState): { snippet: Snippet; from: number 
 
 /**
  * Puts a snippet in with the host's values. One that prints `$CLIPBOARD` waits for native's answer
- * first, and goes in only if the note's text did not change while it waited.
+ * first, and goes in only if the note's text did not change while it waited. Its positions would
+ * be stale otherwise, so it is dropped and the host is told.
  */
 export function putSnippet(view: EditorView, parts: readonly SnippetPart[], from: number, to: number): void {
   const config = view.state.facet(host);
@@ -204,6 +210,7 @@ export function putSnippet(view: EditorView, parts: readonly SnippetPart[], from
     .catch(() => "")
     .then((text) => {
       if (view.state.doc === doc) insertSnippet(view, parts, from, to, { ...config.values(), CLIPBOARD: text });
+      else config.dropped?.();
     });
 }
 

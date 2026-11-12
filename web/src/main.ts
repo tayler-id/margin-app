@@ -478,6 +478,7 @@ const snippetEngine = snippets({
   list: () => [...builtinSnippets, ...userSnippets],
   values: () => snippetValues(titleOf(current.id).title, new Date()),
   clipboard: async () => decodeClipboardResult(await post({ type: "readClipboard" })).text,
+  dropped: () => showToast("Margin did not put the snippet in, because the note changed first."),
 });
 
 function stateFor(text: string, selection?: { anchor: number; head: number }, readOnly = false, profile: Profile = "all"): EditorState {

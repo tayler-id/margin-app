@@ -183,6 +183,16 @@ test("a clipboard with Windows line ends prints as lines of the note, and the fi
   expect(await selected(page)).toBe("Why it matters");
 });
 
+test("a snippet that waited for the clipboard is dropped with a notice when the note changed first", async ({ page }) => {
+  await open(page, "", { clipboard: "late", clipboardDelayMs: 400 });
+  await receive(page, { type: "templates", list: [{ name: "Link note", text: "Source: $CLIPBOARD" }] });
+  await pick(page, "/link", "Link note");
+  await page.keyboard.type(" typed first");
+  await expect(page.getByRole("status")).toHaveText("Margin did not put the snippet in, because the note changed first.");
+  // The page saved on its own while the clipboard was awaited, so a flush has nothing left to give. The note is one line.
+  await expect(page.locator(".cm-line")).toHaveText(["/link typed first"]);
+});
+
 test("a template that prints the clipboard asks native once and prints its answer", async ({ page }) => {
   const text = await open(page, "", { clipboard: "https://example.com/a" });
   await receive(page, { type: "templates", list: [{ name: "Link note", text: "Source: $CLIPBOARD\n\n${1:Why it matters}" }] });

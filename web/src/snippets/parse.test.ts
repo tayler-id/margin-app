@@ -66,6 +66,13 @@ test("a choice keeps an escaped comma and bar", () => {
   expect(parseSnippet("${1|a\\,b,c\\|d|}")).toEqual([{ kind: "field", index: 1, default: "a,b", choices: ["a,b", "c|d"] }]);
 });
 
+test("an empty choice is left out, and a field with no choice left stays as typed", () => {
+  expect(parseSnippet("${1|a,,b|}")).toEqual([{ kind: "field", index: 1, default: "a", choices: ["a", "b"] }]);
+  expect(parseSnippet("${1|,b|}")).toEqual([{ kind: "field", index: 1, default: "b", choices: ["b"] }]);
+  expect(parseSnippet("${1||}")).toEqual([{ kind: "text", text: "${1||}" }]);
+  expect(parseSnippet("${1|,|} x")).toEqual([{ kind: "text", text: "${1|,|} x" }]);
+});
+
 test("a field that never closes stays as typed", () => {
   expect(parseSnippet("${1:abc")).toEqual([{ kind: "text", text: "${1:abc" }]);
   expect(parseSnippet("${1|a,b}")).toEqual([{ kind: "text", text: "${1|a,b}" }]);
