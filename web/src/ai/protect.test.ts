@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { withoutProtected, maskProtected, onlyProtected, protectedChanges, protectedRanges, unmaskProtected, widenToPassages } from "./protect";
+import { filledChanges, withoutProtected, maskProtected, onlyProtected, protectedChanges, protectedRanges, unmaskProtected, widenToPassages } from "./protect";
 
 type Row = readonly [string, string, ReturnType<typeof protectedChanges>];
 
@@ -128,4 +128,26 @@ test("a mark with no end protects to the end of the text, since the user asked f
 
 test("text that goes along with a run has its marked passages taken out", () => {
   expect(withoutProtected("a <!-- margin:protect -->secret<!-- /margin:protect --> b <!-- margin:protect -->more")).toBe("a (protected) b (protected)");
+});
+
+// M18.6: a draft poured into a template. The template's own text is not an invention.
+const roughNotes = "Ada ships on 2026-11-20 for $40.";
+const planTemplate = "# Plan\n\n- Date: 2026-11-12\n- Owner: name\n";
+const both = `${roughNotes}\n${planTemplate}`;
+
+test("a draft that keeps the notes' details and the template's own flags nothing", () => {
+  expect(filledChanges(roughNotes, "# Plan\n\n- Date: 2026-11-12\n- Owner: Ada\n\nShips on 2026-11-20 for $40.", both)).toEqual([]);
+});
+
+test("a draft is flagged for each detail of the notes it lost, and for one that is in neither the notes nor the template", () => {
+  expect(filledChanges(roughNotes, "# Plan\n\n- Date: 2026-11-12\n\nShips for $45.", both)).toEqual([
+    { kind: "date", before: "2026-11-20", after: null },
+    { kind: "number", before: "40", after: null },
+    { kind: "name", before: "Ada", after: null },
+    { kind: "number", before: "", after: "45" },
+  ]);
+});
+
+test("a new capitalized word in a draft is a heading or a sentence's start, not a name it made up", () => {
+  expect(filledChanges("ada: api is slow", "## Problem\n\nThe api is slow, says ada.", "ada: api is slow\n## Problem\n")).toEqual([]);
 });

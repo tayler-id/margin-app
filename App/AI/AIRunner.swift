@@ -27,6 +27,8 @@ enum AICommand {
         case "ai.outline": task = "Write a Markdown outline of this as a nested bullet list. Return only the outline."
         case "ai.summarize": task = "Summarize this in one short paragraph. Return only the summary."
         case "ai.notesToDraft": task = "Turn these rough notes into a clear draft in full sentences. Keep every fact and add none."
+        case "ai.draftFromTemplate":
+            task = detail.isEmpty ? nil : "Write a draft from these notes that follows the template below. Keep the template's headings in their order, fill each part from the notes, and leave a part empty when the notes say nothing for it. Keep every fact and add none. Template:\n\n\(detail)"
         case "ai.suggestHeadings": task = "Add Markdown headings where the topic changes, and change nothing else."
         case "ai.suggestTitle": task = "Suggest one short title for this note. Return only the title, on one line, with no Markdown."
         case "ai.proseToTable": task = "Turn this into a Markdown table with a header row. Return only the table, with any heading it sits under."

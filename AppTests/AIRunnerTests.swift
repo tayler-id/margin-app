@@ -50,6 +50,11 @@ final class AIRunnerTests: XCTestCase {
         XCTAssertEqual(sent, [.aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .failed, reason: AIUnavailable.noKey.sentence)))])
     }
 
+    func testDraftFromTemplateWithNoTemplateBuildsNothing() {
+        XCTAssertNil(AICommand.request(for: run("ai.draftFromTemplate", detail: " \n")))
+        XCTAssertNil(AICommand.request(for: run("ai.draftFromTemplate")))
+    }
+
     func testAnUnknownCommandRunsNothing() async {
         await runner(FakeProvider(unavailable: nil, events: [.text("never")])).run(run("ai.gone"))
         XCTAssertEqual(sent, [.aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .failed, reason: "Margin does not know that command.")))])
@@ -73,6 +78,7 @@ final class AIRunnerTests: XCTestCase {
             ("ai.changeTone", "friendlier", "Change the tone to: friendlier."),
             ("ai.changeReadingLevel", "grade 8", "Change the reading level to: grade 8."),
             ("ai.translate", "French", "Translate this into French."),
+            ("ai.draftFromTemplate", "# Plan\n\n## Problem\n\n## Goals\n", "Write a draft from these notes that follows the template below. Keep the template's headings in their order, fill each part from the notes, and leave a part empty when the notes say nothing for it. Keep every fact and add none. Template:\n\n# Plan\n\n## Problem\n\n## Goals"),
         ] as [(String, String?, String)] {
             let request = try XCTUnwrap(AICommand.request(for: run(command, detail: detail)), command)
             XCTAssertEqual(request.task, task)

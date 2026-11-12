@@ -66,6 +66,17 @@ export function addedDetails(source: string, insert: string): ProtectedChange[] 
   return finders.filter(([kind]) => kind !== "name").flatMap(([kind]) => without(written.get(kind) ?? [], held.get(kind) ?? []).map((item) => ({ kind, before: "", after: item })));
 }
 
+/**
+ * What a reply that pours text into a template changes (M18.6). `source` is everything the model
+ * was given, the notes and the template. A detail of the notes that the reply lost is flagged, and
+ * so is one that is in neither. The template's own date or number is not new, and its headings
+ * are new capitals, not names.
+ */
+export function filledChanges(base: string, insert: string, source: string): ProtectedChange[] {
+  const lost = protectedChanges(base, insert).filter(({ before }) => before !== "");
+  return [...lost.map(({ kind, before }) => ({ kind, before, after: null })), ...addedDetails(source, insert)];
+}
+
 /** What a reply that reshapes text changes. A table's headers and a list's first words are new capitals, not new names, but a name it lost still counts. */
 export function reshapedChanges(base: string, insert: string): ProtectedChange[] {
   return protectedChanges(base, insert).filter(({ kind, before }) => kind !== "name" || before !== "");

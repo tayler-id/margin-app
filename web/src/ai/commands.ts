@@ -17,6 +17,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("outline", "Write Outline"),
   row("summarize", "Summarize"),
   row("notesToDraft", "Notes to Draft"),
+  row("draftFromTemplate", "Draft from Template…"),
   row("suggestHeadings", "Suggest Headings"),
   row("suggestTitle", "Suggest Title"),
   row("proseToTable", "Prose to Table"),
@@ -41,12 +42,15 @@ export interface AIShape {
   lands: "over" | "below" | "title" | "popover" | "list";
   /** The shape the reply must have before the user is offered it. */
   check?: AICheck;
+  /** The reply pours what it read into text that came with the run, so that text's details are not new. */
+  fills?: true;
 }
 
 export const aiShapes: Readonly<Record<string, AIShape>> = {
   "ai.outline": { reads: "selectionOrNote", lands: "below" },
   "ai.summarize": { reads: "selectionOrNote", lands: "below" },
   "ai.suggestHeadings": { reads: "selectionOrNote", lands: "over" },
+  "ai.draftFromTemplate": { reads: "selectionOrNote", lands: "over", fills: true },
   "ai.suggestTitle": { reads: "note", lands: "title" },
   "ai.proseToTable": { lands: "over", check: "table" },
   "ai.proseToChecklist": { lands: "over", check: "checklist" },

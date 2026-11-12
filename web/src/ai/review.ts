@@ -131,6 +131,15 @@ export function showDepends(view: EditorView, rows: readonly DependsRow[], updat
 interface Choice {
   ids: readonly string[];
   pick: (id: string) => void;
+  /** What the list is called and what it says when empty. */
+  words: ChoiceWords;
+}
+
+export interface ChoiceWords {
+  placeholder: string;
+  label: string;
+  none: string;
+  noMatch: string;
 }
 
 const setChoice = StateEffect.define<Choice | null>();
@@ -141,20 +150,26 @@ const choiceField = StateField.define<Choice | null>({
     for (const effect of transaction.effects) if (effect.is(setChoice)) return effect.value;
     return value;
   },
-  provide: (field) => showPanel.from(field, (open) => (open ? createChoice : null)),
+  provide: (field) => showPanel.from(field, (open) => (open ? choicePanel(open.words) : null)),
 });
 
-function createChoice(view: EditorView): Panel {
+const panels = new Map<ChoiceWords, (view: EditorView) => Panel>();
+
+/** One panel maker for each set of words, so a list of templates opened over a list of notes is drawn again. */
+function choicePanel(words: ChoiceWords): (view: EditorView) => Panel {
+  const made = panels.get(words) ?? ((view: EditorView) => createChoice(view, words));
+  panels.set(words, made);
+  return made;
+}
+
+function createChoice(view: EditorView, words: ChoiceWords): Panel {
   const close = () => {
     view.dispatch({ effects: setChoice.of(null) });
     view.focus();
   };
   return jumpListPanel<JumpRow>(view, {
-    placeholder: "Choose a note to check against",
-    label: "Notes",
+    ...words,
     rows: (state) => (state.field(choiceField)?.ids ?? []).map((text) => ({ text })),
-    none: "No other notes",
-    noMatch: "No matching notes",
     jump: ({ text }) => {
       const choice = view.state.field(choiceField);
       close();
@@ -164,10 +179,17 @@ function createChoice(view: EditorView): Panel {
   });
 }
 
-/** Asks which note, with the caret in the list's filter. */
+/** Asks which of `ids`, in a list above the note, with the caret in the list's filter. */
+export function chooseFrom(view: EditorView, ids: readonly string[], words: ChoiceWords, pick: (id: string) => void): void {
+  view.dispatch({ effects: setChoice.of({ ids, pick, words }) });
+  getPanel(view, choicePanel(words))?.dom.querySelector("input")?.focus();
+}
+
+const noteWords: ChoiceWords = { placeholder: "Choose a note to check against", label: "Notes", none: "No other notes", noMatch: "No matching notes" };
+
+/** Asks which note. */
 export function chooseNote(view: EditorView, ids: readonly string[], pick: (id: string) => void): void {
-  view.dispatch({ effects: setChoice.of({ ids, pick }) });
-  getPanel(view, createChoice)?.dom.querySelector("input")?.focus();
+  chooseFrom(view, ids, noteWords, pick);
 }
 
 export const reviewInNote = [reviewField, choiceField];

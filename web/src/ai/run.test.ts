@@ -22,6 +22,7 @@ function host() {
     dependsRead: () => Promise.resolve([]),
     showNote: () => {},
     openNote: () => "",
+    templates: () => [],
     readAcross: () => Promise.resolve({ notes: [], context: [] }),
     applyAcross: () => Promise.resolve({ applied: [], held: [] }),
     undoAcross: () => Promise.resolve({ applied: [], held: [] }),

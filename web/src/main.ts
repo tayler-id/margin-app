@@ -32,7 +32,7 @@ import { choiceSource, putSnippet, snippets } from "./editor/snippets";
 import { builtinSnippets, type Snippet } from "./snippets/builtin";
 import { snippetsFrom } from "./snippets/user";
 import { snippetValues } from "./snippets/values";
-import { allTemplates, type Template } from "./templates/builtin";
+import { allTemplates, printTemplate, type Template } from "./templates/builtin";
 import { acrossDone, acrossText } from "./ai/across";
 import { askDone, askText } from "./ai/ask";
 import { authorship, authorshipHistory, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
@@ -254,6 +254,10 @@ connectAI({
   dependsRead: async () => decodeDependsRows(await post({ type: "aiDependsRead" })),
   showNote: (target) => void post({ type: "openWikiLink", target, create: false }),
   openNote: () => current.id,
+  templates: () => {
+    const values = snippetValues(titleOf(current.id).title, new Date());
+    return allTemplates(userTemplates).map((template) => ({ name: template.name, text: printTemplate(template, values) }));
+  },
   readAcross: async (ids) => decodeAcrossNotes(await post({ type: "aiAcrossRead", ids: [...ids] })),
   applyAcross: async (edits) => decodeAcrossResult(await post({ type: "aiAcrossApply", edits: [...edits] })),
   undoAcross: async () => decodeAcrossResult(await post({ type: "aiAcrossUndo" })),

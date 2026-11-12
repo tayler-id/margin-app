@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { expandSnippet } from "../snippets/expand";
 import { parseSnippet } from "../snippets/parse";
-import { allTemplates, builtinTemplates } from "./builtin";
+import { allTemplates, builtinTemplates, printTemplate } from "./builtin";
 
 const values = { TITLE: "Plan", DATE: "2026-11-12", TIME: "09:05", CLIPBOARD: "" };
 const printed = (name: string): string => {
@@ -58,4 +58,9 @@ test("a user's template with a built-in one's name takes its place, whatever its
     { name: "Retro", body: "r" },
   ]);
   expect(merged.map(({ name, body }) => (name === "spec" || name === "Retro" ? `${name}=${body}` : name))).toEqual(["Meeting notes", "spec=mine", "Research", "Journal", "Article", "Retro=r"]);
+});
+
+test("a template prints as plain text, with its variables filled and each field showing its default", () => {
+  expect(printTemplate({ name: "Retro", body: "# $TITLE retro\n\n${1|Good,Bad|} on $DATE: ${2:what happened}$0" }, values)).toBe("# Plan retro\n\nGood on 2026-11-12: what happened");
+  expect(printTemplate({ name: "Plain", body: "No fields." }, values)).toBe("No fields.");
 });

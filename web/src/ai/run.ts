@@ -6,9 +6,9 @@ import { openAsk } from "./ask";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
-import { addedDetails, maskProtected, onlyProtected, reshapedChanges, widenToPassages, withoutProtected } from "./protect";
+import { addedDetails, filledChanges, maskProtected, onlyProtected, reshapedChanges, widenToPassages, withoutProtected } from "./protect";
 import { author, closeProposalIn, connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
-import { chooseNote, showChecks, showDepends, showFindings } from "./review";
+import { type ChoiceWords, chooseFrom, chooseNote, showChecks, showDepends, showFindings } from "./review";
 import { type AIScope, blockScope, scopeOf, wideScope } from "./scope";
 
 export interface AIHost {
@@ -26,6 +26,8 @@ export interface AIHost {
   showNote(target: string): void;
   /** The open note's id. */
   openNote(): string;
+  /** Every template, printed as text for the open note, for Draft from Template. */
+  templates(): readonly { name: string; text: string }[];
   readAcross(ids: readonly string[]): Promise<AcrossNotes>;
   applyAcross(edits: readonly AcrossEdit[]): Promise<AcrossResult>;
   undoAcross(): Promise<AcrossResult>;
@@ -112,7 +114,7 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
   // New text changes nothing, so only what it adds to its source needs a second look. A title is one line the user reads whole.
   const doc = view.state.doc.toString();
   const landings = {
-    over: shape?.check ? { flagsOf: reshapedChanges } : {},
+    over: shape?.check ? { flagsOf: reshapedChanges } : shape?.fills ? { flagsOf: (base: string, insert: string) => filledChanges(base, insert, `${text}\n${detail ?? ""}`) } : {},
     below: { ...below(doc, to), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
     title: { ...titleLanding(doc), flagsOf: () => [] },
     popover: { ...below(doc, to), flagsOf: () => [], popover: true },
@@ -154,6 +156,26 @@ async function checkAgainst(view: EditorView, current: AIHost): Promise<void> {
       void start(view, "ai.checkAgainst", sent, { title: id, words: sent.split(/\s+/).filter(Boolean).length, bytes: new TextEncoder().encode(sent).length });
     });
   });
+}
+
+const templateWords: ChoiceWords = { placeholder: "Choose a template", label: "Templates", none: "No templates", noMatch: "No matching templates" };
+
+/**
+ * Draft from Template (M18.6): asks which template, then drafts what the command reads into that
+ * template's shape. The reply is a proposal like any other, so nothing changes until it is accepted.
+ */
+function draftFromTemplate(view: EditorView, current: AIHost): void {
+  const templates = current.templates();
+  chooseFrom(
+    view,
+    templates.map(({ name }) => name),
+    templateWords,
+    (name) => {
+      const text = templates.find((template) => template.name === name)?.text;
+      if (text === undefined) return;
+      void start(view, "ai.draftFromTemplate", text, { title: `the ${name} template`, words: text.split(/\s+/).filter(Boolean).length, bytes: new TextEncoder().encode(text).length });
+    },
+  );
 }
 
 /** Lists the notes `depends:` flags, and proposes an update to the one the user chooses. */
@@ -204,6 +226,7 @@ export function runAI(view: EditorView, command: string): void {
   if (command === "ai.undoAcross") void undoAcross(acrossHost(current));
   else if (command === "ai.checkAgainst") void checkAgainst(view, current);
   else if (command === "ai.needsReview") void needsReview(view, current);
+  else if (command === "ai.draftFromTemplate") draftFromTemplate(view, current);
   else if (command === "ai.reviewProposals") openProposals();
   else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.showNote(target) }, detail));
   else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));

@@ -1,3 +1,6 @@
+import { expandSnippet } from "../snippets/expand";
+import { parseSnippet, type VariableName } from "../snippets/parse";
+
 /** A note's starting text, in the snippet syntax of `web/src/snippets/parse.ts`. */
 export interface Template {
   readonly name: string;
@@ -17,6 +20,11 @@ export const builtinTemplates: readonly Template[] = [
   { name: "Journal", body: lines("# $TITLE", "", "$DATE, $TIME", "", "$0") },
   { name: "Article", body: lines("# $TITLE", "", "${1:One sentence that says what this is about.}", "", "## ${2:First section}", "", "$0") },
 ];
+
+/** A template as plain text, with its variables filled and each field showing its default, as Draft from Template sends it (M18.6). */
+export function printTemplate(template: Template, values: Readonly<Record<VariableName, string>>): string {
+  return expandSnippet(parseSnippet(template.body), values).text;
+}
 
 const sameName = (a: Template, b: Template): boolean => a.name.toLowerCase() === b.name.toLowerCase();
 
