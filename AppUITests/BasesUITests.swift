@@ -36,6 +36,7 @@ final class BasesUITests: XCTestCase {
         app.typeKey("p", modifierFlags: [.command, .shift])
         XCTAssertTrue(app.comboBoxes["Command"].waitForExistence(timeout: 5), "the palette opened")
         app.typeText("Rename Tag")
+        XCTAssertTrue(app.staticTexts["Rename Tag…"].waitForExistence(timeout: 5), "the palette lists the command")
         app.typeKey(.return, modifierFlags: [])
         let sheet = app.sheets.firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the sheet opened")

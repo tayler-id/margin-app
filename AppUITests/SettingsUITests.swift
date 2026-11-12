@@ -29,9 +29,20 @@ final class SettingsUITests: XCTestCase {
         // Margin's own panel also reads as a dialog, so the open panel is found by its button.
         let use = app.buttons["Use Folder"]
         XCTAssertTrue(use.waitForExistence(timeout: 5), "the open panel appeared")
+        // Go to Folder is a sheet on the open panel. Keys typed before its field is up are lost, and
+        // Return before the field holds the whole path goes nowhere and leaves the sheet over Use Folder.
+        let open = app.dialogs["open-panel"]
         app.typeKey("g", modifierFlags: [.command, .shift])
-        app.typeText(other.path + "\n")
-        use.click()
+        let goTo = open.sheets.firstMatch.textFields.firstMatch
+        XCTAssertTrue(goTo.waitForExistence(timeout: 5), "Go to Folder opened")
+        app.typeText(other.path)
+        let held = NSPredicate { _, _ in (goTo.value as? String) == other.path }
+        let wait = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: held, object: nil)], timeout: 5)
+        XCTAssertEqual(wait, .completed, "the field holds the whole path")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(open.sheets.firstMatch.waitForNonExistence(timeout: 5), "Go to Folder closed")
+        // The app holds two buttons titled Use Folder while the open panel is up, so the panel's own is asked for by its id.
+        open.buttons["OKButton"].click()
 
         let switched = NSPredicate { _, _ in (path.value as? String ?? path.label).hasSuffix(other.lastPathComponent) }
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: switched, object: nil)], timeout: 5), .completed, "Settings shows the new folder")
