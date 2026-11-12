@@ -2,6 +2,7 @@ import { EditorSelection, EditorState, type Transaction } from "@codemirror/stat
 import type { Command, EditorView } from "@codemirror/view";
 import { expect, test } from "vitest";
 import { indentListItems, outdentListItems } from "./lists";
+import { tab } from "./tab";
 import { editorLanguage } from "./syntax";
 
 /** Runs `command` on `before`, with the caret at `|`, and returns the text with `|` at the caret. */
@@ -22,5 +23,5 @@ test("Tab and Shift-Tab find the item above across the quote marks between items
 });
 
 test("Tab inside a fenced code block in a list item types a tab", () => {
-  expect(run(indentListItems, "- a\n- b\n\n  ```\n  x|\n  ```")).toBe("- a\n- b\n\n  ```\n  x\t|\n  ```");
+  expect(run(tab, "- a\n- b\n\n  ```\n  x|\n  ```")).toBe("- a\n- b\n\n  ```\n  x\t|\n  ```");
 });

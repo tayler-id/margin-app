@@ -10,7 +10,7 @@ import { editorCommands } from "../commands/table";
 import { copyAnswer, copyUnformattedAnswer, copyWithAnswers, insertAnswer } from "./answers";
 import { closeFind, findNext, findPrevious, openFind, useSelection } from "./find";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
-import { continueList, indentListItems, outdentListItems } from "./lists";
+import { continueList } from "./lists";
 import { closeOutline, openOutline } from "./outline";
 import { foldSection } from "./folding";
 import { renameHeading } from "./heading-rename";
@@ -20,6 +20,7 @@ import { compareWithDatabase } from "./compare-schema";
 import { importSchema } from "./import-schema";
 import { openPropertiesSheet } from "./properties-sheet";
 import { runSqlBlock } from "./query";
+import { shiftTab, tab } from "./tab";
 
 export interface Shortcut {
   /** The CodeMirror key name the keymap binds. Rows without one describe a mouse action or a typed trigger. */
@@ -47,8 +48,8 @@ const editing =
 const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> = {
   "editor.continueList": { run: editing(continueList), preventDefault: false },
   "editor.removeMark": { run: editing(deleteMarkupBackward), preventDefault: false },
-  "editor.nest": { run: indentListItems },
-  "editor.unnest": { run: outdentListItems },
+  "editor.nest": { run: tab },
+  "editor.unnest": { run: shiftTab },
   "editor.bold": { run: toggleInline("**") },
   "editor.italic": { run: toggleInline("*") },
   "editor.strikethrough": { run: toggleInline("~~") },

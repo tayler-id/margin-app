@@ -201,13 +201,12 @@ function outdentRun(doc: Text, run: Node[], changes: ChangeSpec[]): void {
   renumberFollowers(doc, parent, first + run.length * step, changes);
 }
 
+/** Whether a selected line is in a list item, so Tab and ⇧Tab move items (the Tab table's `listItem` row). */
+export const inListItem = (state: EditorState): boolean => selectedItems(state) !== null;
+
 function moveItems(state: EditorState, dispatch: (tr: Transaction) => void, indent: boolean): boolean {
-  if (state.readOnly) return false;
   const items = selectedItems(state);
-  if (items === null) {
-    if (indent) dispatch(state.update(state.replaceSelection("\t"), { scrollIntoView: true, userEvent: "input" }));
-    return true;
-  }
+  if (items === null) return false;
   const changes: ChangeSpec[] = [];
   for (const run of runsOf(items)) {
     if (!isList(run[0]?.parent ?? null)) continue;
