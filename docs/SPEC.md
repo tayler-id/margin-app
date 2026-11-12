@@ -612,6 +612,7 @@ Sizes are points. Colors are system color names or neutral values only. `docs/ne
   - The Create row always shows a `plus` symbol at 13 points in `secondaryLabelColor`, then `Create "x"` in 13-point semibold `labelColor`, then a ↩ keycap 12 points from the right, centered in a 70-point row, a list row's height.
   - After the first-run folder question, an empty folder shows the empty state above. Margin writes no welcome note.
 - **Settings (U19).** A Show in Finder button sits beside Choose… for the notes folder. Switches and checkboxes take a neutral tint, `labelColor`, in both appearances.
+- **Increase Contrast (M17.4).** With the system's Increase Contrast on, which the page sees as `prefers-contrast: more`, the three quiet tokens are set to reach 4.5 to 1 against the editor's surface. On white the secondary label is black at 0.68, the tertiary label at 0.6 and the hairline at 0.56, for ratios of 7.86, 5.74 and 4.94. On rgb(30, 30, 30) they are white at 0.72, 0.62 and 0.52, for 9.16, 7.13 and 5.43. Every dimmed syntax mark, bullet, checkbox edge, keycap, answer, rule and quote bar reads one of the three, so each follows. Without Increase Contrast nothing changes, and a hairline stays near 1.3 to 1.
 - **Motion (U20).** The panel keeps its 0.15 s and 0.12 s fade and slide. The selection popover, the slash list and the empty state fade in over 0.12 s. Reduce Motion skips every fade. Nothing in the list animates when the selection moves.
 
 ## Visual design rules

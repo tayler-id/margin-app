@@ -58,6 +58,26 @@
   }
 }
 
+/* Increase Contrast (M17.4): the quiet tokens reach 4.5 to 1 against the editor's surface, which is
+   white or rgb(30, 30, 30). Measured under this media feature, the system colors above leave
+   secondary text at 3.95 and a hairline at 1.25 on white, so these come after them and win. Every
+   mark, bullet, checkbox edge, keycap and answer reads one of the three. */
+@media (prefers-contrast: more) {
+  :root {
+    --secondary-label: rgba(0, 0, 0, 0.68);
+    --tertiary-label: rgba(0, 0, 0, 0.6);
+    --hairline: rgba(0, 0, 0, 0.56);
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --secondary-label: rgba(255, 255, 255, 0.72);
+    --tertiary-label: rgba(255, 255, 255, 0.62);
+    --hairline: rgba(255, 255, 255, 0.52);
+  }
+}
+
 html,
 body {
   height: 100%;
