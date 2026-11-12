@@ -181,8 +181,10 @@ test("each table command is in the table with a title that names the table, and 
     "Clear Table Column Alignment",
     "Sort Table by Column, Ascending",
     "Sort Table by Column, Descending",
+    "Convert Table to CSV",
+    "Convert CSV or TSV to Table",
   ]);
   expect(tableCommandSpecs.every(({ group, place, owner, defaultKeys }) => group === "Tables" && place === "editor" && owner === "web" && defaultKeys.length === 0)).toBe(true);
-  expect(tableCommandSpecs.map(({ id }) => hasEditorCommand(id))).toEqual(Array(18).fill(true));
-  expect(allCommands().filter(({ group }) => group === "Tables").length).toBe(18);
+  expect(tableCommandSpecs.map(({ id }) => hasEditorCommand(id))).toEqual(Array(20).fill(true));
+  expect(allCommands().filter(({ group }) => group === "Tables").length).toBe(20);
 });

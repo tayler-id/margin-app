@@ -1,6 +1,7 @@
 import { type ChangeSpec, EditorSelection, type EditorState } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
 import { type Align, alignOf, changeColumn, type ColumnChange, columnsOf, printDashes, printRow, sortedOrder } from "../tables/model";
+import { tableFromDelimited, tableToCsv } from "./table-convert";
 import { type Cell, type Place, prefixOf, type Row, tableAt, tableRowsAt } from "./tables";
 
 /** Which cell the caret goes to once the table has changed, by row and column. Past either end it takes the last. */
@@ -150,6 +151,7 @@ const sort = (descending: boolean): TableCommand => (view, place) => {
 /**
  * The table commands (M19.2), by command id. A row command moves whole lines, so every row keeps
  * its bytes. A column command rewrites each row. Each is one transaction and so one step of undo.
+ * The last two (M19.3) turn a table into CSV and comma-separated or tab-separated lines into a table.
  */
 export const tableCommands: Readonly<Record<string, Command>> = {
   "table.insertRowAbove": inTable(insertRow(true)),
@@ -170,4 +172,6 @@ export const tableCommands: Readonly<Record<string, Command>> = {
   "table.alignNone": inTable(align("none")),
   "table.sortAscending": inTable(sort(false)),
   "table.sortDescending": inTable(sort(true)),
+  "table.toCsv": tableToCsv,
+  "table.fromDelimited": tableFromDelimited,
 };

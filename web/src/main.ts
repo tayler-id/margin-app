@@ -26,6 +26,7 @@ import { pasteMenu } from "./editor/paste-menu";
 import { richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { connectTables } from "./editor/table-convert";
 import { connectTemplates } from "./editor/template-commands";
 import { parseSnippet } from "./snippets/parse";
 import { choiceSource, putSnippet, snippets } from "./editor/snippets";
@@ -162,6 +163,8 @@ connectTemplates({
   pick: () => showPalette("Templates"),
   create: (template) => void post({ type: "newNoteFromTemplate", template }),
 });
+
+connectTables({ notice: (text) => showToast(text) });
 
 connectQuery({
   target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),

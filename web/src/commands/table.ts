@@ -33,7 +33,11 @@ export const calcCommands: readonly CommandSpec[] = [
 
 const tableRow = (id: string, title: string): CommandSpec => ({ id: `table.${id}` as CommandId, title, place: "editor", owner: "web", group: "Tables", defaultKeys: [] });
 
-/** The table commands (M19.2). They act on the table the caret is in, and have no default key, so they live in the palette. */
+/**
+ * The table commands (M19.2). They act on the table the caret is in, and have no default key, so they
+ * live in the palette. The last two (M19.3) turn a table into CSV and comma-separated or
+ * tab-separated lines into a table.
+ */
 export const tableCommandSpecs: readonly CommandSpec[] = [
   tableRow("insertRowAbove", "Add Table Row Above"),
   tableRow("insertRowBelow", "Add Table Row Below"),
@@ -53,6 +57,10 @@ export const tableCommandSpecs: readonly CommandSpec[] = [
   tableRow("alignNone", "Clear Table Column Alignment"),
   tableRow("sortAscending", "Sort Table by Column, Ascending"),
   tableRow("sortDescending", "Sort Table by Column, Descending"),
+  // The palette lists every title that holds each word typed, in this order. "Convert CSV or TSV to
+  // Table" holds every word of the other title, so it goes second, and each title typed out runs its own command.
+  tableRow("toCsv", "Convert Table to CSV"),
+  tableRow("fromDelimited", "Convert CSV or TSV to Table"),
 ];
 
 /** M16's commands with no default key, which live in the palette. */

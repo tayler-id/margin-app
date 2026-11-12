@@ -26,7 +26,7 @@ const inThree = `${top}|  apples|3§ |\n${pears}`;
 const inFive = `${top}${apples}\n| pears | 5§ |`;
 const inName = `|Na§me|  Qty  |\n|:--|--:|\n${apples}\n${pears}`;
 
-test("the table's commands are these eighteen", () => {
+test("the table's commands are these twenty", () => {
   expect(Object.keys(tableCommands)).toEqual([
     "table.insertRowAbove",
     "table.insertRowBelow",
@@ -46,6 +46,8 @@ test("the table's commands are these eighteen", () => {
     "table.alignNone",
     "table.sortAscending",
     "table.sortDescending",
+    "table.toCsv",
+    "table.fromDelimited",
   ]);
 });
 
@@ -147,8 +149,11 @@ test("a table in a quote keeps its marks through a new row and a changed column"
   expect(run("table.deleteColumn", "> | a | b |\n> | - | - |\n> | c§ | d |")).toEqual({ took: true, text: "> | b |\n> | --- |\n> | [d] |" });
 });
 
-test("outside a table, and on its line of dashes, every command passes on and changes nothing", () => {
-  for (const name of Object.keys(tableCommands)) {
+test("outside a table, and on its line of dashes, each of the eighteen that act on the caret's cell passes on and changes nothing", () => {
+  // The two that convert read whole lines, not a cell. table-convert.test.ts says what they do in both places.
+  const onACell = Object.keys(tableCommands).filter((name) => name !== "table.fromDelimited" && name !== "table.toCsv");
+  expect(onACell.length).toBe(18);
+  for (const name of onACell) {
     expect(run(name, "plain§ words"), name).toEqual({ took: false, text: "plain§ words" });
     expect(run(name, "| a | b |\n| --§- | --- |\n| c | d |"), name).toEqual({ took: false, text: "| a | b |\n| --§- | --- |\n| c | d |" });
   }
