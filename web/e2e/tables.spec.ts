@@ -73,6 +73,18 @@ test("Enter goes down a column, adds a row from the last one, and ends the table
   expect(await text()).toBe(`${uneven}\n|  | 5 |\nNext paragraph`);
 });
 
+test("prose right under a table is not a row: Tab past the last cell adds a row above it, and Tab on it is not the table's", async ({ page }) => {
+  const prose = "Some prose right under the table.";
+  const text = await open(page, `${uneven.replace("3 |", "3§ |")}\n${prose}`);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("pears");
+  expect(await text()).toBe(`${uneven}\n| pears |  |\n${prose}`);
+  const onProse = await open(page, `${uneven}\nSome pro§se right under the table.`);
+  await page.keyboard.press("Tab");
+  expect(await selected(page)).toBe("");
+  expect(await onProse()).toBe(`${uneven}\nSome pro\tse right under the table.`);
+});
+
 test("a table from the slash menu is filled with Tab alone", async ({ page }) => {
   const text = await open(page, "§");
   await page.keyboard.type("/table");

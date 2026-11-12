@@ -101,6 +101,15 @@ test("lines that end inside a quoted field are left as they are, and the user is
   expect(run(toTable, '§a,b\n"x\n\ny",z§')).toEqual({ took: true, text: "| [a] | b |\n| --- | --- |\n| x<br><br>y | z |" });
 });
 
+test("a line with no pipe right under a table is not one of its rows, so it is not in the CSV", () => {
+  expect(run(toCsv, "| a | b |\n| --- | --- |\n| §1 | 2 |\ntext after")).toEqual({ took: true, text: "[a,b\n1,2]\ntext after" });
+  expect(run(toCsv, "> | a | b |\n> | --- | --- |\n> | §1 | 2 |\n> text after")).toEqual({ took: true, text: "> [a,b\n> 1,2]\n> text after" });
+  // The caret on that line is not in the table, so the other command does not say it is.
+  const onText = "| a | b |\n| --- | --- |\n| 1 | 2 |\ntext§ after";
+  expect(run(toTable, onText)).toEqual({ took: true, text: onText });
+  expect(notices).toEqual([needsMark]);
+});
+
 test("a table of one column makes CSV with no comma, which does not convert back", () => {
   expect(run(toCsv, "| a |\n| --- |\n| 1§ |")).toEqual({ took: true, text: "[a\n1]" });
   expect(run(toTable, "§a\n1§")).toEqual({ took: true, text: "[a\n1]" });

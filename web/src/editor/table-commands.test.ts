@@ -158,3 +158,23 @@ test("outside a table, and on its line of dashes, each of the eighteen that act 
     expect(run(name, "| a | b |\n| --§- | --- |\n| c | d |"), name).toEqual({ took: false, text: "| a | b |\n| --§- | --- |\n| c | d |" });
   }
 });
+
+const prose = "Some prose right under the table.";
+
+test("prose right under a table is not a row, and no command changes its bytes or moves it", () => {
+  const under = (table: string): string => `${table}\n${prose}`;
+  expect(run("table.deleteColumn", under(inApples))).toEqual({ took: true, text: under("| Qty |\n| ---: |\n| [3] |\n| 5 |") });
+  expect(run("table.insertColumnRight", under(inApples))).toEqual({ took: true, text: under("| Name |  | Qty |\n| :--- | --- | ---: |\n| apples | § | 3 |\n| pears |  | 5 |") });
+  expect(run("table.duplicateColumn", under(inApples))).toEqual({ took: true, text: under("| Name | Name | Qty |\n| :--- | :--- | ---: |\n| apples | [apples] | 3 |\n| pears | pears | 5 |") });
+  expect(run("table.sortDescending", under(inApples))).toEqual({ took: true, text: under(`${top}${pears}\n|  [apples]|3 |`) });
+  expect(run("table.moveRowDown", under(inFive))).toEqual({ took: true, text: under(inFive) });
+  expect(run("table.duplicateRow", under(inFive))).toEqual({ took: true, text: under(`${top}${apples}\n${pears}\n| pears | [5] |`) });
+  expect(run("table.insertRowBelow", under(inFive))).toEqual({ took: true, text: under(`${top}${apples}\n${pears}\n|  | § |`) });
+  expect(run("table.deleteRow", under(inFive))).toEqual({ took: true, text: under(`${top}|  apples|[3] |`) });
+  expect(run("table.alignCenter", under(inApples))).toEqual({ took: true, text: under(`|Name|  Qty  |\n| :---: | ---: |\n|  [apples]|3 |\n${pears}`) });
+});
+
+test("with the caret in prose right under a table, every command passes on", () => {
+  const inProse = `${top}${apples}\n${pears}\nSome pro§se right under the table.`;
+  for (const name of Object.keys(tableCommands).filter((each) => each !== "table.fromDelimited")) expect(run(name, inProse), name).toEqual({ took: false, text: inProse });
+});

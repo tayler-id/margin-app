@@ -1,6 +1,7 @@
 import { EditorSelection, EditorState, type Transaction } from "@codemirror/state";
 import type { Command, EditorView } from "@codemirror/view";
 import { expect, test } from "vitest";
+import { createMarkdown } from "../flavors/profiles";
 import { editorLanguage } from "./syntax";
 import { enterInTable, inTableRow, nextCell, prevCell } from "./tables";
 
@@ -106,9 +107,11 @@ test("a table written with no pipes at its edges is stepped through the same way
   expect(press("a | b\n--- | ---\nc | d§", nextCell)).toEqual({ took: true, text: "a | b\n--- | ---\nc | d\n| § |  |" });
 });
 
-test("a row with no pipe is one cell, and a line that is only a pipe is passed over", () => {
-  expect(press("a§ | b\n--- | ---\nc\nd | e", enterInTable)).toEqual({ took: true, text: "a | b\n--- | ---\n[c]\nd | e" });
-  expect(press("a | b\n--- | ---\nc§\nd | e", nextCell)).toEqual({ took: true, text: "a | b\n--- | ---\nc\n[d] | e" });
+test("a line with no pipe ends the table for the keys, and a line that is only a pipe is passed over", () => {
+  // M19.1 read the line c as a row of one cell. M19.F3 changed that: it is text under the table.
+  expect(press("a§ | b\n--- | ---\nc\nd | e", enterInTable)).toEqual({ took: true, text: "a | b\n--- | ---\n| § |  |\nc\nd | e" });
+  expect(press("a | b\n--- | ---\nc§\nd | e", nextCell)).toEqual({ took: false, text: "a | b\n--- | ---\nc§\nd | e" });
+  expect(press("a | b\n--- | ---\nc\nd§ | e", nextCell)).toEqual({ took: false, text: "a | b\n--- | ---\nc\nd§ | e" });
   expect(press("| a | b§ |\n|---|---|\n|\n| c | d |", nextCell)).toEqual({ took: true, text: "| a | b |\n|---|---|\n|\n| [c] | d |" });
   expect(press("| a | b |\n|---|---|\n|\n| c§ | d |", prevCell)).toEqual({ took: true, text: "| a | [b] |\n|---|---|\n|\n| c | d |" });
   expect(press("| a | b |\n|---|---|\n|§\n| c | d |", nextCell).took).toBe(false);
@@ -138,4 +141,30 @@ test("outside a table each key passes on", () => {
 test("a selection that reaches past the row is not a cell's", () => {
   const state = EditorState.create({ doc: `${head}| c | d |\n| e | f |`, selection: EditorSelection.range(26, 40), extensions: [editorLanguage("all")] });
   expect(inTableRow(state)).toBe(false);
+});
+
+const prose = "Some prose right under the table.";
+
+test("prose right under a table is not a row: Tab and Enter add their row above it, and neither key is the table's on it", () => {
+  expect(press(`${head}| c | d§ |\n${prose}`, nextCell)).toEqual({ took: true, text: `${head}| c | d |\n| § |  |\n${prose}` });
+  expect(press(`${head}| c | d§ |\n${prose}`, enterInTable)).toEqual({ took: true, text: `${head}| c | d |\n|  | § |\n${prose}` });
+  expect(press(`${head}| § |  |\n${prose}`, enterInTable)).toEqual({ took: true, text: `${head}§\n${prose}` });
+  for (const key of [nextCell, prevCell, enterInTable]) expect(press(`${head}| c | d |\nSome pro§se right under the table.`, key)).toEqual({ took: false, text: `${head}| c | d |\nSome pro§se right under the table.` });
+  expect(inTableRow(note(`${head}| c | d |\nSome pro§se right under the table.`))).toBe(false);
+  // In a quote the new row goes above the quote's own line of prose, under the same mark.
+  expect(press("> | a | b |\n> | - | - |\n> | c | d§ |\n> some prose", nextCell)).toEqual({ took: true, text: "> | a | b |\n> | - | - |\n> | c | d |\n> | § |  |\n> some prose" });
+  // An escaped pipe is a character, so a line whose only pipe is escaped is text too.
+  expect(inTableRow(note(`${head}| c | d |\nthis \\| th§at`))).toBe(false);
+});
+
+test("the preview draws that line as a paragraph in two profiles and as a row in three, and the keys leave it alone in all five", () => {
+  const table = `${head}| c | d |\n${prose}`;
+  const drawn = (profile: Parameters<typeof editorLanguage>[0]): string => createMarkdown(profile).render(table);
+  expect((["all", "multimarkdown"] as const).map((profile) => drawn(profile).includes(`<p>${prose}</p>`))).toEqual([true, true]);
+  expect((["github", "obsidian", "pandoc"] as const).map((profile) => drawn(profile).includes(`<td>${prose}</td>`))).toEqual([true, true, true]);
+  const inRow = (profile: Parameters<typeof editorLanguage>[0]): boolean => inTableRow(note(`${head}| c | d |\nSome pro§se right under the table.`, profile));
+  expect((["all", "multimarkdown", "github", "obsidian", "pandoc"] as const).map(inRow)).toEqual([false, false, false, false, false]);
+  // The rows above it are still the table's in each.
+  const above = (profile: Parameters<typeof editorLanguage>[0]): boolean => inTableRow(note(`${head}| c§ | d |\n${prose}`, profile));
+  expect((["all", "multimarkdown", "github", "obsidian", "pandoc"] as const).map(above)).toEqual([true, true, true, true, true]);
 });

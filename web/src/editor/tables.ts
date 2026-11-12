@@ -25,7 +25,7 @@ export interface TableRows {
   readonly rows: readonly Row[];
   readonly dashes: { readonly from: number; readonly to: number };
   readonly from: number;
-  /** Where the table ends, which is its line of dashes when it has no body row yet. */
+  /** Where the table ends: its last line with a pipe, which is its line of dashes when it has no body row yet. */
   readonly end: number;
 }
 
@@ -68,19 +68,32 @@ function tableNode(state: EditorState, pos: number): Node | null {
   return null;
 }
 
-/** The table that holds `pos`, or null when there is none there or it has no line of dashes yet. */
+/**
+ * The table that holds `pos`, or null when there is none there or it has no line of dashes yet.
+ *
+ * The table ends above the first body line with no pipe (M19.F3). The parser reads such a line as
+ * a row of one cell, and so does the preview in three profiles, but in the other two it draws a
+ * paragraph, and it is nearly always a sentence someone wrote under a table with no blank line.
+ * As a row, Delete Table Column erased it and a sort moved it between rows. So the keys and
+ * commands leave it, and everything under it, alone.
+ */
 export function tableRowsAt(state: EditorState, pos: number): TableRows | null {
   const table = tableNode(state, pos);
   if (!table) return null;
   const rows: Row[] = [];
   let dashes: TableRows["dashes"] | undefined;
+  let end = table.from;
   for (let child = table.firstChild; child; child = child.nextSibling) {
+    const row = child.name === "TableHeader" || child.name === "TableRow";
+    if (child.name === "TableRow" && !child.getChild("TableDelimiter")) break;
     if (child.name === "TableDelimiter") dashes = { from: child.from, to: child.to };
-    if (child.name !== "TableHeader" && child.name !== "TableRow") continue;
+    // A table in a quote also holds each line's quote mark, which is no line of the table's.
+    if (row || child.name === "TableDelimiter") end = child.to;
+    if (!row) continue;
     const [first, ...rest] = cellsOf(state, child);
     if (first) rows.push({ from: child.from, to: child.to, cells: [first, ...rest] });
   }
-  return dashes ? { rows, dashes, from: table.from, end: table.to } : null;
+  return dashes && pos <= end ? { rows, dashes, from: table.from, end } : null;
 }
 
 export function tableAt(state: EditorState): Place | null {

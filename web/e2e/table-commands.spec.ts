@@ -86,6 +86,19 @@ test("the palette lists the table commands by the word table, and runs the one c
   expect(await text()).toBe(`${top}${apples}\n${apples}\n${pears}`);
 });
 
+test("prose right under a table keeps its bytes through Delete Table Column and a sort, and one ⌘Z each puts the table back", async ({ page }) => {
+  const prose = "Some prose right under the table.";
+  const text = await open(page, `${inApples}\n${prose}`);
+  await receive(page, { type: "runCommand", name: "table.deleteColumn" });
+  expect(await text()).toBe(`| Qty |\n| ---: |\n| 3 |\n| 5 |\n${prose}`);
+  await page.keyboard.press("Meta+z");
+  expect(await text()).toBe(`${inApples.replace("§", "")}\n${prose}`);
+  await receive(page, { type: "runCommand", name: "table.sortDescending" });
+  expect(await text()).toBe(`${top}${pears}\n${apples}\n${prose}`);
+  await page.keyboard.press("Meta+z");
+  expect(await text()).toBe(`${inApples.replace("§", "")}\n${prose}`);
+});
+
 test("outside a table a table command changes nothing", async ({ page }) => {
   const text = await open(page, "plain§ words\n");
   for (const [name] of cases) await receive(page, { type: "runCommand", name });
