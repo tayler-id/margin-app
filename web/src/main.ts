@@ -19,8 +19,8 @@ import { connectQuery, runSqlBlock } from "./editor/query";
 import { connectHeadingRename } from "./editor/heading-rename";
 import { connectResults, queryResults } from "./editor/query-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
-import { schemaSource } from "./editor/schema-complete";
-import { schemaConfigFrom, setSchemaConfig } from "./schema/config";
+import { schemaSource, snippetTables } from "./editor/schema-complete";
+import { schemaConfig, schemaConfigFrom, setSchemaConfig } from "./schema/config";
 import { connectSchemaNames, schemaNames } from "./editor/schema-names";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
@@ -33,7 +33,7 @@ import { connectTables } from "./editor/table-convert";
 import { connectTemplates } from "./editor/template-commands";
 import { parseSnippet } from "./snippets/parse";
 import { choiceSource, putSnippet, snippets } from "./editor/snippets";
-import { builtinSnippets, type Snippet } from "./snippets/builtin";
+import { type Snippet, sqlSnippets } from "./snippets/builtin";
 import { snippetsFrom } from "./snippets/user";
 import { snippetValues } from "./snippets/values";
 import { allTemplates, printTemplate, type Template } from "./templates/builtin";
@@ -482,7 +482,7 @@ const images = imageInput({
 const imagesUnderLines = inlineImages(() => current.id);
 const snippetEngine = snippets({
   // The user's come last, so one of theirs takes a trigger a built-in snippet has.
-  list: () => [...builtinSnippets, ...userSnippets],
+  list: () => [...sqlSnippets(schemaConfig(), snippetTables(view.state)), ...userSnippets],
   values: () => snippetValues(titleOf(current.id).title, new Date()),
   clipboard: async () => decodeClipboardResult(await post({ type: "readClipboard" })).text,
   dropped: () => showToast("Margin did not put the snippet in, because the note changed first."),

@@ -21,7 +21,7 @@ const rows = (page: Page) => palette(page).locator(".palette-title");
 const posted = async (page: Page, type: string) => (await sent(page)).filter((message) => (message as { type: string }).type === type);
 const noteText = async (page: Page) => ((await receive(page, { type: "flush" })) as { text: string } | null)?.text ?? null;
 
-const builtin = ["New Meeting notes", "New Spec", "New Research", "New Journal", "New Article"];
+const builtin = ["New Meeting notes", "New Spec", "New Research", "New Journal", "New Article", "New Schema", "New Data dictionary", "New Migration plan", "New Decision record"];
 
 test("New Note from Template lists the templates alone, and choosing one hands its name to native", async ({ page }) => {
   await open(page);

@@ -25,6 +25,10 @@ test("each built-in template is a command that starts a new note from it", () =>
     ["template.new.Research", "New Research", "editor", "web", 0],
     ["template.new.Journal", "New Journal", "editor", "web", 0],
     ["template.new.Article", "New Article", "editor", "web", 0],
+    ["template.new.Schema", "New Schema", "editor", "web", 0],
+    ["template.new.Data dictionary", "New Data dictionary", "editor", "web", 0],
+    ["template.new.Migration plan", "New Migration plan", "editor", "web", 0],
+    ["template.new.Decision record", "New Decision record", "editor", "web", 0],
   ]);
   expect(allCommands().find(({ id }) => id === "note.newFromTemplate")).toEqual({ id: "note.newFromTemplate", title: "New Note from Template…", place: "editor", owner: "web", group: "Note", defaultKeys: [] });
 });

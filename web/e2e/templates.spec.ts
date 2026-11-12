@@ -38,7 +38,7 @@ async function pick(page: Page, query: string, first: string): Promise<void> {
 }
 
 const blocks = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "SQL block", "Mermaid diagram", "Callout"];
-const builtin = ["Meeting notes", "Spec", "Research", "Journal", "Article"];
+const builtin = ["Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"];
 
 test("the templates sit under a Templates kicker, after every block row", async ({ page }) => {
   await open(page);
@@ -143,7 +143,7 @@ test("a template from the notes folder follows the built-in ones, and one with a
   });
   await page.keyboard.type("/");
   await expect(rows(page).first()).toHaveText("Heading 1");
-  expect(await listed(page)).toEqual([...blocks, "[Templates]", "Meeting notes", "Spec", "Research", "journal", "Article", "Retro"]);
+  expect(await listed(page)).toEqual([...blocks, "[Templates]", "Meeting notes", "Spec", "Research", "journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record", "Retro"]);
   await page.keyboard.press("Backspace");
   await pick(page, "/retro", "Retro");
   expect(await text()).toBe("# Standup retro\n\nWhat went well");

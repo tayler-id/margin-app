@@ -19,6 +19,20 @@ export const builtinTemplates: readonly Template[] = [
   { name: "Research", body: lines("# $TITLE", "", "- Question: ${1:what you want to find out}", "- Date: $DATE", "", "## Sources", "", "- $2", "", "## Findings", "", "$0", "", "## What it means", "") },
   { name: "Journal", body: lines("# $TITLE", "", "$DATE, $TIME", "", "$0") },
   { name: "Article", body: lines("# $TITLE", "", "${1:One sentence that says what this is about.}", "", "## ${2:First section}", "", "$0") },
+  // The four for a schema (M21.4). The table's key is named by the default convention, pk_{table}.
+  {
+    name: "Schema",
+    body: lines("# $TITLE", "", "${1:What this schema holds, in a sentence.}", "", "```sql", "CREATE TABLE ${2:name} (", "  id bigint NOT NULL,", "  $0", "  CONSTRAINT pk_$2 PRIMARY KEY (id)", ");", "```", ""),
+  },
+  { name: "Data dictionary", body: lines("# $TITLE", "", "| Table | Column | Type | Meaning |", "| --- | --- | --- | --- |", "| ${1:table} | ${2:column} | ${3:type} | ${4:what it holds} |", "") },
+  {
+    name: "Migration plan",
+    body: lines("# $TITLE", "", "- Date: $DATE", "- Status: ${1|Planned,Running,Done,Rolled back|}", "", "## Goal", "", "${2:What changes, and why now.}", "", "## Steps", "", "1. $0", "", "## Rollback", "", "## Checks", ""),
+  },
+  {
+    name: "Decision record",
+    body: lines("# $TITLE", "", "- Date: $DATE", "- Status: ${1|Proposed,Accepted,Superseded|}", "", "## Context", "", "${2:What forces this decision.}", "", "## Decision", "", "$0", "", "## Consequences", ""),
+  },
 ];
 
 /** A template as plain text, with its variables filled and each field showing its default, as Draft from Template sends it (M18.6). */

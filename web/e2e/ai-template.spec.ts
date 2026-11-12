@@ -57,7 +57,7 @@ test("Draft from Template asks which template, with the caret in the list's filt
   await open(page);
   await receive(page, { type: "templates", list: [{ name: "Retro", text: "# $TITLE retro\n\n## Went well\n" }] });
   await ask(page);
-  await expect(chooser(page).getByRole("option")).toHaveText(["Meeting notes", "Spec", "Research", "Journal", "Article", "Retro"]);
+  await expect(chooser(page).getByRole("option")).toHaveText(["Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record", "Retro"]);
   await expect(filter(page)).toBeFocused();
   expect(await runs(page)).toEqual([]);
 });
@@ -150,7 +150,7 @@ test("the list of templates takes the place of a list of notes that was open", a
   await page.getByRole("dialog", { name: "Commands" }).locator(".palette-row", { hasText: "Check Against" }).click();
   await expect(page.getByRole("listbox", { name: "Notes" })).toBeVisible();
   await receive(page, { type: "runCommand", name: "ai.draftFromTemplate" });
-  await expect(chooser(page).getByRole("option")).toHaveText(["Meeting notes", "Spec", "Research", "Journal", "Article"]);
+  await expect(chooser(page).getByRole("option")).toHaveText(["Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"]);
   await expect(page.getByRole("listbox", { name: "Notes" })).toHaveCount(0);
   await expect(filter(page)).toBeFocused();
 });

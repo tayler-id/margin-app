@@ -55,7 +55,7 @@ test("a prose snippet is a row under Snippets, ahead of the templates, and its t
   await receive(page, { type: "snippets", text: yours });
   await page.keyboard.type("/");
   await expect(rows(page).first()).toHaveText("Heading 1");
-  expect((await listed(page)).slice(-9)).toEqual(["Callout", "[Snippets]", "Signature", "[Templates]", "Meeting notes", "Spec", "Research", "Journal", "Article"]);
+  expect((await listed(page)).slice(-13)).toEqual(["Callout", "[Snippets]", "Signature", "[Templates]", "Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"]);
   await page.keyboard.type("sig");
   await expect(rows(page)).toHaveText(["Signature"]);
   await page.keyboard.press("Enter");

@@ -1,7 +1,10 @@
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import { sqlOf } from "../flavors/front-matter";
 import { schemaCompletion } from "../schema/complete";
+import { parseSchema } from "../schema/parse";
+import type { SnippetTable } from "../snippets/builtin";
 import { schemaFallback } from "./schema";
 import { choiceSource } from "./snippets";
 
@@ -18,6 +21,21 @@ function inSqlFence(state: EditorState, pos: number): boolean {
     return info !== null && state.sliceDoc(info.from, info.to).trim().split(/\s+/)[0]?.toLowerCase() === "sql";
   }
   return false;
+}
+
+/**
+ * The note's tables, for a foreign key snippet's choices (M21.4). Outside a sql block there are
+ * none to give, and the note is not read.
+ */
+export function snippetTables(state: EditorState): SnippetTable[] {
+  if (!inSqlFence(state, state.selection.main.head)) return [];
+  const note = state.doc.toString();
+  const { tables } = parseSchema(note, sqlOf(note, schemaFallback(state)).dialect);
+  return [...tables.values()].map((table) => ({
+    name: table.name,
+    columns: table.columns.map(({ name }) => name),
+    key: table.constraints.flatMap((each) => (each.kind === "primaryKey" ? each.columns.map(({ name }) => name) : [])),
+  }));
 }
 
 /**

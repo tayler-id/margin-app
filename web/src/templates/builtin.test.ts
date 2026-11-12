@@ -10,8 +10,30 @@ const printed = (name: string): string => {
   return expandSnippet(parseSnippet(template.body), values).text;
 };
 
-test("the built-in templates are these five, in this order", () => {
-  expect(builtinTemplates.map(({ name }) => name)).toEqual(["Meeting notes", "Spec", "Research", "Journal", "Article"]);
+test("the built-in templates are these nine, in this order: the five kinds of note, then the four for a schema (M21.4)", () => {
+  expect(builtinTemplates.map(({ name }) => name)).toEqual(["Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"]);
+});
+
+test("Schema prints a sentence and a sql block with one table, its name linked to its key's name", () => {
+  expect(printed("Schema")).toBe("# Plan\n\nWhat this schema holds, in a sentence.\n\n```sql\nCREATE TABLE name (\n  id bigint NOT NULL,\n  \n  CONSTRAINT pk_name PRIMARY KEY (id)\n);\n```\n");
+  const schema = builtinTemplates.find(({ name }) => name === "Schema");
+  // The table's name is field 2, at "CREATE TABLE " and again after "pk_".
+  expect(schema && expandSnippet(parseSnippet(schema.body), values).stops.find(({ index }) => index === 2)?.ranges).toEqual([
+    { from: 68, to: 72 },
+    { from: 116, to: 120 },
+  ]);
+});
+
+test("Data dictionary prints a table of four columns with one row to fill", () => {
+  expect(printed("Data dictionary")).toBe("# Plan\n\n| Table | Column | Type | Meaning |\n| --- | --- | --- | --- |\n| table | column | type | what it holds |\n");
+});
+
+test("Migration plan prints the date, a status to choose, and four sections", () => {
+  expect(printed("Migration plan")).toBe("# Plan\n\n- Date: 2026-11-12\n- Status: Planned\n\n## Goal\n\nWhat changes, and why now.\n\n## Steps\n\n1. \n\n## Rollback\n\n## Checks\n");
+});
+
+test("Decision record prints the date, a status to choose, and three sections", () => {
+  expect(printed("Decision record")).toBe("# Plan\n\n- Date: 2026-11-12\n- Status: Proposed\n\n## Context\n\nWhat forces this decision.\n\n## Decision\n\n\n\n## Consequences\n");
 });
 
 test("Meeting notes prints the title, the date and three sections", () => {
@@ -48,8 +70,8 @@ test("the user's templates follow the built-in ones, in the order they came", ()
     { name: "Zeta", body: "z" },
     { name: "Alpha", body: "a" },
   ];
-  expect(allTemplates(user).map(({ name }) => name)).toEqual(["Meeting notes", "Spec", "Research", "Journal", "Article", "Zeta", "Alpha"]);
-  expect(allTemplates([]).map(({ name }) => name)).toEqual(["Meeting notes", "Spec", "Research", "Journal", "Article"]);
+  expect(allTemplates(user).map(({ name }) => name)).toEqual(["Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record", "Zeta", "Alpha"]);
+  expect(allTemplates([]).map(({ name }) => name)).toEqual(["Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"]);
 });
 
 test("a user's template with a built-in one's name takes its place, whatever its case", () => {
@@ -57,7 +79,7 @@ test("a user's template with a built-in one's name takes its place, whatever its
     { name: "spec", body: "mine" },
     { name: "Retro", body: "r" },
   ]);
-  expect(merged.map(({ name, body }) => (name === "spec" || name === "Retro" ? `${name}=${body}` : name))).toEqual(["Meeting notes", "spec=mine", "Research", "Journal", "Article", "Retro=r"]);
+  expect(merged.map(({ name, body }) => (name === "spec" || name === "Retro" ? `${name}=${body}` : name))).toEqual(["Meeting notes", "spec=mine", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record", "Retro=r"]);
 });
 
 test("a template prints as plain text, with its variables filled and each field showing its default", () => {
