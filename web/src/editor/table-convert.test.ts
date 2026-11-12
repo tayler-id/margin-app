@@ -3,7 +3,8 @@ import type { Command, EditorView } from "@codemirror/view";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, expect, test } from "vitest";
-import { rowsOfTable, textOf } from "../tables/csv";
+import { printCsv, rowsOfTable, tableOf, textOf } from "../tables/csv";
+import { randomRows, seeded } from "../tables/random-rows";
 import { editorLanguage } from "./syntax";
 import { tableCommands } from "./table-commands";
 import { connectTables } from "./table-convert";
@@ -123,4 +124,21 @@ test.each(["empty", "lines", "pipes", "plain", "quoted", "unicode"])("in the edi
   const cells = tableRowsAt(made, 0)?.rows.map((row) => row.cells.map((cell) => textOf(made.sliceDoc(cell.from, cell.to))));
   expect(cells).toEqual(rowsOfTable(table));
   expect(apply(toCsv, made).state.doc.toString()).toBe(csv);
+});
+
+test("300 random tables go through both commands, and the parser finds every field in the table between them", () => {
+  const next = seeded(193);
+  for (let run = 0; run < 300; run += 1) {
+    const rows = randomRows(next);
+    // A first line that starts with a quote mark or a list mark is in that block, which is not what this run is about.
+    const [header = [], ...body] = rows;
+    const [first = "", ...rest] = header;
+    const table = [[`h${first}`, ...rest], ...body];
+    const csv = printCsv(table);
+    const made = apply(toTable, EditorState.create({ doc: csv, selection: EditorSelection.range(0, csv.length), extensions: [editorLanguage("all")] })).state;
+    expect(made.doc.toString(), `run ${run}, CSV ${JSON.stringify(csv)}`).toBe(tableOf(table));
+    const cells = tableRowsAt(made, 0)?.rows.map((row) => row.cells.map((cell) => textOf(made.sliceDoc(cell.from, cell.to))));
+    expect(cells, `run ${run}, table ${JSON.stringify(made.doc.toString())}`).toEqual(table);
+    expect(apply(toCsv, made).state.doc.toString(), `run ${run}`).toBe(csv);
+  }
 });

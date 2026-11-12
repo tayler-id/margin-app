@@ -4,11 +4,12 @@ import { columnsOf, printDashes, printRow } from "./model";
  * Plain text as a table's cell (M19.3). A pipe would end the cell and a backtick would start
  * code, so each gets a backslash. A line end becomes `<br>`, since a row is one line, and a
  * `<br>` the text spells out gets a backslash so it stays those four characters. A backslash
- * that stands before a backslash, a pipe, a backtick or a `<` is doubled, which is what lets
- * `textOf` read the cell back to the same text.
+ * that stands before a backslash, a pipe, a backtick, a `<` or a line end is doubled, which is
+ * what lets `textOf` read the cell back to the same text. The line end is in that list because
+ * the `<br>` it becomes starts with a `<`.
  */
 export function cellOf(text: string): string {
-  return text.replace(/\\(?=[\\|`<])|[|`]|<(?=br\s*\/?>)/gi, "\\$&").replace(/\n/g, "<br>");
+  return text.replace(/\\(?=[\\|`<\n])|[|`]|<(?=br\s*\/?>)/gi, "\\$&").replace(/\n/g, "<br>");
 }
 
 /** A table's cell as plain text: `cellOf` backwards. A `<br>` with no backslash before it is a line end. */
@@ -46,22 +47,44 @@ function parseCsv(text: string): string[][] {
   return [...rows, [...row, field]];
 }
 
+/** Whether the first row holds a tab outside a quoted field, reading quotes as CSV does. */
+function tabbed(text: string): boolean {
+  let quoted = false;
+  let fieldStart = true;
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    if (quoted) {
+      if (char === '"' && text[at + 1] === '"') at += 1;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === "\t") return true;
+    if (char === "\n") return false;
+    if (char === '"' && fieldStart) quoted = true;
+    fieldStart = char === ",";
+  }
+  return false;
+}
+
 /**
- * The rows of comma-separated or tab-separated text. A tab in the first line makes it
- * tab-separated, which has no quoting: every tab ends a cell and every line end a row. Null when
- * the first row has fewer than two cells, which is prose.
+ * The rows of comma-separated or tab-separated text. A tab in the first row, outside a quoted
+ * field, makes it tab-separated, which has no quoting: every tab ends a cell and every line end a
+ * row. Null when the first row has fewer than two cells, which is prose.
  */
 export function parseDelimited(text: string): string[][] | null {
   const lines = text.replace(/\r\n?/g, "\n");
-  const tabbed = (lines.split("\n", 1)[0] ?? "").includes("\t");
-  const rows = tabbed ? lines.split("\n").map((line) => line.split("\t")) : parseCsv(lines);
+  const rows = tabbed(lines) ? lines.split("\n").map((line) => line.split("\t")) : parseCsv(lines);
   while (rows.at(-1)?.join("") === "" && (rows.at(-1)?.length ?? 0) === 1) rows.pop();
   return (rows[0]?.length ?? 0) >= 2 ? rows : null;
 }
 
-/** CSV with a field quoted only when it holds a comma, a quote, a line end or a space at either edge. */
+/**
+ * CSV with a field quoted only when it holds a comma, a quote, a line end, a tab or a space at
+ * either edge. A tab is in that list because a bare one in the first row would make the text
+ * read back as tab-separated.
+ */
 export function printCsv(rows: readonly (readonly string[])[]): string {
-  const field = (text: string): string => (/[",\n]/.test(text) || text !== text.trim() ? `"${text.replaceAll('"', '""')}"` : text);
+  const field = (text: string): string => (/[",\n\t]/.test(text) || text !== text.trim() ? `"${text.replaceAll('"', '""')}"` : text);
   return rows.map((row) => row.map(field).join(",")).join("\n");
 }
 
