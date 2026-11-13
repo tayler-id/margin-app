@@ -1,17 +1,19 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { defaultDialect, parseDialect, sqliteDialect } from "../dialects";
 import { parseSchema } from "../parse";
 import { reviewFixtures, type Expected } from "./fixtures";
+import { estimatePlan, plainPlan } from "./plan-fixtures";
+import { planNodes } from "./plans";
 import { reviewRules, reviewSchema } from "./index";
 import type { ReviewRuleId } from "./rule";
 
-const fence = (sql: string): string => "```sql\n" + sql + "\n```\n";
+const fence = (text: string, lang = "sql"): string => "```" + lang + "\n" + text + "\n```\n";
 
 /** A rule's findings over a schema, each as where it is, what it says, its check, and the SQL once its fix is made. */
-function found(rule: ReviewRuleId, sql: string, naming = {}): Expected[] {
-  const note = fence(sql);
+function found(rule: ReviewRuleId, text: string, naming = {}, lang = "sql"): Expected[] {
+  const note = fence(text, lang);
   return reviewSchema({ note, model: parseSchema(note, defaultDialect), naming })
     .filter((each) => each.rule === rule)
     .map(({ span, severity, title, check, fix }) => {
@@ -22,10 +24,10 @@ function found(rule: ReviewRuleId, sql: string, naming = {}): Expected[] {
 
 for (const fixture of reviewFixtures) {
   test(`${fixture.name} fires on its schema and says what it found`, () => {
-    expect(found(fixture.rule, fixture.firing, fixture.naming)).toEqual(fixture.found);
+    expect(found(fixture.rule, fixture.firing, fixture.naming, fixture.lang)).toEqual(fixture.found);
   });
   test(`${fixture.name} stays quiet on a schema without the problem`, () => {
-    expect(found(fixture.rule, fixture.quiet, fixture.naming)).toEqual([]);
+    expect(found(fixture.rule, fixture.quiet, fixture.naming, fixture.lang)).toEqual([]);
   });
 }
 
@@ -133,11 +135,12 @@ test("a note that is not PostgreSQL gets no query, and nothing about a foreign k
 });
 
 test("a finding's evidence is its rule's, and needs context where the note does not hold the table", () => {
-  for (const { rule, firing, naming } of reviewFixtures) {
-    const note = fence(firing);
+  for (const { rule, firing, naming, lang } of reviewFixtures) {
+    const note = fence(firing, lang);
     const evidence = reviewRules.find(({ id }) => id === rule)?.evidence;
     for (const each of reviewSchema({ note, model: parseSchema(note, defaultDialect), naming: naming ?? {} }).filter((one) => one.rule === rule)) {
       expect(each.evidence, each.title).toBe(each.title.startsWith("Cannot determine from the note") ? "needsContext" : evidence);
+      expect(each.evidence === "observed", each.title).toBe(lang === "json");
     }
   }
 });
@@ -256,6 +259,78 @@ test("an index serves a filter when it starts with the column and covers every r
   expect(found("filter-no-index", shop + query, { index: "{table}_{column}_ix" })[0]?.fixed).toBe(shop.replace("state text);\n", "state text);\nCREATE INDEX orders_state_ix ON orders (state);\n") + query);
 });
 
+const planned = (plan: unknown): string[][] => {
+  const note = "# Slow query\n\n" + fence(JSON.stringify(plan, null, 2), "json");
+  return reviewSchema({ note, model: parseSchema(note, defaultDialect), naming: {} }).map(({ rule, title, span }) => [rule, title, note.slice(span.from, span.to)]);
+};
+const node = (type: string, more: Record<string, unknown> = {}, children: unknown[] = []): Record<string, unknown> => ({ "Node Type": type, ...more, ...(children.length > 0 ? { Plans: children } : {}) });
+
+test("a plan is known by its shape, and any other json in the note is left alone", () => {
+  expect(planned({ name: "margin", version: 1 })).toEqual([]);
+  expect(planned([{ Plan: "none" }])).toEqual([]);
+  expect(planned([{ Plan: { "Total Cost": 1 } }])).toEqual([]);
+  expect(planned([{ Plan: { "Sort Space Type": "Disk" } }])).toEqual([]);
+  const scan = node("Seq Scan", { "Relation Name": "t", Filter: "(a = 1)" });
+  // psql prints a list of one. A plan copied without its brackets is still a plan.
+  expect(planned([{ Plan: scan }])).toEqual([["plan-seq-scan-filter", "Seq Scan on t reads every row and keeps those where (a = 1)", '"Node Type": "Seq Scan"']]);
+  expect(planned({ Plan: scan })).toEqual([["plan-seq-scan-filter", "Seq Scan on t reads every row and keeps those where (a = 1)", '"Node Type": "Seq Scan"']]);
+  // Json that does not parse, and a plan in a block that is not json, are no plan.
+  const broken = fence('[{ "Plan": { "Node Type": "Seq Scan", "Filter": "(a = 1)" }', "json");
+  expect(reviewSchema({ note: broken, model: parseSchema(broken, defaultDialect), naming: {} })).toEqual([]);
+  const text = fence(plainPlan, "text");
+  expect(reviewSchema({ note: text, model: parseSchema(text, defaultDialect), naming: {} })).toEqual([]);
+});
+
+test("each node of a plan is judged, and its finding sits on that node's own type", () => {
+  const plan = [
+    {
+      Plan: node("Nested Loop", { "Plan Rows": 5, "Actual Rows": 5, "Actual Loops": 1 }, [
+        node("Seq Scan", { "Relation Name": "a", "Plan Rows": 1000, "Actual Rows": 12, "Actual Loops": 1 }),
+        node("Sort", { "Sort Space Type": "Disk", "Plan Rows": 1, "Actual Rows": 1, "Actual Loops": 12 }, [node("Seq Scan", { "Relation Name": "b", Filter: "(x > 0)", "Plan Rows": 9, "Actual Rows": 1, "Rows Removed by Filter": 0, "Actual Loops": 12 })]),
+        node("Index Scan", { "Relation Name": "c", Filter: "(y > 0)", "Plan Rows": 1, "Actual Rows": 0, "Actual Loops": 0 }),
+      ]),
+    },
+  ];
+  const note = fence(JSON.stringify(plan, null, 2), "json");
+  const nodes = planNodes(note);
+  expect(nodes.map(({ span }) => note.slice(span.from, span.to))).toEqual(['"Node Type": "Nested Loop"', '"Node Type": "Seq Scan"', '"Node Type": "Sort"', '"Node Type": "Seq Scan"', '"Node Type": "Index Scan"']);
+  // The two scans are told apart by where they stand, though their types read the same.
+  expect(nodes[1]?.span.from).toBeLessThan(nodes[3]?.span.from ?? 0);
+  expect(planned(plan).map(([rule, title]) => [rule, title])).toEqual([
+    ["plan-row-estimate", "Seq Scan on a was planned for 1,000 rows and gave 12"],
+    ["plan-sort-disk", "Sort did not fit in memory and wrote its rows to disk"],
+    ["plan-seq-scan-filter", "Seq Scan on b read 1 row to keep 1"],
+  ]);
+});
+
+test("planned and real rows are far apart at ten times, either way, and a node the run never reached has nothing to compare", () => {
+  const rowsOf = (plannedRows: number, real: number, loops = 1): string[] => planned([{ Plan: node("Hash Join", { "Plan Rows": plannedRows, "Actual Rows": real, "Actual Loops": loops }) }]).map(([, title]) => title ?? "");
+  expect(rowsOf(100, 999)).toEqual([]);
+  expect(rowsOf(100, 1000)).toEqual(["Hash Join was planned for 100 rows and gave 1,000"]);
+  expect(rowsOf(1000, 100)).toEqual(["Hash Join was planned for 1,000 rows and gave 100"]);
+  expect(rowsOf(1, 0.33, 3)).toEqual([]);
+  // No row where some were planned is far apart once ten were planned, and PostgreSQL plans one row at the least.
+  expect(rowsOf(9, 0)).toEqual([]);
+  expect(rowsOf(10, 0)).toEqual(["Hash Join was planned for 10 rows and gave 0"]);
+  expect(rowsOf(1, 250, 4)).toEqual(["Hash Join was planned for 1 row and gave 250, in each of 4 loops"]);
+  expect(rowsOf(1, 5000, 0)).toEqual([]);
+});
+
+test("a plan with no ANALYZE says what was planned and nothing about what happened", () => {
+  const note = fence(plainPlan, "json");
+  expect(reviewSchema({ note, model: parseSchema(note, defaultDialect), naming: {} }).map(({ rule }) => rule)).toEqual(["plan-seq-scan-filter"]);
+  const real = fence(estimatePlan, "json");
+  expect(reviewSchema({ note: real, model: parseSchema(real, defaultDialect), naming: {} }).map(({ rule }) => rule)).toEqual(["plan-row-estimate", "plan-seq-scan-filter"]);
+});
+
+test("a type written inside a string is no node, and when types and nodes do not pair up a finding sits on the block's first line", () => {
+  const quoted = fence('[{ "Plan": { "Filter": "(a = 1)", "Node Type": "Seq Scan", "Note": "\\"Node Type\\": \\"x\\" is quoted here" } }]', "json");
+  expect(reviewSchema({ note: quoted, model: parseSchema(quoted, defaultDialect), naming: {} }).map(({ span }) => quoted.slice(span.from, span.to))).toEqual(['"Node Type": "Seq Scan"']);
+  // A child with no type of its own is a node the text has no place for, so no node can be placed by counting.
+  const odd = fence('[\n{ "Plan": { "Node Type": "Seq Scan", "Filter": "(a = 1)", "Plans": [{ "Relation Name": "x" }] } }\n]', "json");
+  expect(reviewSchema({ note: odd, model: parseSchema(odd, defaultDialect), naming: {} }).map(({ span }) => odd.slice(span.from, span.to))).toEqual(["["]);
+});
+
 // `make review-live` runs this file with MARGIN_WRITE_REVIEW_LIVE set to a folder, and then runs
 // each check query in a real PostgreSQL that holds the firing schema and one that holds the quiet
 // one. Without it nothing is written.
@@ -269,4 +344,21 @@ test("the fixtures and their check queries can be written out for the real datab
     writeFileSync(join(dir, `${name}.quiet.sql`), `${quiet}\n`);
     expected.forEach(({ check }, at) => writeFileSync(join(dir, `${name}.${at + 1}.check.sql`), `${check ?? ""}\n`));
   }
+});
+
+// `make review-live` runs this file once more with MARGIN_READ_LIVE_PLANS set to the folder its
+// PostgreSQL wrote five plans into, the same five the kept fixtures were. A field a later
+// PostgreSQL renames shows here. Without it nothing is read.
+test("the plans a live PostgreSQL gives are read as the kept ones are", () => {
+  const dir = process.env.MARGIN_READ_LIVE_PLANS;
+  if (dir === undefined || dir === "") return;
+  const rulesFor = (name: string): string[] => {
+    const note = fence(readFileSync(join(dir, `${name}.json`), "utf8").trimEnd(), "json");
+    return reviewSchema({ note, model: parseSchema(note, defaultDialect), naming: {} }).map(({ rule }) => rule);
+  };
+  expect(rulesFor("estimate")).toEqual(["plan-row-estimate", "plan-seq-scan-filter"]);
+  expect(rulesFor("sort")).toEqual(["plan-sort-disk"]);
+  expect(rulesFor("sort-memory")).toEqual([]);
+  expect(rulesFor("plain")).toEqual(["plan-seq-scan-filter"]);
+  expect(rulesFor("index")).toEqual([]);
 });

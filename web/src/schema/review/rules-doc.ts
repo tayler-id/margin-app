@@ -2,7 +2,7 @@ import { reviewFixtures } from "./fixtures";
 import { reviewRules } from "./index";
 
 const fence = "```";
-const proof = { structural: "the note's own text proves it", inferred: "it follows from the note's text and from how the database works" } as const;
+const proof = { structural: "the note's own text proves it", inferred: "it follows from the note's text and from how the database works", observed: "a plan the database gave shows it" } as const;
 
 /** `docs/schema-rules.md`, made from the rule table and from each rule's first fixture, which the tests assert (M23.1). */
 export function rulesDoc(): string {
@@ -17,12 +17,12 @@ export function rulesDoc(): string {
       ...(check === undefined ? [] : ["To look for the same thing in the database:", "", `${fence}sql`, check, fence, ""]),
     ]);
     const stated = fixture.naming === undefined ? [] : [`With \`${JSON.stringify({ naming: fixture.naming })}\` in \`.margin/schema.json\`:`, ""];
-    return [`## ${rule.id}`, "", rule.about, "", `Listed under ${rule.category}. Its evidence is ${rule.evidence}, which means ${proof[rule.evidence]}.`, "", rule.explanation, "", ...stated, `${fence}sql`, fixture.firing, fence, "", ...said];
+    return [`## ${rule.id}`, "", rule.about, "", `Listed under ${rule.category}. Its evidence is ${rule.evidence}, which means ${proof[rule.evidence]}.`, "", rule.explanation, "", ...stated, `${fence}${fixture.lang ?? "sql"}`, fixture.firing, fence, "", ...said];
   });
   return [
     "# Schema review rules",
     "",
-    "Review reads a note's SQL for twelve things a careful reader would raise, six about its schema and six about the queries beside it. Each rule below says what it looks for and why it matters, shows SQL it speaks about and what it says there, and gives its fix when one answer is always right. A rule about the schema also gives a query that looks for the same thing in a real PostgreSQL.",
+    "Review reads a note for fifteen things a careful reader would raise: six about its SQL schema, six about the queries beside it, and three about a plan pasted into it as `EXPLAIN (FORMAT JSON)` prints one. Each rule below says what it looks for and why it matters, shows what it speaks about and what it says there, and gives its fix when one answer is always right. A rule about the schema also gives a query that looks for the same thing in a real PostgreSQL.",
     "",
     "A rule stays quiet where the note cannot settle the question: about a table that takes columns from a parent, and about one that an `ALTER TABLE` Margin does not read has touched. When a query reads a table the note does not define, the two rules that need the table's columns say \"Cannot determine from the note\" and guess nothing. The queries to run read PostgreSQL's catalogs, so a note in another dialect gets findings without one, and no finding about a foreign key's index.",
     "",

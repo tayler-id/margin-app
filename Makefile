@@ -150,6 +150,7 @@ review-live: ## Runs each review rule's check query in a throwaway PostgreSQL, o
 	rm -rf build/review-live
 	cd web && MARGIN_WRITE_REVIEW_LIVE=$(abspath build/review-live) npx vitest run src/schema/review/review.test.ts
 	tools/review-live.sh
+	cd web && MARGIN_READ_LIVE_PLANS=$(abspath build/review-live/plans) npx vitest run src/schema/review/review.test.ts
 
 calc: ## Prints each line of FILE=<path>, or of what you type, with the answer Margin's math gives it. LOCALE=de_DE for another region. No window
 	mkdir -p build

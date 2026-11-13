@@ -1,4 +1,5 @@
 import type { NamingConvention } from "../config";
+import { estimatePlan, indexPlan, memorySortPlan, plainPlan, sortPlan } from "./plan-fixtures";
 import type { ReviewRuleId } from "./rule";
 
 /** What a rule finds in its firing schema: where, what it says, and the note once its fix is made. */
@@ -24,6 +25,8 @@ export interface ReviewFixture {
   readonly rule: ReviewRuleId;
   readonly firing: string;
   readonly quiet: string;
+  /** What the two are fenced as. A plan is json, and everything else is sql. */
+  readonly lang?: "json";
   readonly naming?: Partial<NamingConvention>;
   readonly found: readonly Expected[];
 }
@@ -349,5 +352,38 @@ export const reviewFixtures: readonly ReviewFixture[] = [
     firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT amount FROM payments WHERE order_id = $1;",
     quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT email FROM users WHERE id = $1;",
     found: [{ at: "payments", severity: "info", title: "Cannot determine from the note whether an index serves payments.order_id, since the note does not define payments" }],
+  },
+  {
+    name: "plan-row-estimate",
+    rule: "plan-row-estimate",
+    lang: "json",
+    firing: estimatePlan,
+    quiet: indexPlan,
+    found: [{ at: '"Node Type": "Seq Scan"', severity: "warning", title: "Seq Scan on orders was planned for 11 rows and gave 1,000" }],
+  },
+  {
+    name: "plan-seq-scan-filter",
+    rule: "plan-seq-scan-filter",
+    lang: "json",
+    firing: estimatePlan,
+    quiet: indexPlan,
+    found: [{ at: '"Node Type": "Seq Scan"', severity: "info", title: "Seq Scan on orders read 100,000 rows to keep 1,000" }],
+  },
+  {
+    // A plan with no ANALYZE holds what was planned, so the scan is told by its filter and no row is counted.
+    name: "plan-seq-scan-filter-plain",
+    rule: "plan-seq-scan-filter",
+    lang: "json",
+    firing: plainPlan,
+    quiet: memorySortPlan,
+    found: [{ at: '"Node Type": "Seq Scan"', severity: "info", title: "Seq Scan on orders reads every row and keeps those where (user_id = 7)" }],
+  },
+  {
+    name: "plan-sort-disk",
+    rule: "plan-sort-disk",
+    lang: "json",
+    firing: sortPlan,
+    quiet: memorySortPlan,
+    found: [{ at: '"Node Type": "Sort"', severity: "warning", title: "Sort did not fit in memory and wrote 5,848 kB to disk" }],
   },
 ];

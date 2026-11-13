@@ -23,7 +23,8 @@ cleanup() {
 trap cleanup EXIT
 
 "$pgbin/initdb" -D "$place/pg" -U margin --auth=trust -E UTF8 > "$place/initdb.log" 2>&1 || { echo "review-live: initdb failed" >&2; exit 2; }
-printf "listen_addresses = ''\nunix_socket_directories = '%s'\n" "$place" >> "$place/pg/postgresql.conf"
+# Autovacuum is off so that no ANALYZE runs but the ones written here, and no worker shares a query, so a plan has one shape.
+printf "listen_addresses = ''\nunix_socket_directories = '%s'\nautovacuum = off\nmax_parallel_workers_per_gather = 0\n" "$place" >> "$place/pg/postgresql.conf"
 "$pgbin/pg_ctl" -D "$place/pg" -l "$place/pg.log" -w start > /dev/null 2>&1 || { echo "review-live: PostgreSQL did not start" >&2; exit 2; }
 started=1
 pg() { "$pgbin/psql" -h "$place" -U margin -v ON_ERROR_STOP=1 -q "$@"; }
@@ -154,5 +155,44 @@ setup "CREATE TABLE few (id int, who int); INSERT INTO few VALUES (1, 1), (2, 2)
 setup "SELECT pg_stat_reset();"
 setup "SELECT count(*) FROM few WHERE who = 2;"
 claim "a table of three rows is read whole though it has the index" "$few" "read 1 whole, 0 by index"
+# What the rules over plans read and say (M23.3). The five plans the kept fixtures were are taken
+# again into $dir/plans, and make review-live then runs the rules over them.
+pg -d postgres -c "CREATE DATABASE plans" > /dev/null 2>&1
+plans() { "$pgbin/psql" -h "$place" -U margin -d plans -At -c "$1" 2>&1; }
+mkdir -p "$dir/plans"
+plans "CREATE TABLE orders (id bigint PRIMARY KEY, user_id bigint NOT NULL, region int NOT NULL, zone int NOT NULL, note text); INSERT INTO orders SELECT g, g % 5000, g % 100, g % 100, repeat('x', 40) FROM generate_series(1, 100000) g; ANALYZE orders;" > /dev/null
+plans "EXPLAIN (ANALYZE, FORMAT JSON) SELECT id FROM orders WHERE region = 1 AND zone = 1;" > "$dir/plans/estimate.json"
+plans "SET work_mem = '64kB'; EXPLAIN (ANALYZE, FORMAT JSON) SELECT id, note FROM orders ORDER BY note, id;" | grep -v '^SET$' > "$dir/plans/sort.json"
+plans "SET work_mem = '64MB'; EXPLAIN (ANALYZE, FORMAT JSON) SELECT id, note FROM orders ORDER BY note, id;" | grep -v '^SET$' > "$dir/plans/sort-memory.json"
+plans "EXPLAIN (FORMAT JSON) SELECT id FROM orders WHERE user_id = 7;" > "$dir/plans/plain.json"
+plans "EXPLAIN (ANALYZE, FORMAT JSON) SELECT id FROM orders WHERE id = 7;" > "$dir/plans/index.json"
+for plan in estimate sort sort-memory plain index; do
+  grep -q '"Node Type"' "$dir/plans/$plan.json" || { echo "review-live: FAIL no plan came for $plan: $(head -2 "$dir/plans/$plan.json" | tr '\n' ' ')"; failed=1; }
+done
+# The claims below ask a plan for one of its numbers, through a function that explains a query.
+plans "CREATE FUNCTION planned(query text) RETURNS numeric LANGUAGE plpgsql AS \$\$ DECLARE plan json; BEGIN EXECUTE 'EXPLAIN (FORMAT JSON) ' || query INTO plan; RETURN (plan->0->'Plan'->>'Plan Rows')::numeric; END \$\$; CREATE FUNCTION sorted(query text) RETURNS text LANGUAGE plpgsql AS \$\$ DECLARE plan json; BEGIN EXECUTE 'EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ' || query INTO plan; RETURN (plan->0->'Plan'->>'Sort Space Type') || ', temp files ' || CASE WHEN (plan->0->'Plan'->>'Temp Written Blocks')::int > 0 THEN 'written' ELSE 'not written' END; END \$\$;" > /dev/null
+planclaim() {
+  local out
+  claims=$((claims + 1))
+  out="$(plans "$2")"
+  if [[ "$out" == *"$3"* ]]; then
+    echo "review-live: holds, $1"
+  else
+    echo "review-live: FAIL the claim that $1: $(printf '%s' "$out" | tail -2 | tr '\n' ' ')"
+    failed=1
+  fi
+}
+both="SELECT CASE WHEN planned('SELECT id FROM orders WHERE region = 1 AND zone = 1') BETWEEN 500 AND 2000 THEN 'near 1000' ELSE 'far from 1000' END;"
+planclaim "two columns that move together are planned as if they did not, and 1000 rows are planned as far fewer" "$both" "far from 1000"
+plans "CREATE STATISTICS orders_region_zone (dependencies) ON region, zone FROM orders; ANALYZE orders;" > /dev/null
+planclaim "CREATE STATISTICS brings the plan near the real number" "$both" "near 1000"
+plans "CREATE TABLE fresh AS SELECT g AS id, 1 AS one FROM generate_series(1, 50000) g;" > /dev/null
+ones="SELECT CASE WHEN planned('SELECT id FROM fresh WHERE one = 1') BETWEEN 25000 AND 100000 THEN 'near 50000' ELSE 'far from 50000' END;"
+planclaim "a table with no statistics yet is planned far from its real rows" "$ones" "far from 50000"
+plans "ANALYZE fresh;" > /dev/null
+planclaim "ANALYZE brings the plan near them" "$ones" "near 50000"
+planclaim "a sort that does not fit in work_mem goes to temporary files" "SET work_mem = '64kB'; SELECT sorted('SELECT id, note FROM orders ORDER BY note, id');" "Disk, temp files written"
+planclaim "and with more work_mem the same sort stays in memory" "SET work_mem = '64MB'; SELECT sorted('SELECT id, note FROM orders ORDER BY note, id');" "Memory, temp files not written"
+
 echo "review-live: $rules schemas and $claims claims, $([[ $failed -eq 0 ]] && echo "every check gave rows where it should and none where it should not, and every claim holds" || echo "some failed")"
 exit $failed

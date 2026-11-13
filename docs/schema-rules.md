@@ -1,6 +1,6 @@
 # Schema review rules
 
-Review reads a note's SQL for twelve things a careful reader would raise, six about its schema and six about the queries beside it. Each rule below says what it looks for and why it matters, shows SQL it speaks about and what it says there, and gives its fix when one answer is always right. A rule about the schema also gives a query that looks for the same thing in a real PostgreSQL.
+Review reads a note for fifteen things a careful reader would raise: six about its SQL schema, six about the queries beside it, and three about a plan pasted into it as `EXPLAIN (FORMAT JSON)` prints one. Each rule below says what it looks for and why it matters, shows what it speaks about and what it says there, and gives its fix when one answer is always right. A rule about the schema also gives a query that looks for the same thing in a real PostgreSQL.
 
 A rule stays quiet where the note cannot settle the question: about a table that takes columns from a parent, and about one that an `ALTER TABLE` Margin does not read has touched. When a query reads a table the note does not define, the two rules that need the table's columns say "Cannot determine from the note" and guess nothing. The queries to run read PostgreSQL's catalogs, so a note in another dialect gets findings without one, and no finding about a foreign key's index.
 
@@ -442,3 +442,221 @@ CREATE TABLE orders (
 CREATE INDEX idx_orders_state ON orders (state);
 SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';
 ```
+
+## plan-row-estimate
+
+A node of a plan whose real number of rows is ten times the planned one or more, either way.
+
+Listed under plans. Its evidence is observed, which means a plan the database gave shows it.
+
+The planner chose this plan for the number of rows it expected. When the real number is ten times off or more, the plan may be the wrong one for what happened. Two usual causes: the table's statistics are out of date, which ANALYZE renews, and two columns that move together are taken as if they did not, which CREATE STATISTICS tells the planner about.
+
+```json
+[
+  {
+    "Plan": {
+      "Node Type": "Seq Scan",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Relation Name": "orders",
+      "Alias": "orders",
+      "Startup Cost": 0.00,
+      "Total Cost": 2735.00,
+      "Plan Rows": 11,
+      "Plan Width": 8,
+      "Actual Startup Time": 0.004,
+      "Actual Total Time": 3.390,
+      "Actual Rows": 1000.00,
+      "Actual Loops": 1,
+      "Disabled": false,
+      "Filter": "((region = 1) AND (zone = 1))",
+      "Rows Removed by Filter": 99000,
+      "Shared Hit Blocks": 1235,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0
+    },
+    "Planning": {
+      "Shared Hit Blocks": 69,
+      "Shared Read Blocks": 4,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0
+    },
+    "Planning Time": 0.170,
+    "Triggers": [
+    ],
+    "Execution Time": 3.424
+  }
+]
+```
+
+It says, at `"Node Type": "Seq Scan"`, as a warning: Seq Scan on orders was planned for 11 rows and gave 1,000.
+
+It offers no fix, since no one answer is right every time.
+
+## plan-seq-scan-filter
+
+A sequential scan that filters the rows it reads.
+
+Listed under plans. Its evidence is observed, which means a plan the database gave shows it.
+
+A sequential scan reads every row of the table, and its filter then drops the rows the query did not ask for. When it keeps few of many, an index on what the filter compares lets the database go to those rows. When it keeps most of them, the scan is the right plan and nothing needs to change.
+
+```json
+[
+  {
+    "Plan": {
+      "Node Type": "Seq Scan",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Relation Name": "orders",
+      "Alias": "orders",
+      "Startup Cost": 0.00,
+      "Total Cost": 2735.00,
+      "Plan Rows": 11,
+      "Plan Width": 8,
+      "Actual Startup Time": 0.004,
+      "Actual Total Time": 3.390,
+      "Actual Rows": 1000.00,
+      "Actual Loops": 1,
+      "Disabled": false,
+      "Filter": "((region = 1) AND (zone = 1))",
+      "Rows Removed by Filter": 99000,
+      "Shared Hit Blocks": 1235,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0
+    },
+    "Planning": {
+      "Shared Hit Blocks": 69,
+      "Shared Read Blocks": 4,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0
+    },
+    "Planning Time": 0.170,
+    "Triggers": [
+    ],
+    "Execution Time": 3.424
+  }
+]
+```
+
+It says, at `"Node Type": "Seq Scan"`, as a note: Seq Scan on orders read 100,000 rows to keep 1,000.
+
+It offers no fix, since no one answer is right every time.
+
+## plan-sort-disk
+
+A sort that did not fit in memory.
+
+Listed under plans. Its evidence is observed, which means a plan the database gave shows it.
+
+A sort that does not fit in work_mem is written to temporary files and merged from them. Give the query fewer rows or narrower rows to sort, or give the session more work_mem for this query.
+
+```json
+[
+  {
+    "Plan": {
+      "Node Type": "Sort",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 20798.32,
+      "Total Cost": 21048.32,
+      "Plan Rows": 100000,
+      "Plan Width": 49,
+      "Actual Startup Time": 19.758,
+      "Actual Total Time": 23.366,
+      "Actual Rows": 100000.00,
+      "Actual Loops": 1,
+      "Disabled": false,
+      "Sort Key": ["note", "id"],
+      "Sort Method": "external merge",
+      "Sort Space Used": 5848,
+      "Sort Space Type": "Disk",
+      "Shared Hit Blocks": 1241,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 2176,
+      "Temp Written Blocks": 2351,
+      "Plans": [
+        {
+          "Node Type": "Seq Scan",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Relation Name": "orders",
+          "Alias": "orders",
+          "Startup Cost": 0.00,
+          "Total Cost": 2235.00,
+          "Plan Rows": 100000,
+          "Plan Width": 49,
+          "Actual Startup Time": 0.004,
+          "Actual Total Time": 3.969,
+          "Actual Rows": 100000.00,
+          "Actual Loops": 1,
+          "Disabled": false,
+          "Shared Hit Blocks": 1235,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        }
+      ]
+    },
+    "Planning": {
+      "Shared Hit Blocks": 84,
+      "Shared Read Blocks": 0,
+      "Shared Dirtied Blocks": 0,
+      "Shared Written Blocks": 0,
+      "Local Hit Blocks": 0,
+      "Local Read Blocks": 0,
+      "Local Dirtied Blocks": 0,
+      "Local Written Blocks": 0,
+      "Temp Read Blocks": 0,
+      "Temp Written Blocks": 0
+    },
+    "Planning Time": 0.113,
+    "Triggers": [
+    ],
+    "Execution Time": 30.544
+  }
+]
+```
+
+It says, at `"Node Type": "Sort"`, as a warning: Sort did not fit in memory and wrote 5,848 kB to disk.
+
+It offers no fix, since no one answer is right every time.

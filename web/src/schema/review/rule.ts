@@ -14,14 +14,18 @@ export type ReviewRuleId =
   | "not-in-nullable"
   | "limit-no-order"
   | "select-star"
-  | "filter-no-index";
+  | "filter-no-index"
+  | "plan-row-estimate"
+  | "plan-seq-scan-filter"
+  | "plan-sort-disk";
 /** What the review list groups by, each under its own kicker. */
-export type ReviewCategory = "keys" | "indexes" | "deletes" | "types" | "names" | "queries";
+export type ReviewCategory = "keys" | "indexes" | "deletes" | "types" | "names" | "queries" | "plans";
 /**
  * Structural means the note's own text proves it. Inferred means it follows from the text and from
- * how the database works. Needs context means the note does not hold what would settle it.
+ * how the database works. Observed means a plan the database gave shows it. Needs context means
+ * the note does not hold what would settle it.
  */
-export type ReviewEvidence = "structural" | "inferred" | "needsContext";
+export type ReviewEvidence = "structural" | "inferred" | "observed" | "needsContext";
 
 /** One change to the note, in note offsets. */
 export interface TextEdit {
@@ -55,7 +59,7 @@ export interface ReviewRule {
   readonly id: ReviewRuleId;
   readonly category: ReviewCategory;
   /** How the rule knows, when the note holds what it needs. */
-  readonly evidence: "structural" | "inferred";
+  readonly evidence: "structural" | "inferred" | "observed";
   /** What the rule looks for, as one line. */
   readonly about: string;
   /** Why it matters and what to do, for Explain and for the rule's page. */
