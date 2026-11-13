@@ -36,8 +36,8 @@ export interface JumpList<Row extends JumpRow> {
   /** What shows when there are no rows, and when the filter matches none. */
   none: string;
   noMatch: string;
-  /** A line under the rows, which stays while there are some. */
-  note?(): string;
+  /** A line under the rows, which stays while there are some. It is asked with the state the rows were read from. */
+  note?(state: EditorState): string;
   jump(row: Row): void;
   close(): void;
   actions?: readonly RowAction<Row>[];
@@ -54,7 +54,8 @@ let lists = 0;
 export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: JumpList<Row>): Panel {
   lists += 1;
   const listId = `cm-outline-list-${lists}`;
-  let rows = options.rows(view.state);
+  let state = view.state;
+  let rows = options.rows(state);
   let shown = rows;
   let chosen = 0;
 
@@ -110,7 +111,7 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
         return item;
       }),
     );
-    empty.textContent = rows.length === 0 ? (options.note?.() || options.none) : shown.length === 0 ? options.noMatch : (options.note?.() ?? "");
+    empty.textContent = rows.length === 0 ? (options.note?.(state) || options.none) : shown.length === 0 ? options.noMatch : (options.note?.(state) ?? "");
     empty.hidden = empty.textContent === "";
     list.children[chosen]?.scrollIntoView({ block: "nearest" });
     const row = shown[chosen];
@@ -144,16 +145,17 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
     if (event.key === "ArrowDown") chosen = Math.min(chosen + 1, shown.length - 1);
     else if (event.key === "ArrowUp") chosen = Math.max(chosen - 1, 0);
     else if (event.key === "Enter") {
+      // A key that is an action's is that action's alone: where the row has no such action, it does nothing.
       const row = shown[chosen];
-      const action = row && options.actions?.find((each) => each.pressed(event) && each.offered(row));
-      if (action && row) action.run(row);
-      else if (row) options.jump(row);
+      const action = options.actions?.find((each) => each.pressed(event));
+      if (action && row && action.offered(row)) action.run(row);
+      else if (!action && row) options.jump(row);
     } else if (event.key === "Escape") options.close();
     else {
       const row = shown[chosen];
-      const action = row && options.actions?.find((each) => each.pressed(event) && each.offered(row));
-      if (action && row) action.run(row);
-      else handled = false;
+      const action = options.actions?.find((each) => each.pressed(event));
+      if (action && row && action.offered(row)) action.run(row);
+      else if (!action) handled = false;
     }
     if (!handled) return;
     event.preventDefault();
@@ -166,7 +168,8 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
     top: true,
     update(update: ViewUpdate) {
       if (!update.docChanged && !options.stale?.(update)) return;
-      rows = options.rows(update.state);
+      state = update.state;
+      rows = options.rows(state);
       refilter();
     },
   };

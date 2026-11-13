@@ -1,17 +1,20 @@
 import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
 import { type Command, EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
 import type { NamingConvention } from "../schema/config";
+import { dismissEdit, fixPreview, statementOf } from "../schema/review/dismiss";
 import { reviewExamples } from "../schema/review/examples";
-import { reviewNote } from "../schema/review/index";
+import { reviewedNote, type Reviewed } from "../schema/review/index";
 import { reviewRows, type ReviewRow } from "../schema/review/rows";
 import { type JumpRow, jumpListPanel } from "./list-panel";
 import { schemaFallback } from "./schema";
 
-/** What the page gives Review: the names the folder's file states, the clipboard, and a line for the user. */
+/** What the page gives Review: the names the folder's file states, the clipboard, a line for the user, and a question over the panel. */
 export interface ReviewHost {
   naming(): Partial<NamingConvention>;
   copy(text: string): void;
   notice(text: string): void;
+  /** Asks, and calls `answer` with what was typed. Either way it calls `back` once the question is gone. */
+  ask(question: string, answer: (text: string) => void, back: () => void): void;
 }
 
 let host: ReviewHost | undefined;
@@ -51,11 +54,52 @@ function explained({ finding }: ReviewRow): Node {
   return box;
 }
 
+/** A finding's fix as the lines it touches, before and after it is made (M23.6). */
+function fixShown(note: string, { finding }: ReviewRow): Node {
+  const box = document.createElement("div");
+  box.className = "cm-review-fix";
+  const { before, after } = fixPreview(note, finding.fix ?? []);
+  for (const [word, text, name] of [
+    ["Before", before, "cm-review-before"],
+    ["After", after, "cm-review-after"],
+  ] as const) {
+    const kicker = document.createElement("div");
+    kicker.className = "cm-list-kicker";
+    kicker.textContent = word;
+    const lines = document.createElement("pre");
+    lines.className = name;
+    lines.textContent = text;
+    box.append(kicker, lines);
+  }
+  return box;
+}
+
+/** The note as Review reads it. The list asks for its rows and for its last line at each drawing, and both come from one reading. */
+let read: { state: EditorState; naming: Partial<NamingConvention>; reviewed: Reviewed } | undefined;
+function reviewedOf(state: EditorState): Reviewed {
+  // The folder's naming can change under a note that does not, and the page holds a new object when it does.
+  const naming = host?.naming() ?? {};
+  if (read?.state.doc !== state.doc || read.naming !== naming) read = { state, naming, reviewed: reviewedNote(state.doc.toString(), schemaFallback(state), naming) };
+  return read.reviewed;
+}
+
 /** The note's findings as the list's rows. They are found again from the text each time, so the list follows every edit. */
 function rowsOf(state: EditorState): Row[] {
   const note = state.doc.toString();
   const explaining = state.field(reviewField)?.explaining ?? false;
-  return reviewRows(note, reviewNote(note, schemaFallback(state), host?.naming() ?? {})).map((row) => (explaining ? { ...row, below: () => explained(row) } : row));
+  return reviewRows(note, reviewedOf(state).findings).map((row) => {
+    const parts = [...(row.finding.fix ? [() => fixShown(note, row)] : []), ...(explaining ? [() => explained(row)] : [])];
+    if (parts.length === 0) return row;
+    return {
+      ...row,
+      below: () => {
+        const box = document.createElement("div");
+        box.className = "cm-review-below";
+        box.append(...parts.map((part) => part()));
+        return box;
+      },
+    };
+  });
 }
 
 function createList(view: EditorView): Panel {
@@ -69,6 +113,11 @@ function createList(view: EditorView): Panel {
     rows: rowsOf,
     none: "Review found nothing to raise in this note.",
     noMatch: "No matching findings",
+    // A finding a comment dismisses is not shown, and the list says that there is one.
+    note: (state) => {
+      const { dismissed } = reviewedOf(state);
+      return dismissed === 0 ? "" : dismissed === 1 ? "1 finding is dismissed by a comment in this note." : `${dismissed} findings are dismissed by comments in this note.`;
+    },
     jump: ({ finding: { span } }) => {
       view.dispatch({ selection: EditorSelection.range(span.from, span.to), effects: [setReview.of(null), EditorView.scrollIntoView(span.from, { y: "center" })] });
       view.focus();
@@ -92,6 +141,34 @@ function createList(view: EditorView): Panel {
           if (finding.check === undefined || !host) return;
           host.copy(finding.check);
           host.notice("Copied the check query.");
+        },
+      },
+      {
+        label: "Apply Fix",
+        keys: "\u2318\u21a9",
+        pressed: (event) => event.key === "Enter" && event.metaKey && !event.altKey && !event.shiftKey,
+        offered: ({ finding }) => finding.fix !== undefined,
+        // One transaction, so one \u2318Z takes the whole fix back.
+        run: ({ finding }) => view.dispatch({ changes: (finding.fix ?? []).map(({ from, to, insert }) => ({ from, to, insert })), userEvent: "input.review" }),
+      },
+      {
+        label: "Dismiss",
+        keys: "\u2318D",
+        pressed: (event) => event.key.toLowerCase() === "d" && event.metaKey && !event.altKey && !event.shiftKey,
+        // A finding in a plan is in no statement, and a SQL comment has no place in json.
+        offered: ({ finding }) => statementOf(reviewedOf(view.state).model, finding) !== undefined,
+        run: ({ finding }) => {
+          const asked = view.state;
+          const back = (): void => panel.dom.querySelector("input")?.focus();
+          host?.ask(
+            "Why is this finding fine here?",
+            (reason) => {
+              // The note is the one the question was asked about, or the finding may sit elsewhere by now.
+              const edit = view.state.doc === asked.doc ? dismissEdit(asked.doc.toString(), reviewedOf(asked).model, finding, reason) : undefined;
+              if (edit) view.dispatch({ changes: edit, userEvent: "input.review" });
+            },
+            back,
+          );
         },
       },
     ],

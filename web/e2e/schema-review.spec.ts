@@ -28,7 +28,7 @@ const shown = (page: Page) =>
   rows(page).evaluateAll((items) =>
     items.map((item) =>
       [...item.children]
-        .filter((child) => !child.classList.contains("cm-review-explain"))
+        .filter((child) => !child.classList.contains("cm-review-below"))
         // The mark is an element of its own in heavier type, and is read here with two blanks after it.
         .map((child) => [...child.childNodes].map((node) => (node instanceof HTMLElement && node.classList.contains("cm-list-lead") ? `${node.textContent ?? ""}  ` : (node.textContent ?? ""))).join("")),
     ),
@@ -89,7 +89,7 @@ test("Enter puts the selection on the finding and closes the list, and Esc close
 
 test("Explain opens the rule's words and its example under the chosen row, by its key or its button, and closes the same way", async ({ page }) => {
   await review(page, shop);
-  await expect(actions(page)).toHaveText(["Explain ⌥↩", "Copy Check ⇧⌘C"]);
+  await expect(actions(page)).toHaveText(["Explain ⌥↩", "Copy Check ⇧⌘C", "Dismiss ⌘D"]);
   await page.keyboard.press("Alt+Enter");
   const explained = page.locator(".cm-review-explain");
   await expect(explained).toHaveCount(1);
@@ -120,7 +120,7 @@ test("Copy Check sends the finding's query to the clipboard, and a finding with 
   await review(page, shop);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
-  await expect(actions(page)).toHaveText(["Explain ⌥↩", "Copy Check ⇧⌘C"]);
+  await expect(actions(page)).toHaveText(["Explain ⌥↩", "Copy Check ⇧⌘C", "Apply Fix ⌘↩", "Dismiss ⌘D"]);
   await page.keyboard.press("Shift+Meta+c");
   const query =
     "SELECT k.conname AS key_without_index FROM pg_constraint k WHERE k.conrelid = 'logs'::regclass AND k.contype = 'f' AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid AND i.indpred IS NULL AND (i.indkey::int2[])[0:cardinality(k.conkey) - 1] @> k.conkey);";
@@ -130,7 +130,7 @@ test("Copy Check sends the finding's query to the clipboard, and a finding with 
   expect(await copied(page)).toEqual([query, query]);
   // A rule over queries has none.
   await page.keyboard.press("ArrowDown");
-  await expect(actions(page)).toHaveText(["Explain ⌥↩"]);
+  await expect(actions(page)).toHaveText(["Explain ⌥↩", "Apply Fix ⌘↩", "Dismiss ⌘D"]);
   await page.keyboard.press("Shift+Meta+c");
   expect(await copied(page)).toHaveLength(2);
   await expect(list(page)).toHaveCount(1);
@@ -178,4 +178,110 @@ test("a note's sizes raise a finding from the list too, and the palette lists Re
   await receive(page, { type: "showPalette" });
   await page.keyboard.type("review");
   await expect(page.getByRole("dialog", { name: "Commands" }).locator(".palette-title").filter({ hasText: /^Review$/ })).toHaveCount(1);
+});
+
+// M23.6: Apply Fix and Dismiss, on the chosen row.
+
+/** The note as the editor holds it: what a flush answers, or the text last known when nothing changed since. */
+function reader(page: Page, opened: string): () => Promise<string> {
+  let last = opened;
+  return async () => {
+    const flushed = (await receive(page, { type: "flush" })) as { text: string } | null;
+    if (flushed) last = flushed.text;
+    return last;
+  };
+}
+
+const fixShown = (page: Page) => page.locator(".cm-review-fix").evaluateAll((boxes) => boxes.map((box) => [...box.children].map((child) => child.textContent ?? "")));
+
+test("Apply Fix shows what it will change under the chosen row, makes it as one step that \u2318Z takes back, and the list goes on without the finding", async ({ page }) => {
+  const logs = "CREATE TABLE logs (id bigint PRIMARY KEY, user_id bigint REFERENCES users (id));";
+  const query = "SELECT id FROM users WHERE id = NULL;";
+  const note = fence(`CREATE TABLE users (id bigint PRIMARY KEY);\n${logs}\n${query}`);
+  await review(page, note);
+  const text = reader(page, note);
+  expect(await shown(page)).toEqual([
+    ["Indexes", "i Note  logs.user_id references users and has no index", "Inferred \u00b7 line 3"],
+    ["Queries", "! Warning  = NULL is never true, so this finds no row", "Inferred \u00b7 line 4"],
+  ]);
+  // The chosen row's fix, as the lines it touches before and after.
+  expect(await fixShown(page)).toEqual([["Before", logs, "After", `${logs}\nCREATE INDEX idx_logs_user_id ON logs (user_id);`]]);
+  await expect(actions(page)).toHaveText(["Explain \u2325\u21a9", "Copy Check \u21e7\u2318C", "Apply Fix \u2318\u21a9", "Dismiss \u2318D"]);
+  await page.keyboard.press("Meta+Enter");
+  const indexed = note.replace(logs, `${logs}\nCREATE INDEX idx_logs_user_id ON logs (user_id);`);
+  expect(await text()).toBe(indexed);
+  // The list stays open on what is left, with the filter still holding the keys.
+  expect(await shown(page)).toEqual([["Queries", "! Warning  = NULL is never true, so this finds no row", "Inferred \u00b7 line 5"]]);
+  await expect(page.getByRole("combobox", { name: "Filter findings" })).toBeFocused();
+  expect(await fixShown(page)).toEqual([["Before", query, "After", "SELECT id FROM users WHERE id IS NULL;"]]);
+  await actions(page).filter({ hasText: "Apply Fix" }).click();
+  expect(await text()).toBe(indexed.replace(query, "SELECT id FROM users WHERE id IS NULL;"));
+  await expect(page.locator(".cm-outline-empty")).toHaveText("Review found nothing to raise in this note.");
+  // Each fix was one step.
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Meta+z");
+  expect(await text()).toBe(indexed);
+  await page.keyboard.press("Meta+z");
+  expect(await text()).toBe(note);
+});
+
+test("a finding with no fix shows none and has no Apply Fix, and its key does nothing", async ({ page }) => {
+  const note = fence("CREATE TABLE logs (at timestamptz);");
+  await review(page, note);
+  expect(await shown(page)).toEqual([["Keys", "! Warning  logs has no primary key", "Structural \u00b7 line 2"]]);
+  await expect(page.locator(".cm-review-fix")).toHaveCount(0);
+  await expect(actions(page)).toHaveText(["Explain \u2325\u21a9", "Copy Check \u21e7\u2318C", "Dismiss \u2318D"]);
+  await page.keyboard.press("Meta+Enter");
+  await expect(rows(page)).toHaveCount(1);
+  expect(await receive(page, { type: "flush" })).toBeNull();
+});
+
+test("Dismiss asks why, writes the rule and the reason above the statement, and the finding stays gone when the note is opened again", async ({ page }) => {
+  const note = "# Log\n\n" + fence("CREATE TABLE logs (\n  at timestamptz\n);");
+  await review(page, note);
+  const text = reader(page, note);
+  await page.keyboard.press("Meta+d");
+  const why = page.getByRole("textbox", { name: "Why is this finding fine here?" });
+  await expect(why).toBeFocused();
+  // Esc drops the question, changes nothing, and gives the list its keys back.
+  await page.keyboard.press("Escape");
+  await expect(why).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByRole("combobox", { name: "Filter findings" })).toBeFocused();
+  expect(await receive(page, { type: "flush" })).toBeNull();
+  await actions(page).filter({ hasText: "Dismiss" }).click();
+  await page.keyboard.type("rows are only ever added");
+  await page.keyboard.press("Enter");
+  const dismissedNote = note.replace("CREATE TABLE logs (", "-- margin-review: ignore no-primary-key rows are only ever added\nCREATE TABLE logs (");
+  expect(await text()).toBe(dismissedNote);
+  await expect(rows(page)).toHaveCount(0);
+  // The list says that something is not shown, and why.
+  await expect(page.locator(".cm-outline-empty")).toHaveText("1 finding is dismissed by a comment in this note.");
+  await expect(page.getByRole("combobox", { name: "Filter findings" })).toBeFocused();
+  // It is in the note's text, so it holds when the list is closed and the note is opened again.
+  await page.keyboard.press("Escape");
+  await expect(list(page)).toHaveCount(0);
+  await receive(page, { type: "openDocument", id: "Shop.md", epoch: 2, text: dismissedNote, profile: "all" });
+  await receive(page, { type: "runCommand", name: "schema.review" });
+  await expect(page.locator(".cm-outline-empty")).toHaveText("1 finding is dismissed by a comment in this note.");
+  await expect(rows(page)).toHaveCount(0);
+});
+
+test("a dismissal is one step that \u2318Z takes back, and a finding in a plan has no Dismiss", async ({ page }) => {
+  const note = fence("CREATE TABLE logs (at timestamptz);") + "\n" + fence('[{ "Plan": { "Node Type": "Sort", "Sort Space Type": "Disk" } }]', "json");
+  await review(page, note);
+  const text = reader(page, note);
+  await page.keyboard.press("Meta+d");
+  await page.keyboard.type("append only");
+  await page.keyboard.press("Enter");
+  expect(await text()).toBe(note.replace("CREATE TABLE logs", "-- margin-review: ignore no-primary-key append only\nCREATE TABLE logs"));
+  expect(await shown(page)).toEqual([["Plans", "! Warning  Sort did not fit in memory and wrote its rows to disk", "Observed \u00b7 line 7"]]);
+  // A SQL comment has no place in json, so a plan's finding cannot be dismissed.
+  await expect(actions(page)).toHaveText(["Explain \u2325\u21a9"]);
+  await page.keyboard.press("Meta+d");
+  await expect(page.getByRole("textbox", { name: "Why is this finding fine here?" })).toHaveCount(0);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Meta+z");
+  expect(await text()).toBe(note);
+  await expect(rows(page)).toHaveCount(2);
 });

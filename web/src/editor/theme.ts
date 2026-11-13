@@ -326,7 +326,10 @@ export const theme = EditorView.theme({
   // A rule's explanation and example under the chosen row of Review. The row is one line, and this wraps.
   "&.cm-editor .cm-review-explain": { whiteSpace: "normal", padding: "4px 0 2px" },
   "&.cm-editor .cm-review-explain p": { margin: "0 0 4px", lineHeight: "1.4" },
-  "&.cm-editor .cm-review-explain pre": {
+  // A fix as the lines it touches (M23.6), each half under its own kicker. A fix that adds a line removes none, so nothing is struck through.
+  "&.cm-editor .cm-review-fix": { whiteSpace: "normal", padding: "2px 0" },
+  "&.cm-editor .cm-review-before": { color: "var(--secondary-label)" },
+  "&.cm-editor .cm-review-fix pre, &.cm-editor .cm-review-explain pre": {
     margin: "0",
     padding: "6px 8px",
     border: "1px solid var(--hairline)",

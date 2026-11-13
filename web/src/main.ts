@@ -186,6 +186,15 @@ connectReview({
   naming: namingStated,
   copy: (text) => void post({ type: "copyText", text }),
   notice: (text) => showToast(text),
+  ask: (question, answer, back) =>
+    askInPalette(
+      question,
+      (text) => {
+        answer(text);
+        back();
+      },
+      back,
+    ),
 });
 
 connectSchemaRename({

@@ -7,7 +7,8 @@ import { reviewExamples } from "./examples";
 import { reviewFixtures, type Expected } from "./fixtures";
 import { estimatePlan, plainPlan } from "./plan-fixtures";
 import { planNodes } from "./plans";
-import { reviewNote, reviewRules, reviewSchema } from "./index";
+import { dismissEdit, fixPreview } from "./dismiss";
+import { reviewedNote, reviewNote, reviewRules, reviewSchema } from "./index";
 import { reviewRows } from "./rows";
 import type { ReviewRuleId } from "./rule";
 import { workloadOf } from "./workload";
@@ -341,6 +342,64 @@ test("the list's rows stand by group in a set order and by place within a group,
   const [first] = reviewNote(note, defaultDialect, {});
   if (!first) throw new Error("the note has findings");
   expect(reviewRows(note, [{ ...first, severity: "error" }]).map(({ lead, text }) => [lead, text])).toEqual([["\u00d7 Error", "users.email is unique and can be null"]]);
+});
+
+const apply = (note: string, edits: readonly { from: number; to: number; insert: string }[]): string => [...edits].sort((a, b) => b.from - a.from).reduce((text, { from, to, insert }) => text.slice(0, from) + insert + text.slice(to), note);
+
+test("a comment above a statement dismisses that rule's finding there, and nothing else", () => {
+  const sql = (above: string): string => fence(`CREATE TABLE users (id bigint PRIMARY KEY);\n${above}CREATE TABLE logs (\n  user_id bigint REFERENCES users (id),\n  email text UNIQUE\n);\nCREATE TABLE more (n int);`);
+  const rules = (above: string): string[] => reviewNote(sql(above), defaultDialect, {}).map(({ rule, title }) => `${rule}: ${title}`);
+  const all = ["no-primary-key: logs has no primary key", "foreign-key-no-index: logs.user_id references users and has no index", "unique-nullable: logs.email is unique and can be null", "no-primary-key: more has no primary key"];
+  expect(rules("")).toEqual(all);
+  // The one rule, on the one statement. The same rule on another statement stays.
+  expect(rules("-- margin-review: ignore no-primary-key rows are only ever added\n")).toEqual(all.slice(1));
+  // Each rule has a line of its own, and they stack. A reason is whatever follows the rule.
+  expect(rules("-- margin-review: ignore no-primary-key append only\n  --   margin-review:  ignore   unique-nullable\n")).toEqual([all[1], all[3]]);
+  // A comment about another rule, one that is not directly above, and words that only look alike dismiss nothing.
+  expect(rules("-- margin-review: ignore select-star\n")).toEqual(all);
+  expect(rules("-- margin-review: ignore no-primary-key\n\n")).toEqual(all);
+  expect(rules("-- margin-review ignore no-primary-key\n")).toEqual(all);
+  expect(rules("-- todo: margin-review: ignore no-primary-key\n")).toEqual(all);
+  expect(rules("-- margin-review: ignore no-primary-key-at-all\n")).toEqual(all);
+  // A comment at the end of the statement before is that statement's, and not a line of its own.
+  expect(rules("CREATE TABLE other (id bigint PRIMARY KEY); -- margin-review: ignore no-primary-key\n")).toEqual(all);
+  // What was dismissed is counted, so the list can say that something is not shown.
+  expect(reviewedNote(sql("-- margin-review: ignore no-primary-key append only\n-- margin-review: ignore unique-nullable\n"), defaultDialect, {}).dismissed).toBe(2);
+  expect(reviewedNote(sql(""), defaultDialect, {}).dismissed).toBe(0);
+});
+
+test("dismissing writes the rule and the reason on a line of its own above the finding's statement, at the statement's indent", () => {
+  const note = "# Log\n\n" + fence("CREATE TABLE users (id bigint PRIMARY KEY);\n  CREATE TABLE logs (\n    user_id bigint REFERENCES users (id)\n  );\nDELETE FROM logs;");
+  const { findings, model } = reviewedNote(note, defaultDialect, {});
+  const find = (rule: ReviewRuleId) => {
+    const finding = findings.find((each) => each.rule === rule);
+    if (!finding) throw new Error(`no ${rule}`);
+    return finding;
+  };
+  // The finding is inside the statement, three lines down, and the comment goes above the statement's first line.
+  const edit = dismissEdit(note, model, find("foreign-key-no-index"), "  small table,\nnever joined ");
+  if (!edit) throw new Error("the finding is in a statement");
+  expect(apply(note, [edit])).toBe(note.replace("  CREATE TABLE logs (", "  -- margin-review: ignore foreign-key-no-index small table, never joined\n  CREATE TABLE logs ("));
+  expect(reviewNote(apply(note, [edit]), defaultDialect, {}).map(({ rule }) => rule)).toEqual(["no-primary-key", "write-no-where"]);
+  const query = dismissEdit(note, model, find("write-no-where"), "the nightly clear");
+  if (!query) throw new Error("the finding is in a statement");
+  expect(apply(note, [query])).toBe(note.replace("DELETE FROM logs;", "-- margin-review: ignore write-no-where the nightly clear\nDELETE FROM logs;"));
+  // A finding in a plan is in no statement, and a SQL comment has no place in json.
+  const plan = fence(estimatePlan, "json");
+  const [observed] = reviewedNote(plan, defaultDialect, {}).findings;
+  if (!observed) throw new Error("the plan has findings");
+  expect(dismissEdit(plan, reviewedNote(plan, defaultDialect, {}).model, observed, "a test table")).toBeUndefined();
+});
+
+test("a fix is shown as the lines it touches, before and after", () => {
+  const note = fence("CREATE TABLE users (\n  id bigint,\n  CONSTRAINT users_pkey PRIMARY KEY (id)\n);\nCREATE TABLE logs (\n  user_id bigint REFERENCES users (id)\n);\nSELECT id FROM users WHERE id = NULL;");
+  const fixOf = (rule: ReviewRuleId) => reviewNote(note, defaultDialect, { pk: "pk_{table}" }).find((each) => each.rule === rule)?.fix ?? [];
+  // A name replaced: the one line it is on.
+  expect(fixPreview(note, fixOf("naming-mismatch"))).toEqual({ before: "  CONSTRAINT users_pkey PRIMARY KEY (id)", after: "  CONSTRAINT pk_users PRIMARY KEY (id)" });
+  expect(fixPreview(note, fixOf("equals-null"))).toEqual({ before: "SELECT id FROM users WHERE id = NULL;", after: "SELECT id FROM users WHERE id IS NULL;" });
+  // A line added after a statement: the statement's last line, and then that line with the new one under it.
+  expect(fixPreview(note, fixOf("foreign-key-no-index"))).toEqual({ before: ");", after: ");\nCREATE INDEX idx_logs_user_id ON logs (user_id);" });
+  expect(fixPreview(note, [])).toEqual({ before: "", after: "" });
 });
 
 const planned = (plan: unknown): string[][] => {
