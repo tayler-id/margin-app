@@ -62,6 +62,15 @@ test("what is copied leads with the losses as comments, each with its lines, or 
   expect(copiedSchema({ sql: "x", losses: [{ what: "One thing", lines: [3, 9] }] }, "sqlite")).toBe("-- From PostgreSQL, for SQLite. 1 thing changed or left out:\n--   One thing (lines 3, 9).\n\nx\n");
 });
 
+test("a column's COLLATE is left out and said so, though M20's reader drops it from its model", () => {
+  const note = fence('CREATE TABLE t (\n  a text COLLATE "C" NOT NULL,\n  b text\n);');
+  for (const target of targets) {
+    const made = translateSchema(note, target);
+    expect(made?.losses, target).toEqual([{ what: "COLLATE is left out", lines: [3] }]);
+    expect(made?.sql.includes("COLLATE"), target).toBe(false);
+  }
+});
+
 // `make sql-live` runs this file with MARGIN_WRITE_SQL_LIVE set to a folder, and then runs each
 // file in it through the real database. Without it nothing is written.
 test("the fixtures can be written out for the real databases to read", () => {

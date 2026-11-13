@@ -14,7 +14,7 @@ import { continueList } from "./lists";
 import { closeOutline, openOutline } from "./outline";
 import { clearReferences, findReferences, goToDefinition } from "./schema-names";
 import { expandAbbreviationOrSay } from "./abbrev";
-import { copyAsMySQL, copyAsSQLite } from "./schema-copy";
+import { copyAsDBML, copyAsDictionary, copyAsMySQL, copyAsSQLite } from "./schema-copy";
 import { foldSection } from "./folding";
 import { renameHeading } from "./heading-rename";
 import { moveSectionDown, moveSectionUp } from "./sections";
@@ -96,6 +96,8 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "schema.expandAbbreviation": { run: editing(expandAbbreviationOrSay) },
   "schema.copyAsSQLite": { run: copyAsSQLite },
   "schema.copyAsMySQL": { run: copyAsMySQL },
+  "schema.copyAsDBML": { run: copyAsDBML },
+  "schema.copyAsDictionary": { run: copyAsDictionary },
   "note.properties": { run: openPropertiesSheet },
   ...Object.fromEntries(Object.entries(tableCommands).map(([id, run]) => [id, { run: editing(run) }])),
 };

@@ -1,4 +1,5 @@
 import type { Command } from "@codemirror/view";
+import { copiedDescription, dbmlOf, type Described, dictionaryOf } from "../schema/describe";
 import { type Dialect, dialectName } from "../schema/dialects";
 import { copiedSchema, type Target, targetNames, translateSchema } from "../schema/translate";
 
@@ -45,3 +46,27 @@ const copyFor =
 /** Copy as SQLite and Copy as MySQL (M22.3). */
 export const copyAsSQLite = copyFor("sqlite");
 export const copyAsMySQL = copyFor("mysql");
+
+/**
+ * Copies the note's schema as DBML or as a data dictionary, with what was left out in the
+ * format's own comments at the top. Neither depends on the note's dialect.
+ */
+const describeAs =
+  (format: "dbml" | "dictionary", make: (note: string) => Described | null, name: string, changes: boolean): Command =>
+  (view) => {
+    if (!host) return false;
+    const made = make(view.state.doc.toString());
+    if (!made) {
+      host.notice("This note has no table to copy.");
+      return true;
+    }
+    host.copy(copiedDescription(made, format));
+    const count = made.left.length;
+    const lost = count === 1 ? `1 thing ${changes ? "changed or was" : "was"}` : `${count} things ${changes ? "changed or were" : "were"}`;
+    host.notice(count === 0 ? `Copied as ${name}. Nothing was left out.` : `Copied as ${name}. ${lost} left out, and the copy lists ${count === 1 ? "it" : "them"} at its top.`);
+    return true;
+  };
+
+/** Copy as DBML and Copy as Data Dictionary (M22.4). DBML changes some things to fit, and a dictionary only leaves things out. */
+export const copyAsDBML = describeAs("dbml", dbmlOf, "DBML", true);
+export const copyAsDictionary = describeAs("dictionary", dictionaryOf, "a data dictionary", false);

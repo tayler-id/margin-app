@@ -209,6 +209,8 @@ function columnsOf(writer: Writer, table: Table, enums: ReadonlyMap<string, read
       else parts.push(`DEFAULT ${value}`);
     }
     if (column.generated && !/\bas identity\b/i.test(column.generated)) parts.push(column.generated);
+    // M20's reader takes a column's COLLATE and keeps nothing of it, so the note's own words are asked.
+    if (/\bcollate\b/i.test(writer.text(column.typeSpan.to, column.span.to))) writer.lose("COLLATE is left out", column.span);
     if (column.extra) writer.lose(`${column.extra} is left out`, column.span);
     return parts.join(" ");
   });
