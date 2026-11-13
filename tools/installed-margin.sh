@@ -19,6 +19,19 @@ quit_installed_margin() {
   installed_margin_quit=1
 }
 
+# The Margin a stopped run leaves behind. Its test's teardown never ran, so it would sit in the
+# menu bar until the user quit it. Only a Margin whose executable is this checkout's own Debug
+# build is asked to quit, by its process id, so the installed app and every other Margin are left
+# alone. E2E_BUILT_MARGIN replaces the executable's path in tests.
+quit_built_margin() {
+  local built="${E2E_BUILT_MARGIN:-$PWD/build/DerivedData/Build/Products/Debug/Margin.app/Contents/MacOS/Margin}" pid command
+  for pid in $(pgrep -x Margin); do
+    command="$(ps -o command= -p "$pid" 2> /dev/null || true)"
+    if [[ "$command" == "$built" || "$command" == "$built "* ]]; then kill "$pid" 2> /dev/null || true; fi
+  done
+  return 0
+}
+
 reopen_installed_margin() {
   if [[ -n "$installed_margin_quit" ]]; then open "$installed_margin"; fi
 }
@@ -49,6 +62,7 @@ run_unless_security_prompt() {
       kill "$run" 2> /dev/null || true
       pkill -f AppUITests-Runner 2> /dev/null || true
       wait "$run" 2> /dev/null || true
+      quit_built_margin
       echo "e2e: stopped, a security prompt appeared" >&2
       exit 3
     fi
