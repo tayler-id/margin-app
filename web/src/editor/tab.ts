@@ -1,11 +1,12 @@
 import type { EditorState } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
 import { abbreviationAt, expandAbbreviation } from "./abbrev";
+import { indentLines, outdentLines, spansLines } from "./indent-lines";
 import { indentListItems, inListItem, outdentListItems } from "./lists";
 import { expandTrigger, nextField, prevField, snippetActive, triggerAt } from "./snippets";
 import { inTableRow, nextCell, prevCell } from "./tables";
 
-export type TabRowName = "snippetField" | "schemaAbbreviation" | "tableCell" | "listItem" | "typeTab";
+export type TabRowName = "snippetField" | "schemaAbbreviation" | "tableCell" | "listItem" | "selectedLines" | "typeTab";
 
 /** One thing Tab or ⇧Tab can do, and where the caret must be for it. */
 export interface TabRow {
@@ -23,7 +24,7 @@ const typeTab: Command = ({ state, dispatch }) => {
   return true;
 };
 
-/** ⇧Tab outside a list changes nothing and keeps the key, as in a Mac text view. */
+/** ⇧Tab at a caret outside a list changes nothing and keeps the key, as in a Mac text view. */
 const hold: Command = () => true;
 
 /**
@@ -33,12 +34,15 @@ const hold: Command = () => true;
  * the next cell, and past the last one adds a row (M19.1). The abbreviation row expands the
  * abbreviation the caret is in (M21.6). One can end in a snippet's trigger, as
  * `table:users>id:uuid.pk` ends in `pk`, so a trigger inside an abbreviation is not the snippet row's.
+ * A selection that holds a line break has its lines indented (M24.7), so the last row types a tab
+ * only at a caret or over a selection within one line.
  */
 export const tabRows: readonly TabRow[] = [
   { name: "snippetField", applies: (state) => snippetActive(state) || (abbreviationAt(state) === null && triggerAt(state) !== null), run: (view) => nextField(view) || expandTrigger(view) },
   { name: "schemaAbbreviation", applies: (state) => abbreviationAt(state) !== null, run: expandAbbreviation },
   { name: "tableCell", applies: inTableRow, run: nextCell },
   { name: "listItem", applies: inListItem, run: indentListItems },
+  { name: "selectedLines", applies: spansLines, run: indentLines },
   { name: "typeTab", applies: always, run: typeTab },
 ];
 
@@ -48,6 +52,7 @@ export const shiftTabRows: readonly TabRow[] = [
   { name: "schemaAbbreviation", applies: never, run: declines },
   { name: "tableCell", applies: inTableRow, run: prevCell },
   { name: "listItem", applies: inListItem, run: outdentListItems },
+  { name: "selectedLines", applies: spansLines, run: outdentLines },
   { name: "typeTab", applies: always, run: hold },
 ];
 

@@ -1,3 +1,4 @@
+import { isolateHistory } from "@codemirror/commands";
 import { insertNewlineContinueMarkupCommand } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { ChangeSpec, EditorState, Text, Transaction } from "@codemirror/state";
@@ -213,7 +214,9 @@ function moveItems(state: EditorState, dispatch: (tr: Transaction) => void, inde
     if (indent) indentRun(state.doc, run, changes);
     else outdentRun(state.doc, run, changes);
   }
-  if (changes.length > 0) dispatch(state.update({ changes, scrollIntoView: true, userEvent: indent ? "indent" : "delete.dedent" }));
+  // A caret is brought into view. A selection's head can be a long way off, so the view stays (M24.7).
+  // History would join two quick ⇧Tabs as it joins deletes, so each move is kept apart.
+  if (changes.length > 0) dispatch(state.update({ changes, scrollIntoView: state.selection.main.empty, userEvent: indent ? "indent" : "delete.dedent", annotations: isolateHistory.of("full") }));
   return true;
 }
 

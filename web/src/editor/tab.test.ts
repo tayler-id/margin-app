@@ -43,9 +43,9 @@ function press(command: Command, state: EditorState): { took: boolean; text: str
 /** The rows that would take the key in this state if each were asked alone. */
 const applying = (rows: readonly TabRow[], state: EditorState): string[] => rows.filter((row) => row.applies(state)).map((row) => row.name);
 
-const order = ["snippetField", "schemaAbbreviation", "tableCell", "listItem", "typeTab"];
+const order = ["snippetField", "schemaAbbreviation", "tableCell", "listItem", "selectedLines", "typeTab"];
 
-test("Tab and Shift-Tab ask the same five rows in one order", () => {
+test("Tab and Shift-Tab ask the same six rows in one order", () => {
   expect(tabRows.map((row) => row.name)).toEqual(order);
   expect(shiftTabRows.map((row) => row.name)).toEqual(order);
 });
