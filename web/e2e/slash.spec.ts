@@ -18,7 +18,7 @@ const noteText = (page: Page) =>
 const list = (page: Page) => page.locator(".cm-tooltip-autocomplete");
 const rows = (page: Page) => list(page).locator("li .cm-completionLabel");
 
-const all = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "SQL block", "Mermaid diagram", "Callout", "Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"];
+const all = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "SQL block", "Mermaid diagram", "Callout", "Flowchart", "Sequence diagram", "State diagram", "Entity relationship diagram", "Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"];
 
 test("/ at the start of a line lists every row, in order", async ({ page }) => {
   await open(page, "");
@@ -110,11 +110,12 @@ test("/ in the middle of a word opens nothing", async ({ page }) => {
   await expect(list(page)).toHaveCount(0);
 });
 
-test("Mermaid and Callout are missing from the CommonMark list", async ({ page }) => {
+test("Mermaid, its diagram templates and Callout are missing from the CommonMark list", async ({ page }) => {
   await open(page, "", 0, "commonmark");
   await page.keyboard.type("/");
   await expect(rows(page).first()).toHaveText("Heading 1");
-  await expect(rows(page)).toHaveText(all.filter((title) => title !== "Mermaid diagram" && title !== "Callout"));
+  const mermaid = ["Mermaid diagram", "Flowchart", "Sequence diagram", "State diagram", "Entity relationship diagram"];
+  await expect(rows(page)).toHaveText(all.filter((title) => title !== "Callout" && !mermaid.includes(title)));
 });
 
 test("Esc closes the list and keeps the typed text", async ({ page }) => {

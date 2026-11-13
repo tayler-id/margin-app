@@ -71,6 +71,18 @@ test("renders a note on the editor page", async ({ page }) => {
     await page.locator(".cm-content").focus();
     await receive(page, { type: "runCommand", name: process.env.LOOK_COMMAND });
   }
+  // TYPE=<text> is typed at the caret, which opens a list that typing opens, such as the slash menu.
+  // The editor puts its caret in the page a moment after it takes the keys, and a key before that is lost.
+  if (process.env.LOOK_TYPE) {
+    await page.locator(".cm-content").focus();
+    await page.waitForFunction(() => {
+      const selection = getSelection();
+      return selection !== null && selection.rangeCount > 0 && document.querySelector(".cm-content")?.contains(selection.anchorNode) === true;
+    });
+    await page.keyboard.type(process.env.LOOK_TYPE);
+    const typed = (await receive(page, { type: "flush" })) as { text: string } | null;
+    if (!typed?.text.includes(process.env.LOOK_TYPE)) throw new Error(`the note did not take TYPE's text, ${process.env.LOOK_TYPE}`);
+  }
   // WAIT=<selector> is something the picture must show, such as an image that loads late. The look fails without it.
   if (process.env.LOOK_WAIT) await page.locator(process.env.LOOK_WAIT).first().waitFor({ state: "visible", timeout: 5000 });
   await page.waitForTimeout(300);

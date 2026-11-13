@@ -38,24 +38,27 @@ async function pick(page: Page, query: string, first: string): Promise<void> {
 }
 
 const blocks = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "SQL block", "Mermaid diagram", "Callout"];
+const diagrams = ["Flowchart", "Sequence diagram", "State diagram", "Entity relationship diagram"];
 const builtin = ["Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"];
 
 test("the templates sit under a Templates kicker, after every block row", async ({ page }) => {
   await open(page);
   await page.keyboard.type("/");
   await expect(rows(page).first()).toHaveText("Heading 1");
-  expect(await listed(page)).toEqual([...blocks, "[Templates]", ...builtin]);
+  expect(await listed(page)).toEqual([...blocks, "[Diagrams]", ...diagrams, "[Templates]", ...builtin]);
 });
 
-test("the kicker is small, heavy and uppercase, in the secondary label color, over one hairline", async ({ page }) => {
+test("each kicker is small, heavy and uppercase, in the secondary label color, over one hairline", async ({ page }) => {
   await open(page);
   await page.keyboard.type("/");
-  await expect(kickers(page)).toHaveText("Templates");
-  const style = await kickers(page).evaluate((node) => {
-    const { textTransform, fontSize, fontWeight, color, borderTopWidth, borderTopColor, borderBottomWidth, opacity } = getComputedStyle(node);
-    return { textTransform, fontSize, fontWeight, color, borderTopWidth, borderTopColor, borderBottomWidth, opacity };
-  });
-  expect(style).toEqual({
+  await expect(kickers(page)).toHaveText(["Diagrams", "Templates"]);
+  const styles = await kickers(page).evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { textTransform, fontSize, fontWeight, color, borderTopWidth, borderTopColor, borderBottomWidth, opacity } = getComputedStyle(node);
+      return { textTransform, fontSize, fontWeight, color, borderTopWidth, borderTopColor, borderBottomWidth, opacity };
+    }),
+  );
+  const style = {
     textTransform: "uppercase",
     fontSize: "10px",
     fontWeight: "700",
@@ -65,7 +68,8 @@ test("the kicker is small, heavy and uppercase, in the secondary label color, ov
     borderTopColor: "rgba(0, 0, 0, 0.098)",
     borderBottomWidth: "0px",
     opacity: "1",
-  });
+  };
+  expect(styles).toEqual([style, style]);
 });
 
 test("typing narrows the templates with the blocks, and the kicker goes when no template matches", async ({ page }) => {
@@ -143,7 +147,7 @@ test("a template from the notes folder follows the built-in ones, and one with a
   });
   await page.keyboard.type("/");
   await expect(rows(page).first()).toHaveText("Heading 1");
-  expect(await listed(page)).toEqual([...blocks, "[Templates]", "Meeting notes", "Spec", "Research", "journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record", "Retro"]);
+  expect(await listed(page)).toEqual([...blocks, "[Diagrams]", ...diagrams, "[Templates]", "Meeting notes", "Spec", "Research", "journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record", "Retro"]);
   await page.keyboard.press("Backspace");
   await pick(page, "/retro", "Retro");
   expect(await text()).toBe("# Standup retro\n\nWhat went well");
@@ -170,7 +174,7 @@ test("a later list of templates replaces the one before it", async ({ page }) =>
   await receive(page, { type: "templates", list: [] });
   await page.keyboard.type("/");
   await expect(rows(page).first()).toHaveText("Heading 1");
-  expect(await listed(page)).toEqual([...blocks, "[Templates]", ...builtin]);
+  expect(await listed(page)).toEqual([...blocks, "[Diagrams]", ...diagrams, "[Templates]", ...builtin]);
 });
 
 test("a clipboard with Windows line ends prints as lines of the note, and the field after it is selected whole", async ({ page }) => {

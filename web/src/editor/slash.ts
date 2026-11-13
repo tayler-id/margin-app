@@ -2,6 +2,7 @@ import { type Completion, type CompletionContext, type CompletionResult, pickedC
 import type { EditorView } from "@codemirror/view";
 import { openAIMenu } from "../ai/run";
 import { aiEnabled, keyLabel } from "../commands/registry";
+import { diagramTemplates } from "../diagrams/templates";
 import type { ExtensionName } from "../flavors/names";
 import { expandSnippet } from "../snippets/expand";
 import { parseSnippet, type SnippetPart } from "../snippets/parse";
@@ -84,6 +85,14 @@ export function snippetRows(query: string, snippets: readonly Snippet[]): SlashI
     .map(({ name, parts }) => ({ title: name, parts, section: "Snippets" }));
 }
 
+/** One row for each diagram template `query` matches, under the Diagrams kicker, in a flavor that draws Mermaid (M24.13). */
+export function diagramRows(query: string, has: (name: ExtensionName) => boolean): SlashItem[] {
+  if (!has("mermaid")) return [];
+  const wanted = query.toLowerCase();
+  // Flowchart is a diagram too, so every row answers to the word.
+  return diagramTemplates.filter(({ name }) => `${name} diagram`.toLowerCase().includes(wanted)).map(({ name, body }) => ({ title: name, body: `\`\`\`mermaid\n${body}\n\`\`\``, section: "Diagrams" }));
+}
+
 /** One row for each template whose name `query` matches, ignoring case, under the Templates kicker. */
 export function templateRows(query: string, templates: readonly Template[]): SlashItem[] {
   const wanted = query.toLowerCase();
@@ -105,7 +114,7 @@ export function slashInsert(item: SlashItem, lineBefore: string): { insert: stri
 }
 
 /** The kickers, in the order their groups come after the block rows. */
-const sections: readonly string[] = ["Snippets", "Templates"];
+const sections: readonly string[] = ["Diagrams", "Snippets", "Templates"];
 
 const typed = /\/[\w -]*$/;
 export { notProse };
@@ -153,7 +162,7 @@ export function slashSource(has: (name: ExtensionName) => boolean, templates: ()
     if (match.from > line.from && !/\s/.test(before)) return null;
     if (inside(context.state, match.from, notProse)) return null;
     const query = match.text.slice(1);
-    const rows = [...slashRows(query, has), ...snippetRows(query, snippets()), ...templateRows(query, templates())];
+    const rows = [...slashRows(query, has), ...diagramRows(query, has), ...snippetRows(query, snippets()), ...templateRows(query, templates())];
     return {
       from: match.from,
       filter: false,

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { ExtensionName } from "../flavors/names";
 import { parseSnippet } from "../snippets/parse";
-import { slashInsert, slashItems, slashParts, slashRows, snippetRows, templateRows } from "./slash";
+import { diagramRows, slashInsert, slashItems, slashParts, slashRows, snippetRows, templateRows } from "./slash";
 
 const every = () => true;
 const titles = (query: string, has: (name: ExtensionName) => boolean = every) => slashRows(query, has).map(({ title }) => title);
@@ -167,4 +167,30 @@ test("a block after text on the line starts on a line of its own", () => {
 
 test("spaces before the slash do not count as text on the line", () => {
   expect(slashInsert(item("Task"), "   ")).toEqual({ insert: "- [ ] ", caret: 6 });
+});
+
+const diagrams = (query: string, has: (name: ExtensionName) => boolean = every) => diagramRows(query, has).map(({ title }) => title);
+
+test("each diagram template is a row under Diagrams, in a flavor that draws Mermaid", () => {
+  expect(diagrams("")).toEqual(["Flowchart", "Sequence diagram", "State diagram", "Entity relationship diagram"]);
+  expect(diagrams("", (name) => name === "mermaid")).toEqual(["Flowchart", "Sequence diagram", "State diagram", "Entity relationship diagram"]);
+  expect([...new Set(diagramRows("", every).map(({ section }) => section))]).toEqual(["Diagrams"]);
+  expect(diagrams("", (name) => name !== "mermaid")).toEqual([]);
+});
+
+test("typing filters the diagram templates by name, ignoring case, and all four answer to diagram", () => {
+  expect(diagrams("flow")).toEqual(["Flowchart"]);
+  expect(diagrams("SEQ")).toEqual(["Sequence diagram"]);
+  expect(diagrams("relationship")).toEqual(["Entity relationship diagram"]);
+  expect(diagrams("sta")).toEqual(["State diagram"]);
+  expect(diagrams("DIAGRAM")).toEqual(["Flowchart", "Sequence diagram", "State diagram", "Entity relationship diagram"]);
+  expect(diagrams("flowchart d")).toEqual(["Flowchart"]);
+  expect(diagrams("zzz")).toEqual([]);
+});
+
+test("a diagram row puts its template in a mermaid block, with the caret on its first name", () => {
+  const [, sequence] = diagramRows("", every);
+  const block = "```mermaid\nsequenceDiagram\n    participant A as Client\n    participant B as Server\n    A->>B: Request\n    B-->>A: Response\n```";
+  expect(sequence && slashInsert(sequence, "")).toEqual({ insert: block, caret: block.indexOf("Client") });
+  expect(sequence && slashInsert(sequence, "Some words ")).toEqual({ insert: `\n\n${block}`, caret: block.indexOf("Client") + 2 });
 });
