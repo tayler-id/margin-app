@@ -268,6 +268,61 @@ body {
   display: none;
 }
 
+/* M24.16: the headings that hold the caret. The path takes the room the counts leave, and its
+   outer headings shorten first. Hierarchy is the color: the innermost in the label color. */
+.counts > :not(.counts-path) {
+  flex-shrink: 0;
+}
+
+.counts-path {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.counts-path[hidden],
+.panes[data-mode="preview"] ~ .counts .counts-path {
+  display: none;
+}
+
+.counts-path button {
+  flex: 0 1000 auto;
+  min-width: 2em;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: default;
+  outline: none;
+}
+
+/* The outer headings shrink a thousand times faster, so the innermost gives up room only once
+   every outer one is down to two letters. A factor under 1 would take only that share of the room. */
+.counts-path button:last-of-type {
+  flex-shrink: 1;
+  max-width: 50%;
+  color: var(--label);
+}
+
+.counts-path button:hover,
+.counts-path button:focus-visible {
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.counts-path-mark {
+  flex: none;
+  color: var(--tertiary-label);
+}
+
 /* M16.3: the Note Health panel above the editor. Rows sit on hairlines, and the actions are plain text. */
 .cm-panels-top .cm-note-health {
   padding: 8px 20px 10px;

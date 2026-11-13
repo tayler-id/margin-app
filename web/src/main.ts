@@ -17,6 +17,7 @@ import { flavorList } from "./editor/flavor-list";
 import { connectImageText } from "./editor/image-text";
 import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
+import { HeadingPathBar, headingPath } from "./editor/breadcrumbs";
 import { connectSchema } from "./editor/import-schema";
 import { connectQuery, runSqlBlock } from "./editor/query";
 import { connectHeadingRename } from "./editor/heading-rename";
@@ -403,7 +404,12 @@ const backlinks = new BacklinksFooter(
   (id) => void post({ type: "openNote", id }),
   () => view.focus(),
 );
-counts.append(countsScope, countsText, countsTotal, backlinks.button);
+// M24.16: the headings that hold the caret, each a button that goes to its heading.
+const headingPathBar = new HeadingPathBar((end) => {
+  view.dispatch({ selection: EditorSelection.cursor(end), effects: EditorView.scrollIntoView(end, { y: "start", yMargin: 24 }) });
+  view.focus();
+});
+counts.append(headingPathBar.dom, countsScope, countsText, countsTotal, backlinks.button);
 
 function showTotal(state: EditorState): void {
   const found = footerTotal(state);
@@ -429,7 +435,8 @@ const plural = (count: number, noun: string) => `${count.toLocaleString()} ${nou
 
 async function renderCounts(): Promise<void> {
   const run = ++countsRun;
-  const { from, to } = view.state.selection.main;
+  const { from, to, head } = view.state.selection.main;
+  headingPathBar.show(headingPath(view.state, head));
   const selected = to > from;
   const text = selected ? view.state.doc.slice(from, to) : view.state.doc;
   const counted = await countInSlices(text.iterLines(), () => new Promise((resume) => setTimeout(resume)), () => run !== countsRun);

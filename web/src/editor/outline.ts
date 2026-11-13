@@ -1,6 +1,7 @@
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
 import { EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
+import type { SyntaxNodeRef } from "@lezer/common";
 import { jumpListPanel } from "./list-panel";
 
 export interface Heading {
@@ -10,28 +11,34 @@ export interface Heading {
   end: number;
 }
 
+/** A heading node's level and its text stripped of marks, which is empty for a heading with none. Null for any other node. */
+export function readHeading(state: EditorState, node: SyntaxNodeRef): Heading | null {
+  const atx = /^ATXHeading([1-6])$/.exec(node.name);
+  const setext = /^SetextHeading([12])$/.exec(node.name);
+  if (!atx && !setext) return null;
+  const line = state.doc.lineAt(node.from);
+  let from = line.from;
+  let to = line.to;
+  if (atx) {
+    const marks = node.node.getChildren("HeaderMark");
+    const open = marks[0];
+    const close = marks.length > 1 ? marks.at(-1) : undefined;
+    from = open ? open.to : node.from;
+    to = close && close.from > from ? close.from : Math.min(node.to, line.to);
+  }
+  const raw = state.sliceDoc(from, to);
+  return { level: Number((atx ?? setext)?.[1]), text: raw.trim(), end: from + raw.trimEnd().length };
+}
+
 /** The note's ATX and setext headings in order, with their text stripped of marks. */
 export function headingsOf(state: EditorState): Heading[] {
   const tree = ensureSyntaxTree(state, state.doc.length, 500) ?? syntaxTree(state);
   const headings: Heading[] = [];
   tree.iterate({
     enter(node) {
-      const atx = /^ATXHeading([1-6])$/.exec(node.name);
-      const setext = /^SetextHeading([12])$/.exec(node.name);
-      if (!atx && !setext) return true;
-      const line = state.doc.lineAt(node.from);
-      let from = line.from;
-      let to = line.to;
-      if (atx) {
-        const marks = node.node.getChildren("HeaderMark");
-        const open = marks[0];
-        const close = marks.length > 1 ? marks.at(-1) : undefined;
-        from = open ? open.to : node.from;
-        to = close && close.from > from ? close.from : Math.min(node.to, line.to);
-      }
-      const raw = state.sliceDoc(from, to);
-      const text = raw.trim();
-      if (text !== "") headings.push({ level: Number((atx ?? setext)?.[1]), text, end: from + raw.trimEnd().length });
+      const heading = readHeading(state, node);
+      if (!heading) return true;
+      if (heading.text !== "") headings.push(heading);
       return false;
     },
   });
