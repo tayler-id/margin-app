@@ -122,7 +122,8 @@ final class ImportPageTests: XCTestCase {
         try XCTUnwrap(text.rtfdFileWrapper(from: NSRange(location: 0, length: text.length), documentAttributes: [:])).write(to: source, options: .atomic, originalContentsURL: nil)
         await model.setScope("Journal")
 
-        let id = try await model.importDocument(source)
+        // An RTFD document is a folder on disk, and must still be read as a document and not as a folder of notes.
+        let id = try? await model.importDocument(source)
 
         XCTAssertEqual(id, NoteID(relativePath: "Journal/Pictures.md"))
         XCTAssertEqual(try read("Journal/Pictures.md"), """
@@ -210,7 +211,7 @@ final class ImportPageTests: XCTestCase {
             try await model.importDocument(source)
             XCTFail("a Pages file was imported")
         } catch {
-            XCTAssertEqual(error.localizedDescription, "Margin imports HTML, plain text, RTF, RTFD, OpenDocument and Word files.")
+            XCTAssertEqual(error.localizedDescription, "Margin imports Markdown, HTML, plain text, RTF, RTFD, OpenDocument and Word files, and folders, zips and TextBundles of notes.")
         }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), ["Here first.md", "Journal"])
         XCTAssertEqual(model.openNote, before)

@@ -336,6 +336,40 @@ actor NoteStore {
         return id
     }
 
+    struct OutsideFolder: LocalizedError {
+        var errorDescription: String? { "A file's path would put it outside the folder it is imported into." }
+    }
+
+    /// A name in `folder` that neither a note nor a folder has: `name`, then "name 2" and up (M24.11).
+    /// A TextBundle's note and the folder of its assets share it, and so does an imported folder.
+    func freeBase(_ name: String, in folder: String = "") throws -> String {
+        let directory = folder.isEmpty ? root : root.appendingPathComponent(folder)
+        let taken = Set(((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).map { $0.lowercased() })
+        for number in 1...999 {
+            let base = number == 1 ? name : "\(name) \(number)"
+            if !taken.contains(base.lowercased()), !taken.contains(base.lowercased() + ".md") { return base }
+        }
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: directory.appendingPathComponent(name).path])
+    }
+
+    /// Makes a new folder for an import, named for what was chosen, and returns its path from the root (M24.11).
+    func makeFolder(named name: String, in folder: String = "") throws -> String {
+        let base = try freeBase(NoteName.clean(name), in: folder)
+        let path = folder.isEmpty ? base : folder + "/" + base
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(path), withIntermediateDirectories: true)
+        return path
+    }
+
+    /// Writes one imported file at `path` under `folder` (M24.11). A path that would leave the folder is refused, and so is one a file already has.
+    func writeImported(_ data: Data, at path: String, under folder: String) throws {
+        let names = path.components(separatedBy: "/")
+        guard !names.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) else { throw OutsideFolder() }
+        let url = (folder.isEmpty ? root : root.appendingPathComponent(folder)).appendingPathComponent(path)
+        guard !FileManager.default.fileExists(atPath: url.path) else { throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: url.path]) }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try replace(url, with: data)
+    }
+
     /// Copies an imported document into the attachments folder under its own name, numbered from 2
     /// when the name is taken, and returns its path from the root (M24.10). A package, as an RTFD
     /// document is, is copied whole. The file it came from is left where it was.

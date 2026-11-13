@@ -1150,6 +1150,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     @discardableResult
     func importDocument(_ url: URL) async throws -> NoteID {
         guard let store else { throw PasteError.noFolder }
+        var isFolder: ObjCBool = false
+        let kind = url.pathExtension.lowercased()
+        // An RTFD document is a folder too, and is a document.
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), kind == "zip" || kind == "textpack" || (isFolder.boolValue && kind != "rtfd") {
+            return try await migrate(url)
+        }
         let document = try DocumentImporter.read(url)
         let folder = scope ?? ""
         var text = document.body
@@ -1166,6 +1172,68 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         let id = try await store.create(title: url.deletingPathExtension().lastPathComponent, in: folder, text: text)
         await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
+        await open(id)
+        return id
+    }
+
+    struct NothingToImport: LocalizedError {
+        var errorDescription: String? { "Margin found no note in it to bring in." }
+    }
+
+    /// Import… for a folder, a zip, a TextBundle or a TextPack (M24.11). A folder or a zip becomes a
+    /// new folder where the list is, with its tree kept, and a note in it says what came. A bundle
+    /// becomes a note beside a folder of its assets. Returns the note that is left open.
+    func migrate(_ url: URL) async throws -> NoteID {
+        guard let store else { throw PasteError.noFolder }
+        let kind = url.pathExtension.lowercased()
+        let bundle = kind == "textbundle" || kind == "textpack"
+        let folder = scope ?? ""
+        let name = url.deletingPathExtension().lastPathComponent
+        let source = try kind == "zip" || kind == "textpack" ? MigrationSource.zip(url) : MigrationSource.folder(url)
+        // Each path as the plan sees it, and as the source reads it.
+        var origins: [String: String] = [:]
+        if bundle {
+            // A pack holds the bundle as a folder, and a bundle that was chosen is the folder itself. Its note and its assets take one name that is free where they land.
+            let inside = source.paths.map { path -> (base: String?, rest: [String]) in
+                let names = path.components(separatedBy: "/")
+                guard let at = names.firstIndex(where: { $0.lowercased().hasSuffix(".textbundle") }) else { return (nil, names) }
+                return (String(names[at].dropLast(11)), Array(names[(at + 1)...]))
+            }
+            let free = try await store.freeBase(NoteName.clean(inside.compactMap(\.base).first ?? name), in: folder)
+            for (path, file) in zip(source.paths, inside) { origins["\(free).textbundle/\(file.rest.joined(separator: "/"))"] = path }
+        } else {
+            for path in source.paths { origins[path] = path }
+        }
+        let plan = Migration.plan(Array(origins.keys))
+        guard plan.moves.contains(where: \.isNote) else { throw NothingToImport() }
+        let destination = bundle ? folder : try await store.makeFolder(named: name, in: folder)
+        var links = 0
+        var missing: [(note: String, link: String)] = []
+        for move in plan.moves {
+            guard let origin = origins[move.from] else { continue }
+            var data = try source.read(origin)
+            if move.isNote {
+                let decoded = TextCodec.decode(data)
+                // A note that is neither UTF-8 nor UTF-16 is copied as it is, and so is one whose links all hold.
+                if decoded.readOnlyReason == nil {
+                    let settled = plan.settled(decoded.text, of: move)
+                    links += settled.links
+                    missing += settled.missing.map { (move.to, $0) }
+                    if settled.links > 0 { data = TextCodec.encode(settled.text, as: decoded.shape) }
+                }
+            }
+            try await store.writeImported(data, at: move.to, under: destination)
+        }
+        var opened = plan.moves.first(where: \.isNote)?.to ?? ""
+        if !bundle {
+            let notes = plan.moves.filter(\.isNote).count
+            let left = (plan.left + source.skipped).sorted()
+            opened = try await store.freeBase(NoteName.clean("Imported from \(name)"), in: destination) + ".md"
+            let report = Migration.report(name: name, notes: notes, others: plan.moves.count - notes, renamed: plan.renamed, links: links, missing: missing, left: left)
+            try await store.writeImported(Data(report.utf8), at: opened, under: destination)
+        }
+        let id = NoteID(relativePath: destination.isEmpty ? opened : destination + "/" + opened)
+        await apply(FolderEvents(paths: [], rescan: true), from: store)
         await open(id)
         return id
     }

@@ -6,11 +6,11 @@ import UniformTypeIdentifiers
     /// The files the user chose, or none when they cancelled.
     static func ask(over window: NSWindow) async -> [URL] {
         let open = NSOpenPanel()
-        open.allowedContentTypes = DocumentImporter.extensions.compactMap { UTType(filenameExtension: $0) }
+        open.allowedContentTypes = (DocumentImporter.extensions + DocumentImporter.collections).compactMap { UTType(filenameExtension: $0) }
         open.allowsMultipleSelection = true
-        open.canChooseDirectories = false
+        open.canChooseDirectories = true
         open.prompt = "Import"
-        open.message = "Each file becomes a note. A copy of the file is kept in the attachments folder."
+        open.message = "A document becomes a note, with a copy kept in the attachments folder. A folder or a zip of notes becomes a folder."
         return await open.beginSheetModal(for: window) == .OK ? open.urls : []
     }
 }

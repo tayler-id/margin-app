@@ -44,6 +44,34 @@ final class ImportStoreTests: XCTestCase {
         XCTAssertEqual(String(decoding: try Data(contentsOf: source), as: UTF8.self), "rtf two")
     }
 
+    func testAnImportedFolderTakesAFreeNameAndAFileIsWrittenOnlyInsideItAndOnlyWhereNoneIs() async throws {
+        let store = NoteStore(root: root)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Trip"), withIntermediateDirectories: true)
+        try Data("# Vault\n".utf8).write(to: root.appendingPathComponent("Vault.md"))
+        let trip = try await store.makeFolder(named: "Trip")
+        let vault = try await store.makeFolder(named: "Vault")
+        let cleaned = try await store.makeFolder(named: "Q3: plan", in: "Trip 2")
+        XCTAssertEqual([trip, vault, cleaned], ["Trip 2", "Vault 2", "Trip 2/Q3- plan"])
+        try await store.writeImported(Data("deep".utf8), at: "a/b/c.md", under: "Trip 2")
+        XCTAssertEqual(try read("Trip 2/a/b/c.md"), "deep")
+        for path in ["../out.md", "a/../../out.md", "", "a//b.md", "./a.md", "a/./b.md", "a/.."] {
+            do {
+                try await store.writeImported(Data("x".utf8), at: path, under: "Trip 2")
+                XCTFail("\(path) was written")
+            } catch {
+                XCTAssertEqual(error.localizedDescription, "A file's path would put it outside the folder it is imported into.", path)
+            }
+        }
+        do {
+            try await store.writeImported(Data("again".utf8), at: "a/b/c.md", under: "Trip 2")
+            XCTFail("a file was written over")
+        } catch {
+            XCTAssertEqual((error as? CocoaError)?.code, .fileWriteFileExists)
+        }
+        XCTAssertEqual(try read("Trip 2/a/b/c.md"), "deep")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), ["Trip", "Trip 2", "Vault 2", "Vault.md"])
+    }
+
     func testAPackageIsCopiedWholeAndTheFolderIsTheOneSettingsName() async throws {
         let store = NoteStore(root: root, attachmentsFolder: "assets")
         let package = outside.appendingPathComponent("Pictures.rtfd")

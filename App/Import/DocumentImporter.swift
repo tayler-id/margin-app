@@ -22,17 +22,20 @@ struct ImportedDocument: Equatable, Sendable {
 
 enum DocumentImporter {
     struct Unsupported: LocalizedError, Equatable {
-        var errorDescription: String? { "Margin imports HTML, plain text, RTF, RTFD, OpenDocument and Word files." }
+        var errorDescription: String? { "Margin imports Markdown, HTML, plain text, RTF, RTFD, OpenDocument and Word files, and folders, zips and TextBundles of notes." }
     }
 
     /// The file name extensions Import Document takes, which the open panel offers.
-    static let extensions = ["html", "htm", "txt", "text", "rtf", "rtfd", "odt", "doc", "docx"]
+    static let extensions = ["html", "htm", "txt", "text", "md", "markdown", "rtf", "rtfd", "odt", "doc", "docx"]
+
+    /// What Import… takes besides a document: a zip or a TextPack of notes, and a TextBundle. A folder is taken too (M24.11).
+    static let collections = ["zip", "textbundle", "textpack"]
 
     static func read(_ url: URL) throws -> ImportedDocument {
         switch url.pathExtension.lowercased() {
         case "html", "htm":
             return ImportedDocument(reader: .html, body: try text(of: url))
-        case "txt", "text":
+        case "txt", "text", "md", "markdown":
             return ImportedDocument(reader: .plainText, body: try text(of: url))
         case "docx":
             // A file named .docx that is no Word zip, as an old Word file renamed can be, is left to macOS's reader.
