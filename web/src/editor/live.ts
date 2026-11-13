@@ -1,7 +1,8 @@
 import { isolateHistory } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
-import { type EditorSelection, type EditorState, type Range, StateEffect } from "@codemirror/state";
+import { type EditorSelection, type EditorState, type Extension, type Range, StateEffect } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
+import { edgeClicks } from "./edges";
 import { findMatchLines, findMatches } from "./find";
 import { remoteImagesOn } from "./inline-images";
 import { hiddenMarks, type Mark, marksIn } from "./marks";
@@ -149,7 +150,7 @@ class HiddenSyntax {
 }
 
 /** Hides Markdown marks away from the caret, SPEC "Editor typography" U15. The document never changes. */
-export const hiddenSyntax = ViewPlugin.fromClass(HiddenSyntax, {
+const hiding = ViewPlugin.fromClass(HiddenSyntax, {
   decorations: (plugin) => plugin.decorations,
   eventHandlers: {
     mousedown(_event, _view) {
@@ -158,3 +159,6 @@ export const hiddenSyntax = ViewPlugin.fromClass(HiddenSyntax, {
     },
   },
 });
+
+/** The hidden marks, and a click at the edge of one landing outside it (M24.5), which only hidden marks need. */
+export const hiddenSyntax: Extension = [hiding, edgeClicks];
