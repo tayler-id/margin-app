@@ -4,6 +4,16 @@ Review reads a note for fifteen things a careful reader would raise: six about i
 
 A rule stays quiet where the note cannot settle the question: about a table that takes columns from a parent, and about one that an `ALTER TABLE` Margin does not read has touched. When a query reads a table the note does not define, the two rules that need the table's columns say "Cannot determine from the note" and guess nothing. The queries to run read PostgreSQL's catalogs, so a note in another dialect gets findings without one, and no finding about a foreign key's index.
 
+Two findings depend on how large a table is: a foreign key with no index, and a filtered or joined column with no index. A note says how large with `workload:` in its front matter, each table with the rows it is expected to hold. Above 100,000 rows such a finding is a warning in place of a note, and it ends with the number it went by, as "and this note expects 2,000,000 rows in orders".
+
+```yaml
+---
+workload:
+  orders: 2000000
+  users: 50000
+---
+```
+
 This file is generated from `web/src/schema/review/` by `make schema-doc`. The tests assert every finding and fix in it. `make review-live` runs every query in a real PostgreSQL, where it must give a row for the schema shown and none for the same schema without the problem, and it tries there what each explanation says PostgreSQL does.
 
 ## no-primary-key

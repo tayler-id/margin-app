@@ -6,28 +6,32 @@ import { parseSchema } from "../parse";
 import { reviewFixtures, type Expected } from "./fixtures";
 import { estimatePlan, plainPlan } from "./plan-fixtures";
 import { planNodes } from "./plans";
-import { reviewRules, reviewSchema } from "./index";
+import { reviewNote, reviewRules, reviewSchema } from "./index";
 import type { ReviewRuleId } from "./rule";
+import { workloadOf } from "./workload";
 
 const fence = (text: string, lang = "sql"): string => "```" + lang + "\n" + text + "\n```\n";
 
 /** A rule's findings over a schema, each as where it is, what it says, its check, and the SQL once its fix is made. */
-function found(rule: ReviewRuleId, text: string, naming = {}, lang = "sql"): Expected[] {
-  const note = fence(text, lang);
-  return reviewSchema({ note, model: parseSchema(note, defaultDialect), naming })
+function found(rule: ReviewRuleId, text: string, naming = {}, lang = "sql", workload: Readonly<Record<string, number>> = {}): Expected[] {
+  // The sizes go in as a note holds them, in its front matter.
+  const sizes = Object.entries(workload);
+  const front = sizes.length === 0 ? "" : `---\nworkload:\n${sizes.map(([table, rows]) => `  ${table}: ${rows}\n`).join("")}---\n`;
+  const note = front + fence(text, lang);
+  return reviewNote(note, defaultDialect, naming)
     .filter((each) => each.rule === rule)
     .map(({ span, severity, title, check, fix }) => {
       const fixed = fix && [...fix].sort((a, b) => b.from - a.from).reduce((text, { from, to, insert }) => text.slice(0, from) + insert + text.slice(to), note);
-      return { at: note.slice(span.from, span.to), severity, title, ...(check === undefined ? {} : { check }), ...(fixed === undefined ? {} : { fixed: fixed.slice(7, -5) }) };
+      return { at: note.slice(span.from, span.to), severity, title, ...(check === undefined ? {} : { check }), ...(fixed === undefined ? {} : { fixed: fixed.slice(front.length + 7, -5) }) };
     });
 }
 
 for (const fixture of reviewFixtures) {
   test(`${fixture.name} fires on its schema and says what it found`, () => {
-    expect(found(fixture.rule, fixture.firing, fixture.naming, fixture.lang)).toEqual(fixture.found);
+    expect(found(fixture.rule, fixture.firing, fixture.naming, fixture.lang, fixture.workload)).toEqual(fixture.found);
   });
   test(`${fixture.name} stays quiet on a schema without the problem`, () => {
-    expect(found(fixture.rule, fixture.quiet, fixture.naming, fixture.lang)).toEqual([]);
+    expect(found(fixture.rule, fixture.quiet, fixture.naming, fixture.lang, fixture.workload)).toEqual([]);
   });
 }
 
@@ -138,7 +142,7 @@ test("a finding's evidence is its rule's, and needs context where the note does 
   for (const { rule, firing, naming, lang } of reviewFixtures) {
     const note = fence(firing, lang);
     const evidence = reviewRules.find(({ id }) => id === rule)?.evidence;
-    for (const each of reviewSchema({ note, model: parseSchema(note, defaultDialect), naming: naming ?? {} }).filter((one) => one.rule === rule)) {
+    for (const each of reviewNote(note, defaultDialect, naming ?? {}).filter((one) => one.rule === rule)) {
       expect(each.evidence, each.title).toBe(each.title.startsWith("Cannot determine from the note") ? "needsContext" : evidence);
       expect(each.evidence === "observed", each.title).toBe(lang === "json");
     }
@@ -257,6 +261,48 @@ test("an index serves a filter when it starts with the column and covers every r
   expect(said("filter-no-index", "ALTER TABLE orders ADD CONSTRAINT uq UNIQUE (state);\n" + query)).toEqual([]);
   // The fix goes after the table's own statement, under the name the folder's naming gives it.
   expect(found("filter-no-index", shop + query, { index: "{table}_{column}_ix" })[0]?.fixed).toBe(shop.replace("state text);\n", "state text);\nCREATE INDEX orders_state_ix ON orders (state);\n") + query);
+});
+
+test("workload in front matter gives each table's expected rows, under the name as SQL folds it", () => {
+  const sizes = (front: string): [string, number][] => [...workloadOf(front + "\n# Note\n")];
+  expect(sizes('---\nsql: postgresql 16\nworkload:\n  Orders: 2000000\n  app."Order Items": 5e6\n  public.users: 12\n---')).toEqual([
+    ["orders", 2000000],
+    ["app.Order Items", 5000000],
+    ["users", 12],
+  ]);
+  expect(sizes('+++\ntitle = "Shop"\ncount = 3\n\n[workload] # rows\norders = 2_000_000\n"app.users" = 12\n\n[other]\nlogins = 9\n+++')).toEqual([
+    ["orders", 2000000],
+    ["app.users", 12],
+  ]);
+  // What is no count of rows is passed over, and so is a workload that is no list of tables.
+  expect(sizes("---\nworkload:\n  a: many\n  b: -5\n  c: 1.5\n  d: 0\n  e:\n    rows: 9\n  f: .inf\n  g: .nan\n---")).toEqual([
+    ["c", 2],
+    ["d", 0],
+  ]);
+  expect(sizes("---\nworkload: 2000000\n---")).toEqual([]);
+  expect(sizes("---\nworkload: [orders, users]\n---")).toEqual([]);
+  expect(sizes("---\nworkload: [5, 6]\n---")).toEqual([]);
+  expect(sizes("---\ntitle: Shop\n---")).toEqual([]);
+  expect(sizes("---\nworkload: {orders: 5\n---")).toEqual([]);
+  expect([...workloadOf("# No front matter\n\nworkload:\n  orders: 5\n")]).toEqual([]);
+});
+
+test("a table's size raises a finding only above 100,000 rows, and one table's size says nothing of another's", () => {
+  const sql = "CREATE TABLE users (id bigint PRIMARY KEY);\nCREATE TABLE orders (id bigint PRIMARY KEY, user_id bigint REFERENCES users (id));";
+  const severities = (workload: Readonly<Record<string, number>>): string[] => found("foreign-key-no-index", sql, {}, "sql", workload).map(({ severity, title }) => `${severity}: ${title}`);
+  const plain = "info: orders.user_id references users and has no index";
+  expect(severities({})).toEqual([plain]);
+  expect(severities({ orders: 100000 })).toEqual([plain]);
+  expect(severities({ users: 9000000 })).toEqual([plain]);
+  expect(severities({ orders: 100001 })).toEqual(["warning: orders.user_id references users and has no index, and this note expects 100,001 rows in orders"]);
+  // The table is found however the front matter cases or qualifies its name.
+  expect(severities({ "public.ORDERS": 3000000 })).toEqual(["warning: orders.user_id references users and has no index, and this note expects 3,000,000 rows in orders"]);
+});
+
+test("a note is reviewed in the dialect its front matter names", () => {
+  const body = fence("CREATE TABLE a (id int PRIMARY KEY);\nCREATE TABLE b (id int PRIMARY KEY, a_id int REFERENCES a (id));");
+  expect(reviewNote(body, defaultDialect, {}).map(({ rule }) => rule)).toEqual(["foreign-key-no-index"]);
+  expect(reviewNote("---\nsql: sqlite\n---\n" + body, defaultDialect, {})).toEqual([]);
 });
 
 const planned = (plan: unknown): string[][] => {

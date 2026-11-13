@@ -1,7 +1,7 @@
 import { defaultSchemaConfig } from "../config";
 import type { NameRef, Table } from "../model";
 import type { ReviewFinding, ReviewRule } from "./rule";
-import { indexesOf, named, regclass, settledTables } from "./walk";
+import { indexesOf, named, regclass, settledTables, sized } from "./walk";
 
 /** Whether `leading`, an index's or a key's columns in order, starts with `columns` in any order. */
 function leads(leading: readonly (NameRef | undefined)[], columns: readonly NameRef[]): boolean {
@@ -16,7 +16,8 @@ export const foreignKeyNoIndex: ReviewRule = {
   about: "A foreign key in PostgreSQL whose columns no index starts with.",
   explanation:
     "PostgreSQL has an index on the key a foreign key points at, since that key is a primary key or a unique constraint, and makes none for the columns that point. Without one, a delete in the referenced table reads the whole referencing table to look for rows that point at the row going. An index that starts with the foreign key's columns answers that from the index, and a join between the two tables can use it too.",
-  run({ note, model, naming }) {
+  run(input) {
+    const { note, model, naming } = input;
     if (model.dialect.id !== "postgresql") return [];
     const settled = new Set(settledTables(model));
     const found: ReviewFinding[] = [];
@@ -33,12 +34,13 @@ export const foreignKeyNoIndex: ReviewRule = {
         if (indexed) continue;
         const name = named(naming.index ?? defaultSchemaConfig.naming.index, table, columns);
         const written = columns.map(({ name: column }) => column).join(", ");
+        const size = sized(input, table);
         found.push({
           rule: "foreign-key-no-index",
-          severity: "info",
+          severity: size.severity,
           evidence: "inferred",
           category: "indexes",
-          title: `${table.name}.${columns.length === 1 ? written : `(${written})`} references ${key.table.name} and has no index`,
+          title: `${table.name}.${columns.length === 1 ? written : `(${written})`} references ${key.table.name} and has no index${size.said}`,
           explanation: foreignKeyNoIndex.explanation,
           span: key.span,
           fix: [{ from: one.span.to, to: one.span.to, insert: `\nCREATE INDEX ${name} ON ${note.slice(table.nameSpan.from, table.nameSpan.to)} (${columns.map(({ span }) => note.slice(span.from, span.to)).join(", ")});` }],

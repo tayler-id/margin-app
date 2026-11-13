@@ -1,5 +1,5 @@
 import type { NamingConvention } from "../config";
-import type { SchemaModel, Span } from "../model";
+import type { NameKey, SchemaModel, Span } from "../model";
 import type { Severity } from "../rules/rule";
 
 export type ReviewRuleId =
@@ -53,6 +53,8 @@ export interface ReviewInput {
   readonly model: SchemaModel;
   /** The names the folder's settings file states. A kind it leaves out has no convention to break. */
   readonly naming: Partial<NamingConvention>;
+  /** The rows the note expects in a table, where its front matter says. Left out, no table has a size. */
+  readonly workload?: ReadonlyMap<NameKey, number>;
 }
 
 export interface ReviewRule {

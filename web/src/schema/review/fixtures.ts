@@ -28,6 +28,8 @@ export interface ReviewFixture {
   /** What the two are fenced as. A plan is json, and everything else is sql. */
   readonly lang?: "json";
   readonly naming?: Partial<NamingConvention>;
+  /** Rows the note's front matter expects in a table, under `workload:` (M23.4). */
+  readonly workload?: Readonly<Record<string, number>>;
   readonly found: readonly Expected[];
 }
 
@@ -385,5 +387,50 @@ export const reviewFixtures: readonly ReviewFixture[] = [
     firing: sortPlan,
     quiet: memorySortPlan,
     found: [{ at: '"Node Type": "Sort"', severity: "warning", title: "Sort did not fit in memory and wrote 5,848 kB to disk" }],
+  },
+  {
+    // Above 100,000 expected rows the same finding is a warning, and it says the number it went by (M23.4).
+    name: "foreign-key-no-index-large",
+    rule: "foreign-key-no-index",
+    workload: { orders: 2000000, users: 50 },
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL REFERENCES users (id)\n);",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL REFERENCES users (id)\n);\nCREATE INDEX idx_orders_user_id ON orders (user_id);",
+    found: [
+      {
+        at: "REFERENCES users (id)",
+        severity: "warning",
+        title: "orders.user_id references users and has no index, and this note expects 2,000,000 rows in orders",
+        check: "SELECT k.conname AS key_without_index FROM pg_constraint k WHERE k.conrelid = 'orders'::regclass AND k.contype = 'f' AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid AND i.indpred IS NULL AND (i.indkey::int2[])[0:cardinality(k.conkey) - 1] @> k.conkey);",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL REFERENCES users (id)\n);\nCREATE INDEX idx_orders_user_id ON orders (user_id);",
+      },
+    ],
+  },
+  {
+    // Each column goes by its own table's rows. At 100,000 and under, a finding is the note it was.
+    name: "filter-no-index-large",
+    rule: "filter-no-index",
+    workload: { orders: 100001, users: 100000 },
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE INDEX idx_users_email ON users (email);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nCREATE INDEX idx_orders_user_id ON orders (user_id);\nCREATE INDEX idx_orders_state ON orders (state);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+    found: [
+      {
+        at: "o.user_id",
+        severity: "warning",
+        title: "orders.user_id is joined on, and no index starts with it, and this note expects 100,001 rows in orders",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nCREATE INDEX idx_orders_user_id ON orders (user_id);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+      },
+      {
+        at: "u.email",
+        severity: "info",
+        title: "users.email is filtered on, and no index starts with it",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE INDEX idx_users_email ON users (email);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+      },
+      {
+        at: "o.state",
+        severity: "warning",
+        title: "orders.state is filtered on, and no index starts with it, and this note expects 100,001 rows in orders",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nCREATE INDEX idx_orders_state ON orders (state);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+      },
+    ],
   },
 ];

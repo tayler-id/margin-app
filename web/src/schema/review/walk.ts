@@ -1,5 +1,6 @@
 import type { Column, Index, SchemaModel, Table } from "../model";
 import { declaredUnread } from "../rules/walk";
+import type { ReviewInput } from "./rule";
 
 /** A table's name as the note writes it, as the string PostgreSQL's regclass reads, so a schema and quotes carry over. */
 export function regclass(note: string, table: Table): string {
@@ -13,6 +14,18 @@ export function regclass(note: string, table: Table): string {
 export function settledTables(model: SchemaModel): readonly Table[] {
   const { altered } = declaredUnread(model.statements);
   return [...model.tables.values()].filter((table) => !altered.has(table.key) && !(table.options && /\b(?:INHERITS|PARTITION\s+OF)\b/i.test(table.options)));
+}
+
+/** A count of rows or of kilobytes as people write one. PostgreSQL 18 gives a node's rows with decimals. */
+export const count = (value: number): string => Math.round(value).toLocaleString("en-US");
+
+/** Above this many expected rows, a finding that depends on a table's size is a warning. */
+const large = 100000;
+
+/** What a table's expected size makes of a finding that depends on it: a warning that says the number it went by, or the note it was. */
+export function sized({ workload }: Pick<ReviewInput, "workload">, table: Table): { severity: "info" | "warning"; said: string } {
+  const expected = workload?.get(table.key);
+  return expected !== undefined && expected > large ? { severity: "warning", said: `, and this note expects ${count(expected)} rows in ${table.name}` } : { severity: "info", said: "" };
 }
 
 /** A table's own name, without the schema before it. */

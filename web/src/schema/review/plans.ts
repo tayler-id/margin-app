@@ -1,6 +1,7 @@
 import { fencedBlocks } from "../blocks";
 import type { Span } from "../model";
 import type { ReviewFinding, ReviewRule, ReviewRuleId } from "./rule";
+import { count } from "./walk";
 
 type Fields = Record<string, unknown>;
 
@@ -13,8 +14,6 @@ interface PlanNode {
 const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
 const number = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
 const string = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
-/** A count of rows or of kilobytes as people write one. PostgreSQL 18 gives a node's rows with decimals. */
-const count = (value: number): string => Math.round(value).toLocaleString("en-US");
 const rows = (value: number): string => `${count(value)} ${Math.round(value) === 1 ? "row" : "rows"}`;
 
 /**

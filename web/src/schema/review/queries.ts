@@ -5,7 +5,7 @@ import { keyOf } from "../parse";
 import { declaredUnread } from "../rules/walk";
 import { everyGroup, groupsOf, isGroup, isPunct, refAt, refBefore, sourcesOf, verbOf, withNames, word, type ColumnRef, type Group, type Item, type Source } from "./query";
 import type { ReviewFinding, ReviewInput, ReviewRule, ReviewRuleId } from "./rule";
-import { indexesOf, named, nullable } from "./walk";
+import { indexesOf, named, nullable, sized } from "./walk";
 
 /** One query of the note as its groups, with what its rules ask more than once. */
 interface Query {
@@ -195,7 +195,8 @@ export const filterNoIndex = queryRule(
   "filter-no-index",
   "A column a query filters or joins on that no index of its table starts with.",
   "A WHERE or a join on a column with no index reads the whole table to find its rows, each time the query runs. An index that starts with the column lets the database go to them. A table of a few rows is read whole either way, and an index is one more thing to keep up on every write, so this is a note and the size of the table decides.",
-  ({ groups, unreadable }, { note, model, naming }) => {
+  ({ groups, unreadable }, input) => {
+    const { note, model, naming } = input;
     const seen = new Set<string>();
     return groups.flatMap((group) =>
       compared(group.items).flatMap(({ ref, joined }): Made[] => {
@@ -215,7 +216,8 @@ export const filterNoIndex = queryRule(
         const fix = made
           ? [{ from: made.span.to, to: made.span.to, insert: `\nCREATE INDEX ${named(naming.index ?? defaultSchemaConfig.naming.index, table, [column])} ON ${note.slice(table.nameSpan.from, table.nameSpan.to)} (${note.slice(column.nameSpan.from, column.nameSpan.to)});` }]
           : undefined;
-        return [{ severity: "info", title: `${table.name}.${column.name} is ${joined ? "joined" : "filtered"} on, and no index starts with it`, span: ref.span, ...(fix ? { fix } : {}) }];
+        const size = sized(input, table);
+        return [{ severity: size.severity, title: `${table.name}.${column.name} is ${joined ? "joined" : "filtered"} on, and no index starts with it${size.said}`, span: ref.span, ...(fix ? { fix } : {}) }];
       }),
     );
   },

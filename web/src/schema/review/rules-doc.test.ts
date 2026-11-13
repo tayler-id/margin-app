@@ -59,5 +59,7 @@ test("the doc holds each rule with what it looks for, its schema, what it says, 
   expect(doc).toContain('Listed under plans. Its evidence is observed, which means a plan the database gave shows it.');
   expect(doc).toContain('```json\n[\n  {\n    "Plan": {\n      "Node Type": "Sort",');
   expect(doc).toContain('It says, at `"Node Type": "Sort"`, as a warning: Sort did not fit in memory and wrote 5,848 kB to disk.');
+  expect(doc).toContain("Above 100,000 rows such a finding is a warning in place of a note");
+  expect(doc).toContain("```yaml\n---\nworkload:\n  orders: 2000000\n  users: 50000\n---\n```\n");
   expect(doc.endsWith(".\n") && !doc.endsWith("\n\n")).toBe(true);
 });

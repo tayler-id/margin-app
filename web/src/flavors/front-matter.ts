@@ -12,6 +12,11 @@ function split(text: string): { kind: "yaml" | "toml"; body: string } | null {
   return { kind: match[1] === "---" ? "yaml" : "toml", body: match[2] ?? "" };
 }
 
+/** A note's front matter as written, for a reader of one of its keys that lives elsewhere. */
+export function frontMatterOf(text: string): { kind: "yaml" | "toml"; body: string } | null {
+  return split(text);
+}
+
 /** Where the front matter at the top of a note ends, or 0 when it has none. */
 export function frontMatterEnd(text: string): number {
   return fence.exec(text)?.[0].length ?? 0;
