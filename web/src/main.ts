@@ -22,6 +22,7 @@ import { schemaCheck, schemaDefault } from "./editor/schema";
 import { schemaSource, snippetTables } from "./editor/schema-complete";
 import { schemaConfig, schemaConfigFrom, setSchemaConfig } from "./schema/config";
 import { connectSchemaNames, schemaNames } from "./editor/schema-names";
+import { abbreviations, abbreviationSettingsChanged, connectAbbreviations } from "./editor/abbrev";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
@@ -169,6 +170,7 @@ connectTemplates({
 
 connectTables({ notice: (text) => showToast(text) });
 connectSchemaNames({ notice: (text) => showToast(text) });
+connectAbbreviations({ notice: (text) => showToast(text) });
 
 connectQuery({
   target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
@@ -530,6 +532,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       sqlSlot.of(sqlFor()),
       schemaCheck,
       schemaNames,
+      abbreviations,
       queryResults,
       answerColumn,
       imagesUnderLines,
@@ -797,6 +800,13 @@ connect((message: NativeToWeb) => {
         insertTemplate(message.text ?? "");
         return null;
       }
+      if (message.name === "caret") {
+        // The caret after the first place the text is written, as make shot CARET=<text> asks. A text the note lacks is an error and not a shot of the wrong place.
+        const at = message.text === undefined || message.text === "" ? -1 : view.state.doc.toString().indexOf(message.text);
+        if (at < 0) throw new Error(`runCommand caret: the note does not hold ${JSON.stringify(message.text ?? "")}`);
+        view.dispatch({ selection: { anchor: at + (message.text ?? "").length }, scrollIntoView: true });
+        return null;
+      }
       if (hasEditorCommand(message.name)) {
         runEditorCommand(message.name, view);
         return null;
@@ -840,6 +850,7 @@ connect((message: NativeToWeb) => {
     case "schemaConfig": {
       const { config, notice } = schemaConfigFrom(message);
       setSchemaConfig(config);
+      view.dispatch({ effects: abbreviationSettingsChanged.of(null) });
       if (notice !== undefined) showToast(notice);
       return null;
     }

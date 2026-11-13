@@ -205,6 +205,22 @@ export const theme = EditorView.theme({
   ".cm-schema-name-tip .cm-schema-title": { marginBottom: "2px" },
   ".cm-schema-fact": { fontFamily: monospaced, fontSize: "12px", color: dimmed, whiteSpace: "pre" },
   ".cm-schema-reference": { backgroundColor: "var(--chosen)", borderRadius: "3px" },
+  // An abbreviation's preview (M21.6). It is no hover, so it carries the frame the hover host gives the other tips,
+  // and it lets a click through to the text it sits over.
+  "&.cm-editor .cm-tooltip.cm-abbrev-tip": {
+    border: "1px solid var(--hairline)",
+    borderRadius: "8px",
+    backgroundColor: "var(--sheet-surface)",
+    boxShadow: "0 6px 20px rgba(0, 0, 0, 0.14)",
+    maxWidth: "min(460px, calc(100vw - 64px))",
+    pointerEvents: "none",
+  },
+  // 11 points, as the popover's code is, so most lines of a table fit the panel without wrapping.
+  ".cm-abbrev-sql": { marginTop: "4px", fontFamily: monospaced, fontSize: "11px", lineHeight: "1.45", color: label },
+  // A line too long for the panel wraps four characters in, past the two a column's line starts with.
+  ".cm-abbrev-line": { whiteSpace: "pre-wrap", overflowWrap: "anywhere", paddingLeft: "4ch", textIndent: "-4ch" },
+  ".cm-abbrev-fault-text": { marginTop: "2px" },
+  ".cm-abbrev-fault": { textDecoration: "underline dotted var(--secondary-label)", textUnderlineOffset: "3px" },
   "&.cm-editor .cm-tooltip.cm-proposal-popover": { border: "1px solid var(--hairline)", backgroundColor: "var(--sheet-surface)" },
   "&.cm-editor .cm-tooltip.cm-tooltip-autocomplete": {
     border: "1px solid var(--hairline)",

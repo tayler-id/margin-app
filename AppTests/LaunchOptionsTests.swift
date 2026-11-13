@@ -7,6 +7,12 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertEqual(options.notesRoot, URL(fileURLWithPath: "/tmp/notes", isDirectory: true))
     }
 
+    func testAShotsCaretComesFromTheArgumentAfterItsFlag() {
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginCaret", "table:users>id:uuid.pk", "-MarginCommand", "outline"]).caret, "table:users>id:uuid.pk")
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginCommand", "outline"]).caret)
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginCaret"]).caret, "a flag with nothing after it sets nothing")
+    }
+
     func testTheMemoryProbesQueryFlagsComeFromTheArgumentsAfterThem() {
         let options = LaunchOptions(arguments: ["Margin", "-MarginDatabase", "/tmp/probe.db", "-MarginRunQuery", "WITH RECURSIVE", "-MarginQueryLog", "/tmp/rows.txt"])
         XCTAssertEqual(options.probeDatabase, "/tmp/probe.db")

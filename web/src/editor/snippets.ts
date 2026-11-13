@@ -171,7 +171,7 @@ export const leaveSnippet: Command = (view) => {
 };
 
 /** Where the caret is, as a snippet's scope sees it. Null in code a snippet has no name for, on a fence's own lines, in front matter and in math. */
-function scopeAt(state: EditorState, pos: number): SnippetScope | null {
+export function scopeAt(state: EditorState, pos: number): SnippetScope | null {
   const node = (ensureSyntaxTree(state, pos, 200) ?? syntaxTree(state)).resolveInner(pos, -1);
   if (node.name === "CodeText" && node.parent?.name === "FencedCode") {
     const info = node.parent.getChild("CodeInfo");

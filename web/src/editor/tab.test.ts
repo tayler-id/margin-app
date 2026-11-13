@@ -118,9 +118,55 @@ test("a snippet's trigger takes Tab ahead of typing a tab, and Shift-Tab does no
   expect(after(shiftTab, state).doc.toString()).toBe("```sql\nidx\n```");
 });
 
-test("the abbreviation row applies nowhere until its box fills it", () => {
-  const fence = note("```sql\nsel§\n```");
-  for (const rows of [tabRows, shiftTabRows]) expect(applying(rows, fence)).toEqual(["typeTab"]);
+const sql = (inside: string): string => "```sql\n" + inside + "\n```";
+const usersTable = sql("CREATE TABLE users (\n  id uuid,\n  CONSTRAINT pk_users PRIMARY KEY (id)\n);");
+
+test("in a sql block an abbreviation takes Tab, ahead of the snippet whose trigger it ends in", () => {
+  // The abbreviation ends in pk, which is the key snippet's trigger.
+  const state = note(sql("table:users>id:uuid.pk§"), false, withBuiltins());
+  expect(applying(tabRows, state)).toEqual(["schemaAbbreviation", "typeTab"]);
+  const expanded = after(tab, state);
+  expect([expanded.doc.toString(), selected(expanded)]).toEqual([usersTable, "users"]);
+  // The names are a live snippet's fields now, so the snippet's row has Tab and Shift-Tab.
+  expect(applying(tabRows, expanded)).toEqual(["snippetField", "typeTab"]);
+  const column = after(tab, expanded);
+  expect([column.doc.toString(), selected(column)]).toEqual([usersTable, "id"]);
+  expect(selected(after(shiftTab, column))).toBe("users");
+});
+
+test("Shift-Tab expands no abbreviation", () => {
+  const state = note(sql("table:users>id:uuid.pk§"), false, withBuiltins());
+  expect(applying(shiftTabRows, state)).toEqual(["typeTab"]);
+  expect(press(shiftTab, state)).toEqual({ took: true, text: sql("table:users>id:uuid.pk§") });
+});
+
+test("the caret anywhere in an abbreviation is on it, and a faulty one keeps the key and its text", () => {
+  const middle = note(sql("table:users>id:§uuid.pk"), false, withBuiltins());
+  expect(rowFor(tabRows, middle)?.name).toBe("schemaAbbreviation");
+  expect(after(tab, middle).doc.toString()).toBe(usersTable);
+  const start = note(sql("§table:users>id:uuid.pk"), false, withBuiltins());
+  expect(after(tab, start).doc.toString()).toBe(usersTable);
+  // No group is named id, so nothing expands, and the key's snippet does not expand in its place.
+  const faulty = note(sql("table:users>id.pk§"), false, withBuiltins());
+  expect(applying(tabRows, faulty)).toEqual(["schemaAbbreviation", "typeTab"]);
+  expect(press(tab, faulty)).toEqual({ took: true, text: sql("table:users>id.pk§") });
+});
+
+test("an abbreviation is one only on a sql block's own lines, with a caret and not a selection", () => {
+  const places = ["table:users>id:uuid§", "```js\ntable:users>id:uuid§\n```", "```\ntable:users>id:uuid§\n```", "```sql table:users>id:uuid§\n\n```", sql("id uuid§"), sql("table:users>id:uuid §")];
+  for (const text of places) expect(applying(tabRows, note(text, false, withBuiltins())), text).toEqual(["typeTab"]);
+  // In prose a list item still nests, whatever its text.
+  expect(press(tab, note("- a\n- table:users>id:uuid§", false, withBuiltins()))).toEqual({ took: true, text: "- a\n  - table:users>id:uuid§" });
+  const whole = note(sql("table:users>id:uuid§"), false, withBuiltins());
+  const picked = whole.update({ selection: EditorSelection.range(whole.selection.main.head - 4, whole.selection.main.head) }).state;
+  expect(applying(tabRows, picked)).toEqual(["typeTab"]);
+  expect(rowFor(tabRows, note(sql("table:users>id:uuid§"), true, withBuiltins()))).toBeUndefined();
+});
+
+test("a snippet's trigger still takes Tab in a sql block when the caret is in no abbreviation", () => {
+  const state = note(sql("table:users>id:uuid.pk\npk§"), false, withBuiltins());
+  expect(applying(tabRows, state)).toEqual(["snippetField", "typeTab"]);
+  expect(after(tab, state).doc.toString()).toBe(sql("table:users>id:uuid.pk\nCONSTRAINT pk_table PRIMARY KEY (id)"));
 });
 
 test("in a table the cell row takes Tab and Shift-Tab ahead of typing a tab", () => {

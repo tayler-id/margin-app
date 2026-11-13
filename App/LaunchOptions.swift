@@ -29,6 +29,8 @@ struct LaunchOptions: Equatable, Sendable {
     var search: String?
     /// Runs this editor command once the panel is open, for make shot.
     var command: String?
+    /// Puts the caret after this text once the panel is open and before any command runs, for make shot.
+    var caret: String?
     /// Turns AI on with a provider that always answers this, for tests.
     var aiReply: String?
     /// The panel's width in points, for make shot WIDTH=.
@@ -86,6 +88,9 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginCommand"), arguments.indices.contains(flag + 1) {
             command = arguments[flag + 1]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginCaret"), arguments.indices.contains(flag + 1) {
+            caret = arguments[flag + 1]
         }
         if let flag = arguments.firstIndex(of: "-MarginAIReply"), arguments.indices.contains(flag + 1) {
             aiReply = arguments[flag + 1]

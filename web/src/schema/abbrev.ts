@@ -1,4 +1,5 @@
 import { literal } from "../snippets/builtin";
+import { expandSnippet } from "../snippets/expand";
 import { parseSnippet, type SnippetPart } from "../snippets/parse";
 import type { SchemaConfig } from "./config";
 
@@ -136,4 +137,35 @@ export function printAbbrev(node: AbbrevNode, { naming, groups }: SchemaConfig):
   }
   const indexes = marked("index").map(({ name }) => `\nCREATE INDEX ${named(naming.index, name)} ON ${table()} (${column(name)});`);
   return parseSnippet(`${head}\n${lines.map((line) => `  ${line}`).join(",\n")}\n);${indexes.join("")}`);
+}
+
+/** The longest abbreviation Margin reads. The preview asks on every key, and a caret in a megabyte of unbroken text must not cost a megabyte each time. */
+export const longestAbbrev = 2000;
+
+/**
+ * The abbreviation a caret at `column` of `line` is in or at the end of (M21.6): the run of
+ * characters with no blank in it that touches the caret, when it starts with `table:` and is no
+ * longer than `longestAbbrev`.
+ */
+export function abbrevIn(line: string, column: number): { readonly from: number; readonly to: number } | null {
+  const blank = (at: number): boolean => /\s/.test(line.charAt(at));
+  let from = column;
+  while (from > 0 && !blank(from - 1)) {
+    if (column - from === longestAbbrev) return null;
+    from -= 1;
+  }
+  let to = column;
+  while (to < line.length && !blank(to)) {
+    if (to - from === longestAbbrev) return null;
+    to += 1;
+  }
+  return line.startsWith("table:", from) ? { from, to } : null;
+}
+
+/** What an abbreviation would expand to, for its preview: the SQL line by line, or the fault. */
+export function previewAbbrev(text: string, config: SchemaConfig): { readonly lines: readonly string[] } | AbbrevError {
+  const node = parseAbbrev(text, Object.keys(config.groups));
+  if ("error" in node) return node;
+  // The printer writes no variable, so none needs a value here.
+  return { lines: expandSnippet(printAbbrev(node, config), { TITLE: "", DATE: "", TIME: "", CLIPBOARD: "" }).text.split("\n") };
 }

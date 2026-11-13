@@ -8,7 +8,8 @@
 # SEARCH=<text> types into the search field, and MARKS=1 turns hidden syntax off. DATABASE=<file.sql>
 # builds a SQLite file from that seed in the shot's folder and adds it as the connection "probe",
 # and QUERY=<text> runs the SQL block that holds the text against it. WRITES=1 lets that connection
-# write, so a write shows its sheet where it would otherwise be refused.
+# write, so a write shows its sheet where it would otherwise be refused. CARET=<text> puts the caret
+# after the first place the note holds the text.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -71,6 +72,7 @@ find=()
 [[ -n "${FIND:-}" ]] && find=(-MarginFind "$FIND")
 # COMMAND=<name> runs an editor command once the panel is open, such as outline.
 [[ -n "${COMMAND:-}" ]] && find+=(-MarginCommand "$COMMAND")
+[[ -n "${CARET:-}" ]] && find+=(-MarginCaret "$CARET")
 [[ -n "${SEARCH:-}" ]] && find+=(-MarginSearch "$SEARCH")
 [[ -n "${MARKS:-}" ]] && find+=(-MarginShowMarks)
 if [[ -n "${DATABASE:-}" ]]; then

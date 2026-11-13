@@ -155,6 +155,8 @@ import OSLog
                     await self?.model.search(text)
                 }
                 if let find = self?.launchOptions.find { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "find", text: find))) }
+                // make shot CARET=<text> puts the caret after the text, so a shot can show what follows the caret.
+                if let text = self?.launchOptions.caret { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "caret", text: text))) }
                 if let command = self?.launchOptions.command {
                     if command == "palette" {
                         self?.showPalette(nil)

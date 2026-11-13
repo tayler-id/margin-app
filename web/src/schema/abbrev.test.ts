@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { expandSnippet } from "../snippets/expand";
 import { abbrevFaults, abbrevFixtures } from "./abbrev-fixtures";
-import { parseAbbrev, printAbbrev } from "./abbrev";
+import { abbrevIn, longestAbbrev, parseAbbrev, previewAbbrev, printAbbrev } from "./abbrev";
 import { defaultSchemaConfig, type SchemaConfig } from "./config";
 
 const values = { TITLE: "", DATE: "", TIME: "", CLIPBOARD: "" };
@@ -93,4 +93,49 @@ test("the fixtures cover every modifier, a group and a sized type, and no two sh
   expect([".pk", ".required", ".unique", ".index", ".ref(", "+audit", "(10,2)"].filter((part) => !all.includes(part))).toEqual([]);
   expect(new Set(abbrevFixtures.map(({ abbreviation }) => abbreviation)).size).toBe(abbrevFixtures.length);
   expect(new Set(abbrevFaults.map(({ abbreviation }) => abbreviation)).size).toBe(abbrevFaults.length);
+});
+
+test("the abbreviation at a caret is the run with no blank in it that starts with table:", () => {
+  const line = "table:users>id:uuid.pk";
+  expect(abbrevIn(line, line.length)).toEqual({ from: 0, to: 22 });
+  expect(abbrevIn(line, 0)).toEqual({ from: 0, to: 22 });
+  expect(abbrevIn(line, 9)).toEqual({ from: 0, to: 22 });
+  // Text around it on the line is not part of it, and a caret past a blank is not in it.
+  expect(abbrevIn("  table:users>id:uuid -- soon", 12)).toEqual({ from: 2, to: 21 });
+  expect(abbrevIn("  table:users>id:uuid -- soon", 22)).toBeNull();
+  expect(abbrevIn("table:users>id:uuid ", 20)).toBeNull();
+  // A size with a blank in it ends the run, which the reader then refuses as an open parenthesis.
+  expect(abbrevIn("table:t>a:numeric(10, 2)", 21)).toEqual({ from: 0, to: 21 });
+  // The start is table: and nothing else: not a word that ends in it, not the snippet's trigger, not SQL.
+  expect(abbrevIn("mytable:users>id:uuid", 21)).toBeNull();
+  expect(abbrevIn("table", 5)).toBeNull();
+  expect(abbrevIn("CREATE TABLE users (", 12)).toBeNull();
+  expect(abbrevIn("", 0)).toBeNull();
+  expect(abbrevIn("table:", 6)).toEqual({ from: 0, to: 6 });
+});
+
+test("a run longer than the longest abbreviation is not read, from either side of the caret", () => {
+  expect(longestAbbrev).toBe(2000);
+  const longest = "table:t>" + "a".repeat(longestAbbrev - 8);
+  expect(abbrevIn(longest, longest.length)).toEqual({ from: 0, to: 2000 });
+  expect(abbrevIn(longest, 0)).toEqual({ from: 0, to: 2000 });
+  expect(abbrevIn(longest + "a", longest.length + 1)).toBeNull();
+  expect(abbrevIn(longest + "a", 0)).toBeNull();
+  expect(abbrevIn(longest + "a", 1000)).toBeNull();
+  // The scan stops at the bound. It does not walk the megabyte and then refuse it.
+  const huge = "table:t>" + "a".repeat(1_000_000);
+  let asked = 0;
+  const counted = { length: huge.length, charAt: (at: number) => ((asked += 1), huge.charAt(at)), startsWith: (text: string, at: number) => huge.startsWith(text, at) } as unknown as string;
+  expect(abbrevIn(counted, 500_000)).toBeNull();
+  expect(asked).toBeLessThanOrEqual(longestAbbrev + 1);
+});
+
+test("a preview is the expansion line by line, by the settings, or the fault and its place", () => {
+  expect(previewAbbrev("table:users>id:uuid.pk+email:text.required.unique", defaultSchemaConfig)).toEqual({
+    lines: ["CREATE TABLE users (", "  id uuid,", "  email text NOT NULL,", "  CONSTRAINT pk_users PRIMARY KEY (id),", "  CONSTRAINT uq_users_email UNIQUE (email)", ");"],
+  });
+  const config: SchemaConfig = { naming: { ...defaultSchemaConfig.naming, pk: "{table}_pkey" }, groups: { stamps: ["made_at timestamptz"] } };
+  expect(previewAbbrev("table:users>id:uuid.pk+stamps", config)).toEqual({ lines: ["CREATE TABLE users (", "  id uuid,", "  made_at timestamptz,", "  CONSTRAINT users_pkey PRIMARY KEY (id)", ");"] });
+  expect(previewAbbrev("table:users>id:uuid.pk+audit", config)).toEqual({ error: "No group is named audit. A column needs a type, as in audit:uuid.", at: 23 });
+  expect(previewAbbrev("table:users>id:", defaultSchemaConfig)).toEqual({ error: "A type goes here.", at: 15 });
 });

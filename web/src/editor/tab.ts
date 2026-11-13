@@ -1,5 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import type { Command } from "@codemirror/view";
+import { abbreviationAt, expandAbbreviation } from "./abbrev";
 import { indentListItems, inListItem, outdentListItems } from "./lists";
 import { expandTrigger, nextField, prevField, snippetActive, triggerAt } from "./snippets";
 import { inTableRow, nextCell, prevCell } from "./tables";
@@ -29,11 +30,13 @@ const hold: Command = () => true;
  * Tab's rows (M18.1). The first that applies takes the key and no later row is asked, so a snippet's
  * field wins inside a table and a table's cell wins inside a list. The snippet row steps to the next
  * field of a live snippet, or expands the trigger before the caret (M18.2). The table row goes to
- * the next cell, and past the last one adds a row (M19.1). M21.6 fills `schemaAbbreviation`.
+ * the next cell, and past the last one adds a row (M19.1). The abbreviation row expands the
+ * abbreviation the caret is in (M21.6). One can end in a snippet's trigger, as
+ * `table:users>id:uuid.pk` ends in `pk`, so a trigger inside an abbreviation is not the snippet row's.
  */
 export const tabRows: readonly TabRow[] = [
-  { name: "snippetField", applies: (state) => snippetActive(state) || triggerAt(state) !== null, run: (view) => nextField(view) || expandTrigger(view) },
-  { name: "schemaAbbreviation", applies: never, run: declines },
+  { name: "snippetField", applies: (state) => snippetActive(state) || (abbreviationAt(state) === null && triggerAt(state) !== null), run: (view) => nextField(view) || expandTrigger(view) },
+  { name: "schemaAbbreviation", applies: (state) => abbreviationAt(state) !== null, run: expandAbbreviation },
   { name: "tableCell", applies: inTableRow, run: nextCell },
   { name: "listItem", applies: inListItem, run: indentListItems },
   { name: "typeTab", applies: always, run: typeTab },

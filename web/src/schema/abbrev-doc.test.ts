@@ -23,6 +23,8 @@ test("the doc holds the grammar, every rule with its abbreviation and its SQL, a
   const doc = abbrevDoc();
   expect(doc.split("\n")[0]).toBe("# Schema abbreviations");
   expect(doc).toContain("table:name>item+item+...");
+  expect(doc).toContain("In a sql block, Tab puts the table's SQL in place of the abbreviation the caret is in, and one undo brings the abbreviation back.");
+  expect(doc).toContain("a dotted line under the abbreviation starts at the character below, counting from 1.");
   expect(doc).toContain("modifier  .pk  .required  .unique  .index  .ref(table)  .ref(table.column)");
   for (const { rule, abbreviation, sql } of abbrevFixtures) expect(doc, abbreviation).toContain(`${rule}\n\n\`\`\`text\n${abbreviation}\n\`\`\`\n\n\`\`\`sql\n${sql}\n\`\`\`\n`);
   expect(doc).toContain("| `table:users>id:uuid.primary` | No modifier is named primary. The modifiers are pk, required, unique, index and ref. | 21 |");
