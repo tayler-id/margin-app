@@ -121,6 +121,80 @@ test("a starred tag is a tag too, and a tag's own marks reach the page as text",
   expect(all("$$ x \\tag*{B} $$ {#eq:x}\n\n$$ y \\tag{a<b} $$ {#eq:y}\n\n@eq:x and @eq:y\n")).toContain('<p><a class="crossref" href="#eq-x">Equation B</a> and <a class="crossref" href="#eq-y">Equation a&lt;b</a></p>');
 });
 
+// M24.151: a table's caption is Pandoc's, a paragraph beside the table that begins Table:, table:
+// or a colon, and its label is in braces at the caption's end.
+
+const sizes = "| Thing | Size |\n| --- | --- |\n| Pier | 40 m |\n";
+const table = "<table>\n<thead>\n<tr>\n<th>Thing</th>\n<th>Size</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>Pier</td>\n<td>40 m</td>\n</tr>\n</tbody>\n</table>\n";
+/** A numbered table is a figure, with its caption above the table. */
+const drawn = (caption: string, id: string): string => `<figure class="table" id="${id}">\n<figcaption>${caption}</figcaption>\n${table}</figure>\n`;
+const numbered = (number: number, words = ""): string => `<span class="table-number">Table ${number}</span>${words === "" ? "" : `: ${words}`}`;
+
+test("a labeled caption after a table numbers it, and the paragraph becomes the table's caption", () => {
+  expect(all(`${sizes}\n: Sizes at the harbour {#tbl:sizes}\n`)).toBe(drawn(numbered(1, "Sizes at the harbour"), "tbl-sizes"));
+});
+
+test("a caption may begin Table: or table:, and its label may be spelled with a hyphen", () => {
+  expect(all(`${sizes}\nTable: Sizes *here* {#tbl-sizes}\n`)).toBe(drawn(numbered(1, "Sizes <em>here</em>"), "tbl-sizes"));
+  expect(all(`${sizes}\ntable: Sizes {#tbl:sizes}\n`)).toBe(drawn(numbered(1, "Sizes"), "tbl-sizes"));
+});
+
+test("a labeled caption before a table is its caption too", () => {
+  expect(all(`Table: Sizes {#tbl:sizes}\n\n${sizes}`)).toBe(drawn(numbered(1, "Sizes"), "tbl-sizes"));
+});
+
+test("a caption with a label and no words is the number alone", () => {
+  expect(all(`${sizes}\n: {#tbl:sizes}\n`)).toBe(drawn(numbered(1), "tbl-sizes"));
+});
+
+test("a caption between two tables is the first one's, and tables count apart from figures", () => {
+  const html = all(`![a](a.png){#fig:a}\n\n${sizes}\nTable: First {#tbl:one}\n\n${sizes}\nTable: Second {#tbl:two}\n\n@tbl:two, @tbl-one and @fig:a\n`);
+  expect(html).toBe(
+    '<p><img src="a.png" alt="a" data-figure="1" data-label="fig-a" /></p>\n' +
+      drawn(numbered(1, "First"), "tbl-one") +
+      drawn(numbered(2, "Second"), "tbl-two") +
+      '<p><a class="crossref" href="#tbl-two">Table 2</a>, <a class="crossref" href="#tbl-one">Table 1</a> and <a class="crossref" href="#fig-a">Figure 1</a></p>\n',
+  );
+});
+
+test("a paragraph beside a table with no table label, or with no caption's beginning, stays a paragraph", () => {
+  const plain = table;
+  expect(all(`${sizes}\n: Sizes at the harbour\n`)).toBe(`${plain}<p>: Sizes at the harbour</p>\n`);
+  expect(all(`${sizes}\nSizes at the harbour {#tbl:sizes}\n`)).toBe(`${plain}<p id="tbl:sizes">Sizes at the harbour</p>\n`);
+  expect(all(`${sizes}\n: Sizes {#fig:sizes}\n`)).toBe(`${plain}<p id="fig:sizes">: Sizes</p>\n`);
+});
+
+test("a labeled caption with no table beside it stays a paragraph, and a reference to it stays as written", () => {
+  expect(all("Words.\n\nTable: Sizes {#tbl:sizes}\n\nMore words, @tbl:sizes.\n")).toBe('<p>Words.</p>\n<p id="tbl:sizes">Table: Sizes</p>\n<p>More words, @tbl:sizes.</p>\n');
+});
+
+test("a table takes one caption, so a second labeled paragraph beside it stays a paragraph", () => {
+  expect(all(`Table: Before {#tbl:before}\n\n${sizes}\nTable: After {#tbl:after}\n\n@tbl:after @tbl:before\n`)).toBe(
+    `<p id="tbl:before">Table: Before</p>\n${drawn(numbered(1, "After"), "tbl-after")}<p><a class="crossref" href="#tbl-after">Table 1</a> @tbl:before</p>\n`,
+  );
+});
+
+test("one caption between two tables is the first one's alone", () => {
+  expect(all(`${sizes}\nTable: Only {#tbl:only}\n\n${sizes}`)).toBe(`${drawn(numbered(1, "Only"), "tbl-only")}${table}`);
+});
+
+test("a table's label used twice numbers both, and a reference goes to the first", () => {
+  expect(all(`${sizes}\n: One {#tbl:same}\n\n${sizes}\n: Two {#tbl:same}\n\n@tbl:same\n`)).toBe(
+    `${drawn(numbered(1, "One"), "tbl-same")}${drawn(numbered(2, "Two"), "tbl-same")}<p><a class="crossref" href="#tbl-same">Table 1</a></p>\n`,
+  );
+});
+
+test("a table in a list item takes the caption beside it there", () => {
+  expect(all(`- Item\n\n  ${sizes.trimEnd().split("\n").join("\n  ")}\n\n  Table: Inside {#tbl:inside}\n`)).toContain(
+    '<figure class="table" id="tbl-inside">\n<figcaption><span class="table-number">Table 1</span>: Inside</figcaption>\n<table>',
+  );
+});
+
+test("a flavor that reads no labels leaves a table's caption paragraph as it was", () => {
+  expect(createMarkdown("github").render(`${sizes}\nTable: Sizes {#tbl:sizes}\n\n@tbl:sizes\n`)).toContain("<p>Table: Sizes {#tbl:sizes}</p>\n<p>@tbl:sizes</p>\n");
+  expect(createMarkdown("pandoc").render(`${sizes}\nTable: Sizes {#tbl:sizes}\n\n@tbl:sizes\n`)).toContain('<figcaption><span class="table-number">Table 1</span>: Sizes</figcaption>');
+});
+
 test("a label may touch the closing dollars or stand off from them, with spaces after it", () => {
   expect(all("$$ x $${#eq:x}\n\n$$\ny\n$$   {#eq:y}   \n")).toBe('<div class="math-display" id="eq-x" data-number="1">x</div>\n<div class="math-display" id="eq-y" data-number="2">y</div>\n');
 });

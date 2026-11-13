@@ -186,7 +186,7 @@ export const extensions: Record<ExtensionName, Extension> = {
       });
     },
   },
-  crossReferences: { label: "Cross-references", syntax: "`{#fig:id}`, `{#eq:id}`, `@fig:id`", source: "Margin rule, with pandoc-crossref's and Quarto's labels", apply: crossReferences },
+  crossReferences: { label: "Cross-references", syntax: "`{#fig:id}`, `{#eq:id}`, `{#tbl:id}`, `@fig:id`", source: "Margin rule, with pandoc-crossref's and Quarto's labels", apply: crossReferences },
   headingAnchors: { label: "Heading anchors", syntax: "automatic ids", source: "Margin rule, GitHub's slugs", apply: headingAnchors },
   toc: { label: "Table of contents", syntax: "`[TOC]`, `[[_TOC_]]`, `{{TOC}}`", source: "Margin rule", apply: tableOfContents },
   breaks: { label: "Hard line breaks on single newline", syntax: "", source: "markdown-it `breaks`", apply: (md) => md.set({ breaks: true }) },

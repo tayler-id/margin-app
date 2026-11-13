@@ -229,8 +229,20 @@
   font-size: 0.857em;
 }
 
-.preview figure.image .figure-number {
+.preview figure.image .figure-number,
+.preview figure.table .table-number {
   font-weight: 600;
+}
+
+/* M24.151: a numbered table is a figure, so its caption runs as wide as the text and not as narrow as the table. */
+.preview figure.table {
+  margin: 0;
+}
+
+.preview figure.table figcaption {
+  padding-bottom: 4px;
+  color: var(--secondary-label);
+  font-size: 0.857em;
 }
 
 .preview mark {

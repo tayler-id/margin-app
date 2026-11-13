@@ -121,3 +121,66 @@ test("a flavor that reads no labels shows the note as it was written", async ({ 
   await expect(preview(page).locator("a.crossref")).toHaveCount(0);
   await expect(preview(page).locator(".figure-number")).toHaveCount(0);
 });
+
+// M24.151: a table's labeled caption, which is Pandoc's paragraph beside the table.
+const sizes = ["# Sizes", "", "See @tbl:sizes.", "", "| Thing | Size |", "| --- | --- |", "| Pier | 40 m |", "", "Table: Sizes at the *harbour* {#tbl:sizes}", "", "After the table.", ""].join("\n");
+
+test("a labeled caption numbers its table and stands above it, and a reference reads the number", async ({ page }) => {
+  await open(page, sizes);
+  const figure = preview(page).locator("figure.table#tbl-sizes");
+  await expect(figure.locator("figcaption")).toHaveText("Table 1: Sizes at the harbour");
+  await expect(figure.locator("figcaption em")).toHaveText("harbour");
+  await expect(figure.locator("table")).toHaveCount(1);
+  // The caption's paragraph is the figure's now, and no paragraph of its own.
+  await expect(preview(page).locator("p")).toHaveText(["See Table 1.", "After the table."]);
+  expect(await preview(page).locator("a.crossref").getAttribute("href")).toBe("#tbl-sizes");
+  const look = await figure.evaluate((node) => {
+    const caption = node.querySelector("figcaption");
+    const number = node.querySelector(".table-number");
+    const table = node.querySelector("table");
+    if (!caption || !number || !table) throw new Error("the figure lacks a part");
+    const probe = document.createElement("span");
+    probe.style.color = "var(--secondary-label)";
+    caption.append(probe);
+    const secondary = getComputedStyle(probe).color;
+    probe.remove();
+    const words = document.createRange();
+    words.selectNodeContents(caption);
+    const lines = new Set([...words.getClientRects()].map((rect) => Math.round(rect.top)));
+    return {
+      weights: [getComputedStyle(number).fontWeight, getComputedStyle(caption).fontWeight],
+      color: getComputedStyle(caption).color,
+      secondary,
+      left: getComputedStyle(node).marginLeft,
+      above: Math.round(table.getBoundingClientRect().top - caption.getBoundingClientRect().bottom),
+      under: getComputedStyle(caption).paddingBottom,
+      line: node.getAttribute("data-source-line"),
+      lines: lines.size,
+      wider: words.getBoundingClientRect().width > table.getBoundingClientRect().width,
+    };
+  });
+  // The number is heavier than the caption's words, in the caption's secondary color.
+  expect(look.weights).toEqual(["600", "400"]);
+  expect(look.color).toBe(look.secondary);
+  // The caption is right above the table, on one line though the table is narrower than its words.
+  expect({ left: look.left, above: look.above, under: look.under, lines: look.lines, wider: look.wider }).toEqual({ left: "0px", above: 0, under: "4px", lines: 1, wider: true });
+  // The figure is one block of the preview that knows its place in the note, as a table alone does.
+  expect(look.line).toBe("0");
+});
+
+test("a click on a table's reference brings the table's figure to the top", async ({ page }) => {
+  const long = sizes.replace("After the table.", `After the table.\n\n${filler}`).replace("See @tbl:sizes.", `See @tbl:sizes.\n\n${filler}`);
+  await open(page, long);
+  const figure = preview(page).locator("figure.table#tbl-sizes");
+  const top = () => figure.evaluate((node) => Math.round(node.getBoundingClientRect().top));
+  expect(await top()).toBeGreaterThan(600);
+  await preview(page).locator("a.crossref").click();
+  await expect.poll(top).toBeLessThan(40);
+});
+
+test("the exported document has the table's caption and number", async ({ page }) => {
+  await open(page, sizes);
+  const rendered = (await receive(page, { type: "renderHTML" })) as { html: string };
+  expect(rendered.html).toContain('<figure class="table" id="tbl-sizes">\n<figcaption><span class="table-number">Table 1</span>: Sizes at the <em>harbour</em></figcaption>\n<table>');
+  expect(rendered.html).toContain('<p>See <a class="crossref" href="#tbl-sizes">Table 1</a>.</p>');
+});

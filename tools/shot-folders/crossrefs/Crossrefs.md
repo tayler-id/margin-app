@@ -9,3 +9,12 @@ $$ E = h \nu $$ {#eq:energy}
 A second look, @fig:noon, has none of that warmth. There is no @fig:dusk yet.
 
 ![The harbour at noon](img/harbour.png "The same pier at noon"){#fig:noon}
+
+The pier is the long thing in @tbl:sizes.
+
+| Thing | Size |
+| --- | --- |
+| Pier | 40 m |
+| Mast | 12 m |
+
+Table: Sizes at the harbour {#tbl:sizes}
