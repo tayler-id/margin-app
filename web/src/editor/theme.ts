@@ -314,6 +314,10 @@ export const theme = EditorView.theme({
   "&.cm-editor .cm-review ul": { maxHeight: "17.5em" },
   // A finding's title is a sentence, and with a table's size or a plan's filter in it, it is longer than the panel is wide. It wraps, since the end of it is the number.
   "&.cm-editor .cm-review li": { whiteSpace: "normal" },
+  // Compare flavors (M24.9): the features behind the chosen flavor's places, under its row.
+  "&.cm-editor .cm-flavors ul": { maxHeight: "17.5em" },
+  "&.cm-editor .cm-flavors li": { whiteSpace: "normal" },
+  "&.cm-editor .cm-flavor-features": { marginTop: "4px", color: "var(--secondary-label)", fontSize: "12px" },
   "&.cm-editor .cm-list-actions": { display: "flex", gap: "6px", padding: "4px 8px 0" },
   "&.cm-editor .cm-list-actions[hidden]": { display: "none" },
   "&.cm-editor .cm-list-actions button": {

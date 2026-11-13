@@ -495,6 +495,18 @@ Not supported, rendered as plain code blocks or text, and listed in `docs/flavor
 - A single newline is a hard break only in the Obsidian profile.
 - Smart typography is on only in Pandoc, because it rewrites quotes and dashes the user typed.
 
+### Comparing flavors
+
+Compare flavors (M24.9), in the palette, opens a list above the editor with a row for each flavor the note is not read as. Margin renders the note as its own flavor and as the other. A place is a block either rendering starts that the other draws differently, with the preview's own `data-source-line` marks left out. The row says how many places there are and the line of the first, or that the flavor reads the note as its own does. Under the chosen row the list names the features behind the places, in the matrix's order, each with its count, its first line, and whether the other flavor reads it and the note's does not, or the other way round.
+
+- A place is put down to a feature when the flavor that has the feature draws the block another way without it.
+- A place that leaves unexplained is one two features each read alone, as callouts and GitHub alerts both read `> [!tip]`. For those, a feature is named when the flavor that lacks it draws the block another way with it.
+- A place no feature accounts for is counted under Other differences.
+- Enter goes to the first place and closes the list.
+- Use for this note, ⌘↩, sets `flavor:` in the note's YAML front matter as one step of undo, and gives front matter to a note that has none. It is not offered for CommonMark, which shows front matter as text, over TOML front matter, or in a read-only note.
+- A note over 100,000 characters is not compared, and the list says so.
+- The list's last line names the flavor the note is read as. The code is `web/src/flavors/compare.ts` and `web/src/editor/flavor-list.ts`.
+
 ### File types
 
 `.md`, `.markdown` and `.base` are indexed by default, a `.base` file being one base (D30). Settings can add `.mdx`, `.rmd`, `.qmd` and `.txt`. Margin skips hidden folders, `.git`, `.obsidian`, `.trash`, `node_modules`, and the attachments folder.

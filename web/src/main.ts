@@ -13,6 +13,7 @@ import { renderDocument } from "./export";
 import { markdownBundle } from "./markdown-bundle";
 import { resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
+import { flavorList } from "./editor/flavor-list";
 import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { connectSchema } from "./editor/import-schema";
@@ -573,6 +574,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       findInNote,
       outlineInNote,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
+      flavorList(() => activeProfile),
       selectionPopover,
       countsFollow,
       keymap.of(builtinKeys),

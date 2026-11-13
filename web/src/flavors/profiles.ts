@@ -241,14 +241,18 @@ export function unbuilt(): string[] {
 }
 
 /** The markdown-it instance for a profile: strict CommonMark plus the profile's built extensions. */
-export function createMarkdown(profile: ProfileName, { prechecks = true }: { prechecks?: boolean } = {}): MarkdownIt {
+export function createMarkdown(profile: ProfileName, options: { prechecks?: boolean } = {}): MarkdownIt {
+  return createMarkdownFor(profile, new Set(profiles[profile]), options);
+}
+
+/** A profile's instance with another set of extensions, which is how one extension is tried on or off alone (M24.9). */
+export function createMarkdownFor(profile: ProfileName, enabled: ReadonlySet<string>, { prechecks = true }: { prechecks?: boolean } = {}): MarkdownIt {
   const md = new Markdown("commonmark");
   // markdown-it writes an empty block quote as <blockquote></blockquote>; the spec has a newline inside.
   md.renderer.rules.blockquote_open = (tokens, idx, options, _env, self) => {
     const html = self.renderToken(tokens, idx, options);
     return html.endsWith("\n") ? html : `${html}\n`;
   };
-  const enabled: ReadonlySet<string> = new Set(profiles[profile]);
   for (const [name, extension] of Object.entries(extensions) as [string, Extension][]) {
     if (enabled.has(name)) extension.apply?.(md, { profile, enabled, prechecks });
   }

@@ -11,6 +11,7 @@ import { copyAnswer, copyUnformattedAnswer, copyWithAnswers, insertAnswer } from
 import { closeFind, findNext, findPrevious, openFind, useSelection } from "./find";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 import { continueList } from "./lists";
+import { showFlavors } from "./flavor-list";
 import { showLineBreaks } from "./line-ends";
 import { closeOutline, openOutline } from "./outline";
 import { clearReferences, findReferences, goToDefinition } from "./schema-names";
@@ -97,6 +98,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.showInPreview": { run: showInPreview },
   "editor.formatDocument": { run: formatDocument },
   "editor.lineBreaks": { run: showLineBreaks },
+  "editor.compareFlavors": { run: showFlavors },
   "editor.closeFind": { run: (view) => leaveSnippet(view) || closeFind(view) || clearReferences(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   "editor.copyAnswer": { run: copyAnswer },
   "calc.copyUnformattedAnswer": { run: copyUnformattedAnswer },
