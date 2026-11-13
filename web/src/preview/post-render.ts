@@ -97,7 +97,8 @@ function keepSourceLine(from: Element, to: Element): void {
 
 function placeDiagram(pre: HTMLElement, svg: string, key: string): void {
   const diagram = document.createElement("div");
-  diagram.className = "mermaid-diagram";
+  // What else the block was marked as, such as a schema's own diagram, stays on what replaces it.
+  diagram.className = ["mermaid-diagram", ...[...pre.classList].filter((name) => name !== "mermaid")].join(" ");
   diagram.innerHTML = svg;
   showing.set(diagram, key);
   keepSourceLine(pre, diagram);

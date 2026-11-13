@@ -146,6 +146,22 @@ export function math(md: MarkdownIt): void {
   fence(md, "math", (token) => `<div class="math-display">${escape(token.content.trim())}</div>\n`);
 }
 
+/**
+ * Puts a sql block's entity-relationship diagram under it (M22.1), as a `pre.mermaid` the
+ * post-render pass draws like any other. `diagram` reads the block's SQL alone and gives null
+ * when it holds no table, so the block is drawn again from its own text and nothing else.
+ */
+export function schemaDiagrams(md: MarkdownIt, diagram: (sql: string) => string | null): void {
+  const previous = md.renderer.rules.fence;
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+    const html = previous ? previous(tokens, idx, options, env, self) : self.renderToken(tokens, idx, options);
+    const token = tokens[idx];
+    if (!token || token.info.trim().split(/\s+/)[0]?.toLowerCase() !== "sql") return html;
+    const text = diagram(token.content);
+    return text === null ? html : `${html}<pre class="mermaid schema-diagram">${md.utils.escapeHtml(text)}</pre>\n`;
+  };
+}
+
 /** Marks a ```mermaid block up as `pre.mermaid`, which the post-render pass turns into a diagram. */
 export function mermaid(md: MarkdownIt): void {
   fence(md, "mermaid", (token) => `<pre class="mermaid">${md.utils.escapeHtml(token.content)}</pre>\n`);

@@ -37,6 +37,8 @@ const vectors = [
   '{++<img src=x onerror="window.__pwned = 1">++}',
   '$<img src=x onerror="window.__pwned = 1">$',
   '```mermaid\n<img src=x onerror="window.__pwned = 1">\n```',
+  // M22.1: a table's and a column's name reach Mermaid through the diagram Margin writes for a sql block.
+  '```sql\nCREATE TABLE "<img src=x onerror=window.__pwned=1>" ("<svg onload=window.__pwned=1>" int REFERENCES "</pre><script>window.__pwned=1</script>");\n```',
 ];
 
 /** What survived in #preview that could run script: forbidden elements, on* attributes, javascript: URLs. */

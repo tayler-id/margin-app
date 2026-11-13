@@ -14,7 +14,8 @@ import { frontMatter } from "./front-matter";
 import { alignCells, autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
 import { type ExtensionName, profileNames, type ProfileName, profiles } from "./names";
 import { admonitions, blockquoteCallouts } from "./callouts";
-import { fence, math, mermaid } from "./math";
+import { erDiagramOf } from "../schema/er";
+import { fence, math, mermaid, schemaDiagrams } from "./math";
 import { comments, criticMarkup, headingAnchors, tableOfContents, tags, wikilinks } from "./rules";
 
 export { type ExtensionName, profileNames, type ProfileName, profiles };
@@ -202,7 +203,7 @@ export const extensions: Record<ExtensionName, Extension> = {
 /** Class names Margin's own markup uses, which a note's `{.class}` attributes may not add. */
 const marginClasses = new Set([
   "callout", "callout-title", "wikilink", "embed", "tag", "toc", "critic-comment", "math-inline", "math-display", "mermaid",
-  "mermaid-diagram", "shiki", "katex", "katex-display", "footnote-ref", "footnotes", "footnotes-list", "footnote-item",
+  "mermaid-diagram", "schema-diagram", "shiki", "katex", "katex-display", "footnote-ref", "footnotes", "footnotes-list", "footnote-item",
   "footnote-backref", "footnotes-sep", "cm-search-term",
 ]);
 
@@ -253,5 +254,7 @@ export function createMarkdown(profile: ProfileName, { prechecks = true }: { pre
   }
   // A base draws as a view in every flavor, and its source stays beneath for a reader without one (M28.5).
   fence(md, "base", (token) => `<pre class="base-source">${md.utils.escapeHtml(token.content)}</pre>\n`);
+  // A sql block's tables draw as a diagram under it in every flavor (M22.1).
+  schemaDiagrams(md, erDiagramOf);
   return md;
 }

@@ -66,3 +66,39 @@ test("a mermaid block becomes the SVG Mermaid renders for its source, and other 
   await renderMermaid(preview("No diagrams.\n"), mermaid.load);
   expect(mermaid.count()).toBe(1);
 });
+
+const usersDiagram = 'erDiagram\n  "users" {\n    uuid id PK\n  }';
+
+test("a sql block that holds a table gets its diagram under it, in every flavor, and a block of queries gets none", () => {
+  const note = "```sql\nCREATE TABLE users (id uuid PRIMARY KEY);\n```\n\n```sql\nSELECT * FROM users;\n```\n\n```js\nCREATE TABLE no (id int);\n```\n";
+  for (const profile of ["all", "commonmark", "github", "obsidian", "pandoc", "multimarkdown"] as const) {
+    const root = document.createElement("div");
+    root.innerHTML = createMarkdown(profile).render(note);
+    const diagrams = [...root.querySelectorAll("pre.mermaid.schema-diagram")];
+    expect(diagrams.map((pre) => pre.textContent), profile).toEqual([usersDiagram]);
+    // It follows its own block, and the block's code is still there to read.
+    expect(diagrams[0]?.previousElementSibling?.querySelector("code")?.textContent, profile).toBe("CREATE TABLE users (id uuid PRIMARY KEY);\n");
+    expect(root.querySelectorAll("pre > code").length, profile).toBe(3);
+  }
+});
+
+test("a schema's diagram is drawn by the Mermaid pass and stays marked as a schema's", async () => {
+  const rendered: string[] = [];
+  const fake = { default: { initialize: () => {}, render: async (_id: string, source: string) => (rendered.push(source), { svg: "<svg></svg>" }) } };
+  // A source no other test here has drawn, since a diagram drawn once is not drawn again.
+  const root = preview("```sql\nCREATE TABLE users (id uuid PRIMARY KEY);\n```\n\n```mermaid\ngraph LR; X-->Y\n```\n");
+  await renderMermaid(root, async () => fake as unknown as typeof import("mermaid"));
+  expect(rendered).toEqual([usersDiagram, "graph LR; X-->Y\n"]);
+  expect([...root.querySelectorAll(".mermaid-diagram")].map((diagram) => diagram.className)).toEqual(["mermaid-diagram schema-diagram", "mermaid-diagram"]);
+  expect(root.querySelector("pre.mermaid")).toBeNull();
+});
+
+test("a table's name is text in the diagram's source, never markup, and a note cannot mark its own text as a schema's diagram", () => {
+  const root = document.createElement("div");
+  root.innerHTML = createMarkdown("all").render('```sql\nCREATE TABLE "<img src=x>" ("<b>" int);\n```\n');
+  expect(root.querySelector("img, b")).toBeNull();
+  expect(root.querySelector("pre.schema-diagram")?.textContent).toBe('erDiagram\n  "#lt;img src=x#gt;" {\n    int `#lt;b#gt;`\n  }');
+  const own = createMarkdown("all").render("# Title {.schema-diagram .mine}\n");
+  expect(own).toContain('class="mine"');
+  expect(own).not.toContain("schema-diagram");
+});
