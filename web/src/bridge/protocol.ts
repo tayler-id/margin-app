@@ -300,6 +300,8 @@ export type WebToNative =
   /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
   | { type: "runQuery"; connection: string; sql: string; confirmed: boolean }
   | { type: "cancelQuery"; connection: string }
+  /** Asks native to show the editor, the preview or both (M24.3). Native answers with setMode, as its own menu does. */
+  | { type: "showMode"; mode: EditorMode }
   | { type: "copyText"; text: string }
   /** Asks for the clipboard's text, for a snippet that prints `$CLIPBOARD`. Answered with a ClipboardResult. */
   | { type: "readClipboard" }
@@ -751,6 +753,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "importSchema":
     case "cancelQuery":
       return r.done({ type, connection: r.string("connection") });
+    case "showMode":
+      return r.done({ type, mode: r.oneOf("mode", editorModes) });
     case "runQuery":
       return r.done({ type, connection: r.string("connection"), sql: r.string("sql"), confirmed: r.boolean("confirmed") });
     case "copyText":

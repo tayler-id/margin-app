@@ -82,6 +82,7 @@ export const tableCommandSpecs: readonly CommandSpec[] = [
 /** M16's commands with no default key, which live in the palette. */
 export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.unfoldAll" as CommandId, title: "Unfold all sections", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.showInPreview" as CommandId, title: "Show in preview", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.renameHeading" as CommandId, title: "Rename heading…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
 ];
 

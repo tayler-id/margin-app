@@ -29,6 +29,8 @@ export function taskToggle(line: string): { at: number; insert: string } | undef
 
 export interface ClickHandlers {
   toggleTask(line: number): void;
+  /** A block was double-clicked: its first line, the word under the pointer, and how many of that word the block draws before it. */
+  openSource(line: number, word: string, nth: number): void;
   /** An entity in a schema's diagram was clicked. `line` is the note line of the sql block's fence the diagram sits under. */
   openEntity(name: string, line: number): void;
   openLink(href: string): void;
@@ -78,4 +80,46 @@ export function routePreviewClicks(preview: HTMLElement, handlers: ClickHandlers
     }
     if (href !== "") handlers.openLink(href);
   });
+  // A double-click on a block goes to its place in the source (M24.3). A link, a task's box and a diagram's entity keep their own clicks.
+  preview.addEventListener("dblclick", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || target.closest("a, input, [data-entity]")) return;
+    const block = target.closest("[data-source-line]");
+    const line = block && preview.contains(block) ? sourceLineOf(block, preview) : undefined;
+    if (!block || line === undefined) return;
+    // By now the browser has selected the word under the pointer.
+    const selection = window.getSelection();
+    const picked = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : undefined;
+    const word = selection?.toString().trim() ?? "";
+    let nth = 0;
+    if (picked && word !== "" && block.contains(picked.startContainer)) {
+      const before = document.createRange();
+      before.selectNodeContents(block);
+      before.setEnd(picked.startContainer, picked.startOffset);
+      nth = before.toString().split(word).length - 1;
+    }
+    handlers.openSource(line, word, nth);
+  });
+}
+
+/**
+ * Where the note writes a word that was double-clicked in the preview (M24.3). The block's own
+ * lines are `line` up to `end`, both 0-based, and the word is the one with `nth` of its like
+ * before it in the block as the preview draws it. The source can hold fewer, since the preview
+ * draws text the source does not spell, and then the last one found is the nearest. A word the
+ * lines do not hold gives the start of the block's first line.
+ */
+export function placeInSource(note: string, line: number, end: number | undefined, word: string, nth: number): number {
+  const starts = [0];
+  for (let at = note.indexOf("\n"); at >= 0; at = note.indexOf("\n", at + 1)) starts.push(at + 1);
+  const from = starts[line] ?? note.length;
+  const to = end === undefined ? note.length : (starts[end] ?? note.length);
+  // No word is found where the search begins, which is the block's first line.
+  let found = from;
+  let seen = -1;
+  for (let at = note.indexOf(word, from); at >= 0 && at + word.length <= to && seen < nth; at = note.indexOf(word, at + word.length)) {
+    found = at;
+    seen += 1;
+  }
+  return found;
 }

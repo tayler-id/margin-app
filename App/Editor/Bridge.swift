@@ -557,6 +557,8 @@ enum WebToNative: Equatable, Sendable {
     case undoNoteWrite(UndoNoteWrite)
     case runQuery(RunQuery)
     case cancelQuery(CancelQuery)
+    /// The page asks for the editor, the preview or both (M24.3), and native answers with setMode.
+    case showMode(SetMode)
     case copyText(CopyText)
     case aiAcrossRead(AcrossRead)
     case aiAcrossApply(AcrossApply)
@@ -928,6 +930,7 @@ extension WebToNative: Codable {
         case "undoNoteWrite": self = .undoNoteWrite(try decodeStrict(UndoNoteWrite.self, from: decoder, envelope: ["type"]))
         case "runQuery": self = .runQuery(try decodeStrict(RunQuery.self, from: decoder, envelope: ["type"]))
         case "cancelQuery": self = .cancelQuery(try decodeStrict(CancelQuery.self, from: decoder, envelope: ["type"]))
+        case "showMode": self = .showMode(try decodeStrict(SetMode.self, from: decoder, envelope: ["type"]))
         case "copyText": self = .copyText(try decodeStrict(CopyText.self, from: decoder, envelope: ["type"]))
         case "aiAcrossRead": self = .aiAcrossRead(try decodeStrict(AcrossRead.self, from: decoder, envelope: ["type"]))
         case "aiAcrossApply": self = .aiAcrossApply(try decodeStrict(AcrossApply.self, from: decoder, envelope: ["type"]))
@@ -965,6 +968,7 @@ extension WebToNative: Codable {
         case .undoNoteWrite: "undoNoteWrite"
         case .runQuery: "runQuery"
         case .cancelQuery: "cancelQuery"
+        case .showMode: "showMode"
         case .copyText: "copyText"
         case .aiAcrossRead: "aiAcrossRead"
         case .aiAcrossApply: "aiAcrossApply"
@@ -999,6 +1003,7 @@ extension WebToNative: Codable {
         case .undoNoteWrite(let payload): try payload.encode(to: encoder)
         case .runQuery(let payload): try payload.encode(to: encoder)
         case .cancelQuery(let payload): try payload.encode(to: encoder)
+        case .showMode(let payload): try payload.encode(to: encoder)
         case .copyText(let payload): try payload.encode(to: encoder)
         case .aiAcrossRead(let payload): try payload.encode(to: encoder)
         case .aiAcrossApply(let payload): try payload.encode(to: encoder)

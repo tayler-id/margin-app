@@ -48,6 +48,7 @@ import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
 import { dragHandle } from "./editor/drag-handle";
 import { growing } from "./editor/grow";
+import { connectPreviewJump } from "./editor/preview-jump";
 import { connectReview, review } from "./editor/review";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
@@ -75,7 +76,7 @@ import { profiles } from "./flavors/names";
 import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, blockLine, isBlockMark, reconcile } from "./preview/blocks";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
-import { routePreviewClicks, taskToggle } from "./preview/clicks";
+import { placeInSource, routePreviewClicks, taskToggle } from "./preview/clicks";
 import { offsetAt, previewAnchors, ScrollSync } from "./preview/scroll-sync";
 import { tableDefinition } from "./schema/er";
 import { planSchemaRename } from "./schema/rename";
@@ -642,7 +643,35 @@ function buildBlock(html: string): Node[] {
   return [...holder.childNodes];
 }
 
+/** The page asked native for the editor, and the caret is to be shown and given the keys when it comes. */
+let revealCaret = false;
+/** The page asked native for the preview, and it is to be at this line once it has drawn. */
+let revealLine: number | undefined;
+
+function scrollPreviewTo(line: number): void {
+  const top = offsetAt(previewAnchors(preview), line);
+  if (top !== undefined) preview.scrollTop = top;
+}
+
+connectPreviewJump({
+  show: () => {
+    const line = view.state.doc.lineAt(view.state.selection.main.head).number - 1;
+    if (panes.dataset.mode !== "edit") return scrollPreviewTo(line);
+    revealLine = line;
+    void post({ type: "showMode", mode: "preview" }).catch((error: unknown) => console.error("showMode failed", error));
+  },
+});
+
 routePreviewClicks(preview, {
+  // M24.3: the caret goes to the word in the source. In split mode the editor is there to take it,
+  // and in preview mode native is asked for the editor, which shows the caret when it comes.
+  openSource(line, word, nth) {
+    const end = previewAnchors(preview).find((anchor) => anchor.line > line)?.line;
+    view.dispatch({ selection: { anchor: placeInSource(view.state.doc.toString(), line, end, word, nth) }, scrollIntoView: true, userEvent: "select" });
+    if (panes.dataset.mode !== "preview") return view.focus();
+    revealCaret = true;
+    void post({ type: "showMode", mode: "edit" }).catch((error: unknown) => console.error("showMode failed", error));
+  },
   toggleTask(line) {
     const { doc, readOnly } = view.state;
     if (readOnly || line < 0 || line >= doc.lines) return;
@@ -696,6 +725,10 @@ function schedulePreview(): void {
     performance.measure("preview-update", { start });
     performance.clearMeasures("preview-update");
     scrollSync.rendered();
+    if (revealLine !== undefined) {
+      scrollPreviewTo(revealLine);
+      revealLine = undefined;
+    }
     Promise.all([renderMath(preview), highlightCode(preview), renderMermaid(preview)])
       .then(() => scrollSync.rendered())
       .catch((error: unknown) => console.error("post-render failed", error));
@@ -843,6 +876,14 @@ connect((message: NativeToWeb) => {
       panes.dataset.mode = message.mode;
       if (message.mode === "split") scrollSync.alignAfterRender();
       schedulePreview();
+      if (revealCaret && message.mode !== "preview") {
+        revealCaret = false;
+        // The editor was hidden, so it has to be laid out before its caret can be scrolled to.
+        requestAnimationFrame(() => {
+          view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+          view.focus();
+        });
+      }
       return null;
     case "runCommand":
       if (message.name === "outline") {

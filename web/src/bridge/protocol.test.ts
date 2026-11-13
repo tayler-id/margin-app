@@ -132,6 +132,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   undoNoteWrite: { type: "undoNoteWrite", edit: 7, redo: false },
   runQuery: { type: "runQuery", connection: "staging", sql: "SELECT 1", confirmed: false },
   cancelQuery: { type: "cancelQuery", connection: "staging" },
+  showMode: { type: "showMode", mode: "edit" },
   copyText: { type: "copyText", text: "a,b\r\n" },
   aiAcrossRead: { type: "aiAcrossRead", ids: ["A.md", "Journal/Café.md"] },
   aiAcrossApply: { type: "aiAcrossApply", edits: [{ id: "A.md", digest: "abc123", text: "Apex ships\n", authorship: [{ from: 0, to: 4, quote: "Apex", source: { kind: "ai", provider: "onDevice", model: "SystemLanguageModel", at: "2026-11-06T12:00:00.000Z" } }] }] },

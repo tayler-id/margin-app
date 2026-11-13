@@ -20,6 +20,7 @@ import { readTableSizes, reviewSchemaNote, runPlan, runPlanAnalyze } from "./rev
 import { foldSection } from "./folding";
 import { renameHeading } from "./heading-rename";
 import { expandSelection, shrinkSelection } from "./grow";
+import { showInPreview } from "./preview-jump";
 import { moveBlockDown, moveBlockUp, moveSectionDown, moveSectionUp } from "./sections";
 import { closePopover } from "./popover";
 import { compareWithDatabase } from "./compare-schema";
@@ -91,6 +92,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.renameHeading": { run: renameHeading },
   "editor.unfoldSection": { run: unfoldCode },
   "editor.unfoldAll": { run: unfoldAll },
+  "editor.showInPreview": { run: showInPreview },
   "editor.closeFind": { run: (view) => leaveSnippet(view) || closeFind(view) || clearReferences(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   "editor.copyAnswer": { run: copyAnswer },
   "calc.copyUnformattedAnswer": { run: copyUnformattedAnswer },

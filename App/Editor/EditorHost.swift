@@ -120,6 +120,8 @@ final class EditorContainerView: NSView {
     var onWriteNote: ((WriteNote) async -> NoteWritten)?
     var onUndoNoteWrite: ((UndoNoteWrite) async -> NoteWritten)?
     var onCancelQuery: ((String) -> Void)?
+    /// The page asked for the editor, the preview or both.
+    var onShowMode: ((EditorMode) -> Void)?
     var onCopyText: ((String) -> Void)?
     var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
     var onAcrossApply: (([AcrossEdit]) async -> AcrossResult)?
@@ -303,6 +305,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .cancelQuery(let cancel):
                 onCancelQuery?(cancel.connection)
+                return (nil, nil)
+            case .showMode(let show):
+                onShowMode?(show.mode)
                 return (nil, nil)
             case .copyText(let copy):
                 onCopyText?(copy.text)

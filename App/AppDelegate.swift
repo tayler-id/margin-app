@@ -698,6 +698,8 @@ import OSLog
         editor.onWriteNote = { [model] in await model.writeNote($0) }
         editor.onUndoNoteWrite = { [model] in await model.undoNoteWrite($0) }
         editor.onCancelQuery = { name in Task { await runner.cancel(name) } }
+        // A double-click in the preview and Show in Preview ask for the other pane, as the View menu's commands do.
+        editor.onShowMode = { [model] mode in Task { await model.setMode(mode) } }
         editor.onCopyText = { [model] in model.copyText($0) }
         let showAll = { [databases] in
             let found = databases.connections()
