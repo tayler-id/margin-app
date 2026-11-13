@@ -117,6 +117,7 @@ final class EditorContainerView: NSView {
     var onImportSchema: ((String) async -> SchemaReply)?
     var onEvaluateBase: ((EvaluateBase) async -> BaseRows)?
     var onReadNote: ((NoteID) async -> NoteRead)?
+    var onPeekNote: ((NoteID) async -> NotePeek)?
     var onWriteNote: ((WriteNote) async -> NoteWritten)?
     var onUndoNoteWrite: ((UndoNoteWrite) async -> NoteWritten)?
     var onCancelQuery: ((String) -> Void)?
@@ -296,6 +297,9 @@ final class EditorContainerView: NSView {
                 return (nil, nil)
             case .readNote(let read):
                 let reply = await onReadNote?(read.id) ?? NoteRead(problem: "Margin could not read \(read.id.relativePath).")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .peekNote(let peek):
+                let reply = await onPeekNote?(peek.id) ?? NotePeek(problem: "Margin could not read \(peek.id.relativePath).")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .writeNote(let write):
                 let reply = await onWriteNote?(write) ?? NoteWritten(problem: "Margin could not write \(write.id.relativePath).")

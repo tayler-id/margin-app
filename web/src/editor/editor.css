@@ -278,12 +278,90 @@ body {
   border-left: 1px solid var(--hairline);
 }
 
+/* M24.171: a note pinned beside the draft, in edit mode only, so split and preview mode keep their meaning. */
+.reference {
+  display: none;
+}
+
+.panes[data-mode="edit"][data-reference] > .reference {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--hairline);
+}
+
+.reference-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 20px 2px;
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.reference-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.reference-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--label);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reference-unpin {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  cursor: default;
+  outline: none;
+}
+
+.reference-unpin:hover,
+.reference-unpin:focus-visible {
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.reference > .preview {
+  display: block;
+  flex: 1;
+  min-height: 0;
+}
+
+.reference-problem {
+  color: var(--secondary-label);
+}
+
 @media (max-width: 650.98px) {
   .panes[data-mode="split"] {
     flex-direction: column;
   }
 
   .panes[data-mode="split"] > .preview {
+    border-left: none;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .panes[data-mode="edit"][data-reference] {
+    flex-direction: column;
+  }
+
+  .panes[data-mode="edit"][data-reference] > .reference {
     border-left: none;
     border-top: 1px solid var(--hairline);
   }

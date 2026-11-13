@@ -35,6 +35,7 @@ import { leaveSnippet } from "./snippets";
 import { shiftTab, tab } from "./tab";
 import { tableCommands } from "./table-commands";
 import { tabCommands } from "./tabs";
+import { pinReference, unpinReference } from "./reference-list";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 
@@ -88,6 +89,8 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.useSelection": { run: useSelection },
   "editor.outline": { run: openOutline },
   "editor.newTab": { run: tabCommands.newTab },
+  "editor.pinReference": { run: pinReference },
+  "editor.unpinReference": { run: unpinReference },
   "editor.closeTab": { run: tabCommands.closeTab },
   "editor.nextTab": { run: tabCommands.nextTab },
   "editor.previousTab": { run: tabCommands.previousTab },

@@ -76,6 +76,21 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(reply as? NSDictionary, ["outcome": "failed", "reason": "The disk is full."])
     }
 
+    /// M24.171: a peek goes to the model's peek, not to the read for editing, and its answer goes back as it came.
+    func testAPeekReachesThePeekAndThePageHearsItsAnswer() async {
+        let host = host()
+        var peeked: [NoteID] = []
+        host.onPeekNote = { id in
+            peeked.append(id)
+            return NotePeek(text: "# Plan\n")
+        }
+        host.onReadNote = { _ in NoteRead(problem: "the read for editing") }
+        let (reply, error) = await host.receive(["type": "peekNote", "id": "Projects/Plan.md"])
+        XCTAssertNil(error)
+        XCTAssertEqual(peeked, [NoteID(relativePath: "Projects/Plan.md")])
+        XCTAssertEqual(reply as? NSDictionary, ["text": "# Plan\n"])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

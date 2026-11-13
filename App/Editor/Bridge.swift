@@ -273,6 +273,11 @@ struct UndoNoteWrite: Codable, Equatable, Sendable {
     var edit: Int
     var redo: Bool
 }
+/// The reply to peekNote (M24.171): a note's text to show, read-only notes too, or why there is none.
+struct NotePeek: Codable, Equatable, Sendable {
+    var text: String?
+    var problem: String?
+}
 /// The reply to readNote: the note's text and the digest of its bytes, or why the page cannot edit it.
 struct NoteRead: Codable, Equatable, Sendable {
     var text: String?
@@ -565,6 +570,8 @@ enum WebToNative: Equatable, Sendable {
     case openNote(OpenNote)
     case newNoteFromTemplate(NewNoteFromTemplate)
     case readNote(ReadNote)
+    /// Asks for a note's text to show beside the draft, which writes nothing (M24.171).
+    case peekNote(ReadNote)
     case writeNote(WriteNote)
     case undoNoteWrite(UndoNoteWrite)
     case runQuery(RunQuery)
@@ -954,6 +961,7 @@ extension WebToNative: Codable {
         case "openNote": self = .openNote(try decodeStrict(OpenNote.self, from: decoder, envelope: ["type"]))
         case "newNoteFromTemplate": self = .newNoteFromTemplate(try decodeStrict(NewNoteFromTemplate.self, from: decoder, envelope: ["type"]))
         case "readNote": self = .readNote(try decodeStrict(ReadNote.self, from: decoder, envelope: ["type"]))
+        case "peekNote": self = .peekNote(try decodeStrict(ReadNote.self, from: decoder, envelope: ["type"]))
         case "writeNote": self = .writeNote(try decodeStrict(WriteNote.self, from: decoder, envelope: ["type"]))
         case "undoNoteWrite": self = .undoNoteWrite(try decodeStrict(UndoNoteWrite.self, from: decoder, envelope: ["type"]))
         case "runQuery": self = .runQuery(try decodeStrict(RunQuery.self, from: decoder, envelope: ["type"]))
@@ -992,6 +1000,7 @@ extension WebToNative: Codable {
         case .openNote: "openNote"
         case .newNoteFromTemplate: "newNoteFromTemplate"
         case .readNote: "readNote"
+        case .peekNote: "peekNote"
         case .writeNote: "writeNote"
         case .undoNoteWrite: "undoNoteWrite"
         case .runQuery: "runQuery"
@@ -1027,6 +1036,7 @@ extension WebToNative: Codable {
         case .openNote(let payload): try payload.encode(to: encoder)
         case .newNoteFromTemplate(let payload): try payload.encode(to: encoder)
         case .readNote(let payload): try payload.encode(to: encoder)
+        case .peekNote(let payload): try payload.encode(to: encoder)
         case .writeNote(let payload): try payload.encode(to: encoder)
         case .undoNoteWrite(let payload): try payload.encode(to: encoder)
         case .runQuery(let payload): try payload.encode(to: encoder)

@@ -88,6 +88,8 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.compareFlavors" as CommandId, title: "Compare flavors", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.imageText" as CommandId, title: "Alt text and caption…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.renameHeading" as CommandId, title: "Rename heading…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "editor.pinReference" as CommandId, title: "Pin Reference Note…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.unpinReference" as CommandId, title: "Unpin Reference Note", place: "editor", owner: "web", group: "View", defaultKeys: [] },
 ];
 
 /** Every command the editor runs, in the order the shortcut sheet lists each group. */

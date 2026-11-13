@@ -846,6 +846,20 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return NoteRead(text: note.text, digest: note.diskDigest.hex)
     }
 
+    /// A note's text to show beside the draft (M24.171). A read-only note gives its text too, since
+    /// nothing is written, and the open note is not saved first, since the page holds its own text.
+    func peekNote(_ id: NoteID) async -> NotePeek {
+        let name = id.relativePath
+        guard let store else { return NotePeek(problem: "Margin could not read \(name).") }
+        guard await store.isNote(id) else { return NotePeek(problem: "\(name) is not a note, so Margin cannot show it.") }
+        do {
+            return NotePeek(text: try await store.peek(id).text)
+        } catch {
+            let there = FileManager.default.fileExists(atPath: store.root.appendingPathComponent(name).path)
+            return NotePeek(problem: there ? "Margin could not read \(name)." : "\(name) is no longer in the notes folder.")
+        }
+    }
+
     /// Writes a base cell's edit over the bytes the page read, and numbers it for Undo and Redo.
     func writeNote(_ write: WriteNote) async -> NoteWritten {
         let name = write.id.relativePath

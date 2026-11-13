@@ -117,6 +117,7 @@ final class BridgeFixtureTests: XCTestCase {
             "openNote": .openNote(OpenNote(id: "Projects/Plan.md")),
             "newNoteFromTemplate": .newNoteFromTemplate(NewNoteFromTemplate(template: "Meeting notes")),
             "readNote": .readNote(ReadNote(id: NoteID(relativePath: "Projects/Plan.md"))),
+            "peekNote": .peekNote(ReadNote(id: NoteID(relativePath: "Projects/Plan.md"))),
             "writeNote": .writeNote(WriteNote(id: NoteID(relativePath: "Projects/Plan.md"), digest: "abc123", text: "---\nstatus: done\n---\n")),
             "undoNoteWrite": .undoNoteWrite(UndoNoteWrite(edit: 7, redo: false)),
             "runQuery": .runQuery(RunQuery(connection: "staging", sql: "SELECT 1", confirmed: false)),
@@ -137,7 +138,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -157,6 +158,8 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/readBaseFilter-every.json", decodesTo: BaseFilterReply())
         try assertFixture("replies/readBaseFilter-problem.json", decodesTo: BaseFilterReply(problem: "This base does not parse: deficient indentation (2:1)"))
         try assertFixture("replies/readNote.json", decodesTo: NoteRead(text: "---\nstatus: draft\n---\n", digest: "abc123"))
+        try assertFixture("replies/peekNote.json", decodesTo: NotePeek(text: "# Plan\n\nShip the pier.\n"))
+        try assertFixture("replies/peekNote-gone.json", decodesTo: NotePeek(problem: "Projects/Plan.md is no longer in the notes folder."))
         try assertFixture("replies/readNote-refused.json", decodesTo: NoteRead(problem: "Margin could not read Projects/Plan.md."))
         try assertFixture("replies/writeNote.json", decodesTo: NoteWritten(edit: 7))
         try assertFixture("replies/writeNote-refused.json", decodesTo: NoteWritten(problem: "Projects/Plan.md changed on disk, so Margin left it alone."))

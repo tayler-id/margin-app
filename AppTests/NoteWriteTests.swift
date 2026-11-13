@@ -126,6 +126,26 @@ final class NoteWriteModelTests: XCTestCase {
         XCTAssertEqual(read.text, "---\nstatus: typed\n---\nA\n")
     }
 
+    /// M24.171: a note to show beside the draft is read as it is on disk, and nothing is saved or written.
+    func testPeekingGivesANotesTextAndSavesNothing() async throws {
+        await model.open(a)
+        editor.sent = []
+        editor.flushReply = FlushResult(id: a, epoch: model.epoch, version: 1, text: "---\nstatus: typed\n---\nA\n")
+        let peeked = await model.peekNote(b)
+        XCTAssertEqual(peeked, NotePeek(text: "---\nstatus: draft\n---\nB\n"))
+        XCTAssertEqual(editor.sent, [], "the open note is not saved, since nothing is written")
+        XCTAssertEqual(try text("B.md"), "---\nstatus: draft\n---\nB\n")
+    }
+
+    func testPeekingAReadOnlyNoteGivesItsTextAndAGoneNoteSaysSo() async throws {
+        // Latin-1 bytes are no UTF-8, so the note opens read-only, and its text is still shown.
+        try Data([0x43, 0x61, 0x66, 0xE9, 0x0A]).write(to: root.appendingPathComponent("Latin.md"))
+        let latin = await model.peekNote(NoteID(relativePath: "Latin.md"))
+        XCTAssertEqual(latin, NotePeek(text: "Caf\u{FFFD}\n"))
+        let gone = await model.peekNote(NoteID(relativePath: "Gone.md"))
+        XCTAssertEqual(gone, NotePeek(problem: "Gone.md is no longer in the notes folder."))
+    }
+
     func testANoteThatCannotBeReadOrWrittenSaysSo() async throws {
         let gone = await model.readNote(NoteID(relativePath: "Gone.md"))
         XCTAssertEqual(gone, NoteRead(problem: "Margin could not read Gone.md."))

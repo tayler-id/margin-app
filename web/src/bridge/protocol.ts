@@ -298,6 +298,7 @@ export type WebToNative =
   | { type: "newNoteFromTemplate"; template: string }
   /** A base cell's edit to a note the editor does not have open (M28.6). */
   | { type: "readNote"; id: NoteId }
+  | { type: "peekNote"; id: NoteId }
   | { type: "writeNote"; id: NoteId; digest: string; text: string }
   | { type: "undoNoteWrite"; edit: number; redo: boolean }
   /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
@@ -750,6 +751,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "newNoteFromTemplate":
       return r.done({ type, template: r.string("template") });
     case "readNote":
+    case "peekNote":
       return r.done({ type, id: r.string("id") });
     case "writeNote":
       return r.done({ type, id: r.string("id"), digest: r.string("digest"), text: r.string("text") });
@@ -937,6 +939,16 @@ export function decodeQueryTarget(json: unknown): QueryTarget | null {
 
 /** The page's reply to readBaseFilter: a saved search's filter, none for every note, or why the base does not parse. */
 export type BaseFilterReply = { filter?: BaseFilter } | { problem: string };
+
+/** The reply to peekNote (M24.171): a note's text to show, read-only notes too, or why there is none. */
+export type NotePeek = { text: string } | { problem: string };
+
+export function decodeNotePeek(json: unknown): NotePeek {
+  if (!isFields(json)) throw new BridgeError("peekNote reply must be an object");
+  const r = new Reader(json, "peekNote reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  return r.done({ text: r.string("text") });
+}
 
 /** The reply to readNote: the note's text and the digest of its bytes, or why the page cannot edit it. */
 export type NoteRead = { text: string; digest: string } | { problem: string };

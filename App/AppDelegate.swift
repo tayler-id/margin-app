@@ -721,6 +721,7 @@ import OSLog
         editor.onImportSchema = { await runner.schema(named: $0) }
         editor.onEvaluateBase = { [model] request in await model.index.evaluate(request, today: AppModel.today()) }
         editor.onReadNote = { [model] in await model.readNote($0) }
+        editor.onPeekNote = { [model] in await model.peekNote($0) }
         editor.onWriteNote = { [model] in await model.writeNote($0) }
         editor.onUndoNoteWrite = { [model] in await model.undoNoteWrite($0) }
         editor.onCancelQuery = { name in Task { await runner.cancel(name) } }

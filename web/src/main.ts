@@ -4,7 +4,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, type RenderedDiagram, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, type RenderedDiagram, decodeAcrossNotes, decodeNotePeek, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -19,6 +19,8 @@ import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { HeadingPathBar, headingPath } from "./editor/breadcrumbs";
 import { TabRow, connectTabs } from "./editor/tabs";
+import { ReferencePane } from "./editor/reference";
+import { connectReference, referencePicker } from "./editor/reference-list";
 import { connectSchema } from "./editor/import-schema";
 import { connectQuery, runSqlBlock } from "./editor/query";
 import { connectHeadingRename } from "./editor/heading-rename";
@@ -585,6 +587,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       noteHealthPanel((target) => void post({ type: "openWikiLink", target, create: true })),
       findInNote,
       outlineInNote,
+      referencePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
       selectionPopover,
@@ -643,6 +646,28 @@ const preview = document.createElement("article");
 preview.className = "preview";
 preview.setAttribute("aria-label", "Preview");
 panes.append(preview);
+// M24.171: a note pinned beside the draft in edit mode.
+const referencePane = new ReferencePane({
+  peek: async (id) => decodeNotePeek(await post({ type: "peekNote", id })),
+  listNotes,
+  currentId: () => current.id,
+  fallbackProfile: () => fallbackProfile,
+  name: titleOf,
+  openLink: (href) => void post({ type: "openLink", href }),
+  openWikiLink: (target, create) => void post({ type: "openWikiLink", target, create }),
+  // The pane is in the page only while a note is pinned.
+  shown: (pinned) => {
+    if (pinned) {
+      panes.dataset.reference = "";
+      panes.append(referencePane.dom);
+    } else {
+      delete panes.dataset.reference;
+      referencePane.dom.remove();
+    }
+  },
+  focus: () => view.focus(),
+});
+connectReference(referencePane);
 document.body.append(counts);
 const scrollSync = new ScrollSync(view, preview, () => panes.dataset.mode === "split");
 
@@ -890,6 +915,7 @@ connect((message: NativeToWeb) => {
     }
     case "noteMoved":
       tabRow.moved(message.from, message.to);
+      referencePane.moved(message.from, message.to);
       if (message.from !== current.id) return null;
       current.id = message.to;
       // Image paths follow the note's folder, and blocks are kept by their HTML.
@@ -1033,6 +1059,7 @@ connect((message: NativeToWeb) => {
     case "notesChanged":
       redrawBases();
       void listNotes().then((ids) => tabRow.kept(new Set(ids)));
+      referencePane.refresh();
       return null;
     case "closePalette":
       closePalette();
