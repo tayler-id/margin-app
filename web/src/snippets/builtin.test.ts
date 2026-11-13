@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defaultSchemaConfig } from "../schema/config";
+import { defaultSchemaConfig, takenGroupNames } from "../schema/config";
 import { builtinSnippets, sqlSnippets, triggered, type Snippet } from "./builtin";
 import { expandSnippet } from "./expand";
 import { parseSnippet } from "./parse";
@@ -178,4 +178,10 @@ test("each group of the settings is a snippet that prints its columns, with its 
     cost: "price numeric DEFAULT 0 CHECK (price >= 0) -- in $1 or ${USD}",
   });
   expect(stopsOf(snippets, "cost")).toEqual([{ index: 0, ranges: [{ from: 61, to: 61 }] }]);
+});
+
+test("the names a group cannot take are the triggers of the sql snippets that are not groups", () => {
+  const groups = Object.keys(defaultSchemaConfig.groups);
+  expect(takenGroupNames).toEqual(["table", "pk", "fk", "uq", "check", "idx"]);
+  expect(sqlSnippets(defaultSchemaConfig, []).map(({ trigger }) => trigger).filter((trigger) => !groups.includes(trigger))).toEqual(takenGroupNames);
 });

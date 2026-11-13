@@ -30,6 +30,12 @@ const unknownField = (fields: Fields, known: readonly string[]): string | undefi
 /** What each kind of name is made from. A pattern that asks for anything else could not be filled in. */
 const parts: Readonly<Record<keyof NamingConvention, readonly string[]>> = { pk: ["table"], fk: ["table", "column"], unique: ["table", "column"], index: ["table", "column"], check: ["table", "rule"] };
 
+/** The part each kind's pattern must hold. Without it a table's two unique constraints, or every table's key, would share one name. */
+const telling: Readonly<Record<keyof NamingConvention, string>> = { pk: "table", fk: "column", unique: "column", index: "column", check: "rule" };
+
+/** The triggers of the sql snippets that are not groups. A group of one of these names would take that snippet's place without a word. */
+export const takenGroupNames: readonly string[] = ["table", "pk", "fk", "uq", "check", "idx"];
+
 function namingOf(value: unknown): NamingConvention | string {
   if (!isFields(value)) return "Its naming is not a set of names.";
   const stray = unknownField(value, Object.keys(parts));
@@ -44,6 +50,8 @@ function namingOf(value: unknown): NamingConvention | string {
     const wrong = asked.find((part) => !allowed.includes(part));
     if (wrong !== undefined && /^(?:table|column|rule)$/.test(wrong)) return `Its naming for ${kind} uses {${wrong}}, and ${kind} can use ${allowed.map((part) => `{${part}}`).join(" and ")}.`;
     if (wrong !== undefined || !/^\w*$/.test(pattern.replace(/\{[^{}]*\}/g, ""))) return `Its naming for ${kind}, "${pattern}", holds a character a name cannot.`;
+    const needed = telling[kind];
+    if (!asked.includes(needed)) return `Its naming for ${kind}, "${pattern}", needs {${needed}}, or ${kind === "pk" ? "every table's key" : "two in one table"} would have one name.`;
     naming[kind] = pattern;
   }
   return naming;
@@ -51,13 +59,15 @@ function namingOf(value: unknown): NamingConvention | string {
 
 function groupsOf(value: unknown): SchemaConfig["groups"] | string {
   if (!isFields(value)) return "Its groups are not a set of lists.";
-  const groups: Record<string, readonly string[]> = { ...defaultSchemaConfig.groups };
+  // A map, since a group may be named __proto__ or toString, which an object would not keep as its own.
+  const groups = new Map<string, readonly string[]>(Object.entries(defaultSchemaConfig.groups));
   for (const [name, columns] of Object.entries(value)) {
     if (!/^[A-Za-z_]\w*$/.test(name)) return `Its group "${name}" needs a name of letters, digits and underscores.`;
+    if (takenGroupNames.includes(name)) return `Its group ${name} has a built-in snippet's name. The names ${takenGroupNames.slice(0, -1).join(", ")} and ${takenGroupNames.at(-1)} are taken.`;
     if (!Array.isArray(columns) || columns.length === 0 || !columns.every((column): column is string => typeof column === "string" && column.trim() !== "")) return `Its group ${name} needs a list of column definitions.`;
-    groups[name] = columns;
+    groups.set(name, columns);
   }
-  return groups;
+  return Object.fromEntries(groups);
 }
 
 /**

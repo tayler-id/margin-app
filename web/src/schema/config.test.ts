@@ -58,3 +58,26 @@ test("the page's sentence names the file, for a fault of its own and for one nat
   expect(schemaConfigFrom({ text: "{ not json" })).toEqual({ config: defaults, notice: "Margin could not use .margin/schema.json. It is not valid JSON." });
   expect(schemaConfigFrom({ problem: "It is not UTF-8 text." })).toEqual({ config: defaults, notice: "Margin could not use .margin/schema.json. It is not UTF-8 text." });
 });
+
+test("a pattern must hold the part that tells two names of its kind apart", () => {
+  // The critic's M21-P2-1: {"unique": "uq"} named every unique constraint in a table uq.
+  expect(problemOf({ version: 1, naming: { pk: "pk" } })).toBe('Its naming for pk, "pk", needs {table}, or every table\'s key would have one name.');
+  expect(problemOf({ version: 1, naming: { unique: "uq_{table}" } })).toBe('Its naming for unique, "uq_{table}", needs {column}, or two in one table would have one name.');
+  expect(problemOf({ version: 1, naming: { fk: "fk_{table}" } })).toBe('Its naming for fk, "fk_{table}", needs {column}, or two in one table would have one name.');
+  expect(problemOf({ version: 1, naming: { index: "idx" } })).toBe('Its naming for index, "idx", needs {column}, or two in one table would have one name.');
+  expect(problemOf({ version: 1, naming: { check: "ck_{table}" } })).toBe('Its naming for check, "ck_{table}", needs {rule}, or two in one table would have one name.');
+  // The other part is the file's to leave out.
+  expect(problemOf({ version: 1, naming: { fk: "fk_{column}", unique: "{column}_key", index: "{column}_idx", check: "{rule}_check" } })).toBeUndefined();
+});
+
+test("a group cannot take the name of a snippet that names a constraint, and any other name is a group", () => {
+  // The critic's M21-P2-2: a group named pk silently took the pk snippet's place.
+  for (const name of ["table", "pk", "fk", "uq", "check", "idx"]) {
+    expect(problemOf({ version: 1, groups: { [name]: ["a int"] } }), name).toBe(`Its group ${name} has a built-in snippet's name. The names table, pk, fk, uq, check and idx are taken.`);
+  }
+  // The critic's M21-P2-4: a group named __proto__ vanished without a word.
+  const read = parseSchemaConfig('{"version":1,"groups":{"__proto__":["x int"],"toString":["y int"]}}');
+  if ("problem" in read) throw new Error(read.problem);
+  expect(Object.keys(read.config.groups)).toEqual(["audit", "__proto__", "toString"]);
+  expect(Object.entries(read.config.groups).slice(1)).toEqual([["__proto__", ["x int"]], ["toString", ["y int"]]]);
+});

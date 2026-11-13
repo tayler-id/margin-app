@@ -156,3 +156,16 @@ test("outside a sql block nothing is offered", () => {
   const js = "```js\nCREATE TABLE users (id uuid);\nx REFERENCES \n```\n";
   expect(schemaCompletion(js, js.indexOf("REFERENCES ") + 11, defaultDialect)).toBeNull();
 });
+
+test("a comment is what the lexer says it is: two hyphens in a string or a quoted name are text, and a block comment is a comment", () => {
+  // The critic's M21-P2-3, and the block comment that checking it found.
+  const types = ["mood", "bigint", "bigserial", "bit"];
+  expect(labels(column("a text DEFAULT '--', b t§"))?.slice(0, 4)).toEqual(types);
+  expect(labels(column('a text, "odd--name" t§'))?.slice(0, 4)).toEqual(types);
+  expect(at(column("id uuid, -- a note §"))).toBeNull();
+  expect(at(column("id uuid /* a note §"))).toBeNull();
+  expect(at(column("id uuid /* a note\n  on two lines §"))).toBeNull();
+  // Past a comment that has ended, the list is back.
+  expect(labels(column("id uuid, -- a note\n  b t§"))?.slice(0, 4)).toEqual(types);
+  expect(labels(column("id uuid /* a note */ N§"))?.slice(0, 2)).toEqual(["NOT NULL", "PRIMARY KEY"]);
+});

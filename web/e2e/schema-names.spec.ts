@@ -133,3 +133,17 @@ test("the palette lists both commands", async ({ page }) => {
   await page.getByRole("combobox", { name: "Command" }).fill("references");
   await expect(page.getByRole("dialog", { name: "Commands" }).locator(".palette-title")).toHaveText(["Find References"]);
 });
+
+test("⌘-click in the empty space beside a line that ends in a name goes nowhere", async ({ page }) => {
+  // The critic's M21-P3-3: the click was read at the nearest character, which is the name's last.
+  const text = "```sql\nCREATE TABLE teams (id bigint PRIMARY KEY);\nCREATE TABLE users (\n  team_id bigint REFERENCES teams\n);\n```\n";
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Schema.md", epoch: 1, text, profile: "all", selection: { anchor: 0, head: 0 } });
+  await page.locator(".cm-content").focus();
+  const { x, y } = await pointAt(page, "team_id bigint", "teams");
+  await page.keyboard.down("Meta");
+  await page.mouse.click(x + 300, y);
+  await page.keyboard.up("Meta");
+  await page.keyboard.type("X");
+  expect(await noteText(page)).toBe(text.replace("REFERENCES teams\n", "REFERENCES teamsX\n"));
+});

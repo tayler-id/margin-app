@@ -50,11 +50,22 @@ function goTo(view: EditorView, found: Named | null): boolean {
   return true;
 }
 
+/** Whether the pointer is over the text from `from` to `to`, give or take a point. */
+function pointerOn(view: EditorView, { from, to }: { from: number; to: number }, event: MouseEvent): boolean {
+  const start = view.coordsAtPos(from, 1);
+  const end = view.coordsAtPos(to, -1);
+  if (!start || !end) return false;
+  return event.clientX >= start.left - 1 && event.clientX <= end.right + 1 && event.clientY >= Math.min(start.top, end.top) - 1 && event.clientY <= Math.max(start.bottom, end.bottom) + 1;
+}
+
 /** ⌘-click on a name goes to where it is defined. Any other ⌘-click keeps the meaning it had. */
 const click = EditorView.domEventHandlers({
   mousedown(event, view) {
     if (!event.metaKey || event.button !== 0 || event.shiftKey || event.altKey || event.ctrlKey) return false;
-    if (!goTo(view, namedAt(view.state, view.posAtCoords({ x: event.clientX, y: event.clientY }, false)))) return false;
+    // The editor gives the nearest character, which for a click in the empty space beside a line
+    // is the last of the name that ends it. So the pointer must also be on the name's own text.
+    const found = namedAt(view.state, view.posAtCoords({ x: event.clientX, y: event.clientY }, false));
+    if (!found || !pointerOn(view, found.span, event) || !goTo(view, found)) return false;
     event.preventDefault();
     view.focus();
     return true;

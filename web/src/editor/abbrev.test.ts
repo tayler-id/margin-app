@@ -87,3 +87,13 @@ test("a live snippet's field shows no preview, since Tab steps the fields there,
   expect(previews(inside)).toEqual([]);
   expect(previews(after(leaveSnippet, inside))).toEqual([7]);
 });
+
+test("a table: in a line comment is words, not an abbreviation", () => {
+  // The critic's M21-P3-1: Tab after "-- see table:users" did nothing.
+  expect(abbreviationAt(note(sql("-- see table:users§")))).toBeNull();
+  expect(abbreviationAt(note(sql("id uuid, -- then table:users>id:uuid§")))).toBeNull();
+  expect(run(expandAbbreviation, note(sql("-- see table:users§")))).toEqual({ took: false, text: sql("-- see table:users"), said: [] });
+  expect(previews(note(sql("-- see table:users§")))).toEqual([]);
+  // A hyphen or two in the abbreviation's own line elsewhere takes nothing from it.
+  expect(abbreviationAt(note(sql("table:t>a:int§ -- later")))).toEqual({ from: 7, to: 20, text: "table:t>a:int" });
+});

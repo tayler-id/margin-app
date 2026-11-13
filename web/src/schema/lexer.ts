@@ -40,8 +40,12 @@ function stringPrefix(source: string, at: number, end: number): number {
   return 0;
 }
 
-/** Tokens from `start` to `end` with offsets into `source`. Comments and blanks produce none. */
-export function lex(source: string, start = 0, end = source.length): Token[] {
+/**
+ * Tokens from `start` to `end` with offsets into `source`. Comments and blanks produce none.
+ * `ended.comment` is set when `end` falls inside a comment, which only this reading can tell from
+ * two hyphens in a string.
+ */
+export function lex(source: string, start = 0, end = source.length, ended?: { comment: boolean }): Token[] {
   const tokens: Token[] = [];
   let at = start;
   while (at < end) {
@@ -51,7 +55,9 @@ export function lex(source: string, start = 0, end = source.length): Token[] {
       at += 1;
     } else if (character === "-" && source[at + 1] === "-") {
       const line = source.indexOf("\n", at);
-      at = line === -1 || line >= end ? end : line + 1;
+      const open = line === -1 || line >= end;
+      if (open && ended) ended.comment = true;
+      at = open ? end : line + 1;
     } else if (character === "/" && source[at + 1] === "*") {
       let depth = 1;
       at += 2;
@@ -64,6 +70,7 @@ export function lex(source: string, start = 0, end = source.length): Token[] {
           at += 2;
         } else at += 1;
       }
+      if (depth > 0 && ended) ended.comment = true;
     } else if (character === "'") {
       const found = quoted(source, at, end, "'", false);
       tokens.push({ kind: "string", text: source.slice(at, found.end), from: at, to: found.end, open: !found.closed });

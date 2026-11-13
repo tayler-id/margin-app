@@ -33,7 +33,8 @@ export function abbreviationAt(state: EditorState): Abbreviation | null {
   if (!main.empty) return null;
   const line = state.doc.lineAt(main.head);
   const found = abbrevIn(line.text, main.head - line.from);
-  if (!found) return null;
+  // After two hyphens the line is a comment, and "see table:users" there is words.
+  if (!found || line.text.slice(0, found.from).includes("--")) return null;
   const scope = scopeAt(state, line.from + found.to);
   if (scope === null || scope === "prose" || scope.fence !== "sql") return null;
   return { from: line.from + found.from, to: line.from + found.to, text: line.text.slice(found.from, found.to) };

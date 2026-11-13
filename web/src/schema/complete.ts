@@ -53,9 +53,10 @@ const named = (labels: readonly string[]): SchemaOption[] => labels.map((label) 
 export function schemaCompletion(note: string, pos: number, fallback: Dialect): SchemaCompletion | null {
   const block = sqlBlocks(note).find((each) => each.from <= pos && pos <= each.to);
   if (!block) return null;
-  const lineStart = Math.max(block.from, note.lastIndexOf("\n", pos - 1) + 1);
-  if (note.slice(lineStart, pos).includes("--")) return null;
-  const all = lex(note, block.from, pos);
+  // The lexer says whether the caret is in a comment. Two hyphens in a string are not one.
+  const ended = { comment: false };
+  const all = lex(note, block.from, pos, ended);
+  if (ended.comment) return null;
   const statement = all.slice(all.findLastIndex((token) => token.kind === "punct" && token.text === ";") + 1);
   const last = statement.at(-1);
   // A string or a quoted name the caret is in or has just left, which an open one always is, or a number.
