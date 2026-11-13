@@ -277,6 +277,7 @@ export type WebToNative =
   | { type: "pasteImage"; mime: string; base64: string }
   /** Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as the page holds it (M16.8). */
   | { type: "renameHeading"; id: NoteId; epoch: number; text: string; from: number; to: number }
+  | { type: "moveSection"; id: NoteId; epoch: number; text: string; from: number; to: number; body: string; headings: string[] }
   // M22.5: a table or a column of the open note gets a new name. The reply is the open note's edits, as renameHeading's is.
   | { type: "renameSchemaName"; id: NoteId; epoch: number; text: string; kind: "table" | "column"; table: string; from: string; to: string }
   | { type: "perf"; name: string; ms: number }
@@ -730,6 +731,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, mime: r.string("mime"), base64: r.string("base64") });
     case "renameHeading":
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), from: r.wholeNumber("from"), to: r.wholeNumber("to") });
+    case "moveSection":
+      return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), from: r.wholeNumber("from"), to: r.wholeNumber("to"), body: r.string("body"), headings: r.strings("headings") });
     case "renameSchemaName":
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), kind: r.oneOf("kind", renameKinds), table: r.string("table"), from: r.string("from"), to: r.string("to") });
     case "perf":
@@ -1070,6 +1073,11 @@ function decodeEdits(json: unknown, what: string): HeadingRenamed {
 
 export function decodeHeadingRenamed(json: unknown): HeadingRenamed {
   return decodeEdits(json, "renameHeading reply");
+}
+
+/** The reply to moveSection: the open note's edits, in the shape a heading's rename answers (M24.18). */
+export function decodeSectionMoved(json: unknown): HeadingRenamed {
+  return decodeEdits(json, "moveSection reply");
 }
 
 /** The reply to renameSchemaName: the open note's edits, in the shape a heading's rename answers (M22.5). */

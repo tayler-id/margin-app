@@ -287,6 +287,9 @@ import OSLog
         editor.onRenameHeading = { [model, panel] request in
             await model.renameHeading(request) { question in await HeadingRenameSheet.ask(question, over: panel.panel) }
         }
+        editor.onMoveSection = { [model, panel] request in
+            await model.moveSection(request) { question in await MoveSectionSheet.ask(question, over: panel.panel) }
+        }
         editor.onRenameSchemaName = { [model, panel] request in
             await model.renameSchemaName(request) { question in await LinkUpdateAlert.ask(question, over: panel.panel) }
         }

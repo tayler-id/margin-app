@@ -91,6 +91,21 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(reply as? NSDictionary, ["text": "# Plan\n"])
     }
 
+    /// M24.18: a section move goes to the model's move, and its edits go back as they came.
+    func testASectionMoveReachesTheMoveAndThePageHearsItsEdits() async {
+        let host = host()
+        var moves: [MoveSection] = []
+        host.onMoveSection = { request in
+            moves.append(request)
+            return HeadingRenamed(edits: [HeadingRewrite.Edit(from: 11, to: 28, insert: "[[Sizes]]\n")])
+        }
+        host.onRenameHeading = { _ in HeadingRenamed(edits: []) }
+        let (reply, error) = await host.receive(["type": "moveSection", "id": "Notes/Harbour.md", "epoch": 3, "text": "# Harbour\n\n## Sizes\n\nForty.\n", "from": 11, "to": 28, "body": "# Sizes\n\nForty.\n", "headings": ["Sizes"]])
+        XCTAssertNil(error)
+        XCTAssertEqual(moves.map(\.headings), [["Sizes"]])
+        XCTAssertEqual(reply as? NSDictionary, ["edits": [["from": 11, "to": 28, "insert": "[[Sizes]]\n"]]])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

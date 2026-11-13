@@ -102,6 +102,7 @@ final class BridgeFixtureTests: XCTestCase {
             "openLink": .openLink(OpenLink(href: "https://commonmark.org/help/")),
             "openWikiLink": .openWikiLink(OpenWikiLink(target: "Groceries", create: true)),
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
+            "moveSection": .moveSection(MoveSection(id: NoteID(relativePath: "Notes/Harbour.md"), epoch: 3, text: "# Harbour\n\n## Sizes\n\nForty.\n", from: 11, to: 28, body: "# Sizes\n\nForty.\n", headings: ["Sizes"])),
             "renameHeading": .renameHeading(RenameHeading(id: NoteID(relativePath: "Journal/Café.md"), epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10)),
             "renameSchemaName": .renameSchemaName(RenameSchemaName(id: cafe, epoch: 3, text: "```sql\nCREATE TABLE users (id uuid);\n```\n", kind: .table, table: "users", from: "users", to: "people")),
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
@@ -138,7 +139,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "moveSection", "pasteImage", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -184,6 +185,7 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/applyExternalText-refused.json", decodesTo: ApplyResult(applied: false, reason: .unsaved))
         try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [aiSpan]))
         try assertFixture("replies/pasteImage.json", decodesTo: PasteImageResult(relativePath: "attachments/2026-10-25 14.20.03.png"))
+        try assertFixture("replies/moveSection.json", decodesTo: HeadingRenamed(edits: [HeadingRewrite.Edit(from: 11, to: 28, insert: "[[Sizes]]\n")]))
         try assertFixture("replies/renameHeading.json", decodesTo: HeadingRenamed(edits: [HeadingRewrite.Edit(from: 2, to: 10, insert: "Aims"), HeadingRewrite.Edit(from: 18, to: 26, insert: "Aims")]))
         try assertFixture("replies/renameSchemaName.json", decodesTo: SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
         try assertFixture("replies/convertDocument.json", decodesTo: ConvertedDocument(markdown: "# Trip\n\nBring the map.", losses: [ImportLoss(kind: .underline, places: 1)]))

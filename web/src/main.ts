@@ -4,7 +4,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, type RenderedDiagram, decodeAcrossNotes, decodeNotePeek, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, type RenderedDiagram, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -20,6 +20,7 @@ import { openOutline, outlineInNote } from "./editor/outline";
 import { HeadingPathBar, headingPath } from "./editor/breadcrumbs";
 import { TabRow, connectTabs } from "./editor/tabs";
 import { ReferencePane } from "./editor/reference";
+import { connectSectionMove } from "./editor/move-section";
 import { connectReference, referencePicker } from "./editor/reference-list";
 import { connectSchema } from "./editor/import-schema";
 import { connectQuery, runSqlBlock } from "./editor/query";
@@ -186,6 +187,11 @@ connectTemplates({
 });
 
 connectTables({ notice: (text) => showToast(text) });
+connectSectionMove({
+  move: async (text, section) =>
+    decodeSectionMoved(await post({ type: "moveSection", id: current.id, epoch: current.epoch, text, from: section.from, to: section.to, body: section.body, headings: section.headings })).edits,
+  notice: (text) => showToast(text),
+});
 connectImageText({ notice: (text) => showToast(text) });
 connectSchemaNames({ notice: (text) => showToast(text) });
 connectAbbreviations({ notice: (text) => showToast(text) });

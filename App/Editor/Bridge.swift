@@ -555,6 +555,7 @@ enum WebToNative: Equatable, Sendable {
     case openWikiLink(OpenWikiLink)
     case pasteImage(PasteImage)
     case renameHeading(RenameHeading)
+    case moveSection(MoveSection)
     case renameSchemaName(RenameSchemaName)
     case perf(Perf)
     case listNotes
@@ -622,6 +623,19 @@ struct RenameHeading: Codable, Equatable, Sendable {
 /// The reply to renameHeading: the edits the page makes to the open note, none when the user
 /// cancelled or the request was for another opening.
 struct HeadingRenamed: Codable, Equatable, Sendable { var edits: [HeadingRewrite.Edit] }
+
+/// Asks to move the section between `from` and `to` in `text`, the open note as the page holds
+/// it, in UTF-16 offsets, to a note of its own (M24.18). `body` is the new note's text, with its
+/// headings raised, and `headings` the section's headings' text, its own first.
+struct MoveSection: Codable, Equatable, Sendable {
+    var id: NoteID
+    var epoch: Int
+    var text: String
+    var from: Int
+    var to: Int
+    var body: String
+    var headings: [String]
+}
 
 /// Whether a schema rename changes a table's name or one of its columns'.
 enum SchemaNameKind: String, Codable, Equatable, Sendable { case table, column }
@@ -936,6 +950,7 @@ extension WebToNative: Codable {
         case "openWikiLink": self = .openWikiLink(try decodeStrict(OpenWikiLink.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "renameHeading": self = .renameHeading(try decodeStrict(RenameHeading.self, from: decoder, envelope: ["type"]))
+        case "moveSection": self = .moveSection(try decodeStrict(MoveSection.self, from: decoder, envelope: ["type"]))
         case "renameSchemaName": self = .renameSchemaName(try decodeStrict(RenameSchemaName.self, from: decoder, envelope: ["type"]))
         case "perf": self = .perf(try decodeStrict(Perf.self, from: decoder, envelope: ["type"]))
         case "paletteClosed": self = .paletteClosed(try decodeStrict(PaletteClosed.self, from: decoder, envelope: ["type"]))
@@ -985,6 +1000,7 @@ extension WebToNative: Codable {
         case .openWikiLink: "openWikiLink"
         case .pasteImage: "pasteImage"
         case .renameHeading: "renameHeading"
+        case .moveSection: "moveSection"
         case .renameSchemaName: "renameSchemaName"
         case .perf: "perf"
         case .listNotes: "listNotes"
@@ -1025,6 +1041,7 @@ extension WebToNative: Codable {
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .renameHeading(let payload): try payload.encode(to: encoder)
+        case .moveSection(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
         case .listNotes, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break

@@ -11,6 +11,7 @@ import {
   decodeRenderedHTML,
   decodeNativeToWeb,
   decodeHeadingRenamed,
+  decodeSectionMoved,
   decodeSchemaNameRenamed,
   decodePasteImageResult,
   decodeSaveResult,
@@ -115,6 +116,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   openWikiLink: { type: "openWikiLink", target: "Groceries", create: true },
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
   renameHeading: { type: "renameHeading", id: "Journal/Café.md", epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10 },
+  moveSection: { type: "moveSection", id: "Notes/Harbour.md", epoch: 3, text: "# Harbour\n\n## Sizes\n\nForty.\n", from: 11, to: 28, body: "# Sizes\n\nForty.\n", headings: ["Sizes"] },
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
   readClipboard: { type: "readClipboard" },
@@ -165,6 +167,7 @@ describe("bridge fixtures", () => {
     expect(decodeFlushResult(fixture("replies/flush.json"))).toEqual({ id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [aiSpan] });
     expect(decodeFlushResult(fixture("replies/flush-empty.json"))).toBeNull();
     expect(decodePasteImageResult(fixture("replies/pasteImage.json"))).toEqual({ relativePath: "attachments/2026-10-25 14.20.03.png" });
+    expect(decodeSectionMoved(fixture("replies/moveSection.json"))).toEqual({ edits: [{ from: 11, to: 28, insert: "[[Sizes]]\n" }] });
     expect(decodeHeadingRenamed(fixture("replies/renameHeading.json"))).toEqual({ edits: [{ from: 2, to: 10, insert: "Aims" }, { from: 18, to: 26, insert: "Aims" }] });
     // M22.5: the open note's edits for a renamed table or column come back in the same shape.
     expect(decodeSchemaNameRenamed(fixture("replies/renameSchemaName.json"))).toEqual({ edits: [{ from: 20, to: 25, insert: "people" }] });
@@ -213,7 +216,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "moveSection", "pasteImage", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

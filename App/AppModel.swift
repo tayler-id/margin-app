@@ -241,7 +241,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var notesShown = 0
 
     /// The awaits in a delivery where the user can open another note or switch folders.
-    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving, headingLinksRead }
+    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving, headingLinksRead, sectionLinksRead }
     /// Runs at each DeliveryStep, so a test can act as the user there.
     var whileDelivering: (@MainActor (DeliveryStep) async -> Void)?
 
@@ -1570,6 +1570,85 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 _ = try? await editor.send(.notice(Notice(text: text)))
             }
         }
+        return HeadingRenamed(edits: edits.sorted { $0.from < $1.from })
+    }
+
+    /// What the user is asked before a section moves to a note of its own (M24.18): the section's
+    /// heading, the new note's file name, and each note whose links point into the section, by
+    /// title with how many, most first.
+    struct SectionMoveQuestion: Equatable, Sendable {
+        let heading: String
+        let note: String
+        let notes: [LinkCount]
+        var links: Int { notes.reduce(0) { $0 + $1.count } }
+    }
+
+    struct LinkCount: Equatable, Sendable {
+        let title: String
+        let count: Int
+    }
+
+    /// Whether the links into the section follow it. Nil is Cancel.
+    enum SectionMoveAnswer: Equatable, Sendable { case moveAndUpdate, moveOnly }
+
+    /// Moves a section of the open note to a note of its own (M24.18). It counts the links into the
+    /// section, asks, writes the new note in the open note's folder, points the links at it when
+    /// asked to, and answers the open note's edits for the page to make.
+    func moveSection(_ request: MoveSection, ask: (SectionMoveQuestion) async -> SectionMoveAnswer?) async -> HeadingRenamed {
+        let none = HeadingRenamed(edits: [])
+        guard let store, request.id == openNote, request.epoch == epoch, let heading = request.headings.first else { return none }
+        let units = Array(request.text.utf16)
+        guard request.from >= 0, request.from < request.to, request.to <= units.count else { return none }
+        let origin = request.id
+        let folder = (origin.relativePath as NSString).deletingLastPathComponent
+        guard let file = try? await store.freeNoteName(for: heading, in: folder) else { return none }
+        // The note list as it will be, so a link names the new note by its shortest name.
+        let listed = { (new: NoteID) in self.notes + [NoteMeta(id: new, title: (file as NSString).deletingPathExtension, folder: folder, modified: self.now(), size: 0)] }
+        let outside = { (edit: HeadingRewrite.Edit) in edit.to <= request.from || edit.from >= request.to }
+        let own = { (new: NoteID) in SectionMove.retarget(in: request.text, of: origin, origin: origin, moved: request.headings, to: new, among: listed(new)).filter(outside) }
+        let planned = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
+        let counted = own(planned)
+        let others = await store.sectionLinkUpdates(origin: origin, moved: request.headings, to: planned, among: listed(planned), except: origin)
+        let title = { (id: NoteID) in self.notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension }
+        var counts = others.map { LinkCount(title: title($0.note), count: $0.count) } + (counted.isEmpty ? [] : [LinkCount(title: title(origin), count: counted.count)])
+        counts.sort { $0.count != $1.count ? $0.count > $1.count : $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        guard let answer = await ask(SectionMoveQuestion(heading: heading, note: file, notes: counts)) else { return none }
+        // The moved text's links to headings that stayed name the open note.
+        let body = SectionMove.outward(request.body, origin: origin, moved: request.headings, among: listed(planned))
+        let new: NoteID
+        do {
+            new = try await store.create(title: heading, in: folder, text: body)
+        } catch {
+            log.error("could not write the moved section: \(String(describing: error), privacy: .public)")
+            _ = try? await editor.send(.notice(Notice(text: "Margin could not write the new note, so the section stayed where it was.")))
+            return none
+        }
+        var written = [store.root.appendingPathComponent(new.relativePath).path]
+        var edits: [HeadingRewrite.Edit] = []
+        if answer == .moveAndUpdate {
+            edits += own(new)
+            var skipped = 0
+            let updates = await store.sectionLinkUpdates(origin: origin, moved: request.headings, to: new, among: listed(new), except: origin)
+            await reached(.sectionLinksRead)
+            for update in updates {
+                do {
+                    if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) } else { skipped += 1 }
+                } catch {
+                    skipped += 1
+                    log.error("could not update section links in \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+                }
+            }
+            if skipped > 0 {
+                let text = skipped == 1 ? "1 note changed on disk meanwhile and still links to the section's old place." : "\(skipped) notes changed on disk meanwhile and still link to the section's old place."
+                _ = try? await editor.send(.notice(Notice(text: text)))
+            }
+        }
+        await apply(FolderEvents(paths: written, rescan: false), from: store)
+        // The section's place holds a link to the new note, with the line breaks that ended the section and none of its trailing spaces, which would break the line.
+        let section = String(decoding: units[request.from..<request.to], as: UTF16.self)
+        let tail = String(section.reversed().prefix { $0.isWhitespace }.reversed().drop { $0 != "\n" })
+        let link = LinkRoute.wikilinkText(for: new, among: listed(new))
+        edits.append(HeadingRewrite.Edit(from: request.from, to: request.to, insert: link + tail))
         return HeadingRenamed(edits: edits.sorted { $0.from < $1.from })
     }
 

@@ -336,6 +336,11 @@ actor NoteStore {
         return id
     }
 
+    /// The file name `create` would give a note titled `title` in `folder` now, numbered when taken (M24.18).
+    func freeNoteName(for title: String, in folder: String = "") throws -> String {
+        try freeName(NoteName.clean(title), in: folder)
+    }
+
     /// Dates a note's file as the app it came from last changed it, so the list orders imported notes as that app did (M24.111).
     func setModified(_ id: NoteID, _ date: Date) throws {
         try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: try url(for: id).path)
@@ -536,6 +541,24 @@ actor NoteStore {
             let decoded = TextCodec.decode(data)
             guard decoded.readOnlyReason == nil, mentions.contains(where: { decoded.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
             let edits = HeadingRewrite.edits(in: decoded.text, of: meta.id, target: target, from: old, to: new, among: notes)
+            if !edits.isEmpty {
+                updates.append(LinkUpdate(note: meta.id, text: HeadingRewrite.applying(edits, to: decoded.text), count: edits.count, shape: decoded.shape, digest: TextCodec.digest(data)))
+            }
+        }
+        return updates
+    }
+
+    /// The notes whose links point into a section that moved from `origin` to `new` (M24.18), each
+    /// with its text after `SectionMove.retarget`, as `headingLinkUpdates` reads them.
+    func sectionLinkUpdates(origin: NoteID, moved: [String], to new: NoteID, among notes: [NoteMeta], except skipped: NoteID) -> [LinkUpdate] {
+        let title = ((origin.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+        let mentions = [title, title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title]
+        var updates: [LinkUpdate] = []
+        for meta in notes where !meta.isPlaceholder && meta.id != skipped && meta.id != new {
+            guard let url = try? url(for: meta.id), let data = try? coordinatedRead(url) else { continue }
+            let decoded = TextCodec.decode(data)
+            guard decoded.readOnlyReason == nil, mentions.contains(where: { decoded.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
+            let edits = SectionMove.retarget(in: decoded.text, of: meta.id, origin: origin, moved: moved, to: new, among: notes)
             if !edits.isEmpty {
                 updates.append(LinkUpdate(note: meta.id, text: HeadingRewrite.applying(edits, to: decoded.text), count: edits.count, shape: decoded.shape, digest: TextCodec.digest(data)))
             }
