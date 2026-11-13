@@ -1,4 +1,4 @@
-export type DialectId = "postgresql" | "sqlite";
+export type DialectId = "postgresql" | "sqlite" | "mysql";
 
 export type Feature = "nullsNotDistinct" | "columnCompression" | "multirange";
 
@@ -56,6 +56,17 @@ export function parseDialect(text: string): Dialect | undefined {
   return match[1] === undefined ? defaultDialect : held(Number(match[1]));
 }
 
+/** MySQL's type names. `make sql-live` made a table with a column of each in a real MySQL, which took them all and refused uuid. */
+const mysqlTypes = `tinyint smallint mediumint int integer bigint decimal dec numeric fixed float double real bit bool boolean
+  date datetime timestamp time year char varchar binary varbinary tinyblob blob mediumblob longblob tinytext text mediumtext longtext
+  enum set json geometry point linestring polygon multipoint multilinestring multipolygon geometrycollection`.split(/\s+/);
+
+/**
+ * MySQL 8, as a database a schema can be copied for (M22.3). `parseDialect` does not read it, so a
+ * note cannot be marked as MySQL until Margin's reader knows backticks.
+ */
+export const mysqlDialect: Dialect = { id: "mysql", version: 8, types: new Map([...mysqlTypes, "double precision"].map((name): [string, number] => [name, 0])), features: new Map(), maxIdentifier: 64, anyType: false };
+
 export function firstVersion(dialect: Dialect, feature: Feature): number | undefined {
   return dialect.features.get(feature);
 }
@@ -65,10 +76,11 @@ export function hasFeature(dialect: Dialect, feature: Feature): boolean {
   return first !== undefined && first <= dialect.version;
 }
 
-/** Whether a type is built in, by its name as written. An array counts as its element type. */
+/** Whether a type is built in, by its name as written. In PostgreSQL an array counts as its element type, and MySQL has no arrays. */
 export function hasType(dialect: Dialect, name: string): boolean {
   const base = name.toLowerCase().replace(/(?:\[\])+$/, "").replace(/\s+/g, " ").trim();
   if (dialect.anyType) return true;
+  if (dialect.id === "mysql" && /\[\]\s*$/.test(name)) return false;
   const first = dialect.types.get(base);
   return first !== undefined && first <= dialect.version;
 }
@@ -112,5 +124,5 @@ export function typeArrivesLater(dialect: Dialect, name: string): number | undef
 }
 
 export function dialectName(dialect: Dialect): string {
-  return dialect.id === "sqlite" ? "SQLite" : `PostgreSQL ${dialect.version}`;
+  return dialect.id === "sqlite" ? "SQLite" : `${dialect.id === "mysql" ? "MySQL" : "PostgreSQL"} ${dialect.version}`;
 }

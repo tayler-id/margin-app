@@ -1,0 +1,76 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { copiedSchema, translateSchema, type Target } from "./translate";
+import { translateFixtures } from "./translate-fixtures";
+
+const fence = (sql: string): string => "```sql\n" + sql + "\n```\n";
+const targets: readonly Target[] = ["sqlite", "mysql"];
+
+for (const fixture of translateFixtures) {
+  for (const target of targets) {
+    test(`${fixture.name} for ${target}: ${fixture.about}`, () => {
+      expect(translateSchema(fence(fixture.source), target)).toEqual(fixture[target]);
+    });
+  }
+}
+
+test("the fixtures name nine schemas, each with a result for both targets", () => {
+  expect(translateFixtures.map(({ name }) => name)).toEqual(["shop", "types", "counting", "defaults", "constraints", "indexes", "rest", "keyed", "names"]);
+  for (const { name, sqlite, mysql } of translateFixtures) {
+    expect(sqlite.sql.length, name).toBeGreaterThan(0);
+    expect(mysql.sql.length, name).toBeGreaterThan(0);
+  }
+});
+
+test("a note with no table and no index has nothing to copy", () => {
+  expect(translateSchema("Just words.\n", "sqlite")).toBeNull();
+  expect(translateSchema(fence("SELECT 1;"), "mysql")).toBeNull();
+  expect(translateSchema(fence("CREATE TABLE gone (id integer);\nDROP TABLE gone;"), "sqlite")).toBeNull();
+});
+
+test("a table is written once, from every block of the note, with a later block's ALTER TABLE in it", () => {
+  const note = "# Shop\n\n" + fence("CREATE TABLE users (id integer PRIMARY KEY);") + "\nLater.\n\n" + fence("ALTER TABLE users ADD COLUMN email text;\nCREATE INDEX idx_users_email ON users (email);");
+  expect(translateSchema(note, "sqlite")).toEqual({
+    sql: 'CREATE TABLE "users" (\n  "id" INTEGER NOT NULL,\n  "email" TEXT,\n  PRIMARY KEY ("id")\n);\n\nCREATE INDEX "idx_users_email" ON "users" ("email");',
+    losses: [],
+  });
+  // The loss's line is the note's own, counted from 1, here the ALTER TABLE's.
+  expect(translateSchema(note, "mysql")?.losses).toEqual([{ what: "text in a key becomes VARCHAR(255), since MySQL needs a length there", lines: [10] }]);
+});
+
+test("what is copied leads with the losses as comments, each with its lines, or says nothing was lost", () => {
+  const made = translateSchema(fence("CREATE TABLE t (a uuid, b uuid, c timestamptz);"), "mysql");
+  if (!made) throw new Error("nothing was made");
+  expect(copiedSchema(made, "mysql")).toBe(
+    [
+      "-- From PostgreSQL, for MySQL. 2 things changed or left out:",
+      "--   uuid becomes CHAR(36) (line 2).",
+      "--   timestamptz becomes DATETIME(6), which holds no time zone (line 2).",
+      "",
+      "CREATE TABLE `t` (",
+      "  `a` CHAR(36),",
+      "  `b` CHAR(36),",
+      "  `c` DATETIME(6)",
+      ");",
+      "",
+    ].join("\n"),
+  );
+  const clean = translateSchema(fence("CREATE TABLE t (a integer);\nCREATE TABLE u (a uuid);"), "sqlite");
+  if (!clean) throw new Error("nothing was made");
+  expect(copiedSchema({ ...clean, losses: [] }, "sqlite").split("\n")[0]).toBe("-- From PostgreSQL, for SQLite. Nothing was lost.");
+  expect(copiedSchema({ sql: "x", losses: [{ what: "One thing", lines: [3, 9] }] }, "sqlite")).toBe("-- From PostgreSQL, for SQLite. 1 thing changed or left out:\n--   One thing (lines 3, 9).\n\nx\n");
+});
+
+// `make sql-live` runs this file with MARGIN_WRITE_SQL_LIVE set to a folder, and then runs each
+// file in it through the real database. Without it nothing is written.
+test("the fixtures can be written out for the real databases to read", () => {
+  const dir = process.env.MARGIN_WRITE_SQL_LIVE;
+  if (dir === undefined || dir === "") return;
+  mkdirSync(dir, { recursive: true });
+  for (const { name, source, sqlite, mysql } of translateFixtures) {
+    writeFileSync(join(dir, `${name}.source.sql`), `${source}\n`);
+    writeFileSync(join(dir, `${name}.sqlite.sql`), `${sqlite.sql}\n`);
+    writeFileSync(join(dir, `${name}.mysql.sql`), `${mysql.sql}\n`);
+  }
+});

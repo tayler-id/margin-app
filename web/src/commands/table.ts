@@ -29,6 +29,8 @@ export const schemaCommands: readonly CommandSpec[] = [
   { id: "schema.goToDefinition" as CommandId, title: "Go to Definition", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "schema.findReferences" as CommandId, title: "Find References", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "schema.expandAbbreviation" as CommandId, title: "Expand Abbreviation", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "schema.copyAsSQLite" as CommandId, title: "Copy as SQLite", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "schema.copyAsMySQL" as CommandId, title: "Copy as MySQL", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
 ];
 
 /** The answer column's other copies (M14.14). They have no default key, so they live in the palette. */

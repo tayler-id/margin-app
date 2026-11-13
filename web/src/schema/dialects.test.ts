@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { sqlOf } from "../flavors/front-matter";
-import { canonicalType, defaultDialect, dialectName, firstVersion, hasFeature, hasType, parseDialect, sqliteDialect, typeArrivesLater, type Dialect } from "./dialects";
+import { canonicalType, defaultDialect, dialectName, firstVersion, hasFeature, hasType, mysqlDialect, parseDialect, sqliteDialect, typeArrivesLater, type Dialect } from "./dialects";
+import { translateFixtures } from "./translate-fixtures";
 
 const version = (text: string): number | undefined => parseDialect(text)?.version;
 const dialect = (text: string): Dialect => {
@@ -150,5 +151,32 @@ describe("the SQLite dialect", () => {
     expect(hasType(sqliteDialect, "whatever you like")).toBe(true);
     expect(hasType(defaultDialect, "whatever you like")).toBe(false);
     expect(typeArrivesLater(sqliteDialect, "int4multirange")).toBeUndefined();
+  });
+});
+
+describe("MySQL 8 and SQLite 3, which a schema can be copied for (M22.3)", () => {
+  test("each names itself, and MySQL holds names to 64 characters", () => {
+    expect(dialectName(mysqlDialect)).toBe("MySQL 8");
+    expect(dialectName(sqliteDialect)).toBe("SQLite");
+    expect(mysqlDialect).toMatchObject({ id: "mysql", version: 8, maxIdentifier: 64, anyType: false });
+    expect(sqliteDialect).toMatchObject({ id: "sqlite", version: 3, anyType: true });
+  });
+
+  test("MySQL has its own types and not PostgreSQL's, and SQLite takes any word", () => {
+    for (const type of ["int", "BIGINT", "decimal", "double", "datetime", "char", "varchar", "longblob", "text", "json", "boolean", "enum", "double precision"]) expect(hasType(mysqlDialect, type), type).toBe(true);
+    for (const type of ["uuid", "jsonb", "timestamptz", "bytea", "interval", "inet", "serial8", "text[]"]) expect(hasType(mysqlDialect, type), type).toBe(false);
+    expect(hasType(sqliteDialect, "uuid")).toBe(true);
+  });
+
+  test("every type the conversions write for MySQL is one MySQL has", () => {
+    const written = translateFixtures.flatMap(({ mysql }) => [...mysql.sql.matchAll(/^ {2}`(?:[^`]|``)+` ([A-Z]+)/gm)].map((match) => match[1] ?? ""));
+    expect(written.length).toBeGreaterThan(60);
+    expect([...new Set(written)].filter((type) => !hasType(mysqlDialect, type))).toEqual([]);
+  });
+
+  test("a note cannot yet be marked as MySQL, since Margin's reader does not know backticks", () => {
+    expect(parseDialect("mysql")).toBeUndefined();
+    expect(parseDialect("mysql 8")).toBeUndefined();
+    expect(parseDialect("sqlite")).toBe(sqliteDialect);
   });
 });

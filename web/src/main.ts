@@ -23,6 +23,7 @@ import { schemaSource, snippetTables } from "./editor/schema-complete";
 import { schemaConfig, schemaConfigFrom, setSchemaConfig } from "./schema/config";
 import { connectSchemaNames, schemaNames } from "./editor/schema-names";
 import { abbreviations, abbreviationSettingsChanged, connectAbbreviations } from "./editor/abbrev";
+import { connectSchemaCopy } from "./editor/schema-copy";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
@@ -172,6 +173,11 @@ connectTemplates({
 connectTables({ notice: (text) => showToast(text) });
 connectSchemaNames({ notice: (text) => showToast(text) });
 connectAbbreviations({ notice: (text) => showToast(text) });
+connectSchemaCopy({
+  copy: (text) => void post({ type: "copyText", text }),
+  notice: (text) => showToast(text),
+  dialectOf: (note) => sqlOf(note, parseDialect(prefs.sqlDialect) ?? defaultDialect).dialect,
+});
 
 connectQuery({
   target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
