@@ -170,6 +170,13 @@ claim "and EXPLAIN ANALYZE of a SELECT runs there and counts its rows" "BEGIN TR
 claim "outside one, EXPLAIN ANALYZE of an UPDATE changes the rows" "EXPLAIN (ANALYZE, FORMAT JSON) UPDATE sized SET who = -1 WHERE id = 1; SELECT 'changed ' || count(*) FROM sized WHERE who = -1;" "changed 1"
 claim "a statement after an EXPLAIN's semicolon runs as itself" "EXPLAIN (FORMAT JSON) SELECT 1; SELECT 'ran ' || 2;" "ran 2"
 claim "EXPLAIN of an EXPLAIN is a syntax error" "EXPLAIN (FORMAT JSON) EXPLAIN SELECT 1;" 'syntax error at or near "EXPLAIN"'
+# What the cascade rule's explanation says of the other two actions and of the transaction, which
+# the critic's review of M23 found untried.
+setup "CREATE TABLE top (id int PRIMARY KEY); CREATE TABLE held (id int PRIMARY KEY, top int REFERENCES top (id) ON DELETE RESTRICT); CREATE TABLE loose (id int PRIMARY KEY, top int REFERENCES top (id) ON DELETE SET NULL); CREATE TABLE falls (id int PRIMARY KEY, top int REFERENCES top (id) ON DELETE CASCADE);"
+setup "INSERT INTO top VALUES (1), (2), (3); INSERT INTO held VALUES (1, 1); INSERT INTO loose VALUES (1, 2); INSERT INTO falls VALUES (1, 3);"
+claim "ON DELETE RESTRICT refuses the delete while a row still points at it" "DELETE FROM top WHERE id = 1;" 'on table "held"'
+claim "ON DELETE SET NULL keeps the row and empties its key" "DELETE FROM top WHERE id = 2; SELECT 'kept ' || count(*) FROM loose WHERE top IS NULL;" "kept 1"
+claim "a cascade's deletes are in the delete's own transaction, so a rollback brings them back" "BEGIN; DELETE FROM top WHERE id = 3; ROLLBACK; SELECT 'back ' || count(*) FROM falls;" "back 1"
 # What the rules over plans read and say (M23.3). The five plans the kept fixtures were are taken
 # again into $dir/plans, and make review-live then runs the rules over them.
 pg -d postgres -c "CREATE DATABASE plans" > /dev/null 2>&1
@@ -181,6 +188,10 @@ plans "SET work_mem = '64kB'; EXPLAIN (ANALYZE, FORMAT JSON) SELECT id, note FRO
 plans "SET work_mem = '64MB'; EXPLAIN (ANALYZE, FORMAT JSON) SELECT id, note FROM orders ORDER BY note, id;" | grep -v '^SET$' > "$dir/plans/sort-memory.json"
 plans "EXPLAIN (FORMAT JSON) SELECT id FROM orders WHERE user_id = 7;" > "$dir/plans/plain.json"
 plans "EXPLAIN (ANALYZE, FORMAT JSON) SELECT id FROM orders WHERE id = 7;" > "$dir/plans/index.json"
+# The sort rule's explanation says a sort that does not fit is merged from temporary files.
+grep -q '"Sort Method": "external merge"' "$dir/plans/sort.json" && echo "review-live: holds, a sort that does not fit in work_mem is an external merge" || { echo "review-live: FAIL the claim that a sort that does not fit in work_mem is an external merge"; failed=1; }
+grep -q '"Sort Space Type": "Disk"' "$dir/plans/sort.json" && echo "review-live: holds, and it is written to disk" || { echo "review-live: FAIL the claim that such a sort is written to disk"; failed=1; }
+claims=$((claims + 2))
 for plan in estimate sort sort-memory plain index; do
   grep -q '"Node Type"' "$dir/plans/$plan.json" || { echo "review-live: FAIL no plan came for $plan: $(head -2 "$dir/plans/$plan.json" | tr '\n' ' ')"; failed=1; }
 done

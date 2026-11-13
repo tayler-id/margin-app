@@ -92,6 +92,8 @@ test("a table's rows from a connection take the place of the note's workload, an
   expect(titles(sizedNote, observed([["orders", 2400000]], true))[0]).toBe("warning: orders.user_id references users and has no index, and staging holds 2,400,000 rows in orders");
   // The database's small number wins over the note's large one, so the finding is a note again.
   expect(titles(sizedNote, observed([["orders", 40]], true))).toEqual(["info: orders.user_id references users and has no index", "info: orders.user_id is filtered on, and no index starts with it"]);
+  // An empty table says nothing against what the note expects of it, so 0 does not take the place of the note's number.
+  expect(titles(sizedNote, observed([["orders", 0]], true))[0]).toBe("warning: orders.user_id references users and has no index, and this note expects 500,000 rows in orders");
   // A table the connection gave no number for keeps what the note expects.
   expect(titles(sizedNote, observed([["users", 5]], true))[0]).toBe("warning: orders.user_id references users and has no index, and this note expects 500,000 rows in orders");
 });

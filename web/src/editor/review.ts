@@ -1,5 +1,6 @@
 import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
 import { type Command, EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
+import { protectedRanges } from "../ai/protect";
 import { connectionOf } from "../flavors/front-matter";
 import { classify } from "../schema/classify";
 import type { NamingConvention } from "../schema/config";
@@ -24,9 +25,9 @@ export interface ReviewHost {
   /** Whether AI is on. With it off Review sends nothing and offers nothing that would. */
   ai(): boolean;
   /** Asks a model about the selected SQL and a finding in it, and calls `done` with its whole answer (M23.7). */
-  explain(view: EditorView, finding: string, done: (reply: string) => void): void;
+  explain(view: EditorView, finding: string, span: { from: number; to: number }, done: (reply: string) => void): void;
   /** Asks a model to rewrite the selected SQL so a finding no longer holds, as a proposal over it. */
-  propose(view: EditorView, finding: string): void;
+  propose(view: EditorView, finding: string, span: { from: number; to: number }): void;
   /** A connection of this Mac by the name a note gives it, or null when there is none (M23.8). */
   target(connection: string): Promise<QueryTarget | null>;
   /** Runs one statement on a connection. Unconfirmed, the connection is opened read-only. */
@@ -51,8 +52,12 @@ interface Reviewing {
 // A fetched plan's findings all sit on its statement, so the place alone does not tell two of one rule apart.
 const keyOf = ({ finding }: ReviewRow): string => `${finding.rule}@${finding.span.from}:${finding.title}`;
 const noAnswers: ReadonlyMap<string, string> = new Map();
-/** What a model is told of a finding: its title, and its rule's own words. */
-const told = ({ finding }: ReviewRow): string => `${finding.title}. ${finding.explanation}`;
+/**
+ * What a model is told of a finding: its title, and its rule's own words. A title can name a
+ * table of another statement, or what a database gave, so in a note that protects any passage the
+ * title stays and only the rule's words go with the statement.
+ */
+const told = (state: EditorState, { finding }: ReviewRow): string => (protectedRanges(state.doc.toString()).length > 0 ? finding.explanation : `${finding.title}. ${finding.explanation}`);
 
 const setReview = StateEffect.define<Reviewing | null>();
 
@@ -213,7 +218,8 @@ function createList(view: EditorView): Panel {
       view.focus();
     },
     close,
-    stale: (update) => update.startState.field(reviewField) !== update.state.field(reviewField) || update.startState.field(liveField) !== update.state.field(liveField),
+    // The folder's naming changes under a note that does not, and the list is told by what it last read with.
+    stale: (update) => update.startState.field(reviewField) !== update.state.field(reviewField) || update.startState.field(liveField) !== update.state.field(liveField) || (host !== undefined && read !== undefined && read.naming !== host.naming()),
     actions: [
       {
         label: "Explain",
@@ -230,7 +236,7 @@ function createList(view: EditorView): Panel {
           // The run's box hangs under the statement, with its Stop and with Claude's question, so the statement comes into view.
           view.dispatch({ selection: EditorSelection.range(statement.span.from, statement.span.to), effects: EditorView.scrollIntoView(statement.span.to, { y: "center" }) });
           const asked = view.state.doc;
-          host.explain(view, told(row), (reply) => {
+          host.explain(view, told(view.state, row), statement.span, (reply) => {
             const said = reply.trim();
             const now = view.state.field(reviewField);
             // The answer is about the statement as it was sent, and its row is found by where the finding was.
@@ -267,7 +273,7 @@ function createList(view: EditorView): Panel {
         label: "Dismiss",
         keys: "\u2318D",
         pressed: (event) => event.key.toLowerCase() === "d" && event.metaKey && !event.altKey && !event.shiftKey,
-        // A finding in a plan is in no statement, and a SQL comment has no place in json.
+        // A finding in a plan pasted into the note is in no statement, and a SQL comment has no place in json.
         offered: ({ finding }) => !view.state.readOnly && statementOf(reviewedOf(view.state).model, finding) !== undefined,
         run: ({ finding }) => {
           const asked = view.state;
@@ -304,7 +310,7 @@ function createList(view: EditorView): Panel {
           // The proposal is M25's, over the statement in the note, so the list gives way to it.
           view.dispatch({ selection: EditorSelection.range(statement.span.from, statement.span.to), effects: [setReview.of(null), EditorView.scrollIntoView(statement.span.from, { y: "center" })] });
           view.focus();
-          host.propose(view, told(row));
+          host.propose(view, told(view.state, row), statement.span);
         },
       },
     ],

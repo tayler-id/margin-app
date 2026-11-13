@@ -379,7 +379,9 @@ test("Review picked the statement and not the user, so Claude gets it only after
   await receive(page, { type: "setAI", enabled: true, claude });
   await page.keyboard.press("Alt+Enter");
   await expect(proposal(page)).toContainText("Before this leaves your Mac");
-  await expect(proposal(page)).toContainText("Claude gets this selection, 10 words, an estimated cost of");
+  // The finding goes with the statement, so the question names it and counts its words too.
+  const words = 10 + noKey.split(/\s+/).filter(Boolean).length;
+  await expect(proposal(page)).toContainText(`Claude gets this selection and the finding, ${words} words, an estimated cost of`);
   expect(await runs(page)).toEqual([]);
   await proposal(page).getByRole("button", { name: "Send" }).click();
   expect(await runs(page)).toEqual([{ type: "aiRun", run: 1, command: "ai.explainFinding", scope: "selection", text: logsTable, detail: noKey }]);
@@ -388,7 +390,7 @@ test("Review picked the statement and not the user, so Claude gets it only after
   await expect(page.locator(".cm-review-ai p")).toHaveText("A log still needs a key.");
   await expect(proposal(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Propose Fix" }).click();
-  await expect(proposal(page)).toContainText("Claude gets this selection, 10 words, an estimated cost of");
+  await expect(proposal(page)).toContainText(`Claude gets this selection and the finding, ${words} words, an estimated cost of`);
   expect(await runs(page)).toHaveLength(1);
   await proposal(page).getByRole("button", { name: "Cancel" }).click();
   await expect(proposal(page)).toHaveCount(0);
@@ -508,4 +510,69 @@ test("⇧⌘↩ on a finding that has a fix of its own proposes one and applies 
   await expect(proposal(page)).toBeVisible();
   expect((await runs(page)).map((run) => (run as { command: string }).command)).toEqual(["ai.proposeFix"]);
   expect(await text()).toBe(aiNote);
+});
+
+// M23.F1, from the critic's review of M23.
+
+const cascadeWords =
+  "One DELETE on the first table removes rows in every table down the chain, in one transaction, with nothing in the statement to say so. A long chain makes a small delete slow and a wrong one hard to see until the rows are gone. Break the chain where the rows have a life of their own: ON DELETE RESTRICT makes the caller remove them first, and SET NULL keeps them.";
+
+test("a finding's title can name a table of another statement, so in a note that protects any passage only the rule's own words go with the statement", async ({ page }) => {
+  const open = "CREATE TABLE a (id int PRIMARY KEY);";
+  const kept = "CREATE TABLE b (id int PRIMARY KEY, a int REFERENCES a (id) ON DELETE CASCADE);\nCREATE TABLE c (id int PRIMARY KEY, b int REFERENCES b (id) ON DELETE CASCADE);\nCREATE TABLE d (id int PRIMARY KEY, c int REFERENCES c (id) ON DELETE CASCADE);";
+  await reviewWith(page, fence(open) + "<!-- margin:protect -->\n" + fence(kept) + "<!-- /margin:protect -->\n", true);
+  await page.getByRole("combobox", { name: "Filter findings" }).fill("cascades");
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText("A delete from a cascades through b and c to d");
+  await page.keyboard.press("Alt+Enter");
+  // b, c and d are in the protected block, and the statement that goes holds none of them.
+  await expect.poll(() => runs(page)).toEqual([{ type: "aiRun", run: 1, command: "ai.explainFinding", scope: "selection", text: open, detail: cascadeWords }]);
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  await page.getByRole("button", { name: "Propose Fix" }).click();
+  await expect.poll(async () => (await runs(page)).at(-1)).toEqual({ type: "aiRun", run: 2, command: "ai.proposeFix", scope: "selection", text: open, detail: cascadeWords });
+});
+
+test("the statement goes by its place, so a click between Explain and the send changes nothing of what is sent", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 700 });
+  await openEditorPage(page);
+  // Native's answer about the folder's AI rules is held back, as a slow disk would hold it.
+  await page.evaluate(() => {
+    const scope = window as unknown as { __release?: () => void; webkit: { messageHandlers: { margin: { postMessage(message: { type: string }): unknown } } } };
+    const margin = scope.webkit.messageHandlers.margin;
+    const original = margin.postMessage;
+    margin.postMessage = (message) => {
+      const sent = original(message);
+      if (message.type !== "aiPrepare") return sent;
+      return new Promise((answer) => {
+        scope.__release = () => answer(sent);
+      });
+    };
+  });
+  await receive(page, { type: "openDocument", id: "Shop.md", epoch: 1, text: "# Shop\n\nSome words here.\n\n" + aiNote, profile: "all" });
+  await receive(page, { type: "setAI", enabled: true });
+  await page.locator(".cm-line").first().waitFor();
+  await page.locator(".cm-content").focus();
+  await receive(page, { type: "runCommand", name: "schema.review" });
+  await page.keyboard.press("Alt+Enter");
+  await page.locator(".cm-line", { hasText: "Some words here." }).click();
+  await page.evaluate(() => (window as unknown as { __release(): void }).__release());
+  await expect.poll(() => runs(page)).toEqual([{ type: "aiRun", run: 1, command: "ai.explainFinding", scope: "selection", text: logsTable, detail: noKey }]);
+  // An edit in that time moves the statement, so the next run's place is no longer its own and nothing goes.
+  await page.getByRole("combobox", { name: "Filter findings" }).focus();
+  await page.keyboard.press("Alt+Enter");
+  await page.keyboard.press("Alt+Enter");
+  await page.locator(".cm-line", { hasText: "Some words here." }).click();
+  await page.keyboard.type("More. ");
+  await page.evaluate(() => (window as unknown as { __release(): void }).__release());
+  await page.waitForTimeout(400);
+  expect(await runs(page)).toHaveLength(1);
+});
+
+test("the open list follows the folder's naming when its file changes, with no edit to the note", async ({ page }) => {
+  await review(page, fence("CREATE TABLE users (id bigint, CONSTRAINT users_pkey PRIMARY KEY (id));"));
+  await expect(rows(page)).toHaveCount(0);
+  await receive(page, { type: "schemaConfig", text: '{"version": 1, "naming": {"pk": "pk_{table}"}}' });
+  await expect.poll(() => shown(page)).toEqual([["Names", "i Note  users_pkey would be pk_users by this folder's naming", "Structural · line 2"]]);
+  await receive(page, { type: "schemaConfig", text: '{"version": 1}' });
+  await expect(rows(page)).toHaveCount(0);
 });

@@ -93,14 +93,18 @@ function scopeFor(state: EditorView["state"], reads: AIShape["reads"]): AIScope 
 }
 
 /** The answer comes before the note is read, so what goes is what the note holds once it arrives. */
-async function start(view: EditorView, command: string, detail?: string, read?: AIContextRow, done?: (view: EditorView, reply: string) => boolean): Promise<void> {
+async function start(view: EditorView, command: string, detail?: string, read?: AIContextRow, done?: (view: EditorView, reply: string) => boolean, span?: { from: number; to: number }): Promise<void> {
+  const asked = view.state.doc;
   const prepared = await host?.prepare();
   if (prepared === undefined) return;
+  // A place given with the run is a place in the note as it was. After an edit it is somewhere else, so nothing goes.
+  if (span && view.state.doc !== asked) return;
   const { refusal } = prepared;
   const context = [...prepared.context, ...(read ? [read] : [])];
   stopRun(view);
   const shape = aiShapes[command];
-  const scope = scopeFor(view.state, shape?.reads);
+  // A run for a place reads that place, whatever is selected by the time native has answered.
+  const scope = span ? { kind: "selection" as const, ...span } : scopeFor(view.state, shape?.reads);
   if (scope === null) {
     const { head } = view.state.selection.main;
     view.dispatch({ effects: [openProposal.of({ run: nextRun, from: head, to: head }), endProposal.of({ run: nextRun, finish: { kind: "failed", reason: "Put the caret in a code block or equation." } })] });
@@ -118,7 +122,7 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
     below: { ...below(doc, to), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
     title: { ...titleLanding(doc), flagsOf: () => [] },
     popover: { ...below(doc, to), flagsOf: () => [], popover: true },
-    list: { from: view.state.selection.main.head, to: view.state.selection.main.head, frame: () => "", popover: true, onDone: done ?? (command === "ai.checkAgainst" ? showChecks : showFindings), ...(shape?.waiting === undefined ? {} : { waiting: shape.waiting }) },
+    list: { from: span?.to ?? view.state.selection.main.head, to: span?.to ?? view.state.selection.main.head, frame: () => "", popover: true, onDone: done ?? (command === "ai.checkAgainst" ? showChecks : showFindings), ...(shape?.waiting === undefined ? {} : { waiting: shape.waiting }) },
   };
   const landing = landings[shape?.lands ?? "over"];
   const check = shape?.check;
@@ -219,22 +223,23 @@ export async function endRun(view: EditorView, end: { run: number; finish: AIFin
 
 /**
  * Runs a command for something that is not the note's own text (M23.7): Review's question about a
- * finding, over the statement Review selected, with the finding as the detail. `done` gets the
- * whole reply when the command answers outside the note, and a command that proposes needs none.
- * It goes the way every run goes, so the folder's rules, protected text and what Claude is shown
- * to get all hold.
+ * finding, over the statement at `span`, with the finding as the detail. `done` gets the whole
+ * reply when the command answers outside the note, and a command that proposes needs none. It
+ * goes the way every run goes, so the folder's rules, protected text and what Claude is shown to
+ * get all hold. The finding is named in that question and its words are counted, since it goes too.
  */
-export function runFor(view: EditorView, command: string, detail: string, done?: (reply: string) => void): void {
+export function runFor(view: EditorView, command: string, detail: string, span: { from: number; to: number }, done?: (reply: string) => void): void {
   void start(
     view,
     command,
     detail,
-    undefined,
+    { title: "the finding", words: detail.split(/\s+/).filter(Boolean).length, bytes: new TextEncoder().encode(detail).length },
     done &&
       ((_view, reply) => {
         done(reply);
         return true;
       }),
+    span,
   );
 }
 

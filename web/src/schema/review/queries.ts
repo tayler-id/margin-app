@@ -5,7 +5,7 @@ import { keyOf } from "../parse";
 import { declaredUnread } from "../rules/walk";
 import { everyGroup, groupsOf, isGroup, isPunct, refAt, refBefore, sourcesOf, verbOf, withNames, word, type ColumnRef, type Group, type Item, type Source } from "./query";
 import type { ReviewFinding, ReviewInput, ReviewRule, ReviewRuleId } from "./rule";
-import { indexesOf, named, nullable, sized } from "./walk";
+import { indexesOf, named, nullable, settledTables, sized } from "./walk";
 
 /** One query of the note as its groups, with what its rules ask more than once. */
 interface Query {
@@ -132,32 +132,47 @@ export const limitNoOrder = queryRule(
     }),
 );
 
+/** The words that end what stands after FROM. */
+const afterFrom = new Set("WHERE GROUP ORDER LIMIT OFFSET UNION EXCEPT INTERSECT HAVING WINDOW FOR FETCH RETURNING".split(" "));
+
 export const selectStar = queryRule(
   "select-star",
-  "SELECT * in a query, other than under EXISTS.",
+  "SELECT * that reads a table, other than under EXISTS.",
   "SELECT * reads every column the table has now and every one added later, so the query's result changes when the table does, and columns travel that nobody reads. Name the columns the query needs. Under EXISTS the list is not what is asked for, and count(*) counts rows, so neither is raised.",
-  ({ groups }, { note, model }) =>
-    groups.flatMap((group): Made[] => {
+  ({ root, groups }, { note, model }) => {
+    const withs = withNames(root);
+    const settled = new Set(settledTables(model).map(({ key }) => key));
+    return groups.flatMap((group): Made[] => {
       const verb = verbOf(group);
       if (verb?.verb !== "SELECT" || word(group.before) === "EXISTS") return [];
       const { items } = group;
       const words = ownWords(group);
       const from = words.indexOf("FROM", verb.at);
       const end = from < 0 ? items.length : from;
-      const sources = sourcesOf(group, note);
-      const only = sources.length === 1 ? sources[0] : undefined;
-      const table = only && model.tables.get(only.key);
+      // A WITH's query is no table, and its name hides a table of the same name. A subquery and a function are passed over already.
+      const sources = sourcesOf(group, note).filter(({ key }) => !withs.has(key));
+      // What stands after FROM, as far as the next clause. One table alone there is all the star reads.
+      const until = items.findIndex((item, at) => at > from && afterFrom.has(word(item) ?? ""));
+      const inFrom = from < 0 ? [] : items.slice(from + 1, until < 0 ? items.length : until);
+      const only = sources.length === 1 && inFrom.every((item) => !isGroup(item) && !isPunct(item, ",") && word(item) !== "JOIN") ? sources[0] : undefined;
+      // The note holds every column of a table it defines whole. One that takes columns from a parent, or that an ALTER TABLE it cannot read touched, may have more.
+      const table = only && settled.has(only.key) ? model.tables.get(only.key) : undefined;
       return items.slice(0, end).flatMap((item, at): Made[] => {
         if (at <= verb.at || isGroup(item) || !isPunct(item, "*")) return [];
         const before = items[at - 1];
         const starts = at - 1 === verb.at || word(before) === "DISTINCT" || word(before) === "ALL" || isPunct(before, ",");
         if (!starts && !isPunct(before, ".")) return [];
+        // Over a WITH's query, a subquery or a function the star reads the columns that names, and none is added later.
+        const owner = items[at - 2];
+        const ofTable = owner !== undefined && !isGroup(owner) && (owner.kind === "word" || owner.kind === "quoted") && sources.some(({ called }) => called === keyOf([owner]));
+        if (starts ? from >= 0 && sources.length === 0 : !ofTable) return [];
         // With one table that the note defines, and * as the whole list, the fix is that table's columns.
         const whole = starts && at - 1 === verb.at && at + 1 === end;
         const fix = table && whole ? [{ from: item.from, to: item.to, insert: table.columns.map(({ nameSpan }) => note.slice(nameSpan.from, nameSpan.to)).join(", ") }] : undefined;
         return [{ severity: "info", title: `SELECT * takes every column${only ? ` of ${only.text}` : ""}, and any added later`, span: { from: item.from, to: item.to }, ...(fix ? { fix } : {}) }];
       });
-    }),
+    });
+  },
 );
 
 /** The words that end the conditions a WHERE or an ON began. */

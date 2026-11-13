@@ -346,7 +346,7 @@ It offers no fix, since no one answer is right every time.
 
 ## select-star
 
-SELECT * in a query, other than under EXISTS.
+SELECT * that reads a table, other than under EXISTS.
 
 Listed under queries. Its evidence is inferred, which means it follows from the note's text and from how the database works.
 

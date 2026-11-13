@@ -213,6 +213,31 @@ test("a star in a select list is raised, and the fix is offered when it is the w
   expect(said("select-star", "SELECT id FROM users WHERE id IN (SELECT * FROM orders);")).toEqual([["*", "SELECT * takes every column of orders, and any added later"]]);
 });
 
+test("a star over a WITH's query, a subquery or a function reads no table, and the fix is offered only for one table the note holds whole", () => {
+  const every = "SELECT * takes every column, and any added later";
+  const what = (text: string) => found("select-star", text).map(({ title, fixed }) => [title, fixed]);
+  // A WITH's name hides a table of the same name, and the star reads what the WITH's query names.
+  expect(said("select-star", "CREATE TABLE orders (id int PRIMARY KEY, a int, b int);\nWITH orders AS (SELECT 1 AS z) SELECT * FROM orders;")).toEqual([]);
+  expect(said("select-star", "WITH x AS (SELECT 1 AS a) SELECT * FROM x;")).toEqual([]);
+  expect(said("select-star", "WITH x AS (SELECT 1 AS a) SELECT x.* FROM x;")).toEqual([]);
+  expect(said("select-star", "SELECT * FROM (SELECT 1 AS a) AS s;")).toEqual([]);
+  expect(said("select-star", "SELECT s.* FROM (SELECT 1 AS a) AS s;")).toEqual([]);
+  expect(said("select-star", "SELECT * FROM generate_series(1, 3) AS n;")).toEqual([]);
+  // Beside a table the star still takes the table's columns, and the columns of the other are not the note's to list.
+  const beside = "CREATE TABLE orders (id int PRIMARY KEY, a int);\n";
+  expect(what(beside + "SELECT * FROM orders o, (SELECT 1 AS z) s;")).toEqual([[every, undefined]]);
+  expect(what(beside + "SELECT * FROM orders o JOIN (SELECT 1 AS z) s ON true;")).toEqual([[every, undefined]]);
+  expect(what(beside + "WITH x AS (SELECT 1 AS z) SELECT * FROM orders, x;")).toEqual([[every, undefined]]);
+  expect(what(beside + "SELECT o.* FROM orders o, (SELECT 1 AS z) s;")).toEqual([[every, undefined]]);
+  // A table that takes columns from a parent may hold more than the note shows, so its columns are not listed for it.
+  expect(what("CREATE TABLE p (id int, a int);\nCREATE TABLE orders (b int) INHERITS (p);\nSELECT * FROM orders;")).toEqual([["SELECT * takes every column of orders, and any added later", undefined]]);
+  // One table the note holds whole keeps its fix, with a schema, an alias and other clauses after it.
+  expect(found("select-star", beside + "SELECT * FROM public.orders AS o WHERE o.id IN (1, 2) ORDER BY a, id;")[0]?.fixed).toBe(beside + "SELECT id, a FROM public.orders AS o WHERE o.id IN (1, 2) ORDER BY a, id;");
+  // A comma after the FROM's own part is another clause's, with no WHERE between them.
+  expect(found("select-star", beside + "SELECT * FROM orders ORDER BY a, id;")[0]?.fixed).toBe(beside + "SELECT id, a FROM orders ORDER BY a, id;");
+  expect(found("select-star", beside + "SELECT * FROM orders UNION SELECT 1, 2;")[0]?.fixed).toBe(beside + "SELECT id, a FROM orders UNION SELECT 1, 2;");
+});
+
 test("a column is filtered or joined on wherever it is compared, on either side, and each is told once", () => {
   const filtered = (table: string, column: string): string => `${table}.${column} is filtered on, and no index starts with it`;
   expect(said("filter-no-index", "SELECT id FROM orders WHERE user_id = $1 AND user_id > 0;")).toEqual([["user_id", filtered("orders", "user_id")]]);

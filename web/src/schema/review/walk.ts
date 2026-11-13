@@ -25,11 +25,12 @@ const large = 100000;
 /**
  * What a table's size makes of a finding that depends on it: a warning that says the number it
  * went by and where the number is from, or the note it was. A connection's number goes before the
- * note's own (M23.8), since it is the table as it is.
+ * note's own (M23.8), since it is the table as it is. An empty table says nothing against what
+ * the note expects of it, so a connection's 0 leaves the note's number in force.
  */
 export function sized({ workload, observed }: Pick<ReviewInput, "workload" | "observed">, table: Table): { severity: "info" | "warning"; said: string } {
   const held = observed?.rows.get(table.key);
-  if (observed && held !== undefined) return held > large ? { severity: "warning", said: `, and ${observed.source} holds ${observed.exact ? "" : "about "}${count(held)} rows in ${table.name}` } : { severity: "info", said: "" };
+  if (observed && held !== undefined && held > 0) return held > large ? { severity: "warning", said: `, and ${observed.source} holds ${observed.exact ? "" : "about "}${count(held)} rows in ${table.name}` } : { severity: "info", said: "" };
   const expected = workload?.get(table.key);
   return expected !== undefined && expected > large ? { severity: "warning", said: `, and this note expects ${count(expected)} rows in ${table.name}` } : { severity: "info", said: "" };
 }
