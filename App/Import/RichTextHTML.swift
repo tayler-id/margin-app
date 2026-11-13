@@ -4,6 +4,8 @@ import AppKit
 struct ImportLoss: Equatable, Sendable, Codable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case color, highlight, underline, raised, alignment, mergedCells, embedded, images
+        /// What only Margin's own reading of a Word file can see (M24.101).
+        case comments, trackedChanges, headersFooters
     }
 
     var kind: Kind
@@ -16,6 +18,33 @@ struct ImportedImage: Equatable, Sendable {
     var mime: String
 }
 
+/// The lists that are open while HTML is written, outermost first, as whether each is numbered.
+struct HTMLLists {
+    private var open: [Bool] = []
+
+    /// What closes the lists deeper than `depth`.
+    mutating func close(to depth: Int = 0) -> String {
+        var html = ""
+        while open.count > depth {
+            html += "</li>\n\(open.removeLast() ? "</ol>" : "</ul>")\n"
+        }
+        return html
+    }
+
+    /// What opens an item `depth` lists deep, from 1. The item is left open, for a list that may come inside it.
+    mutating func item(depth: Int, ordered: Bool) -> String {
+        var html = close(to: depth)
+        if open.count == depth, open.last != ordered { html += close(to: depth - 1) }
+        if open.count == depth { html += "</li>\n" }
+        while open.count < depth {
+            if !open.isEmpty { html += "\n" }
+            html += ordered ? "<ol>\n" : "<ul>\n"
+            open.append(ordered)
+        }
+        return html + "<li>"
+    }
+}
+
 /// Rich text as plain HTML the page's converter reads, with what was dropped on the way.
 struct RichTextHTML: Equatable, Sendable {
     var html: String
@@ -24,8 +53,14 @@ struct RichTextHTML: Equatable, Sendable {
     /// How many headings were worked out from text size.
     var headings: Int
 
+    /// The kinds of image the attachments folder takes, by file name extension.
+    static let imageTypes = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "tiff": "image/tiff", "tif": "image/tiff", "heic": "image/heic", "webp": "image/webp"]
+
     /// A heading is a line set this much larger than most of the text, since macOS's reader never marks one.
-    private static let headingRatio = 1.15
+    static let headingRatio = 1.15
+
+    /// A list mark typed into the text, as macOS writes one: a tab, a bullet or a number, a tab. The first group is the bullet.
+    static let typedMark = try? NSRegularExpression(pattern: "^\\t(?:([\\u2022\\u25e6\\u25aa\\u2023\\u2043-])|\\d+[.)]?)\\t")
 
     static func convert(_ text: NSAttributedString) -> RichTextHTML {
         var writer = Writer(text: text)
@@ -51,8 +86,7 @@ struct RichTextHTML: Equatable, Sendable {
         var images: [ImportedImage] = []
         var headings = 0
         private var counts: [ImportLoss.Kind: Int] = [:]
-        /// The lists that are open, outermost first, as whether each is numbered.
-        private var lists: [Bool] = []
+        private var lists = HTMLLists()
         private var code: [String] = []
 
         init(text: NSAttributedString) { self.text = text }
@@ -64,8 +98,6 @@ struct RichTextHTML: Equatable, Sendable {
         private var string: NSString { text.string as NSString }
 
         private static let bullets: Set<NSTextList.MarkerFormat> = [.box, .check, .circle, .diamond, .disc, .hyphen, .square]
-        /// A list mark as macOS's reader leaves it in the text: a tab, the mark, a tab.
-        private static let mark = try? NSRegularExpression(pattern: "^\\t(?:([\\u2022\\u25e6\\u25aa\\u2023\\u2043-])|\\d+[.)]?)\\t")
 
         private func paragraphs() -> [Paragraph] {
             var found: [Paragraph] = []
@@ -78,7 +110,7 @@ struct RichTextHTML: Equatable, Sendable {
                 let style = text.attribute(.paragraphStyle, at: whole.location, effectiveRange: nil) as? NSParagraphStyle
                 var list: (depth: Int, ordered: Bool)?
                 if let last = style?.textLists.last { list = (style?.textLists.count ?? 1, !Self.bullets.contains(last.markerFormat)) }
-                if let match = Self.mark?.firstMatch(in: text.string, range: range) {
+                if let match = RichTextHTML.typedMark?.firstMatch(in: text.string, range: range) {
                     if list == nil { list = (1, match.range(at: 1).location == NSNotFound) }
                     range = NSRange(location: NSMaxRange(match.range), length: NSMaxRange(range) - NSMaxRange(match.range))
                 }
@@ -180,23 +212,14 @@ struct RichTextHTML: Equatable, Sendable {
             code = []
         }
 
-        private mutating func closeLists(to depth: Int = 0) {
-            while lists.count > depth {
-                html += "</li>\n\(lists.removeLast() ? "</ol>" : "</ul>")\n"
-            }
+        private mutating func closeLists() {
+            html += lists.close()
         }
 
         private mutating func item(_ paragraph: Paragraph, depth: Int, ordered: Bool) {
-            closeLists(to: depth)
-            if lists.count == depth, lists.last != ordered { closeLists(to: depth - 1) }
-            if lists.count == depth { html += "</li>\n" }
-            while lists.count < depth {
-                if !lists.isEmpty { html += "\n" }
-                html += ordered ? "<ol>\n" : "<ul>\n"
-                lists.append(ordered)
-            }
+            html += lists.item(depth: depth, ordered: ordered)
             aligned(paragraph)
-            html += "<li>\(inline(paragraph.range))"
+            html += inline(paragraph.range)
         }
 
         private mutating func table(_ cells: [Paragraph], of table: NSTextTable) {
@@ -222,8 +245,6 @@ struct RichTextHTML: Equatable, Sendable {
             return out
         }
 
-        private static let imageTypes = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "tiff": "image/tiff", "tif": "image/tiff", "heic": "image/heic", "webp": "image/webp"]
-
         private mutating func inline(_ range: NSRange, heading: Bool = false) -> String {
             var out = ""
             var kept: [ImportedImage] = []
@@ -232,7 +253,7 @@ struct RichTextHTML: Equatable, Sendable {
             text.enumerateAttributes(in: range) { attributes, run, _ in
                 if let attachment = attributes[.attachment] as? NSTextAttachment {
                     let wrapper = attachment.fileWrapper
-                    let type = Self.imageTypes[((wrapper?.preferredFilename ?? wrapper?.filename ?? "") as NSString).pathExtension.lowercased()]
+                    let type = RichTextHTML.imageTypes[((wrapper?.preferredFilename ?? wrapper?.filename ?? "") as NSString).pathExtension.lowercased()]
                     if let type, let data = wrapper?.regularFileContents {
                         out += "<img src=\"margin-import:\(first + kept.count)\" alt=\"\">"
                         kept.append(ImportedImage(data: data, mime: type))

@@ -54,6 +54,17 @@ final class ImportReportTests: XCTestCase {
         }
     }
 
+    func testAWordFileMarginReadItselfHasNoSuchLineAndItsOwnCountsAreNamed() {
+        let document = ImportedDocument(reader: .word, body: "", losses: [ImportLoss(kind: .embedded, places: 1), ImportLoss(kind: .comments, places: 1), ImportLoss(kind: .trackedChanges, places: 3), ImportLoss(kind: .headersFooters, places: 2)])
+        XCTAssertEqual(ImportReport.callout(file: "Plan.docx", original: "attachments/Plan.docx", document: document, pageLosses: []), """
+        > [!note] Imported from Plan.docx
+        > Not kept: fonts, sizes and layout, 1 embedded item, 1 comment, 3 tracked changes, with what was taken out left out, 2 page headers and footers.
+        > The original is [Plan.docx](attachments/Plan.docx).
+        """)
+        let one = ImportedDocument(reader: .word, body: "", losses: [ImportLoss(kind: .comments, places: 2), ImportLoss(kind: .trackedChanges, places: 1), ImportLoss(kind: .headersFooters, places: 1)])
+        XCTAssertEqual(ImportReport.callout(file: "a.docx", original: "attachments/a.docx", document: one, pageLosses: []).components(separatedBy: "\n")[1], "> Not kept: fonts, sizes and layout, 2 comments, 1 tracked change, with what was taken out left out, 1 page header or footer.")
+    }
+
     func testAFileNameCannotBreakOutOfTheCalloutOrItsLink() {
         XCTAssertEqual(ImportReport.callout(file: "a [b] c.rtf", original: "attachments/a%20[b]%20c.rtf", document: ImportedDocument(reader: .macOS, body: ""), pageLosses: []), """
         > [!note] Imported from a \\[b\\] c.rtf

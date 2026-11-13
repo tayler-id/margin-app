@@ -1156,7 +1156,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if document.reader != .plainText {
             guard let answer = try await editor.send(.convertDocument(ConvertDocument(html: document.body))) else { throw ImportFailed() }
             let converted = try decodeReply(ConvertedDocument.self, from: answer)
-            var markdown = converted.markdown
+            var markdown = document.reader == .word ? WordDocument.footnoted(converted.markdown) : converted.markdown
             for (index, image) in document.images.enumerated() {
                 let path = try await store.writeAttachment(image.data, mime: image.mime, at: now())
                 markdown = markdown.replacingOccurrences(of: "(margin-import:\(index))", with: "(\(ImportReport.link(fromFolder: folder, to: path)))")

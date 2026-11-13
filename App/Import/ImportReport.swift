@@ -26,6 +26,9 @@ enum ImportReport {
         case .mergedCells: return "\(places) merged table \(one ? "cell" : "cells")"
         case .embedded: return "\(places) embedded \(one ? "item" : "items")"
         case .images: return one ? "1 image left where the file had it" : "\(places) images left where the file had them"
+        case .comments: return "\(places) \(one ? "comment" : "comments")"
+        case .trackedChanges: return "\(places) tracked \(one ? "change" : "changes"), with what was taken out left out"
+        case .headersFooters: return "\(places) page \(one ? "header or footer" : "headers and footers")"
         }
     }
 
@@ -38,8 +41,8 @@ enum ImportReport {
         let name = file.components(separatedBy: .newlines).joined(separator: " ").replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
         var lines = ["> [!note] Imported from \(name)", "> Not kept: \((["fonts, sizes and layout"] + counted).joined(separator: ", "))."]
         if document.headings > 0 { lines.append(document.headings == 1 ? "> 1 heading was worked out from text size." : "> \(document.headings) headings were worked out from text size.") }
-        // Measured on 2026-11-13, and true until M24.101 reads Word files itself.
-        if ["doc", "docx"].contains((file as NSString).pathExtension.lowercased()) { lines.append("> macOS read this Word file for Margin. It passes on no link targets and no heading styles.") }
+        // Measured on 2026-11-13. A .docx file is read by Margin itself (M24.101), and only one it cannot read comes this way.
+        if document.reader == .macOS, ["doc", "docx"].contains((file as NSString).pathExtension.lowercased()) { lines.append("> macOS read this Word file for Margin. It passes on no link targets and no heading styles.") }
         lines.append("> The original is [\(name)](\(original)).")
         return lines.joined(separator: "\n")
     }

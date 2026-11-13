@@ -138,6 +138,41 @@ final class ImportPageTests: XCTestCase {
         XCTAssertTrue(exists("attachments/Pictures.rtfd/TXT.rtf"))
     }
 
+    func testAWordFileKeepsItsHeadingItsLinkItsFootnoteAndItsImage() async throws {
+        let spaces = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\""
+        func part(_ root: String, _ inner: String) -> Data { Data("<w:\(root) \(spaces)>\(inner)</w:\(root)>".utf8) }
+        let picture = "<w:r><w:drawing><wp:inline><wp:docPr id=\"1\" name=\"P\" descr=\"A dot\"/><a:graphic><a:graphicData><a:blip r:embed=\"rId2\"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
+        let body = "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>Trip plan</w:t></w:r></w:p>"
+            + "<w:p><w:r><w:t xml:space=\"preserve\">Take </w:t></w:r><w:hyperlink r:id=\"rId1\"><w:r><w:t>the ferry</w:t></w:r></w:hyperlink><w:r><w:footnoteReference w:id=\"2\"/></w:r><w:r><w:t xml:space=\"preserve\"> and see </w:t></w:r>\(picture)<w:r><w:t>.</w:t></w:r></w:p>"
+        let relationships = "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"hyperlink\" Target=\"https://example.com/ferry\" TargetMode=\"External\"/><Relationship Id=\"rId2\" Type=\"image\" Target=\"media/image1.png\"/></Relationships>"
+        let source = outside.appendingPathComponent("Trip.docx")
+        let bytes = WordDocumentTests.zip([
+            ("word/document.xml", part("document", "<w:body>\(body)</w:body>")),
+            ("word/_rels/document.xml.rels", Data(relationships.utf8)),
+            ("word/footnotes.xml", part("footnotes", "<w:footnote w:id=\"2\"><w:p><w:r><w:t>It leaves at nine.</w:t></w:r></w:p></w:footnote>")),
+            ("word/comments.xml", part("comments", "<w:comment w:id=\"0\"><w:p><w:r><w:t>Sure?</w:t></w:r></w:p></w:comment>")),
+            ("word/media/image1.png", png),
+        ])
+        try bytes.write(to: source)
+
+        let id = try await model.importDocument(source)
+
+        XCTAssertEqual(try read(id.relativePath), """
+        > [!note] Imported from Trip.docx
+        > Not kept: fonts, sizes and layout, 1 comment.
+        > The original is [Trip.docx](attachments/Trip.docx).
+
+        # Trip plan
+
+        Take [the ferry](https://example.com/ferry)[^1] and see ![A dot](attachments/2026-01-05%2009.07.00.png).
+
+        [^1]: It leaves at nine.
+
+        """)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("attachments/2026-01-05 09.07.00.png")), png)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("attachments/Trip.docx")), bytes)
+    }
+
     func testAnHTMLFilesReportAddsWhatThePageCounted() async throws {
         let source = outside.appendingPathComponent("Page.html")
         try Data("<html><body><h2>Notes</h2><p><u>Bring</u> the <b>map</b>.</p><p><img src=\"pic.png\" alt=\"A pic\"></p></body></html>".utf8).write(to: source)

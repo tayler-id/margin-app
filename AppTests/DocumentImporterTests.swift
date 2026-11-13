@@ -110,6 +110,20 @@ final class DocumentImporterTests: XCTestCase {
         XCTAssertEqual(try DocumentImporter.read(text), ImportedDocument(reader: .plainText, body: "# Not a heading here\n\nJust text.\n"))
     }
 
+    func testAWordFileIsReadByMarginItselfAndOneThatIsNoWordZipIsLeftToMacOS() throws {
+        let spaces = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""
+        let body = "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>Trip plan</w:t></w:r></w:p><w:p><w:r><w:rPr><w:color w:val=\"FF0000\"/></w:rPr><w:t>Red</w:t></w:r></w:p>"
+        let word = folder.appendingPathComponent("Trip.DOCX")
+        try WordDocumentTests.zip([("word/document.xml", Data("<w:document \(spaces)><w:body>\(body)</w:body></w:document>".utf8))]).write(to: word)
+        XCTAssertEqual(try DocumentImporter.read(word), ImportedDocument(reader: .word, body: "<h1>Trip plan</h1>\n<p>Red</p>\n", losses: [ImportLoss(kind: .color, places: 1)]))
+        // RTF bytes under a Word file's name: Margin's reader refuses them, and macOS's reads them for what they are.
+        let renamed = folder.appendingPathComponent("Old.docx")
+        try FileManager.default.copyItem(at: try write(.rtf, as: "Trip.rtf"), to: renamed)
+        let document = try DocumentImporter.read(renamed)
+        XCTAssertEqual(document.reader, .macOS)
+        XCTAssertEqual(document.body, expected)
+    }
+
     func testAKindOfFileMarginDoesNotImportIsRefusedWithTheKindsItDoes() throws {
         let pages = folder.appendingPathComponent("Plan.pages")
         try Data("x".utf8).write(to: pages)

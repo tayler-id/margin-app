@@ -9,6 +9,8 @@ struct ImportedDocument: Equatable, Sendable {
         case plainText
         /// Rich text read by macOS's document reader and written out as plain HTML.
         case macOS
+        /// A Word file read by Margin's own reader (M24.101).
+        case word
     }
 
     var reader: Reader
@@ -32,7 +34,11 @@ enum DocumentImporter {
             return ImportedDocument(reader: .html, body: try text(of: url))
         case "txt", "text":
             return ImportedDocument(reader: .plainText, body: try text(of: url))
-        case "rtf", "rtfd", "odt", "doc", "docx":
+        case "docx":
+            // A file named .docx that is no Word zip, as an old Word file renamed can be, is left to macOS's reader.
+            guard let data = try? Data(contentsOf: url), let converted = try? WordDocument.read(data) else { fallthrough }
+            return ImportedDocument(reader: .word, body: converted.html, images: converted.images, losses: converted.losses)
+        case "rtf", "rtfd", "odt", "doc":
             let converted = RichTextHTML.convert(try NSAttributedString(url: url, options: [:], documentAttributes: nil))
             return ImportedDocument(reader: .macOS, body: converted.html, images: converted.images, losses: converted.losses, headings: converted.headings)
         default:
