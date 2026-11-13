@@ -7,6 +7,7 @@ import {
   decodeSchemaReply,
   decodeBaseRows, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeClipboardResult,
   decodeMarkdownBundle,
+  decodeRenderedDiagram,
   decodeRenderedHTML,
   decodeNativeToWeb,
   decodeHeadingRenamed,
@@ -65,6 +66,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   },
   runCommand: { type: "runCommand", name: "toggleBold" },
   renderHTML: { type: "renderHTML" },
+  renderDiagram: { type: "renderDiagram" },
   markdownBundle: { type: "markdownBundle" },
   noteHealth: { type: "noteHealth", id: "Journal/Café.md", issues: [{ kind: "missingNote", line: 3, target: "Ghost" }, { kind: "missingFile", line: 5, target: "attachments/gone.png" }, { kind: "missingHeading", line: 8, target: "Plan#Pricing" }] },
   backlinks: { type: "backlinks", id: "Journal/Café.md", notes: [{ id: "Plan.md", title: "Plan", folder: "" }, { id: "Projects/Trip.md", title: "Trip", folder: "Projects" }] },
@@ -196,6 +198,8 @@ describe("bridge fixtures", () => {
       html: '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Café</title></head><body><article class="preview"><h1>Café</h1></article></body></html>',
       text: "# Café\n\n```calc\nrent = $1,850\nrent * 2 | $3,700.00\n```\n",
     });
+    expect(decodeRenderedDiagram(fixture("replies/renderDiagram.json"))).toEqual({ name: "Café diagram", svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120.5\" height=\"80\" viewBox=\"0 0 120.5 80\"><rect width=\"120.5\" height=\"80\" fill=\"#eee\"/></svg>", width: 120.5, height: 80 });
+    expect(() => decodeRenderedDiagram({ name: "Café diagram", svg: "<svg/>", width: "120", height: 80 })).toThrow();
     expect(decodeMarkdownBundle(fixture("replies/markdownBundle.json"))).toEqual({
       title: "Trip",
       text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n",
@@ -205,7 +209,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

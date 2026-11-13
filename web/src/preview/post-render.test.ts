@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
 import { createMarkdown } from "../flavors/profiles";
-import { highlightCode, markEntities, renderMath, renderMermaid } from "./post-render";
+import { drawForFile, highlightCode, markEntities, renderMath, renderMermaid } from "./post-render";
 
 function preview(markdown: string): HTMLElement {
   const root = document.createElement("div");
@@ -132,4 +132,59 @@ test("each entity drawn in a schema's diagram is marked with the name on it, and
   const again = preview("```sql\nCREATE TABLE marked (id int);\n```\n");
   await renderMermaid(again, load);
   expect(again.querySelectorAll(".schema-diagram [data-entity]").length).toBe(3);
+});
+
+/** A Mermaid that takes two turns of the event loop to draw, and writes on the drawing the settings it started with and whether they were still the ones in force at the end. */
+function slowMermaid() {
+  let current: { theme?: string; htmlLabels?: boolean } = {};
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const fake = {
+    default: {
+      initialize: (settings: { theme?: string; htmlLabels?: boolean }) => {
+        current = settings;
+      },
+      render: async (_id: string, source: string) => {
+        const began = current;
+        await tick();
+        await tick();
+        return { svg: `<svg viewBox="0 0 10 10" data-source="${source}" data-theme="${began.theme}" data-html="${began.htmlLabels}" data-kept="${began === current}"></svg>` };
+      },
+    },
+  };
+  return async () => fake as unknown as typeof import("mermaid");
+}
+
+test("a diagram for a file is drawn in the neutral theme with labels as SVG text", async () => {
+  expect(await drawForFile("graph TD; F1-->G1", slowMermaid())).toEqual({
+    svg: '<svg viewBox="0 0 10 10" data-source="graph TD; F1-->G1" data-theme="neutral" data-html="false" data-kept="true"></svg>',
+  });
+});
+
+test("the preview's drawings and a file's each keep their own Mermaid settings from start to end", async () => {
+  const load = slowMermaid();
+  const root = preview("```mermaid\ngraph TD; L1-->M1\n```\n\n```mermaid\ngraph TD; N1-->O1\n```\n");
+  const [, file, again] = await Promise.all([renderMermaid(root, load), drawForFile("graph TD; F2-->G2", load), drawForFile("graph TD; F3-->G3", load)]);
+  const read = (svg: Element | null) => [svg?.getAttribute("data-theme"), svg?.getAttribute("data-html"), svg?.getAttribute("data-kept")];
+  expect([...root.querySelectorAll(".mermaid-diagram svg")].map(read)).toEqual([
+    ["neutral", "true", "true"],
+    ["neutral", "true", "true"],
+  ]);
+  const drawn = (made: { svg: string } | { error: string }) => {
+    const holder = document.createElement("div");
+    holder.innerHTML = "svg" in made ? made.svg : "";
+    return read(holder.querySelector("svg"));
+  };
+  expect([drawn(file), drawn(again)]).toEqual([
+    ["neutral", "false", "true"],
+    ["neutral", "false", "true"],
+  ]);
+});
+
+test("a diagram Mermaid cannot read gives its reason and no drawing", async () => {
+  const failing = async () => ({ default: { initialize: () => {}, render: async () => Promise.reject(new Error("Parse error on line 2")) } }) as unknown as typeof import("mermaid");
+  expect(await drawForFile("graph TD; F4--", failing)).toEqual({ error: "Parse error on line 2" });
+  // The next drawing is not held up by the one that failed.
+  expect(await drawForFile("graph TD; F5-->G5", slowMermaid())).toEqual({
+    svg: '<svg viewBox="0 0 10 10" data-source="graph TD; F5-->G5" data-theme="neutral" data-html="false" data-kept="true"></svg>',
+  });
 });

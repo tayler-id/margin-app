@@ -4,7 +4,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, type RenderedDiagram, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -78,6 +78,7 @@ import { profileOf, sqlOf } from "./flavors/front-matter";
 import { profiles } from "./flavors/names";
 import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, blockLine, isBlockMark, reconcile } from "./preview/blocks";
+import { diagramFile } from "./preview/diagram-file";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
 import { placeInSource, routePreviewClicks, taskToggle } from "./preview/clicks";
 import { editorLine, lineAt, offsetAt, previewAnchors, scrollEditorTo, ScrollSync } from "./preview/scroll-sync";
@@ -774,6 +775,16 @@ toast.className = "toast";
 toast.setAttribute("role", "status");
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
+/** The diagram at the caret for Export Diagram… (M24.14). With none to give, the user is told why and native gets nothing to save. */
+async function exportedDiagram(): Promise<RenderedDiagram | null> {
+  const file = await diagramFile(view.state, titleOf(current.id).title);
+  if ("problem" in file) {
+    showToast(file.problem);
+    return null;
+  }
+  return file;
+}
+
 function showToast(text: string): void {
   toast.textContent = text;
   document.body.append(toast);
@@ -945,6 +956,8 @@ connect((message: NativeToWeb) => {
       return null;
     case "renderHTML":
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
+    case "renderDiagram":
+      return exportedDiagram();
     case "markdownBundle":
       return markdownBundle(current.id, view.state.doc.toString(), activeProfile);
     case "backlinks":

@@ -44,6 +44,28 @@ final class ExportTests: XCTestCase {
         XCTAssertTrue(editor.sent.contains(.renderHTML))
     }
 
+    /// M24.14: Export Diagram… asks the page for the diagram at the caret.
+    func testTheModelAsksThePageForTheDiagramAtTheCaret() async throws {
+        let editor = FakeEditor()
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ExportTests-\(UUID().uuidString)"))
+        let model = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
+        model.startDownload = { _ in }
+        // With no note open there is nothing to ask the page about.
+        var refusal = "none"
+        do { _ = try await model.renderedDiagram() } catch { refusal = error.localizedDescription }
+        XCTAssertEqual(refusal, "Open a note to copy, share, export or print it.")
+        XCTAssertFalse(editor.sent.contains(.renderDiagram))
+        try Data("# Launch\n".utf8).write(to: root.appendingPathComponent("Launch.md"))
+        try await model.choose(root, remember: false)
+        // The page answers null when the note has no diagram to give, and has told the user why.
+        let none = try await model.renderedDiagram()
+        XCTAssertNil(none)
+        XCTAssertEqual(editor.sent.filter { $0 == .renderDiagram }.count, 1)
+        editor.diagramReply = RenderedDiagram(name: "Launch diagram", svg: "<svg/>", width: 120.5, height: 80)
+        let diagram = try await model.renderedDiagram()
+        XCTAssertEqual(diagram, RenderedDiagram(name: "Launch diagram", svg: "<svg/>", width: 120.5, height: 80))
+    }
+
     /// M14.16: Export as Plain Text writes the page's text with its answers. The panel's menu lists each format.
     func testPlainTextExportWritesTheNoteWithItsAnswers() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString).txt")

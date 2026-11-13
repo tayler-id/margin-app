@@ -521,6 +521,19 @@ import OSLog
         }
     }
 
+    /// Export Diagram…: the diagram at the caret as an SVG or a PNG, through a save panel (M24.14).
+    @objc func exportDiagram(_ sender: Any?) {
+        Task {
+            do {
+                guard let diagram = try await model.renderedDiagram(),
+                      let (url, format) = await DiagramPanel.ask(name: diagram.name, over: panel.panel) else { return }
+                try await DiagramExporter.write(diagram, as: format, to: url)
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: "Could not export the diagram. \(error.localizedDescription)")))
+            }
+        }
+    }
+
     /// ⌘P: the note's PDF, through the print panel over Margin's panel.
     @objc func printNote(_ sender: Any?) {
         Task {

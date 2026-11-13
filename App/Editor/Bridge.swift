@@ -401,6 +401,15 @@ struct RenderedHTML: Codable, Equatable, Sendable {
     var text: String = ""
 }
 
+/// The page's answer to renderDiagram (M24.14): one diagram as an SVG that stands alone in a file,
+/// its size in points, and a name for the file with no extension.
+struct RenderedDiagram: Codable, Equatable, Sendable {
+    var name: String
+    var svg: String
+    var width: Double
+    var height: Double
+}
+
 /// An image a note shows: its path in the notes folder and its file name in an export's `attachments/`.
 struct BundleImage: Codable, Equatable, Sendable {
     var path: String
@@ -486,6 +495,8 @@ enum NativeToWeb: Equatable, Sendable {
     case aiDone(AIDone)
     case setAI(SetAI)
     case renderHTML
+    /// Asks the page for the diagram at the caret, drawn for a file (M24.14). The page answers null and tells the user why when there is none.
+    case renderDiagram
     /// Asks the page for the open note as Markdown with its images pointed at `attachments/` (M15.3).
     case markdownBundle
     /// The notes that link to the open note, for the footer (M16.2).
@@ -792,6 +803,7 @@ extension NativeToWeb: Codable {
         case "aiDone": self = .aiDone(try AIDone(from: decoder))
         case "setAI": self = .setAI(try SetAI(from: decoder))
         case "renderHTML": self = .renderHTML
+        case "renderDiagram": self = .renderDiagram
         case "markdownBundle": self = .markdownBundle
         case "backlinks": self = .backlinks(try decodeStrict(Backlinks.self, from: decoder, envelope: ["type"]))
         case "noteHealth": self = .noteHealth(try decodeStrict(NoteHealthReport.self, from: decoder, envelope: ["type"]))
@@ -887,6 +899,8 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .renderHTML:
             try container.encode("renderHTML", forKey: .type)
+        case .renderDiagram:
+            try container.encode("renderDiagram", forKey: .type)
         case .markdownBundle:
             try container.encode("markdownBundle", forKey: .type)
         case .backlinks(let payload):

@@ -299,6 +299,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.exportDiagram",
+    "place" : "panel",
+    "title" : "Export Diagram…"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "p",
         "mods" : [

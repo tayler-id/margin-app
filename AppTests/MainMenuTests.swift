@@ -41,6 +41,12 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(items.first { $0.keyEquivalent == "c" && $0.keyEquivalentModifierMask == [.command, .option] }?.action, #selector(AppDelegate.copyAsHTML(_:)))
         XCTAssertEqual(items.first { $0.keyEquivalent == "p" && $0.keyEquivalentModifierMask == .command }?.action, #selector(AppDelegate.printNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Export…" }?.action, #selector(AppDelegate.exportNote(_:)))
+        XCTAssertEqual(items.first { $0.title == "Export Diagram…" }?.action, #selector(AppDelegate.exportDiagram(_:)))
+        // Export Diagram… sits right under Export…, and has no key.
+        let note = MainMenu.make().items.compactMap(\.submenu).first { menu in menu.items.contains { $0.title == "Export…" } }
+        let titles = note?.items.map(\.title) ?? []
+        XCTAssertEqual(titles.firstIndex(of: "Export…").map { Array(titles[$0...].prefix(3)) }, ["Export…", "Export Diagram…", "Print…"])
+        XCTAssertEqual(items.first { $0.title == "Export Diagram…" }?.keyEquivalent, "")
         XCTAssertEqual(items.first { $0.title == "Share…" }?.action, #selector(AppDelegate.shareNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Copy as Markdown" }?.action, #selector(AppDelegate.copyAsMarkdown(_:)))
         XCTAssertEqual(items.first { $0.title == "Copy as Plain Text" }?.action, #selector(AppDelegate.copyAsPlainText(_:)))

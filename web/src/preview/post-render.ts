@@ -211,7 +211,42 @@ export async function highlightCode(root: Element, load: Load<typeof import("shi
   }
 }
 
+type Mermaid = (typeof import("mermaid"))["default"];
+
 let diagrams = 0;
+
+let turn: Promise<unknown> = Promise.resolve();
+
+/**
+ * One diagram drawn under its own settings. Mermaid keeps its settings in one place and a
+ * drawing reads them as it goes, so one drawing runs at a time, and each sets the theme and the
+ * kind of label first. A drawing that began under the preview's settings never ends under a
+ * file's, or the other way round.
+ */
+function draw(mermaid: Mermaid, settings: { theme: "dark" | "neutral"; htmlLabels: boolean }, source: string): Promise<string> {
+  const drawn = turn.then(async () => {
+    mermaid.initialize({ startOnLoad: false, securityLevel: "strict", ...settings });
+    diagrams += 1;
+    return (await mermaid.render(`margin-mermaid-${diagrams}`, source)).svg;
+  });
+  turn = drawn.catch(() => undefined);
+  return drawn;
+}
+
+/**
+ * A diagram drawn for a file (M24.14): in the neutral theme whatever the appearance, since a file
+ * is opened anywhere, and with its labels as SVG text, so the file needs nothing but an SVG
+ * reader, where the preview's drawing holds HTML inside the SVG. A diagram Mermaid cannot read
+ * gives the reason.
+ */
+export async function drawForFile(source: string, load: Load<typeof import("mermaid")> = () => import("mermaid")): Promise<{ svg: string } | { error: string }> {
+  const { default: mermaid } = await load();
+  try {
+    return { svg: await draw(mermaid, { theme: "neutral", htmlLabels: false }, source) };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
 
 /** Turns each `pre.mermaid` into the SVG Mermaid draws for it, in Mermaid's greyscale theme. A diagram that fails keeps its source and the reason. */
 export async function renderMermaid(root: Element, load: Load<typeof import("mermaid")> = () => import("mermaid")): Promise<void> {
@@ -219,12 +254,10 @@ export async function renderMermaid(root: Element, load: Load<typeof import("mer
   const jobs = [...root.querySelectorAll<HTMLElement>("pre.mermaid")].map((pre) => ({ pre, source: pre.textContent ?? "", key: diagramKey(pre, look) }));
   if (jobs.length === 0) return;
   const { default: mermaid } = await load();
-  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: look });
   for (const { pre, source, key } of jobs) {
     const entry = await once(key, async () => {
       try {
-        diagrams += 1;
-        return { html: (await mermaid.render(`margin-mermaid-${diagrams}`, source)).svg, failed: false };
+        return { html: await draw(mermaid, { theme: look, htmlLabels: true }, source), failed: false };
       } catch (error) {
         return { html: error instanceof Error ? error.message : String(error), failed: true };
       }

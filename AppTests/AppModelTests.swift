@@ -9,6 +9,8 @@ final class FakeEditor: EditorChannel {
     var sent: [NativeToWeb] = []
     /// The page's answer to renderHTML.
     var renderReply: RenderedHTML?
+    /// The page's answer to renderDiagram. Nil is a page with no diagram to give.
+    var diagramReply: RenderedDiagram?
     var bundleReply: MarkdownBundle?
     /// What the page answers to the next flushes, in order. Nil once the list runs out.
     var flushReplies: [FlushResult?] = []
@@ -56,6 +58,7 @@ final class FakeEditor: EditorChannel {
         }
         if case .bindings = message, let bindingsReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bindingsReply)) }
         if message == .renderHTML, let renderReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderReply)) }
+        if message == .renderDiagram, let diagramReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(diagramReply)) }
         if message == .markdownBundle, let bundleReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bundleReply)) }
         if case .readBaseFilter(let read) = message, let baseFilterReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(baseFilterReply(read.text))) }
         if case .planSchemaRename = message, let renamePlan { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renamePlan)) }

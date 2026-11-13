@@ -99,12 +99,25 @@ enum PDFPages {
         loading = nil
     }
 
+    private func load(_ html: String) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            loading = continuation
+            webView.loadHTMLString(html, baseURL: nil)
+        }
+    }
+
+    /// One PDF page of exactly `size`, holding the top left of `html`, however far past the web view's own edge that runs. A diagram's PNG is drawn from it (M24.14).
+    static func page(_ html: String, size: CGSize) async throws -> Data {
+        let renderer = PageRenderer()
+        try await renderer.load(html)
+        let configuration = WKPDFConfiguration()
+        configuration.rect = CGRect(origin: .zero, size: size)
+        return try await renderer.webView.pdf(configuration: configuration)
+    }
+
     static func pdf(_ html: String) async throws -> Data {
         let renderer = PageRenderer()
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            renderer.loading = continuation
-            renderer.webView.loadHTMLString(html, baseURL: nil)
-        }
+        try await renderer.load(html)
         // Block bottoms, so pages break between paragraphs, lists and code rather than through a line.
         let layout = try await renderer.webView.callAsyncJavaScript(
             "return { height: document.documentElement.scrollHeight, bottoms: [...document.querySelectorAll('.preview > *')].map((node) => node.getBoundingClientRect().bottom + window.scrollY) }",

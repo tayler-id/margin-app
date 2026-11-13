@@ -491,6 +491,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         var errorDescription: String? { "Open a note to copy, share, export or print it." }
     }
 
+    /// The diagram at the caret, drawn by the page for a file (M24.14). Nil when the page had none to
+    /// give, which it has told the user about itself.
+    func renderedDiagram() async throws -> RenderedDiagram? {
+        guard openNote != nil else { throw ExportError.nothingOpen }
+        guard let reply = try await editor.send(.renderDiagram), !(reply is NSNull) else { return nil }
+        return try decodeReply(RenderedDiagram.self, from: reply)
+    }
+
     /// The open note as one HTML document from the page, with its images read in as data URLs.
     /// With remote images off, the document refuses to load any other image, in the PDF renderer
     /// and in a browser that opens the exported file alike.

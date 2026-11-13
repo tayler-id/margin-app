@@ -1,4 +1,4 @@
-import { decodeNativeToWeb, type ApplyResult, type BaseFilterReply, type FlushResult, type MarkdownBundle, type NativeToWeb, type RenderedHTML, type ResolvedKeys, type WebToNative } from "./protocol";
+import { decodeNativeToWeb, type ApplyResult, type BaseFilterReply, type FlushResult, type MarkdownBundle, type NativeToWeb, type RenderedDiagram, type RenderedHTML, type ResolvedKeys, type WebToNative } from "./protocol";
 import type { ConvertedDocument } from "../import/convert";
 import type { SchemaRenamePlan } from "../schema/rename";
 
@@ -6,7 +6,7 @@ declare global {
   interface Window {
     /** Set by bundle-hash.js, which the build writes next to index.html. */
     __MARGIN_BUNDLE_HASH__?: string;
-    margin?: { receive(json: unknown): Promise<FlushResult | ApplyResult | RenderedHTML | ResolvedKeys | BaseFilterReply | MarkdownBundle | SchemaRenamePlan | ConvertedDocument | null> };
+    margin?: { receive(json: unknown): Promise<FlushResult | ApplyResult | RenderedHTML | RenderedDiagram | ResolvedKeys | BaseFilterReply | MarkdownBundle | SchemaRenamePlan | ConvertedDocument | null> };
     webkit?: { messageHandlers: { margin: { postMessage(message: WebToNative): Promise<unknown> } } };
   }
 }
@@ -18,7 +18,7 @@ export function post(message: WebToNative): Promise<unknown> {
 }
 
 /** Installs window.margin, the one object native calls into, and tells native the page is ready. */
-export function connect(handle: (message: NativeToWeb) => FlushResult | ApplyResult | ResolvedKeys | BaseFilterReply | MarkdownBundle | SchemaRenamePlan | ConvertedDocument | null | Promise<RenderedHTML>): void {
+export function connect(handle: (message: NativeToWeb) => FlushResult | ApplyResult | ResolvedKeys | BaseFilterReply | MarkdownBundle | SchemaRenamePlan | ConvertedDocument | null | Promise<RenderedHTML> | Promise<RenderedDiagram | null>): void {
   window.margin = { receive: async (json) => handle(decodeNativeToWeb(json)) };
   const bundleHash = window.__MARGIN_BUNDLE_HASH__;
   if (!bundleHash) throw new Error("bundle-hash.js did not set window.__MARGIN_BUNDLE_HASH__");

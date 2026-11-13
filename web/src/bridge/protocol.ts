@@ -227,6 +227,7 @@ export type NativeToWeb =
   | { type: "calcDefinitions"; text: string }
   /** Asks for the open note as one self-contained HTML document, for copy, export and print. */
   | { type: "renderHTML" }
+  | { type: "renderDiagram" }
   /** Asks for the open note as Markdown with its images pointed at `attachments/`, for Export as Markdown (M15.3). */
   | { type: "markdownBundle" }
   /** The notes that link to `id`, the open note, for the footer (M16.2). */
@@ -631,6 +632,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "setSettings":
       return r.done({ type, settings: settings(r.object("settings")) });
     case "renderHTML":
+    case "renderDiagram":
     case "markdownBundle":
       return r.done({ type });
     case "backlinks":
@@ -822,6 +824,20 @@ export function decodeRenderedHTML(json: unknown): RenderedHTML {
   if (!isFields(json)) throw new BridgeError("renderHTML reply must be an object");
   const r = new Reader(json, "renderHTML reply");
   return r.done({ title: r.string("title"), html: r.string("html"), text: r.string("text") });
+}
+
+/** The reply to renderDiagram (M24.14): one diagram as an SVG that stands alone in a file, its size in points, and a name for the file with no extension. */
+export interface RenderedDiagram {
+  name: string;
+  svg: string;
+  width: number;
+  height: number;
+}
+
+export function decodeRenderedDiagram(json: unknown): RenderedDiagram {
+  if (!isFields(json)) throw new BridgeError("renderDiagram reply must be an object");
+  const r = new Reader(json, "renderDiagram reply");
+  return r.done({ name: r.string("name"), svg: r.string("svg"), width: r.number("width"), height: r.number("height") });
 }
 
 /** A link in the open note that leads nowhere, with its 0-based line and its target as written (M16.3). */
