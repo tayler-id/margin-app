@@ -247,3 +247,20 @@ test("a double quote in a name becomes a single quote in DBML, which has no way 
     ],
   });
 });
+
+test("text from the note that spans lines stays inside the comment that lists it, and cannot end the dictionary's comment early (M22.F1)", () => {
+  const note = fence('create table t (a int compression "-->", b int generated always as (\n a + 1\n ) stored)\n partition by range (a,\n b);');
+  const dbml = dbmlOf(note);
+  const dictionary = dictionaryOf(note);
+  if (!dbml || !dictionary) throw new Error("the note has a table");
+  const copied = copiedDescription(dbml, "dbml");
+  const head = copied.slice(0, copied.indexOf("\n\n")).split("\n");
+  expect(head.filter((line) => !line.startsWith("//"))).toEqual([]);
+  expect(head).toContain("//   generated always as ( a + 1 ) stored is left out (line 2).");
+  expect(head).toContain("//   partition by range (a, b) is left out (line 2).");
+  const page = copiedDescription(dictionary, "dictionary");
+  // One comment, closed once, with the table after it.
+  expect(page.split("-->")).toHaveLength(2);
+  expect(page.slice(0, page.indexOf("-->"))).toContain('  compression "-- >" is left out (line 2).');
+  expect(page.slice(page.indexOf("-->"))).toContain("## t");
+});

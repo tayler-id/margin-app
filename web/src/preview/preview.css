@@ -304,6 +304,12 @@
   display: none;
 }
 
+/* The line in place of a schema's diagram when the schema is past what Mermaid draws (M22.F1). */
+.preview .schema-diagram-note {
+  color: var(--secondary-label);
+  font-size: 0.85em;
+}
+
 .preview pre.mermaid[data-error]::after {
   content: "Diagram error: " attr(data-error);
   display: block;

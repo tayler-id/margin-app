@@ -52,15 +52,17 @@ export const renameSchemaName: Command = (view) => {
   // The field holds the name alone, as SQL writes it. A schema before it stays where it is.
   to.ask(`New name for the ${target.kind} ${describe(target).title}`, { kicker: `Rename ${target.kind}`, text: ownName(from) }, (answer) => {
     const key = renamedKey(from, answer);
-    if (key === named.key) return;
-    if (target.kind === "table" && model.tables.has(key)) return to.notice(`This note already has a table named ${key}.`);
-    if (target.kind === "column" && table.columns.some((column) => column.key === key)) return to.notice(`${table.name} already has a column named ${key}.`);
+    // The same name spelled another way, such as USERS for users, respells it and takes no other's name.
+    if (key === named.key && answer === ownName(from)) return;
+    if (key !== named.key && target.kind === "table" && model.tables.has(key)) return to.notice(`This note already has a table named ${key}.`);
+    if (key !== named.key && target.kind === "column" && table.columns.some((column) => column.key === key)) return to.notice(`${table.name} already has a column named ${key}.`);
     void to
       .rename({ text, kind: target.kind, table: tableText, from, to: answer })
       .catch((): readonly HeadingEdit[] => [])
       .then((edits) => {
-        // The question in native is modal, but a reload of an outside edit can still change the note under it.
-        if (edits.length === 0 || view.state.doc.toString() !== text) return;
+        if (edits.length === 0) return;
+        // Native's sheet is modal, but a reload of an outside edit can still change the note under it. Other notes may hold the new name by now, so this is said.
+        if (view.state.doc.toString() !== text) return to.notice("This note changed meanwhile, so it was not renamed. Run the rename again.");
         view.dispatch({ changes: edits.map(({ from, to, insert }) => ({ from, to, insert })), userEvent: "input.rename" });
       });
   });

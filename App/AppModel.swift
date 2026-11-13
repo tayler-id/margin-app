@@ -1407,27 +1407,46 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let notes: Int
     }
 
+    /// The sheet's three answers. Cancel leaves every note as it is, the open one too.
+    enum SchemaRenameAnswer: Equatable, Sendable { case update, keep, cancel }
+
     /// Renames a table or a column in the open note's sql blocks and in the other notes' (M22.5).
     /// The index names the other notes that hold the old name, the page plans each note's edits,
     /// and the user sees the count before another note changes. The answer is the open note's
     /// edits, for the page to make.
-    func renameSchemaName(_ request: RenameSchemaName, ask: (SchemaRenameQuestion) async -> Bool) async -> SchemaNameRenamed {
+    func renameSchemaName(_ request: RenameSchemaName, ask: (SchemaRenameQuestion) async -> SchemaRenameAnswer) async -> SchemaNameRenamed {
         let none = SchemaNameRenamed(edits: [])
         guard let store, request.id == openNote, request.epoch == epoch else { return none }
         let to = request.to.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !to.isEmpty, to != request.from, !to.contains(where: \.isNewline) else { return none }
         // A note that uses a name holds the name's last word, whatever schema or quotes SQL writes around it.
-        let words = Set([request.table, request.from].compactMap { FoldedText.words(in: FoldedText.fold($0)).last })
+        let word = { (name: String) in FoldedText.words(in: FoldedText.fold(name)).last }
+        let words = Set([request.table, request.from].compactMap(word))
         let others = await store.renameSources(await index.notes(holding: words.sorted()).filter { $0 != request.id })
         let asked = PlanSchemaRename(kind: request.kind, table: request.table, from: request.from, to: to, notes: [RenameNote(id: request.id, text: request.text)] + others.map { RenameNote(id: $0.note, text: $0.text) })
         guard let answer = try? await editor.send(.planSchemaRename(asked)), let plan = try? decodeReply(SchemaRenamePlan.self, from: answer) else { return none }
-        guard let own = plan.edits.first(where: { $0.id == request.id })?.changes, !own.isEmpty, HeadingRewrite.fit(own, in: request.text) else { return none }
+        // Native has both names, so a note's edits must be this rename and nothing else before a file
+        // is written: in order and inside the text, each over one line's text that holds the old
+        // name's last word, and each putting in the same one-line text, which holds the new name's.
+        let (oldWord, newWord) = (word(request.from), word(to))
+        func renames(_ changes: [HeadingRewrite.Edit], in text: String, to insert: String) -> Bool {
+            guard !changes.isEmpty, HeadingRewrite.fit(changes, in: text) else { return false }
+            let units = Array(text.utf16)
+            return changes.allSatisfy { change in
+                let replaced = String(decoding: units[change.from..<change.to], as: UTF16.self)
+                return change.insert == insert && !replaced.contains(where: \.isNewline) && (oldWord.map { FoldedText.fold(replaced).contains($0) } ?? true)
+            }
+        }
+        guard let own = plan.edits.first(where: { $0.id == request.id })?.changes, let insert = own.first?.insert, !insert.isEmpty, !insert.contains(where: \.isNewline),
+              newWord.map({ FoldedText.fold(insert).contains($0) }) ?? true, renames(own, in: request.text, to: insert) else { return none }
         let updates = others.compactMap { source -> NoteStore.LinkUpdate? in
-            guard let changes = plan.edits.first(where: { $0.id == source.note })?.changes, !changes.isEmpty, HeadingRewrite.fit(changes, in: source.text) else { return nil }
+            guard let changes = plan.edits.first(where: { $0.id == source.note })?.changes, renames(changes, in: source.text, to: insert) else { return nil }
             return NoteStore.LinkUpdate(note: source.note, text: HeadingRewrite.applying(changes, to: source.text), count: changes.count, shape: source.shape, digest: source.digest)
         }
         let question = SchemaRenameQuestion(kind: request.kind, from: request.from, to: to, references: updates.reduce(0) { $0 + $1.count }, notes: updates.count)
-        if !updates.isEmpty, await ask(question) {
+        let choice = updates.isEmpty ? SchemaRenameAnswer.keep : await ask(question)
+        if choice == .cancel { return none }
+        if choice == .update {
             var written: [String] = []
             var skipped = 0
             for update in updates {

@@ -133,10 +133,12 @@ class Writer {
     return this.note.slice(from, to);
   }
 
+  /** `what` may quote the note, and is printed after `--` on one line, so its line breaks are folded. */
   lose(what: string, span: Span): void {
-    const lines = this.found.get(what) ?? new Set<number>();
+    const said = what.replace(/\s+/g, " ");
+    const lines = this.found.get(said) ?? new Set<number>();
     lines.add(this.line(span.from));
-    this.found.set(what, lines);
+    this.found.set(said, lines);
   }
 
   losses(): Loss[] {
@@ -274,7 +276,7 @@ function indexOf(writer: Writer, index: Index, at: number): string {
   if (target === "sqlite") return `${statement} WHERE ${index.where};`;
   // Without its WHERE a unique index would refuse rows the original takes, so it is kept as a comment.
   writer.lose("An index with a WHERE is left out as a comment, since MySQL has no partial index", index.span);
-  return `-- ${statement} WHERE ${index.where};`;
+  return `-- ${statement} WHERE ${index.where.replace(/\s+/g, " ")};`;
 }
 
 /**

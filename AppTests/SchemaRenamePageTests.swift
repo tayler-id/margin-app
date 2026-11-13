@@ -38,7 +38,7 @@ final class SchemaRenamePageTests: XCTestCase {
             guard let self else { return SchemaNameRenamed(edits: []) }
             return await self.model.renameSchemaName(request) { question in
                 self.asked.append(question)
-                return true
+                return .update
             }
         }
         try await model.choose(root, remember: false)

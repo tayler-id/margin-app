@@ -1369,7 +1369,7 @@ final class AppModelTests: XCTestCase {
         var asked: [AppModel.SchemaRenameQuestion] = []
         let reply = await model.renameSchemaName(tableRename(to: " people ")) { question in
             asked.append(question)
-            return true
+            return .update
         }
         XCTAssertEqual(plansAsked, [PlanSchemaRename(kind: .table, table: "users", from: "users", to: "people", notes: [
             RenameNote(id: NoteID(relativePath: "B.md"), text: schemaPage),
@@ -1393,7 +1393,7 @@ final class AppModelTests: XCTestCase {
         editor.renamePlan = SchemaRenamePlan(edits: [NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 27, to: 29, insert: "user_key")], count: 1)])
         editor.sent = []
         let request = RenameSchemaName(id: NoteID(relativePath: "B.md"), epoch: model.epoch, text: schemaPage, kind: .column, table: "public.users", from: "\"ID\"", to: "user_key")
-        _ = await model.renameSchemaName(request) { _ in true }
+        _ = await model.renameSchemaName(request) { _ in .update }
         XCTAssertEqual(plansAsked.map { $0.notes.map(\.id.relativePath) }, [["B.md", "A.md"]], "a schema before the name and quotes around it do not narrow the search")
     }
 
@@ -1401,7 +1401,7 @@ final class AppModelTests: XCTestCase {
         await model.stopWatching()
         try await write(["A.md": ordersNote])
         editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders])
-        let reply = await model.renameSchemaName(tableRename()) { _ in false }
+        let reply = await model.renameSchemaName(tableRename()) { _ in .keep }
         XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
         XCTAssertEqual(try text("A.md"), ordersNote)
     }
@@ -1413,7 +1413,7 @@ final class AppModelTests: XCTestCase {
         var asked = 0
         let reply = await model.renameSchemaName(tableRename()) { _ in
             asked += 1
-            return true
+            return .update
         }
         XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
         XCTAssertEqual(asked, 0)
@@ -1431,7 +1431,7 @@ final class AppModelTests: XCTestCase {
         request.from = "\"users\""
         let reply = await model.renameSchemaName(request) { [self] _ in
             try? Data((ordersNote + "edited\n").utf8).write(to: root.appendingPathComponent("A.md"))
-            return true
+            return .update
         }
         XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
         XCTAssertEqual(try text("A.md"), ordersNote + "edited\n", "the newer text stays")
@@ -1448,7 +1448,7 @@ final class AppModelTests: XCTestCase {
         var asked = 0
         let reply = await model.renameSchemaName(tableRename()) { _ in
             asked += 1
-            return true
+            return .update
         }
         XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
         XCTAssertEqual(asked, 0, "no other note has edits that can be made")
@@ -1458,7 +1458,7 @@ final class AppModelTests: XCTestCase {
         editor.renamePlan = SchemaRenamePlan(edits: [NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 20, to: 250, insert: "people")], count: 1), inOrders])
         let unfit = await model.renameSchemaName(tableRename()) { _ in
             asked += 1
-            return true
+            return .update
         }
         XCTAssertEqual(unfit, SchemaNameRenamed(edits: []))
         XCTAssertEqual(asked, 0)
@@ -1469,9 +1469,9 @@ final class AppModelTests: XCTestCase {
         await model.stopWatching()
         try await write(["A.md": ordersNote])
         var asked = 0
-        let yes = { (_: AppModel.SchemaRenameQuestion) async -> Bool in
+        let yes = { (_: AppModel.SchemaRenameQuestion) async -> AppModel.SchemaRenameAnswer in
             asked += 1
-            return true
+            return .update
         }
         editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders])
         editor.sent = []
@@ -1492,6 +1492,61 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual([same, blank, lines, old, elsewhere, unanswered, notInTheOpenNote], Array(repeating: SchemaNameRenamed(edits: []), count: 7))
         XCTAssertEqual(asked, 0)
         XCTAssertEqual(try text("A.md"), ordersNote)
+    }
+
+    func testCancellingTheSheetChangesNoNoteNotEvenTheOpenOne() async throws {
+        await model.stopWatching()
+        try await write(["A.md": ordersNote])
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders])
+        let reply = await model.renameSchemaName(tableRename()) { _ in .cancel }
+        XCTAssertEqual(reply, SchemaNameRenamed(edits: []))
+        XCTAssertEqual(try text("A.md"), ordersNote)
+    }
+
+    /// Native has both names, so a plan must be that rename and nothing else before a file is written.
+    func testAPlanThatIsNotTheRenameAskedForIsLeftOut() async throws {
+        await model.stopWatching()
+        try await write(["A.md": ordersNote, "E.md": indexNote, "F.md": ordersNote])
+        var asked: [AppModel.SchemaRenameQuestion] = []
+        let ask = { (question: AppModel.SchemaRenameQuestion) async -> AppModel.SchemaRenameAnswer in
+            asked.append(question)
+            return .update
+        }
+        // In A.md the edit is over "orders", which is not the old name. In E.md it puts in another text.
+        // In F.md it starts at the old name and runs on over the line's end.
+        let pastTheLine = NoteRenameEdits(id: NoteID(relativePath: "F.md"), changes: [HeadingRewrite.Edit(from: 52, to: 66, insert: "people")], count: 1)
+        let elsewhere = NoteRenameEdits(id: NoteID(relativePath: "A.md"), changes: [HeadingRewrite.Edit(from: 20, to: 26, insert: "people")], count: 1)
+        let otherText = NoteRenameEdits(id: NoteID(relativePath: "E.md"), changes: [HeadingRewrite.Edit(from: 19, to: 24, insert: "people"), HeadingRewrite.Edit(from: 61, to: 66, insert: "x; DROP TABLE people")], count: 2)
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, elsewhere, otherText, pastTheLine])
+        let reply = await model.renameSchemaName(tableRename(), ask: ask)
+        XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
+        XCTAssertEqual(asked, [], "no note's plan is the rename, so there is nothing to ask about")
+        XCTAssertEqual(try text("A.md"), ordersNote)
+        XCTAssertEqual(try text("E.md"), indexNote)
+        XCTAssertEqual(try text("F.md"), ordersNote)
+        // The new name is one line, and it is the name that was typed.
+        let twoLines = NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people\n")], count: 1)
+        let anotherName = NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 20, to: 25, insert: "staff")], count: 1)
+        let wrongPlace = NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 7, to: 13, insert: "people")], count: 1)
+        for own in [twoLines, anotherName, wrongPlace] {
+            editor.renamePlan = SchemaRenamePlan(edits: [own, inOrders])
+            let refused = await model.renameSchemaName(tableRename(), ask: ask)
+            XCTAssertEqual(refused, SchemaNameRenamed(edits: []), own.changes[0].insert)
+        }
+        XCTAssertEqual(asked, [])
+        XCTAssertEqual(try text("A.md"), ordersNote)
+        // A new name with no letter in it has no word to look for, and still cannot be nothing.
+        editor.renamePlan = SchemaRenamePlan(edits: [NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 20, to: 25, insert: "")], count: 1)])
+        let emptied = await model.renameSchemaName(tableRename(to: "%%"), ask: ask)
+        XCTAssertEqual(emptied, SchemaNameRenamed(edits: []))
+        // A name typed with a blank comes back in quotes, and a name in quotes is found by its last word.
+        editor.renamePlan = SchemaRenamePlan(edits: [
+            NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 20, to: 25, insert: "\"The People\"")], count: 1),
+            NoteRenameEdits(id: NoteID(relativePath: "A.md"), changes: [HeadingRewrite.Edit(from: 52, to: 57, insert: "\"The People\"")], count: 1),
+        ])
+        let quoted = await model.renameSchemaName(tableRename(to: "The People"), ask: ask)
+        XCTAssertEqual(quoted, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "\"The People\"")]))
+        XCTAssertEqual(try text("A.md"), "```sql\nCREATE TABLE orders (user_id uuid REFERENCES \"The People\" (id));\n```\n")
     }
 
     func testUpdatingLinksRewritesTheLinkingNotesAndShowsTheOpenOneInPlace() async throws {

@@ -8,6 +8,8 @@ import AppKit
         let detail: String
         let update: String
         let keep: String
+        /// A third button that changes nothing, for a question asked before anything has changed.
+        var cancel: String?
     }
 
     static func text(_ renamed: AppModel.Renamed) -> Text {
@@ -26,27 +28,37 @@ import AppKit
         let verb = question.references == 1 ? "names" : "name"
         return Text(
             message: "Rename \"\(shown(question.from))\" to \"\(shown(question.to))\" in other notes?", detail: "\(references) in \(notes) \(verb) this \(question.kind.rawValue).",
-            update: "Update References", keep: "Don't Update")
+            update: "Update References", keep: "Don't Update", cancel: "Cancel")
     }
 
     /// Shows the question as a sheet on `window` and answers true for Update Links.
     static func ask(_ renamed: AppModel.Renamed, over window: NSWindow) async -> Bool {
-        await show(text(renamed), over: window)
+        await show(text(renamed), over: window) == .alertFirstButtonReturn
     }
 
-    /// Shows the question as a sheet on `window` and answers true for Update References.
-    static func ask(_ question: AppModel.SchemaRenameQuestion, over window: NSWindow) async -> Bool {
-        await show(text(question), over: window)
+    /// Shows the question as a sheet on `window`. Nothing has changed yet, so it can be cancelled.
+    static func ask(_ question: AppModel.SchemaRenameQuestion, over window: NSWindow) async -> AppModel.SchemaRenameAnswer {
+        answer(await show(text(question), over: window))
     }
 
-    private static func show(_ text: Text, over window: NSWindow) async -> Bool {
+    /// The sheet's buttons in the order they were added: update, keep, cancel.
+    static func answer(_ response: NSApplication.ModalResponse) -> AppModel.SchemaRenameAnswer {
+        switch response {
+        case .alertFirstButtonReturn: .update
+        case .alertSecondButtonReturn: .keep
+        default: .cancel
+        }
+    }
+
+    private static func show(_ text: Text, over window: NSWindow) async -> NSApplication.ModalResponse {
         let alert = NSAlert()
         alert.messageText = text.message
         alert.informativeText = text.detail
         alert.addButton(withTitle: text.update)
         alert.addButton(withTitle: text.keep)
+        if let cancel = text.cancel { alert.addButton(withTitle: cancel) }
         return await withCheckedContinuation { answer in
-            alert.beginSheetModal(for: window) { answer.resume(returning: $0 == .alertFirstButtonReturn) }
+            alert.beginSheetModal(for: window) { answer.resume(returning: $0) }
         }
     }
 }

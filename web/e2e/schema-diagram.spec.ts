@@ -191,3 +191,14 @@ test("in preview mode the click moves the caret all the same, and brings the tab
   await receive(page, { type: "runCommand", name: "focus" });
   expect(await marked(page)).toBe(text.replace("CREATE TABLE teams", "CREATE TABLE Xteams"));
 });
+
+test("a schema past the size Mermaid draws gets one quiet line in place of a diagram, and Mermaid's own error box never shows (M22.F1)", async ({ page }) => {
+  // 1,200 tables come to about 85,000 characters of diagram text, and Mermaid's limit is 50,000.
+  const large = Array.from({ length: 1200 }, (_, at) => `CREATE TABLE t${at} (id int PRIMARY KEY, name text, made timestamptz, parent_id int);`).join("\n");
+  await open(page, fence(large) + "\nBetween the two.\n\n" + fence("CREATE TABLE small (id int);"));
+  // The small block after it is drawn, so the page has been through both.
+  await expect(diagrams(page).locator("svg")).toHaveCount(1, { timeout: 15000 });
+  expect(await drawn(page)).toContain("small");
+  await expect(preview(page).locator(".schema-diagram-note")).toHaveText(["This schema is too large to draw as a diagram."]);
+  expect(await preview(page).evaluate((root) => root.textContent ?? "")).not.toContain("Maximum text size");
+});

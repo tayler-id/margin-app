@@ -68,14 +68,18 @@ enum HeadingRewrite {
         return edits
     }
 
-    /// Whether `edits` are in order, do not overlap and lie inside `text`, as `applying` needs.
+    /// Whether `edits` are in order, do not overlap, lie inside `text` and cut no character in
+    /// two, as `applying` needs.
     static func fit(_ edits: [Edit], in text: String) -> Bool {
+        let units = Array(text.utf16)
+        // A place between the two units of one character, such as an emoji's.
+        let splits = { (at: Int) in at > 0 && at < units.count && UTF16.isTrailSurrogate(units[at]) && UTF16.isLeadSurrogate(units[at - 1]) }
         var end = 0
         for edit in edits {
-            guard edit.from >= end, edit.to >= edit.from else { return false }
+            guard edit.from >= end, edit.to >= edit.from, edit.to <= units.count, !splits(edit.from), !splits(edit.to) else { return false }
             end = edit.to
         }
-        return end <= text.utf16.count
+        return true
     }
 
     /// `text` with `edits` made. They must be in order and must not overlap.

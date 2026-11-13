@@ -75,5 +75,8 @@ final class HeadingRewriteTests: XCTestCase {
         XCTAssertFalse(HeadingRewrite.fit([edit(0, 2), edit(1, 3)], in: text), "overlapping")
         XCTAssertFalse(HeadingRewrite.fit([edit(3, 2)], in: text), "backwards")
         XCTAssertFalse(HeadingRewrite.fit([edit(-1, 2)], in: text), "before the start")
+        XCTAssertFalse(HeadingRewrite.fit([edit(1, 2)], in: text), "ending inside the emoji's two units")
+        XCTAssertFalse(HeadingRewrite.fit([edit(2, 3)], in: text), "starting inside them")
+        XCTAssertTrue(HeadingRewrite.fit([edit(1, 3)], in: text), "the whole emoji")
     }
 }

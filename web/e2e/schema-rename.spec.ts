@@ -103,16 +103,11 @@ test("off a name it says where to put the caret, and Esc, the same name or a nam
   await rename(page);
   await page.keyboard.press("Escape");
   await expect(field(page)).toHaveCount(0);
-  // The same name, as it stood or as SQL folds it, is no rename and no collision, so nothing is said.
-  const said = async () => (await toast(page).allTextContents()).join(" ");
+  // The name as it stood is no rename and no collision, so nothing is said.
   await rename(page);
   await page.keyboard.press("Enter");
   await expect(field(page)).toHaveCount(0);
-  expect(await said()).not.toContain("already has");
-  await rename(page);
-  await field(page).fill("USERS");
-  await page.keyboard.press("Enter");
-  expect(await said()).not.toContain("already has");
+  expect((await toast(page).allTextContents()).join(" ")).not.toContain("already has");
   await rename(page);
   await field(page).fill("Orders");
   await page.keyboard.press("Enter");
@@ -126,6 +121,26 @@ test("off a name it says where to put the caret, and Esc, the same name or a nam
   await expect(toast(page)).toHaveText("users already has a column named id.");
   expect(await requests(page)).toEqual([]);
   expect(await note()).toBe(shop);
+});
+
+test("the same name spelled another way, such as USERS for users, respells every use and is no collision", async ({ page }) => {
+  await open(page, shop, shop.indexOf("users (\n"));
+  const note = reader(page, shop);
+  await rename(page);
+  await field(page).fill("USERS");
+  await page.keyboard.press("Enter");
+  expect(await requests(page)).toEqual([{ type: "renameSchemaName", id: "Schema.md", epoch: 1, text: shop, kind: "table", table: "users", from: "users", to: "USERS" }]);
+  const respelled = shop.replace("CREATE TABLE users", "CREATE TABLE USERS").replace("REFERENCES users (id)", "REFERENCES USERS (id)").replace("ON users (email)", "ON USERS (email)");
+  await expect.poll(() => note()).toBe(respelled);
+  expect((await toast(page).allTextContents()).join(" ")).not.toContain("already has");
+  // A column takes its own name in other letters too.
+  const email = respelled.indexOf("email text");
+  await receive(page, { type: "openDocument", id: "Schema.md", epoch: 2, text: respelled, profile: "all", selection: { anchor: email, head: email } });
+  await rename(page);
+  await field(page).fill("Email");
+  await page.keyboard.press("Enter");
+  expect((await requests(page)).at(-1)).toEqual({ type: "renameSchemaName", id: "Schema.md", epoch: 2, text: respelled, kind: "column", table: "USERS", from: "email", to: "Email" });
+  expect((await toast(page).allTextContents()).join(" ")).not.toContain("already has");
 });
 
 test("a name another table of the same schema has is refused, and the same name in another schema is not", async ({ page }) => {
@@ -153,7 +168,8 @@ test("a note that changed before native answers keeps its text", async ({ page }
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.type("X");
   expect(await note()).toBe(shop + "X");
-  await page.waitForTimeout(700);
+  // Other notes may already hold the new name, so the user is told this one does not.
+  await expect(toast(page)).toHaveText("This note changed meanwhile, so it was not renamed. Run the rename again.");
   expect(await requests(page)).toHaveLength(1);
   expect(await note()).toBe(shop + "X");
 });

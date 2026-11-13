@@ -18,10 +18,12 @@ class Left {
 
   constructor(private readonly note: string) {}
 
+  /** `what` may quote the note, and is printed on one line of a comment, so its line breaks are folded. */
   out(what: string, span: Span): void {
-    const lines = this.found.get(what) ?? new Set<number>();
+    const said = what.replace(/\s+/g, " ");
+    const lines = this.found.get(said) ?? new Set<number>();
     lines.add(this.note.slice(0, span.from).split("\n").length);
-    this.found.set(what, lines);
+    this.found.set(said, lines);
   }
 
   list(): Loss[] {
@@ -281,5 +283,6 @@ export function copiedDescription({ text, left }: Described, format: "dbml" | "d
   }
   // A dictionary is prose for people, so nothing leads it unless something was left out.
   if (left.length === 0) return `${text}\n`;
-  return `<!-- From the note's SQL. ${things} left out:\n${left.map(({ what, lines }) => `  ${what} (${at(lines)}).`).join("\n")}\n-->\n\n${text}\n`;
+  // A --> in the note's own words would end the comment there, and the rest would show as text.
+  return `<!-- From the note's SQL. ${things} left out:\n${left.map(({ what, lines }) => `  ${what.replace(/-->/g, "-- >")} (${at(lines)}).`).join("\n")}\n-->\n\n${text}\n`;
 }

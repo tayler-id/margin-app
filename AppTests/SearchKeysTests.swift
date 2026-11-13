@@ -255,7 +255,8 @@ final class SearchKeysTests: XCTestCase {
 
     func testTheReferenceOfferStatesBothNamesAndTheCountBeforeAnotherNoteChanges() {
         XCTAssertEqual(LinkUpdateAlert.text(AppModel.SchemaRenameQuestion(kind: .table, from: "users", to: "people", references: 3, notes: 2)), LinkUpdateAlert.Text(
-            message: "Rename \"users\" to \"people\" in other notes?", detail: "3 references in 2 other notes name this table.", update: "Update References", keep: "Don't Update"))
+            message: "Rename \"users\" to \"people\" in other notes?", detail: "3 references in 2 other notes name this table.", update: "Update References", keep: "Don't Update", cancel: "Cancel"))
+        XCTAssertEqual([NSApplication.ModalResponse.alertFirstButtonReturn, .alertSecondButtonReturn, .alertThirdButtonReturn, .abort].map { LinkUpdateAlert.answer($0) }, [.update, .keep, .cancel, .cancel], "anything but the first two buttons changes nothing")
         let column = LinkUpdateAlert.text(AppModel.SchemaRenameQuestion(kind: .column, from: "\"Sign \"\"Up\"\"\"", to: "joined", references: 1, notes: 1))
         XCTAssertEqual(column.message, "Rename \"Sign \"Up\"\" to \"joined\" in other notes?", "a name shows without the quotes SQL writes around it")
         XCTAssertEqual(column.detail, "1 reference in 1 other note names this column.")

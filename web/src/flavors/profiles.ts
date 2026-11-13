@@ -203,7 +203,7 @@ export const extensions: Record<ExtensionName, Extension> = {
 /** Class names Margin's own markup uses, which a note's `{.class}` attributes may not add. */
 const marginClasses = new Set([
   "callout", "callout-title", "wikilink", "embed", "tag", "toc", "critic-comment", "math-inline", "math-display", "mermaid",
-  "mermaid-diagram", "schema-diagram", "shiki", "katex", "katex-display", "footnote-ref", "footnotes", "footnotes-list", "footnote-item",
+  "mermaid-diagram", "schema-diagram", "schema-diagram-note", "shiki", "katex", "katex-display", "footnote-ref", "footnotes", "footnotes-list", "footnote-item",
   "footnote-backref", "footnotes-sep", "cm-search-term",
 ]);
 

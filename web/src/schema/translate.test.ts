@@ -73,6 +73,21 @@ test("a column's COLLATE is left out and said so, though M20's reader drops it f
 
 // `make sql-live` runs this file with MARGIN_WRITE_SQL_LIVE set to a folder, and then runs each
 // file in it through the real database. Without it nothing is written.
+test("text from the note that spans lines stays inside its comment, in the list of losses and in an index kept as a comment (M22.F1)", () => {
+  const note = fence("create table t (a int, b int)\n partition by range (a,\n b);\ncreate unique index i on t (a)\n  where a > 0\n  and b > 1;\nalter table t add check (a::text\n <> 'x');");
+  for (const target of targets) {
+    const made = translateSchema(note, target);
+    if (!made) throw new Error("the note has a table");
+    const copied = copiedSchema(made, target);
+    // Every line is SQL Margin wrote or a comment. None is the tail of a comment's text.
+    expect(copied.split("\n").filter((line) => /^ b\)|^ <> 'x'|^\s+and b > 1/.test(line))).toEqual(target === "sqlite" ? ["  and b > 1;"] : []);
+    expect(copied).toContain("--   partition by range (a, b) is left out (line 2).");
+    expect(copied).toContain("--   CHECK (a::text <> 'x') is left out, since it holds a PostgreSQL cast (line 8).");
+  }
+  // SQLite has partial indexes, so there the index is SQL and keeps its lines. MySQL gets it as one comment line.
+  expect(copiedSchema(translateSchema(note, "mysql") ?? { sql: "", losses: [] }, "mysql")).toContain("-- CREATE UNIQUE INDEX `i` ON `t` (`a`) WHERE a > 0 and b > 1;\n");
+});
+
 test("the fixtures can be written out for the real databases to read", () => {
   const dir = process.env.MARGIN_WRITE_SQL_LIVE;
   if (dir === undefined || dir === "") return;

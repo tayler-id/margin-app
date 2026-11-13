@@ -146,10 +146,14 @@ export function math(md: MarkdownIt): void {
   fence(md, "math", (token) => `<div class="math-display">${escape(token.content.trim())}</div>\n`);
 }
 
+/** Mermaid's own default for `maxTextSize`. Given more, it draws a box that says so in place of the diagram. */
+const diagramTextLimit = 50000;
+
 /**
  * Puts a sql block's entity-relationship diagram under it (M22.1), as a `pre.mermaid` the
  * post-render pass draws like any other. `diagram` reads the block's SQL alone and gives null
- * when it holds no table, so the block is drawn again from its own text and nothing else.
+ * when it holds no table, so the block is drawn again from its own text and nothing else. A
+ * schema whose diagram text is past Mermaid's limit gets one line that says so (M22.F1).
  */
 export function schemaDiagrams(md: MarkdownIt, diagram: (sql: string) => string | null): void {
   const previous = md.renderer.rules.fence;
@@ -158,7 +162,9 @@ export function schemaDiagrams(md: MarkdownIt, diagram: (sql: string) => string 
     const token = tokens[idx];
     if (!token || token.info.trim().split(/\s+/)[0]?.toLowerCase() !== "sql") return html;
     const text = diagram(token.content);
-    return text === null ? html : `${html}<pre class="mermaid schema-diagram">${md.utils.escapeHtml(text)}</pre>\n`;
+    if (text === null) return html;
+    if (text.length > diagramTextLimit) return `${html}<p class="schema-diagram-note">This schema is too large to draw as a diagram.</p>\n`;
+    return `${html}<pre class="mermaid schema-diagram">${md.utils.escapeHtml(text)}</pre>\n`;
   };
 }
 
