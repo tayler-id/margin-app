@@ -244,6 +244,8 @@ export type NativeToWeb =
   | { type: "schemaConfig"; text?: string; problem?: string }
   // M22.5: native asks for the edits that rename a table or a column in the notes it read. The reply is { edits: RenameEdits[] }.
   | { type: "planSchemaRename"; kind: "table" | "column"; table: string; from: string; to: string; notes: { id: NoteId; text: string }[] }
+  /** A document native read for import, as HTML. The page answers with its Markdown and what that could not hold (M24.10). */
+  | { type: "convertDocument"; html: string }
   /** The user's templates, sent when the page is ready and when the folder's templates change. */
   | { type: "templates"; list: TemplateRow[] }
   | { type: "showAuthorship"; shown: boolean }
@@ -651,6 +653,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, list: r.objects("list", (row) => ({ name: row.string("name"), text: row.string("text") })) });
     case "planSchemaRename":
       return r.done({ type, kind: r.oneOf("kind", renameKinds), table: r.string("table"), from: r.string("from"), to: r.string("to"), notes: r.objects("notes", (note) => ({ id: note.string("id"), text: note.string("text") })) });
+    case "convertDocument":
+      return r.done({ type, html: r.string("html") });
     case "snippets":
     case "schemaConfig": {
       const decoded: Extract<NativeToWeb, { type: "snippets" | "schemaConfig" }> = { type };

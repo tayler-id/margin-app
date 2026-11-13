@@ -1139,6 +1139,37 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return PasteImageResult(relativePath: try await store.writeAttachment(data, mime: image.mime, at: now()))
     }
 
+    struct ImportFailed: LocalizedError {
+        var errorDescription: String? { "The editor did not answer, so nothing was imported." }
+    }
+
+    /// Import Document (M24.10). Native reads the file, the page turns its HTML into Markdown, and
+    /// the new note opens with a callout that says what was not kept and links to the original,
+    /// which is copied into the attachments folder with the document's images. A plain text file
+    /// becomes a note as it is. The note lands in the folder the list shows, and is opened.
+    @discardableResult
+    func importDocument(_ url: URL) async throws -> NoteID {
+        guard let store else { throw PasteError.noFolder }
+        let document = try DocumentImporter.read(url)
+        let folder = scope ?? ""
+        var text = document.body
+        if document.reader != .plainText {
+            guard let answer = try await editor.send(.convertDocument(ConvertDocument(html: document.body))) else { throw ImportFailed() }
+            let converted = try decodeReply(ConvertedDocument.self, from: answer)
+            var markdown = converted.markdown
+            for (index, image) in document.images.enumerated() {
+                let path = try await store.writeAttachment(image.data, mime: image.mime, at: now())
+                markdown = markdown.replacingOccurrences(of: "(margin-import:\(index))", with: "(\(ImportReport.link(fromFolder: folder, to: path)))")
+            }
+            let original = ImportReport.link(fromFolder: folder, to: try await store.keepOriginal(url))
+            text = ImportReport.callout(file: url.lastPathComponent, original: original, document: document, pageLosses: converted.losses) + "\n\n" + markdown + "\n"
+        }
+        let id = try await store.create(title: url.deletingPathExtension().lastPathComponent, in: folder, text: text)
+        await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
+        await open(id)
+        return id
+    }
+
     /// Every note, sorted by path, for `[[` completion.
     var noteIDs: [NoteID] { notes.map(\.id).sorted { $0.relativePath < $1.relativePath } }
 

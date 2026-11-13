@@ -81,6 +81,7 @@ import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } fr
 import { placeInSource, routePreviewClicks, taskToggle } from "./preview/clicks";
 import { editorLine, lineAt, offsetAt, previewAnchors, scrollEditorTo, ScrollSync } from "./preview/scroll-sync";
 import { tableDefinition } from "./schema/er";
+import { convertDocument } from "./import/convert";
 import { planSchemaRename } from "./schema/rename";
 import { sanitize } from "./preview/sanitize";
 import "katex/dist/katex.min.css";
@@ -974,6 +975,8 @@ connect((message: NativeToWeb) => {
     }
     case "planSchemaRename":
       return { edits: planSchemaRename(message) };
+    case "convertDocument":
+      return convertDocument(message.html);
     case "schemaConfig": {
       const { config, notice } = schemaConfigFrom(message);
       setSchemaConfig(config, statedNaming(message.problem === undefined ? message.text : undefined));

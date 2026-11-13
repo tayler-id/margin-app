@@ -1465,6 +1465,22 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try text("A.md"), ordersNote)
     }
 
+    /// M24.10: a page that does not answer the conversion leaves the folder as it was.
+    func testAnImportThePageDoesNotConvertWritesNothing() async throws {
+        let source = root.appendingPathExtension("outside.html")
+        try Data("<h1>Trip</h1>".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let before = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        do {
+            try await model.importDocument(source)
+            XCTFail("the import went through with no answer")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "The editor did not answer, so nothing was imported.")
+        }
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), before)
+        XCTAssertEqual(editor.sent, [.convertDocument(ConvertDocument(html: "<h1>Trip</h1>"))])
+    }
+
     func testASchemaRenameThatIsUnchangedBlankStaleOrUnansweredChangesNothing() async throws {
         await model.stopWatching()
         try await write(["A.md": ordersNote])

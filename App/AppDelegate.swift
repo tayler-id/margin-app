@@ -488,6 +488,19 @@ import OSLog
         }
     }
 
+    /// Import…: an open panel for documents. Each one chosen becomes a note, and the last is left open (M24.10).
+    @objc func importDocument(_ sender: Any?) {
+        Task {
+            for url in await ImportPanel.ask(over: panel.panel) {
+                do {
+                    try await model.importDocument(url)
+                } catch {
+                    _ = try? await editor.send(.notice(Notice(text: "Could not import \(url.lastPathComponent). \(error.localizedDescription)")))
+                }
+            }
+        }
+    }
+
     /// Export…: a save panel with HTML, PDF, plain text or a Markdown folder.
     @objc func exportNote(_ sender: Any?) {
         Task {

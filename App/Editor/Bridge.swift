@@ -496,6 +496,7 @@ enum NativeToWeb: Equatable, Sendable {
     case readBaseFilter(ReadBaseFilter)
     /// Asks the page for the edits that rename a table or a column in each note given (M22.5).
     case planSchemaRename(PlanSchemaRename)
+    case convertDocument(ConvertDocument)
 }
 
 struct Ready: Codable, Equatable, Sendable { var bundleHash: String }
@@ -657,6 +658,15 @@ struct NoteRenameEdits: Codable, Equatable, Sendable {
 /// The reply to planSchemaRename. A note with nothing to change is left out.
 struct SchemaRenamePlan: Codable, Equatable, Sendable { var edits: [NoteRenameEdits] }
 
+/// Asks the page, which holds the HTML converter, for a document's Markdown (M24.10).
+struct ConvertDocument: Codable, Equatable, Sendable { var html: String }
+
+/// The reply to convertDocument: the Markdown, and what the page saw in the HTML that Markdown cannot hold.
+struct ConvertedDocument: Codable, Equatable, Sendable {
+    var markdown: String
+    var losses: [ImportLoss]
+}
+
 /// The reply to listNotes: every note in the notes folder, sorted by path.
 struct NoteListResult: Codable, Equatable, Sendable { var ids: [NoteID] }
 
@@ -769,6 +779,7 @@ extension NativeToWeb: Codable {
         case "snippets": self = .snippets(try SnippetsFile(from: decoder))
         case "schemaConfig": self = .schemaConfig(try SnippetsFile(from: decoder))
         case "planSchemaRename": self = .planSchemaRename(try PlanSchemaRename(from: decoder))
+        case "convertDocument": self = .convertDocument(try ConvertDocument(from: decoder))
         case "showAuthorship": self = .showAuthorship(try ShowAuthorship(from: decoder))
         case "agentProposals": self = .agentProposals(try AgentProposals(from: decoder))
         case "bindings": self = .bindings(try Bindings(from: decoder))
@@ -844,6 +855,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .planSchemaRename(let payload):
             try container.encode("planSchemaRename", forKey: .type)
+            try payload.encode(to: encoder)
+        case .convertDocument(let payload):
+            try container.encode("convertDocument", forKey: .type)
             try payload.encode(to: encoder)
         case .showAuthorship(let payload):
             try container.encode("showAuthorship", forKey: .type)

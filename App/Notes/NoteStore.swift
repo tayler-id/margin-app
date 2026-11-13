@@ -324,15 +324,27 @@ actor NoteStore {
         throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: attachmentsFolder])
     }
 
-    /// Writes an empty note in `folder`, the root by default, named from `title` by
-    /// `NoteName.clean`, and returns its id. A taken name gets the first free number: "Groceries 2.md".
-    func create(title: String, in folder: String = "") throws -> NoteID {
+    /// Writes a note in `folder`, the root by default, named from `title` by `NoteName.clean`, and
+    /// returns its id. A taken name gets the first free number: "Groceries 2.md". The note is
+    /// empty unless an import gives it `text` (M24.10).
+    func create(title: String, in folder: String = "", text: String = "") throws -> NoteID {
         try FileManager.default.createDirectory(at: folder.isEmpty ? root : root.appendingPathComponent(folder), withIntermediateDirectories: true)
         let file = try freeName(NoteName.clean(title), in: folder)
         let id = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
-        try replace(try url(for: id), with: Data())
+        try replace(try url(for: id), with: Data(text.utf8))
         departed.remove(id)
         return id
+    }
+
+    /// Copies an imported document into the attachments folder under its own name, numbered from 2
+    /// when the name is taken, and returns its path from the root (M24.10). A package, as an RTFD
+    /// document is, is copied whole. The file it came from is left where it was.
+    func keepOriginal(_ source: URL) throws -> String {
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(attachmentsFolder), withIntermediateDirectories: true)
+        let file = try freeName(NoteName.clean(source.deletingPathExtension().lastPathComponent), in: attachmentsFolder, extension: source.pathExtension)
+        let path = attachmentsFolder + "/" + file
+        try FileManager.default.copyItem(at: source, to: root.appendingPathComponent(path))
+        return path
     }
 
     /// The first free file name for `name` in `folder`: "name.md", then "name 2.md" and up. A name

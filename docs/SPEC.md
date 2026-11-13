@@ -495,6 +495,20 @@ Not supported, rendered as plain code blocks or text, and listed in `docs/flavor
 - A single newline is a hard break only in the Obsidian profile.
 - Smart typography is on only in Pandoc, because it rewrites quotes and dashes the user typed.
 
+### Importing documents
+
+Import… (M24.10), in the Note menu and the palette, opens a panel for HTML, plain text, RTF, RTFD, OpenDocument and Word files. Each file chosen becomes a note in the folder the list shows, named for the file, and the last one is left open.
+
+- **Reading.** An HTML file's text is its HTML, and a plain text file's text is the note. Bytes that are neither UTF-8 nor UTF-16 are read as Windows-1252. The rich kinds are read by macOS's document reader, and `App/Import/RichTextHTML.swift` writes what it gives as plain HTML: paragraphs, headings, lists that nest, tables, links, bold, italic, struck text, a run or a block in a fixed-width font as code, and images.
+- **Headings.** macOS's reader never marks a heading, so a line set in one size that is at least 1.15 times the size most of the text is in becomes one. The largest such size is level 1, the next level 2, down to 6.
+- **Lists.** A paragraph in a text list is an item, as deep as its lists, and numbered unless its mark is a bullet. A paragraph that starts with a tab, a bullet or a number, and a tab is an item too, which is what the reader gives for some Word files, and the mark is taken out of the text.
+- **Converting.** Native sends the HTML to the page as `convertDocument`, and the page answers with Markdown from the converter rich paste uses, and with a count of what the HTML held that Markdown cannot. Nothing in a document runs or loads.
+- **What is counted.** Text color, highlight, underline that is not a link's, raised and lowered text, the alignment of a paragraph, merged table cells, embedded items, and in an HTML file the images, which stay where the file pointed. The text of each stays in the note. Fonts, sizes and layout are never kept, and the callout says so. In an HTML file only what an element says of itself is counted, not what a style sheet gives it.
+- **The note.** It opens with a callout: `> [!note] Imported from Trip.rtf`, a line `Not kept:` with the counts, a line for headings worked out from text size when there are some, and `The original is [Trip.rtf](attachments/Trip.rtf).` A plain text file gets no callout.
+- **The original and the images.** The file is copied into the attachments folder under its own name, numbered from 2 when the name is taken, and an RTFD package is copied whole. A rich document's images are written there as pasted images are. Links to both climb out of the note's folder. The file the user chose is left where it was.
+- **Word files.** Until M24.101, macOS's reader reads them. Measured on 2026-11-13, it gave no link target and no heading size for a Word file with a `w:hyperlink` and `w:pStyle` headings, so a Word file's callout says: `macOS read this Word file for Margin. It passes on no link targets and no heading styles.`
+- **Failure.** A kind Margin does not import, a file it cannot read, or a page that does not answer leaves a notice, and no note is written.
+
 ### Comparing flavors
 
 Compare flavors (M24.9), in the palette, opens a list above the editor with a row for each flavor the note is not read as. Margin renders the note as its own flavor and as the other. A place is a block either rendering starts that the other draws differently, with the preview's own `data-source-line` marks left out. The row says how many places there are and the line of the first, or that the flavor reads the note as its own does. Under the chosen row the list names the features behind the places, in the matrix's order, each with its count, its first line, and whether the other flavor reads it and the note's does not, or the other way round.
