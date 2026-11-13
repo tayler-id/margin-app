@@ -325,6 +325,11 @@ export const theme = EditorView.theme({
     fontSize: "11px",
     appearance: "none",
   },
+  // The handle beside the block under the pointer, and the line that shows where a dragged block will land (M24.61). Both are neutral: a brighter surface under the pointer, and a line the color of secondary text.
+  "&.cm-editor .cm-drag-handle": { position: "absolute", width: "16px", height: "20px", lineHeight: "20px", textAlign: "center", fontSize: "13px", color: "var(--secondary-label)", borderRadius: "4px", cursor: "grab", userSelect: "none", WebkitUserSelect: "none", zIndex: "5" },
+  "&.cm-editor .cm-drag-handle:hover": { backgroundColor: "var(--chosen)" },
+  "&.cm-editor.cm-dragging .cm-drag-handle": { cursor: "grabbing", backgroundColor: "var(--chosen)" },
+  "&.cm-editor .cm-drop-line": { position: "absolute", height: "2px", borderRadius: "1px", backgroundColor: "var(--secondary-label)", pointerEvents: "none", zIndex: "5" },
   // A rule's explanation and example under the chosen row of Review. The row is one line, and this wraps.
   "&.cm-editor .cm-review-explain": { whiteSpace: "normal", padding: "4px 0 2px" },
   "&.cm-editor .cm-review-explain p": { margin: "0 0 4px", lineHeight: "1.4" },

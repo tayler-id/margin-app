@@ -76,9 +76,9 @@ export function moveSection(state: EditorState, direction: "up" | "down"): Trans
  * Two spans of the note that stand one after the other change places. Each is its text and the
  * blank lines after it, and the blank lines stay where they were. The caret, the folds and who
  * wrote what go with the span that moved, which is the second when it moves up and the first when
- * it moves down. `marks` are the numbers of two items of a numbered list, which stay in their order.
+ * it moves down. `marks` are the marks of every item in the two spans, when they are a list's items.
  */
-function swap(state: EditorState, first: Span, second: Span, direction: "up" | "down", userEvent: string, marks?: readonly [Span, Span]): TransactionSpec {
+function swap(state: EditorState, first: Span, second: Span, direction: "up" | "down", userEvent: string, marks?: readonly Span[]): TransactionSpec {
   const { main } = state.selection;
   const length = state.doc.length;
   const firstText = state.sliceDoc(first.from, first.to);
@@ -90,11 +90,13 @@ function swap(state: EditorState, first: Span, second: Span, direction: "up" | "
   // A note that ended without a newline still does.
   if (!secondText.endsWith("\n") && insert.endsWith("\n")) insert = insert.slice(0, -1);
   if (marks) {
-    // The second item's text now stands first, and takes the number that stood there.
-    const [one, two] = marks.map(({ from, to }) => state.sliceDoc(from, to)) as [string, string];
-    const firstAt = marks[1].from - second.from;
-    const secondAt = lead.length + firstGap.length + (marks[0].from - first.from);
-    insert = insert.slice(0, firstAt) + one + insert.slice(firstAt + two.length, secondAt) + two + insert.slice(secondAt + one.length);
+    // Two items of one list differ in their marks only when the marks are numbers. Numbers of one
+    // width stay where they stand and each takes the item that came to it, so the list still counts up.
+    const texts = marks.map(({ from, to }) => state.sliceDoc(from, to));
+    const places = [...marks.filter(({ from }) => from >= second.from).map(({ from }) => from - second.from), ...marks.filter(({ from }) => from < second.from).map(({ from }) => lead.length + firstGap.length + (from - first.from))];
+    if (texts.every((text) => text.length === texts[0]?.length)) {
+      for (const [order, at] of places.entries()) insert = insert.slice(0, at) + (texts[order] ?? "") + insert.slice(at + (texts[order]?.length ?? 0));
+    }
   }
 
   // Each section's text: where it starts now, its length, where its last line that holds anything
@@ -144,39 +146,85 @@ function swap(state: EditorState, first: Span, second: Span, direction: "up" | "
   };
 }
 
+/** The blocks that can change places with the one at a position, each as its lines with the blank lines after it, and which of them holds the position. */
+export interface Siblings {
+  readonly spans: readonly Span[];
+  readonly index: number;
+  /** Each item's mark, when the blocks are the items of a list. */
+  readonly marks?: readonly Span[];
+}
+
+/** The sections of one level under the same heading above, for the heading whose line starts at `from`. */
+function sectionsAt(state: EditorState, from: number): Siblings | null {
+  const headings = headingsOf(state);
+  const at = headings?.findIndex((one) => one.from === from) ?? -1;
+  const own = headings?.[at];
+  if (!headings || !own) return null;
+  const above = headings.findLastIndex((other, index) => index < at && other.level < own.level);
+  const below = headings.findIndex((other, index) => index > at && other.level < own.level);
+  const end = headings[below]?.from ?? state.doc.length;
+  const level = headings.filter((other, index) => index > above && (below < 0 || index < below) && other.level === own.level);
+  return { spans: level.map((one, index) => ({ from: one.from, to: level[index + 1]?.from ?? end })), index: level.indexOf(own) };
+}
+
 /**
- * Moves the block at the caret past the block beside it (M24.2): a paragraph, a code block, a
- * table, a quote or a whole list among the note's own blocks, and a list item among the items of
- * its list. On a heading the block is the heading's section. Null when there is nothing to move
- * past, and the front matter is never moved past.
+ * The blocks around the one at `pos` (M24.2, M24.61): the note's own blocks, or the items of the
+ * list the position is in, or for a heading the sections beside its own. Null on a blank line
+ * between blocks and in the front matter, which is no block and is never among them.
  */
-export function moveBlock(state: EditorState, direction: "up" | "down"): TransactionSpec | null {
-  if (state.readOnly) return null;
+export function siblingsAt(state: EditorState, pos: number): Siblings | null {
   const tree = ensureSyntaxTree(state, state.doc.length, 1000);
   if (tree === null) return null;
-  // From where the caret's line begins to hold anything, so the end of a line is still in its block. A blank line inside a block is in it too.
-  const line = state.doc.lineAt(state.selection.main.head);
+  // From where the line begins to hold anything, so the end of a line is still in its block. A blank line inside a block is in it too.
+  const line = state.doc.lineAt(pos);
   let block: SyntaxNode | null = tree.resolveInner(line.from + (/\S/.exec(line.text)?.index ?? 0), 1);
   while (block && block.name !== "ListItem" && block.parent?.name !== "Document") block = block.parent;
   const parent = block?.parent;
-  if (!block || !parent) return null;
-  if (heading.test(block.name)) return moveSection(state, direction);
-  const around: SyntaxNode[] = [];
-  for (let child = parent.firstChild; child; child = child.nextSibling) around.push(child);
-  const from = block.from;
-  const index = around.findIndex((one) => one.from === from);
-  const [a, b] = direction === "up" ? [index - 1, index] : [index, index + 1];
-  const [first, second] = [around[a], around[b]];
-  if (index < 0 || !first || !second || first.name === "FrontMatter") return null;
+  if (!block || !parent || block.name === "FrontMatter") return null;
   const start = (node: SyntaxNode): number => state.doc.lineAt(node.from).from;
+  if (heading.test(block.name)) return sectionsAt(state, start(block));
+  const around: SyntaxNode[] = [];
+  for (let child = parent.firstChild; child; child = child.nextSibling) if (child.name !== "FrontMatter") around.push(child);
+  const from = block.from;
   // The last block runs to the end of the note, and a list's last item to the end of the list's last line.
   const end = parent.name === "Document" ? state.doc.length : Math.min(state.doc.length, state.doc.lineAt(parent.to).to + 1);
-  const next = around[b + 1];
-  const marks = [first, second].map((item) => item.getChild("ListMark"));
-  const [one, two] = marks;
-  // Two items of one list differ in their marks only when the marks are numbers. Numbers of one width change places, so the list still counts up.
-  const ordered = one && two && one.to - one.from === two.to - two.from ? ([one, two] as const) : undefined;
-  return swap(state, { from: start(first), to: start(second) }, { from: start(second), to: next ? start(next) : end }, direction, "move.block", ordered);
+  const marks = around.flatMap((node) => {
+    const mark = node.getChild("ListMark");
+    return mark ? [{ from: mark.from, to: mark.to }] : [];
+  });
+  return {
+    spans: around.map((node, at) => ({ from: start(node), to: around[at + 1] ? start(around[at + 1] as SyntaxNode) : end })),
+    index: around.findIndex((one) => one.from === from),
+    ...(marks.length === around.length ? { marks } : {}),
+  };
+}
+
+/**
+ * Moves block `index` of the siblings to stand before block `gap`, or after the last when `gap`
+ * is their number, as one change. Null when that is where it stands, and in a read-only note.
+ */
+export function moveTo(state: EditorState, { spans, index, marks }: Siblings, gap: number, userEvent = "move.block"): TransactionSpec | null {
+  const moved = spans[index];
+  if (state.readOnly || !moved || gap === index || gap === index + 1) return null;
+  const up = gap < index;
+  const [low, high] = up ? [gap, index] : [index, gap - 1];
+  // A gap outside the blocks has no block at its edge, so nothing moves.
+  const edge = spans[up ? low : high];
+  if (!edge) return null;
+  // The blocks it passes are one span, so one change of places takes it any distance.
+  return up
+    ? swap(state, { from: edge.from, to: moved.from }, moved, "up", userEvent, marks?.slice(low, high + 1))
+    : swap(state, moved, { from: moved.to, to: edge.to }, "down", userEvent, marks?.slice(low, high + 1));
+}
+
+/**
+ * Moves the block at the caret past the block beside it (M24.2): a paragraph, a code block, a
+ * table, a quote or a whole list among the note's own blocks, a list item among the items of its
+ * list, and on a heading its section. Null when there is nothing to move past.
+ */
+export function moveBlock(state: EditorState, direction: "up" | "down"): TransactionSpec | null {
+  const found = siblingsAt(state, state.selection.main.head);
+  return found && moveTo(state, found, direction === "up" ? found.index - 1 : found.index + 2);
 }
 
 export const moveBlockUp = (view: EditorView): boolean => runBlock(view, "up");
