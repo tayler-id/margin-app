@@ -22,6 +22,9 @@ export const noteCommands: readonly CommandSpec[] = [
 export const databaseCommands: readonly CommandSpec[] = [
   { id: "database.importSchema" as CommandId, title: "Import Schema", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "database.compare" as CommandId, title: "Compare with Database", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "database.readSizes" as CommandId, title: "Read Table Sizes", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "database.runPlan" as CommandId, title: "Run Plan", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "database.runPlanAnalyze" as CommandId, title: "Run Plan with ANALYZE", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
 ];
 
 /** Commands over a name in a sql block (M21.2), and Tab's expansion of an abbreviation by name (M21.6). They have no default key, so they live in the palette. */

@@ -198,6 +198,9 @@ connectReview({
   ai: aiEnabled,
   explain: (editor, finding, done) => runFor(editor, "ai.explainFinding", finding, done),
   propose: (editor, finding) => runFor(editor, "ai.proposeFix", finding),
+  target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
+  run: async (connection, sql, confirmed) => decodeQueryReply(await post({ type: "runQuery", connection, sql, confirmed })),
+  focus: () => view.focus(),
 });
 
 connectSchemaRename({

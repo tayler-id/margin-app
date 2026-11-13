@@ -9,7 +9,7 @@ import { noPrimaryKey, uniqueNullable } from "./keys";
 import { namingMismatch } from "./naming";
 import { planRowEstimate, planSeqScanFilter, planSortDisk } from "./plans";
 import { equalsNull, filterNoIndex, limitNoOrder, notInNullable, selectStar, writeNoWhere } from "./queries";
-import type { ReviewFinding, ReviewInput, ReviewRule } from "./rule";
+import type { Live, ReviewFinding, ReviewInput, ReviewRule } from "./rule";
 import { mixedTypes } from "./types";
 import { workloadOf } from "./workload";
 
@@ -22,10 +22,14 @@ export interface Reviewed {
   readonly model: SchemaModel;
 }
 
-/** A note's findings and what its comments dismissed, read in the dialect and with the table sizes its front matter gives (M23.4, M23.6). */
-export function reviewedNote(note: string, fallback: Dialect, naming: ReviewInput["naming"]): Reviewed {
+/**
+ * A note's findings and what its comments dismissed, read in the dialect and with the table sizes
+ * its front matter gives (M23.4, M23.6). `live` holds what a connection added: its own sizes, which
+ * go before the note's, and the plans it gave (M23.8).
+ */
+export function reviewedNote(note: string, fallback: Dialect, naming: ReviewInput["naming"], live: Live = {}): Reviewed {
   const model = parseSchema(note, sqlOf(note, fallback).dialect);
-  const all = reviewSchema({ note, model, naming, workload: workloadOf(note) });
+  const all = reviewSchema({ note, model, naming, workload: workloadOf(note), ...live });
   const findings = all.filter((finding) => !dismissed(note, model, finding));
   return { findings, dismissed: all.length - findings.length, model };
 }

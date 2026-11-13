@@ -1,14 +1,15 @@
 import { fencedBlocks } from "../blocks";
 import type { Span } from "../model";
-import type { ReviewFinding, ReviewRule, ReviewRuleId } from "./rule";
+import type { LivePlan, ReviewFinding, ReviewRule, ReviewRuleId } from "./rule";
 import { count } from "./walk";
 
 type Fields = Record<string, unknown>;
 
-/** One node of a plan, with where its type is written in the note. */
+/** One node of a plan, with where its type is written in the note, or its statement's place and its connection for a plan Margin fetched. */
 interface PlanNode {
   readonly fields: Fields;
   readonly span: Span;
+  readonly source?: string;
 }
 
 const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -24,18 +25,7 @@ const rows = (value: number): string => `${count(value)} ${Math.round(value) ===
 export function planNodes(note: string): PlanNode[] {
   return fencedBlocks(note, "json").flatMap(({ from, to }) => {
     const text = note.slice(from, to);
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      return [];
-    }
-    const nodes: Fields[] = [];
-    const walk = (node: Fields): void => {
-      nodes.push(node);
-      if (Array.isArray(node.Plans)) for (const child of node.Plans) if (isFields(child)) walk(child);
-    };
-    for (const top of Array.isArray(parsed) ? parsed : [parsed]) if (isFields(top) && isFields(top.Plan) && string(top.Plan["Node Type"]) !== undefined) walk(top.Plan);
+    const nodes = nodesIn(text);
     // PostgreSQL writes a node's type first and its children after it, so the nth type in the text is the nth node.
     const places = [...text.matchAll(/"Node Type"\s*:\s*"(?:[^"\\]|\\.)*"/g)];
     const firstLine = { from, to: from + (text.indexOf("\n") < 0 ? text.length : text.indexOf("\n")) };
@@ -44,6 +34,28 @@ export function planNodes(note: string): PlanNode[] {
       return { fields, span: place ? { from: from + place.index, to: from + place.index + place[0].length } : firstLine };
     });
   });
+}
+
+/** Every node of the plans in a text, parent before child, or none when the text is no JSON or holds no plan. */
+export function nodesIn(text: string): Fields[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return [];
+  }
+  const nodes: Fields[] = [];
+  const walk = (node: Fields): void => {
+    nodes.push(node);
+    if (Array.isArray(node.Plans)) for (const child of node.Plans) if (isFields(child)) walk(child);
+  };
+  for (const top of Array.isArray(parsed) ? parsed : [parsed]) if (isFields(top) && isFields(top.Plan) && string(top.Plan["Node Type"]) !== undefined) walk(top.Plan);
+  return nodes;
+}
+
+/** Every node of each plan a connection gave (M23.8). The plan is not in the note, so each node's place is the statement the plan is of. */
+function liveNodes(plans: readonly LivePlan[] = []): PlanNode[] {
+  return plans.flatMap(({ text, span, source }) => nodesIn(text).map((fields) => ({ fields, span, source })));
 }
 
 type Made = Pick<ReviewFinding, "severity" | "title">;
@@ -55,11 +67,11 @@ function planRule(id: ReviewRuleId, about: string, explanation: string, find: (f
     evidence: "observed",
     about,
     explanation,
-    run: ({ note }) =>
-      planNodes(note).flatMap(({ fields, span }) => {
+    run: ({ note, plans }) =>
+      [...planNodes(note), ...liveNodes(plans)].flatMap(({ fields, span, source }) => {
         const relation = string(fields["Relation Name"]);
         const made = find(fields, `${string(fields["Node Type"]) ?? "A node"}${relation === undefined ? "" : ` on ${relation}`}`);
-        return made ? [{ rule: id, category: "plans" as const, evidence: "observed" as const, explanation, span, ...made }] : [];
+        return made ? [{ rule: id, category: "plans" as const, evidence: "observed" as const, explanation, span, ...(source === undefined ? {} : { source }), ...made }] : [];
       }),
   };
 }

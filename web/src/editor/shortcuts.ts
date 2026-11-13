@@ -16,7 +16,7 @@ import { clearReferences, findReferences, goToDefinition } from "./schema-names"
 import { expandAbbreviationOrSay } from "./abbrev";
 import { copyAsDBML, copyAsDictionary, copyAsMySQL, copyAsSQLite } from "./schema-copy";
 import { renameSchemaName } from "./schema-rename";
-import { reviewSchemaNote } from "./review";
+import { readTableSizes, reviewSchemaNote, runPlan, runPlanAnalyze } from "./review";
 import { foldSection } from "./folding";
 import { renameHeading } from "./heading-rename";
 import { moveSectionDown, moveSectionUp } from "./sections";
@@ -93,6 +93,9 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "calc.insertAnswer": { run: editing(insertAnswer) },
   "database.importSchema": { run: importSchema },
   "database.compare": { run: compareWithDatabase },
+  "database.readSizes": { run: readTableSizes },
+  "database.runPlan": { run: runPlan },
+  "database.runPlanAnalyze": { run: runPlanAnalyze },
   "schema.goToDefinition": { run: goToDefinition },
   "schema.findReferences": { run: findReferences },
   "schema.expandAbbreviation": { run: editing(expandAbbreviationOrSay) },

@@ -32,6 +32,6 @@ export function reviewRows(note: string, findings: readonly ReviewFinding[]): Re
     findings
       .filter((finding) => finding.category === category)
       .sort((a, b) => a.span.from - b.span.from)
-      .map((finding) => ({ finding, group, lead: marks[finding.severity], text: finding.title, detail: `${proofs[finding.evidence]} \u00b7 line ${line(finding.span.from)}` })),
+      .map((finding) => ({ finding, group, lead: marks[finding.severity], text: finding.title, detail: `${proofs[finding.evidence]}${finding.source === undefined ? "" : ` on ${finding.source}`} \u00b7 line ${line(finding.span.from)}` })),
   );
 }

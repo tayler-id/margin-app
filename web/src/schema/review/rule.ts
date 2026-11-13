@@ -46,6 +46,36 @@ export interface ReviewFinding {
   readonly fix?: readonly TextEdit[];
   /** A query for a real PostgreSQL. It gives a row when the finding holds there and none when it does not. A note in another dialect has none. */
   readonly check?: string;
+  /** The connection whose plan shows the finding, for a plan Margin fetched (M23.8). A plan pasted into the note names none. */
+  readonly source?: string;
+}
+
+/** The rows a connection gave for the note's tables (M23.8). */
+export interface ObservedSizes {
+  /** The connection's name, as a finding names it. */
+  readonly source: string;
+  /** Whether the numbers are counts. PostgreSQL gives its planner's estimate, and SQLite counts. */
+  readonly exact: boolean;
+  readonly rows: ReadonlyMap<NameKey, number>;
+  /** The note's tables the connection gave no number for: it lacks the table, or PostgreSQL has not analyzed it. */
+  readonly without: readonly string[];
+}
+
+/** A plan a connection gave for one statement of the note (M23.8). It is kept beside the note and never written into it. */
+export interface LivePlan {
+  /** The plan as `EXPLAIN (FORMAT JSON)` printed it. */
+  readonly text: string;
+  /** The statement as it was sent, so an edit to it can be told. */
+  readonly sql: string;
+  /** Where the statement is in the note, which is where the plan's findings point. */
+  readonly span: Span;
+  readonly source: string;
+}
+
+/** What a connection adds to a review. With neither, the review reads the note alone. */
+export interface Live {
+  readonly observed?: ObservedSizes;
+  readonly plans?: readonly LivePlan[];
 }
 
 export interface ReviewInput {
@@ -55,6 +85,10 @@ export interface ReviewInput {
   readonly naming: Partial<NamingConvention>;
   /** The rows the note expects in a table, where its front matter says. Left out, no table has a size. */
   readonly workload?: ReadonlyMap<NameKey, number>;
+  /** The rows a connection gave. For a table it holds a number for, that number goes and the note's does not. */
+  readonly observed?: ObservedSizes;
+  /** The plans a connection gave for statements of the note. */
+  readonly plans?: readonly LivePlan[];
 }
 
 export interface ReviewRule {

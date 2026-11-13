@@ -22,8 +22,14 @@ export const count = (value: number): string => Math.round(value).toLocaleString
 /** Above this many expected rows, a finding that depends on a table's size is a warning. */
 const large = 100000;
 
-/** What a table's expected size makes of a finding that depends on it: a warning that says the number it went by, or the note it was. */
-export function sized({ workload }: Pick<ReviewInput, "workload">, table: Table): { severity: "info" | "warning"; said: string } {
+/**
+ * What a table's size makes of a finding that depends on it: a warning that says the number it
+ * went by and where the number is from, or the note it was. A connection's number goes before the
+ * note's own (M23.8), since it is the table as it is.
+ */
+export function sized({ workload, observed }: Pick<ReviewInput, "workload" | "observed">, table: Table): { severity: "info" | "warning"; said: string } {
+  const held = observed?.rows.get(table.key);
+  if (observed && held !== undefined) return held > large ? { severity: "warning", said: `, and ${observed.source} holds ${observed.exact ? "" : "about "}${count(held)} rows in ${table.name}` } : { severity: "info", said: "" };
   const expected = workload?.get(table.key);
   return expected !== undefined && expected > large ? { severity: "warning", said: `, and this note expects ${count(expected)} rows in ${table.name}` } : { severity: "info", said: "" };
 }

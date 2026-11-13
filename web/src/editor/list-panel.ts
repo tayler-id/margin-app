@@ -43,6 +43,8 @@ export interface JumpList<Row extends JumpRow> {
   actions?: readonly RowAction<Row>[];
   /** Whether an update that changed no text still changed the rows. */
   stale?(update: ViewUpdate): boolean;
+  /** The row to choose when the list opens or its rows change, such as one that just came. Nothing leaves the choice where it was. */
+  choose?(rows: readonly Row[]): number | undefined;
 }
 
 let lists = 0;
@@ -57,7 +59,7 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
   let state = view.state;
   let rows = options.rows(state);
   let shown = rows;
-  let chosen = 0;
+  let chosen = options.choose?.(rows) ?? 0;
 
   const filter = document.createElement("input");
   filter.type = "text";
@@ -170,6 +172,9 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
       if (!update.docChanged && !options.stale?.(update)) return;
       state = update.state;
       rows = options.rows(state);
+      // A filter may hide the row, so it is chosen only in the whole list.
+      const wanted = options.choose?.(rows);
+      if (wanted !== undefined && filter.value === "") chosen = wanted;
       refilter();
     },
   };

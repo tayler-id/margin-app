@@ -155,6 +155,21 @@ setup "CREATE TABLE few (id int, who int); INSERT INTO few VALUES (1, 1), (2, 2)
 setup "SELECT pg_stat_reset();"
 setup "SELECT count(*) FROM few WHERE who = 2;"
 claim "a table of three rows is read whole though it has the index" "$few" "read 1 whole, 0 by index"
+# What Read Table Sizes and Run Plan rest on (M23.8). The page's own statements meet a server in
+# make db-test, and these are the facts its words and its refusals state.
+held="SELECT 'rows ' || reltuples::bigint FROM pg_class WHERE oid = 'sized'::regclass;"
+setup "CREATE TABLE sized (id int, who int); INSERT INTO sized SELECT g, g FROM generate_series(1, 5000) g;"
+claim "a table PostgreSQL has not analyzed has -1 for its rows" "$held" "rows -1"
+setup "ANALYZE sized;"
+claim "and the number of its rows once it has" "$held" "rows 5000"
+claim "to_regclass gives nothing for a table that is not there, and no error" "SELECT 'found ' || count(*) FROM (VALUES (to_regclass('not_there'))) AS t (id) JOIN pg_class c ON c.oid = t.id;" "found 0"
+claim "a plain EXPLAIN of an UPDATE gives its plan in a read-only transaction" "BEGIN TRANSACTION READ ONLY; EXPLAIN (FORMAT JSON) UPDATE sized SET who = 0; ROLLBACK;" '"Node Type": "ModifyTable"'
+claim "and it changed no row" "SELECT 'changed ' || count(*) FROM sized WHERE who = 0;" "changed 0"
+claim "EXPLAIN ANALYZE of an UPDATE is refused in a read-only transaction" "BEGIN TRANSACTION READ ONLY; EXPLAIN (ANALYZE, FORMAT JSON) UPDATE sized SET who = 0;" "cannot execute UPDATE in a read-only transaction"
+claim "and EXPLAIN ANALYZE of a SELECT runs there and counts its rows" "BEGIN TRANSACTION READ ONLY; EXPLAIN (ANALYZE, FORMAT JSON) SELECT count(*) FROM sized; ROLLBACK;" '"Actual Rows"'
+claim "outside one, EXPLAIN ANALYZE of an UPDATE changes the rows" "EXPLAIN (ANALYZE, FORMAT JSON) UPDATE sized SET who = -1 WHERE id = 1; SELECT 'changed ' || count(*) FROM sized WHERE who = -1;" "changed 1"
+claim "a statement after an EXPLAIN's semicolon runs as itself" "EXPLAIN (FORMAT JSON) SELECT 1; SELECT 'ran ' || 2;" "ran 2"
+claim "EXPLAIN of an EXPLAIN is a syntax error" "EXPLAIN (FORMAT JSON) EXPLAIN SELECT 1;" 'syntax error at or near "EXPLAIN"'
 # What the rules over plans read and say (M23.3). The five plans the kept fixtures were are taken
 # again into $dir/plans, and make review-live then runs the rules over them.
 pg -d postgres -c "CREATE DATABASE plans" > /dev/null 2>&1

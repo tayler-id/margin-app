@@ -1,11 +1,17 @@
 import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
 import { type Command, EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
+import { connectionOf } from "../flavors/front-matter";
+import { classify } from "../schema/classify";
 import type { NamingConvention } from "../schema/config";
 import { dismissEdit, fixPreview, statementOf } from "../schema/review/dismiss";
 import { reviewExamples } from "../schema/review/examples";
 import { reviewedNote, type Reviewed } from "../schema/review/index";
+import { explainOf, planFrom, readSizes, statementAt, type LivePlan, type ObservedSizes, type Rows } from "../schema/review/live";
 import { reviewRows, type ReviewRow } from "../schema/review/rows";
+import type { ReviewRuleId } from "../schema/review/rule";
+import { planRun, type QueryTarget } from "../schema/run-plan";
 import { type JumpRow, jumpListPanel } from "./list-panel";
+import { askToRun } from "./run-sheet";
 import { schemaFallback } from "./schema";
 
 /** What the page gives Review: the names the folder's file states, the clipboard, a line for the user, and a question over the panel. */
@@ -21,6 +27,12 @@ export interface ReviewHost {
   explain(view: EditorView, finding: string, done: (reply: string) => void): void;
   /** Asks a model to rewrite the selected SQL so a finding no longer holds, as a proposal over it. */
   propose(view: EditorView, finding: string): void;
+  /** A connection of this Mac by the name a note gives it, or null when there is none (M23.8). */
+  target(connection: string): Promise<QueryTarget | null>;
+  /** Runs one statement on a connection. Unconfirmed, the connection is opened read-only. */
+  run(connection: string, sql: string, confirmed: boolean): Promise<Rows & { failure?: string }>;
+  /** Gives the editor the keys back, after a sheet. */
+  focus(): void;
 }
 
 let host: ReviewHost | undefined;
@@ -36,7 +48,8 @@ interface Reviewing {
   answers: ReadonlyMap<string, string>;
 }
 
-const keyOf = ({ finding }: ReviewRow): string => `${finding.rule}@${finding.span.from}`;
+// A fetched plan's findings all sit on its statement, so the place alone does not tell two of one rule apart.
+const keyOf = ({ finding }: ReviewRow): string => `${finding.rule}@${finding.span.from}:${finding.title}`;
 const noAnswers: ReadonlyMap<string, string> = new Map();
 /** What a model is told of a finding: its title, and its rule's own words. */
 const told = ({ finding }: ReviewRow): string => `${finding.title}. ${finding.explanation}`;
@@ -51,6 +64,37 @@ const reviewField = StateField.define<Reviewing | null>({
     return next;
   },
   provide: (field) => showPanel.from(field, (open) => (open ? createList : null)),
+});
+
+const setSizes = StateEffect.define<ObservedSizes>();
+const addPlan = StateEffect.define<LivePlan>();
+
+/** What the note's connection gave Review (M23.8): its tables' rows, and plans of its statements. It is kept beside the note, outlives the list, and is never written into the file. */
+interface FromConnection {
+  readonly observed?: ObservedSizes;
+  readonly plans: readonly LivePlan[];
+}
+
+const liveField = StateField.define<FromConnection>({
+  create: () => ({ plans: [] }),
+  update(value, transaction) {
+    let next = value;
+    if (transaction.docChanged && value.plans.length > 0) {
+      // A plan is of its statement as it was sent. It moves with the statement, and goes when the statement's text changes.
+      const plans = value.plans.flatMap((plan) => {
+        const from = transaction.changes.mapPos(plan.span.from, 1);
+        const to = transaction.changes.mapPos(plan.span.to, -1);
+        return from < to && transaction.state.sliceDoc(from, to) === plan.sql ? [{ ...plan, span: { from, to } }] : [];
+      });
+      next = { ...next, plans };
+    }
+    for (const effect of transaction.effects) {
+      if (effect.is(setSizes)) next = { ...next, observed: effect.value };
+      // A statement has one plan, its newest.
+      if (effect.is(addPlan)) next = { ...next, plans: [...next.plans.filter(({ span }) => span.from !== effect.value.span.from), effect.value] };
+    }
+    return next;
+  },
 });
 
 type Row = JumpRow & ReviewRow;
@@ -99,13 +143,32 @@ function fixShown(note: string, { finding }: ReviewRow): Node {
 }
 
 /** The note as Review reads it. The list asks for its rows and for its last line at each drawing, and both come from one reading. */
-let read: { state: EditorState; naming: Partial<NamingConvention>; reviewed: Reviewed } | undefined;
+let read: { state: EditorState; naming: Partial<NamingConvention>; live: FromConnection; reviewed: Reviewed } | undefined;
 function reviewedOf(state: EditorState): Reviewed {
-  // The folder's naming can change under a note that does not, and the page holds a new object when it does.
+  // The folder's naming can change under a note that does not, and the page holds a new object when it does. So does what the connection gave.
   const naming = host?.naming() ?? {};
-  if (read?.state.doc !== state.doc || read.naming !== naming) read = { state, naming, reviewed: reviewedNote(state.doc.toString(), schemaFallback(state), naming) };
+  const live = state.field(liveField);
+  if (read?.state.doc !== state.doc || read.naming !== naming || read.live !== live) read = { state, naming, live, reviewed: reviewedNote(state.doc.toString(), schemaFallback(state), naming, live) };
   return read.reviewed;
 }
+
+/** The two findings that go by a table's size, which Read Sizes can settle. */
+const sizeRules: ReadonlySet<ReviewRuleId> = new Set<ReviewRuleId>(["foreign-key-no-index", "filter-no-index"]);
+const nothingRaised = "Review found nothing to raise in this note.";
+
+/** The list's last line: what the note's comments dismiss, and where the table sizes are from when a connection gave them. */
+function lastLine(state: EditorState): string {
+  const { findings, dismissed } = reviewedOf(state);
+  const sizes = state.field(liveField).observed;
+  const dismissal = dismissed === 0 ? "" : dismissed === 1 ? "1 finding is dismissed by a comment in this note." : `${dismissed} findings are dismissed by comments in this note.`;
+  const without = sizes && sizes.without.length > 0 ? ` It gave none for ${new Intl.ListFormat("en-US").format(sizes.without)}.` : "";
+  const from = sizes ? `Table sizes are from ${sizes.source}.${without}` : "";
+  // This line takes the place of the empty list's own sentence, so it says that too when nothing was dismissed.
+  return [findings.length === 0 && dismissed === 0 && from !== "" ? nothingRaised : "", dismissal, from].filter((part) => part !== "").join(" ");
+}
+
+/** The row Run Plan just brought, which the list chooses when it next draws. */
+let arrived: { source: string; from: number } | undefined;
 
 /** The note's findings as the list's rows. They are found again from the text each time, so the list follows every edit. */
 function rowsOf(state: EditorState): Row[] {
@@ -135,19 +198,22 @@ function createList(view: EditorView): Panel {
     placeholder: "Filter findings",
     label: "Review",
     rows: rowsOf,
-    none: "Review found nothing to raise in this note.",
+    none: nothingRaised,
     noMatch: "No matching findings",
     // A finding a comment dismisses is not shown, and the list says that there is one.
-    note: (state) => {
-      const { dismissed } = reviewedOf(state);
-      return dismissed === 0 ? "" : dismissed === 1 ? "1 finding is dismissed by a comment in this note." : `${dismissed} findings are dismissed by comments in this note.`;
+    note: lastLine,
+    choose: (rows) => {
+      const wanted = arrived;
+      arrived = undefined;
+      const at = wanted ? rows.findIndex(({ finding }) => finding.source === wanted.source && finding.span.from === wanted.from) : -1;
+      return at < 0 ? undefined : at;
     },
     jump: ({ finding: { span } }) => {
       view.dispatch({ selection: EditorSelection.range(span.from, span.to), effects: [setReview.of(null), EditorView.scrollIntoView(span.from, { y: "center" })] });
       view.focus();
     },
     close,
-    stale: (update) => update.startState.field(reviewField) !== update.state.field(reviewField),
+    stale: (update) => update.startState.field(reviewField) !== update.state.field(reviewField) || update.startState.field(liveField) !== update.state.field(liveField),
     actions: [
       {
         label: "Explain",
@@ -218,6 +284,15 @@ function createList(view: EditorView): Panel {
         },
       },
       {
+        label: "Read Sizes",
+        keys: "⌥⌘S",
+        // Option changes the letter a key types, so the key is known by its place.
+        pressed: (event) => event.code === "KeyS" && event.altKey && event.metaKey && !event.shiftKey,
+        // For a finding that goes by its table's size, in a note that names where to ask.
+        offered: ({ finding }) => sizeRules.has(finding.rule) && connectionOf(view.state.doc.toString()) !== undefined,
+        run: () => void sizesFor(view),
+      },
+      {
         label: "Propose Fix",
         keys: "⇧⌘↩",
         pressed: (event) => event.key === "Enter" && event.metaKey && event.shiftKey && !event.altKey,
@@ -239,7 +314,12 @@ function createList(view: EditorView): Panel {
   return panel;
 }
 
-export const review = [reviewField];
+export const review = [reviewField, liveField];
+
+function openList(view: EditorView): void {
+  if (!view.state.field(reviewField)) view.dispatch({ effects: setReview.of({ explaining: false, answers: noAnswers }) });
+  getPanel(view, createList)?.dom.querySelector("input")?.focus();
+}
 
 /** Review (M23.5): opens the list of what the review rules find in this note, or closes it when it is open. */
 export const reviewSchemaNote: Command = (view) => {
@@ -248,5 +328,98 @@ export const reviewSchemaNote: Command = (view) => {
   view.dispatch({ effects: setReview.of(open ? null : { explaining: false, answers: noAnswers }) });
   if (open) view.focus();
   else getPanel(view, createList)?.dom.querySelector("input")?.focus();
+  return true;
+};
+
+const unread: Rows & { failure: string } = { columns: [], rows: [], failure: "Margin could not read from this connection." };
+const engines: Readonly<Record<string, string>> = { sqlite: "SQLite", postgresql: "PostgreSQL", mysql: "MySQL" };
+
+/** The connection the note names, as this Mac holds it, or a line for the user that says what is missing. */
+async function reach(note: string, on: ReviewHost): Promise<{ connection: string; target: QueryTarget } | undefined> {
+  const connection = connectionOf(note);
+  if (!connection) {
+    on.notice("Name a connection with connection: in this note's front matter.");
+    return undefined;
+  }
+  const target = await on.target(connection).catch(() => undefined);
+  if (!target) {
+    on.notice(target === null ? `No connection named ${connection} on this Mac.` : unread.failure);
+    return undefined;
+  }
+  return { connection, target };
+}
+
+async function sizesFor(view: EditorView): Promise<void> {
+  const on = host;
+  if (!on) return;
+  const state = view.state;
+  const note = state.doc.toString();
+  const reached = await reach(note, on);
+  if (!reached) return;
+  const { connection, target } = reached;
+  // Each statement goes unconfirmed, so the connection is opened read-only whatever it allows.
+  const sizes = await readSizes(target.engine, note, [...reviewedOf(state).model.tables.values()], target.name, (sql) => on.run(connection, sql, false).catch(() => unread));
+  if ("problem" in sizes) return on.notice(sizes.problem);
+  view.dispatch({ effects: setSizes.of(sizes) });
+  openList(view);
+}
+
+/**
+ * Read Table Sizes (M23.8): asks the note's connection for the rows of the note's tables, and
+ * Review then goes by those in place of the note's `workload:`. Nothing asks before this runs.
+ */
+export const readTableSizes: Command = (view) => {
+  if (!host || view.state.field(reviewField, false) === undefined) return false;
+  void sizesFor(view);
+  return true;
+};
+
+async function planFor(view: EditorView, analyze: boolean): Promise<void> {
+  const on = host;
+  if (!on) return;
+  const state = view.state;
+  const note = state.doc.toString();
+  const { from, to } = state.selection.main;
+  const found = statementAt(note, schemaFallback(state), from, to);
+  if ("problem" in found) return on.notice(found.problem);
+  const reached = await reach(note, on);
+  if (!reached) return;
+  const { connection, target } = reached;
+  if (target.engine !== "postgresql") return on.notice(`Run Plan reads PostgreSQL's plans, and ${target.name} is ${engines[target.engine] ?? target.engine}.`);
+  const sql = note.slice(found.span.from, found.span.to);
+  const explain = explainOf(sql, analyze);
+  // A plain EXPLAIN runs nothing. EXPLAIN ANALYZE runs the statement, so it asks as the statement itself would (SPEC "Databases").
+  const run = planRun(classify(explain), target);
+  if (run.kind === "refused") return on.notice(run.reason);
+  if (run.kind === "ask" && !(await askToRun(target, run, on.focus))) return;
+  const reply = await on.run(connection, explain, run.kind === "ask").catch(() => unread);
+  if (reply.failure !== undefined) return on.notice(reply.failure);
+  const text = planFrom(reply);
+  if (text === undefined) return on.notice(`${target.name} gave no plan for this statement.`);
+  // The plan is of the statement as it was sent, and its findings point at where the statement was.
+  if (view.state.doc !== state.doc) return on.notice("The note changed meanwhile, so the plan was left out. Run Plan again.");
+  arrived = { source: target.name, from: found.span.from };
+  view.dispatch({ effects: addPlan.of({ text, sql, span: found.span, source: target.name }) });
+  if (!reviewedOf(view.state).findings.some(({ source, span }) => source === target.name && span.from === found.span.from)) {
+    arrived = undefined;
+    return on.notice(`The plan from ${target.name} raised nothing.`);
+  }
+  openList(view);
+}
+
+/**
+ * Run Plan (M23.8): asks the note's PostgreSQL connection for the plan of the statement at the
+ * caret, and the plan rules read it. The plan is kept with its statement and not written into the note.
+ */
+export const runPlan: Command = (view) => {
+  if (!host || view.state.field(reviewField, false) === undefined) return false;
+  void planFor(view, false);
+  return true;
+};
+
+/** Run Plan with ANALYZE: the same, with the statement run so the plan holds what happened. */
+export const runPlanAnalyze: Command = (view) => {
+  if (!host || view.state.field(reviewField, false) === undefined) return false;
+  void planFor(view, true);
   return true;
 };

@@ -310,6 +310,8 @@ export const theme = EditorView.theme({
   // What can be done with the chosen row, as buttons that show their keys (M23.5). One neutral hairline each, like the field.
   "&.cm-editor .cm-list-lead": { fontWeight: "600", marginRight: "8px" },
   "&.cm-editor .cm-review ul": { maxHeight: "17.5em" },
+  // A finding's title is a sentence, and with a table's size or a plan's filter in it, it is longer than the panel is wide. It wraps, since the end of it is the number.
+  "&.cm-editor .cm-review li": { whiteSpace: "normal" },
   "&.cm-editor .cm-list-actions": { display: "flex", gap: "6px", padding: "4px 8px 0" },
   "&.cm-editor .cm-list-actions[hidden]": { display: "none" },
   "&.cm-editor .cm-list-actions button": {
