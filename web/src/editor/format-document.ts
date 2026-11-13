@@ -9,7 +9,7 @@ export interface FormatChange {
 }
 
 /** What is left exactly as written: in these a space at a line's end or a run of blank lines can mean something, or is the author's own. */
-const asWritten = new Set(["FencedCode", "CodeBlock", "BlockMath", "HTMLBlock", "CommentBlock", "FrontMatter"]);
+export const asWritten = new Set(["FencedCode", "CodeBlock", "BlockMath", "HTMLBlock", "CommentBlock", "FrontMatter"]);
 
 /**
  * The changes Format document makes (M24.6), each the least that does it, in order. It takes away

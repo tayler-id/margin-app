@@ -13,6 +13,7 @@ import { renderDocument } from "./export";
 import { markdownBundle } from "./markdown-bundle";
 import { resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
+import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { connectSchema } from "./editor/import-schema";
 import { connectQuery, runSqlBlock } from "./editor/query";
@@ -571,6 +572,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       noteHealthPanel((target) => void post({ type: "openWikiLink", target, create: true })),
       findInNote,
       outlineInNote,
+      lineEnds(() => profiles[activeProfile].includes("breaks")),
       selectionPopover,
       countsFollow,
       keymap.of(builtinKeys),

@@ -205,6 +205,8 @@ export const theme = EditorView.theme({
   ".cm-schema-name-tip .cm-schema-title": { marginBottom: "2px" },
   ".cm-schema-fact": { fontFamily: monospaced, fontSize: "12px", color: dimmed, whiteSpace: "pre" },
   ".cm-schema-reference": { backgroundColor: "var(--chosen)", borderRadius: "3px" },
+  // The mark after a line that ends in a hard break (M24.8). It is drawn, and is no text of the note.
+  ".cm-break-mark": { marginLeft: "3px", color: faint, cursor: "default", userSelect: "none", WebkitUserSelect: "none" },
   // An abbreviation's preview (M21.6). It is no hover, so it carries the frame the hover host gives the other tips,
   // and it lets a click through to the text it sits over.
   "&.cm-editor .cm-tooltip.cm-abbrev-tip": {
