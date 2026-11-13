@@ -92,6 +92,70 @@ body {
   flex-direction: column;
 }
 
+/* M24.17: the tabs. The current one sits on the chosen surface, and one hairline runs under the row. */
+.tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--hairline);
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.tabs[hidden] {
+  display: none;
+}
+
+.tab {
+  display: flex;
+  flex: 0 1 180px;
+  align-items: center;
+  gap: 4px;
+  min-width: 48px;
+  height: 22px;
+  padding: 0 4px 0 10px;
+  border-radius: 6px;
+  color: var(--secondary-label);
+  cursor: default;
+}
+
+.tab[aria-selected="true"] {
+  background: var(--chosen);
+  color: var(--label);
+}
+
+.tab-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-close {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--tertiary-label);
+  font: inherit;
+  line-height: 16px;
+  outline: none;
+}
+
+.tab-close:hover,
+.tab-close:focus-visible {
+  background: var(--field-focus);
+  color: var(--label);
+}
+
 .banner {
   padding: 8px 20px;
   border-bottom: 1px solid var(--hairline);

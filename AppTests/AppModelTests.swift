@@ -1241,6 +1241,18 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plans.md"), epoch: model.epoch, text: "", profile: .all)))
     }
 
+    /// M24.17: a tab can hold a note that is not open, so the page hears of every rename Margin makes.
+    func testRenamingANoteThatIsNotOpenTellsThePageAndLeavesTheOpenNote() async throws {
+        try Data("alpha\n".utf8).write(to: root.appendingPathComponent("A.md"))
+        await model.stopWatching()
+        let open = model.openNote
+        let renamed = await model.rename(NoteID(relativePath: "A.md"), to: "Alpha")
+        XCTAssertEqual(renamed?.to, NoteID(relativePath: "Alpha.md"))
+        XCTAssertEqual(model.openNote, open)
+        XCTAssertNotEqual(open, NoteID(relativePath: "A.md"))
+        XCTAssertEqual(pageMessages.filter { $0 != .flush }, [.noteMoved(NoteMoved(from: NoteID(relativePath: "A.md"), to: NoteID(relativePath: "Alpha.md")))])
+    }
+
     func testRenamingTheOpenNoteFollowsItAndCountsLinksWithoutChangingThem() async throws {
         try Data("[[B]] and [b](B.md)\n".utf8).write(to: root.appendingPathComponent("A.md"))
         await model.stopWatching()

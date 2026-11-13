@@ -49,8 +49,9 @@ test("above the first heading and in a note of none, the path is empty", () => {
 });
 
 test("a note that is not yet parsed down to the caret is parsed that far first", () => {
-  // A new note's state is parsed only some way in, about 3,000 characters here.
-  const text = `# Top\n\n${"Plain words in a paragraph of the note.\n\n".repeat(1200)}## Bottom\n\nx`;
+  // A new note's state is parsed only some way in, about 3,000 characters here, so 12,000 is past it
+  // and still little enough to parse well inside the 200 ms the path allows on a busy Mac.
+  const text = `# Top\n\n${"Plain words in a paragraph of the note.\n\n".repeat(300)}## Bottom\n\nx`;
   const state = EditorState.create({ doc: text, extensions: [editorLanguage("all")] });
   expect(headingPath(state, text.length).map(({ text: words }) => words)).toEqual(["Top", "Bottom"]);
 });

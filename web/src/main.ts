@@ -18,6 +18,7 @@ import { connectImageText } from "./editor/image-text";
 import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { HeadingPathBar, headingPath } from "./editor/breadcrumbs";
+import { TabRow, connectTabs } from "./editor/tabs";
 import { connectSchema } from "./editor/import-schema";
 import { connectQuery, runSqlBlock } from "./editor/query";
 import { connectHeadingRename } from "./editor/heading-rename";
@@ -627,6 +628,10 @@ const panes = document.createElement("div");
 panes.className = "panes";
 panes.dataset.mode = "edit";
 document.body.append(panes);
+// M24.17: the tabs, above the editor and above any banner about the open note.
+const tabRow = new TabRow({ open: (id) => void post({ type: "openNote", id }), title: (id) => titleOf(id).title });
+connectTabs(tabRow);
+document.body.prepend(tabRow.dom);
 /** The editor before native opens a note. It is read-only, so text typed there is never dropped. */
 function noNoteState(): EditorState {
   const hint = placeholder("Type a title in the search field and press Enter to create a note.");
@@ -765,7 +770,7 @@ function showBanner(reason: string | undefined): void {
     return;
   }
   banner.textContent = reason;
-  document.body.prepend(banner);
+  tabRow.dom.after(banner);
 }
 
 const failure = document.createElement("div");
@@ -805,7 +810,7 @@ function showFailure(reason: string | undefined): void {
     return;
   }
   failure.textContent = reason;
-  document.body.prepend(failure);
+  tabRow.dom.after(failure);
 }
 
 connect((message: NativeToWeb) => {
@@ -815,6 +820,7 @@ connect((message: NativeToWeb) => {
       scheduler.cancel();
       if (current.id !== "") states.set(current.id, view.state);
       current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0, inFlight: 0 };
+      tabRow.opened(message.id);
       backlinks.clear();
       setWholeBase(message.id.toLowerCase().endsWith(".base"));
       fallbackProfile = message.profile;
@@ -861,7 +867,7 @@ connect((message: NativeToWeb) => {
       showToast(message.text);
       return null;
     case "markDeleted":
-      if (message.id === current.id) document.body.prepend(deleted);
+      if (message.id === current.id) tabRow.dom.after(deleted);
       return null;
     case "markRestored":
       if (message.id === current.id) deleted.remove();
@@ -883,6 +889,7 @@ connect((message: NativeToWeb) => {
       return unsaved;
     }
     case "noteMoved":
+      tabRow.moved(message.from, message.to);
       if (message.from !== current.id) return null;
       current.id = message.to;
       // Image paths follow the note's folder, and blocks are kept by their HTML.
@@ -1025,6 +1032,7 @@ connect((message: NativeToWeb) => {
       return null;
     case "notesChanged":
       redrawBases();
+      void listNotes().then((ids) => tabRow.kept(new Set(ids)));
       return null;
     case "closePalette":
       closePalette();

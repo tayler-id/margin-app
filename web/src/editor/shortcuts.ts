@@ -34,6 +34,7 @@ import { runSqlBlock } from "./query";
 import { leaveSnippet } from "./snippets";
 import { shiftTab, tab } from "./tab";
 import { tableCommands } from "./table-commands";
+import { tabCommands } from "./tabs";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 
@@ -86,6 +87,10 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.findPrevious": { run: findPrevious },
   "editor.useSelection": { run: useSelection },
   "editor.outline": { run: openOutline },
+  "editor.newTab": { run: tabCommands.newTab },
+  "editor.closeTab": { run: tabCommands.closeTab },
+  "editor.nextTab": { run: tabCommands.nextTab },
+  "editor.previousTab": { run: tabCommands.previousTab },
   "editor.foldSection": { run: foldSection },
   "editor.expandSelection": { run: expandSelection },
   "editor.shrinkSelection": { run: shrinkSelection },

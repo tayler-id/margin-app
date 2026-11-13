@@ -1487,12 +1487,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if definitionsNote == id.relativePath { settings.calcDefinitions = renamed.relativePath }
         history.moved(id, to: renamed)
         log.notice("renamed \(id.relativePath, privacy: .public) to \(renamed.relativePath, privacy: .public)")
-        if openNote == id {
+        let wasOpen = openNote == id
+        if wasOpen {
             openNote = renamed
             movedFrom = id
-            _ = try? await editor.send(.noteMoved(NoteMoved(from: id, to: renamed)))
-            onOpened?(renamed)
         }
+        // A tab can hold a note that is not open (M24.17), so the page hears of every rename.
+        _ = try? await editor.send(.noteMoved(NoteMoved(from: id, to: renamed)))
+        if wasOpen { onOpened?(renamed) }
         await apply(FolderEvents(paths: [id, renamed].map { store.root.appendingPathComponent($0.relativePath).path }, rescan: false), from: store)
         let updates = await store.linkUpdates(from: id, to: renamed, before: before, after: notes)
         return Renamed(from: id, to: renamed, links: updates.reduce(0) { $0 + $1.count }, notes: updates.count)
