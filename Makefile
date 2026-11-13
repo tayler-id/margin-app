@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live calc rates install
+.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live calc rates install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -138,13 +138,18 @@ bases-doc: ## Regenerates docs/bases.md from syntax.ts
 calc-doc: ## Regenerates docs/calc.md from the calculation fixtures
 	cd web && MARGIN_WRITE_CALC_DOC=1 npx vitest run src/calc/calc-doc.test.ts
 
-schema-doc: ## Regenerates docs/schema-abbreviations.md from the abbreviation fixtures
-	cd web && MARGIN_WRITE_SCHEMA_DOC=1 npx vitest run src/schema/abbrev-doc.test.ts
+schema-doc: ## Regenerates docs/schema-abbreviations.md from the abbreviation fixtures and docs/schema-rules.md from the review rules
+	cd web && MARGIN_WRITE_SCHEMA_DOC=1 npx vitest run src/schema/abbrev-doc.test.ts src/schema/review/rules-doc.test.ts
 
 sql-live: ## Runs the SQL Margin writes for SQLite and MySQL through a real one of each, on sockets in a temp folder and no port
 	rm -rf build/sql-live
 	cd web && MARGIN_WRITE_SQL_LIVE=$(abspath build/sql-live) npx vitest run src/schema/translate.test.ts
 	tools/sql-live.sh
+
+review-live: ## Runs each review rule's check query in a throwaway PostgreSQL, on a socket in a temp folder and no port
+	rm -rf build/review-live
+	cd web && MARGIN_WRITE_REVIEW_LIVE=$(abspath build/review-live) npx vitest run src/schema/review/review.test.ts
+	tools/review-live.sh
 
 calc: ## Prints each line of FILE=<path>, or of what you type, with the answer Margin's math gives it. LOCALE=de_DE for another region. No window
 	mkdir -p build

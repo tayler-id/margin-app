@@ -71,8 +71,6 @@ test("a column's COLLATE is left out and said so, though M20's reader drops it f
   }
 });
 
-// `make sql-live` runs this file with MARGIN_WRITE_SQL_LIVE set to a folder, and then runs each
-// file in it through the real database. Without it nothing is written.
 test("text from the note that spans lines stays inside its comment, in the list of losses and in an index kept as a comment (M22.F1)", () => {
   const note = fence("create table t (a int, b int)\n partition by range (a,\n b);\ncreate unique index i on t (a)\n  where a > 0\n  and b > 1;\nalter table t add check (a::text\n <> 'x');");
   for (const target of targets) {
@@ -88,6 +86,8 @@ test("text from the note that spans lines stays inside its comment, in the list 
   expect(copiedSchema(translateSchema(note, "mysql") ?? { sql: "", losses: [] }, "mysql")).toContain("-- CREATE UNIQUE INDEX `i` ON `t` (`a`) WHERE a > 0 and b > 1;\n");
 });
 
+// `make sql-live` runs this file with MARGIN_WRITE_SQL_LIVE set to a folder, and then runs each
+// file in it through the real database. Without it nothing is written.
 test("the fixtures can be written out for the real databases to read", () => {
   const dir = process.env.MARGIN_WRITE_SQL_LIVE;
   if (dir === undefined || dir === "") return;

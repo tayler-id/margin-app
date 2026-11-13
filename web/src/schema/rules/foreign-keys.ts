@@ -7,7 +7,7 @@ const columns = (count: number): string => `${count} column${count === 1 ? "" : 
 const textTypes = new Set(["text", "character varying", "character", "bpchar"]);
 
 /** Types a foreign key can join with no cast. Text types share a form on disk. */
-function family(type: string): string {
+export function family(type: string): string {
   const name = canonicalType(type.replace(/^(?:public|pg_catalog)\./i, ""));
   return textTypes.has(name) ? "text" : name;
 }

@@ -1,0 +1,40 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { reviewFixtures } from "./fixtures";
+import { reviewRules } from "./index";
+import { rulesDoc } from "./rules-doc";
+
+const file = join(import.meta.dirname, "..", "..", "..", "..", "docs", "schema-rules.md");
+
+// `make schema-doc` runs this file with MARGIN_WRITE_SCHEMA_DOC=1 to write the doc. Everywhere
+// else, make check included, it fails when the doc on disk differs from what the rules say.
+test("docs/schema-rules.md is what the rule table generates", () => {
+  if (process.env.MARGIN_WRITE_SCHEMA_DOC === "1") writeFileSync(file, rulesDoc());
+  let onDisk = "";
+  try {
+    onDisk = readFileSync(file, "utf8");
+  } catch {
+    throw new Error("docs/schema-rules.md is missing; run make schema-doc");
+  }
+  expect(onDisk, "docs/schema-rules.md is stale; run make schema-doc").toBe(rulesDoc());
+});
+
+test("the doc holds each rule with what it looks for, its schema, what it says, its fix or the lack of one, and its query", () => {
+  const doc = rulesDoc();
+  expect(doc.split("\n")[0]).toBe("# Schema review rules");
+  expect(doc.split("\n").filter((line) => line.startsWith("## "))).toEqual(["## no-primary-key", "## unique-nullable", "## foreign-key-no-index", "## cascade-depth", "## mixed-types", "## naming-mismatch"]);
+  for (const rule of reviewRules) {
+    const fixture = reviewFixtures.find(({ name }) => name === rule.id);
+    expect(doc, rule.id).toContain(`## ${rule.id}\n\n${rule.about}\n`);
+    expect(doc, rule.id).toContain(rule.explanation);
+    expect(doc, rule.id).toContain("```sql\n" + (fixture?.firing ?? "no fixture") + "\n```\n");
+    for (const { check } of fixture?.found ?? []) expect(doc, rule.id).toContain("```sql\n" + check + "\n```\n");
+  }
+  expect(doc).toContain("It says, at `events`, as a warning: events has no primary key.\n\nIt offers no fix, since no one answer is right for every schema.");
+  expect(doc).toContain("It says, at `REFERENCES users (id)`, as a note: orders.user_id references users and has no index.\n\nIts fix leaves the schema as:\n\n```sql\nCREATE TABLE users (");
+  expect(doc).toContain('With `{"naming":{"pk":"pk_{table}","fk":"fk_{table}_{column}"}}` in `.margin/schema.json`:');
+  expect(doc).toContain("Listed under indexes. Its evidence is inferred, which means it follows from the note's text and from how PostgreSQL works.");
+  expect(doc.includes(String.fromCodePoint(0x2014)), "the doc holds no em dash").toBe(false);
+  expect(doc.endsWith("```\n")).toBe(true);
+});

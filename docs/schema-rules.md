@@ -1,0 +1,216 @@
+# Schema review rules
+
+Review reads a note's SQL schema for six things a careful reader would raise. Each rule below says what it looks for and why it matters, shows a schema it speaks about and what it says there, gives its fix when one answer is right for every schema, and gives a query that looks for the same thing in a real PostgreSQL.
+
+A rule stays quiet where the note cannot settle the question: about a table that takes columns from a parent, and about one that an `ALTER TABLE` Margin does not read has touched. The queries read PostgreSQL's catalogs, so a note in another dialect gets findings with no query, and no finding about a foreign key's index.
+
+This file is generated from `web/src/schema/review/` by `make schema-doc`. The tests assert every finding and fix in it. `make review-live` runs every query in a real PostgreSQL, where it must give a row for the schema shown and none for the same schema without the problem, and it tries there what each explanation says PostgreSQL does.
+
+## no-primary-key
+
+A table with no primary key.
+
+Listed under keys. Its evidence is structural, which means the note's own text proves it.
+
+Without a primary key nothing says which columns tell two rows apart, so two rows can be alike in every column, and then one cannot be changed or removed without the other. Another table can reference this one only through a unique constraint. Once the table is in a publication, PostgreSQL refuses its updates and deletes until it has a key or a replica identity. Give the table a key, such as a column that counts up or a uuid, when no column of its own is unique and never changes.
+
+```sql
+CREATE TABLE events (
+  name text NOT NULL,
+  at timestamptz NOT NULL
+);
+```
+
+It says, at `events`, as a warning: events has no primary key.
+
+It offers no fix, since no one answer is right for every schema.
+
+To look for the same thing in the database:
+
+```sql
+SELECT c.oid::regclass AS table_without_key FROM pg_class c WHERE c.oid = 'events'::regclass AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'p');
+```
+
+## unique-nullable
+
+A unique constraint or a unique index over a column that can be null.
+
+Listed under keys. Its evidence is structural, which means the note's own text proves it.
+
+PostgreSQL takes two nulls for two different values, so a unique column that can be null takes any number of rows with no value. If every row must have one, add NOT NULL. If a row may have none and only one row may be like that, PostgreSQL 15 and later take UNIQUE NULLS NOT DISTINCT, which refuses the second. If many rows with no value are what you mean, nothing needs to change.
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text UNIQUE
+);
+```
+
+It says, at `UNIQUE`, as a note: users.email is unique and can be null.
+
+It offers no fix, since no one answer is right for every schema.
+
+To look for the same thing in the database:
+
+```sql
+SELECT i.indexrelid::regclass AS unique_index, a.attname AS nullable_column FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY (i.indkey::int2[]) WHERE i.indrelid = 'users'::regclass AND i.indisunique AND NOT i.indisprimary AND i.indpred IS NULL AND NOT i.indnullsnotdistinct AND NOT a.attnotnull;
+```
+
+## foreign-key-no-index
+
+A foreign key in PostgreSQL whose columns no index starts with.
+
+Listed under indexes. Its evidence is inferred, which means it follows from the note's text and from how PostgreSQL works.
+
+PostgreSQL has an index on the key a foreign key points at, since that key is a primary key or a unique constraint, and makes none for the columns that point. Without one, a delete in the referenced table reads the whole referencing table to look for rows that point at the row going. An index that starts with the foreign key's columns answers that from the index, and a join between the two tables can use it too.
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY
+);
+CREATE TABLE orders (
+  id bigint PRIMARY KEY,
+  user_id bigint NOT NULL REFERENCES users (id)
+);
+```
+
+It says, at `REFERENCES users (id)`, as a note: orders.user_id references users and has no index.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY
+);
+CREATE TABLE orders (
+  id bigint PRIMARY KEY,
+  user_id bigint NOT NULL REFERENCES users (id)
+);
+CREATE INDEX idx_orders_user_id ON orders (user_id);
+```
+
+To look for the same thing in the database:
+
+```sql
+SELECT k.conname AS key_without_index FROM pg_constraint k WHERE k.conrelid = 'orders'::regclass AND k.contype = 'f' AND NOT EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = k.conrelid AND i.indpred IS NULL AND (i.indkey::int2[])[0:cardinality(k.conkey) - 1] @> k.conkey);
+```
+
+## cascade-depth
+
+An ON DELETE CASCADE that reaches more than two tables below the one a delete starts in.
+
+Listed under deletes. Its evidence is structural, which means the note's own text proves it.
+
+One DELETE on the first table removes rows in every table down the chain, in one transaction, with nothing in the statement to say so. A long chain makes a small delete slow and a wrong one hard to see until the rows are gone. Break the chain where the rows have a life of their own: ON DELETE RESTRICT makes the caller remove them first, and SET NULL keeps them.
+
+```sql
+CREATE TABLE accounts (id bigint PRIMARY KEY);
+CREATE TABLE projects (id bigint PRIMARY KEY, account_id bigint NOT NULL REFERENCES accounts (id) ON DELETE CASCADE);
+CREATE TABLE tasks (id bigint PRIMARY KEY, project_id bigint NOT NULL REFERENCES projects (id) ON DELETE CASCADE);
+CREATE TABLE comments (id bigint PRIMARY KEY, task_id bigint NOT NULL REFERENCES tasks (id) ON DELETE CASCADE);
+```
+
+It says, at `accounts`, as a warning: A delete from accounts cascades through projects and tasks to comments.
+
+It offers no fix, since no one answer is right for every schema.
+
+To look for the same thing in the database:
+
+```sql
+WITH RECURSIVE reached AS (SELECT k.conrelid AS child, 1 AS depth, ARRAY[k.confrelid, k.conrelid] AS path FROM pg_constraint k WHERE k.contype = 'f' AND k.confdeltype = 'c' AND k.confrelid = 'accounts'::regclass UNION ALL SELECT k.conrelid, r.depth + 1, r.path || k.conrelid FROM reached r JOIN pg_constraint k ON k.confrelid = r.child AND k.contype = 'f' AND k.confdeltype = 'c' WHERE k.conrelid <> ALL (r.path)) SELECT child::regclass AS reached_table, depth FROM reached WHERE depth > 2;
+```
+
+## mixed-types
+
+Columns of one name with different types in different tables.
+
+Listed under types. Its evidence is inferred, which means it follows from the note's text and from how PostgreSQL works.
+
+Two columns of one name most often hold the same thing. When their types differ, a value from one may not fit the other, and PostgreSQL refuses a join or a foreign key between two types it cannot compare, such as uuid and bigint, until one side is cast. Give them one type, or two names if they are two things.
+
+```sql
+CREATE TABLE orders (id bigint PRIMARY KEY, user_id uuid NOT NULL);
+CREATE TABLE logins (id bigint PRIMARY KEY, user_id bigint NOT NULL);
+```
+
+It says, at `bigint`, as a note: user_id is uuid in orders and bigint in logins.
+
+It offers no fix, since no one answer is right for every schema.
+
+To look for the same thing in the database:
+
+```sql
+SELECT column_name, string_agg(DISTINCT data_type, ', ') AS types FROM information_schema.columns WHERE column_name = 'user_id' AND table_schema NOT IN ('pg_catalog', 'information_schema') GROUP BY column_name HAVING count(DISTINCT CASE WHEN data_type IN ('text', 'character varying', 'character') THEN 'text' ELSE data_type END) > 1;
+```
+
+## naming-mismatch
+
+A key's, a constraint's or an index's name that is not what the folder's naming gives.
+
+Listed under names. Its evidence is structural, which means the note's own text proves it.
+
+This folder's .margin/schema.json states how a primary key, a foreign key, a unique constraint, a check or an index is named. A name made another way is harder to find in an error message and harder to guess in a migration. Only a kind of name the file states is checked, and a check constraint's name is not, since its last part is yours to choose.
+
+With `{"naming":{"pk":"pk_{table}","fk":"fk_{table}_{column}"}}` in `.margin/schema.json`:
+
+```sql
+CREATE TABLE users (
+  id bigint,
+  CONSTRAINT users_pkey PRIMARY KEY (id)
+);
+CREATE TABLE orders (
+  id bigint,
+  user_id bigint,
+  CONSTRAINT pk_orders PRIMARY KEY (id),
+  CONSTRAINT orders_user_fk FOREIGN KEY (user_id) REFERENCES users (id),
+  CONSTRAINT orders_user_key UNIQUE (user_id)
+);
+```
+
+It says, at `users_pkey`, as a note: users_pkey would be pk_users by this folder's naming.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint,
+  CONSTRAINT pk_users PRIMARY KEY (id)
+);
+CREATE TABLE orders (
+  id bigint,
+  user_id bigint,
+  CONSTRAINT pk_orders PRIMARY KEY (id),
+  CONSTRAINT orders_user_fk FOREIGN KEY (user_id) REFERENCES users (id),
+  CONSTRAINT orders_user_key UNIQUE (user_id)
+);
+```
+
+To look for the same thing in the database:
+
+```sql
+SELECT conname FROM pg_constraint WHERE conrelid = 'users'::regclass AND conname = 'users_pkey';
+```
+
+It says, at `orders_user_fk`, as a note: orders_user_fk would be fk_orders_user_id by this folder's naming.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint,
+  CONSTRAINT users_pkey PRIMARY KEY (id)
+);
+CREATE TABLE orders (
+  id bigint,
+  user_id bigint,
+  CONSTRAINT pk_orders PRIMARY KEY (id),
+  CONSTRAINT fk_orders_user_id FOREIGN KEY (user_id) REFERENCES users (id),
+  CONSTRAINT orders_user_key UNIQUE (user_id)
+);
+```
+
+To look for the same thing in the database:
+
+```sql
+SELECT conname FROM pg_constraint WHERE conrelid = 'orders'::regclass AND conname = 'orders_user_fk';
+```

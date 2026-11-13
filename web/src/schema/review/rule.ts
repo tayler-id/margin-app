@@ -1,0 +1,48 @@
+import type { NamingConvention } from "../config";
+import type { SchemaModel, Span } from "../model";
+import type { Severity } from "../rules/rule";
+
+export type ReviewRuleId = "no-primary-key" | "foreign-key-no-index" | "unique-nullable" | "cascade-depth" | "mixed-types" | "naming-mismatch";
+/** What the review list groups by, each under its own kicker. */
+export type ReviewCategory = "keys" | "indexes" | "deletes" | "types" | "names";
+/** Structural means the note's own text proves it. Inferred means it follows from the text and from how the database works. */
+export type ReviewEvidence = "structural" | "inferred";
+
+/** One change to the note, in note offsets. */
+export interface TextEdit {
+  readonly from: number;
+  readonly to: number;
+  readonly insert: string;
+}
+
+export interface ReviewFinding {
+  readonly rule: ReviewRuleId;
+  readonly severity: Severity;
+  readonly evidence: ReviewEvidence;
+  readonly category: ReviewCategory;
+  readonly title: string;
+  readonly explanation: string;
+  readonly span: Span;
+  /** The edits that settle the finding, where one answer is right for every schema. */
+  readonly fix?: readonly TextEdit[];
+  /** A query for a real PostgreSQL. It gives a row when the finding holds there and none when it does not. A note in another dialect has none. */
+  readonly check?: string;
+}
+
+export interface ReviewInput {
+  readonly note: string;
+  readonly model: SchemaModel;
+  /** The names the folder's settings file states. A kind it leaves out has no convention to break. */
+  readonly naming: Partial<NamingConvention>;
+}
+
+export interface ReviewRule {
+  readonly id: ReviewRuleId;
+  readonly category: ReviewCategory;
+  readonly evidence: ReviewEvidence;
+  /** What the rule looks for, as one line. */
+  readonly about: string;
+  /** Why it matters and what to do, for Explain and for the rule's page. */
+  readonly explanation: string;
+  run(input: ReviewInput): readonly ReviewFinding[];
+}

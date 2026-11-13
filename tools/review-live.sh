@@ -1,0 +1,128 @@
+#!/bin/bash
+# M23.1: runs each review rule's check query in a real PostgreSQL. For every <rule>.firing.sql in
+# DIR it makes a database from that schema and expects each <rule>.<n>.check.sql to give at least
+# one row, then makes one from <rule>.quiet.sql and expects each to give none. A check query is a
+# claim about PostgreSQL's catalogs, and this is where the claim is tried. The server listens on a
+# socket in a temp folder and on no port, and its data goes when this ends. Outside make check,
+# which starts no server. Exits 1 when a query errs or gives the wrong count, and 2 when DIR holds
+# no rule or a rule has no check, so a missing fixture never reads as a pass.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+dir="${DIR:-build/review-live}"
+pgbin="${PG_BIN:-/opt/homebrew/bin}"
+[[ -d "$dir" ]] || { echo "review-live: no folder $dir" >&2; exit 2; }
+[[ -x "$pgbin/initdb" ]] || { echo "review-live: no PostgreSQL in $pgbin, so set PG_BIN" >&2; exit 2; }
+
+# Under /tmp, since a socket's path must fit in 104 bytes.
+place="$(mktemp -d /tmp/mrl.XXXXXX)"
+started=""
+cleanup() {
+  [[ -n "$started" ]] && "$pgbin/pg_ctl" -D "$place/pg" -m immediate -w stop > /dev/null 2>&1
+  rm -rf "$place"
+}
+trap cleanup EXIT
+
+"$pgbin/initdb" -D "$place/pg" -U margin --auth=trust -E UTF8 > "$place/initdb.log" 2>&1 || { echo "review-live: initdb failed" >&2; exit 2; }
+printf "listen_addresses = ''\nunix_socket_directories = '%s'\n" "$place" >> "$place/pg/postgresql.conf"
+"$pgbin/pg_ctl" -D "$place/pg" -l "$place/pg.log" -w start > /dev/null 2>&1 || { echo "review-live: PostgreSQL did not start" >&2; exit 2; }
+started=1
+pg() { "$pgbin/psql" -h "$place" -U margin -v ON_ERROR_STOP=1 -q "$@"; }
+echo "review-live: PostgreSQL $(pg -d postgres -Atc 'show server_version')"
+
+failed=0
+rules=0
+count=0
+# Runs every check of rule $1 in database $2 and expects rows ("some") or none ("none").
+checks() {
+  local rule="$1" database="$2" want="$3" seen=0 file out rows
+  for file in "$dir/$rule".*.check.sql; do
+    [[ -e "$file" ]] || continue
+    seen=$((seen + 1))
+    if ! out="$(pg -d "$database" -At -f "$file" 2>&1)"; then
+      echo "review-live: FAIL $(basename "$file") on the $4 schema: $(printf '%s' "$out" | head -2 | tr '\n' ' ')"
+      failed=1
+      continue
+    fi
+    rows="$(printf '%s' "$out" | grep -c . || true)"
+    if [[ "$want" == "some" && "$rows" -eq 0 ]] || [[ "$want" == "none" && "$rows" -ne 0 ]]; then
+      echo "review-live: FAIL $(basename "$file") on the $4 schema, rows: $rows, wanted $want: $(printf '%s' "$out" | head -2 | tr '\n' ' ')"
+      failed=1
+    else
+      echo "review-live: pass $(basename "$file") on the $4 schema, rows: $rows"
+    fi
+  done
+  if (( seen == 0 )); then
+    echo "review-live: $rule has no check query" >&2
+    exit 2
+  fi
+}
+
+for firing in "$dir"/*.firing.sql; do
+  [[ -e "$firing" ]] || continue
+  rule="$(basename "$firing" .firing.sql)"
+  quiet="$dir/$rule.quiet.sql"
+  [[ -e "$quiet" ]] || { echo "review-live: $rule has no quiet schema" >&2; exit 2; }
+  rules=$((rules + 1))
+  for kind in firing quiet; do
+    count=$((count + 1))
+    database="d$count"
+    if ! out="$(pg -d postgres -c "CREATE DATABASE $database" 2>&1 && pg -d "$database" -f "$dir/$rule.$kind.sql" 2>&1)"; then
+      echo "review-live: FAIL $rule.$kind.sql does not load: $(printf '%s' "$out" | head -2 | tr '\n' ' ')"
+      failed=1
+      continue
+    fi
+    checks "$rule" "$database" "$([[ $kind == firing ]] && echo some || echo none)" "$kind"
+  done
+done
+
+if (( rules == 0 )); then
+  echo "review-live: $dir holds no rule" >&2
+  exit 2
+fi
+
+# What the rules' explanations say PostgreSQL does, each tried here. $1 says it, $2 is the SQL and
+# $3 is a text its output must hold. An explanation changes only with the claim that backs it.
+# psql runs one -c as one transaction, so what a claim builds on is made in a call of its own, and
+# a table's read counts are asked for after the session that read it has ended.
+setup() { pg -d claims -c "$1" > /dev/null 2>&1 || { echo "review-live: a claim's setup failed: $1" >&2; exit 2; }; }
+pg -d postgres -c "CREATE DATABASE claims" > /dev/null 2>&1
+claims=0
+claim() {
+  local out
+  claims=$((claims + 1))
+  out="$("$pgbin/psql" -h "$place" -U margin -d claims -At -c "$2" 2>&1)"
+  if [[ "$out" == *"$3"* ]]; then
+    echo "review-live: holds, $1"
+  else
+    echo "review-live: FAIL the claim that $1: $(printf '%s' "$out" | tail -2 | tr '\n' ' ')"
+    failed=1
+  fi
+}
+setup "CREATE TABLE events (name text NOT NULL); INSERT INTO events VALUES ('a'); CREATE PUBLICATION p FOR TABLE events;"
+claim "a table with no key refuses updates once it is published" "UPDATE events SET name = 'b';" 'cannot update table "events" because it does not have a replica identity and publishes updates'
+claim "and refuses deletes" "DELETE FROM events;" 'cannot delete from table "events" because it does not have a replica identity and publishes deletes'
+claim "another table can reference a table with a unique constraint and no primary key" \
+  "CREATE TABLE codes (code text UNIQUE); CREATE TABLE uses (code text REFERENCES codes (code)); SELECT 'made';" "made"
+claim "and cannot reference one with neither" \
+  "CREATE TABLE bare (code text); CREATE TABLE points (code text REFERENCES bare (code));" 'there is no unique constraint matching given keys for referenced table "bare"'
+claim "a unique column takes two nulls" "CREATE TABLE u (email text UNIQUE); INSERT INTO u VALUES (NULL), (NULL); SELECT 'rows ' || count(*) FROM u;" "rows 2"
+claim "NULLS NOT DISTINCT refuses the second" "CREATE TABLE d (email text UNIQUE NULLS NOT DISTINCT); INSERT INTO d VALUES (NULL); INSERT INTO d VALUES (NULL);" "Key (email)=(null) already exists."
+claim "PostgreSQL makes no index for a foreign key's own columns" \
+  "CREATE TABLE users (id bigint PRIMARY KEY); CREATE TABLE orders (id bigint PRIMARY KEY, user_id bigint NOT NULL REFERENCES users (id)); SELECT 'indexes ' || string_agg(indexname, ',' ORDER BY indexname) FROM pg_indexes WHERE tablename IN ('users', 'orders');" \
+  "indexes orders_pkey,users_pkey"
+reads="SELECT 'read ' || seq_scan || ' whole, ' || coalesce(idx_scan, 0) || ' by index' FROM pg_stat_user_tables WHERE relname = 'orders';"
+setup "INSERT INTO users SELECT g FROM generate_series(1, 1000) g; INSERT INTO orders SELECT g, 1 + g % 999 FROM generate_series(1, 20000) g; ANALYZE;"
+setup "SELECT pg_stat_reset();"
+setup "DELETE FROM users WHERE id = 1000;"
+claim "a delete in the referenced table reads the whole referencing table" "$reads" "read 1 whole, 0 by index"
+setup "CREATE INDEX idx_orders_user_id ON orders (user_id); INSERT INTO users VALUES (1000);"
+setup "SELECT pg_stat_reset();"
+setup "DELETE FROM users WHERE id = 1000;"
+claim "and reads the index once there is one" "$reads" "read 0 whole, 1 by index"
+claim "one delete at the top of a cascading chain empties every table below" \
+  "CREATE TABLE a (id int PRIMARY KEY); CREATE TABLE b (id int PRIMARY KEY, a_id int REFERENCES a ON DELETE CASCADE); CREATE TABLE c (id int PRIMARY KEY, b_id int REFERENCES b ON DELETE CASCADE); CREATE TABLE e (id int PRIMARY KEY, c_id int REFERENCES c ON DELETE CASCADE); INSERT INTO a VALUES (1); INSERT INTO b VALUES (1, 1); INSERT INTO c VALUES (1, 1); INSERT INTO e VALUES (1, 1); DELETE FROM a; SELECT 'left ' || (SELECT count(*) FROM b) + (SELECT count(*) FROM c) + (SELECT count(*) FROM e);" "left 0"
+claim "a join between uuid and bigint is refused until one side is cast" \
+  "CREATE TABLE o (user_id uuid); CREATE TABLE l (user_id bigint); SELECT count(*) FROM o JOIN l ON o.user_id = l.user_id;" "You might need to add explicit type casts."
+claim "and so is a foreign key between them" "CREATE TABLE p (id uuid PRIMARY KEY); CREATE TABLE q (p_id bigint REFERENCES p (id));" "are of incompatible types: bigint and uuid."
+echo "review-live: $rules schemas and $claims claims, $([[ $failed -eq 0 ]] && echo "every check gave rows where it should and none where it should not, and every claim holds" || echo "some failed")"
+exit $failed
