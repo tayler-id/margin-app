@@ -71,7 +71,7 @@ export function offsetAt(anchors: readonly Anchor[], line: number): number | und
 }
 
 /** The 0-based source line, with a fraction, at the top edge of the editor. */
-function editorLine(view: EditorView): number {
+export function editorLine(view: EditorView): number {
   const height = Math.max(0, view.scrollDOM.scrollTop - view.documentPadding.top);
   const block = view.lineBlockAtHeight(height);
   const fraction = block.height > 0 ? Math.min(1, Math.max(0, (height - block.top) / block.height)) : 0;
@@ -79,7 +79,7 @@ function editorLine(view: EditorView): number {
 }
 
 /** Scrolls the editor so source line `line` sits at its top edge. */
-function scrollEditorTo(view: EditorView, line: number): void {
+export function scrollEditorTo(view: EditorView, line: number): void {
   const { doc } = view.state;
   const whole = Math.min(doc.lines - 1, Math.max(0, Math.floor(line)));
   const block = view.lineBlockAt(doc.line(whole + 1).from);

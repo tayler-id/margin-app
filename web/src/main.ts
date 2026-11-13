@@ -77,7 +77,7 @@ import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, blockLine, isBlockMark, reconcile } from "./preview/blocks";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
 import { placeInSource, routePreviewClicks, taskToggle } from "./preview/clicks";
-import { offsetAt, previewAnchors, ScrollSync } from "./preview/scroll-sync";
+import { editorLine, lineAt, offsetAt, previewAnchors, scrollEditorTo, ScrollSync } from "./preview/scroll-sync";
 import { tableDefinition } from "./schema/er";
 import { planSchemaRename } from "./schema/rename";
 import { sanitize } from "./preview/sanitize";
@@ -647,6 +647,10 @@ function buildBlock(html: string): Node[] {
 let revealCaret = false;
 /** The page asked native for the preview, and it is to be at this line once it has drawn. */
 let revealLine: number | undefined;
+/** The line the pane that showed was at when the mode changed, which the preview goes to once it has drawn (M24.4). */
+let keptLine: number | undefined;
+/** Whether the editor had the keys when the preview alone took its place, so it gets them back when it shows again. */
+let editorHadKeys = false;
 
 function scrollPreviewTo(line: number): void {
   const top = offsetAt(previewAnchors(preview), line);
@@ -725,10 +729,11 @@ function schedulePreview(): void {
     performance.measure("preview-update", { start });
     performance.clearMeasures("preview-update");
     scrollSync.rendered();
-    if (revealLine !== undefined) {
-      scrollPreviewTo(revealLine);
-      revealLine = undefined;
-    }
+    // Show in preview names its own line, which goes before the place the mode's change kept.
+    const place = revealLine ?? keptLine;
+    if (place !== undefined) scrollPreviewTo(place);
+    revealLine = undefined;
+    keptLine = undefined;
     Promise.all([renderMath(preview), highlightCode(preview), renderMermaid(preview)])
       .then(() => scrollSync.rendered())
       .catch((error: unknown) => console.error("post-render failed", error));
@@ -872,19 +877,30 @@ connect((message: NativeToWeb) => {
       }
       return { applied: true };
     }
-    case "setMode":
+    case "setMode": {
+      // M24.4: the place in the note is kept across the change. It is read from the pane that shows now, the editor's when both do.
+      const before = panes.dataset.mode;
+      const line = before === "preview" ? lineAt(previewAnchors(preview), preview.scrollTop) : editorLine(view);
+      if (before !== "preview" && message.mode === "preview") editorHadKeys = view.hasFocus;
       panes.dataset.mode = message.mode;
       if (message.mode === "split") scrollSync.alignAfterRender();
+      // The preview alone has no editor to follow, so it is put at the line once it has drawn.
+      if (before === "edit" && message.mode === "preview") keptLine = line;
       schedulePreview();
-      if (revealCaret && message.mode !== "preview") {
+      if (before === "preview" && message.mode !== "preview") {
+        const shown = revealCaret;
+        const keys = revealCaret || editorHadKeys;
         revealCaret = false;
-        // The editor was hidden, so it has to be laid out before its caret can be scrolled to.
+        // The editor was hidden, so it has to be laid out before it can be scrolled.
         requestAnimationFrame(() => {
-          view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
-          view.focus();
+          // A double-click in the preview asked for the caret. Any other way back shows where the preview was.
+          if (shown) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) });
+          else if (line !== undefined) scrollEditorTo(view, line);
+          if (keys) view.focus();
         });
       }
       return null;
+    }
     case "runCommand":
       if (message.name === "outline") {
         openOutline(view);
