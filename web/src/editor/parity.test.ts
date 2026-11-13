@@ -26,6 +26,11 @@ const cases: { profile: ProfileName; text: string; node: string; span?: string; 
   { profile: "all", text: "a $$x$$ b\n", node: "InlineMath", span: "$$x$$", rendered: (h) => h.includes('class="math-display"'), is: true },
   { profile: "all", text: "$$\nx\n", node: "BlockMath", rendered: (h) => h.includes('class="math-display"'), is: true },
   { profile: "all", text: "$$y$$ starts a line\n", node: "InlineMath", span: "$$y$$", rendered: (h) => h.includes('<p><span class="math-display">y</span>'), is: true },
+  // M24.15: a label after the closing dollars ends the equation where labels are read, and nowhere else.
+  { profile: "all", text: "$$\nx\n$$ {#eq:x}\n\nwords\n", node: "BlockMath", span: "$$\nx\n$$ {#eq:x}", rendered: (h) => h.includes('<div class="math-display" id="eq-x" data-number="1">x</div>\n<p>words</p>'), is: true },
+  { profile: "all", text: "$$ x $$ {#eq-x}\nwords\n", node: "BlockMath", span: "$$ x $$ {#eq-x}", rendered: (h) => h.includes('<div class="math-display" id="eq-x" data-number="1">x</div>\n<p>words</p>'), is: true },
+  { profile: "github", text: "$$\nx\n$$ {#eq:x}\n\nwords\n", node: "BlockMath", span: "$$\nx\n$$ {#eq:x}", rendered: (h) => h.includes("<p>words</p>"), is: false },
+  { profile: "all", text: "$$ {#eq:x}\nx\n$$\n\nwords\n", node: "BlockMath", span: "$$ {#eq:x}\nx\n$$", rendered: (h) => h.includes('<div class="math-display">{#eq:x}\nx</div>\n<p>words</p>'), is: true },
   { profile: "obsidian", text: "seen\n\n%%\nhidden\n", node: "CommentBlock", rendered: (h) => !h.includes("hidden"), is: true },
   { profile: "all", text: "---\ntitle: x\n", node: "FrontMatter", rendered: (h) => !h.includes("title: x"), is: false },
   { profile: "all", text: "{~~a~~}\n", node: "CriticSubstitute", rendered: (h) => h.includes("<ins>"), is: false },

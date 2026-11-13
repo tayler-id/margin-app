@@ -229,6 +229,10 @@
   font-size: 0.857em;
 }
 
+.preview figure.image .figure-number {
+  font-weight: 600;
+}
+
 .preview mark {
   padding: 0 2px;
   border-radius: 2px;

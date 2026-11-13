@@ -34,17 +34,28 @@ export const imageFile = /\.(png|jpe?g|gif|svg|webp|avif|bmp|heic)$/i;
  * its caption (M24.12). The Markdown renderer's own HTML is left as CommonMark gives it, and this
  * is done to the nodes afterwards, in the preview and in what is exported. The caption is drawn
  * once, so the image loses the title that would show it again as a tooltip.
+ *
+ * A numbered image (M24.15) is a figure with or without a title. Its caption starts with its
+ * number, and the figure takes its label as its id, which a reference's link goes to.
  */
 export function captionImages(root: ParentNode): void {
-  for (const image of root.querySelectorAll("p > img[title]")) {
+  for (const image of root.querySelectorAll("p > img[title], p > img[data-figure]")) {
     const paragraph = image.parentElement;
     const title = image.getAttribute("title") ?? "";
-    if (!paragraph || title === "" || [...paragraph.childNodes].some((node) => node !== image && (node.textContent ?? "").trim() !== "")) continue;
+    const number = image.getAttribute("data-figure");
+    if (!paragraph || (title === "" && number === null) || [...paragraph.childNodes].some((node) => node !== image && (node.textContent ?? "").trim() !== "")) continue;
     const figure = document.createElement("figure");
     figure.className = "image";
     for (const { name, value } of paragraph.attributes) figure.setAttribute(name, value);
     const caption = document.createElement("figcaption");
-    caption.textContent = title;
+    if (number !== null) {
+      const numbered = document.createElement("span");
+      numbered.className = "figure-number";
+      numbered.textContent = `Figure ${number}`;
+      caption.append(numbered, title === "" ? "" : ": ");
+      figure.id = image.getAttribute("data-label") ?? "";
+    }
+    caption.append(title);
     image.removeAttribute("title");
     figure.append(image, caption);
     paragraph.replaceWith(figure);

@@ -188,3 +188,22 @@ test("a diagram Mermaid cannot read gives its reason and no drawing", async () =
     svg: '<svg viewBox="0 0 10 10" data-source="graph TD; F5-->G5" data-theme="neutral" data-html="false" data-kept="true"></svg>',
   });
 });
+
+test("a numbered equation is drawn with its number as KaTeX's tag, and again when the number changes", async () => {
+  const root = preview("$$ a = b $$ {#eq:first}\n\n$$ c = d $$\n");
+  await renderMath(root);
+  const tags = () => [...root.querySelectorAll(".math-display")].map((element) => element.querySelector(".katex-html .katex-tag")?.textContent ?? null);
+  expect(tags()).toEqual(["(1)", null]);
+  // The same equation with another number is another drawing.
+  const moved = preview("$$ z $$ {#eq:zero}\n\n$$ a = b $$ {#eq:first}\n");
+  await renderMath(moved);
+  expect([...moved.querySelectorAll(".math-display")].map((element) => element.querySelector(".katex-html .katex-tag")?.textContent ?? null)).toEqual(["(1)", "(2)"]);
+  expect([...moved.querySelectorAll(".math-display")].map((element) => element.id)).toEqual(["eq-zero", "eq-first"]);
+});
+
+test("an equation with a tag of its own is drawn with that tag and no second one", async () => {
+  const root = preview("$$ x \\tag{A} $$ {#eq:x}\n");
+  await renderMath(root);
+  expect(root.querySelector(".math-display .katex-html .katex-tag")?.textContent).toBe("(A)");
+  expect(root.querySelector(".katex-error")).toBeNull();
+});

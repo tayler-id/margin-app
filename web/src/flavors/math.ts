@@ -82,13 +82,34 @@ function backslashes(state: StateInline, silent: boolean): boolean {
   return true;
 }
 
+const labelled = new WeakSet<MarkdownIt>();
+
+/** Lets a displayed equation's closing dollars be followed by `{#eq:name}` or `{#eq-name}`, its label (M24.15). */
+export function labelEquations(md: MarkdownIt): void {
+  labelled.add(md);
+}
+
+const equationLabel = /\s*\{#(eq[:-][A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?)\}\s*$/;
+
+/** A line without the equation label at its end, and the label. A line with no label is given back whole. */
+function unlabelled(line: string, labels: boolean): { text: string; label?: string } {
+  const match = labels ? equationLabel.exec(line) : null;
+  return match?.[1] === undefined ? { text: line } : { text: line.slice(0, match.index), label: match[1] };
+}
+
 /** `$$` lines: on one line, or opening and closing lines with the TeX between. An unclosed one runs to the end of its container, as an unclosed code fence does. */
 function block(state: StateBlock, start: number, end: number, silent: boolean): boolean {
   if (state.sCount[start]! - state.blkIndent >= 4) return false;
   const pos = state.bMarks[start]! + state.tShift[start]!;
   const max = state.eMarks[start]!;
   if (!state.src.startsWith("$$", pos)) return false;
-  const first = state.src.slice(pos + 2, max);
+  const labels = labelled.has(state.md);
+  const whole = state.src.slice(pos + 2, max);
+  const sameLine = unlabelled(whole, labels);
+  // A label comes after closing dollars, so it counts on the first line only when the equation ends there.
+  const endsHere = sameLine.text.trim().endsWith("$$");
+  const first = endsHere ? sameLine.text : whole;
+  let label = endsHere ? sameLine.label : undefined;
   // `$$x$$` followed by text on the same line is displayed math inside a paragraph, not a block.
   const closing = first.indexOf("$$");
   if (closing !== -1 && first.slice(closing + 2).trim() !== "") return false;
@@ -103,9 +124,11 @@ function block(state: StateBlock, start: number, end: number, silent: boolean): 
       const lineStart = state.bMarks[next]! + state.tShift[next]!;
       const lineEnd = state.eMarks[next]!;
       if (lineStart < lineEnd && state.sCount[next]! < state.blkIndent) break;
-      const line = state.src.slice(lineStart, lineEnd);
+      const closing = unlabelled(state.src.slice(lineStart, lineEnd), labels);
+      const line = closing.text;
       if (line.trim().endsWith("$$")) {
         last = line.slice(0, line.lastIndexOf("$$"));
+        label = closing.label;
         found = true;
         break;
       }
@@ -121,6 +144,7 @@ function block(state: StateBlock, start: number, end: number, silent: boolean): 
   token.content = content.trim();
   token.map = [start, state.line];
   token.markup = "$$";
+  if (label !== undefined) token.attrSet("id", label);
   return true;
 }
 
@@ -142,7 +166,10 @@ export function math(md: MarkdownIt): void {
   md.block.ruler.after("blockquote", "math_block", block, { alt: ["paragraph", "reference", "blockquote", "list"] });
   md.renderer.rules.math_inline = (tokens, idx) => `<span class="math-inline">${escape(tokens[idx]?.content ?? "")}</span>`;
   md.renderer.rules.math_display = (tokens, idx) => `<span class="math-display">${escape(tokens[idx]?.content ?? "")}</span>`;
-  md.renderer.rules.math_block = (tokens, idx) => `<div class="math-display">${escape(tokens[idx]?.content ?? "")}</div>\n`;
+  md.renderer.rules.math_block = (tokens, idx, _options, _env, self) => {
+    const token = tokens[idx];
+    return `<div class="math-display"${token ? self.renderAttrs(token) : ""}>${escape(token?.content ?? "")}</div>\n`;
+  };
   fence(md, "math", (token) => `<div class="math-display">${escape(token.content.trim())}</div>\n`);
 }
 

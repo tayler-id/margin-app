@@ -36,6 +36,14 @@ test("math: dollars by the renderer's rules, backslash parens and $$ blocks", ()
   expect(nodes("commonmark", text)).toEqual([]);
 });
 
+test("a labeled equation ends at its label where labels are read, and runs on where they are not", () => {
+  const text = "$$\nx^2\n$$ {#eq:square}\n\nPlain words.\n\n$$ y $$ {#eq-y}\n";
+  expect(nodes("all", text)).toEqual(["BlockMath $$\nx^2\n$$ {#eq:square}", "BlockMath $$ y $$ {#eq-y}"]);
+  expect(nodes("pandoc", text)).toEqual(["BlockMath $$\nx^2\n$$ {#eq:square}", "BlockMath $$ y $$ {#eq-y}"]);
+  // GitHub reads no labels, so its first block never closes, in the editor as in its preview.
+  expect(nodes("github", text)).toEqual(["BlockMath $$\nx^2\n$$ {#eq:square}\n\nPlain words.\n\n$$ y $$ {#eq-y}\n"]);
+});
+
 test("wikilinks and embeds in Obsidian, not in GitHub", () => {
   const text = "See [[Plans#Q3|the plan]] and ![[photo.png]].\n";
   expect(nodes("obsidian", text)).toEqual(["WikiLink [[Plans#Q3|the plan]]", "WikiLink ![[photo.png]]"]);

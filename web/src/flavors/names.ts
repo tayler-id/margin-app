@@ -30,6 +30,7 @@ export const extensionNames = [
   "inserted",
   "emoji",
   "attributes",
+  "crossReferences",
   "headingAnchors",
   "toc",
   "breaks",
@@ -51,7 +52,7 @@ export const profiles: Record<ProfileName, readonly ExtensionName[]> = {
   ],
   pandoc: [
     "core", "tables", "strikethrough", "taskLists", "rawHtml", "footnotes", "frontMatter", "math", "codeHighlight", "superscript",
-    "subscript", "definitionLists", "attributes", "headingAnchors", "typographer",
+    "subscript", "definitionLists", "attributes", "crossReferences", "headingAnchors", "typographer",
   ],
   multimarkdown: [
     "core", "mmdTables", "strikethrough", "rawHtml", "footnotes", "frontMatter", "math", "codeHighlight", "highlight", "superscript",
@@ -60,6 +61,6 @@ export const profiles: Record<ProfileName, readonly ExtensionName[]> = {
   all: [
     "core", "mmdTables", "strikethrough", "singleTildeStrikethrough", "taskLists", "autolinks", "rawHtml", "footnotes", "frontMatter",
     "math", "mermaid", "codeHighlight", "githubAlerts", "callouts", "admonitions", "wikilinks", "tags", "comments", "highlight",
-    "superscript", "definitionLists", "abbreviations", "inserted", "emoji", "attributes", "headingAnchors", "toc", "criticMarkup",
+    "superscript", "definitionLists", "abbreviations", "inserted", "emoji", "attributes", "crossReferences", "headingAnchors", "toc", "criticMarkup",
   ],
 };

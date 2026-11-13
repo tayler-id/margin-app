@@ -65,8 +65,9 @@ function fragment(html: string): Element | null {
   return template.content.firstElementChild;
 }
 
+/** An equation's number is part of its drawing (M24.15), so the same TeX under another number is drawn again. */
 function mathKey(element: HTMLElement): string {
-  return `${element.classList.contains("math-display") ? "display" : "inline"}\n${element.textContent ?? ""}`;
+  return `${element.classList.contains("math-display") ? "display" : "inline"}\n${element.dataset.number ?? ""}\n${element.textContent ?? ""}`;
 }
 
 function languageOf(code: Element): string | undefined {
@@ -169,7 +170,9 @@ export function fillFromCache(root: ParentNode): void {
 
 /** Renders `.math-inline` and `.math-display` elements with KaTeX, keeping the TeX in the MathML annotation. */
 export async function renderMath(root: Element, load: Load<typeof import("katex")> = () => import("katex")): Promise<void> {
-  const jobs = unrenderedMath(root).map((element) => ({ element, tex: element.textContent ?? "", displayMode: element.classList.contains("math-display"), key: mathKey(element) }));
+  // A numbered equation gets its number as KaTeX's own tag, which KaTeX draws at the equation's right in parentheses.
+  const numbered = (element: HTMLElement): string => (element.dataset.number === undefined ? "" : `\\tag{${element.dataset.number}}`);
+  const jobs = unrenderedMath(root).map((element) => ({ element, tex: `${element.textContent ?? ""}${numbered(element)}`, displayMode: element.classList.contains("math-display"), key: mathKey(element) }));
   if (jobs.length === 0) return;
   const { default: katex } = await load();
   for (const { element, tex, displayMode, key } of jobs) {

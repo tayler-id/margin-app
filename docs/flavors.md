@@ -11,9 +11,9 @@ A note renders in one profile. The default is All. A note picks another with `fl
 | CommonMark | `commonmark` | 2 |
 | GitHub | `github` | 14 |
 | Obsidian | `obsidian` | 17 |
-| Pandoc | `pandoc` | 14 |
+| Pandoc | `pandoc` | 15 |
 | MultiMarkdown | `multimarkdown` | 15 |
-| All | `all` | 27 |
+| All | `all` | 28 |
 
 ## Extensions
 
@@ -46,6 +46,7 @@ A note renders in one profile. The default is All. A note picks another with `fl
 | Inserted text | `++x++` | markdown-it-ins |  |  |  |  |  | yes |
 | Emoji shortcodes | `:tada:` | markdown-it-emoji |  | yes |  |  |  | yes |
 | Attributes | `{#id .class}` | markdown-it-attrs, limited to id, class, width, height |  |  |  | yes |  | yes |
+| Cross-references | `{#fig:id}`, `{#eq:id}`, `@fig:id` | Margin rule, with pandoc-crossref's and Quarto's labels |  |  |  | yes |  | yes |
 | Heading anchors | automatic ids | Margin rule, GitHub's slugs |  | yes | yes | yes | yes | yes |
 | Table of contents | `[TOC]`, `[[_TOC_]]`, `{{TOC}}` | Margin rule |  |  |  |  | yes | yes |
 | Hard line breaks on single newline |  | markdown-it `breaks` |  |  | yes |  |  |  |

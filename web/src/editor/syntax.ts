@@ -78,6 +78,24 @@ const SingleTilde: MarkdownConfig = {
 const isBlank = (code: number) => code === 32 || code === 9 || code === -1;
 
 /** `$...$` by the renderer's rules, `\(...\)`, `\[...\]`, and `$$` blocks. */
+const equationLabel = /\s*\{#eq[:-][A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?\}\s*$/;
+
+/** A `$$` block, on one line or from an opening line to a closing one. With `labels`, a label may follow the closing dollars. */
+function blockMath(labels: boolean): (cx: BlockContext, line: Line) => boolean {
+  const bare = (text: string): string => (labels ? text.replace(equationLabel, "") : text);
+  return (cx, line) => {
+    if (!line.text.startsWith("$$", line.pos)) return false;
+    const first = bare(line.text.slice(line.pos + 2));
+    const closing = first.indexOf("$$");
+    if (closing !== -1 && first.slice(closing + 2).trim() !== "") return false;
+    const from = cx.lineStart + line.pos;
+    if (first.trim().endsWith("$$")) return finish(cx, line, "BlockMath", from);
+    while (cx.nextLine()) if (bare(line.text.slice(line.pos)).trimEnd().endsWith("$$")) return finish(cx, line, "BlockMath", from);
+    cx.addElement(cx.elt("BlockMath", from, cx.prevLineEnd()));
+    return true;
+  };
+}
+
 const MathSyntax: MarkdownConfig = {
   defineNodes: [
     { name: "InlineMath", style: t.monospace },
@@ -124,23 +142,15 @@ const MathSyntax: MarkdownConfig = {
       before: "Emphasis",
     },
   ],
-  parseBlock: [
-    {
-      name: "BlockMath",
-      parse(cx, line) {
-        if (!line.text.startsWith("$$", line.pos)) return false;
-        const first = line.text.slice(line.pos + 2);
-        const closing = first.indexOf("$$");
-        if (closing !== -1 && first.slice(closing + 2).trim() !== "") return false;
-        const from = cx.lineStart + line.pos;
-        if (line.text.slice(line.pos + 2).trim().endsWith("$$")) return finish(cx, line, "BlockMath", from);
-        while (cx.nextLine()) if (line.text.slice(line.pos).trimEnd().endsWith("$$")) return finish(cx, line, "BlockMath", from);
-        cx.addElement(cx.elt("BlockMath", from, cx.prevLineEnd()));
-        return true;
-      },
-      before: "LinkReference",
-    },
-  ],
+  parseBlock: [{ name: "BlockMath", parse: blockMath(false), before: "LinkReference" }],
+};
+
+/**
+ * Where labels are read (M24.15), a displayed equation's closing dollars may be followed by its
+ * label, as the renderer's rule in `flavors/math.ts` has it. This takes BlockMath's place by its name.
+ */
+const LabeledMath: MarkdownConfig = {
+  parseBlock: [{ name: "BlockMath", parse: blockMath(true), before: "LinkReference" }],
 };
 
 /** Adds a block node from `from` to the end of the current line and moves past it. */
@@ -474,6 +484,7 @@ export const editorSyntax: Record<ExtensionName, EditorSyntax> = {
   inserted: [Inserted],
   emoji: [EmojiShortcodes],
   attributes: [Attributes],
+  crossReferences: [LabeledMath],
   headingAnchors: "none",
   toc: [TableOfContents],
   breaks: "none",
