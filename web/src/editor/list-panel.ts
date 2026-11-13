@@ -9,6 +9,23 @@ export interface JumpRow {
   /** A small label above the text, and a line of detail below it. */
   kicker?: string;
   detail?: string;
+  /** A few words that lead the text in heavier type, such as a severity's glyph and word. The filter reads the text alone. */
+  lead?: string;
+  /** The group the row stands in. Its name is written once, over the first row shown of each group. */
+  group?: string;
+  /** More about the row, drawn under it while the row is the chosen one. */
+  below?(): Node;
+}
+
+/** Something to do with the chosen row besides jumping to it, by a button under the list and by its key. */
+export interface RowAction<Row> {
+  label: string;
+  /** The key as the button shows it, such as \u2325\u21a9. */
+  keys: string;
+  pressed(event: KeyboardEvent): boolean;
+  /** Whether the row has it. A row without it shows no button for it. */
+  offered(row: Row): boolean;
+  run(row: Row): void;
 }
 
 export interface JumpList<Row extends JumpRow> {
@@ -23,6 +40,9 @@ export interface JumpList<Row extends JumpRow> {
   note?(): string;
   jump(row: Row): void;
   close(): void;
+  actions?: readonly RowAction<Row>[];
+  /** Whether an update that changed no text still changed the rows. */
+  stale?(update: ViewUpdate): boolean;
 }
 
 let lists = 0;
@@ -52,9 +72,11 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
   list.setAttribute("aria-label", options.label);
   const empty = document.createElement("div");
   empty.className = "cm-outline-empty";
+  const actions = document.createElement("div");
+  actions.className = "cm-list-actions";
   const dom = document.createElement("div");
   dom.className = "cm-outline";
-  dom.append(filter, list, empty);
+  dom.append(filter, list, empty, actions);
 
   const line = (className: string, text: string) => {
     const node = document.createElement("div");
@@ -73,7 +95,16 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
           item.dataset.level = String(row.level);
           item.style.paddingLeft = `${8 + (row.level - 1) * 14}px`;
         }
-        item.append(...(row.kicker === undefined ? [] : [line("cm-list-kicker", row.kicker)]), line("", row.text), ...(row.detail === undefined ? [] : [line("cm-list-detail", row.detail)]));
+        const kicker = row.kicker ?? (row.group !== undefined && shown[index - 1]?.group !== row.group ? row.group : undefined);
+        const below = index === chosen ? row.below?.() : undefined;
+        const text = line("", row.text);
+        if (row.lead !== undefined) {
+          const lead = document.createElement("span");
+          lead.className = "cm-list-lead";
+          lead.textContent = row.lead;
+          text.prepend(lead);
+        }
+        item.append(...(kicker === undefined ? [] : [line("cm-list-kicker", kicker)]), text, ...(row.detail === undefined ? [] : [line("cm-list-detail", row.detail)]), ...(below ? [below] : []));
         item.addEventListener("mousedown", (event) => event.preventDefault());
         item.addEventListener("click", () => options.jump(row));
         return item;
@@ -82,6 +113,19 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
     empty.textContent = rows.length === 0 ? (options.note?.() || options.none) : shown.length === 0 ? options.noMatch : (options.note?.() ?? "");
     empty.hidden = empty.textContent === "";
     list.children[chosen]?.scrollIntoView({ block: "nearest" });
+    const row = shown[chosen];
+    actions.replaceChildren(
+      ...(options.actions ?? []).flatMap((action) => {
+        if (!row || !action.offered(row)) return [];
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = `${action.label} ${action.keys}`;
+        button.addEventListener("mousedown", (event) => event.preventDefault());
+        button.addEventListener("click", () => action.run(row));
+        return [button];
+      }),
+    );
+    actions.hidden = actions.childElementCount === 0;
   };
 
   const refilter = () => {
@@ -101,9 +145,16 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
     else if (event.key === "ArrowUp") chosen = Math.max(chosen - 1, 0);
     else if (event.key === "Enter") {
       const row = shown[chosen];
-      if (row) options.jump(row);
+      const action = row && options.actions?.find((each) => each.pressed(event) && each.offered(row));
+      if (action && row) action.run(row);
+      else if (row) options.jump(row);
     } else if (event.key === "Escape") options.close();
-    else handled = false;
+    else {
+      const row = shown[chosen];
+      const action = row && options.actions?.find((each) => each.pressed(event) && each.offered(row));
+      if (action && row) action.run(row);
+      else handled = false;
+    }
     if (!handled) return;
     event.preventDefault();
     if (event.key.startsWith("Arrow")) render();
@@ -114,7 +165,7 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
     dom,
     top: true,
     update(update: ViewUpdate) {
-      if (!update.docChanged) return;
+      if (!update.docChanged && !options.stale?.(update)) return;
       rows = options.rows(update.state);
       refilter();
     },

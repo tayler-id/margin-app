@@ -20,7 +20,7 @@ import { connectHeadingRename } from "./editor/heading-rename";
 import { connectResults, queryResults } from "./editor/query-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
 import { schemaSource, snippetTables } from "./editor/schema-complete";
-import { schemaConfig, schemaConfigFrom, setSchemaConfig } from "./schema/config";
+import { namingStated, schemaConfig, schemaConfigFrom, setSchemaConfig, statedNaming } from "./schema/config";
 import { connectSchemaNames, schemaNames } from "./editor/schema-names";
 import { abbreviations, abbreviationSettingsChanged, connectAbbreviations } from "./editor/abbrev";
 import { connectSchemaCopy } from "./editor/schema-copy";
@@ -46,6 +46,7 @@ import { authorship, authorshipHistory, reanchor, restoreAuthorship, savedAuthor
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
+import { connectReview, review } from "./editor/review";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
 import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
@@ -179,6 +180,12 @@ connectSchemaCopy({
   copy: (text) => void post({ type: "copyText", text }),
   notice: (text) => showToast(text),
   dialectOf: (note) => sqlOf(note, parseDialect(prefs.sqlDialect) ?? defaultDialect).dialect,
+});
+
+connectReview({
+  naming: namingStated,
+  copy: (text) => void post({ type: "copyText", text }),
+  notice: (text) => showToast(text),
 });
 
 connectSchemaRename({
@@ -529,6 +536,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       authorshipHistory,
       reviewInNote,
       comparison,
+      review,
       baseViews,
       noteWrites,
       // An image on the clipboard wins over a URL that came with it.
@@ -888,7 +896,7 @@ connect((message: NativeToWeb) => {
       return { edits: planSchemaRename(message) };
     case "schemaConfig": {
       const { config, notice } = schemaConfigFrom(message);
-      setSchemaConfig(config);
+      setSchemaConfig(config, statedNaming(message.problem === undefined ? message.text : undefined));
       view.dispatch({ effects: abbreviationSettingsChanged.of(null) });
       if (notice !== undefined) showToast(notice);
       return null;

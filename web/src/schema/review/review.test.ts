@@ -3,10 +3,12 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { defaultDialect, parseDialect, sqliteDialect } from "../dialects";
 import { parseSchema } from "../parse";
+import { reviewExamples } from "./examples";
 import { reviewFixtures, type Expected } from "./fixtures";
 import { estimatePlan, plainPlan } from "./plan-fixtures";
 import { planNodes } from "./plans";
 import { reviewNote, reviewRules, reviewSchema } from "./index";
+import { reviewRows } from "./rows";
 import type { ReviewRuleId } from "./rule";
 import { workloadOf } from "./workload";
 
@@ -303,6 +305,42 @@ test("a note is reviewed in the dialect its front matter names", () => {
   const body = fence("CREATE TABLE a (id int PRIMARY KEY);\nCREATE TABLE b (id int PRIMARY KEY, a_id int REFERENCES a (id));");
   expect(reviewNote(body, defaultDialect, {}).map(({ rule }) => rule)).toEqual(["foreign-key-no-index"]);
   expect(reviewNote("---\nsql: sqlite\n---\n" + body, defaultDialect, {})).toEqual([]);
+});
+
+test("each rule has an example it speaks about, the one its first fixture and its page show", () => {
+  expect(Object.keys(reviewExamples).sort()).toEqual(reviewRules.map(({ id }) => id).sort());
+  for (const { id } of reviewRules) {
+    const fixture = reviewFixtures.find(({ name }) => name === id);
+    const example = reviewExamples[id];
+    if (!fixture) throw new Error(`${id} has no fixture`);
+    expect(example.lang, id).toBe(fixture.lang ?? "sql");
+    // A plan's example is its fixture's plan cut to the fields the rule reads, and the rule says the same of both.
+    if (example.lang === "sql") expect(example.text, id).toBe(fixture.firing);
+    else expect(example.text.length, id).toBeLessThan(fixture.firing.length / 3);
+    expect(found(id, example.text, fixture.naming, example.lang).map(({ title }) => title), id).toEqual(fixture.found.map(({ title }) => title));
+  }
+});
+
+test("the list's rows stand by group in a set order and by place within a group, each with its mark, its evidence and its line", () => {
+  const note =
+    "# Shop\n\n" +
+    fence("CREATE TABLE users (id bigint PRIMARY KEY, email text UNIQUE);\nCREATE TABLE logs (user_id bigint REFERENCES users (id));\nSELECT * FROM users LIMIT 5;\nSELECT 1 FROM payments WHERE order_id = 1;") +
+    "\n" +
+    fence('[{ "Plan": { "Node Type": "Sort", "Sort Space Type": "Disk", "Sort Space Used": 9000 } }]', "json");
+  expect(reviewRows(note, reviewNote(note, defaultDialect, {})).map(({ group, lead, text, detail }) => [group, `${lead}  ${text}`, detail])).toEqual([
+    ["Keys", "i Note  users.email is unique and can be null", "Structural · line 4"],
+    ["Keys", "! Warning  logs has no primary key", "Structural · line 5"],
+    ["Indexes", "i Note  logs.user_id references users and has no index", "Inferred · line 5"],
+    ["Queries", "i Note  SELECT * takes every column of users, and any added later", "Inferred · line 6"],
+    ["Queries", "i Note  LIMIT with no ORDER BY takes whichever rows come first", "Inferred · line 6"],
+    ["Queries", "i Note  Cannot determine from the note whether an index serves payments.order_id, since the note does not define payments", "Needs context · line 7"],
+    ["Plans", "! Warning  Sort did not fit in memory and wrote 9,000 kB to disk", "Observed · line 11"],
+  ]);
+  expect(reviewRows("", [])).toEqual([]);
+  // An error is marked as M20's diagnostics mark one, though no rule gives one yet.
+  const [first] = reviewNote(note, defaultDialect, {});
+  if (!first) throw new Error("the note has findings");
+  expect(reviewRows(note, [{ ...first, severity: "error" }]).map(({ lead, text }) => [lead, text])).toEqual([["\u00d7 Error", "users.email is unique and can be null"]]);
 });
 
 const planned = (plan: unknown): string[][] => {

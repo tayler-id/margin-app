@@ -307,6 +307,35 @@ export const theme = EditorView.theme({
   "&.cm-editor .cm-list-detail": { color: "var(--secondary-label)", fontSize: "12px" },
   "&.cm-editor .cm-outline-empty": { padding: "2px 8px", color: "var(--secondary-label)" },
   "&.cm-editor .cm-outline-empty[hidden]": { display: "none" },
+  // What can be done with the chosen row, as buttons that show their keys (M23.5). One neutral hairline each, like the field.
+  "&.cm-editor .cm-list-lead": { fontWeight: "600", marginRight: "8px" },
+  "&.cm-editor .cm-review ul": { maxHeight: "17.5em" },
+  "&.cm-editor .cm-list-actions": { display: "flex", gap: "6px", padding: "4px 8px 0" },
+  "&.cm-editor .cm-list-actions[hidden]": { display: "none" },
+  "&.cm-editor .cm-list-actions button": {
+    height: "20px",
+    padding: "0 8px",
+    border: "1px solid var(--hairline)",
+    borderRadius: "6px",
+    backgroundColor: "var(--field-surface)",
+    color: "inherit",
+    font: "inherit",
+    fontSize: "11px",
+    appearance: "none",
+  },
+  // A rule's explanation and example under the chosen row of Review. The row is one line, and this wraps.
+  "&.cm-editor .cm-review-explain": { whiteSpace: "normal", padding: "4px 0 2px" },
+  "&.cm-editor .cm-review-explain p": { margin: "0 0 4px", lineHeight: "1.4" },
+  "&.cm-editor .cm-review-explain pre": {
+    margin: "0",
+    padding: "6px 8px",
+    border: "1px solid var(--hairline)",
+    borderRadius: "6px",
+    font: "11px ui-monospace, SFMono-Regular, Menlo, monospace",
+    whiteSpace: "pre",
+    overflow: "auto",
+    maxHeight: "8.5em",
+  },
 });
 
 export const highlighting = syntaxHighlighting(

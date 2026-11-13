@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defaultSchemaConfig, parseSchemaConfig, schemaConfigFrom } from "./config";
+import { defaultSchemaConfig, parseSchemaConfig, schemaConfigFrom, statedNaming } from "./config";
 
 const audit = ["created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP", "updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP"];
 const defaults = {
@@ -80,4 +80,14 @@ test("a group cannot take the name of a snippet that names a constraint, and any
   if ("problem" in read) throw new Error(read.problem);
   expect(Object.keys(read.config.groups)).toEqual(["audit", "__proto__", "toString"]);
   expect(Object.entries(read.config.groups).slice(1)).toEqual([["__proto__", ["x int"]], ["toString", ["y int"]]]);
+});
+
+test("the kinds of name a settings file states are those it writes itself, and a file that cannot be used states none (M23.5)", () => {
+  expect(statedNaming('{"version": 1, "naming": {"pk": "{table}_pkey", "index": "ix_{table}_{column}"}}')).toEqual({ pk: "{table}_pkey", index: "ix_{table}_{column}" });
+  expect(statedNaming('{"version": 1}')).toEqual({});
+  expect(statedNaming('{"version": 1, "groups": {"audit": ["created_at timestamptz"]}}')).toEqual({});
+  expect(statedNaming(undefined)).toEqual({});
+  // One fault fails the whole file, so its naming is not half taken.
+  expect(statedNaming('{"version": 1, "naming": {"pk": "{table}_pkey", "fk": "fk"}}')).toEqual({});
+  expect(statedNaming("not json")).toEqual({});
 });

@@ -102,13 +102,33 @@ export function schemaConfigFrom(file: { text?: string; problem?: string }): { c
   return "problem" in read ? { config: defaultSchemaConfig, notice: `Margin could not use .margin/schema.json. ${read.problem}` } : { config: read.config };
 }
 
+/**
+ * The kinds of name the settings file itself states (M23.5). The config always holds a whole
+ * convention, the file's names over the defaults, and Review's naming rule must judge only what
+ * the user wrote down. A file that cannot be used, or no file, states none.
+ */
+export function statedNaming(text: string | undefined): Partial<NamingConvention> {
+  const read = text === undefined ? undefined : parseSchemaConfig(text);
+  if (text === undefined || !read || "problem" in read) return {};
+  const json: unknown = JSON.parse(text);
+  const written = isFields(json) && isFields(json.naming) ? Object.keys(json.naming) : [];
+  return Object.fromEntries(Object.entries(read.config.naming).filter(([kind]) => written.includes(kind)));
+}
+
 let held: SchemaConfig = defaultSchemaConfig;
+let stated: Partial<NamingConvention> = {};
 
 /** The settings the page holds now, for whatever makes a name or adds a group. */
 export function schemaConfig(): SchemaConfig {
   return held;
 }
 
-export function setSchemaConfig(config: SchemaConfig): void {
+/** The kinds of name the folder's file states, for Review. */
+export function namingStated(): Partial<NamingConvention> {
+  return stated;
+}
+
+export function setSchemaConfig(config: SchemaConfig, named: Partial<NamingConvention> = {}): void {
   held = config;
+  stated = named;
 }
