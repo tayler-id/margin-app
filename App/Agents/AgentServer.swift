@@ -14,7 +14,11 @@ final class AgentServer: @unchecked Sendable {
     private let answer: @Sendable (Data, AgentSession) async -> Data?
     private let lock = NSLock()
     private var listener: Int32 = -1
+    /// The writing end of a pipe. Closing it tells the accepting thread to stop.
+    private var wake: Int32 = -1
     private var clients: Set<Int32> = []
+    /// Runs on the accepting thread after each client it takes, so a test can hold it there.
+    var afterAccept: (@Sendable () -> Void)?
 
     init(path: String, answer: @escaping @Sendable (Data, AgentSession) async -> Data?) {
         self.path = path
@@ -43,28 +47,50 @@ final class AgentServer: @unchecked Sendable {
             unlink(path)
             throw Failure.couldNotListen
         }
-        lock.withLock { listener = socketFD }
-        Thread.detachNewThread { [self] in acceptClients(on: socketFD) }
+        var ends: [Int32] = [-1, -1]
+        guard pipe(&ends) == 0 else {
+            close(socketFD)
+            unlink(path)
+            throw Failure.couldNotListen
+        }
+        let (told, tell) = (ends[0], ends[1])
+        lock.withLock {
+            listener = socketFD
+            wake = tell
+        }
+        Thread.detachNewThread { [self] in acceptClients(on: socketFD, until: told) }
     }
 
-    /// Removes the socket first, so no agent can join a server on its way out.
+    /// Removes the socket first, so no agent can join a server on its way out. The accepting
+    /// thread is told to stop and closes the listening socket itself. Closed from here, the
+    /// socket's number could go to the next server's while that thread was between two clients,
+    /// and the thread would then take the next server's clients and close them (M29.F3).
     func stop() {
-        let (socketFD, connected): (Int32, Set<Int32>) = lock.withLock {
+        let (socketFD, tell, connected): (Int32, Int32, Set<Int32>) = lock.withLock {
             defer {
                 listener = -1
+                wake = -1
                 clients = []
             }
-            return (listener, clients)
+            return (listener, wake, clients)
         }
         guard socketFD >= 0 else { return }
         unlink(path)
-        shutdown(socketFD, SHUT_RDWR)
-        close(socketFD)
+        close(tell)
         for client in connected { shutdown(client, SHUT_RDWR) }
     }
 
-    private func acceptClients(on socketFD: Int32) {
+    private func acceptClients(on socketFD: Int32, until told: Int32) {
+        defer {
+            close(socketFD)
+            close(told)
+        }
         while true {
+            var waiting = [pollfd(fd: socketFD, events: Int16(POLLIN), revents: 0), pollfd(fd: told, events: Int16(POLLIN), revents: 0)]
+            let ready = poll(&waiting, 2, -1)
+            if ready < 0, errno == EINTR { continue }
+            // With no client waiting, poll came back because the pipe closed or the socket failed.
+            guard ready > 0, waiting[0].revents & Int16(POLLIN) != 0 else { return }
             let client = accept(socketFD, nil, nil)
             guard client >= 0 else { return }
             let running = lock.withLock {
@@ -77,6 +103,7 @@ final class AgentServer: @unchecked Sendable {
                 return
             }
             Thread.detachNewThread { [self] in serve(client) }
+            afterAccept?()
         }
     }
 

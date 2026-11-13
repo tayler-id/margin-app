@@ -246,6 +246,59 @@ final class AgentServerTests: XCTestCase {
         XCTAssertEqual(clients.filter { $0 == nil }.count, 0)
     }
 
+    /// M29.F3: a server stopped while its thread is between two clients must not take the next
+    /// server's. It did when `stop` closed the listening socket from another thread: the next
+    /// server's socket got the same number, and the old thread went on to accept from it and to
+    /// close what it took, since its own server had stopped.
+    func testAServerStoppedBetweenTwoClientsNeverTakesTheNextServersClients() throws {
+        let between = DispatchSemaphore(value: 0)
+        let goOn = DispatchSemaphore(value: 0)
+        server.afterAccept = {
+            between.signal()
+            goOn.wait()
+        }
+        try server.start()
+        let first = try XCTUnwrap(Client(path))
+        XCTAssertEqual(between.wait(timeout: .now() + 5), .success, "the accepting thread took the first client and waits")
+        server.stop()
+        let nextPath = NSTemporaryDirectory() + "n\(UUID().uuidString.prefix(8)).sock"
+        let next = AgentServer(path: nextPath) { line, session in await AgentRPC.answer(line, session: session, tools: EchoTools()) }
+        try next.start()
+        defer {
+            next.stop()
+            unlink(nextPath)
+        }
+        goOn.signal()
+        var unanswered: [Int] = []
+        for turn in 0..<40 {
+            let client = try XCTUnwrap(Client(nextPath))
+            client.send(list)
+            if client.line()?.contains("search_notes") != true { unanswered.append(turn) }
+        }
+        XCTAssertEqual(unanswered, [], "every client of the next server gets its answer")
+        XCTAssertNotNil(first)
+    }
+
+    /// How many descriptors this process holds open.
+    private func openDescriptors() -> Int {
+        (0..<Int32(getdtablesize())).filter { fcntl($0, F_GETFD) != -1 }.count
+    }
+
+    /// The accepting thread closes the listening socket and its end of the pipe once it is told
+    /// to stop, a moment after `stop` returns.
+    func testAStoppedServerGivesBackItsDescriptors() throws {
+        let before = openDescriptors()
+        for _ in 0..<50 {
+            let each = AgentServer(path: path) { _, _ in nil }
+            try each.start()
+            XCTAssertNotNil(Client(path))
+            each.stop()
+        }
+        let deadline = Date(timeIntervalSinceNow: 5)
+        while openDescriptors() > before, Date() < deadline { usleep(10_000) }
+        XCTAssertLessThanOrEqual(openDescriptors(), before, "50 servers came and went")
+    }
+
     func testAnOldSocketFileIsReplaced() throws {
         FileManager.default.createFile(atPath: path, contents: Data())
         try server.start()
