@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { erDiagramOf } from "./er";
+import { erDiagramOf, tableDefinition } from "./er";
 
 const lines = (...text: string[]): string => text.join("\n");
 
@@ -130,4 +130,45 @@ test("a block with no table has no diagram, and a character Mermaid would read a
   );
   // A table with no columns is still a table.
   expect(erDiagramOf("CREATE TABLE empty ();")).toBe(lines("erDiagram", '  "empty" {', "  }"));
+});
+
+const fence = "```";
+/** A note of two sql blocks. The first starts on line 2 and the second on line 9. */
+const note = lines(
+  "# Shop",
+  "",
+  `${fence}sql`,
+  "CREATE TABLE users (id uuid PRIMARY KEY);",
+  'CREATE TABLE "order items" (user_id uuid REFERENCES users, team_id int REFERENCES public.teams, tag int REFERENCES nowhere);',
+  fence,
+  "",
+  "Teams come later.",
+  "",
+  `${fence}sql`,
+  "CREATE TABLE teams (id int PRIMARY KEY);",
+  "CREATE TABLE users (id int);",
+  fence,
+  "",
+);
+/** The note with `§` where the caret would land, for an offset or null. */
+const landed = (at: number | null): string => (at === null ? "nowhere" : note.slice(0, at) + "§" + note.slice(at));
+
+test("an entity leads to the name of its table where the block defines it", () => {
+  expect(landed(tableDefinition(note, "users", 2))).toBe(note.replace("CREATE TABLE users (id uuid", "CREATE TABLE §users (id uuid"));
+  expect(landed(tableDefinition(note, "order items", 2))).toBe(note.replace('TABLE "order items"', 'TABLE §"order items"'));
+  // The same name in the other block is that block's own table.
+  expect(landed(tableDefinition(note, "users", 9))).toBe(note.replace("CREATE TABLE users (id int)", "CREATE TABLE §users (id int)"));
+  expect(landed(tableDefinition(note, "teams", 9))).toBe(note.replace("CREATE TABLE teams", "CREATE TABLE §teams"));
+});
+
+test("an entity for a table the block only references leads to where the note defines it, or nowhere", () => {
+  // Drawn as public.teams, since that is how the block writes it, and defined as teams further down.
+  expect(landed(tableDefinition(note, "public.teams", 2))).toBe(note.replace("CREATE TABLE teams", "CREATE TABLE §teams"));
+  expect(tableDefinition(note, "nowhere", 2)).toBeNull();
+  // A name the block does not hold, a line with no sql block, and a label drawn with its blanks folded.
+  expect(tableDefinition(note, "teams", 2)).toBeNull();
+  expect(tableDefinition(note, "users", 3)).toBeNull();
+  expect(tableDefinition(note, "users", 0)).toBeNull();
+  const wide = note.replace('"order items"', '"order   items"');
+  expect(tableDefinition(wide, "order items", 2)).toBe(wide.indexOf('"order   items"'));
 });

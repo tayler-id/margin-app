@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
 import { createMarkdown } from "../flavors/profiles";
-import { highlightCode, renderMath, renderMermaid } from "./post-render";
+import { highlightCode, markEntities, renderMath, renderMermaid } from "./post-render";
 
 function preview(markdown: string): HTMLElement {
   const root = document.createElement("div");
@@ -101,4 +101,35 @@ test("a table's name is text in the diagram's source, never markup, and a note c
   const own = createMarkdown("all").render("# Title {.schema-diagram .mine}\n");
   expect(own).toContain('class="mine"');
   expect(own).not.toContain("schema-diagram");
+});
+
+/** An entity as Mermaid 12.2 draws it: a node group whose name is in a label group, with the columns in more of them. */
+const entityGroup = (name: string, columns: readonly string[] = ["id"]): string =>
+  `<g class="node default"><g class="label name"><foreignObject><div><span><p>${name}</p></span></div></foreignObject></g>${columns.map((column) => `<g class="label attribute-name"><foreignObject><div>${column}</div></foreignObject></g>`).join("")}</g>`;
+
+test("each entity drawn in a schema's diagram is marked with the name on it, and nothing else is", async () => {
+  const svg = `<svg><g class="root"><g class="edgeLabels"><g class="edgeLabel"><g class="label">user_id</g></g></g><g class="nodes">${entityGroup("users")}${entityGroup(" order\n items ", ["user_id", "n"])}<g class="node default"><g class="label"><foreignObject><div>teams</div></foreignObject></g></g></g></g></svg>`;
+  const holder = document.createElement("div");
+  holder.innerHTML = svg;
+  expect(markEntities(holder)).toEqual(["users", "order items", "teams"]);
+  expect([...holder.querySelectorAll("[data-entity]")].map((node) => [node.getAttribute("class"), node.getAttribute("data-entity")])).toEqual([
+    ["node default", "users"],
+    ["node default", "order items"],
+    ["node default", "teams"],
+  ]);
+  // A diagram drawn some other way has nothing to mark, which the page test with the real Mermaid would show.
+  const other = document.createElement("div");
+  other.innerHTML = "<svg><g><text>users</text></g></svg>";
+  expect(markEntities(other)).toEqual([]);
+
+  // The Mermaid pass marks a schema's diagram as it places it, from a fresh draw and from the cache, and no other diagram.
+  const fake = { default: { initialize: () => {}, render: async () => ({ svg }) } };
+  const load = async () => fake as unknown as typeof import("mermaid");
+  const root = preview("```sql\nCREATE TABLE marked (id int);\n```\n\n```mermaid\ngraph LR; P-->Q\n```\n");
+  await renderMermaid(root, load);
+  expect([...root.querySelectorAll(".schema-diagram [data-entity]")].map((node) => node.getAttribute("data-entity"))).toEqual(["users", "order items", "teams"]);
+  expect(root.querySelectorAll(".mermaid-diagram:not(.schema-diagram) [data-entity]").length).toBe(0);
+  const again = preview("```sql\nCREATE TABLE marked (id int);\n```\n");
+  await renderMermaid(again, load);
+  expect(again.querySelectorAll(".schema-diagram [data-entity]").length).toBe(3);
 });

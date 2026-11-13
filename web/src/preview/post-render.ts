@@ -95,11 +95,31 @@ function keepSourceLine(from: Element, to: Element): void {
   if (line !== null && line !== undefined) to.setAttribute("data-source-line", line);
 }
 
+/**
+ * Marks each entity Mermaid drew in a schema's diagram with the name on it, as `data-entity`, so a
+ * click can find its table (M22.2), and gives the names in the order drawn. Mermaid's strict level
+ * has no click handlers of its own, and its group names are not a promise, so a page test draws a
+ * real diagram and fails when a table has no group here.
+ */
+export function markEntities(diagram: Element): string[] {
+  const names: string[] = [];
+  for (const node of diagram.querySelectorAll("g.nodes > g.node")) {
+    // An entity with columns has its name in the label marked as the name. One without has a single label.
+    const label = node.querySelector(":scope > g.label.name") ?? node.querySelector(":scope > g.label");
+    const name = (label?.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (name === "") continue;
+    node.setAttribute("data-entity", name);
+    names.push(name);
+  }
+  return names;
+}
+
 function placeDiagram(pre: HTMLElement, svg: string, key: string): void {
   const diagram = document.createElement("div");
   // What else the block was marked as, such as a schema's own diagram, stays on what replaces it.
   diagram.className = ["mermaid-diagram", ...[...pre.classList].filter((name) => name !== "mermaid")].join(" ");
   diagram.innerHTML = svg;
+  if (diagram.classList.contains("schema-diagram")) markEntities(diagram);
   showing.set(diagram, key);
   keepSourceLine(pre, diagram);
   pre.replaceWith(diagram);

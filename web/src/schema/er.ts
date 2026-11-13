@@ -1,3 +1,4 @@
+import { sqlBlocks } from "./blocks";
 import { defaultDialect } from "./dialects";
 import type { Constraint, NameKey, Table } from "./model";
 import { parseSchema } from "./parse";
@@ -26,6 +27,9 @@ const word = (text: string): string => (bare.test(text) && !keyMark.test(text) ?
 const entity = (name: string): string => `"${plain(name)}"`;
 
 const namesOf = (columns: readonly { key: NameKey }[]): ReadonlySet<NameKey> => new Set(columns.map(({ key }) => key));
+
+/** A name with each run of blanks as one, which is how a drawn label reads back. */
+const folded = (text: string): string => text.replace(/\s+/g, " ").trim();
 
 /**
  * The tables as the text of a Mermaid `erDiagram` (M22.1), or null when there are none. Each table
@@ -71,4 +75,26 @@ export function erDiagram(tables: readonly Table[]): string | null {
 /** One sql block's own tables as an `erDiagram`. It reads the block alone, so the preview can draw a block again without reading the note. */
 export function erDiagramOf(sql: string): string | null {
   return erDiagram([...parseSchema(`\`\`\`sql\n${sql}\n\`\`\`\n`, defaultDialect).tables.values()]);
+}
+
+/**
+ * Where the table an entity stands for is defined (M22.2): the offset of its name in the note, or
+ * null. `name` is the entity's label as drawn, and `line` the note line of the sql block's fence
+ * the diagram sits under.
+ */
+export function tableDefinition(note: string, name: string, line: number): number | null {
+  // The block's SQL starts on the line after its fence.
+  const block = sqlBlocks(note).find(({ from }) => note.slice(0, from).split("\n").length - 1 === line + 1);
+  if (!block) return null;
+  const model = parseSchema(note, defaultDialect);
+  const wanted = folded(name);
+  const here = model.statements.filter(({ span }) => block.from <= span.from && span.to <= block.to);
+  // The block's own table of that name, which is not always the note's first of that name.
+  for (const one of here) if (one.kind === "table" && folded(one.table.name) === wanted) return one.table.nameSpan.from;
+  // A table the block only references is drawn under the name the reference writes, and is found by what that name folds to.
+  for (const one of here) {
+    const constraints = one.kind === "table" ? one.table.constraints : one.kind === "alter" ? one.constraints : [];
+    for (const each of constraints) if (each.kind === "foreignKey" && folded(each.table.name) === wanted) return model.tables.get(each.table.key)?.nameSpan.from ?? null;
+  }
+  return null;
 }

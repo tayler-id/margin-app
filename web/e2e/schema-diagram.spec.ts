@@ -127,3 +127,67 @@ test("a copied or exported note carries the drawn diagram and not its source", a
   expect(rendered.html).toContain("<svg");
   expect(rendered.html).not.toContain('<pre class="mermaid schema-diagram"');
 });
+
+// M22.2: a click on an entity puts the caret on its table's name where the table is defined.
+
+const twoBlocks = "# Shop\n\n" + fence('CREATE TABLE users (id uuid PRIMARY KEY);\nCREATE TABLE "order items" (user_id uuid REFERENCES users, team_id int REFERENCES public.teams, tag int REFERENCES nowhere);') + "\nTeams come later.\n\n" + fence("CREATE TABLE teams (id int PRIMARY KEY);") + "\nThe end.\n";
+
+/** The note's text after typing one X at the caret, which shows where the caret is. A note that did not change says so, and matches nothing. */
+async function marked(page: Page): Promise<string> {
+  await page.keyboard.type("X");
+  const flushed = (await receive(page, { type: "flush" })) as { text: string } | null;
+  return flushed?.text ?? "the note did not change, so the keys did not reach the editor";
+}
+
+const entityOf = (page: Page, name: string, at = 0) => diagrams(page).nth(at).locator(`[data-entity="${name}"]`);
+
+test("every table Mermaid draws has a group Margin can tell is its entity", async ({ page }) => {
+  await open(page, twoBlocks, "split");
+  await expect(diagrams(page).locator("svg")).toHaveCount(2, { timeout: 10000 });
+  const named = (at: number) => diagrams(page).nth(at).evaluate((diagram) => [...diagram.querySelectorAll("[data-entity]")].map((node) => node.getAttribute("data-entity")));
+  // The block's tables in order, then the ones it only references. If Mermaid draws entities some other way, this is empty.
+  expect(await named(0)).toEqual(["users", "order items", "public.teams", "nowhere"]);
+  expect(await named(1)).toEqual(["teams"]);
+  expect(await entityOf(page, "users").evaluate((node) => getComputedStyle(node).cursor)).toBe("pointer");
+});
+
+test("a click on an entity puts the caret on its table's name, in this block or in the one that defines it", async ({ page }) => {
+  await open(page, twoBlocks, "split");
+  await expect(diagrams(page).locator("svg")).toHaveCount(2, { timeout: 10000 });
+  await entityOf(page, "order items").click();
+  expect(await marked(page)).toBe(twoBlocks.replace('TABLE "order items"', 'TABLE X"order items"'));
+  // public.teams is drawn from the reference, and teams is defined in the second block.
+  await open(page, twoBlocks, "split");
+  await expect(diagrams(page).locator("svg")).toHaveCount(2, { timeout: 10000 });
+  await entityOf(page, "public.teams").click();
+  expect(await marked(page)).toBe(twoBlocks.replace("CREATE TABLE teams", "CREATE TABLE Xteams"));
+});
+
+test("an entity for a table the note never defines goes nowhere, and neither does a click on a line of the diagram", async ({ page }) => {
+  await open(page, twoBlocks, "split");
+  await expect(diagrams(page).locator("svg")).toHaveCount(2, { timeout: 10000 });
+  await entityOf(page, "nowhere").click();
+  await diagrams(page).first().locator(".edgeLabel").first().click();
+  // The caret is where the note opened with it, at its end. The editor is given focus the way
+  // native gives it, since a click in the preview took the page's selection with it.
+  await receive(page, { type: "runCommand", name: "focus" });
+  expect(await marked(page)).toBe(twoBlocks + "X");
+});
+
+test("in preview mode the click moves the caret all the same, and brings the table's block into view", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 420 });
+  const filler = Array.from({ length: 30 }, (_, at) => `Line ${at + 1} of filler.\n`).join("\n");
+  const text = fence("CREATE TABLE teams (id int PRIMARY KEY);") + "\n" + filler + "\n" + fence("CREATE TABLE members (team_id int REFERENCES teams);");
+  await open(page, text, "preview");
+  await expect(diagrams(page).locator("svg")).toHaveCount(2, { timeout: 10000 });
+  const members = diagrams(page).nth(1);
+  await members.scrollIntoViewIfNeeded();
+  const before = await preview(page).evaluate((root) => root.scrollTop);
+  expect(before).toBeGreaterThan(200);
+  await members.locator('[data-entity="teams"]').click();
+  // The table's line is the second of the note, a few dozen points down, and the click was hundreds below it.
+  await expect.poll(async () => preview(page).evaluate((root) => root.scrollTop)).toBeLessThan(100);
+  await receive(page, { type: "setMode", mode: "edit" });
+  await receive(page, { type: "runCommand", name: "focus" });
+  expect(await marked(page)).toBe(text.replace("CREATE TABLE teams", "CREATE TABLE Xteams"));
+});

@@ -293,6 +293,11 @@
   height: auto;
 }
 
+/* An entity in a schema's diagram goes to its table when clicked (M22.2). */
+.preview .schema-diagram [data-entity] {
+  cursor: pointer;
+}
+
 /* A schema's diagram is made from the sql block above it, so its source is never shown as text:
    not while Mermaid loads, and not if Mermaid cannot draw it. The block itself is the source. */
 .preview pre.mermaid.schema-diagram {

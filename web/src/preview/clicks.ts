@@ -1,7 +1,8 @@
 import { blockLine, isBlockMark } from "./blocks";
 
-// Clicks in the preview: a task checkbox toggles its line in the source, and a link goes to
-// native the way ⌘-click in the editor does, so the preview never navigates away from itself.
+// Clicks in the preview: a task checkbox toggles its line in the source, an entity in a schema's
+// diagram goes to its table, and a link goes to native the way ⌘-click in the editor does, so the
+// preview never navigates away from itself.
 
 /** The 0-based source line of the block element around `element`, from its offset and its block's start line. */
 export function sourceLineOf(element: Element, root: Element): number | undefined {
@@ -28,12 +29,15 @@ export function taskToggle(line: string): { at: number; insert: string } | undef
 
 export interface ClickHandlers {
   toggleTask(line: number): void;
+  /** An entity in a schema's diagram was clicked. `line` is the note line of the sql block's fence the diagram sits under. */
+  openEntity(name: string, line: number): void;
   openLink(href: string): void;
   openWikiLink(target: string, create: boolean): void;
 }
 
 /**
- * Routes clicks in `preview`. A task checkbox toggles its source line. A wikilink to a note opens
+ * Routes clicks in `preview`. A task checkbox toggles its source line. An entity in a schema's
+ * diagram is handed on with its block's line (M22.2). A wikilink to a note opens
  * it, and creates it when missing, while an embed of another file only opens it. A link to `#id`
  * scrolls the preview to that element. Any other link goes to native as it is written.
  */
@@ -45,6 +49,16 @@ export function routePreviewClicks(preview: HTMLElement, handlers: ClickHandlers
       event.preventDefault();
       const line = sourceLineOf(box, preview);
       if (line !== undefined) handlers.toggleTask(line);
+      return;
+    }
+    const entity = target?.closest("[data-entity]");
+    const diagram = entity?.closest(".schema-diagram");
+    if (entity && diagram && preview.contains(diagram)) {
+      // A schema's diagram follows its block's code, and the code carries the block's line.
+      const code = diagram.previousElementSibling;
+      const holder = code?.matches("[data-source-line]") ? code : code?.querySelector("[data-source-line]");
+      const line = holder ? sourceLineOf(holder, preview) : undefined;
+      if (line !== undefined) handlers.openEntity(entity.getAttribute("data-entity") ?? "", line);
       return;
     }
     const link = target?.closest("a");

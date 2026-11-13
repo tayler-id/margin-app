@@ -71,7 +71,8 @@ import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, blockLine, isBlockMark, reconcile } from "./preview/blocks";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
 import { routePreviewClicks, taskToggle } from "./preview/clicks";
-import { ScrollSync } from "./preview/scroll-sync";
+import { offsetAt, previewAnchors, ScrollSync } from "./preview/scroll-sync";
+import { tableDefinition } from "./schema/er";
 import { sanitize } from "./preview/sanitize";
 import "katex/dist/katex.min.css";
 import "./editor/editor.css";
@@ -600,6 +601,19 @@ routePreviewClicks(preview, {
     if (!toggle) return;
     const at = text.from + toggle.at;
     view.dispatch({ changes: { from: at, to: at + 1, insert: toggle.insert }, userEvent: "input.toggle" });
+  },
+  // M22.2: the caret goes to the table's name where it is defined. In split mode the editor shows
+  // it and the preview follows. In preview mode the editor is hidden, so the preview goes to the line itself.
+  openEntity(name, line) {
+    const at = tableDefinition(view.state.doc.toString(), name, line);
+    if (at === null) return;
+    view.dispatch({ selection: { anchor: at }, scrollIntoView: true, userEvent: "select" });
+    if (panes.dataset.mode !== "preview") {
+      view.focus();
+      return;
+    }
+    const top = offsetAt(previewAnchors(preview), view.state.doc.lineAt(at).number - 1);
+    if (top !== undefined) preview.scrollTop = top;
   },
   openLink: (href) => void post({ type: "openLink", href }).catch((error: unknown) => console.error("openLink failed", error)),
   openWikiLink: (target, create) => void post({ type: "openWikiLink", target, create }).catch((error: unknown) => console.error("openWikiLink failed", error)),
