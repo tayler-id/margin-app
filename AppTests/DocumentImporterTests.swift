@@ -128,9 +128,9 @@ final class DocumentImporterTests: XCTestCase {
         let pages = folder.appendingPathComponent("Plan.pages")
         try Data("x".utf8).write(to: pages)
         XCTAssertThrowsError(try DocumentImporter.read(pages)) { error in
-            XCTAssertEqual(error.localizedDescription, "Margin imports Markdown, HTML, plain text, RTF, RTFD, OpenDocument and Word files, and folders, zips and TextBundles of notes.")
+            XCTAssertEqual(error.localizedDescription, "Margin imports Markdown, HTML, plain text, RTF, RTFD, OpenDocument and Word files, and folders, zips, TextBundles and Evernote exports of notes.")
         }
         XCTAssertEqual(DocumentImporter.extensions, ["html", "htm", "txt", "text", "md", "markdown", "rtf", "rtfd", "odt", "doc", "docx"])
-        XCTAssertEqual(DocumentImporter.collections, ["zip", "textbundle", "textpack"])
+        XCTAssertEqual(DocumentImporter.collections, ["zip", "textbundle", "textpack", "enex"])
     }
 }

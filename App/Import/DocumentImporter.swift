@@ -22,14 +22,14 @@ struct ImportedDocument: Equatable, Sendable {
 
 enum DocumentImporter {
     struct Unsupported: LocalizedError, Equatable {
-        var errorDescription: String? { "Margin imports Markdown, HTML, plain text, RTF, RTFD, OpenDocument and Word files, and folders, zips and TextBundles of notes." }
+        var errorDescription: String? { "Margin imports Markdown, HTML, plain text, RTF, RTFD, OpenDocument and Word files, and folders, zips, TextBundles and Evernote exports of notes." }
     }
 
     /// The file name extensions Import Document takes, which the open panel offers.
     static let extensions = ["html", "htm", "txt", "text", "md", "markdown", "rtf", "rtfd", "odt", "doc", "docx"]
 
-    /// What Import… takes besides a document: a zip or a TextPack of notes, and a TextBundle. A folder is taken too (M24.11).
-    static let collections = ["zip", "textbundle", "textpack"]
+    /// What Import… takes besides a document: a zip or a TextPack of notes, a TextBundle, and an Evernote export. A folder is taken too (M24.11, M24.111).
+    static let collections = ["zip", "textbundle", "textpack", "enex"]
 
     static func read(_ url: URL) throws -> ImportedDocument {
         switch url.pathExtension.lowercased() {

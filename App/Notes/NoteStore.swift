@@ -336,6 +336,11 @@ actor NoteStore {
         return id
     }
 
+    /// Dates a note's file as the app it came from last changed it, so the list orders imported notes as that app did (M24.111).
+    func setModified(_ id: NoteID, _ date: Date) throws {
+        try FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: try url(for: id).path)
+    }
+
     struct OutsideFolder: LocalizedError {
         var errorDescription: String? { "A file's path would put it outside the folder it is imported into." }
     }

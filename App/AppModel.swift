@@ -1152,6 +1152,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard let store else { throw PasteError.noFolder }
         var isFolder: ObjCBool = false
         let kind = url.pathExtension.lowercased()
+        if kind == "enex" { return try await importEvernote(url) }
         // An RTFD document is a folder too, and is a document.
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), kind == "zip" || kind == "textpack" || (isFolder.boolValue && kind != "rtfd") {
             return try await migrate(url)
@@ -1172,6 +1173,54 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         let id = try await store.create(title: url.deletingPathExtension().lastPathComponent, in: folder, text: text)
         await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
+        await open(id)
+        return id
+    }
+
+    /// Import… for an Evernote export (M24.111). Each note's content goes through the page's converter
+    /// and lands in a new folder named for the file, with its tags in front matter, its file dated as
+    /// Evernote last changed it, and its resources in the attachments folder. Returns the note that
+    /// says what came, which is left open.
+    func importEvernote(_ url: URL) async throws -> NoteID {
+        guard let store else { throw PasteError.noFolder }
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("margin-enex-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let notes = try EvernoteExport.read(url, scratch: scratch)
+        guard !notes.isEmpty else { throw NothingToImport() }
+        let name = url.deletingPathExtension().lastPathComponent
+        var folder: String?
+        var written = 0, images = 0, files = 0, encrypted = 0, noteLinks = 0
+        var losses: [ImportLoss] = []
+        var unread: [String] = []
+        for note in notes {
+            let prepared = EvernoteExport.html(of: note)
+            guard let answer = try await editor.send(.convertDocument(ConvertDocument(html: prepared.html))), let converted = try? decodeReply(ConvertedDocument.self, from: answer) else {
+                unread.append(note.title)
+                continue
+            }
+            // The folder is made when the first note is ready, so an export the page cannot read leaves nothing behind.
+            let into: String
+            if let folder { into = folder } else { into = try await store.makeFolder(named: name, in: scope ?? "") }
+            folder = into
+            var markdown = converted.markdown
+            for index in prepared.images + prepared.files {
+                let link = ImportReport.link(fromFolder: into, to: try await store.keepOriginal(note.resources[index].file))
+                markdown = markdown.replacingOccurrences(of: "(margin-import:\(index))", with: "(\(link))").replacingOccurrences(of: "(margin-file:\(index))", with: "(\(link))")
+            }
+            let id = try await store.create(title: note.title, in: into, text: EvernoteExport.finished(markdown, tags: note.tags) + "\n")
+            if let date = note.updated ?? note.created { try await store.setModified(id, date) }
+            written += 1
+            images += prepared.images.count
+            files += prepared.files.count
+            encrypted += prepared.encrypted
+            noteLinks += prepared.noteLinks
+            losses += converted.losses
+        }
+        guard let folder else { throw ImportFailed() }
+        let report = try await store.freeBase(NoteName.clean("Imported from \(name)"), in: folder) + ".md"
+        try await store.writeImported(Data(EvernoteExport.report(name: name, notes: written, images: images, files: files, losses: losses, encrypted: encrypted, noteLinks: noteLinks, unread: unread).utf8), at: report, under: folder)
+        let id = NoteID(relativePath: folder + "/" + report)
+        await apply(FolderEvents(paths: [], rescan: true), from: store)
         await open(id)
         return id
     }

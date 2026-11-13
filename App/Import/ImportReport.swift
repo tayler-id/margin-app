@@ -32,14 +32,19 @@ enum ImportReport {
         }
     }
 
+    /// The sentence that names what was not kept: what never is, then each kind counted, added up across `losses`.
+    static func notKept(_ losses: [ImportLoss]) -> String {
+        var counts: [ImportLoss.Kind: Int] = [:]
+        for loss in losses { counts[loss.kind, default: 0] += loss.places }
+        let counted = ImportLoss.Kind.allCases.compactMap { kind in counts[kind].map { phrase(kind, $0) } }
+        return "Not kept: \((["fonts, sizes and layout"] + counted).joined(separator: ", "))."
+    }
+
     /// `original` is the link to the copy of the file. The reader's counts and the page's are added up by kind.
     static func callout(file: String, original: String, document: ImportedDocument, pageLosses: [ImportLoss]) -> String {
-        var counts: [ImportLoss.Kind: Int] = [:]
-        for loss in document.losses + pageLosses { counts[loss.kind, default: 0] += loss.places }
-        let counted = ImportLoss.Kind.allCases.compactMap { kind in counts[kind].map { phrase(kind, $0) } }
         // A bracket in the name would end the callout's type or the link's text, and a line end would end the callout.
         let name = file.components(separatedBy: .newlines).joined(separator: " ").replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
-        var lines = ["> [!note] Imported from \(name)", "> Not kept: \((["fonts, sizes and layout"] + counted).joined(separator: ", "))."]
+        var lines = ["> [!note] Imported from \(name)", "> \(notKept(document.losses + pageLosses))"]
         if document.headings > 0 { lines.append(document.headings == 1 ? "> 1 heading was worked out from text size." : "> \(document.headings) headings were worked out from text size.") }
         // Measured on 2026-11-13. A .docx file is read by Margin itself (M24.101), and only one it cannot read comes this way.
         if document.reader == .macOS, ["doc", "docx"].contains((file as NSString).pathExtension.lowercased()) { lines.append("> macOS read this Word file for Margin. It passes on no link targets and no heading styles.") }

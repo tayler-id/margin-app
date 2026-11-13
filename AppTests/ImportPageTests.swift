@@ -174,6 +174,57 @@ final class ImportPageTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("attachments/Trip.docx")), bytes)
     }
 
+    func testAnEvernoteExportBecomesAFolderOfNotesWithTheirTagsDatesImagesFilesAndAReport() async throws {
+        // The MD5 of "hello" and of "world", which is how each note's content names its resources.
+        let first = "<en-note><div>Take the <b>ferry</b>.</div><div><en-media hash=\"5d41402abc4b2a76b9719d911017c592\" type=\"image/png\"/></div><div><en-media hash=\"7d793037a0760186574b0282f2f435e7\" type=\"application/pdf\"/></div><div><en-todo/>Buy milk</div><div><u>under</u> <a href=\"evernote:///view/1/s1/abc/abc/\">Other</a></div></en-note>"
+        let export = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <!DOCTYPE en-export SYSTEM "http://xml.evernote.com/pub/evernote-export4.dtd">
+        <en-export export-date="20261113T080000Z" application="Evernote" version="10.0">
+        <note><title>Trip: plan</title><content><![CDATA[\(first)]]></content><created>20260105T090700Z</created><updated>20260106T101500Z</updated><tag>travel</tag><resource><data encoding="base64">aGVsbG8=</data><mime>image/png</mime><resource-attributes><file-name>dot.png</file-name></resource-attributes></resource><resource><data encoding="base64">d29ybGQ=</data><mime>application/pdf</mime><resource-attributes><file-name>plan.pdf</file-name></resource-attributes></resource></note>
+        <note><title>Plain</title><content><![CDATA[<en-note><div>Just words.</div><div>And more.</div></en-note>]]></content></note>
+        </en-export>
+        """
+        let source = outside.appendingPathComponent("Notes.enex")
+        try Data(export.utf8).write(to: source)
+
+        let opened = try? await model.importDocument(source)
+
+        XCTAssertEqual(opened, NoteID(relativePath: "Notes/Imported from Notes.md"))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Notes").path).sorted(), ["Imported from Notes.md", "Plain.md", "Trip- plan.md"])
+        XCTAssertEqual(try read("Notes/Trip- plan.md"), """
+        ---
+        tags: ["travel"]
+        ---
+
+        Take the **ferry**.
+
+        ![](../attachments/dot.png)
+
+        [plan.pdf](../attachments/plan.pdf)
+
+        - [ ] Buy milk
+
+        under [Other](evernote:///view/1/s1/abc/abc/)
+
+        """)
+        XCTAssertEqual(try read("Notes/Plain.md"), "Just words.\n\nAnd more.\n")
+        XCTAssertEqual(try read("attachments/dot.png"), "hello")
+        XCTAssertEqual(try read("attachments/plan.pdf"), "world")
+        XCTAssertEqual(try read("Notes/Imported from Notes.md"), """
+        # Imported from Notes
+
+        - 2 notes came in, with 1 image and 1 file in the attachments folder.
+        - Not kept: fonts, sizes and layout, underline in 1 place.
+        - 1 link to another Evernote note stays as it was written. The export names no note it could go to.
+
+        """)
+        let changed = try FileManager.default.attributesOfItem(atPath: root.appendingPathComponent("Notes/Trip- plan.md").path)[.modificationDate] as? Date
+        XCTAssertEqual(changed, ISO8601DateFormatter().date(from: "2026-01-06T10:15:00Z"))
+        XCTAssertEqual(model.openNote, opened)
+        XCTAssertTrue(model.notes.contains { $0.id.relativePath == "Notes/Plain.md" })
+    }
+
     func testAnHTMLFilesReportAddsWhatThePageCounted() async throws {
         let source = outside.appendingPathComponent("Page.html")
         try Data("<html><body><h2>Notes</h2><p><u>Bring</u> the <b>map</b>.</p><p><img src=\"pic.png\" alt=\"A pic\"></p></body></html>".utf8).write(to: source)
@@ -211,7 +262,7 @@ final class ImportPageTests: XCTestCase {
             try await model.importDocument(source)
             XCTFail("a Pages file was imported")
         } catch {
-            XCTAssertEqual(error.localizedDescription, "Margin imports Markdown, HTML, plain text, RTF, RTFD, OpenDocument and Word files, and folders, zips and TextBundles of notes.")
+            XCTAssertEqual(error.localizedDescription, "Margin imports Markdown, HTML, plain text, RTF, RTFD, OpenDocument and Word files, and folders, zips, TextBundles and Evernote exports of notes.")
         }
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), ["Here first.md", "Journal"])
         XCTAssertEqual(model.openNote, before)

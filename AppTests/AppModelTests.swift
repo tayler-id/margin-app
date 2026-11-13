@@ -1481,6 +1481,26 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.sent, [.convertDocument(ConvertDocument(html: "<h1>Trip</h1>"))])
     }
 
+    /// M24.111: an Evernote export the page does not convert leaves the folder as it was.
+    func testAnEvernoteExportThePageDoesNotConvertWritesNothing() async throws {
+        let source = root.appendingPathExtension("outside.enex")
+        try Data("<en-export><note><title>T</title><content><![CDATA[<en-note><div>x</div></en-note>]]></content><resource><data encoding=\"base64\">aGVsbG8=</data><mime>image/png</mime></resource></note></en-export>".utf8).write(to: source)
+        defer { try? FileManager.default.removeItem(at: source) }
+        let before = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        let opened = try? await model.importDocument(source)
+        XCTAssertNil(opened)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(), before)
+        XCTAssertEqual(editor.sent, [.convertDocument(ConvertDocument(html: "<en-note><div>x</div></en-note><p><img src=\"margin-import:0\" alt=\"\"></p>"))])
+        // What is no export is refused, and so is one with no notes.
+        try Data("<en-export></en-export>".utf8).write(to: source)
+        do {
+            _ = try await model.importDocument(source)
+            XCTFail("an export with no notes was imported")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "Margin found no note in it to bring in.")
+        }
+    }
+
     func testASchemaRenameThatIsUnchangedBlankStaleOrUnansweredChangesNothing() async throws {
         await model.stopWatching()
         try await write(["A.md": ordersNote])

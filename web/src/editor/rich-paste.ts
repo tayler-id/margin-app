@@ -116,16 +116,42 @@ const shared: Partial<Record<PasteStyle, TurndownService>> = {};
  * DOMParser builds an inert document, so nothing in the HTML runs or loads.
  */
 export function htmlToMarkdown(html: string, style: PasteStyle = "keep"): string | null {
+  const body = parsed(html);
+  if (codeEditorCopy(body)) return null;
+  const elements = [...body.querySelectorAll("*")];
+  const meaningful = elements.some((node) => (node.matches(markup) && !docsWrapper(node)) || styledSpan(node)) || body.querySelectorAll("p").length > 1;
+  if (!meaningful) return null;
+  return turned(body, style);
+}
+
+/**
+ * Markdown for a whole document's HTML, whatever it holds (M24.10). A paste has plain text to fall
+ * back on, which keeps its lines apart. An imported document has only its HTML, so it is always
+ * converted, and its blocks stay apart.
+ */
+export function documentToMarkdown(html: string): string {
+  const body = parsed(html);
+  // A break with nothing after it in its block breaks no line. An empty line in a document is a block that holds only one.
+  const last = (node: Node): boolean => {
+    for (let next = node.nextSibling; next; next = next.nextSibling) if (next.nodeType !== Node.TEXT_NODE || (next.nodeValue ?? "").trim() !== "") return false;
+    return true;
+  };
+  for (const br of [...body.querySelectorAll("br")]) if (last(br)) br.remove();
+  return turned(body, "keep");
+}
+
+/** The HTML as an inert document's body, with what WebKit adds to a copy taken out. */
+function parsed(html: string): HTMLElement {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   for (const node of body.querySelectorAll("br.Apple-interchange-newline")) node.remove();
   // WebKit hands a paste over with every space as a non-breaking one. Plain spaces keep the
   // note free of invisible characters and let turndown move spaces outside emphasis.
   const text = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
   for (let node = text.nextNode(); node; node = text.nextNode()) node.nodeValue = (node.nodeValue ?? "").replaceAll("\u00a0", " ");
-  if (codeEditorCopy(body)) return null;
-  const elements = [...body.querySelectorAll("*")];
-  const meaningful = elements.some((node) => (node.matches(markup) && !docsWrapper(node)) || styledSpan(node)) || body.querySelectorAll("p").length > 1;
-  if (!meaningful) return null;
+  return body;
+}
+
+function turned(body: HTMLElement, style: PasteStyle): string {
   shared[style] ??= converter(style);
   return shared[style].turndown(body);
 }

@@ -1,4 +1,4 @@
-import { htmlToMarkdown } from "../editor/rich-paste";
+import { documentToMarkdown } from "../editor/rich-paste";
 
 /** One thing an import could not carry into Markdown, as native's `ImportLoss` has it (M24.10). */
 export interface ImportLoss {
@@ -37,12 +37,10 @@ const counters: readonly [ImportLoss["kind"], (body: HTMLElement) => number][] =
 
 /**
  * Markdown for a document's HTML, by the converter rich paste uses, and a count of what it could not
- * hold. HTML with no markup Markdown can show gives its words. DOMParser builds an inert document, so
- * nothing in the HTML runs or loads.
+ * hold. DOMParser builds an inert document, so nothing in the HTML runs or loads.
  */
 export function convertDocument(html: string): ConvertedDocument {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   const losses = counters.map(([kind, count]) => ({ kind, places: count(body) })).filter(({ places }) => places > 0);
-  for (const node of body.querySelectorAll("script, style, noscript")) node.remove();
-  return { markdown: (htmlToMarkdown(html) ?? body.textContent ?? "").trim(), losses };
+  return { markdown: documentToMarkdown(html), losses };
 }

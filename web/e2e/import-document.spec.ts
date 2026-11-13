@@ -57,6 +57,13 @@ test("an image native kept is not counted, and one the file only points at is", 
 test("HTML with no markup Markdown can show gives its words, and a script or a style sheet gives nothing", async ({ page }) => {
   await openEditorPage(page);
   expect(await convert(page, "<div>Just words</div>")).toEqual({ markdown: "Just words", losses: [] });
+  // A document of plain blocks keeps them apart, which a paste's plain text would do for it and an import has none of.
+  expect(await convert(page, "<div>Just words.</div><div>And more.</div><div><br></div><div>  A third,<br>on two lines.</div><div>Ends in a break<br> </div><div><b>Bold ends in one<br></b></div><div>A break<br><b>before bold</b></div>")).toEqual({
+    markdown: "Just words.\n\nAnd more.\n\nA third,\\\non two lines.\n\nEnds in a break\n\n**Bold ends in one**\n\nA break\\\n**before bold**",
+    losses: [],
+  });
+  // A copy from a code editor is plain text to a paste. A document is still converted.
+  expect(await convert(page, '<div style="white-space: pre">let a = 1;</div><div style="white-space: pre">let b = 2;</div>')).toEqual({ markdown: "let a = 1;\n\nlet b = 2;", losses: [] });
   expect(await convert(page, "<p>one</p><script>window.ran = 1</script><style>p { color: red }</style><p>two</p>")).toEqual({ markdown: "one\n\ntwo", losses: [] });
   expect(await convert(page, "<div>Words<script>window.ran = 1</script><style>p { color: red }</style></div>")).toEqual({ markdown: "Words", losses: [] });
   expect(await convert(page, "")).toEqual({ markdown: "", losses: [] });
