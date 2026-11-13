@@ -105,6 +105,8 @@ export const editorCommands: readonly CommandSpec[] = [
   row("fence", "Fenced code block", "Blocks", [chord("k", "cmd", "shift")]),
   row("moveSectionUp", "Move section up", "Blocks", [chord("ArrowUp", "cmd", "alt")]),
   row("moveSectionDown", "Move section down", "Blocks", [chord("ArrowDown", "cmd", "alt")]),
+  row("moveBlockUp", "Move block up", "Blocks", [chord("ArrowUp", "ctrl", "shift", "cmd")]),
+  row("moveBlockDown", "Move block down", "Blocks", [chord("ArrowDown", "ctrl", "shift", "cmd")]),
   row("runQuery", "Run SQL block", "Blocks", [chord("Enter", "cmd", "shift")]),
   row("find", "Find", "Find", [chord("f", "cmd")]),
   row("findReplace", "Find and replace", "Find", [chord("f", "cmd", "alt")]),

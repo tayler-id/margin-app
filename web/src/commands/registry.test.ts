@@ -76,6 +76,8 @@ const before: readonly (readonly [string | undefined, string, string, string, bo
   ["Mod-Shift-k", "⇧⌘K", "Fenced code block", "Blocks"],
   ["Mod-Alt-ArrowUp", "⌥⌘↑", "Move section up", "Blocks"],
   ["Mod-Alt-ArrowDown", "⌥⌘↓", "Move section down", "Blocks"],
+  ["Ctrl-Mod-Shift-ArrowUp", "⌃⇧⌘↑", "Move block up", "Blocks"],
+  ["Ctrl-Mod-Shift-ArrowDown", "⌃⇧⌘↓", "Move block down", "Blocks"],
   ["Mod-Shift-Enter", "⇧⌘↩", "Run SQL block", "Blocks", false],
   ["Mod-f", "⌘F", "Find", "Find"],
   ["Mod-Alt-f", "⌥⌘F", "Find and replace", "Find"],
