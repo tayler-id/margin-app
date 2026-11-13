@@ -285,3 +285,227 @@ test("a dismissal is one step that \u2318Z takes back, and a finding in a plan h
   expect(await text()).toBe(note);
   await expect(rows(page)).toHaveCount(2);
 });
+
+// M23.7: with AI on, Explain adds a model's words under the rule's, and Propose Fix opens M25's
+// proposal. With AI off both are gone and nothing is sent.
+
+const logsTable = "CREATE TABLE logs (\n  user_id bigint REFERENCES users (id)\n);";
+const aiNote = fence(`CREATE TABLE users (id bigint PRIMARY KEY);\n${logsTable}`);
+const noKey =
+  "logs has no primary key. Without a primary key nothing says which columns tell two rows apart, so two rows can be alike in every column, and then one cannot be changed or removed without the other. Another table can reference this one only through a unique constraint. Once the table is in a publication, PostgreSQL refuses its updates and deletes until it has a key or a replica identity. Give the table a key, such as a column that counts up or a uuid, when no column of its own is unique and never changes.";
+const runs = async (page: Page) => (await sent(page)).filter((message) => (message as { type: string }).type === "aiRun");
+const proposal = (page: Page) => page.getByRole("region", { name: "AI proposal" });
+
+async function reviewWith(page: Page, text: string, ai: boolean): Promise<void> {
+  await page.setViewportSize({ width: 760, height: 700 });
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Shop.md", epoch: 1, text, profile: "all" });
+  if (ai) await receive(page, { type: "setAI", enabled: true });
+  await page.locator(".cm-line").first().waitFor();
+  await page.locator(".cm-content").focus();
+  await receive(page, { type: "runCommand", name: "schema.review" });
+}
+
+test("with AI on, Explain sends the finding and its statement, and shows the model's words under the rule's, marked as AI", async ({ page }) => {
+  await reviewWith(page, aiNote, true);
+  await page.keyboard.press("Alt+Enter");
+  const explained = page.locator(".cm-review-explain");
+  await expect(explained.locator("p").first()).toContainText("Without a primary key nothing says which columns tell two rows apart");
+  expect(await runs(page)).toEqual([{ type: "aiRun", run: 1, command: "ai.explainFinding", scope: "selection", text: logsTable, detail: noKey }]);
+  const answer = page.locator(".cm-review-ai");
+  await expect(answer).toHaveCount(0);
+  // The run's own box sits under the statement while it waits, and says what the model is doing.
+  await expect(proposal(page)).toContainText("Explaining this finding");
+  await receive(page, { type: "aiText", run: 1, text: "A log is read by time, " });
+  await receive(page, { type: "aiText", run: 1, text: "but one bad row still needs a way to be named." });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  await expect(answer).toHaveCount(1);
+  expect(await answer.evaluate((box) => [...box.children].map((child) => child.textContent ?? ""))).toEqual(["AI", "A log is read by time, but one bad row still needs a way to be named."]);
+  // The answer is the row's part of the list, and the run's own box in the note is gone.
+  await expect(proposal(page)).toHaveCount(0);
+  await expect(rows(page).first().locator(".cm-review-ai")).toHaveCount(1);
+  await expect(page.getByRole("combobox", { name: "Filter findings" })).toBeFocused();
+  // Another finding was not asked about, and going back to the first does not ask again.
+  await page.keyboard.press("ArrowDown");
+  await expect(answer).toHaveCount(0);
+  await page.keyboard.press("ArrowUp");
+  await expect(answer).toHaveCount(1);
+  await page.keyboard.press("Alt+Enter");
+  await page.keyboard.press("Alt+Enter");
+  await expect(answer).toHaveCount(1);
+  expect(await runs(page)).toHaveLength(1);
+  expect(await receive(page, { type: "flush" })).toBeNull();
+});
+
+test("Propose Fix sends the finding and its statement and opens a proposal over the statement, and the note changes only when it is accepted", async ({ page }) => {
+  await reviewWith(page, aiNote, true);
+  const text = reader(page, aiNote);
+  await expect(actions(page)).toHaveText(["Explain \u2325\u21a9", "Copy Check \u21e7\u2318C", "Dismiss \u2318D", "Propose Fix \u21e7\u2318\u21a9"]);
+  await page.keyboard.press("Shift+Meta+Enter");
+  await expect(list(page)).toHaveCount(0);
+  await expect(proposal(page)).toBeVisible();
+  expect(await runs(page)).toEqual([{ type: "aiRun", run: 1, command: "ai.proposeFix", scope: "selection", text: logsTable, detail: noKey }]);
+  const fixed = "CREATE TABLE logs (\n  id bigint PRIMARY KEY,\n  user_id bigint REFERENCES users (id)\n);";
+  await receive(page, { type: "aiText", run: 1, text: fixed });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  expect(await text()).toBe(aiNote);
+  // The list gave the keys back to the note, so the proposal's own key accepts it.
+  await expect(proposal(page).getByRole("button", { name: "Accept All" })).toBeVisible();
+  await page.keyboard.press("Meta+Enter");
+  expect(await text()).toBe(aiNote.replace(logsTable, fixed));
+});
+
+test("with AI off, Explain shows the rule's words alone, there is no Propose Fix, and nothing is sent", async ({ page }) => {
+  await reviewWith(page, aiNote, false);
+  await expect(actions(page)).toHaveText(["Explain \u2325\u21a9", "Copy Check \u21e7\u2318C", "Dismiss \u2318D"]);
+  await page.keyboard.press("Alt+Enter");
+  await expect(page.locator(".cm-review-explain p").first()).toContainText("Without a primary key nothing says which columns tell two rows apart");
+  await page.keyboard.press("Shift+Meta+Enter");
+  await expect(rows(page)).toHaveCount(2);
+  await expect(proposal(page)).toHaveCount(0);
+  await expect(page.locator(".cm-review-ai")).toHaveCount(0);
+  expect(await runs(page)).toEqual([]);
+});
+
+test("a finding in a plan has no Propose Fix, since there is no statement to rewrite", async ({ page }) => {
+  await reviewWith(page, fence('[{ "Plan": { "Node Type": "Sort", "Sort Space Type": "Disk" } }]', "json"), true);
+  await expect(actions(page)).toHaveText(["Explain \u2325\u21a9"]);
+});
+
+const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" };
+
+test("Review picked the statement and not the user, so Claude gets it only after Send, for Explain and for Propose Fix", async ({ page }) => {
+  await reviewWith(page, aiNote, false);
+  await receive(page, { type: "setAI", enabled: true, claude });
+  await page.keyboard.press("Alt+Enter");
+  await expect(proposal(page)).toContainText("Before this leaves your Mac");
+  await expect(proposal(page)).toContainText("Claude gets this selection, 10 words, an estimated cost of");
+  expect(await runs(page)).toEqual([]);
+  await proposal(page).getByRole("button", { name: "Send" }).click();
+  expect(await runs(page)).toEqual([{ type: "aiRun", run: 1, command: "ai.explainFinding", scope: "selection", text: logsTable, detail: noKey }]);
+  await receive(page, { type: "aiText", run: 1, text: "A log still needs a key." });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  await expect(page.locator(".cm-review-ai p")).toHaveText("A log still needs a key.");
+  await expect(proposal(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Propose Fix" }).click();
+  await expect(proposal(page)).toContainText("Claude gets this selection, 10 words, an estimated cost of");
+  expect(await runs(page)).toHaveLength(1);
+  await proposal(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(proposal(page)).toHaveCount(0);
+  expect(await runs(page)).toHaveLength(1);
+});
+
+test("a finding names what its statement holds, so a statement with protected text in it is never explained or rewritten by a model", async ({ page }) => {
+  const guarded = fence("CREATE TABLE users (id bigint PRIMARY KEY);\nCREATE TABLE logs (\n  -- <!-- margin:protect -->\n  user_id bigint REFERENCES users (id)\n  -- <!-- /margin:protect -->\n);");
+  await reviewWith(page, guarded, true);
+  await expect(rows(page).first()).toContainText("logs has no primary key");
+  await page.keyboard.press("Alt+Enter");
+  await expect(proposal(page)).toContainText("This text is protected, so it stays out of AI.");
+  await expect(page.locator(".cm-review-explain p").first()).toContainText("Without a primary key");
+  await expect(page.locator(".cm-review-ai")).toHaveCount(0);
+  await page.getByRole("button", { name: "Propose Fix" }).click();
+  await expect(list(page)).toHaveCount(0);
+  await expect(proposal(page)).toContainText("This text is protected, so it stays out of AI.");
+  expect(await runs(page)).toEqual([]);
+});
+
+test("a model that gives no answer leaves the rule's words alone and says so, and Explain asks again the next time it opens", async ({ page }) => {
+  await reviewWith(page, aiNote, true);
+  await page.keyboard.press("Alt+Enter");
+  await receive(page, { type: "aiText", run: 1, text: "  \n" });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  await expect(toast(page)).toHaveText("The model gave no answer.");
+  await expect(page.locator(".cm-review-ai")).toHaveCount(0);
+  await expect(proposal(page)).toHaveCount(0);
+  await page.keyboard.press("Alt+Enter");
+  await page.keyboard.press("Alt+Enter");
+  await expect.poll(async () => (await runs(page)).length).toBe(2);
+});
+
+test("a run that fails says why in its own box, and Review shows nothing a model did not say", async ({ page }) => {
+  await reviewWith(page, aiNote, true);
+  await page.keyboard.press("Alt+Enter");
+  await receive(page, { type: "aiText", run: 1, text: "A log" });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "failed", reason: "The model stopped answering." } });
+  await expect(proposal(page)).toContainText("The model stopped answering.");
+  await expect(page.locator(".cm-review-ai")).toHaveCount(0);
+  await expect(page.locator(".cm-review-explain p").first()).toContainText("Without a primary key");
+});
+
+test("an edit moves what a model was asked about, so its answer goes, and the next Explain asks again", async ({ page }) => {
+  await reviewWith(page, aiNote, true);
+  await page.keyboard.press("Alt+Enter");
+  await receive(page, { type: "aiText", run: 1, text: "A log still needs a key." });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  await expect(page.locator(".cm-review-ai")).toHaveCount(1);
+  // The words go in after the statement, so the finding is where it was, and its answer still goes.
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("Notes");
+  await expect(page.locator(".cm-review-ai")).toHaveCount(0);
+  await expect(page.locator(".cm-review-explain")).toHaveCount(1);
+  await page.getByRole("button", { name: "Explain" }).click();
+  await page.getByRole("button", { name: "Explain" }).click();
+  await expect.poll(async () => (await runs(page)).length).toBe(2);
+});
+
+test("Explain brings the statement into view, so the run's box and Claude's question are never off the page, and the answer is scrolled to when it comes", async ({ page }) => {
+  const far = "# Logs\n\n" + Array.from({ length: 80 }, (_, at) => `Line ${at + 1} of what the app writes.\n`).join("\n") + "\n" + aiNote;
+  await reviewWith(page, far, true);
+  await page.keyboard.press("Alt+Enter");
+  await expect(proposal(page)).toBeInViewport();
+  await expect(page.locator(".cm-review-ai")).toHaveCount(0);
+  await receive(page, { type: "aiText", run: 1, text: "A bad row still has to be named to be removed. Without a key, deleting one of two alike rows deletes both." });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  // The rule's words and its example fill the list, and the model's words come after them.
+  await expect(page.locator(".cm-review-ai p")).toBeInViewport({ ratio: 0.9 });
+});
+
+test("a read-only note is reviewed and never changed: Explain and Copy Check are there, and nothing that edits it or sends it is", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 700 });
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Shop.md", epoch: 1, text: aiNote, profile: "all", readOnly: "This file is locked." });
+  await receive(page, { type: "setAI", enabled: true });
+  await page.locator(".cm-line").first().waitFor();
+  await receive(page, { type: "runCommand", name: "schema.review" });
+  const text = reader(page, aiNote);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(actions(page)).toHaveText(["Explain ⌥↩", "Copy Check ⇧⌘C"]);
+  await page.keyboard.press("ArrowDown");
+  await expect(rows(page).nth(1)).toContainText("logs.user_id references users and has no index");
+  await expect(actions(page)).toHaveText(["Explain ⌥↩", "Copy Check ⇧⌘C"]);
+  for (const key of ["Meta+Enter", "Meta+d", "Shift+Meta+Enter"]) await page.keyboard.press(key);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByRole("combobox", { name: "Filter findings" })).toBeFocused();
+  expect(await text()).toBe(aiNote);
+  await page.keyboard.press("Alt+Enter");
+  await expect(page.locator(".cm-review-explain p").first()).toContainText("PostgreSQL");
+  await expect(proposal(page)).toHaveCount(0);
+  expect(await runs(page)).toEqual([]);
+});
+
+test("an answer that comes after the note changed is about text that is gone, so it is left out and a toast says so", async ({ page }) => {
+  await reviewWith(page, aiNote, true);
+  await page.keyboard.press("Alt+Enter");
+  await expect(proposal(page)).toContainText("Explaining this finding");
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Meta+ArrowUp");
+  await page.keyboard.type("Notes\n");
+  await receive(page, { type: "aiText", run: 1, text: "A log still needs a key." });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  await expect(toast(page)).toHaveText("The note changed meanwhile, so the answer was left out. Run Explain again.");
+  await expect(page.locator(".cm-review-ai")).toHaveCount(0);
+  await expect(page.locator(".cm-review-explain")).toHaveCount(1);
+  await expect(proposal(page)).toHaveCount(0);
+});
+
+test("⇧⌘↩ on a finding that has a fix of its own proposes one and applies nothing", async ({ page }) => {
+  await reviewWith(page, aiNote, true);
+  const text = reader(page, aiNote);
+  await page.keyboard.press("ArrowDown");
+  await expect(actions(page)).toHaveText(["Explain ⌥↩", "Copy Check ⇧⌘C", "Apply Fix ⌘↩", "Dismiss ⌘D", "Propose Fix ⇧⌘↩"]);
+  await page.keyboard.press("Shift+Meta+Enter");
+  await expect(proposal(page)).toBeVisible();
+  expect((await runs(page)).map((run) => (run as { command: string }).command)).toEqual(["ai.proposeFix"]);
+  expect(await text()).toBe(aiNote);
+});

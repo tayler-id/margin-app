@@ -40,6 +40,8 @@ export interface Proposal {
   popover?: boolean;
   /** Takes a finished reply somewhere else, and says whether it could. The raw reply never shows. */
   onDone?: (view: EditorView, reply: string) => boolean;
+  /** What shows in place of the reply while it comes, for a run with `onDone`. */
+  waiting?: string;
   status: ProposalStatus;
   message?: string;
   /** Claude's model and rates. Absent means the run stays on this Mac. */
@@ -58,7 +60,7 @@ export interface Proposal {
   editing?: number;
 }
 
-export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean>; popover?: boolean; onDone?: (view: EditorView, reply: string) => boolean; claude?: AIClaudeState; asking?: string; send?: () => void; fromConnection?: string }>();
+export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean>; popover?: boolean; onDone?: (view: EditorView, reply: string) => boolean; waiting?: string; claude?: AIClaudeState; asking?: string; send?: () => void; fromConnection?: string }>();
 export const growProposal = StateEffect.define<{ run: number; text: string }>();
 export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow; usage?: AIUsageRow }>();
 const sendProposal = StateEffect.define<null>();
@@ -163,7 +165,7 @@ export const proposalField = StateField.define<Proposal | null>({
     let next = value && tr.docChanged ? mapped(value, tr) : value;
     for (const effect of tr.effects) {
       if (effect.is(openProposal)) {
-        const { run, from, to, passages = [], frame, flagsOf, check, popover, onDone, claude, asking, send, fromConnection } = effect.value;
+        const { run, from, to, passages = [], frame, flagsOf, check, popover, onDone, waiting, claude, asking, send, fromConnection } = effect.value;
         next = {
           run,
           from,
@@ -176,6 +178,7 @@ export const proposalField = StateField.define<Proposal | null>({
           ...(check ? { check } : {}),
           ...(popover ? { popover } : {}),
           ...(onDone ? { onDone } : {}),
+          ...(waiting === undefined ? {} : { waiting }),
           status: asking === undefined ? "writing" : "asking",
           ...(claude ? { claude } : {}),
           ...(fromConnection === undefined ? {} : { fromConnection }),
@@ -355,7 +358,7 @@ function drawHunk(view: EditorView, proposal: Proposal, hunk: Hunk): HTMLElement
 }
 
 function drawBody(view: EditorView, proposal: Proposal): HTMLElement {
-  if (proposal.onDone) return element("div", "cm-proposal-text", proposal.status === "writing" ? "Reading the note" : "");
+  if (proposal.onDone) return element("div", "cm-proposal-text", proposal.status === "writing" ? (proposal.waiting ?? "Reading the note") : "");
   if (proposal.status === "writing" || proposal.popover) return element("div", "cm-proposal-text", unmaskProtected(proposal.reply, proposal.passages));
   if (proposal.sideBySide) {
     const both = element("div", "cm-proposal-both");

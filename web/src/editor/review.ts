@@ -15,6 +15,12 @@ export interface ReviewHost {
   notice(text: string): void;
   /** Asks, and calls `answer` with what was typed. Either way it calls `back` once the question is gone. */
   ask(question: string, answer: (text: string) => void, back: () => void): void;
+  /** Whether AI is on. With it off Review sends nothing and offers nothing that would. */
+  ai(): boolean;
+  /** Asks a model about the selected SQL and a finding in it, and calls `done` with its whole answer (M23.7). */
+  explain(view: EditorView, finding: string, done: (reply: string) => void): void;
+  /** Asks a model to rewrite the selected SQL so a finding no longer holds, as a proposal over it. */
+  propose(view: EditorView, finding: string): void;
 }
 
 let host: ReviewHost | undefined;
@@ -23,17 +29,24 @@ export function connectReview(to: ReviewHost): void {
   host = to;
 }
 
-/** The list is open, with its rows' explanations shown or not. */
+/** The list is open, with its rows' explanations shown or not, and what a model said of the findings it was asked about. */
 interface Reviewing {
   explaining: boolean;
+  /** By the finding's rule and place. An edit moves the places, so it empties this. */
+  answers: ReadonlyMap<string, string>;
 }
+
+const keyOf = ({ finding }: ReviewRow): string => `${finding.rule}@${finding.span.from}`;
+const noAnswers: ReadonlyMap<string, string> = new Map();
+/** What a model is told of a finding: its title, and its rule's own words. */
+const told = ({ finding }: ReviewRow): string => `${finding.title}. ${finding.explanation}`;
 
 const setReview = StateEffect.define<Reviewing | null>();
 
 const reviewField = StateField.define<Reviewing | null>({
   create: () => null,
   update(value, transaction) {
-    let next = value;
+    let next = value && transaction.docChanged && value.answers.size > 0 ? { ...value, answers: noAnswers } : value;
     for (const effect of transaction.effects) if (effect.is(setReview)) next = effect.value;
     return next;
   },
@@ -42,8 +55,8 @@ const reviewField = StateField.define<Reviewing | null>({
 
 type Row = JumpRow & ReviewRow;
 
-/** A rule's explanation and its example, as the chosen row shows them under itself. */
-function explained({ finding }: ReviewRow): Node {
+/** A rule's explanation and its example, as the chosen row shows them under itself, and under them what a model said, marked as its. */
+function explained({ finding }: ReviewRow, answer: string | undefined): Node {
   const box = document.createElement("div");
   box.className = "cm-review-explain";
   const words = document.createElement("p");
@@ -51,6 +64,17 @@ function explained({ finding }: ReviewRow): Node {
   const example = document.createElement("pre");
   example.textContent = reviewExamples[finding.rule].text;
   box.append(words, example);
+  if (answer !== undefined) {
+    const said = document.createElement("div");
+    said.className = "cm-review-ai";
+    const kicker = document.createElement("div");
+    kicker.className = "cm-list-kicker";
+    kicker.textContent = "AI";
+    const text = document.createElement("p");
+    text.textContent = answer;
+    said.append(kicker, text);
+    box.append(said);
+  }
   return box;
 }
 
@@ -86,9 +110,9 @@ function reviewedOf(state: EditorState): Reviewed {
 /** The note's findings as the list's rows. They are found again from the text each time, so the list follows every edit. */
 function rowsOf(state: EditorState): Row[] {
   const note = state.doc.toString();
-  const explaining = state.field(reviewField)?.explaining ?? false;
+  const { explaining = false, answers = noAnswers } = state.field(reviewField) ?? {};
   return reviewRows(note, reviewedOf(state).findings).map((row) => {
-    const parts = [...(row.finding.fix ? [() => fixShown(note, row)] : []), ...(explaining ? [() => explained(row)] : [])];
+    const parts = [...(row.finding.fix ? [() => fixShown(note, row)] : []), ...(explaining ? [() => explained(row, answers.get(keyOf(row)))] : [])];
     if (parts.length === 0) return row;
     return {
       ...row,
@@ -130,7 +154,29 @@ function createList(view: EditorView): Panel {
         keys: "⌥↩",
         pressed: (event) => event.key === "Enter" && event.altKey && !event.metaKey && !event.ctrlKey,
         offered: () => true,
-        run: () => view.dispatch({ effects: setReview.of({ explaining: !(view.state.field(reviewField)?.explaining ?? false) }) }),
+        run: (row) => {
+          const { explaining = false, answers = noAnswers } = view.state.field(reviewField) ?? {};
+          view.dispatch({ effects: setReview.of({ explaining: !explaining, answers }) });
+          // With AI on, opening it asks a model about this finding, once. The statement is selected, since that is what goes.
+          // A read-only note has no AI anywhere in Margin, so it has none here.
+          const statement = statementOf(reviewedOf(view.state).model, row.finding);
+          if (explaining || !host?.ai() || view.state.readOnly || !statement || answers.has(keyOf(row))) return;
+          // The run's box hangs under the statement, with its Stop and with Claude's question, so the statement comes into view.
+          view.dispatch({ selection: EditorSelection.range(statement.span.from, statement.span.to), effects: EditorView.scrollIntoView(statement.span.to, { y: "center" }) });
+          const asked = view.state.doc;
+          host.explain(view, told(row), (reply) => {
+            const said = reply.trim();
+            const now = view.state.field(reviewField);
+            // The answer is about the statement as it was sent, and its row is found by where the finding was.
+            const moved = view.state.doc !== asked;
+            if (said === "") host?.notice("The model gave no answer.");
+            else if (moved) host?.notice("The note changed meanwhile, so the answer was left out. Run Explain again.");
+            if (said === "" || moved || !now) return;
+            view.dispatch({ effects: setReview.of({ ...now, answers: new Map([...now.answers, [keyOf(row), said]]) }) });
+            // The rule's words and example can fill the list, and the answer comes after them.
+            view.dom.querySelector(".cm-review-ai")?.scrollIntoView({ block: "nearest" });
+          });
+        },
       },
       {
         label: "Copy Check",
@@ -147,7 +193,7 @@ function createList(view: EditorView): Panel {
         label: "Apply Fix",
         keys: "\u2318\u21a9",
         pressed: (event) => event.key === "Enter" && event.metaKey && !event.altKey && !event.shiftKey,
-        offered: ({ finding }) => finding.fix !== undefined,
+        offered: ({ finding }) => finding.fix !== undefined && !view.state.readOnly,
         // One transaction, so one \u2318Z takes the whole fix back.
         run: ({ finding }) => view.dispatch({ changes: (finding.fix ?? []).map(({ from, to, insert }) => ({ from, to, insert })), userEvent: "input.review" }),
       },
@@ -156,7 +202,7 @@ function createList(view: EditorView): Panel {
         keys: "\u2318D",
         pressed: (event) => event.key.toLowerCase() === "d" && event.metaKey && !event.altKey && !event.shiftKey,
         // A finding in a plan is in no statement, and a SQL comment has no place in json.
-        offered: ({ finding }) => statementOf(reviewedOf(view.state).model, finding) !== undefined,
+        offered: ({ finding }) => !view.state.readOnly && statementOf(reviewedOf(view.state).model, finding) !== undefined,
         run: ({ finding }) => {
           const asked = view.state;
           const back = (): void => panel.dom.querySelector("input")?.focus();
@@ -169,6 +215,21 @@ function createList(view: EditorView): Panel {
             },
             back,
           );
+        },
+      },
+      {
+        label: "Propose Fix",
+        keys: "⇧⌘↩",
+        pressed: (event) => event.key === "Enter" && event.metaKey && event.shiftKey && !event.altKey,
+        // A model rewrites a statement, so there must be one, and AI must be on.
+        offered: ({ finding }) => (host?.ai() ?? false) && !view.state.readOnly && statementOf(reviewedOf(view.state).model, finding) !== undefined,
+        run: (row) => {
+          const statement = statementOf(reviewedOf(view.state).model, row.finding);
+          if (!statement || !host) return;
+          // The proposal is M25's, over the statement in the note, so the list gives way to it.
+          view.dispatch({ selection: EditorSelection.range(statement.span.from, statement.span.to), effects: [setReview.of(null), EditorView.scrollIntoView(statement.span.from, { y: "center" })] });
+          view.focus();
+          host.propose(view, told(row));
         },
       },
     ],
@@ -184,7 +245,7 @@ export const review = [reviewField];
 export const reviewSchemaNote: Command = (view) => {
   const open = view.state.field(reviewField, false);
   if (open === undefined) return false;
-  view.dispatch({ effects: setReview.of(open ? null : { explaining: false }) });
+  view.dispatch({ effects: setReview.of(open ? null : { explaining: false, answers: noAnswers }) });
   if (open) view.focus();
   else getPanel(view, createList)?.dom.querySelector("input")?.focus();
   return true;

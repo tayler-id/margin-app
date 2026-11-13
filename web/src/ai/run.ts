@@ -93,7 +93,7 @@ function scopeFor(state: EditorView["state"], reads: AIShape["reads"]): AIScope 
 }
 
 /** The answer comes before the note is read, so what goes is what the note holds once it arrives. */
-async function start(view: EditorView, command: string, detail?: string, read?: AIContextRow): Promise<void> {
+async function start(view: EditorView, command: string, detail?: string, read?: AIContextRow, done?: (view: EditorView, reply: string) => boolean): Promise<void> {
   const prepared = await host?.prepare();
   if (prepared === undefined) return;
   const { refusal } = prepared;
@@ -118,20 +118,20 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
     below: { ...below(doc, to), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
     title: { ...titleLanding(doc), flagsOf: () => [] },
     popover: { ...below(doc, to), flagsOf: () => [], popover: true },
-    list: { from: view.state.selection.main.head, to: view.state.selection.main.head, frame: () => "", popover: true, onDone: command === "ai.checkAgainst" ? showChecks : showFindings },
+    list: { from: view.state.selection.main.head, to: view.state.selection.main.head, frame: () => "", popover: true, onDone: done ?? (command === "ai.checkAgainst" ? showChecks : showFindings), ...(shape?.waiting === undefined ? {} : { waiting: shape.waiting }) },
   };
   const landing = landings[shape?.lands ?? "over"];
   const check = shape?.check;
   const run = nextRun;
   nextRun += 1;
   const send = () => host?.post({ type: "aiRun", run, command, scope: kind, text, ...(detail === undefined ? {} : { detail }) });
-  const stops = refusal ?? savedProblem(command) ?? (onlyProtected(text) ? "This text is protected, so it stays out of AI." : undefined);
+  const stops = refusal ?? savedProblem(command) ?? (onlyProtected(text) || (shape?.picked === true && passages.length > 0) ? "This text is protected, so it stays out of AI." : undefined);
   if (stops !== undefined) {
     view.dispatch({ effects: [openProposal.of({ run, from, to, passages }), endProposal.of({ run, finish: { kind: "failed", reason: stops } })] });
     return;
   }
   const words = text.split(/\s+/).filter(Boolean).length;
-  const asks = kind !== "selection" || words > longSelection || context.length > 0;
+  const asks = shape?.picked === true || kind !== "selection" || words > longSelection || context.length > 0;
   const named = new Intl.ListFormat("en-US").format([`this ${scope.name ?? kind}`, ...context.map(({ title }) => title)]);
   const total = context.reduce((sum, row) => sum + row.words, words);
   const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, context, claude)}.` : undefined;
@@ -215,6 +215,27 @@ export async function endRun(view: EditorView, end: { run: number; finish: AIFin
   }
   const good = !ours || (open.onDone === undefined && (!open.check || (await open.check(open.reply))));
   view.dispatch({ effects: endProposal.of(good ? end : { ...end, finish: { kind: "failed", reason: "Did not parse" } }) });
+}
+
+/**
+ * Runs a command for something that is not the note's own text (M23.7): Review's question about a
+ * finding, over the statement Review selected, with the finding as the detail. `done` gets the
+ * whole reply when the command answers outside the note, and a command that proposes needs none.
+ * It goes the way every run goes, so the folder's rules, protected text and what Claude is shown
+ * to get all hold.
+ */
+export function runFor(view: EditorView, command: string, detail: string, done?: (reply: string) => void): void {
+  void start(
+    view,
+    command,
+    detail,
+    undefined,
+    done &&
+      ((_view, reply) => {
+        done(reply);
+        return true;
+      }),
+  );
 }
 
 /** Runs an AI command on the selection, the caret's section or the note, after any question it has. */

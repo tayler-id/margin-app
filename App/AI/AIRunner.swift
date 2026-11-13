@@ -35,6 +35,9 @@ enum AICommand {
         case "ai.proseToChecklist": task = "Turn this into a Markdown task list, with one - [ ] item a line. Return only the list."
         case "ai.proseToDiagram": task = "Draw this as a Mermaid diagram. Return only one fenced mermaid code block."
         case "ai.explain": task = "Explain what this code or equation does, in a few plain sentences."
+        // Review hands a finding over as the detail: its title and its rule's own explanation (M23.7).
+        case "ai.explainFinding": task = detail.isEmpty ? nil : "A review of this SQL found: \(detail) Explain in a few plain sentences why that matters for this SQL and what could be done about it. Write plain text only, with no Markdown, no code block and no rewritten SQL."
+        case "ai.proposeFix": task = detail.isEmpty ? nil : "A review of this SQL found: \(detail) Rewrite the SQL so that this no longer holds, and change nothing else. Return only the SQL, with no code fence around it."
         default: task = nil
         }
         return task.map { AIRequest(instructions: instructions, context: [], task: $0, text: run.text, format: format) }

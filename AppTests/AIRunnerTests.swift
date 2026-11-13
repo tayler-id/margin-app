@@ -55,6 +55,17 @@ final class AIRunnerTests: XCTestCase {
         XCTAssertNil(AICommand.request(for: run("ai.draftFromTemplate")))
     }
 
+    /// M23.7: Review hands a finding over as the run's detail, and with no finding there is nothing to ask.
+    func testAFindingIsExplainedOrFixedOnlyWithTheFindingItself() {
+        let explain = AICommand.request(for: run("ai.explainFinding", detail: " logs has no primary key. Nothing tells two rows apart. "))
+        XCTAssertEqual(explain?.task, "A review of this SQL found: logs has no primary key. Nothing tells two rows apart. Explain in a few plain sentences why that matters for this SQL and what could be done about it. Write plain text only, with no Markdown, no code block and no rewritten SQL.")
+        XCTAssertEqual(explain?.text, "teh note")
+        let fix = AICommand.request(for: run("ai.proposeFix", detail: "= NULL is never true."))
+        XCTAssertEqual(fix?.task, "A review of this SQL found: = NULL is never true. Rewrite the SQL so that this no longer holds, and change nothing else. Return only the SQL, with no code fence around it.")
+        XCTAssertNil(AICommand.request(for: run("ai.explainFinding")))
+        XCTAssertNil(AICommand.request(for: run("ai.proposeFix", detail: "  ")))
+    }
+
     func testAnUnknownCommandRunsNothing() async {
         await runner(FakeProvider(unavailable: nil, events: [.text("never")])).run(run("ai.gone"))
         XCTAssertEqual(sent, [.aiDone(AIDone(run: 7, finish: AIFinishRow(kind: .failed, reason: "Margin does not know that command.")))])

@@ -44,6 +44,13 @@ export interface AIShape {
   check?: AICheck;
   /** The reply pours what it read into text that came with the run, so that text's details are not new. */
   fills?: true;
+  /**
+   * Margin selected the text and not the user, and the detail that goes with it names what the
+   * text holds. So Claude always asks first, and protected text anywhere in it stops the run.
+   */
+  picked?: true;
+  /** What the run's box says while a reply that lands in a list is on its way, when the run reads less than the note. */
+  waiting?: string;
 }
 
 export const aiShapes: Readonly<Record<string, AIShape>> = {
@@ -58,6 +65,9 @@ export const aiShapes: Readonly<Record<string, AIShape>> = {
   "ai.explain": { reads: "block", lands: "popover" },
   "ai.reviewDraft": { reads: "note", lands: "list" },
   "ai.checkAgainst": { reads: "note", lands: "list" },
+  // Review's two (M23.7). Each reads the statement Review selects. One answers into Review's list, and one is a proposal over the statement.
+  "ai.explainFinding": { lands: "list", picked: true, waiting: "Explaining this finding" },
+  "ai.proposeFix": { lands: "over", picked: true },
 };
 
 /** What a command asks before it runs. */

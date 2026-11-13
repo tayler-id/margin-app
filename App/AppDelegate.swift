@@ -154,6 +154,10 @@ import OSLog
                     self?.panel.searchField.stringValue = text
                     await self?.model.search(text)
                 }
+                // The first note reaches the page a moment after the panel opens, later with AI on, and it
+                // replaces the page's state. So the commands wait for it. A folder with no note sends none,
+                // and the wait ends after two seconds.
+                for _ in 0..<100 where self?.model.notesShown == 0 { try? await Task.sleep(for: .milliseconds(20)) }
                 if let find = self?.launchOptions.find { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "find", text: find))) }
                 // make shot CARET=<text> puts the caret after the text, so a shot can show what follows the caret.
                 if let text = self?.launchOptions.caret { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "caret", text: text))) }

@@ -59,8 +59,8 @@ import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
-import { connectAI, endRun, openProposals, setClaude, setProposals } from "./ai/run";
-import { resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
+import { connectAI, endRun, openProposals, runFor, setClaude, setProposals } from "./ai/run";
+import { aiEnabled, resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -195,6 +195,9 @@ connectReview({
       },
       back,
     ),
+  ai: aiEnabled,
+  explain: (editor, finding, done) => runFor(editor, "ai.explainFinding", finding, done),
+  propose: (editor, finding) => runFor(editor, "ai.proposeFix", finding),
 });
 
 connectSchemaRename({

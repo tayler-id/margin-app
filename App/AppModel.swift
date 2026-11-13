@@ -236,6 +236,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var onResultsChanged: (() -> Void)?
     /// Called after the editor shows a note.
     var onOpened: ((NoteID) -> Void)?
+    /// How many times a note has reached the page. A launch command waits for the first, since a
+    /// note that arrives after a command replaces the page's state and what the command opened.
+    private(set) var notesShown = 0
 
     /// The awaits in a delivery where the user can open another note or switch folders.
     enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving, headingLinksRead }
@@ -451,6 +454,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let authorship = await store.authorship(of: id)
             let heading = search.headingsOnly ? Self.heading(in: note.text, holding: search) : nil
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: heading.map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
+            notesShown += 1
             log.notice("opened \(id.relativePath, privacy: .public)")
             backlinksSent = nil
             await sendBacklinks()
