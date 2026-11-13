@@ -213,6 +213,22 @@
   height: auto;
 }
 
+/* M24.12: an image that stands alone with a title, and the title under it as its caption. */
+.preview figure.image {
+  margin: 1em 0;
+}
+
+/* An image in a line sits on its baseline, which leaves the line's descent between it and its caption. */
+.preview figure.image img {
+  display: block;
+}
+
+.preview figure.image figcaption {
+  margin-top: 6px;
+  color: var(--secondary-label);
+  font-size: 0.857em;
+}
+
 .preview mark {
   padding: 0 2px;
   border-radius: 2px;

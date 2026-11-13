@@ -124,6 +124,8 @@ export const theme = EditorView.theme({
   ".cm-image": { display: "block", padding: "6px 0 2px" },
   ".cm-image img": { display: "block", maxWidth: "100%", height: "auto", maxHeight: "320px", objectFit: "contain", borderRadius: "6px" },
   ".cm-image-missing": { display: "block", color: dimmed, fontSize: "12px", lineHeight: "1.4" },
+  // An image's caption, which is its Markdown title, under the image (M24.12).
+  ".cm-image-caption": { display: "block", paddingTop: "4px", color: dimmed, fontSize: "12px", lineHeight: "1.4" },
   // What draws in place of hidden marks (U15).
   ".cm-bullet": { color: "var(--secondary-label)" },
   ".cm-list-number, .cm-list-number *": { color: "var(--secondary-label)" },

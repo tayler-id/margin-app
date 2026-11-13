@@ -11,9 +11,10 @@ import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
 import { renderDocument } from "./export";
 import { markdownBundle } from "./markdown-bundle";
-import { resolveImages } from "./preview/images";
+import { captionImages, resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
 import { flavorList } from "./editor/flavor-list";
+import { connectImageText } from "./editor/image-text";
 import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { connectSchema } from "./editor/import-schema";
@@ -180,6 +181,7 @@ connectTemplates({
 });
 
 connectTables({ notice: (text) => showToast(text) });
+connectImageText({ notice: (text) => showToast(text) });
 connectSchemaNames({ notice: (text) => showToast(text) });
 connectAbbreviations({ notice: (text) => showToast(text) });
 connectSchemaCopy({
@@ -643,6 +645,7 @@ function buildBlock(html: string): Node[] {
   const holder = document.createElement("div");
   holder.innerHTML = sanitize(html);
   resolveImages(holder, current.id);
+  captionImages(holder);
   fillFromCache(holder);
   for (const box of holder.querySelectorAll("input[type=checkbox][disabled]")) box.removeAttribute("disabled");
   return [...holder.childNodes];

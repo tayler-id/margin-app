@@ -1060,6 +1060,60 @@ body {
   color: var(--tertiary-label);
 }
 
+/* M24.12: an image's alt text and caption as two fields, each with its name over it and a line under it that says what it is for. */
+.image-text-sheet {
+  width: min(440px, 100%);
+}
+
+.image-text-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 20px;
+}
+
+.image-text-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.image-text-label {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.image-text-row input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: var(--label);
+  font: inherit;
+  outline: none;
+}
+
+.image-text-row input:focus {
+  background: var(--field-focus);
+}
+
+.image-text-hint {
+  color: var(--tertiary-label);
+}
+
+.image-text-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 20px 14px;
+  border-top: 1px solid var(--hairline);
+}
+
 /* M28.4: a note's front matter as rows of controls, with hairlines between rows and no boxes around them. */
 .properties-sheet {
   width: min(520px, 100%);

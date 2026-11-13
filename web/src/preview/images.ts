@@ -29,6 +29,28 @@ export function noteFileURL(noteId: string, src: string): string | undefined {
 /** A file name an embed draws as an image. */
 export const imageFile = /\.(png|jpe?g|gif|svg|webp|avif|bmp|heic)$/i;
 
+/**
+ * Draws an image that stands alone in its paragraph and has a title as a figure with the title as
+ * its caption (M24.12). The Markdown renderer's own HTML is left as CommonMark gives it, and this
+ * is done to the nodes afterwards, in the preview and in what is exported. The caption is drawn
+ * once, so the image loses the title that would show it again as a tooltip.
+ */
+export function captionImages(root: ParentNode): void {
+  for (const image of root.querySelectorAll("p > img[title]")) {
+    const paragraph = image.parentElement;
+    const title = image.getAttribute("title") ?? "";
+    if (!paragraph || title === "" || [...paragraph.childNodes].some((node) => node !== image && (node.textContent ?? "").trim() !== "")) continue;
+    const figure = document.createElement("figure");
+    figure.className = "image";
+    for (const { name, value } of paragraph.attributes) figure.setAttribute(name, value);
+    const caption = document.createElement("figcaption");
+    caption.textContent = title;
+    image.removeAttribute("title");
+    figure.append(image, caption);
+    paragraph.replaceWith(figure);
+  }
+}
+
 /** Points each relative image under `root` at the notes folder, through margin-file. */
 export function resolveImages(root: ParentNode, noteId: string): void {
   for (const image of root.querySelectorAll("img[src]")) {

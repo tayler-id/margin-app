@@ -2,15 +2,20 @@ import { syntaxTree } from "@codemirror/language";
 import { Facet, type Range, StateEffect, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { imageFile, noteFileURL } from "../preview/images";
+import { unescaped } from "./image-text";
 
 type Tree = ReturnType<typeof syntaxTree>;
 
-/** An image a line asks for. `url` is undefined when nothing may load it, such as a path above the notes folder. */
+/**
+ * An image a line asks for. `url` is undefined when nothing may load it, such as a path above the
+ * notes folder. `caption` is the image's title, which the widget draws under it (M24.12).
+ */
 export interface InlineImage {
   at: number;
   path: string;
   alt: string;
   url: string | undefined;
+  caption?: string;
 }
 
 /** Whether Settings lets remote images load. */
@@ -48,7 +53,9 @@ export function imagesIn(tree: Tree, doc: Text, ranges: readonly { from: number;
           const path = imagePath(node.node, doc);
           if (path !== undefined && drawsImage(path, remoteAllowed)) {
             const alt = doc.sliceString(node.from, node.to).match(/^!\[(.*?)\]/)?.[1] ?? "";
-            images.push({ at, path, alt, url: remote.test(path) ? path : noteFileURL(noteId, path) });
+            const title = node.node.getChild("LinkTitle");
+            const caption = title ? unescaped(doc.sliceString(title.from + 1, title.to - 1)) : "";
+            images.push({ at, path, alt, url: remote.test(path) ? path : noteFileURL(noteId, path), ...(caption === "" ? {} : { caption }) });
           }
           return false;
         }
@@ -89,13 +96,13 @@ class ImageWidget extends WidgetType {
   }
 
   override eq(other: ImageWidget) {
-    return other.image.url === this.image.url && other.image.path === this.image.path && other.found === this.found;
+    return other.image.url === this.image.url && other.image.path === this.image.path && other.found === this.found && other.image.alt === this.image.alt && other.image.caption === this.image.caption;
   }
 
   toDOM() {
     const holder = document.createElement("span");
     holder.className = "cm-image";
-    const { url, path, alt } = this.image;
+    const { url, path, alt, caption } = this.image;
     if (url === undefined || !this.found) {
       holder.append(missing(path));
       return holder;
@@ -105,6 +112,12 @@ class ImageWidget extends WidgetType {
     picture.alt = alt;
     picture.src = url;
     holder.append(picture);
+    if (caption !== undefined) {
+      const under = document.createElement("span");
+      under.className = "cm-image-caption";
+      under.textContent = caption;
+      holder.append(under);
+    }
     return holder;
   }
 

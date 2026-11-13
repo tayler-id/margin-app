@@ -35,7 +35,7 @@ function png(width: number, height: number): Buffer {
 
 const settings = (extra: object = {}) => ({ profile: "all", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: false, ...extra });
 
-async function open(page: Page, text: string, options: { id?: string; settings?: object; width?: number } = {}): Promise<string[]> {
+async function open(page: Page, text: string, options: { id?: string; settings?: object; width?: number; caret?: number } = {}): Promise<string[]> {
   const asked: string[] = [];
   await page.setViewportSize({ width: options.width ?? 640, height: 900 });
   await page.addInitScript(() => {
@@ -66,7 +66,8 @@ async function open(page: Page, text: string, options: { id?: string; settings?:
     await route.fulfill({ status: 200, contentType: "image/png", body: png(40, 30) });
   });
   await receive(page, { type: "setSettings", settings: settings(options.settings) });
-  await receive(page, { type: "openDocument", id: options.id ?? "Note.md", epoch: 1, text, profile: "all" });
+  const selection = options.caret === undefined ? {} : { selection: { anchor: options.caret, head: options.caret } };
+  await receive(page, { type: "openDocument", id: options.id ?? "Note.md", epoch: 1, text, profile: "all", ...selection });
   await page.locator(".cm-line").first().waitFor();
   return asked;
 }
@@ -81,6 +82,63 @@ const loaded = (page: Page) =>
   expect
     .poll(() => picture(page).first().evaluate((node) => (node as HTMLImageElement).naturalWidth), { timeout: 3000 })
     .toBeGreaterThan(0);
+
+test("an image's title is drawn under it as its caption, and an image with none has no caption", async ({ page }) => {
+  await open(page, 'Before\n\n![a photo](attachments/a.png "By the \\"old\\" harbour")\n\n![another](attachments/b.png)\n\nAfter');
+  await loaded(page);
+  await expect(page.locator(".cm-image")).toHaveCount(2);
+  await expect(page.locator(".cm-image-caption")).toHaveText(['By the "old" harbour']);
+  // The caption is under its image and inside the same holder.
+  const order = await page.locator(".cm-image").first().evaluate((holder) => [...holder.children].map((child) => child.className || child.tagName));
+  expect(order).toEqual(["IMG", "cm-image-caption"]);
+  const colors = await page.locator(".cm-image-caption").evaluate((node) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--secondary-label)";
+    node.parentElement?.append(probe);
+    const secondary = getComputedStyle(probe).color;
+    probe.remove();
+    return { caption: getComputedStyle(node).color, secondary, size: getComputedStyle(node).fontSize };
+  });
+  expect(colors.caption).toBe(colors.secondary);
+  expect(colors.size).toBe("12px");
+});
+
+test("a caption that changes is drawn again under the same image", async ({ page }) => {
+  const text = 'Before\n\n![a photo](attachments/a.png "First")\n\nAfter';
+  await open(page, text);
+  await loaded(page);
+  await expect(page.locator(".cm-image-caption")).toHaveText(["First"]);
+  await receive(page, { type: "openDocument", id: "Note.md", epoch: 2, text: text.replace("First", "Second").replace("a photo", "a new photo"), profile: "all" });
+  await expect(page.locator(".cm-image-caption")).toHaveText(["Second"]);
+  await expect(page.locator(".cm-image img")).toHaveAttribute("alt", "a new photo");
+  await receive(page, { type: "openDocument", id: "Note.md", epoch: 3, text: text.replace(' "First"', ""), profile: "all" });
+  await expect(page.locator(".cm-image")).toHaveCount(1);
+  await expect(page.locator(".cm-image-caption")).toHaveCount(0);
+});
+
+test("an image that will not load says so and shows no caption", async ({ page }) => {
+  await open(page, '![a](missing/a.png "Its caption")\n\n![b](attachments/b.png "Seen")');
+  await loaded(page);
+  await expect(missing(page)).toHaveText("Image not found missing/a.png");
+  await expect(page.locator(".cm-image-caption")).toHaveText(["Seen"]);
+});
+
+test("typing in an image's title or its alt text draws the caption and the alt text again", async ({ page }) => {
+  const text = 'Before\n\n![a photo](attachments/a.png "First")\n\nAfter';
+  await open(page, text, { caret: text.indexOf('")') });
+  await loaded(page);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type("!");
+  await expect(page.locator(".cm-line").nth(2)).toContainText('"First!"');
+  await expect(page.locator(".cm-image-caption")).toHaveText(["First!"]);
+  await receive(page, { type: "openDocument", id: "Note.md", epoch: 2, text, profile: "all", selection: { anchor: 10, head: 10 } });
+  await loaded(page);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type("X");
+  await expect(page.locator(".cm-line").nth(2)).toContainText("![Xa photo]");
+  await expect(page.locator(".cm-image img")).toHaveAttribute("alt", "Xa photo");
+  await expect(page.locator(".cm-image-caption")).toHaveText(["First"]);
+});
 
 test("a relative image loads through margin-file, under its line", async ({ page }) => {
   const asked = await open(page, "Before\n\n![a photo](attachments/a.png)\n\nAfter");
