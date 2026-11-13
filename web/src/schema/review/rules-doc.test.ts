@@ -23,18 +23,34 @@ test("docs/schema-rules.md is what the rule table generates", () => {
 test("the doc holds each rule with what it looks for, its schema, what it says, its fix or the lack of one, and its query", () => {
   const doc = rulesDoc();
   expect(doc.split("\n")[0]).toBe("# Schema review rules");
-  expect(doc.split("\n").filter((line) => line.startsWith("## "))).toEqual(["## no-primary-key", "## unique-nullable", "## foreign-key-no-index", "## cascade-depth", "## mixed-types", "## naming-mismatch"]);
+  expect(doc.split("\n").filter((line) => line.startsWith("## "))).toEqual([
+    "## no-primary-key",
+    "## unique-nullable",
+    "## foreign-key-no-index",
+    "## cascade-depth",
+    "## mixed-types",
+    "## naming-mismatch",
+    "## write-no-where",
+    "## equals-null",
+    "## not-in-nullable",
+    "## limit-no-order",
+    "## select-star",
+    "## filter-no-index",
+  ]);
   for (const rule of reviewRules) {
     const fixture = reviewFixtures.find(({ name }) => name === rule.id);
     expect(doc, rule.id).toContain(`## ${rule.id}\n\n${rule.about}\n`);
     expect(doc, rule.id).toContain(rule.explanation);
     expect(doc, rule.id).toContain("```sql\n" + (fixture?.firing ?? "no fixture") + "\n```\n");
-    for (const { check } of fixture?.found ?? []) expect(doc, rule.id).toContain("```sql\n" + check + "\n```\n");
+    for (const { check } of fixture?.found ?? []) if (check !== undefined) expect(doc, rule.id).toContain("```sql\n" + check + "\n```\n");
   }
-  expect(doc).toContain("It says, at `events`, as a warning: events has no primary key.\n\nIt offers no fix, since no one answer is right for every schema.");
+  expect(doc).toContain("It says, at `events`, as a warning: events has no primary key.\n\nIt offers no fix, since no one answer is right every time.");
   expect(doc).toContain("It says, at `REFERENCES users (id)`, as a note: orders.user_id references users and has no index.\n\nIts fix leaves the schema as:\n\n```sql\nCREATE TABLE users (");
   expect(doc).toContain('With `{"naming":{"pk":"pk_{table}","fk":"fk_{table}_{column}"}}` in `.margin/schema.json`:');
-  expect(doc).toContain("Listed under indexes. Its evidence is inferred, which means it follows from the note's text and from how PostgreSQL works.");
+  expect(doc).toContain("Listed under indexes. Its evidence is inferred, which means it follows from the note's text and from how the database works.");
+  // A rule over queries has no query to run, so its part ends with what it says or with its fix.
+  expect(doc).toContain("It says, at `LIMIT`, as a note: LIMIT with no ORDER BY takes whichever rows come first.\n\nIt offers no fix, since no one answer is right every time.\n\n## select-star");
+  expect(doc.split("To look for the same thing in the database:").length - 1).toBe(7);
   expect(doc.includes(String.fromCodePoint(0x2014)), "the doc holds no em dash").toBe(false);
-  expect(doc.endsWith("```\n")).toBe(true);
+  expect(doc.endsWith("```\n") && !doc.endsWith("\n\n")).toBe(true);
 });

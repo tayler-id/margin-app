@@ -6,7 +6,8 @@ export interface Expected {
   readonly at: string;
   readonly severity: "error" | "warning" | "info";
   readonly title: string;
-  readonly check: string;
+  /** Left out for a rule over queries, which has none. */
+  readonly check?: string;
   /** The SQL after the fix. Left out for a rule with no fix. */
   readonly fixed?: string;
 }
@@ -249,5 +250,104 @@ export const reviewFixtures: readonly ReviewFixture[] = [
         fixed: "CREATE TABLE tasks (\n  id bigint PRIMARY KEY,\n  parent_id bigint REFERENCES tasks (id) ON DELETE CASCADE,\n  owner_id bigint\n);\nCREATE INDEX idx_tasks_owner_id_parent_id ON tasks (owner_id, parent_id);",
       },
     ],
+  },
+  {
+    name: "write-no-where",
+    rule: "write-no-where",
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nUPDATE users SET active = false;\nDELETE FROM users;",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nUPDATE users SET active = false WHERE id = 1;\nDELETE FROM users WHERE id = 1;",
+    found: [
+      { at: "UPDATE", severity: "warning", title: "This UPDATE has no WHERE, so it changes every row of users" },
+      { at: "DELETE", severity: "warning", title: "This DELETE has no WHERE, so it removes every row of users" },
+    ],
+  },
+  {
+    name: "equals-null",
+    rule: "equals-null",
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id FROM users WHERE email = NULL;\nUPDATE users SET email = NULL WHERE email <> NULL;",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id FROM users WHERE email IS NULL;\nUPDATE users SET email = NULL WHERE email IS NOT NULL;",
+    found: [
+      {
+        at: "= NULL",
+        severity: "warning",
+        title: "= NULL is never true, so this finds no row",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id FROM users WHERE email IS NULL;\nUPDATE users SET email = NULL WHERE email <> NULL;",
+      },
+      {
+        at: "<> NULL",
+        severity: "warning",
+        title: "<> NULL is never true, so this finds no row",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id FROM users WHERE email = NULL;\nUPDATE users SET email = NULL WHERE email IS NOT NULL;",
+      },
+    ],
+  },
+  {
+    name: "not-in-nullable",
+    rule: "not-in-nullable",
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint,\n  state text\n);\nSELECT id FROM users WHERE id NOT IN (SELECT user_id FROM orders);",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nSELECT id FROM users WHERE id NOT IN (SELECT user_id FROM orders);",
+    found: [{ at: "NOT IN", severity: "warning", title: "NOT IN over orders.user_id, which can be null, finds no row once one of them is null" }],
+  },
+  {
+    // A table the note does not define is said, and not guessed about.
+    name: "not-in-nullable-unknown",
+    rule: "not-in-nullable",
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id FROM users WHERE id NOT IN (SELECT user_id FROM orders);",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id FROM users WHERE id NOT IN (SELECT id FROM users);",
+    found: [{ at: "orders", severity: "info", title: "Cannot determine from the note whether orders.user_id can be null, since the note does not define orders" }],
+  },
+  {
+    name: "limit-no-order",
+    rule: "limit-no-order",
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id FROM users LIMIT 10 OFFSET 20;",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id FROM users ORDER BY id LIMIT 10 OFFSET 20;",
+    found: [{ at: "LIMIT", severity: "info", title: "LIMIT with no ORDER BY takes whichever rows come first" }],
+  },
+  {
+    name: "select-star",
+    rule: "select-star",
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT * FROM users WHERE id = 1;",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id, email FROM users WHERE id = 1;\nSELECT count(*) FROM users;\nSELECT id FROM users u WHERE EXISTS (SELECT * FROM users v WHERE v.id = u.id);",
+    found: [
+      {
+        at: "*",
+        severity: "info",
+        title: "SELECT * takes every column of users, and any added later",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT id, email, active FROM users WHERE id = 1;",
+      },
+    ],
+  },
+  {
+    name: "filter-no-index",
+    rule: "filter-no-index",
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE INDEX idx_users_email ON users (email);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nCREATE INDEX idx_orders_user_id ON orders (user_id);\nCREATE INDEX idx_orders_state ON orders (state);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+    found: [
+      {
+        at: "o.user_id",
+        severity: "info",
+        title: "orders.user_id is joined on, and no index starts with it",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nCREATE INDEX idx_orders_user_id ON orders (user_id);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+      },
+      {
+        at: "u.email",
+        severity: "info",
+        title: "users.email is filtered on, and no index starts with it",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE INDEX idx_users_email ON users (email);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+      },
+      {
+        at: "o.state",
+        severity: "info",
+        title: "orders.state is filtered on, and no index starts with it",
+        fixed: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nCREATE TABLE orders (\n  id bigint PRIMARY KEY,\n  user_id bigint NOT NULL,\n  state text\n);\nCREATE INDEX idx_orders_state ON orders (state);\nSELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';",
+      },
+    ],
+  },
+  {
+    name: "filter-no-index-unknown",
+    rule: "filter-no-index",
+    firing: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT amount FROM payments WHERE order_id = $1;",
+    quiet: "CREATE TABLE users (\n  id bigint PRIMARY KEY,\n  email text,\n  active boolean\n);\nSELECT email FROM users WHERE id = $1;",
+    found: [{ at: "payments", severity: "info", title: "Cannot determine from the note whether an index serves payments.order_id, since the note does not define payments" }],
   },
 ];

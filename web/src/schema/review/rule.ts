@@ -2,11 +2,26 @@ import type { NamingConvention } from "../config";
 import type { SchemaModel, Span } from "../model";
 import type { Severity } from "../rules/rule";
 
-export type ReviewRuleId = "no-primary-key" | "foreign-key-no-index" | "unique-nullable" | "cascade-depth" | "mixed-types" | "naming-mismatch";
+export type ReviewRuleId =
+  | "no-primary-key"
+  | "foreign-key-no-index"
+  | "unique-nullable"
+  | "cascade-depth"
+  | "mixed-types"
+  | "naming-mismatch"
+  | "write-no-where"
+  | "equals-null"
+  | "not-in-nullable"
+  | "limit-no-order"
+  | "select-star"
+  | "filter-no-index";
 /** What the review list groups by, each under its own kicker. */
-export type ReviewCategory = "keys" | "indexes" | "deletes" | "types" | "names";
-/** Structural means the note's own text proves it. Inferred means it follows from the text and from how the database works. */
-export type ReviewEvidence = "structural" | "inferred";
+export type ReviewCategory = "keys" | "indexes" | "deletes" | "types" | "names" | "queries";
+/**
+ * Structural means the note's own text proves it. Inferred means it follows from the text and from
+ * how the database works. Needs context means the note does not hold what would settle it.
+ */
+export type ReviewEvidence = "structural" | "inferred" | "needsContext";
 
 /** One change to the note, in note offsets. */
 export interface TextEdit {
@@ -39,7 +54,8 @@ export interface ReviewInput {
 export interface ReviewRule {
   readonly id: ReviewRuleId;
   readonly category: ReviewCategory;
-  readonly evidence: ReviewEvidence;
+  /** How the rule knows, when the note holds what it needs. */
+  readonly evidence: "structural" | "inferred";
   /** What the rule looks for, as one line. */
   readonly about: string;
   /** Why it matters and what to do, for Explain and for the rule's page. */

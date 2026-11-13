@@ -16,7 +16,7 @@ function found(rule: ReviewRuleId, sql: string, naming = {}): Expected[] {
     .filter((each) => each.rule === rule)
     .map(({ span, severity, title, check, fix }) => {
       const fixed = fix && [...fix].sort((a, b) => b.from - a.from).reduce((text, { from, to, insert }) => text.slice(0, from) + insert + text.slice(to), note);
-      return { at: note.slice(span.from, span.to), severity, title, check: check ?? "no query", ...(fixed === undefined ? {} : { fixed: fixed.slice(7, -5) }) };
+      return { at: note.slice(span.from, span.to), severity, title, ...(check === undefined ? {} : { check }), ...(fixed === undefined ? {} : { fixed: fixed.slice(7, -5) }) };
     });
 }
 
@@ -132,6 +132,130 @@ test("a note that is not PostgreSQL gets no query, and nothing about a foreign k
   );
 });
 
+test("a finding's evidence is its rule's, and needs context where the note does not hold the table", () => {
+  for (const { rule, firing, naming } of reviewFixtures) {
+    const note = fence(firing);
+    const evidence = reviewRules.find(({ id }) => id === rule)?.evidence;
+    for (const each of reviewSchema({ note, model: parseSchema(note, defaultDialect), naming: naming ?? {} }).filter((one) => one.rule === rule)) {
+      expect(each.evidence, each.title).toBe(each.title.startsWith("Cannot determine from the note") ? "needsContext" : evidence);
+    }
+  }
+});
+
+const shop = "CREATE TABLE users (id bigint PRIMARY KEY, email text, active boolean);\nCREATE TABLE orders (id bigint PRIMARY KEY, user_id bigint, state text);\n";
+const said = (rule: ReviewRuleId, query: string, naming = {}): string[][] => found(rule, shop + query, naming).map(({ at, title }) => [at, title]);
+
+test("a write with no WHERE of its own is raised wherever it stands, and an INSERT's DO UPDATE is not one", () => {
+  expect(said("write-no-where", "WITH gone AS (DELETE FROM ONLY users RETURNING id) SELECT count(*) FROM gone;")).toEqual([["DELETE", "This DELETE has no WHERE, so it removes every row of users"]]);
+  expect(said("write-no-where", "UPDATE orders SET state = (SELECT 'x' WHERE 1 = 1);")).toEqual([["UPDATE", "This UPDATE has no WHERE, so it changes every row of orders"]]);
+  expect(said("write-no-where", "INSERT INTO users (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET active = true;")).toEqual([]);
+  expect(said("write-no-where", "delete from users where id = 1;")).toEqual([]);
+});
+
+test("= NULL after SET is an assignment, and anywhere else it is the comparison that is never true", () => {
+  expect(said("equals-null", "UPDATE users SET email = NULL, active = NULL WHERE id = 1;")).toEqual([]);
+  expect(said("equals-null", "INSERT INTO users (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET email = NULL;")).toEqual([]);
+  expect(said("equals-null", "UPDATE users SET email = (SELECT email FROM users WHERE email = null);")).toEqual([["= null", "= NULL is never true, so this finds no row"]]);
+  expect(said("equals-null", "SELECT CASE WHEN email != NULL THEN 1 END FROM users;")).toEqual([["!= NULL", "!= NULL is never true, so this finds no row"]]);
+  expect(found("equals-null", shop + "SELECT id FROM users WHERE email != NULL;")[0]?.fixed).toBe(shop + "SELECT id FROM users WHERE email IS NOT NULL;");
+  expect(said("equals-null", "SELECT id FROM users WHERE email IS NOT DISTINCT FROM NULL;")).toEqual([]);
+  // Inside what SET assigns, a CASE's condition, a join's and what RETURNING gives are comparisons again.
+  expect(said("equals-null", "UPDATE users SET active = CASE WHEN email = NULL THEN false END WHERE id = 1;")).toEqual([["= NULL", "= NULL is never true, so this finds no row"]]);
+  expect(said("equals-null", "UPDATE users SET active = true FROM orders o JOIN users v ON v.email = NULL WHERE o.id = 1;")).toEqual([["= NULL", "= NULL is never true, so this finds no row"]]);
+  expect(said("equals-null", "UPDATE users SET active = true RETURNING email = NULL;")).toEqual([["= NULL", "= NULL is never true, so this finds no row"]]);
+});
+
+test("NOT IN is raised for one plain column that can be null, and not when the subquery leaves the nulls out", () => {
+  const title = "NOT IN over orders.user_id, which can be null, finds no row once one of them is null";
+  expect(said("not-in-nullable", "SELECT id FROM users WHERE id NOT IN (SELECT o.user_id FROM orders o);")).toEqual([["NOT IN", title]]);
+  expect(said("not-in-nullable", "SELECT id FROM users WHERE id not in (SELECT DISTINCT user_id FROM orders WHERE state = 'x');")).toEqual([["not in", title]]);
+  expect(said("not-in-nullable", "SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM orders WHERE user_id IS NOT NULL);")).toEqual([]);
+  expect(said("not-in-nullable", "SELECT id FROM users WHERE id NOT IN (SELECT coalesce(user_id, 0) FROM orders);")).toEqual([]);
+  expect(said("not-in-nullable", "SELECT id FROM users WHERE id NOT IN (SELECT 0 - user_id FROM orders);")).toEqual([]);
+  expect(said("not-in-nullable", "SELECT id FROM users WHERE id NOT IN (SELECT id FROM orders);")).toEqual([]);
+  expect(said("not-in-nullable", "SELECT id FROM users WHERE id IN (SELECT user_id FROM orders);")).toEqual([]);
+  expect(said("not-in-nullable", "SELECT id FROM users WHERE id NOT IN (1, 2);")).toEqual([]);
+  // A WITH's name and a view are tables to the query that the note cannot be asked about, so nothing is said of them.
+  expect(said("not-in-nullable", "WITH o AS (SELECT user_id FROM orders) SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM o);")).toEqual([]);
+  expect(said("not-in-nullable", "CREATE VIEW open_orders AS SELECT user_id FROM orders;\nSELECT id FROM users WHERE id NOT IN (SELECT user_id FROM open_orders);")).toEqual([]);
+});
+
+test("a LIMIT, an OFFSET or a FETCH is judged by the ORDER BY of its own query, not of one inside or around it", () => {
+  expect(said("limit-no-order", "SELECT * FROM (SELECT id FROM users LIMIT 5) s ORDER BY id;")).toEqual([["LIMIT", "LIMIT with no ORDER BY takes whichever rows come first"]]);
+  expect(said("limit-no-order", "SELECT id, row_number() OVER (ORDER BY id) FROM users OFFSET 5;")).toEqual([["OFFSET", "OFFSET with no ORDER BY takes whichever rows come first"]]);
+  expect(said("limit-no-order", "SELECT id FROM users FETCH FIRST 5 ROWS ONLY;")).toEqual([["FETCH", "FETCH with no ORDER BY takes whichever rows come first"]]);
+  expect(said("limit-no-order", "SELECT id FROM users order by id limit 5;")).toEqual([]);
+  expect(said("limit-no-order", "SELECT state FROM orders GROUP BY state LIMIT 5;")).toEqual([["LIMIT", "LIMIT with no ORDER BY takes whichever rows come first"]]);
+  // In a statement that is no SELECT the word is a column's name.
+  expect(said("limit-no-order", "UPDATE orders SET offset = 1 WHERE id = 1;")).toEqual([]);
+  expect(said("limit-no-order", "SELECT id FROM users WHERE id IN (SELECT user_id FROM orders ORDER BY id LIMIT 3);")).toEqual([]);
+});
+
+test("a star in a select list is raised, and the fix is offered when it is the whole list over one table the note defines", () => {
+  const every = "SELECT * takes every column, and any added later";
+  expect(said("select-star", "SELECT u.* FROM users u JOIN orders o ON o.user_id = u.id;")).toEqual([["*", every]]);
+  expect(found("select-star", shop + "SELECT u.* FROM users u JOIN orders o ON o.user_id = u.id;")[0]?.fixed).toBeUndefined();
+  expect(found("select-star", shop + "SELECT DISTINCT * FROM users;").map(({ title, fixed }) => [title, fixed])).toEqual([["SELECT * takes every column of users, and any added later", undefined]]);
+  expect(said("select-star", "SELECT id, * FROM orders;")).toEqual([["*", "SELECT * takes every column of orders, and any added later"]]);
+  expect(found("select-star", shop + "SELECT * FROM payments;").map(({ title, fixed }) => [title, fixed])).toEqual([["SELECT * takes every column of payments, and any added later", undefined]]);
+  // A star between two values multiplies them.
+  expect(said("select-star", "SELECT 2 * 3;\nSELECT id * 2 FROM users;\nSELECT count(*), max(id) FROM users;")).toEqual([]);
+  expect(said("select-star", "SELECT id FROM users WHERE id IN (SELECT * FROM orders);")).toEqual([["*", "SELECT * takes every column of orders, and any added later"]]);
+});
+
+test("a column is filtered or joined on wherever it is compared, on either side, and each is told once", () => {
+  const filtered = (table: string, column: string): string => `${table}.${column} is filtered on, and no index starts with it`;
+  expect(said("filter-no-index", "SELECT id FROM orders WHERE user_id = $1 AND user_id > 0;")).toEqual([["user_id", filtered("orders", "user_id")]]);
+  expect(said("filter-no-index", "SELECT id FROM orders WHERE $1 = user_id;")).toEqual([["user_id", filtered("orders", "user_id")]]);
+  expect(said("filter-no-index", "SELECT id FROM orders WHERE state IN ('a', 'b') AND id BETWEEN 1 AND 9;")).toEqual([["state", filtered("orders", "state")]]);
+  expect(said("filter-no-index", "SELECT id FROM orders WHERE user_id BETWEEN 1 AND 9;")).toEqual([["user_id", filtered("orders", "user_id")]]);
+  expect(said("filter-no-index", "SELECT id FROM orders WHERE user_id >= 5;")).toEqual([["user_id", filtered("orders", "user_id")]]);
+  // What comes after the conditions is not one: a CASE in ORDER BY compares and filters nothing.
+  expect(said("filter-no-index", "SELECT id FROM orders WHERE id > 5 ORDER BY CASE WHEN state = 'x' THEN 0 ELSE 1 END;")).toEqual([]);
+  // A function on the right is no column, in a table the note defines or in one it does not.
+  expect(said("filter-no-index", "SELECT 1 FROM payments WHERE 1 = abs(amount);")).toEqual([]);
+  expect(said("filter-no-index", "SELECT id FROM orders WHERE state NOT IN ('a');")).toEqual([["state", filtered("orders", "state")]]);
+  expect(said("filter-no-index", "DELETE FROM orders WHERE state = 'gone';")).toEqual([["state", filtered("orders", "state")]]);
+  expect(said("filter-no-index", "UPDATE orders SET state = 'x' WHERE user_id = 1;")).toEqual([["user_id", filtered("orders", "user_id")]]);
+  // A function around the column is another thing to index, and a key's own column is served.
+  expect(said("filter-no-index", "SELECT id FROM users WHERE lower(email) = $1;\nSELECT email FROM users WHERE id = 1;")).toEqual([]);
+  // A column of the outer query is found through the table the outer query names.
+  expect(said("filter-no-index", "SELECT id FROM users u WHERE EXISTS (SELECT 1 FROM orders o WHERE o.user_id = u.id);")).toEqual([["o.user_id", filtered("orders", "user_id")]]);
+  expect(said("filter-no-index", "SELECT id FROM users u WHERE EXISTS (SELECT 1 FROM orders o WHERE o.id = 1 AND u.email = 'x');")).toEqual([["u.email", filtered("users", "email")]]);
+  // A bare name goes to the one table that has it, and a name both tables have goes to neither.
+  expect(said("filter-no-index", "SELECT 1 FROM users JOIN orders ON user_id = users.id WHERE state = 'x' AND id = 1;")).toEqual([
+    ["user_id", "orders.user_id is joined on, and no index starts with it"],
+    ["state", filtered("orders", "state")],
+  ]);
+  const twins = "CREATE TABLE a (id int PRIMARY KEY, tag text);\nCREATE TABLE b (id int PRIMARY KEY, tag text);\nSELECT 1 FROM a JOIN b ON a.id = b.id WHERE tag = 'x';";
+  expect(found("filter-no-index", twins)).toEqual([]);
+  expect(said("filter-no-index", "SELECT 1 FROM (SELECT 1) s, orders o WHERE o.state = 'x';")).toEqual([["o.state", filtered("orders", "state")]]);
+  expect(said("filter-no-index", "WITH o AS (SELECT state FROM orders) SELECT 1 FROM o WHERE state = 'x';")).toEqual([]);
+  expect(said("filter-no-index", "WITH o (state) AS NOT MATERIALIZED (SELECT state FROM orders) SELECT 1 FROM o WHERE state = 'x';")).toEqual([]);
+  // Tables in a list, a schema before a name on either side, and a function that gives rows.
+  expect(said("filter-no-index", "SELECT 1 FROM users u, orders o WHERE o.user_id = u.id;")).toEqual([["o.user_id", filtered("orders", "user_id")]]);
+  expect(said("filter-no-index", "SELECT 1 FROM public.orders WHERE public.orders.user_id = 1;\nSELECT 2 FROM orders WHERE 1 = public.orders.state;")).toEqual([
+    ["orders.user_id", filtered("orders", "user_id")],
+    ["orders.state", filtered("orders", "state")],
+  ]);
+  expect(said("filter-no-index", "SELECT 1 FROM generate_series(1, 3) AS n WHERE n = 1;\nSELECT 2 FROM (SELECT state FROM orders) s WHERE s.state = 'x';")).toEqual([]);
+  // A table the note does not define is told once, at its name, for the first of its columns.
+  expect(said("filter-no-index", "SELECT 1 FROM payments p WHERE TRUE = p.paid AND p.order_id = 1;")).toEqual([
+    ["payments", "Cannot determine from the note whether an index serves payments.paid, since the note does not define payments"],
+  ]);
+});
+
+test("an index serves a filter when it starts with the column and covers every row", () => {
+  const query = "SELECT id FROM orders WHERE state = 'x';";
+  const title = [["state", "orders.state is filtered on, and no index starts with it"]];
+  expect(said("filter-no-index", "CREATE INDEX i ON orders (state, user_id);\n" + query)).toEqual([]);
+  expect(said("filter-no-index", "CREATE INDEX i ON orders (user_id, state);\n" + query)).toEqual(title);
+  expect(said("filter-no-index", "CREATE INDEX i ON orders (state) WHERE user_id > 0;\n" + query)).toEqual(title);
+  expect(said("filter-no-index", "ALTER TABLE orders ADD CONSTRAINT uq UNIQUE (state);\n" + query)).toEqual([]);
+  // The fix goes after the table's own statement, under the name the folder's naming gives it.
+  expect(found("filter-no-index", shop + query, { index: "{table}_{column}_ix" })[0]?.fixed).toBe(shop.replace("state text);\n", "state text);\nCREATE INDEX orders_state_ix ON orders (state);\n") + query);
+});
+
 // `make review-live` runs this file with MARGIN_WRITE_REVIEW_LIVE set to a folder, and then runs
 // each check query in a real PostgreSQL that holds the firing schema and one that holds the quiet
 // one. Without it nothing is written.
@@ -139,9 +263,10 @@ test("the fixtures and their check queries can be written out for the real datab
   const dir = process.env.MARGIN_WRITE_REVIEW_LIVE;
   if (dir === undefined || dir === "") return;
   mkdirSync(dir, { recursive: true });
-  for (const { name, firing, quiet, found: expected } of reviewFixtures) {
+  // A rule over queries has no check query, so its fixtures have nothing for the database to run.
+  for (const { name, firing, quiet, found: expected } of reviewFixtures.filter((fixture) => fixture.found.every(({ check }) => check !== undefined))) {
     writeFileSync(join(dir, `${name}.firing.sql`), `${firing}\n`);
     writeFileSync(join(dir, `${name}.quiet.sql`), `${quiet}\n`);
-    expected.forEach(({ check }, at) => writeFileSync(join(dir, `${name}.${at + 1}.check.sql`), `${check}\n`));
+    expected.forEach(({ check }, at) => writeFileSync(join(dir, `${name}.${at + 1}.check.sql`), `${check ?? ""}\n`));
   }
 });

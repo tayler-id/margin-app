@@ -1,8 +1,8 @@
 # Schema review rules
 
-Review reads a note's SQL schema for six things a careful reader would raise. Each rule below says what it looks for and why it matters, shows a schema it speaks about and what it says there, gives its fix when one answer is right for every schema, and gives a query that looks for the same thing in a real PostgreSQL.
+Review reads a note's SQL for twelve things a careful reader would raise, six about its schema and six about the queries beside it. Each rule below says what it looks for and why it matters, shows SQL it speaks about and what it says there, and gives its fix when one answer is always right. A rule about the schema also gives a query that looks for the same thing in a real PostgreSQL.
 
-A rule stays quiet where the note cannot settle the question: about a table that takes columns from a parent, and about one that an `ALTER TABLE` Margin does not read has touched. The queries read PostgreSQL's catalogs, so a note in another dialect gets findings with no query, and no finding about a foreign key's index.
+A rule stays quiet where the note cannot settle the question: about a table that takes columns from a parent, and about one that an `ALTER TABLE` Margin does not read has touched. When a query reads a table the note does not define, the two rules that need the table's columns say "Cannot determine from the note" and guess nothing. The queries to run read PostgreSQL's catalogs, so a note in another dialect gets findings without one, and no finding about a foreign key's index.
 
 This file is generated from `web/src/schema/review/` by `make schema-doc`. The tests assert every finding and fix in it. `make review-live` runs every query in a real PostgreSQL, where it must give a row for the schema shown and none for the same schema without the problem, and it tries there what each explanation says PostgreSQL does.
 
@@ -23,7 +23,7 @@ CREATE TABLE events (
 
 It says, at `events`, as a warning: events has no primary key.
 
-It offers no fix, since no one answer is right for every schema.
+It offers no fix, since no one answer is right every time.
 
 To look for the same thing in the database:
 
@@ -48,7 +48,7 @@ CREATE TABLE users (
 
 It says, at `UNIQUE`, as a note: users.email is unique and can be null.
 
-It offers no fix, since no one answer is right for every schema.
+It offers no fix, since no one answer is right every time.
 
 To look for the same thing in the database:
 
@@ -60,7 +60,7 @@ SELECT i.indexrelid::regclass AS unique_index, a.attname AS nullable_column FROM
 
 A foreign key in PostgreSQL whose columns no index starts with.
 
-Listed under indexes. Its evidence is inferred, which means it follows from the note's text and from how PostgreSQL works.
+Listed under indexes. Its evidence is inferred, which means it follows from the note's text and from how the database works.
 
 PostgreSQL has an index on the key a foreign key points at, since that key is a primary key or a unique constraint, and makes none for the columns that point. Without one, a delete in the referenced table reads the whole referencing table to look for rows that point at the row going. An index that starts with the foreign key's columns answers that from the index, and a join between the two tables can use it too.
 
@@ -112,7 +112,7 @@ CREATE TABLE comments (id bigint PRIMARY KEY, task_id bigint NOT NULL REFERENCES
 
 It says, at `accounts`, as a warning: A delete from accounts cascades through projects and tasks to comments.
 
-It offers no fix, since no one answer is right for every schema.
+It offers no fix, since no one answer is right every time.
 
 To look for the same thing in the database:
 
@@ -124,7 +124,7 @@ WITH RECURSIVE reached AS (SELECT k.conrelid AS child, 1 AS depth, ARRAY[k.confr
 
 Columns of one name with different types in different tables.
 
-Listed under types. Its evidence is inferred, which means it follows from the note's text and from how PostgreSQL works.
+Listed under types. Its evidence is inferred, which means it follows from the note's text and from how the database works.
 
 Two columns of one name most often hold the same thing. When their types differ, a value from one may not fit the other, and PostgreSQL refuses a join or a foreign key between two types it cannot compare, such as uuid and bigint, until one side is cast. Give them one type, or two names if they are two things.
 
@@ -135,7 +135,7 @@ CREATE TABLE logins (id bigint PRIMARY KEY, user_id bigint NOT NULL);
 
 It says, at `bigint`, as a note: user_id is uuid in orders and bigint in logins.
 
-It offers no fix, since no one answer is right for every schema.
+It offers no fix, since no one answer is right every time.
 
 To look for the same thing in the database:
 
@@ -213,4 +213,232 @@ To look for the same thing in the database:
 
 ```sql
 SELECT conname FROM pg_constraint WHERE conrelid = 'orders'::regclass AND conname = 'orders_user_fk';
+```
+
+## write-no-where
+
+An UPDATE or a DELETE with no WHERE.
+
+Listed under queries. Its evidence is inferred, which means it follows from the note's text and from how the database works.
+
+With no WHERE the statement reaches every row of the table. That is sometimes meant, and far more often it is a WHERE that was lost in an edit. If every row is meant, nothing needs to change.
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+UPDATE users SET active = false;
+DELETE FROM users;
+```
+
+It says, at `UPDATE`, as a warning: This UPDATE has no WHERE, so it changes every row of users.
+
+It offers no fix, since no one answer is right every time.
+
+It says, at `DELETE`, as a warning: This DELETE has no WHERE, so it removes every row of users.
+
+It offers no fix, since no one answer is right every time.
+
+## equals-null
+
+A comparison with NULL written with =, <> or !=.
+
+Listed under queries. Its evidence is inferred, which means it follows from the note's text and from how the database works.
+
+NULL stands for a value that is not known, so = NULL and <> NULL are never true, whatever the column holds, and the query finds no row. IS NULL and IS NOT NULL ask what was meant. After SET, = NULL is an assignment and is left alone.
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+SELECT id FROM users WHERE email = NULL;
+UPDATE users SET email = NULL WHERE email <> NULL;
+```
+
+It says, at `= NULL`, as a warning: = NULL is never true, so this finds no row.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+SELECT id FROM users WHERE email IS NULL;
+UPDATE users SET email = NULL WHERE email <> NULL;
+```
+
+It says, at `<> NULL`, as a warning: <> NULL is never true, so this finds no row.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+SELECT id FROM users WHERE email = NULL;
+UPDATE users SET email = NULL WHERE email IS NOT NULL;
+```
+
+## not-in-nullable
+
+NOT IN over a subquery whose column can be null.
+
+Listed under queries. Its evidence is inferred, which means it follows from the note's text and from how the database works.
+
+A NOT IN whose list holds a null is never true. For a value that is in none of the others the answer is not known, since the null might have been it. So one null in the subquery's column makes the whole NOT IN find no row. NOT EXISTS has no such trap, and neither has the same subquery with WHERE column IS NOT NULL.
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+CREATE TABLE orders (
+  id bigint PRIMARY KEY,
+  user_id bigint,
+  state text
+);
+SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM orders);
+```
+
+It says, at `NOT IN`, as a warning: NOT IN over orders.user_id, which can be null, finds no row once one of them is null.
+
+It offers no fix, since no one answer is right every time.
+
+## limit-no-order
+
+A LIMIT or an OFFSET with no ORDER BY.
+
+Listed under queries. Its evidence is inferred, which means it follows from the note's text and from how the database works.
+
+Without ORDER BY the database gives rows in whatever order it comes to them, and that order moves: in PostgreSQL an update alone puts a row somewhere else. So LIMIT takes whichever rows come first that time and OFFSET skips whichever, and two pages can repeat a row or miss one. Order by something that tells every row apart, such as the key.
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+SELECT id FROM users LIMIT 10 OFFSET 20;
+```
+
+It says, at `LIMIT`, as a note: LIMIT with no ORDER BY takes whichever rows come first.
+
+It offers no fix, since no one answer is right every time.
+
+## select-star
+
+SELECT * in a query, other than under EXISTS.
+
+Listed under queries. Its evidence is inferred, which means it follows from the note's text and from how the database works.
+
+SELECT * reads every column the table has now and every one added later, so the query's result changes when the table does, and columns travel that nobody reads. Name the columns the query needs. Under EXISTS the list is not what is asked for, and count(*) counts rows, so neither is raised.
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+SELECT * FROM users WHERE id = 1;
+```
+
+It says, at `*`, as a note: SELECT * takes every column of users, and any added later.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+SELECT id, email, active FROM users WHERE id = 1;
+```
+
+## filter-no-index
+
+A column a query filters or joins on that no index of its table starts with.
+
+Listed under queries. Its evidence is inferred, which means it follows from the note's text and from how the database works.
+
+A WHERE or a join on a column with no index reads the whole table to find its rows, each time the query runs. An index that starts with the column lets the database go to them. A table of a few rows is read whole either way, and an index is one more thing to keep up on every write, so this is a note and the size of the table decides.
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+CREATE TABLE orders (
+  id bigint PRIMARY KEY,
+  user_id bigint NOT NULL,
+  state text
+);
+SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';
+```
+
+It says, at `o.user_id`, as a note: orders.user_id is joined on, and no index starts with it.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+CREATE TABLE orders (
+  id bigint PRIMARY KEY,
+  user_id bigint NOT NULL,
+  state text
+);
+CREATE INDEX idx_orders_user_id ON orders (user_id);
+SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';
+```
+
+It says, at `u.email`, as a note: users.email is filtered on, and no index starts with it.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+CREATE INDEX idx_users_email ON users (email);
+CREATE TABLE orders (
+  id bigint PRIMARY KEY,
+  user_id bigint NOT NULL,
+  state text
+);
+SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';
+```
+
+It says, at `o.state`, as a note: orders.state is filtered on, and no index starts with it.
+
+Its fix leaves the schema as:
+
+```sql
+CREATE TABLE users (
+  id bigint PRIMARY KEY,
+  email text,
+  active boolean
+);
+CREATE TABLE orders (
+  id bigint PRIMARY KEY,
+  user_id bigint NOT NULL,
+  state text
+);
+CREATE INDEX idx_orders_state ON orders (state);
+SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.email = $1 AND o.state = 'open';
 ```
