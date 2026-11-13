@@ -68,6 +68,16 @@ enum HeadingRewrite {
         return edits
     }
 
+    /// Whether `edits` are in order, do not overlap and lie inside `text`, as `applying` needs.
+    static func fit(_ edits: [Edit], in text: String) -> Bool {
+        var end = 0
+        for edit in edits {
+            guard edit.from >= end, edit.to >= edit.from else { return false }
+            end = edit.to
+        }
+        return end <= text.utf16.count
+    }
+
     /// `text` with `edits` made. They must be in order and must not overlap.
     static func applying(_ edits: [Edit], to text: String) -> String {
         var units = Array(text.utf16)

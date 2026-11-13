@@ -494,6 +494,8 @@ enum NativeToWeb: Equatable, Sendable {
     case noteHealth(NoteHealthReport)
     /// Asks the page for a base's filter, for a saved search (M28.8).
     case readBaseFilter(ReadBaseFilter)
+    /// Asks the page for the edits that rename a table or a column in each note given (M22.5).
+    case planSchemaRename(PlanSchemaRename)
 }
 
 struct Ready: Codable, Equatable, Sendable { var bundleHash: String }
@@ -536,6 +538,7 @@ enum WebToNative: Equatable, Sendable {
     case openWikiLink(OpenWikiLink)
     case pasteImage(PasteImage)
     case renameHeading(RenameHeading)
+    case renameSchemaName(RenameSchemaName)
     case perf(Perf)
     case listNotes
     case readClipboard
@@ -598,6 +601,59 @@ struct RenameHeading: Codable, Equatable, Sendable {
 /// The reply to renameHeading: the edits the page makes to the open note, none when the user
 /// cancelled or the request was for another opening.
 struct HeadingRenamed: Codable, Equatable, Sendable { var edits: [HeadingRewrite.Edit] }
+
+/// Whether a schema rename changes a table's name or one of its columns'.
+enum SchemaNameKind: String, Codable, Equatable, Sendable { case table, column }
+
+/// Asks to rename a table, or one of a table's columns, in the open note's sql blocks and in the
+/// other notes' (M22.5). `text` is the open note as the page holds it. `table` is the table's
+/// name as SQL writes it, and for a table `from` is that same name.
+struct RenameSchemaName: Codable, Equatable, Sendable {
+    var id: NoteID
+    var epoch: Int
+    var text: String
+    var kind: SchemaNameKind
+    var table: String
+    var from: String
+    var to: String
+}
+
+extension RenameSchemaName {
+    /// A name as it reads, without the quotes SQL writes around one that holds a blank or a capital.
+    static func shown(_ name: String) -> String {
+        guard name.count >= 2, name.hasPrefix("\""), name.hasSuffix("\"") else { return name }
+        return name.dropFirst().dropLast().replacingOccurrences(of: "\"\"", with: "\"")
+    }
+}
+
+/// The reply to renameSchemaName: the edits the page makes to the open note, none when the
+/// request was for another opening or nothing holds the name.
+struct SchemaNameRenamed: Codable, Equatable, Sendable { var edits: [HeadingRewrite.Edit] }
+
+/// A note's text as native read it, for the page to plan a rename in.
+struct RenameNote: Codable, Equatable, Sendable {
+    var id: NoteID
+    var text: String
+}
+
+/// Asks the page, which holds the SQL reader, where a rename changes each note.
+struct PlanSchemaRename: Codable, Equatable, Sendable {
+    var kind: SchemaNameKind
+    var table: String
+    var from: String
+    var to: String
+    var notes: [RenameNote]
+}
+
+/// One note's share of a rename: its edits in UTF-16 offsets, and how many there are.
+struct NoteRenameEdits: Codable, Equatable, Sendable {
+    var id: NoteID
+    var changes: [HeadingRewrite.Edit]
+    var count: Int
+}
+
+/// The reply to planSchemaRename. A note with nothing to change is left out.
+struct SchemaRenamePlan: Codable, Equatable, Sendable { var edits: [NoteRenameEdits] }
 
 /// The reply to listNotes: every note in the notes folder, sorted by path.
 struct NoteListResult: Codable, Equatable, Sendable { var ids: [NoteID] }
@@ -710,6 +766,7 @@ extension NativeToWeb: Codable {
         case "templates": self = .templates(try Templates(from: decoder))
         case "snippets": self = .snippets(try SnippetsFile(from: decoder))
         case "schemaConfig": self = .schemaConfig(try SnippetsFile(from: decoder))
+        case "planSchemaRename": self = .planSchemaRename(try PlanSchemaRename(from: decoder))
         case "showAuthorship": self = .showAuthorship(try ShowAuthorship(from: decoder))
         case "agentProposals": self = .agentProposals(try AgentProposals(from: decoder))
         case "bindings": self = .bindings(try Bindings(from: decoder))
@@ -783,6 +840,9 @@ extension NativeToWeb: Codable {
         case .schemaConfig(let payload):
             try container.encode("schemaConfig", forKey: .type)
             try payload.encode(to: encoder)
+        case .planSchemaRename(let payload):
+            try container.encode("planSchemaRename", forKey: .type)
+            try payload.encode(to: encoder)
         case .showAuthorship(let payload):
             try container.encode("showAuthorship", forKey: .type)
             try payload.encode(to: encoder)
@@ -839,6 +899,7 @@ extension WebToNative: Codable {
         case "openWikiLink": self = .openWikiLink(try decodeStrict(OpenWikiLink.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "renameHeading": self = .renameHeading(try decodeStrict(RenameHeading.self, from: decoder, envelope: ["type"]))
+        case "renameSchemaName": self = .renameSchemaName(try decodeStrict(RenameSchemaName.self, from: decoder, envelope: ["type"]))
         case "perf": self = .perf(try decodeStrict(Perf.self, from: decoder, envelope: ["type"]))
         case "paletteClosed": self = .paletteClosed(try decodeStrict(PaletteClosed.self, from: decoder, envelope: ["type"]))
         case "aiRun": self = .aiRun(try decodeStrict(AIRun.self, from: decoder, envelope: ["type"]))
@@ -885,6 +946,7 @@ extension WebToNative: Codable {
         case .openWikiLink: "openWikiLink"
         case .pasteImage: "pasteImage"
         case .renameHeading: "renameHeading"
+        case .renameSchemaName: "renameSchemaName"
         case .perf: "perf"
         case .listNotes: "listNotes"
         case .readClipboard: "readClipboard"
@@ -922,6 +984,7 @@ extension WebToNative: Codable {
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .renameHeading(let payload): try payload.encode(to: encoder)
+        case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
         case .listNotes, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
         case .agentDone(let payload): try payload.encode(to: encoder)

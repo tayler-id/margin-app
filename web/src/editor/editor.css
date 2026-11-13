@@ -786,6 +786,16 @@ body {
   color: var(--secondary-label);
 }
 
+/* A question has no list under its field, so the field's rule would sit on the palette's own edge. */
+.palette-input:last-child {
+  border-bottom: none;
+}
+
+/* The kicker over a question's field, in line with the field's text. */
+.palette-kicker.palette-question {
+  padding: 10px 14px 0;
+}
+
 .palette-list {
   min-height: 0;
   overflow: auto;

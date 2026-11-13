@@ -64,4 +64,16 @@ final class HeadingRewriteTests: XCTestCase {
         let edits = HeadingRewrite.edits(in: "😀 [[Plan#Goals]]", of: NoteID(relativePath: "Ideas.md"), target: NoteID(relativePath: "Plan.md"), from: "Goals", to: "Aims", among: notes.map(meta))
         XCTAssertEqual(edits, [HeadingRewrite.Edit(from: 10, to: 15, insert: "Aims")])
     }
+
+    func testEditsFitWhenTheyAreInOrderApartAndInsideTheText() {
+        let text = "a📝b"
+        let edit = { (from: Int, to: Int) in HeadingRewrite.Edit(from: from, to: to, insert: "x") }
+        XCTAssertTrue(HeadingRewrite.fit([], in: text))
+        XCTAssertTrue(HeadingRewrite.fit([edit(0, 1), edit(1, 4)], in: text), "the emoji is two units, so the text ends at 4")
+        XCTAssertFalse(HeadingRewrite.fit([edit(0, 5)], in: text), "past the end")
+        XCTAssertFalse(HeadingRewrite.fit([edit(2, 3), edit(0, 1)], in: text), "out of order")
+        XCTAssertFalse(HeadingRewrite.fit([edit(0, 2), edit(1, 3)], in: text), "overlapping")
+        XCTAssertFalse(HeadingRewrite.fit([edit(3, 2)], in: text), "backwards")
+        XCTAssertFalse(HeadingRewrite.fit([edit(-1, 2)], in: text), "before the start")
+    }
 }

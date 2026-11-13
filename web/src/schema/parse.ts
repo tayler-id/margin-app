@@ -444,11 +444,12 @@ function drop(cursor: Cursor, span: Span): Statement {
 
 function comment(cursor: Cursor, span: Span): Statement {
   cursor.expect("COMMENT", "ON");
+  const targetFrom = cursor.peek()?.from ?? span.to;
   const target = cursor.until((c) => c.isWord("IS"));
   cursor.expect("IS");
   const value = cursor.next();
   if (value.kind !== "string") throw new Unread("A comment needs a string.");
-  return { kind: "comment", target, text: stringValue(value), span };
+  return { kind: "comment", target, targetFrom, text: stringValue(value), span };
 }
 
 const queryWords = new Set(["SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "VALUES", "MERGE", "TABLE"]);

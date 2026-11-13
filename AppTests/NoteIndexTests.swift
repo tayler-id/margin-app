@@ -107,6 +107,25 @@ final class NoteIndexTests: XCTestCase {
         XCTAssertEqual(resume, ["Resume.md"])
     }
 
+    func testNotesHoldingEachTextAreFoundFoldedAnywhereInAWordAndByPath() async {
+        let index = await index([
+            ("Schema.md", "CREATE TABLE Users (id uuid);\n", 3),
+            ("Orders.md", "user_id uuid REFERENCES public.users (id)\n", 2),
+            ("Café.md", "the superusers café\n", 1),
+            ("Plain.md", "nothing here\n", 0),
+        ])
+        let users = await index.notes(holding: ["USERS"])
+        XCTAssertEqual(users.map(\.relativePath), ["Café.md", "Orders.md", "Schema.md"])
+        let both = await index.notes(holding: ["users", "id"])
+        XCTAssertEqual(both.map(\.relativePath), ["Orders.md", "Schema.md"])
+        let accent = await index.notes(holding: ["CAFE"])
+        XCTAssertEqual(accent.map(\.relativePath), ["Café.md"])
+        let none = await index.notes(holding: ["users", "absent"])
+        XCTAssertEqual(none, [])
+        let every = await index.notes(holding: [])
+        XCTAssertEqual(every.map(\.relativePath), ["Café.md", "Orders.md", "Plain.md", "Schema.md"])
+    }
+
     func testTiesGoToTheMostRecentlyModified() async {
         let index = await index([("Old notes.md", "x\n", 90), ("New notes.md", "x\n", 5), ("Mid notes.md", "x\n", 30)])
         let results = await search(index, "notes")

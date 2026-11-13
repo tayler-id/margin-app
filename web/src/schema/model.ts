@@ -80,7 +80,8 @@ export type Statement =
   | { kind: "alter"; table: NameRef; columns: readonly Column[]; constraints: readonly Constraint[]; span: Span }
   | { kind: "drop"; what: "table" | "index" | "type"; names: readonly NameRef[]; span: Span }
   | { kind: "enum"; name: string; key: NameKey; nameSpan: Span; values: readonly string[]; span: Span }
-  | { kind: "comment"; target: string; text: string; span: Span }
+  /** `COMMENT ON target IS 'text'`. `target` is as written, and starts at `targetFrom` in the note. */
+  | { kind: "comment"; target: string; targetFrom: number; text: string; span: Span }
   | { kind: "query"; text: string; span: Span }
   | { kind: "unknown"; text: string; span: Span; reason: string }
   /** Comments between statements. Nothing to check, and kept so no byte has no home. */

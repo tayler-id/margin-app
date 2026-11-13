@@ -28,8 +28,12 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
-/** One question over the panel. Enter answers it, and Esc or a click outside drops it. */
-export function askInPalette(question: string, answer: (text: string) => void, dismiss: () => void): void {
+/**
+ * One question over the panel. Enter answers it, and Esc or a click outside drops it. `filled`
+ * starts the field with a text to change, selected, under a kicker that says what it is, since a
+ * field that holds text shows no placeholder.
+ */
+export function askInPalette(question: string, answer: (text: string) => void, dismiss: () => void, filled?: { kicker: string; text: string }): void {
   const backdrop = element("div", "palette-backdrop");
   const palette = element("div", "palette");
   const input = element("input", "palette-input");
@@ -37,6 +41,10 @@ export function askInPalette(question: string, answer: (text: string) => void, d
   input.placeholder = question;
   input.spellcheck = false;
   input.setAttribute("aria-label", question);
+  if (filled) {
+    palette.append(element("div", "palette-kicker palette-question", filled.kicker));
+    input.value = filled.text;
+  }
   palette.append(input);
   backdrop.append(palette);
   const close = () => backdrop.remove();
@@ -55,6 +63,7 @@ export function askInPalette(question: string, answer: (text: string) => void, d
   });
   document.body.append(backdrop);
   input.focus();
+  input.select();
 }
 
 /** ⇧⌘P: the command palette over the panel, or closes it when it is open. */

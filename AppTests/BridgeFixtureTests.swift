@@ -73,6 +73,10 @@ final class BridgeFixtureTests: XCTestCase {
             "savedCommands": .savedCommands(SavedCommands(list: [SavedCommandRow(id: "ai.saved.Haiku.md", title: "Make a Haiku"), SavedCommandRow(id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title.")])),
             "snippets": .snippets(SnippetsFile(text: "{\"version\": 1, \"snippets\": [{\"name\": \"Signature\", \"trigger\": \"sig\", \"body\": \"Best\"}]}\n")),
             "schemaConfig": .schemaConfig(SnippetsFile(text: "{\"version\": 1, \"naming\": {\"pk\": \"{table}_pkey\"}}\n")),
+            "planSchemaRename": .planSchemaRename(PlanSchemaRename(kind: .column, table: "users", from: "id", to: "user_key", notes: [
+                RenameNote(id: cafe, text: "```sql\nCREATE TABLE users (id uuid);\n```\n"),
+                RenameNote(id: NoteID(relativePath: "Orders.md"), text: "```sql\nCREATE TABLE orders (user_id uuid REFERENCES users (id));\n```\n"),
+            ])),
             "templates": .templates(Templates(list: [TemplateRow(name: "Retro", text: "# $TITLE\n\n${1:What went well}\n"), TemplateRow(name: "Empty", text: "")])),
             "showShortcuts": .showShortcuts,
             "showPalette": .showPalette,
@@ -97,6 +101,7 @@ final class BridgeFixtureTests: XCTestCase {
             "openWikiLink": .openWikiLink(OpenWikiLink(target: "Groceries", create: true)),
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
             "renameHeading": .renameHeading(RenameHeading(id: NoteID(relativePath: "Journal/Café.md"), epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10)),
+            "renameSchemaName": .renameSchemaName(RenameSchemaName(id: cafe, epoch: 3, text: "```sql\nCREATE TABLE users (id uuid);\n```\n", kind: .table, table: "users", from: "users", to: "people")),
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
             "readClipboard": .readClipboard,
@@ -129,7 +134,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -173,6 +178,11 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/flush.json", decodesTo: FlushResult(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [aiSpan]))
         try assertFixture("replies/pasteImage.json", decodesTo: PasteImageResult(relativePath: "attachments/2026-10-25 14.20.03.png"))
         try assertFixture("replies/renameHeading.json", decodesTo: HeadingRenamed(edits: [HeadingRewrite.Edit(from: 2, to: 10, insert: "Aims"), HeadingRewrite.Edit(from: 18, to: 26, insert: "Aims")]))
+        try assertFixture("replies/renameSchemaName.json", decodesTo: SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
+        try assertFixture("replies/planSchemaRename.json", decodesTo: SchemaRenamePlan(edits: [
+            NoteRenameEdits(id: cafe, changes: [HeadingRewrite.Edit(from: 27, to: 29, insert: "user_key")], count: 1),
+            NoteRenameEdits(id: NoteID(relativePath: "Orders.md"), changes: [HeadingRewrite.Edit(from: 59, to: 61, insert: "user_key")], count: 1),
+        ]))
         try assertFixture("replies/save.json", decodesTo: SaveResult(outcome: .written))
         try assertFixture("replies/save-failed.json", decodesTo: SaveResult(outcome: .failed, reason: "The disk is full."))
         let empty = try Data(contentsOf: fixtures.appendingPathComponent("replies/flush-empty.json"))

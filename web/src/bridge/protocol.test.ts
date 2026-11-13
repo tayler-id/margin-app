@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { planSchemaRename } from "../schema/rename";
 import {
   decodeApplyResult,
   decodeFlushResult,
@@ -9,6 +10,7 @@ import {
   decodeRenderedHTML,
   decodeNativeToWeb,
   decodeHeadingRenamed,
+  decodeSchemaNameRenamed,
   decodePasteImageResult,
   decodeSaveResult,
   decodeWebToNative,
@@ -86,6 +88,17 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   savedCommands: { type: "savedCommands", list: [{ id: "ai.saved.Haiku.md", title: "Make a Haiku" }, { id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title." }] },
   snippets: { type: "snippets", text: '{"version": 1, "snippets": [{"name": "Signature", "trigger": "sig", "body": "Best"}]}\n' },
   schemaConfig: { type: "schemaConfig", text: '{"version": 1, "naming": {"pk": "{table}_pkey"}}\n' },
+  planSchemaRename: {
+    type: "planSchemaRename",
+    kind: "column",
+    table: "users",
+    from: "id",
+    to: "user_key",
+    notes: [
+      { id: "Journal/Café.md", text: "```sql\nCREATE TABLE users (id uuid);\n```\n" },
+      { id: "Orders.md", text: "```sql\nCREATE TABLE orders (user_id uuid REFERENCES users (id));\n```\n" },
+    ],
+  },
   templates: { type: "templates", list: [{ name: "Retro", text: "# $TITLE\n\n${1:What went well}\n" }, { name: "Empty", text: "" }] },
   setAI: { type: "setAI", enabled: true, claude: { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" } },
   aiText: { type: "aiText", run: 7, text: "The " },
@@ -102,6 +115,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
   readClipboard: { type: "readClipboard" },
+  renameSchemaName: { type: "renameSchemaName", id: "Journal/Café.md", epoch: 3, text: "```sql\nCREATE TABLE users (id uuid);\n```\n", kind: "table", table: "users", from: "users", to: "people" },
   aiPrepare: { type: "aiPrepare" },
   paletteClosed: { type: "paletteClosed", ran: "native", id: "native.newNote" },
   aiRun: { type: "aiRun", run: 7, command: "ai.translate", scope: "selection", text: "teh note", detail: "French", note: "A.md" },
@@ -147,6 +161,10 @@ describe("bridge fixtures", () => {
     expect(decodeFlushResult(fixture("replies/flush-empty.json"))).toBeNull();
     expect(decodePasteImageResult(fixture("replies/pasteImage.json"))).toEqual({ relativePath: "attachments/2026-10-25 14.20.03.png" });
     expect(decodeHeadingRenamed(fixture("replies/renameHeading.json"))).toEqual({ edits: [{ from: 2, to: 10, insert: "Aims" }, { from: 18, to: 26, insert: "Aims" }] });
+    // M22.5: the open note's edits for a renamed table or column come back in the same shape.
+    expect(decodeSchemaNameRenamed(fixture("replies/renameSchemaName.json"))).toEqual({ edits: [{ from: 20, to: 25, insert: "people" }] });
+    expect(() => decodeSchemaNameRenamed({ edits: [{ from: 20, to: 25 }] })).toThrow("renameSchemaName reply.edits[0]: insert must be a string");
+    expect(() => decodeSchemaNameRenamed(null)).toThrow("renameSchemaName reply must be an object");
     expect(decodeSaveResult(fixture("replies/save.json"))).toEqual({ outcome: "written" });
     expect(decodeSaveResult(fixture("replies/save-failed.json"))).toEqual({ outcome: "failed", reason: "The disk is full." });
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
@@ -185,7 +203,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "pasteImage", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 
@@ -252,4 +270,18 @@ describe("decoders reject drift", () => {
   test("a null save reply", () => {
     expect(() => decodeSaveResult(null)).toThrow("save reply must be an object");
   });
+});
+
+test("a planSchemaRename message carries the notes to plan over, and refuses a kind that is neither a table nor a column (M22.5)", () => {
+  const message = { type: "planSchemaRename", kind: "table", table: "users", from: "users", to: "people", notes: [{ id: "A.md", text: "x" }] };
+  expect(decodeNativeToWeb(message)).toEqual(message);
+  expect(() => decodeNativeToWeb({ ...message, kind: "index" })).toThrow("planSchemaRename: kind must be one of table, column");
+  expect(() => decodeNativeToWeb({ ...message, notes: [{ id: "A.md" }] })).toThrow();
+  expect(() => decodeWebToNative({ type: "renameSchemaName", id: "A.md", epoch: 1, text: "", kind: "view", table: "t", from: "t", to: "u" })).toThrow("renameSchemaName: kind must be one of table, column");
+});
+
+test("the reply fixture for planSchemaRename is what the planner gives for the request fixture's notes (M22.5)", () => {
+  const request = decodeNativeToWeb(fixture("native-to-web/planSchemaRename.json"));
+  if (request.type !== "planSchemaRename") throw new Error("the fixture is another message");
+  expect({ edits: planSchemaRename(request) }).toEqual(fixture("replies/planSchemaRename.json"));
 });

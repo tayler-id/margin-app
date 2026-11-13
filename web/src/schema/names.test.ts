@@ -71,6 +71,13 @@ test("nothing is named by a keyword, a type, an index's own name, a blank, or a 
   expect([named(2, "gone", dropped), named(3, "gone", dropped), named(2, "x", dropped)]).toEqual([null, null, null]);
 });
 
+test("a DROP TABLE before the table and a COMMENT ON are uses of its name, and of a column's", () => {
+  const text = "```sql\nDROP TABLE IF EXISTS users;\nCREATE TABLE users (id uuid, email text);\nCOMMENT ON TABLE users IS 'People';\nCOMMENT ON COLUMN users.email IS 'Mail';\n```\n";
+  expect(named(2, "users", text)).toMatchObject({ title: "users", at: "2:users", definition: "3:users", references: ["2:users", "3:users", "4:users", "5:users"] });
+  expect(named(5, "email", text)).toMatchObject({ title: "users.email", at: "5:email", definition: "3:email", references: ["3:email", "5:email"] });
+  expect(named(4, "People", text)).toBeNull();
+});
+
 test("a long table's lines stop at twelve, the last saying how many more there are", () => {
   const lines = Array.from({ length: 30 }, (_, at) => `c${at} int`);
   expect(capped(lines)).toEqual([...lines.slice(0, 11), "and 19 more"]);

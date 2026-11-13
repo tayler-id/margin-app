@@ -26,11 +26,12 @@ const types: Record<string, string> = {
  */
 export async function openEditorPage(
   page: Page,
-  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number } = {},
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs }) => {
       const sent: unknown[] = [];
+      const planned: unknown[] = [];
       const postMessage = (message: { type: string }) => {
         sent.push(message);
         if (message.type === "listNotes") return Promise.resolve({ ids: noteIds });
@@ -39,6 +40,17 @@ export async function openEditorPage(
         if (message.type === "renameHeading") {
           const reply = headingReplies.shift() ?? { edits: [] };
           return new Promise((resolve) => setTimeout(() => resolve(reply), headingDelayMs));
+        }
+        if (message.type === "renameSchemaName") {
+          // Native's part of a rename (M22.5): it asks the page's planner over the open note and the notes it read, and answers the open note's share.
+          const { id, text, kind, table, from, to } = message as unknown as { id: string; text: string; kind: string; table: string; from: string; to: string };
+          const page = window as unknown as { margin: { receive(message: unknown): Promise<{ edits: { id: string; changes: unknown[] }[] }> } };
+          return new Promise((resolve) => setTimeout(resolve, renameDelayMs))
+            .then(() => page.margin.receive({ type: "planSchemaRename", kind, table, from, to, notes: [{ id, text }, ...renameNotes] }))
+            .then((plan) => {
+              planned.push(plan);
+              return { edits: plan.edits.find((each) => each.id === id)?.changes ?? [] };
+            });
         }
         if (message.type === "importSchema") return schemaReply === "hold" ? new Promise(() => {}) : Promise.resolve(schemaReply);
         if (message.type === "pasteImage") {
@@ -52,7 +64,7 @@ export async function openEditorPage(
         if (holdSaves) return new Promise(() => {});
         return Promise.resolve(saveReplies.shift() ?? { outcome: "written" });
       };
-      Object.assign(window, { __sent: sent, webkit: { messageHandlers: { margin: { postMessage } } } });
+      Object.assign(window, { __sent: sent, __planned: planned, webkit: { messageHandlers: { margin: { postMessage } } } });
     },
     {
       aiPrepared: options.aiPrepared ?? { context: [] },
@@ -67,6 +79,8 @@ export async function openEditorPage(
       headingDelayMs: options.headingDelayMs ?? 0,
       clipboard: options.clipboard ?? "",
       clipboardDelayMs: options.clipboardDelayMs ?? 0,
+      renameNotes: options.renameNotes ?? [],
+      renameDelayMs: options.renameDelayMs ?? 0,
     },
   );
   await page.route(`${origin}/**`, async (route) => {

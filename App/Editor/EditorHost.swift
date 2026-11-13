@@ -138,6 +138,8 @@ final class EditorContainerView: NSView {
     var onPasteImage: ((PasteImage) async throws -> PasteImageResult)?
     /// Asks the user for a heading's new name and answers the open note's edits (M16.8).
     var onRenameHeading: ((RenameHeading) async -> HeadingRenamed)?
+    /// Renames a table or a column across notes and answers the open note's edits (M22.5).
+    var onRenameSchemaName: ((RenameSchemaName) async -> SchemaNameRenamed)?
     /// The notes folder, which margin-file:// serves from.
     var notesRoot: URL?
     private var reloading = false
@@ -255,6 +257,9 @@ final class EditorContainerView: NSView {
                 }
             case .renameHeading(let request):
                 let reply = await onRenameHeading?(request) ?? HeadingRenamed(edits: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .renameSchemaName(let request):
+                let reply = await onRenameSchemaName?(request) ?? SchemaNameRenamed(edits: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .paletteClosed(let closed):
                 onPaletteClosed?(closed)

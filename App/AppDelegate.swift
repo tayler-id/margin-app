@@ -283,6 +283,9 @@ import OSLog
         editor.onRenameHeading = { [model, panel] request in
             await model.renameHeading(request) { question in await HeadingRenameSheet.ask(question, over: panel.panel) }
         }
+        editor.onRenameSchemaName = { [model, panel] request in
+            await model.renameSchemaName(request) { question in await LinkUpdateAlert.ask(question, over: panel.panel) }
+        }
         editor.onOpenNote = { [model] path in Task { await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) } }
         editor.onOpenLink = { [model] href in Task { await model.openLink(href) } }
         editor.onOpenWikiLink = { [model] target, create in Task { await model.openWikiLink(target, create: create) } }

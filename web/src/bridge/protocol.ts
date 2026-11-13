@@ -242,6 +242,8 @@ export type NativeToWeb =
   | { type: "snippets"; text?: string; problem?: string }
   /** `.margin/schema.json`, the same way: its text, or why native could not read it, or neither (M21.3). */
   | { type: "schemaConfig"; text?: string; problem?: string }
+  // M22.5: native asks for the edits that rename a table or a column in the notes it read. The reply is { edits: RenameEdits[] }.
+  | { type: "planSchemaRename"; kind: "table" | "column"; table: string; from: string; to: string; notes: { id: NoteId; text: string }[] }
   /** The user's templates, sent when the page is ready and when the folder's templates change. */
   | { type: "templates"; list: TemplateRow[] }
   | { type: "showAuthorship"; shown: boolean }
@@ -272,6 +274,8 @@ export type WebToNative =
   | { type: "pasteImage"; mime: string; base64: string }
   /** Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as the page holds it (M16.8). */
   | { type: "renameHeading"; id: NoteId; epoch: number; text: string; from: number; to: number }
+  // M22.5: a table or a column of the open note gets a new name. The reply is the open note's edits, as renameHeading's is.
+  | { type: "renameSchemaName"; id: NoteId; epoch: number; text: string; kind: "table" | "column"; table: string; from: string; to: string }
   | { type: "perf"; name: string; ms: number }
   /** `[[` completion asks for every note when its list opens. */
   | { type: "listNotes" }
@@ -344,6 +348,9 @@ export interface HeadingEdit {
   to: number;
   insert: string;
 }
+
+/** What a rename of a table or a column changes (M22.5). */
+const renameKinds = ["table", "column"] as const;
 
 /** The reply to renameHeading. No edits when the user cancelled or the request was for another opening. */
 export interface HeadingRenamed {
@@ -640,6 +647,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, list: r.objects("list", savedCommand) });
     case "templates":
       return r.done({ type, list: r.objects("list", (row) => ({ name: row.string("name"), text: row.string("text") })) });
+    case "planSchemaRename":
+      return r.done({ type, kind: r.oneOf("kind", renameKinds), table: r.string("table"), from: r.string("from"), to: r.string("to"), notes: r.objects("notes", (note) => ({ id: note.string("id"), text: note.string("text") })) });
     case "snippets":
     case "schemaConfig": {
       const decoded: Extract<NativeToWeb, { type: "snippets" | "schemaConfig" }> = { type };
@@ -712,6 +721,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, mime: r.string("mime"), base64: r.string("base64") });
     case "renameHeading":
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), from: r.wholeNumber("from"), to: r.wholeNumber("to") });
+    case "renameSchemaName":
+      return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), kind: r.oneOf("kind", renameKinds), table: r.string("table"), from: r.string("from"), to: r.string("to") });
     case "perf":
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
@@ -1015,10 +1026,19 @@ export function decodeAIPrepared(json: unknown): AIPrepared {
   return r.done(decoded);
 }
 
-export function decodeHeadingRenamed(json: unknown): HeadingRenamed {
-  if (!isFields(json)) throw new BridgeError("renameHeading reply must be an object");
-  const r = new Reader(json, "renameHeading reply");
+function decodeEdits(json: unknown, what: string): HeadingRenamed {
+  if (!isFields(json)) throw new BridgeError(`${what} must be an object`);
+  const r = new Reader(json, what);
   return r.done({ edits: r.objects("edits", (edit) => ({ from: edit.wholeNumber("from"), to: edit.wholeNumber("to"), insert: edit.string("insert") })) });
+}
+
+export function decodeHeadingRenamed(json: unknown): HeadingRenamed {
+  return decodeEdits(json, "renameHeading reply");
+}
+
+/** The reply to renameSchemaName: the open note's edits, in the shape a heading's rename answers (M22.5). */
+export function decodeSchemaNameRenamed(json: unknown): HeadingRenamed {
+  return decodeEdits(json, "renameSchemaName reply");
 }
 
 export function decodePasteImageResult(json: unknown): PasteImageResult {

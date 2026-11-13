@@ -1,0 +1,17 @@
+{
+  "type": "planSchemaRename",
+  "kind": "column",
+  "table": "users",
+  "from": "id",
+  "to": "user_key",
+  "notes": [
+    {
+      "id": "Journal/Café.md",
+      "text": "```sql\nCREATE TABLE users (id uuid);\n```\n"
+    },
+    {
+      "id": "Orders.md",
+      "text": "```sql\nCREATE TABLE orders (user_id uuid REFERENCES users (id));\n```\n"
+    }
+  ]
+}

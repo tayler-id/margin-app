@@ -4,7 +4,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -24,6 +24,7 @@ import { schemaConfig, schemaConfigFrom, setSchemaConfig } from "./schema/config
 import { connectSchemaNames, schemaNames } from "./editor/schema-names";
 import { abbreviations, abbreviationSettingsChanged, connectAbbreviations } from "./editor/abbrev";
 import { connectSchemaCopy } from "./editor/schema-copy";
+import { connectSchemaRename } from "./editor/schema-rename";
 import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
@@ -74,6 +75,7 @@ import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } fr
 import { routePreviewClicks, taskToggle } from "./preview/clicks";
 import { offsetAt, previewAnchors, ScrollSync } from "./preview/scroll-sync";
 import { tableDefinition } from "./schema/er";
+import { planSchemaRename } from "./schema/rename";
 import { sanitize } from "./preview/sanitize";
 import "katex/dist/katex.min.css";
 import "./editor/editor.css";
@@ -177,6 +179,21 @@ connectSchemaCopy({
   copy: (text) => void post({ type: "copyText", text }),
   notice: (text) => showToast(text),
   dialectOf: (note) => sqlOf(note, parseDialect(prefs.sqlDialect) ?? defaultDialect).dialect,
+});
+
+connectSchemaRename({
+  notice: (text) => showToast(text),
+  ask: (question, filled, answer) =>
+    askInPalette(
+      question,
+      (text) => {
+        view.focus();
+        answer(text);
+      },
+      () => view.focus(),
+      filled,
+    ),
+  rename: async (request) => decodeSchemaNameRenamed(await post({ type: "renameSchemaName", id: current.id, epoch: current.epoch, ...request })).edits,
 });
 
 connectQuery({
@@ -867,6 +884,8 @@ connect((message: NativeToWeb) => {
       if (notice !== undefined) showToast(notice);
       return null;
     }
+    case "planSchemaRename":
+      return { edits: planSchemaRename(message) };
     case "schemaConfig": {
       const { config, notice } = schemaConfigFrom(message);
       setSchemaConfig(config);

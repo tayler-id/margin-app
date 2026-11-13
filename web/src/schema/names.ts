@@ -1,4 +1,6 @@
+import { lex, type Token } from "./lexer";
 import type { Column, Constraint, NameKey, NameRef, SchemaModel, Span, Table } from "./model";
+import { keyOf } from "./parse";
 
 /** What a name in a sql block names: a table, or one of a table's columns. */
 export type Target = { readonly kind: "table"; readonly table: Table } | { readonly kind: "column"; readonly table: Table; readonly column: Column };
@@ -35,12 +37,29 @@ function constraintUses(table: NameKey, constraints: readonly Constraint[]): Use
   });
 }
 
+/** `COMMENT ON TABLE name` names a table, and `COMMENT ON COLUMN table.column` a table and one of its columns. Any other comment names neither. */
+function commentUses(target: string, at: number): Use[] {
+  const [kind, ...names] = lex(target).filter((token) => token.kind === "word" || token.kind === "quoted");
+  const what = kind?.kind === "word" ? kind.text.toUpperCase() : "";
+  const spanOf = (tokens: readonly Token[]): Span => ({ from: at + (tokens[0]?.from ?? 0), to: at + (tokens.at(-1)?.to ?? 0) });
+  if (what === "TABLE" && names.length > 0) return [{ span: spanOf(names), table: keyOf(names), defines: false }];
+  const column = names.at(-1);
+  if (what !== "COLUMN" || names.length < 2 || !column) return [];
+  const table = names.slice(0, -1);
+  return [
+    { span: spanOf(table), table: keyOf(table), defines: false },
+    { span: spanOf([column]), table: keyOf(table), column: keyOf([column]), defines: false },
+  ];
+}
+
 /** Every place the note's statements write a table's or a column's name, in note order. */
 function usesOf(model: SchemaModel): Use[] {
   const defined = (table: NameKey, columns: readonly Column[]): Use[] => columns.map((column) => ({ span: column.nameSpan, table, column: column.key, defines: true }));
   const uses = model.statements.flatMap((one): Use[] => {
     if (one.kind === "table") return [{ span: one.table.nameSpan, table: one.table.key, defines: true }, ...defined(one.table.key, one.table.columns), ...constraintUses(one.table.key, one.table.constraints)];
     if (one.kind === "alter") return [{ span: one.table.span, table: one.table.key, defines: false }, ...defined(one.table.key, one.columns), ...constraintUses(one.table.key, one.constraints)];
+    if (one.kind === "drop") return one.what === "table" ? one.names.map((name) => ({ span: name.span, table: name.key, defines: false })) : [];
+    if (one.kind === "comment") return commentUses(one.target, one.targetFrom);
     if (one.kind !== "index") return [];
     const { table, parts, include = [] } = one.index;
     return [{ span: table.span, table: table.key, defines: false }, ...columnsIn(table.key, [...parts.flatMap(({ column }) => (column ? [column] : [])), ...include])];
@@ -48,6 +67,13 @@ function usesOf(model: SchemaModel): Use[] {
   // A column's own PRIMARY KEY names the column at its definition, so that place comes twice. The definition is the one kept.
   const ordered = uses.sort((one, other) => one.span.from - other.span.from || Number(other.defines) - Number(one.defines));
   return ordered.filter((use, at) => ordered[at - 1]?.span.from !== use.span.from);
+}
+
+/** Every place the note writes a table's name, or the name of one of its columns, whether or not the note defines the table (M22.5). */
+export function usesNamed(model: SchemaModel, table: NameKey, column?: NameKey): Span[] {
+  return usesOf(model)
+    .filter((use) => use.table === table && use.column === column)
+    .map(({ span }) => span);
 }
 
 /** The table or column named at `pos`, or null where no name is, or where the note has no such table or column. */

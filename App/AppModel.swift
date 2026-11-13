@@ -1397,6 +1397,57 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return HeadingRenamed(edits: edits.sorted { $0.from < $1.from })
     }
 
+    /// What the user is asked before a table's or a column's new name goes to other notes: how
+    /// many references in how many other notes hold the old one.
+    struct SchemaRenameQuestion: Equatable, Sendable {
+        let kind: SchemaNameKind
+        let from: String
+        let to: String
+        let references: Int
+        let notes: Int
+    }
+
+    /// Renames a table or a column in the open note's sql blocks and in the other notes' (M22.5).
+    /// The index names the other notes that hold the old name, the page plans each note's edits,
+    /// and the user sees the count before another note changes. The answer is the open note's
+    /// edits, for the page to make.
+    func renameSchemaName(_ request: RenameSchemaName, ask: (SchemaRenameQuestion) async -> Bool) async -> SchemaNameRenamed {
+        let none = SchemaNameRenamed(edits: [])
+        guard let store, request.id == openNote, request.epoch == epoch else { return none }
+        let to = request.to.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !to.isEmpty, to != request.from, !to.contains(where: \.isNewline) else { return none }
+        // A note that uses a name holds the name's last word, whatever schema or quotes SQL writes around it.
+        let words = Set([request.table, request.from].compactMap { FoldedText.words(in: FoldedText.fold($0)).last })
+        let others = await store.renameSources(await index.notes(holding: words.sorted()).filter { $0 != request.id })
+        let asked = PlanSchemaRename(kind: request.kind, table: request.table, from: request.from, to: to, notes: [RenameNote(id: request.id, text: request.text)] + others.map { RenameNote(id: $0.note, text: $0.text) })
+        guard let answer = try? await editor.send(.planSchemaRename(asked)), let plan = try? decodeReply(SchemaRenamePlan.self, from: answer) else { return none }
+        guard let own = plan.edits.first(where: { $0.id == request.id })?.changes, !own.isEmpty, HeadingRewrite.fit(own, in: request.text) else { return none }
+        let updates = others.compactMap { source -> NoteStore.LinkUpdate? in
+            guard let changes = plan.edits.first(where: { $0.id == source.note })?.changes, !changes.isEmpty, HeadingRewrite.fit(changes, in: source.text) else { return nil }
+            return NoteStore.LinkUpdate(note: source.note, text: HeadingRewrite.applying(changes, to: source.text), count: changes.count, shape: source.shape, digest: source.digest)
+        }
+        let question = SchemaRenameQuestion(kind: request.kind, from: request.from, to: to, references: updates.reduce(0) { $0 + $1.count }, notes: updates.count)
+        if !updates.isEmpty, await ask(question) {
+            var written: [String] = []
+            var skipped = 0
+            for update in updates {
+                do {
+                    if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) } else { skipped += 1 }
+                } catch {
+                    skipped += 1
+                    log.error("could not rename in \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+                }
+            }
+            await apply(FolderEvents(paths: written, rescan: false), from: store)
+            if skipped > 0 {
+                let name = RenameSchemaName.shown(request.from)
+                let text = skipped == 1 ? "1 note changed on disk meanwhile and still names \"\(name)\"." : "\(skipped) notes changed on disk meanwhile and still name \"\(name)\"."
+                _ = try? await editor.send(.notice(Notice(text: text)))
+            }
+        }
+        return SchemaNameRenamed(edits: own)
+    }
+
     /// Points every link to a renamed note's old name at its new one, once the user agreed. The
     /// open note is saved first and shows the change in place, through the outside-edit reload.
     func updateLinks(_ renamed: Renamed) async {

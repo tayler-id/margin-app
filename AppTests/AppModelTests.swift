@@ -34,6 +34,8 @@ final class FakeEditor: EditorChannel {
     var baseFilterReply: ((String) -> BaseFilterReply)?
     /// Runs while openDocument is in flight, like a page that saves the moment it shows a note.
     var whileOpening: (@MainActor () async -> Void)?
+    /// What the page answers to planSchemaRename. Nil is a page that does not answer.
+    var renamePlan: SchemaRenamePlan?
 
     func reload(remoteImages: Bool) {
         reloads.append(remoteImages)
@@ -56,6 +58,7 @@ final class FakeEditor: EditorChannel {
         if message == .renderHTML, let renderReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderReply)) }
         if message == .markdownBundle, let bundleReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bundleReply)) }
         if case .readBaseFilter(let read) = message, let baseFilterReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(baseFilterReply(read.text))) }
+        if case .planSchemaRename = message, let renamePlan { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renamePlan)) }
         if case .closeDocument = message, let closeReply {
             self.closeReply = nil
             return try JSONSerialization.jsonObject(with: JSONEncoder().encode(closeReply))
@@ -1333,6 +1336,162 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual([cancelled, same, blank, lines, old, elsewhere], Array(repeating: HeadingRenamed(edits: []), count: 6))
         XCTAssertEqual(asked, 0, "a request for another opening asks nothing")
         XCTAssertEqual(try text("A.md"), "[[B#Goals]]\n")
+    }
+
+    /// B.md, the open note, as the page holds it, with the table's name between offsets 20 and 25.
+    private let schemaPage = "```sql\nCREATE TABLE users (id uuid);\n```\n"
+    /// A note that names the table between offsets 52 and 57.
+    private let ordersNote = "```sql\nCREATE TABLE orders (user_id uuid REFERENCES users (id));\n```\n"
+    private let inOpenNote = NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")], count: 1)
+    private let inOrders = NoteRenameEdits(id: NoteID(relativePath: "A.md"), changes: [HeadingRewrite.Edit(from: 52, to: 57, insert: "people")], count: 1)
+    /// A note that names the table twice, between offsets 19 and 24 and between 61 and 66.
+    private let indexNote = "```sql\nALTER TABLE users ADD COLUMN x int;\nCREATE INDEX i ON users (x);\n```\n"
+
+    private func tableRename(to name: String = "people") -> RenameSchemaName {
+        RenameSchemaName(id: NoteID(relativePath: "B.md"), epoch: model.epoch, text: schemaPage, kind: .table, table: "users", from: "users", to: name)
+    }
+
+    /// Writes notes and delivers the change, so the index holds them as it does after the watcher's delivery.
+    private func write(_ notes: [String: String]) async throws {
+        for (name, text) in notes { try Data(text.utf8).write(to: root.appendingPathComponent(name)) }
+        await model.apply(FolderEvents(paths: notes.keys.sorted().map { root.appendingPathComponent($0).path }, rescan: false))
+    }
+
+    private var plansAsked: [PlanSchemaRename] { editor.sent.compactMap { if case .planSchemaRename(let asked) = $0 { asked } else { nil } } }
+
+    func testRenamingATableShowsTheCountInOtherNotesThenWritesThemAndAnswersTheOpenNotesEdits() async throws {
+        await model.stopWatching()
+        // The open note is on disk with the name too, as a saved note is, and an older text than the page's.
+        try await write(["A.md": ordersNote, "B.md": "users, saved\n", "C.md": "I met some Users today.\n", "D.md": "nothing to rename\n", "E.md": indexNote])
+        let inIndexNote = NoteRenameEdits(id: NoteID(relativePath: "E.md"), changes: [HeadingRewrite.Edit(from: 19, to: 24, insert: "people"), HeadingRewrite.Edit(from: 61, to: 66, insert: "people")], count: 2)
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders, inIndexNote])
+        editor.sent = []
+        var asked: [AppModel.SchemaRenameQuestion] = []
+        let reply = await model.renameSchemaName(tableRename(to: " people ")) { question in
+            asked.append(question)
+            return true
+        }
+        XCTAssertEqual(plansAsked, [PlanSchemaRename(kind: .table, table: "users", from: "users", to: "people", notes: [
+            RenameNote(id: NoteID(relativePath: "B.md"), text: schemaPage),
+            RenameNote(id: NoteID(relativePath: "A.md"), text: ordersNote),
+            RenameNote(id: NoteID(relativePath: "C.md"), text: "I met some Users today.\n"),
+            RenameNote(id: NoteID(relativePath: "E.md"), text: indexNote),
+        ])], "the open note once, as the page holds it, then each other note that holds the word, by path, and no note without it")
+        XCTAssertEqual(asked, [AppModel.SchemaRenameQuestion(kind: .table, from: "users", to: "people", references: 3, notes: 2)])
+        XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
+        XCTAssertEqual(try text("A.md"), "```sql\nCREATE TABLE orders (user_id uuid REFERENCES people (id));\n```\n")
+        XCTAssertEqual(try text("E.md"), "```sql\nALTER TABLE people ADD COLUMN x int;\nCREATE INDEX i ON people (x);\n```\n")
+        XCTAssertEqual(try text("C.md"), "I met some Users today.\n", "a note the plan leaves out stays")
+        XCTAssertEqual(try text("B.md"), "users, saved\n", "the open note changes through the page, which saves it")
+        let indexed = await model.index.notes(holding: ["people"])
+        XCTAssertEqual(indexed, [NoteID(relativePath: "A.md"), NoteID(relativePath: "E.md")], "the index reads the written notes again")
+    }
+
+    func testAColumnRenameReadsOnlyNotesThatHoldBothTheTableAndTheColumn() async throws {
+        await model.stopWatching()
+        try await write(["A.md": ordersNote, "C.md": "users sign in\n", "D.md": "an id alone\n"])
+        editor.renamePlan = SchemaRenamePlan(edits: [NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 27, to: 29, insert: "user_key")], count: 1)])
+        editor.sent = []
+        let request = RenameSchemaName(id: NoteID(relativePath: "B.md"), epoch: model.epoch, text: schemaPage, kind: .column, table: "public.users", from: "\"ID\"", to: "user_key")
+        _ = await model.renameSchemaName(request) { _ in true }
+        XCTAssertEqual(plansAsked.map { $0.notes.map(\.id.relativePath) }, [["B.md", "A.md"]], "a schema before the name and quotes around it do not narrow the search")
+    }
+
+    func testDecliningTheReferencesRenamesInTheOpenNoteAlone() async throws {
+        await model.stopWatching()
+        try await write(["A.md": ordersNote])
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders])
+        let reply = await model.renameSchemaName(tableRename()) { _ in false }
+        XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
+        XCTAssertEqual(try text("A.md"), ordersNote)
+    }
+
+    func testARenameWithNoReferencesInOtherNotesAsksNothing() async throws {
+        await model.stopWatching()
+        try await write(["A.md": "users in prose\n"])
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote])
+        var asked = 0
+        let reply = await model.renameSchemaName(tableRename()) { _ in
+            asked += 1
+            return true
+        }
+        XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(try text("A.md"), "users in prose\n")
+    }
+
+    func testAReferencingNoteChangedBeforeTheWriteKeepsItsTextAndIsReported() async throws {
+        await model.stopWatching()
+        try await write(["A.md": ordersNote])
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders])
+        editor.sent = []
+        // The table's name as a note that writes it in quotes sends it. The toast shows the name alone.
+        var request = tableRename()
+        request.table = "\"users\""
+        request.from = "\"users\""
+        let reply = await model.renameSchemaName(request) { [self] _ in
+            try? Data((ordersNote + "edited\n").utf8).write(to: root.appendingPathComponent("A.md"))
+            return true
+        }
+        XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
+        XCTAssertEqual(try text("A.md"), ordersNote + "edited\n", "the newer text stays")
+        let notices = editor.sent.filter { if case .notice = $0 { true } else { false } }
+        XCTAssertEqual(notices, [.notice(Notice(text: "1 note changed on disk meanwhile and still names \"users\"."))])
+    }
+
+    func testAPlanThatDoesNotFitItsNoteOrNamesAnotherIsLeftOut() async throws {
+        await model.stopWatching()
+        try await write(["A.md": ordersNote])
+        let pastTheEnd = NoteRenameEdits(id: NoteID(relativePath: "A.md"), changes: [HeadingRewrite.Edit(from: 52, to: 570, insert: "people")], count: 1)
+        let neverSent = NoteRenameEdits(id: NoteID(relativePath: "Elsewhere.md"), changes: [HeadingRewrite.Edit(from: 0, to: 1, insert: "people")], count: 1)
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, pastTheEnd, neverSent])
+        var asked = 0
+        let reply = await model.renameSchemaName(tableRename()) { _ in
+            asked += 1
+            return true
+        }
+        XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
+        XCTAssertEqual(asked, 0, "no other note has edits that can be made")
+        XCTAssertEqual(try text("A.md"), ordersNote)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Elsewhere.md").path))
+        // The open note's own edits must fit too, or nothing changes anywhere.
+        editor.renamePlan = SchemaRenamePlan(edits: [NoteRenameEdits(id: NoteID(relativePath: "B.md"), changes: [HeadingRewrite.Edit(from: 20, to: 250, insert: "people")], count: 1), inOrders])
+        let unfit = await model.renameSchemaName(tableRename()) { _ in
+            asked += 1
+            return true
+        }
+        XCTAssertEqual(unfit, SchemaNameRenamed(edits: []))
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(try text("A.md"), ordersNote)
+    }
+
+    func testASchemaRenameThatIsUnchangedBlankStaleOrUnansweredChangesNothing() async throws {
+        await model.stopWatching()
+        try await write(["A.md": ordersNote])
+        var asked = 0
+        let yes = { (_: AppModel.SchemaRenameQuestion) async -> Bool in
+            asked += 1
+            return true
+        }
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders])
+        editor.sent = []
+        let same = await model.renameSchemaName(tableRename(to: "users"), ask: yes)
+        let blank = await model.renameSchemaName(tableRename(to: "  "), ask: yes)
+        let lines = await model.renameSchemaName(tableRename(to: "peo\nple"), ask: yes)
+        var stale = tableRename()
+        stale.epoch += 1
+        let old = await model.renameSchemaName(stale, ask: yes)
+        var other = tableRename()
+        other.id = NoteID(relativePath: "A.md")
+        let elsewhere = await model.renameSchemaName(other, ask: yes)
+        XCTAssertEqual(plansAsked, [], "none of these reaches the page")
+        editor.renamePlan = nil
+        let unanswered = await model.renameSchemaName(tableRename(), ask: yes)
+        editor.renamePlan = SchemaRenamePlan(edits: [inOrders])
+        let notInTheOpenNote = await model.renameSchemaName(tableRename(), ask: yes)
+        XCTAssertEqual([same, blank, lines, old, elsewhere, unanswered, notInTheOpenNote], Array(repeating: SchemaNameRenamed(edits: []), count: 7))
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(try text("A.md"), ordersNote)
     }
 
     func testUpdatingLinksRewritesTheLinkingNotesAndShowsTheOpenOneInPlace() async throws {

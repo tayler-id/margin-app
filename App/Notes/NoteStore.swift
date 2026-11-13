@@ -434,6 +434,26 @@ actor NoteStore {
         let digest: Digest
     }
 
+    /// A note as read for a rename across notes (M22.5): its text, and what `apply` needs to
+    /// write the renamed text back.
+    struct RenameSource: Sendable {
+        let note: NoteID
+        let text: String
+        let shape: TextShape
+        let digest: Digest
+    }
+
+    /// Reads each of `ids` for a rename. A note that cannot be read, or that opens read-only, is
+    /// left out.
+    func renameSources(_ ids: [NoteID]) -> [RenameSource] {
+        ids.compactMap { id in
+            guard let url = try? url(for: id), let data = try? coordinatedRead(url) else { return nil }
+            let decoded = TextCodec.decode(data)
+            guard decoded.readOnlyReason == nil else { return nil }
+            return RenameSource(note: id, text: decoded.text, shape: decoded.shape, digest: TextCodec.digest(data))
+        }
+    }
+
     /// Reads each note in `after` that mentions the old title and rewrites its links to `new`.
     /// `before` is the list in which `old` still exists. A note that cannot be read, or that opens
     /// read-only, is left out.

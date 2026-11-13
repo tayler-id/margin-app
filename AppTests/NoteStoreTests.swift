@@ -358,6 +358,21 @@ final class NoteStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("Projects/Other.md")), Data("[[Shopping]]\r\n".utf8), "CRLF stays CRLF")
     }
 
+    func testRenameSourcesReadEachNoteWithItsShapeAndLeaveOutWhatCannotBeWritten() async throws {
+        try Data("users\r\nhere\r\n".utf8).write(to: root.appendingPathComponent("Windows.md"))
+        try Data([0x75, 0x73, 0xFF, 0xFE, 0x65, 0x72]).write(to: root.appendingPathComponent("Broken.md"))
+        let store = NoteStore(root: root)
+        let ids = ["Windows.md", "Broken.md", "Gone.md"].map { NoteID(relativePath: $0) }
+        let sources = await store.renameSources(ids)
+        XCTAssertEqual(sources.map(\.note.relativePath), ["Windows.md"], "a note that opens read-only and one that is gone are left out")
+        let source = try XCTUnwrap(sources.first)
+        XCTAssertEqual(source.text, "users\nhere\n")
+        let renamed = NoteStore.LinkUpdate(note: source.note, text: "people\nhere\n", count: 1, shape: source.shape, digest: source.digest)
+        let applied = try await store.apply(renamed)
+        XCTAssertTrue(applied)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("Windows.md")), Data("people\r\nhere\r\n".utf8), "CRLF stays CRLF")
+    }
+
     func testALinkUpdateLeavesANoteThatChangedOnDiskSinceItWasRead() async throws {
         try Data("[[Groceries]]\n".utf8).write(to: root.appendingPathComponent("Links.md"))
         let store = NoteStore(root: root)

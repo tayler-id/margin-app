@@ -584,6 +584,13 @@ actor NoteIndex {
         core.notes.values.filter { test($0.properties) }.map(\.meta.id).sorted { $0.relativePath < $1.relativePath }
     }
 
+    /// The notes whose text holds each of `texts`, folded as search folds, by path. A rename
+    /// across notes reads only these (M22.5). With no texts every note passes.
+    func notes(holding texts: [String]) -> [NoteID] {
+        let wanted = texts.map { Array(FoldedText.fold($0).utf8) }
+        return core.notes.values.filter { note in wanted.allSatisfy(note.body.contains) }.map(\.meta.id).sorted { $0.relativePath < $1.relativePath }
+    }
+
     /// A base's rows over every indexed note, by name and then path, with the columns it asks for (M28.5).
     func evaluate(_ request: EvaluateBase, today: String, timeZone: TimeZone = .current) -> BaseRows {
         let (notes, ids) = core.baseNotes()

@@ -18,9 +18,28 @@ import AppKit
         return Text(message: "Update links to \"\(title(renamed.to))\"?", detail: "\(links) in \(notes) \(verb) to \"\(title(renamed.from))\".", update: "Update Links", keep: "Don't Update")
     }
 
+    /// The question before a table's or a column's new name goes to other notes (M22.5).
+    static func text(_ question: AppModel.SchemaRenameQuestion) -> Text {
+        let shown = RenameSchemaName.shown
+        let references = question.references == 1 ? "1 reference" : "\(question.references) references"
+        let notes = question.notes == 1 ? "1 other note" : "\(question.notes) other notes"
+        let verb = question.references == 1 ? "names" : "name"
+        return Text(
+            message: "Rename \"\(shown(question.from))\" to \"\(shown(question.to))\" in other notes?", detail: "\(references) in \(notes) \(verb) this \(question.kind.rawValue).",
+            update: "Update References", keep: "Don't Update")
+    }
+
     /// Shows the question as a sheet on `window` and answers true for Update Links.
     static func ask(_ renamed: AppModel.Renamed, over window: NSWindow) async -> Bool {
-        let text = text(renamed)
+        await show(text(renamed), over: window)
+    }
+
+    /// Shows the question as a sheet on `window` and answers true for Update References.
+    static func ask(_ question: AppModel.SchemaRenameQuestion, over window: NSWindow) async -> Bool {
+        await show(text(question), over: window)
+    }
+
+    private static func show(_ text: Text, over window: NSWindow) async -> Bool {
         let alert = NSAlert()
         alert.messageText = text.message
         alert.informativeText = text.detail
