@@ -12,7 +12,8 @@ export interface AIScope {
 
 const blockNames: Readonly<Record<string, string>> = { FencedCode: "code block", CodeBlock: "code block", BlockMath: "equation", InlineMath: "equation" };
 
-function headings(state: EditorState): { from: number; level: number }[] {
+/** Every heading of the note, in order, with where it starts and its level. */
+export function headings(state: EditorState): { from: number; level: number }[] {
   const found: { from: number; level: number }[] = [];
   (ensureSyntaxTree(state, state.doc.length, 200) ?? syntaxTree(state)).iterate({
     enter: (node) => {

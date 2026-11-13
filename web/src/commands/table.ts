@@ -116,6 +116,8 @@ export const editorCommands: readonly CommandSpec[] = [
   row("unfoldSection", "Unfold section", "View", [chord("]", "cmd", "alt")]),
   row("closeFind", "Close find or outline", "Find", [chord("Escape")], fixed),
   row("copyAnswer", "Copy Answer", "Edit", [chord("c", "cmd", "alt", "shift")]),
+  row("expandSelection", "Expand selection", "Edit", [chord("ArrowRight", "ctrl", "shift", "cmd")]),
+  row("shrinkSelection", "Shrink selection", "Edit", [chord("ArrowLeft", "ctrl", "shift", "cmd")]),
   row("openLink", "Open a link", "Links", [], { fixed: true, gesture: "⌘-click" }),
   row("wikilink", "Link to a note", "Links", [], { fixed: true, gesture: "[[" }),
 ];

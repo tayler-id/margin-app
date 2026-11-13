@@ -46,6 +46,7 @@ import { authorship, authorshipHistory, reanchor, restoreAuthorship, savedAuthor
 import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
+import { growing } from "./editor/grow";
 import { connectReview, review } from "./editor/review";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
@@ -552,6 +553,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       reviewInNote,
       comparison,
       review,
+      growing,
       baseViews,
       noteWrites,
       // An image on the clipboard wins over a URL that came with it.

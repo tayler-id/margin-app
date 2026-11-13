@@ -87,6 +87,8 @@ const before: readonly (readonly [string | undefined, string, string, string, bo
   ["Mod-Alt-]", "⌥⌘]", "Unfold section", "View"],
   ["Escape", "Esc", "Close find or outline", "Find", false],
   ["Mod-Alt-Shift-c", "⌥⇧⌘C", "Copy Answer", "Edit"],
+  ["Ctrl-Mod-Shift-ArrowRight", "⌃⇧⌘→", "Expand selection", "Edit"],
+  ["Ctrl-Mod-Shift-ArrowLeft", "⌃⇧⌘←", "Shrink selection", "Edit"],
   [undefined, "⌘-click", "Open a link", "Links"],
   [undefined, "[[", "Link to a note", "Links"],
 ];
