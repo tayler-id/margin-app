@@ -98,6 +98,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   showAuthorship: { type: "showAuthorship", shown: true },
   agentProposals: { type: "agentProposals", list: [{ id: 1, client: "codex", why: "The date moved", path: "Plan.md", base: "Ship in May.\n", digest: "dp", text: "Ship in June.\n" }] },
   savedCommands: { type: "savedCommands", list: [{ id: "ai.saved.Haiku.md", title: "Make a Haiku" }, { id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title." }] },
+  ownTheme: { type: "ownTheme", css: ":root { --surface: rgb(1, 2, 3); }\n" },
   snippets: { type: "snippets", text: '{"version": 1, "snippets": [{"name": "Signature", "trigger": "sig", "body": "Best"}]}\n' },
   schemaConfig: { type: "schemaConfig", text: '{"version": 1, "naming": {"pk": "{table}_pkey"}}\n' },
   convertDocument: { type: "convertDocument", html: "<h1>Trip</h1>\n<p><u>Bring</u> the map.</p>\n" },

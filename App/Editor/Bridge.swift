@@ -186,6 +186,11 @@ struct TemplateRow: Codable, Equatable, Sendable {
 
 struct Templates: Codable, Equatable, Sendable { var list: [TemplateRow] }
 
+/// The CSS of the folder theme Settings names (M24.371), empty for none.
+struct OwnTheme: Codable, Equatable, Sendable {
+    var css: String
+}
+
 /// `.margin/snippets.json` as native found it: its text, or why it could not be read. Neither means
 /// the folder has no such file. The page reads the text, since it holds the snippet parser.
 /// `.margin/schema.json` travels the same way, as `schemaConfig` (M21.3).
@@ -612,6 +617,7 @@ enum NativeToWeb: Equatable, Sendable {
     case savedCommands(SavedCommands)
     case templates(Templates)
     case snippets(SnippetsFile)
+    case ownTheme(OwnTheme)
     case schemaConfig(SnippetsFile)
     case showAuthorship(ShowAuthorship)
     case agentProposals(AgentProposals)
@@ -1010,6 +1016,7 @@ extension NativeToWeb: Codable {
         case "savedCommands": self = .savedCommands(try SavedCommands(from: decoder))
         case "templates": self = .templates(try Templates(from: decoder))
         case "snippets": self = .snippets(try SnippetsFile(from: decoder))
+        case "ownTheme": self = .ownTheme(try OwnTheme(from: decoder))
         case "schemaConfig": self = .schemaConfig(try SnippetsFile(from: decoder))
         case "planSchemaRename": self = .planSchemaRename(try PlanSchemaRename(from: decoder))
         case "convertDocument": self = .convertDocument(try ConvertDocument(from: decoder))
@@ -1084,6 +1091,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .snippets(let payload):
             try container.encode("snippets", forKey: .type)
+            try payload.encode(to: encoder)
+        case .ownTheme(let payload):
+            try container.encode("ownTheme", forKey: .type)
             try payload.encode(to: encoder)
         case .schemaConfig(let payload):
             try container.encode("schemaConfig", forKey: .type)

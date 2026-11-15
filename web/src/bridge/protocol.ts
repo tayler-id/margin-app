@@ -253,6 +253,8 @@ export type NativeToWeb =
   | { type: "savedCommands"; list: SavedCommandRow[] }
   /** `.margin/snippets.json`: its text, or why native could not read it. Neither means the folder has no such file. */
   | { type: "snippets"; text?: string; problem?: string }
+  /** The CSS of the folder theme Settings names, empty for none (M24.371). */
+  | { type: "ownTheme"; css: string }
   /** `.margin/schema.json`, the same way: its text, or why native could not read it, or neither (M21.3). */
   | { type: "schemaConfig"; text?: string; problem?: string }
   // M22.5: native asks for the edits that rename a table or a column in the notes it read. The reply is { edits: RenameEdits[] }.
@@ -697,6 +699,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, kind: r.oneOf("kind", renameKinds), table: r.string("table"), from: r.string("from"), to: r.string("to"), notes: r.objects("notes", (note) => ({ id: note.string("id"), text: note.string("text") })) });
     case "convertDocument":
       return r.done({ type, html: r.string("html") });
+    case "ownTheme":
+      return r.done({ type, css: r.string("css") });
     case "snippets":
     case "schemaConfig": {
       const decoded: Extract<NativeToWeb, { type: "snippets" | "schemaConfig" }> = { type };

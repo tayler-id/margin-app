@@ -258,6 +258,12 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "pdfFooter") }
     }
 
+    /// The folder theme Settings names, which takes the built-in one's place (M24.371).
+    var ownTheme: String? {
+        get { defaults.string(forKey: "ownTheme") }
+        set { defaults.set(newValue, forKey: "ownTheme") }
+    }
+
     /// Settings' Theme (M24.37).
     var theme: Theme {
         get { defaults.string(forKey: "theme").flatMap(Theme.init(rawValue:)) ?? .standard }

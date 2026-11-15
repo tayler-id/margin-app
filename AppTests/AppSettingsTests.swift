@@ -176,6 +176,16 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).theme, .standard)
     }
 
+    /// M24.371: no folder theme until the user picks one, and picking a built-in one clears it.
+    func testTheFoldersThemeStartsNoneAndIsKept() {
+        let storage = MemorySettings()
+        XCTAssertNil(AppSettings(defaults: storage).ownTheme)
+        AppSettings(defaults: storage).ownTheme = "Night"
+        XCTAssertEqual(AppSettings(defaults: storage).ownTheme, "Night")
+        AppSettings(defaults: storage).ownTheme = nil
+        XCTAssertNil(AppSettings(defaults: storage).ownTheme)
+    }
+
     func testAnAttachmentsFolderNameIsOneFolderAtTheTop() {
         XCTAssertEqual(AttachmentsFolder.validated("  images "), "images")
         XCTAssertEqual(AttachmentsFolder.validated("Pasted images"), "Pasted images")

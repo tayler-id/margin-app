@@ -45,13 +45,27 @@ const sepia = `:root {
 
 const styles: Record<Theme, string> = { standard: "", sepia };
 
-/** Puts the theme's tokens last in the page's styles, so they win over the base ones. Standard leaves them empty. */
-export function applyTheme(theme: Theme): void {
+let builtIn: Theme = "standard";
+/** The CSS of the notes folder's theme Settings names (M24.371). It takes the built-in one's place while it is not empty. */
+let own = "";
+
+function render(): void {
   let style = document.getElementById("margin-theme");
   if (style === null) {
     style = document.createElement("style");
     style.id = "margin-theme";
     document.head.append(style);
   }
-  style.textContent = styles[theme];
+  style.textContent = own !== "" ? own : styles[builtIn];
+}
+
+/** Puts the theme's tokens last in the page's styles, so they win over the base ones. Standard leaves them empty. */
+export function applyTheme(theme: Theme): void {
+  builtIn = theme;
+  render();
+}
+
+export function applyOwnTheme(css: string): void {
+  own = css;
+  render();
 }

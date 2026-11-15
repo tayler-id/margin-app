@@ -250,6 +250,7 @@ import OSLog
                 await model.sendTemplates(reloaded: true)
                 await model.sendSnippets(reloaded: true)
                 await model.sendSchemaConfig(reloaded: true)
+                await model.sendOwnTheme(reloaded: true)
                 await self?.sendAIState()
                 await model.loadBindings()
                 await model.reopen()
@@ -391,6 +392,10 @@ import OSLog
         }
         settingsWindow.model.onPDFCoverChange = { [settings] on in settings.pdfCover = on }
         settingsWindow.model.onPDFTemplateChange = { [settings] name in settings.pdfTemplate = name }
+        settingsWindow.model.onOwnThemeChange = { [settings, model] name in
+            settings.ownTheme = name
+            Task { await model.sendOwnTheme() }
+        }
         settingsWindow.model.onLaunchAtLoginChange = { [weak self] on in self?.setLaunchAtLogin(on) }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
@@ -738,6 +743,7 @@ import OSLog
         settingsWindow.model.show(pdfHeader: settings.pdfHeader, footer: settings.pdfFooter)
         settingsWindow.model.show(pdfCover: settings.pdfCover)
         settingsWindow.model.show(templates: ExportTemplates.names(in: model.folder), chosen: settings.pdfTemplate)
+        settingsWindow.model.show(ownThemes: OwnThemes.names(in: model.folder), chosen: settings.ownTheme)
         settingsWindow.model.show(calcDefinitions: model.definitionsNote, problem: nil)
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)

@@ -76,7 +76,7 @@ import { headingFolds } from "./editor/folding";
 import { noteHealthPanel, setHealth } from "./editor/note-health";
 import { annotateAnswers, previewLineOf, renderWithLines } from "./preview/calc-answers";
 import { connectSlides } from "./editor/slides";
-import { applyTheme } from "./themes";
+import { applyOwnTheme, applyTheme } from "./themes";
 import { lineDirections, noteDirection } from "./editor/direction";
 import { markDirections } from "./preview/direction";
 import { calcNameSource } from "./editor/calc-names";
@@ -1131,6 +1131,9 @@ connect((message: NativeToWeb) => {
     case "showAuthorship":
       authorshipShown = message.shown;
       view.dispatch({ effects: showAuthorship.of(message.shown) });
+      return null;
+    case "ownTheme":
+      applyOwnTheme(message.css);
       return null;
     case "snippets": {
       const { snippets, notice } = snippetsFrom(message);

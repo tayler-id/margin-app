@@ -1171,6 +1171,27 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.schemaConfig(file))
     }
 
+    /// The CSS of the folder theme the page holds. Nil until one is sent, so a page with no folder
+    /// theme hears nothing, and a page that reloaded holds none again.
+    private var ownThemeSent: String?
+    private var ownThemeReads = 0
+    /// Reads a theme's CSS by name from the folder. Tests replace it to hold a read back.
+    var readOwnTheme: @Sendable (String, URL) -> String = { name, folder in OwnThemes.css(named: name, in: folder) }
+
+    /// The folder theme Settings names, for the page (M24.371). An empty one gives the built-in back.
+    func sendOwnTheme(reloaded: Bool = false) async {
+        if reloaded { ownThemeSent = nil }
+        ownThemeReads += 1
+        let mine = ownThemeReads
+        var css = ""
+        let read = readOwnTheme
+        if let name = settings.ownTheme, let folder { css = await Task.detached { read(name, folder) }.value }
+        // A read that began before a later one holds older CSS, whichever finishes first.
+        guard mine == ownThemeReads, css != (ownThemeSent ?? "") else { return }
+        ownThemeSent = css
+        _ = try? await editor.send(.ownTheme(OwnTheme(css: css)))
+    }
+
     /// The folder's `.margin/snippets.json`, for the page to read. A page that just reloaded holds none.
     func sendSnippets(reloaded: Bool = false) async {
         if reloaded { snippetsSent = SnippetsFile() }
@@ -2095,6 +2116,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 if events.rescan || marginMoved || templatesTouched { await self?.sendTemplates() }
                 if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSnippets.file)") }) { await self?.sendSnippets() }
                 if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSchemaFile.file)") }) { await self?.sendSchemaConfig() }
+                if events.rescan || marginMoved || OwnThemes.touched(events.paths) { await self?.sendOwnTheme() }
                 if events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") }) { self?.startSemanticIndex() }
             }
         }
@@ -2609,6 +2631,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await sendTemplates()
         await sendSnippets()
         await sendSchemaConfig()
+        await sendOwnTheme()
         do {
             let scanned = try await store.scan()
             await reached(.folderScanned)

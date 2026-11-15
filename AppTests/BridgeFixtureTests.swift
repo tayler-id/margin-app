@@ -73,6 +73,7 @@ final class BridgeFixtureTests: XCTestCase {
             "showAuthorship": .showAuthorship(ShowAuthorship(shown: true)),
             "agentProposals": .agentProposals(AgentProposals(list: [AgentProposal(id: 1, client: "codex", why: "The date moved", path: NoteID(relativePath: "Plan.md"), base: "Ship in May.\n", digest: "dp", text: "Ship in June.\n")])),
             "savedCommands": .savedCommands(SavedCommands(list: [SavedCommandRow(id: "ai.saved.Haiku.md", title: "Make a Haiku"), SavedCommandRow(id: "ai.saved.Bad.md", title: "Bad.md (broken)", problem: "Bad.md has no prompt under its title.")])),
+            "ownTheme": .ownTheme(OwnTheme(css: ":root { --surface: rgb(1, 2, 3); }\n")),
             "snippets": .snippets(SnippetsFile(text: "{\"version\": 1, \"snippets\": [{\"name\": \"Signature\", \"trigger\": \"sig\", \"body\": \"Best\"}]}\n")),
             "schemaConfig": .schemaConfig(SnippetsFile(text: "{\"version\": 1, \"naming\": {\"pk\": \"{table}_pkey\"}}\n")),
             "convertDocument": .convertDocument(ConvertDocument(html: "<h1>Trip</h1>\n<p><u>Bring</u> the map.</p>\n")),

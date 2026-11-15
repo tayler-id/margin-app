@@ -52,6 +52,38 @@ test("Standard paints no surface, and a change back from Sepia takes Sepia away"
   expect(await style(page, "body", "background-color")).toBe("rgba(0, 0, 0, 0)");
 });
 
+// M24.371: a folder's own theme, as native sends its CSS.
+test("a folder's own theme takes the built-in one's place, holds through a settings change, and an empty one gives it back", async ({ page }) => {
+  await open(page, "sepia");
+  await receive(page, { type: "ownTheme", css: ":root { --surface: rgb(1, 2, 3); }" });
+  expect(await style(page, "body", "background-color")).toBe("rgb(1, 2, 3)");
+  expect(await style(page, ".cm-line", "color"), "the built-in one's tokens are gone, so the rest are Standard's").not.toBe("rgba(58, 45, 30, 0.92)");
+  await receive(page, { type: "setSettings", settings: { ...settings, theme: "sepia" } });
+  expect(await style(page, "body", "background-color")).toBe("rgb(1, 2, 3)");
+  await receive(page, { type: "ownTheme", css: "" });
+  expect(await style(page, "body", "background-color")).toBe("rgb(246, 240, 228)");
+});
+
+test("a folder theme's @import and font reach no network, as the page's policy refuses them", async ({ page }) => {
+  await open(page, "standard");
+  const asked: string[] = [];
+  await page.route("https://example.com/**", async (route) => {
+    asked.push(route.request().url());
+    await route.fulfill({ status: 200, contentType: "text/css", body: "" });
+  });
+  await page.evaluate(() => {
+    const refused: string[] = [];
+    (window as unknown as { refused: string[] }).refused = refused;
+    document.addEventListener("securitypolicyviolation", (event) => refused.push(event.blockedURI));
+  });
+  const css = `@import url("https://example.com/far.css");
+@font-face { font-family: Far; src: url("https://example.com/far.woff2"); }
+.cm-content { font-family: Far; }`;
+  await receive(page, { type: "ownTheme", css });
+  await expect.poll(() => page.evaluate(() => [...(window as unknown as { refused: string[] }).refused].sort())).toEqual(["https://example.com/far.css", "https://example.com/far.woff2"]);
+  expect(asked).toEqual([]);
+});
+
 test("Export…, Print and Copy as HTML stay as they are under Sepia", async ({ page }) => {
   await open(page, "standard");
   const plain = ((await receive(page, { type: "renderHTML" })) as { html: string }).html;

@@ -230,6 +230,43 @@ import SwiftUI
         if valid != attachmentsFolder { change(.attachmentsFolder(valid)) }
     }
 
+    /// Settings' Theme with the folder's own themes after Margin's (M24.371).
+    private(set) var ownThemes: [String] = []
+    private(set) var ownTheme: String?
+    @ObservationIgnored var onOwnThemeChange: (String?) -> Void = { _ in }
+
+    /// Margin's themes, then the folder's, then a chosen one the folder no longer has, so the picker
+    /// never shows a choice it does not hold.
+    var themeChoices: [ThemeChoice] {
+        var names = ownThemes
+        if let ownTheme, !names.contains(ownTheme) { names.append(ownTheme) }
+        return Theme.allCases.map(ThemeChoice.builtIn) + names.map(ThemeChoice.own)
+    }
+
+    var themeChoice: ThemeChoice { ownTheme.map(ThemeChoice.own) ?? .builtIn(editor.theme) }
+
+    /// A folder theme takes the built-in one's place. Picking a built-in one clears it.
+    func setThemeChoice(_ choice: ThemeChoice) {
+        switch choice {
+        case .own(let name):
+            guard name != ownTheme else { return }
+            ownTheme = name
+            onOwnThemeChange(name)
+        case .builtIn(let theme):
+            if ownTheme != nil {
+                ownTheme = nil
+                onOwnThemeChange(nil)
+            }
+            if theme != editor.theme { change(.theme(theme)) }
+        }
+    }
+
+    /// Fills the picker without telling native.
+    func show(ownThemes names: [String], chosen: String?) {
+        ownThemes = names
+        ownTheme = chosen
+    }
+
     /// The header and footer on each PDF page (M24.33).
     private(set) var pdfHeader = ""
     private(set) var pdfFooter = ""
@@ -418,8 +455,8 @@ struct SettingsView: View {
                     ForEach(TextDirection.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .accessibilityIdentifier("TextDirection")
-                Picker("Theme", selection: setting(\.theme, { .theme($0) })) {
-                    ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) }
+                Picker("Theme", selection: Binding(get: { model.themeChoice }, set: { model.setThemeChoice($0) })) {
+                    ForEach(model.themeChoices, id: \.self) { Text($0.title).tag($0) }
                 }
                 .accessibilityIdentifier("Theme")
                 Picker("Default SQL dialect", selection: setting(\.sqlDialect, { .sqlDialect($0) })) {

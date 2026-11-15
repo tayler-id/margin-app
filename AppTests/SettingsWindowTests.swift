@@ -160,6 +160,27 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertFalse(model.pdfCover)
     }
 
+    /// M24.371: the picker lists the folder's themes after Margin's own, and a choice reaches native.
+    func testThePickerListsTheFoldersThemesAndAChoiceReachesNative() {
+        let model = SettingsModel()
+        var editorTold: [AppSettings.EditorSetting] = []
+        var ownTold: [String?] = []
+        model.onEditorChange = { editorTold.append($0) }
+        model.onOwnThemeChange = { ownTold.append($0) }
+        model.show(ownThemes: ["Night"], chosen: nil)
+        XCTAssertEqual(model.themeChoices, [.builtIn(.standard), .builtIn(.sepia), .own("Night")])
+        XCTAssertEqual(model.themeChoices.map(\.title), ["Standard", "Sepia", "Night"])
+        XCTAssertEqual(model.themeChoice, .builtIn(.standard))
+        model.setThemeChoice(.own("Night"))
+        XCTAssertEqual(model.themeChoice, .own("Night"))
+        model.setThemeChoice(.builtIn(.sepia))
+        XCTAssertEqual(model.themeChoice, .builtIn(.sepia))
+        XCTAssertEqual(ownTold, ["Night", nil])
+        XCTAssertEqual(editorTold, [.theme(.sepia)])
+        model.show(ownThemes: [], chosen: "Gone")
+        XCTAssertEqual(model.themeChoices.last, .own("Gone"), "a chosen theme the folder no longer has stays in the list")
+    }
+
     /// M24.37: the theme reaches native, under the names the picker shows.
     func testTheThemeReachesNative() {
         let model = SettingsModel()
