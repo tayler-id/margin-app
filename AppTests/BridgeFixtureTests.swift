@@ -55,7 +55,7 @@ final class BridgeFixtureTests: XCTestCase {
             "setMode": .setMode(SetMode(mode: .split)),
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
                 profile: .github, fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true, focusMode: true, typewriter: true, lineHeight: 1.8, paragraphSpacing: 0.5, sqlDialect: .postgresql16,
-                region: CalcRegion(locale: "de-DE", timeZone: "Europe/Berlin", decimal: ",", group: "."), calcNotation: false, calcPlaces: 2, textDirection: .rtl))),
+                region: CalcRegion(locale: "de-DE", timeZone: "Europe/Berlin", decimal: ",", group: "."), calcNotation: false, calcPlaces: 2, textDirection: .rtl, theme: .sepia))),
             "renderHTML": .renderHTML,
             "renderDiagram": .renderDiagram,
             "markdownBundle": .markdownBundle,

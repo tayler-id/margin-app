@@ -165,6 +165,17 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).textDirection, .auto)
     }
 
+    /// M24.37: Standard until the user picks another, and a stored name Margin does not know reads as Standard.
+    func testTheThemeStartsStandardAndReachesThePage() {
+        let storage = MemorySettings()
+        XCTAssertEqual(AppSettings(defaults: storage).theme, .standard)
+        XCTAssertEqual(AppSettings(defaults: storage).editor.theme, .standard)
+        AppSettings(defaults: storage).apply(.theme(.sepia))
+        XCTAssertEqual(AppSettings(defaults: storage).editor.theme, .sepia)
+        storage.set("neon", forKey: "theme")
+        XCTAssertEqual(AppSettings(defaults: storage).theme, .standard)
+    }
+
     func testAnAttachmentsFolderNameIsOneFolderAtTheTop() {
         XCTAssertEqual(AttachmentsFolder.validated("  images "), "images")
         XCTAssertEqual(AttachmentsFolder.validated("Pasted images"), "Pasted images")

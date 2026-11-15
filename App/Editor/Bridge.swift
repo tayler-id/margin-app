@@ -7,6 +7,18 @@ enum Profile: String, Codable, Sendable { case commonmark, github, obsidian, pan
 
 enum FontFamily: String, Codable, Sendable { case system, monospaced, serif }
 
+/// Settings' Theme (M24.37): Margin's own colors, or Sepia's warm paper.
+enum Theme: String, Codable, CaseIterable, Sendable {
+    case standard, sepia
+
+    var title: String {
+        switch self {
+        case .standard: "Standard"
+        case .sepia: "Sepia"
+        }
+    }
+}
+
 /// Settings' Text direction (M24.351): each line by its first letter, or every line one way.
 enum TextDirection: String, Codable, CaseIterable, Sendable {
     case auto, ltr, rtl
@@ -62,6 +74,8 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var calcPlaces: Int?
     /// The direction of notes whose front matter names none (M24.351).
     var textDirection = TextDirection.auto
+    /// The colors of the editor, the preview and the slides (M24.37).
+    var theme = Theme.standard
 }
 
 /// The Mac's region as a BCP 47 tag, its number marks, which System Settings may set apart from

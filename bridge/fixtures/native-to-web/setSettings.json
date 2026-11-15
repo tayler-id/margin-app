@@ -22,6 +22,7 @@
     },
     "calcNotation": false,
     "calcPlaces": 2,
-    "textDirection": "rtl"
+    "textDirection": "rtl",
+    "theme": "sepia"
   }
 }

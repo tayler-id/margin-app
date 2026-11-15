@@ -95,7 +95,8 @@ html,
 body {
   height: 100%;
   margin: 0;
-  background: transparent;
+  /* A theme's surface (M24.37). Standard sets none, so native's surface shows through. */
+  background: var(--surface, transparent);
 }
 
 body {

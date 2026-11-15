@@ -160,6 +160,17 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertFalse(model.pdfCover)
     }
 
+    /// M24.37: the theme reaches native, under the names the picker shows.
+    func testTheThemeReachesNative() {
+        let model = SettingsModel()
+        var told: [AppSettings.EditorSetting] = []
+        model.onEditorChange = { told.append($0) }
+        model.change(.theme(.sepia))
+        XCTAssertEqual(model.editor.theme, .sepia)
+        XCTAssertEqual(told, [.theme(.sepia)])
+        XCTAssertEqual(Theme.allCases.map(\.title), ["Standard", "Sepia"])
+    }
+
     /// M24.351: the text direction reaches native, under the names the picker shows.
     func testTheTextDirectionReachesNative() {
         let model = SettingsModel()

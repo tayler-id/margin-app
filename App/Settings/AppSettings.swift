@@ -34,14 +34,14 @@ final class MemorySettings: SettingsStorage {
 
     /// One editor setting the user changed in Settings.
     enum EditorSetting: Equatable, Sendable {
-        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), typewriter(Bool), lineHeight(Double), paragraphSpacing(Double), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?), textDirection(TextDirection)
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), typewriter(Bool), lineHeight(Double), paragraphSpacing(Double), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?), textDirection(TextDirection), theme(Theme)
     }
 
     /// Every editor setting, as the page receives them.
     var editor: EditorSettings {
         EditorSettings(
             profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck,
-            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, typewriter: typewriter, lineHeight: lineHeight, paragraphSpacing: paragraphSpacing, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces, textDirection: textDirection
+            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, typewriter: typewriter, lineHeight: lineHeight, paragraphSpacing: paragraphSpacing, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces, textDirection: textDirection, theme: theme
         )
     }
 
@@ -63,6 +63,7 @@ final class MemorySettings: SettingsStorage {
         case .paragraphSpacing(let space): paragraphSpacing = space
         case .sqlDialect(let dialect): sqlDialect = dialect
         case .textDirection(let direction): textDirection = direction
+        case .theme(let theme): self.theme = theme
         }
     }
 
@@ -255,6 +256,12 @@ final class MemorySettings: SettingsStorage {
     var pdfFooter: String {
         get { defaults.string(forKey: "pdfFooter") ?? "" }
         set { defaults.set(newValue, forKey: "pdfFooter") }
+    }
+
+    /// Settings' Theme (M24.37).
+    var theme: Theme {
+        get { defaults.string(forKey: "theme").flatMap(Theme.init(rawValue:)) ?? .standard }
+        set { defaults.set(newValue.rawValue, forKey: "theme") }
     }
 
     /// Settings' Text direction (M24.351).

@@ -9,11 +9,11 @@ import { shortRuns, smallTargets, targets, textRuns, type Scheme } from "./wcag"
 const showcase = readFileSync(new URL("../../tools/shot-notes/Showcase.md", import.meta.url), "utf8");
 const settings = { profile: "all", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true };
 
-async function open(page: Page, scheme: Scheme): Promise<void> {
+async function open(page: Page, scheme: Scheme, theme = "standard"): Promise<void> {
   await page.emulateMedia({ colorScheme: scheme, contrast: "no-preference" });
   await page.setViewportSize({ width: 760, height: 900 });
   await openEditorPage(page);
-  await receive(page, { type: "setSettings", settings });
+  await receive(page, { type: "setSettings", settings: { ...settings, theme } });
   await receive(page, { type: "openDocument", id: "Showcase.md", epoch: 1, text: showcase, profile: "all", selection: { anchor: showcase.indexOf("# Showcase") + 3, head: showcase.indexOf("# Showcase") + 3 } });
   await page.locator(".cm-content").focus();
 }
@@ -68,6 +68,18 @@ test("a target under 24 pixels passes with room around it, and fails beside anot
   expect(smallTargets([box("touching", 0), box("big", 20, 40)]), "a circle that only meets the edge").toEqual([]);
   expect(smallTargets([box("in a line", 0, 16, true), box("close", 18)]), "a target in a line of text passes, and still crowds its neighbour").toEqual(["close 16x16"]);
 });
+
+// M24.37: Sepia meets the same audit in the states that show the most of it.
+for (const scheme of ["light", "dark"] as const) {
+  for (const state of ["edit", "preview", "palette", "slash menu", "slide"]) {
+    test(`Sepia, ${state}, ${scheme}: every run of text and every target meets WCAG 2.2 AA`, async ({ page }) => {
+      await open(page, scheme, "sepia");
+      await states[state]?.(page);
+      await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished)));
+      expect(shortRuns(await textRuns(page), scheme), "text under its contrast").toEqual([]);
+    });
+  }
+}
 
 for (const scheme of ["light", "dark"] as const) {
   for (const [state, enter] of Object.entries(states)) {

@@ -76,6 +76,7 @@ import { headingFolds } from "./editor/folding";
 import { noteHealthPanel, setHealth } from "./editor/note-health";
 import { annotateAnswers, previewLineOf, renderWithLines } from "./preview/calc-answers";
 import { connectSlides } from "./editor/slides";
+import { applyTheme } from "./themes";
 import { lineDirections, noteDirection } from "./editor/direction";
 import { markDirections } from "./preview/direction";
 import { calcNameSource } from "./editor/calc-names";
@@ -1205,6 +1206,7 @@ connect((message: NativeToWeb) => {
       root.style.setProperty("--paragraph-space", String(settings.paragraphSpacing));
       const centre = settings.typewriter && !prefs.typewriter;
       prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, focusMode: settings.focusMode, typewriter: settings.typewriter, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect, textDirection: settings.textDirection ?? "auto" };
+      applyTheme(settings.theme ?? "standard");
       // Typewriter scrolling needs half the editor's height above the first line and below the last, by a rule in editor.css (M17.2).
       if (settings.typewriter) root.dataset.typewriter = "";
       else delete root.dataset.typewriter;

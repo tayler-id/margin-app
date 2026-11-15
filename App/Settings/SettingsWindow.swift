@@ -199,6 +199,7 @@ import SwiftUI
             return onEditorChange(.paragraphSpacing(editor.paragraphSpacing))
         case .sqlDialect(let dialect): editor.sqlDialect = dialect
         case .textDirection(let direction): editor.textDirection = direction
+        case .theme(let theme): editor.theme = theme
         }
         onEditorChange(setting)
     }
@@ -417,6 +418,10 @@ struct SettingsView: View {
                     ForEach(TextDirection.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .accessibilityIdentifier("TextDirection")
+                Picker("Theme", selection: setting(\.theme, { .theme($0) })) {
+                    ForEach(Theme.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .accessibilityIdentifier("Theme")
                 Picker("Default SQL dialect", selection: setting(\.sqlDialect, { .sqlDialect($0) })) {
                     ForEach(SQLDialect.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
