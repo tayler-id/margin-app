@@ -160,6 +160,17 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertFalse(model.pdfCover)
     }
 
+    /// M24.351: the text direction reaches native, under the names the picker shows.
+    func testTheTextDirectionReachesNative() {
+        let model = SettingsModel()
+        var told: [AppSettings.EditorSetting] = []
+        model.onEditorChange = { told.append($0) }
+        model.change(.textDirection(.rtl))
+        XCTAssertEqual(model.editor.textDirection, .rtl)
+        XCTAssertEqual(told, [.textDirection(.rtl)])
+        XCTAssertEqual(TextDirection.allCases.map(\.title), ["Automatic", "Left to right", "Right to left"])
+    }
+
     /// M24.332: the picker lists the folder's templates and a new choice reaches native once.
     func testTheTemplatePickerListsTheTemplatesAndAChoiceReachesNativeOnce() {
         let model = SettingsModel()

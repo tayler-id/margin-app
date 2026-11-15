@@ -1,6 +1,17 @@
 // @vitest-environment happy-dom
 import { describe, expect, test } from "vitest";
 import { directionOf, markDirections } from "../preview/direction";
+import { textDirectionOf } from "./front-matter";
+
+describe("textDirectionOf", () => {
+  test("a note's dir property takes the setting's place, in YAML or TOML, in any case", () => {
+    expect(textDirectionOf("---\ndir: rtl\n---\n", "auto")).toBe("rtl");
+    expect(textDirectionOf("---\ndir: LTR\n---\n", "rtl")).toBe("ltr");
+    expect(textDirectionOf("+++\ndir = \"auto\"\n+++\n", "rtl")).toBe("auto");
+    expect(textDirectionOf("---\ndir: sideways\n---\n", "rtl")).toBe("rtl");
+    expect(textDirectionOf("# No front matter\n", "ltr")).toBe("ltr");
+  });
+});
 
 // M24.35: each block that holds text runs in the direction of its own first strong letter. The
 // preview's sanitizer keeping the attribute is held by direction.spec.ts in WebKit.

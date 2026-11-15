@@ -21,6 +21,7 @@
       "group": "."
     },
     "calcNotation": false,
-    "calcPlaces": 2
+    "calcPlaces": 2,
+    "textDirection": "rtl"
   }
 }

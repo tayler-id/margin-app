@@ -4,7 +4,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } f
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, type RenderedDiagram, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult } from "./bridge/protocol";
+import { type AuthorshipSpan, type RenderedDiagram, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -76,7 +76,7 @@ import { headingFolds } from "./editor/folding";
 import { noteHealthPanel, setHealth } from "./editor/note-health";
 import { annotateAnswers, previewLineOf, renderWithLines } from "./preview/calc-answers";
 import { connectSlides } from "./editor/slides";
-import { lineDirections } from "./editor/direction";
+import { lineDirections, noteDirection } from "./editor/direction";
 import { markDirections } from "./preview/direction";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
@@ -92,7 +92,7 @@ import { StateCache } from "./editor/state-cache";
 import { editorLanguage } from "./editor/syntax";
 import { slashKeycaps, slashSource } from "./editor/slash";
 import { titleOf, wikilinkSource } from "./editor/wikilinks";
-import { profileOf, sqlOf } from "./flavors/front-matter";
+import { profileOf, sqlOf, textDirectionOf } from "./flavors/front-matter";
 import { profiles } from "./flavors/names";
 import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, blockLine, isBlockMark, reconcile } from "./preview/blocks";
@@ -212,12 +212,13 @@ connectSectionExport({
 });
 connectSlides({
   profile: () => activeProfile,
+  direction: () => (activeDirection === "auto" ? undefined : activeDirection),
   render: async (text) => {
     const holder = document.createElement("div");
     renderWithLines(createMarkdown(activeProfile), text, holder);
     resolveImages(holder, current.id);
     captionImages(holder);
-    markDirections(holder);
+    if (activeDirection === "auto") markDirections(holder);
     await Promise.all([renderMath(holder), highlightCode(holder), renderMermaid(holder)]);
     return [...holder.childNodes];
   },
@@ -517,7 +518,7 @@ function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
 }
 
 /** Line numbers and spell check live in every note's state, so a cached state takes them again on open. */
-let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "focusMode" | "typewriter" | "remoteImages" | "sqlDialect"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, focusMode: false, typewriter: false, remoteImages: false, sqlDialect: "postgresql 17" };
+let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "focusMode" | "typewriter" | "remoteImages" | "sqlDialect" | "textDirection"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, focusMode: false, typewriter: false, remoteImages: false, sqlDialect: "postgresql 17" };
 const keySlot = new Compartment();
 const gutterSlot = new Compartment();
 const spellSlot = new Compartment();
@@ -539,7 +540,19 @@ let fallbackProfile: Profile = "all";
 let activeProfile: Profile = "all";
 const languageSlot = new Compartment();
 
-/** Front matter sits at the top, so only an edit there can change the note's flavor. */
+/** The direction the open note's dir property picks, or Settings' Text direction (M24.351). */
+let activeDirection: TextDirection = "auto";
+const directionSlot = new Compartment();
+const directionOfNote = (text: string): TextDirection => textDirectionOf(text.slice(0, 65536), prefs.textDirection ?? "auto");
+
+/** The preview takes the note's direction, and its blocks are drawn again, since each holds the marks of the direction it was drawn in. */
+function showDirection(): void {
+  if (activeDirection === "auto") preview.removeAttribute("dir");
+  else preview.setAttribute("dir", activeDirection);
+  preview.replaceChildren();
+}
+
+/** Front matter sits at the top, so only an edit there can change the note's flavor or direction. */
 const followFlavor = EditorView.updateListener.of((update) => {
   if (!update.docChanged) return;
   let nearTop = false;
@@ -547,12 +560,18 @@ const followFlavor = EditorView.updateListener.of((update) => {
     if (from < 4096) nearTop = true;
   });
   if (!nearTop) return;
-  const next = profileOf(update.state.doc.sliceString(0, 65536), fallbackProfile);
-  if (next === activeProfile) return;
+  const top = update.state.doc.sliceString(0, 65536);
+  const next = profileOf(top, fallbackProfile);
+  const direction = directionOfNote(top);
+  if (next === activeProfile && direction === activeDirection) return;
+  const flavorChanged = next !== activeProfile;
+  const directionChanged = direction !== activeDirection;
   activeProfile = next;
+  activeDirection = direction;
   // A listener may not dispatch while its update runs, so the swap waits for the next task.
   setTimeout(() => {
-    update.view.dispatch({ effects: languageSlot.reconfigure(languageFor(next)) });
+    update.view.dispatch({ effects: [...(flavorChanged ? [languageSlot.reconfigure(languageFor(next))] : []), ...(directionChanged ? [directionSlot.reconfigure(noteDirection.of(direction))] : [])] });
+    if (directionChanged) showDirection();
     schedulePreview();
   }, 0);
 });
@@ -649,6 +668,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       followFlavor,
       EditorView.lineWrapping,
       lineDirections,
+      directionSlot.of(noteDirection.of(activeDirection)),
       EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences", "aria-label": "Note" }),
       gutterSlot.of(gutterFor()),
       spellSlot.of(spellFor()),
@@ -763,7 +783,7 @@ function buildBlock(html: string): Node[] {
   addCodeBars(holder);
   resolveImages(holder, current.id);
   captionImages(holder);
-  markDirections(holder);
+  if (activeDirection === "auto") markDirections(holder);
   fillFromCache(holder);
   for (const box of holder.querySelectorAll("input[type=checkbox][disabled]")) box.removeAttribute("disabled");
   return [...holder.childNodes];
@@ -933,6 +953,7 @@ connect((message: NativeToWeb) => {
       setWholeBase(message.id.toLowerCase().endsWith(".base"));
       fallbackProfile = message.profile;
       activeProfile = profileOf(message.text, message.profile);
+      activeDirection = directionOfNote(message.text);
       failedVersion = undefined;
       showFailure(undefined);
       deleted.remove();
@@ -940,7 +961,7 @@ connect((message: NativeToWeb) => {
       const cached = states.get(message.id);
       if (cached && cached.readOnly === readOnly && cached.doc.length === message.text.length && cached.doc.toString() === message.text) {
         view.setState(cached);
-        view.dispatch({ effects: [keySlot.reconfigure(keymapFor(resolved())), gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), focusSlot.reconfigure(focusFor()), typewriterSlot.reconfigure(typewriterFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor()), languageSlot.reconfigure(languageFor(activeProfile))] });
+        view.dispatch({ effects: [keySlot.reconfigure(keymapFor(resolved())), gutterSlot.reconfigure(gutterFor()), spellSlot.reconfigure(spellFor()), hideSlot.reconfigure(hideFor()), focusSlot.reconfigure(focusFor()), typewriterSlot.reconfigure(typewriterFor()), imageSlot.reconfigure(imagesFor()), sqlSlot.reconfigure(sqlFor()), languageSlot.reconfigure(languageFor(activeProfile)), directionSlot.reconfigure(noteDirection.of(activeDirection))] });
         if (message.selection) view.dispatch({ selection: EditorSelection.single(message.selection.anchor, message.selection.head) });
       } else {
         view.setState(stateFor(message.text, message.selection, readOnly, activeProfile));
@@ -949,7 +970,7 @@ connect((message: NativeToWeb) => {
       showBanner(message.readOnly);
       showCounts();
       // Blocks are kept by their HTML, and an image's path depends on the note's folder.
-      preview.replaceChildren();
+      showDirection();
       const terms = findTerms(view.state.doc.toString(), message.highlightTerms ?? []);
       const first = terms[0];
       const head = first && !message.selection ? first.from : view.state.selection.main.head;
@@ -1078,11 +1099,11 @@ connect((message: NativeToWeb) => {
       view.focus();
       return null;
     case "renderHTML":
-      return renderDocument(current.id, view.state.doc.toString(), activeProfile);
+      return renderDocument(current.id, view.state.doc.toString(), activeProfile, activeDirection);
     case "renderNote":
       // M24.281: another note of the folder, drawn in its own flavor, without touching the open one.
       // A section of the open note (M24.321) has no front matter, so it takes the open note's flavor.
-      return renderDocument(message.id, message.text, profileOf(message.text, message.id === current.id ? activeProfile : fallbackProfile));
+      return renderDocument(message.id, message.text, profileOf(message.text, message.id === current.id ? activeProfile : fallbackProfile), message.id === current.id ? activeDirection : directionOfNote(message.text));
     case "renderDiagram":
       return exportedDiagram();
     case "markdownBundle":
@@ -1183,7 +1204,7 @@ connect((message: NativeToWeb) => {
       root.style.setProperty("--line-height", String(settings.lineHeight));
       root.style.setProperty("--paragraph-space", String(settings.paragraphSpacing));
       const centre = settings.typewriter && !prefs.typewriter;
-      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, focusMode: settings.focusMode, typewriter: settings.typewriter, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect };
+      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, focusMode: settings.focusMode, typewriter: settings.typewriter, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect, textDirection: settings.textDirection ?? "auto" };
       // Typewriter scrolling needs half the editor's height above the first line and below the last, by a rule in editor.css (M17.2).
       if (settings.typewriter) root.dataset.typewriter = "";
       else delete root.dataset.typewriter;
@@ -1197,6 +1218,12 @@ connect((message: NativeToWeb) => {
       if (next !== activeProfile) {
         activeProfile = next;
         effects.push(languageSlot.reconfigure(languageFor(next)));
+      }
+      const direction = directionOfNote(view.state.doc.toString());
+      if (direction !== activeDirection) {
+        activeDirection = direction;
+        effects.push(directionSlot.reconfigure(noteDirection.of(direction)));
+        showDirection();
       }
       // Turning it on puts the caret's line at the middle at once, without waiting for a key.
       if (centre) effects.push(EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }));

@@ -1,15 +1,20 @@
-import { RangeSetBuilder } from "@codemirror/state";
+import { Facet, RangeSetBuilder } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import type { TextDirection } from "../bridge/protocol";
 
-const auto = Decoration.line({ attributes: { dir: "auto" } });
+/** The open note's direction (M24.351): auto reads each line by its first letter, ltr and rtl set every line. */
+export const noteDirection = Facet.define<TextDirection, TextDirection>({ combine: (values) => values.at(-1) ?? "auto" });
+
+const marks = { auto: Decoration.line({ attributes: { dir: "auto" } }), ltr: Decoration.line({ attributes: { dir: "ltr" } }), rtl: Decoration.line({ attributes: { dir: "rtl" } }) };
 
 function visibleLines(view: EditorView): DecorationSet {
   const builder = new RangeSetBuilder<Decoration>();
+  const mark = marks[view.state.facet(noteDirection)];
   let last = -1;
   for (const { from, to } of view.visibleRanges) {
     for (let pos = from; pos <= to; ) {
       const line = view.state.doc.lineAt(pos);
-      if (line.from > last) builder.add(line.from, line.from, auto);
+      if (line.from > last) builder.add(line.from, line.from, mark);
       last = line.from;
       pos = line.to + 1;
     }
@@ -24,7 +29,7 @@ const lines = ViewPlugin.fromClass(
       this.decorations = visibleLines(view);
     }
     update(update: ViewUpdate) {
-      if (update.docChanged || update.viewportChanged) this.decorations = visibleLines(update.view);
+      if (update.docChanged || update.viewportChanged || update.startState.facet(noteDirection) !== update.state.facet(noteDirection)) this.decorations = visibleLines(update.view);
     }
   },
   { decorations: (plugin) => plugin.decorations },

@@ -7,6 +7,19 @@ enum Profile: String, Codable, Sendable { case commonmark, github, obsidian, pan
 
 enum FontFamily: String, Codable, Sendable { case system, monospaced, serif }
 
+/// Settings' Text direction (M24.351): each line by its first letter, or every line one way.
+enum TextDirection: String, Codable, CaseIterable, Sendable {
+    case auto, ltr, rtl
+
+    var title: String {
+        switch self {
+        case .auto: "Automatic"
+        case .ltr: "Left to right"
+        case .rtl: "Right to left"
+        }
+    }
+}
+
 /// The dialect for notes whose front matter names none (SPEC "Schema blocks").
 enum SQLDialect: String, Codable, CaseIterable, Sendable {
     case postgresql13 = "postgresql 13", postgresql14 = "postgresql 14", postgresql15 = "postgresql 15", postgresql16 = "postgresql 16", postgresql17 = "postgresql 17"
@@ -47,6 +60,8 @@ struct EditorSettings: Codable, Equatable, Sendable {
     /// shows, nil for automatic (M14.22).
     var calcNotation = true
     var calcPlaces: Int?
+    /// The direction of notes whose front matter names none (M24.351).
+    var textDirection = TextDirection.auto
 }
 
 /// The Mac's region as a BCP 47 tag, its number marks, which System Settings may set apart from

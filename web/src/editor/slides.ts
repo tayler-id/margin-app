@@ -55,6 +55,8 @@ export function slideAt(slides: readonly SlideRange[], pos: number): number {
 export interface SlidesHost {
   render(text: string): Promise<Node[]>;
   profile(): ProfileName;
+  /** The note's direction when it is set one way, or undefined for Automatic (M24.351). */
+  direction(): "ltr" | "rtl" | undefined;
   notice(text: string): void;
 }
 
@@ -96,6 +98,8 @@ function present(view: EditorView, shown: SlidesHost, text: string, slides: read
   frame.className = "slide-frame";
   const slide = document.createElement("article");
   slide.className = "preview slide";
+  const direction = shown.direction();
+  if (direction) slide.dir = direction;
   const count = document.createElement("div");
   count.className = "slide-count";
   frame.append(slide, count);

@@ -1,7 +1,7 @@
 import type { RenderedHTML } from "./bridge/protocol";
 import { sheetFor } from "./editor/answers";
 import { titleOf } from "./editor/wikilinks";
-import type { Profile } from "./bridge/protocol";
+import type { Profile, TextDirection } from "./bridge/protocol";
 import { createMarkdown } from "./flavors/profiles";
 import { captionImages, resolveImages } from "./preview/images";
 import { highlightCode, renderMath, renderMermaid } from "./preview/post-render";
@@ -36,16 +36,17 @@ const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&am
  * flavor, sanitized, with math, code and diagrams drawn, task boxes disabled, and the preview's
  * styles inline. Images point at margin-file URLs, which native turns into data URLs.
  */
-export async function renderDocument(noteId: string, text: string, profile: Profile): Promise<RenderedHTML> {
+export async function renderDocument(noteId: string, text: string, profile: Profile, direction: TextDirection = "auto"): Promise<RenderedHTML> {
   const holder = document.createElement("div");
   renderWithLines(createMarkdown(profile), text, holder);
   annotateAnswers(holder, sheetFor(text));
   for (const element of holder.querySelectorAll("[data-source-line]")) element.removeAttribute("data-source-line");
   resolveImages(holder, noteId);
   captionImages(holder);
-  markDirections(holder);
+  // M24.351: a note set one way reads that way throughout, and only Automatic reads each block.
+  if (direction === "auto") markDirections(holder);
   await Promise.all([renderMath(holder), highlightCode(holder), renderMermaid(holder)]);
   const title = titleOf(noteId).title;
-  const html = `<!doctype html><html lang="en" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style></head><body><article class="preview">${holder.innerHTML}</article></body></html>`;
+  const html = `<!doctype html><html lang="en" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style></head><body><article class="preview"${direction === "auto" ? "" : ` dir="${direction}"`}>${holder.innerHTML}</article></body></html>`;
   return { title, html, text: plainText(text, profile) };
 }

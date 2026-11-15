@@ -2,6 +2,7 @@ import { load } from "js-yaml";
 import type { MarkdownIt, StateBlock } from "markdown-it";
 import { profileNames, type ProfileName } from "./names";
 import { dialectName, parseDialect, type Dialect } from "../schema/dialects";
+import type { TextDirection } from "../bridge/protocol";
 
 const fence = /^(---|\+\+\+)[ \t]*\r?\n([\s\S]*?)\r?\n\1[ \t]*(?:\r?\n|$)/;
 
@@ -105,6 +106,25 @@ export function headingDividerOf(text: string): number | undefined {
     }
   }
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 6 ? value : undefined;
+}
+
+/** The direction a note's `dir` property names, auto, ltr or rtl, or `fallback` (M24.351). */
+export function textDirectionOf(text: string, fallback: TextDirection): TextDirection {
+  const front = split(text);
+  if (!front) return fallback;
+  let value: unknown;
+  if (front.kind === "toml") {
+    value = /^dir[ \t]*=[ \t]*["']([^"'\n]+)["'][ \t]*$/m.exec(front.body)?.[1];
+  } else {
+    try {
+      const data = load(front.body);
+      value = typeof data === "object" && data !== null ? (data as Record<string, unknown>).dir : undefined;
+    } catch {
+      return fallback;
+    }
+  }
+  const named = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return named === "auto" || named === "ltr" || named === "rtl" ? named : fallback;
 }
 
 /** Front matter on the first line renders nothing. */

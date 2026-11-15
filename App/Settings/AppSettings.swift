@@ -34,14 +34,14 @@ final class MemorySettings: SettingsStorage {
 
     /// One editor setting the user changed in Settings.
     enum EditorSetting: Equatable, Sendable {
-        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), typewriter(Bool), lineHeight(Double), paragraphSpacing(Double), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?)
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), typewriter(Bool), lineHeight(Double), paragraphSpacing(Double), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?), textDirection(TextDirection)
     }
 
     /// Every editor setting, as the page receives them.
     var editor: EditorSettings {
         EditorSettings(
             profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck,
-            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, typewriter: typewriter, lineHeight: lineHeight, paragraphSpacing: paragraphSpacing, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces
+            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, typewriter: typewriter, lineHeight: lineHeight, paragraphSpacing: paragraphSpacing, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces, textDirection: textDirection
         )
     }
 
@@ -62,6 +62,7 @@ final class MemorySettings: SettingsStorage {
         case .lineHeight(let height): lineHeight = height
         case .paragraphSpacing(let space): paragraphSpacing = space
         case .sqlDialect(let dialect): sqlDialect = dialect
+        case .textDirection(let direction): textDirection = direction
         }
     }
 
@@ -254,6 +255,12 @@ final class MemorySettings: SettingsStorage {
     var pdfFooter: String {
         get { defaults.string(forKey: "pdfFooter") ?? "" }
         set { defaults.set(newValue, forKey: "pdfFooter") }
+    }
+
+    /// Settings' Text direction (M24.351).
+    var textDirection: TextDirection {
+        get { defaults.string(forKey: "textDirection").flatMap(TextDirection.init(rawValue:)) ?? .auto }
+        set { defaults.set(newValue.rawValue, forKey: "textDirection") }
     }
 
     /// The panel size the user last resized to, or nil before any resize.

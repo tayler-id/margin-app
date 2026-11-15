@@ -9,6 +9,9 @@ export const editorModes = ["edit", "split", "preview"] as const;
 export type EditorMode = (typeof editorModes)[number];
 export const fontFamilies = ["system", "monospaced", "serif"] as const;
 export type FontFamily = (typeof fontFamilies)[number];
+/** Settings' Text direction (M24.351). */
+export const textDirections = ["auto", "ltr", "rtl"] as const;
+export type TextDirection = (typeof textDirections)[number];
 export const saveOutcomes = ["written", "unchanged", "stale", "readOnly", "failed"] as const;
 export type SaveOutcome = (typeof saveOutcomes)[number];
 
@@ -177,6 +180,8 @@ export interface EditorSettings {
   paragraphSpacing: number;
   /** The SQL dialect for notes whose front matter names none. */
   sqlDialect: string;
+  /** The direction of notes whose front matter names none, absent for Automatic (M24.351). */
+  textDirection?: TextDirection;
   /** The Mac's region, which answers in calc scopes are read and written in (M14.14). */
   region: CalcRegion;
   /** Whether a large answer shows in notation, as 1.5M, and every answer's decimal places, absent for automatic (M14.22). */
@@ -600,6 +605,7 @@ function settings(r: Reader): EditorSettings {
   };
   if (r.has("maxLineWidth")) decoded.maxLineWidth = r.wholeNumber("maxLineWidth");
   if (r.has("calcPlaces")) decoded.calcPlaces = r.wholeNumber("calcPlaces");
+  if (r.has("textDirection")) decoded.textDirection = r.oneOf("textDirection", textDirections);
   return r.done(decoded);
 }
 

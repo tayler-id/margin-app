@@ -153,6 +153,18 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).pdfTemplate, "Serif")
     }
 
+    /// M24.351: notes run as their letters say until the user picks a direction, and a stored
+    /// value Margin does not know reads as Automatic.
+    func testTheTextDirectionStartsAutomaticAndReachesThePage() {
+        let storage = MemorySettings()
+        XCTAssertEqual(AppSettings(defaults: storage).textDirection, .auto)
+        XCTAssertEqual(AppSettings(defaults: storage).editor.textDirection, .auto)
+        AppSettings(defaults: storage).apply(.textDirection(.rtl))
+        XCTAssertEqual(AppSettings(defaults: storage).editor.textDirection, .rtl)
+        storage.set("sideways", forKey: "textDirection")
+        XCTAssertEqual(AppSettings(defaults: storage).textDirection, .auto)
+    }
+
     func testAnAttachmentsFolderNameIsOneFolderAtTheTop() {
         XCTAssertEqual(AttachmentsFolder.validated("  images "), "images")
         XCTAssertEqual(AttachmentsFolder.validated("Pasted images"), "Pasted images")
