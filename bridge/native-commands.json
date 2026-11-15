@@ -308,6 +308,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.exportNotesFolder",
+    "place" : "panel",
+    "title" : "Export Notes Folder…"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "p",
         "mods" : [

@@ -2241,6 +2241,24 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes, mentions: mentions)))
     }
 
+    /// Export Notes Folder… (M24.28): the open note is saved first, then every note Margin lists
+    /// and every file inside the folder a note links to or shows go to `destination`, off the main actor.
+    func exportFolder(to destination: URL) async throws -> FolderExport.Outcome {
+        guard let store, let folder else { return FolderExport.Outcome(notes: 0, files: 0, leftOut: 0) }
+        await flush()
+        var assets = Set<String>()
+        for meta in notes where !meta.isPlaceholder {
+            guard let note = try? await store.peek(meta.id) else { continue }
+            for (_, target) in await index.resolvedLinks(in: note.text, of: meta.id) {
+                if case .file(let path) = target { assets.insert(path) }
+            }
+        }
+        let paths = notes.map(\.id.relativePath).sorted()
+        let named = assets.sorted()
+        let trash = trashItem
+        return try await Task.detached { try FolderExport.write(notes: paths, assets: named, from: folder, to: destination, trash: trash) }.value
+    }
+
     /// The time zone a restored note's name gives its backup's time in. Tests fix it.
     var backupTimeZone = TimeZone.current
 

@@ -537,6 +537,19 @@ import OSLog
         }
     }
 
+    /// Export Notes Folder…: a save panel for a folder named for the notes folder, then a notice (M24.28).
+    @objc func exportNotesFolder(_ sender: Any?) {
+        Task {
+            guard let name = model.folder?.lastPathComponent, let url = await FolderExportPanel.ask(name: name, over: panel.panel) else { return }
+            do {
+                let outcome = try await model.exportFolder(to: url)
+                _ = try? await editor.send(.notice(Notice(text: FolderExport.words(outcome))))
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: "Could not export the notes folder. \(error.localizedDescription)")))
+            }
+        }
+    }
+
     /// Export Diagram…: the diagram at the caret as an SVG or a PNG, through a save panel (M24.14).
     @objc func exportDiagram(_ sender: Any?) {
         Task {

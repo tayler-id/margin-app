@@ -48,6 +48,7 @@ import AppKit
         note.addItem(withTitle: "Import…", action: #selector(AppDelegate.importDocument(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Export…", action: #selector(AppDelegate.exportNote(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Export Diagram…", action: #selector(AppDelegate.exportDiagram(_:)), keyEquivalent: "")
+        note.addItem(withTitle: "Export Notes Folder…", action: #selector(AppDelegate.exportNotesFolder(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Print…", action: #selector(AppDelegate.printNote(_:)), keyEquivalent: "p")
         note.addItem(.separator())
         note.addItem(withTitle: "Rename Tag…", action: #selector(AppDelegate.renameTag(_:)), keyEquivalent: "")
