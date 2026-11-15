@@ -16,6 +16,7 @@ const headings = [1, 2, 3, 4, 5, 6].map((level) => row(`heading${level}`, `Headi
 export const noteCommands: readonly CommandSpec[] = [
   { id: "note.properties" as CommandId, title: "Properties", place: "editor", owner: "web", group: "Note", defaultKeys: [] },
   { id: "note.newFromTemplate" as CommandId, title: "New Note from Template…", place: "editor", owner: "web", group: "Note", defaultKeys: [] },
+  { id: "note.merge" as CommandId, title: "Merge Note Into…", place: "editor", owner: "web", group: "Note", defaultKeys: [] },
 ];
 
 /** Commands over a note's connection. They have no default key, so they live in the palette. */

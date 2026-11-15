@@ -556,6 +556,7 @@ enum WebToNative: Equatable, Sendable {
     case pasteImage(PasteImage)
     case renameHeading(RenameHeading)
     case moveSection(MoveSection)
+    case mergeNote(MergeNote)
     case renameSchemaName(RenameSchemaName)
     case perf(Perf)
     case listNotes
@@ -635,6 +636,13 @@ struct MoveSection: Codable, Equatable, Sendable {
     var to: Int
     var body: String
     var headings: [String]
+}
+
+/// Asks to merge the open note into `into` (M24.181). Native saves it, asks, and opens `into` after.
+struct MergeNote: Codable, Equatable, Sendable {
+    var id: NoteID
+    var epoch: Int
+    var into: NoteID
 }
 
 /// Whether a schema rename changes a table's name or one of its columns'.
@@ -951,6 +959,7 @@ extension WebToNative: Codable {
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "renameHeading": self = .renameHeading(try decodeStrict(RenameHeading.self, from: decoder, envelope: ["type"]))
         case "moveSection": self = .moveSection(try decodeStrict(MoveSection.self, from: decoder, envelope: ["type"]))
+        case "mergeNote": self = .mergeNote(try decodeStrict(MergeNote.self, from: decoder, envelope: ["type"]))
         case "renameSchemaName": self = .renameSchemaName(try decodeStrict(RenameSchemaName.self, from: decoder, envelope: ["type"]))
         case "perf": self = .perf(try decodeStrict(Perf.self, from: decoder, envelope: ["type"]))
         case "paletteClosed": self = .paletteClosed(try decodeStrict(PaletteClosed.self, from: decoder, envelope: ["type"]))
@@ -1001,6 +1010,7 @@ extension WebToNative: Codable {
         case .pasteImage: "pasteImage"
         case .renameHeading: "renameHeading"
         case .moveSection: "moveSection"
+        case .mergeNote: "mergeNote"
         case .renameSchemaName: "renameSchemaName"
         case .perf: "perf"
         case .listNotes: "listNotes"
@@ -1042,6 +1052,7 @@ extension WebToNative: Codable {
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .renameHeading(let payload): try payload.encode(to: encoder)
         case .moveSection(let payload): try payload.encode(to: encoder)
+        case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
         case .listNotes, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break

@@ -1,8 +1,10 @@
 import Foundation
 
 /// Points the links in one note's text at a renamed note's new name. Wikilinks keep their heading,
-/// alias and embed mark, and relative `.md` links keep their folder, fragment and encoding. Links
-/// inside code spans and fenced code blocks stay as written.
+/// alias and embed mark, and relative `.md` links keep their folder, fragment and encoding. When
+/// the new note is in another folder, as after a merge (M24.181), a wikilink names it as its own
+/// links would and a relative link's path is written from the note that holds it. Links inside
+/// code spans and fenced code blocks stay as written.
 enum LinkRewrite {
     struct Result: Equatable, Sendable {
         let text: String
@@ -23,7 +25,7 @@ enum LinkRewrite {
                 let split = inner.firstIndex { $0 == "#" || $0 == "|" } ?? inner.endIndex
                 let target = String(inner[..<split])
                 if LinkRoute.wikilink(target, among: before) == old {
-                    output += "[[" + wikilinkTarget(target, to: new, after: after) + inner[split...] + "]]"
+                    output += "[[" + wikilinkTarget(target, from: old, to: new, after: after) + inner[split...] + "]]"
                     count += 1
                     i = end + 2
                     continue
@@ -31,7 +33,7 @@ enum LinkRewrite {
             }
             if !code[i], chars[i] == "]", i + 1 < chars.count, chars[i + 1] == "(", let destination = destination(chars, from: i + 2) {
                 if case .note(let id) = LinkRoute.decide(destination.href, from: note), id.relativePath.lowercased() == old.relativePath.lowercased() {
-                    let href = rewritten(destination.href, to: new, encoded: !destination.angled)
+                    let href = rewritten(destination.href, in: note, from: old, to: new, encoded: !destination.angled)
                     output += "](" + (destination.angled ? "<\(href)>" : href)
                     count += 1
                     i = destination.end
@@ -73,14 +75,16 @@ enum LinkRewrite {
     }
 
     /// The new target for a wikilink that named the renamed note: the same form, a bare title or a
-    /// path, with or without ".md", or the full path when a bare title would name another note.
-    private static func wikilinkTarget(_ target: String, to new: NoteID, after: [NoteMeta]) -> String {
+    /// path, with or without ".md", or the full path when a bare title would name another note. A
+    /// folder the link named is kept only when the note stayed in it.
+    private static func wikilinkTarget(_ target: String, from old: NoteID, to new: NoteID, after: [NoteMeta]) -> String {
         let core = target.trimmingCharacters(in: .whitespaces)
         let withExtension = core.lowercased().hasSuffix(".md")
         let newPath = withExtension ? new.relativePath : String(new.relativePath.dropLast(3))
         let newName = (newPath as NSString).lastPathComponent
-        let folder = core.lastIndex(of: "/").map { String(core[...$0]) } ?? ""
-        let candidate = folder + newName
+        let stayed = folder(of: old) == folder(of: new)
+        let kept = stayed ? (core.lastIndex(of: "/").map { String(core[...$0]) } ?? "") : ""
+        let candidate = kept + newName
         return LinkRoute.wikilink(candidate, among: after) == new ? candidate : newPath
     }
 
@@ -88,15 +92,24 @@ enum LinkRewrite {
     /// the destination early, so they are escaped.
     static let destinationAllowed = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/() "))
 
-    /// `href` with its last path segment replaced by the new file name, keeping the folder and the
-    /// fragment or query.
-    private static func rewritten(_ href: String, to new: NoteID, encoded: Bool) -> String {
+    /// `href`, written in `note`, with its last path segment replaced by the new file name,
+    /// keeping the folder and the fragment or query. When the new note is in another folder, the
+    /// path is written from `note`'s folder.
+    private static func rewritten(_ href: String, in note: NoteID, from old: NoteID, to new: NoteID, encoded: Bool) -> String {
         let end = href.firstIndex { $0 == "#" || $0 == "?" } ?? href.endIndex
+        if folder(of: old) != folder(of: new) {
+            let path = NoteMerge.relative(from: folder(of: note), to: new.relativePath)
+            return (encoded ? NoteMerge.encode(path) : path) + href[end...]
+        }
         let path = href[..<end]
-        let folder = path.lastIndex(of: "/").map { String(path[...$0]) } ?? ""
+        let kept = path.lastIndex(of: "/").map { String(path[...$0]) } ?? ""
         let name = (new.relativePath as NSString).lastPathComponent
         let segment = encoded ? (name.addingPercentEncoding(withAllowedCharacters: destinationAllowed) ?? name) : name
-        return folder + segment + href[end...]
+        return kept + segment + href[end...]
+    }
+
+    private static func folder(of id: NoteID) -> String {
+        (id.relativePath as NSString).deletingLastPathComponent
     }
 
     /// True for each character inside a fenced code block or an inline code span.

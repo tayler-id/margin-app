@@ -36,6 +36,7 @@ import { shiftTab, tab } from "./tab";
 import { tableCommands } from "./table-commands";
 import { tabCommands } from "./tabs";
 import { pinReference, unpinReference } from "./reference-list";
+import { mergeNote } from "./merge-note";
 import { moveSection } from "./move-section";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
@@ -131,6 +132,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "schema.rename": { run: renameSchemaName },
   "schema.review": { run: reviewSchemaNote },
   "note.properties": { run: openPropertiesSheet },
+  "note.merge": { run: mergeNote },
   ...Object.fromEntries(Object.entries(tableCommands).map(([id, run]) => [id, { run: editing(run) }])),
 };
 

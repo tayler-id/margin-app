@@ -142,6 +142,7 @@ final class EditorContainerView: NSView {
     /// Asks the user for a heading's new name and answers the open note's edits (M16.8).
     var onRenameHeading: ((RenameHeading) async -> HeadingRenamed)?
     var onMoveSection: ((MoveSection) async -> HeadingRenamed)?
+    var onMergeNote: ((MergeNote) async -> Void)?
     /// Renames a table or a column across notes and answers the open note's edits (M22.5).
     var onRenameSchemaName: ((RenameSchemaName) async -> SchemaNameRenamed)?
     /// The notes folder, which margin-file:// serves from.
@@ -259,6 +260,8 @@ final class EditorContainerView: NSView {
                 } catch {
                     return (nil, error.localizedDescription)
                 }
+            case .mergeNote(let request):
+                await onMergeNote?(request)
             case .moveSection(let request):
                 let reply = await onMoveSection?(request) ?? HeadingRenamed(edits: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

@@ -10,19 +10,13 @@ import AppKit
         let buttons: [String]
     }
 
-    static let named = 5
-
     static func text(_ question: AppModel.SectionMoveQuestion) -> Text {
         let moves = "\"\(question.heading)\" and what is under it move to \(question.note)."
         guard question.links > 0 else {
             return Text(message: "Move Section to New Note", detail: "\(moves) No links point into it.", buttons: ["Move", "Cancel"])
         }
-        let links = question.links == 1 ? "1 link" : "\(question.links) links"
-        let notes = question.notes.count == 1 ? "1 note" : "\(question.notes.count) notes"
-        let verb = question.links == 1 ? "points" : "point"
-        let rest = question.notes.count - named
-        let listed = question.notes.prefix(named).map { "\($0.title) \($0.count)" } + (rest > 0 ? [rest == 1 ? "and 1 more note" : "and \(rest) more notes"] : [])
-        return Text(message: "Move Section to New Note", detail: "\(moves) \(links) in \(notes) \(verb) into it: \(listed.joined(separator: ", ")).", buttons: ["Move and Update Links", "Move Only", "Cancel"])
+        let counted = LinkCountWords.counted(question.notes)
+        return Text(message: "Move Section to New Note", detail: "\(moves) \(counted) into it: \(LinkCountWords.listed(question.notes)).", buttons: ["Move and Update Links", "Move Only", "Cancel"])
     }
 
     /// Shows the question as a sheet on `window`. Nil for Cancel or Esc.

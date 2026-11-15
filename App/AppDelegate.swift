@@ -290,6 +290,9 @@ import OSLog
         editor.onMoveSection = { [model, panel] request in
             await model.moveSection(request) { question in await MoveSectionSheet.ask(question, over: panel.panel) }
         }
+        editor.onMergeNote = { [model, panel] request in
+            await model.mergeNote(request) { question in await MergeNoteSheet.ask(question, over: panel.panel) }
+        }
         editor.onRenameSchemaName = { [model, panel] request in
             await model.renameSchemaName(request) { question in await LinkUpdateAlert.ask(question, over: panel.panel) }
         }

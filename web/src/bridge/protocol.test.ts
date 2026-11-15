@@ -116,6 +116,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   openWikiLink: { type: "openWikiLink", target: "Groceries", create: true },
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
   renameHeading: { type: "renameHeading", id: "Journal/Café.md", epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10 },
+  mergeNote: { type: "mergeNote", id: "Notes/Harbour.md", epoch: 3, into: "Plan.md" },
   moveSection: { type: "moveSection", id: "Notes/Harbour.md", epoch: 3, text: "# Harbour\n\n## Sizes\n\nForty.\n", from: 11, to: 28, body: "# Sizes\n\nForty.\n", headings: ["Sizes"] },
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },

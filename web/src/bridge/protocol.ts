@@ -278,6 +278,8 @@ export type WebToNative =
   /** Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as the page holds it (M16.8). */
   | { type: "renameHeading"; id: NoteId; epoch: number; text: string; from: number; to: number }
   | { type: "moveSection"; id: NoteId; epoch: number; text: string; from: number; to: number; body: string; headings: string[] }
+  /** Asks native to merge the open note into `into`, which it saves, asks about and opens after (M24.181). */
+  | { type: "mergeNote"; id: NoteId; epoch: number; into: NoteId }
   // M22.5: a table or a column of the open note gets a new name. The reply is the open note's edits, as renameHeading's is.
   | { type: "renameSchemaName"; id: NoteId; epoch: number; text: string; kind: "table" | "column"; table: string; from: string; to: string }
   | { type: "perf"; name: string; ms: number }
@@ -733,6 +735,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), from: r.wholeNumber("from"), to: r.wholeNumber("to") });
     case "moveSection":
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), from: r.wholeNumber("from"), to: r.wholeNumber("to"), body: r.string("body"), headings: r.strings("headings") });
+    case "mergeNote":
+      return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), into: r.string("into") });
     case "renameSchemaName":
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), text: r.string("text"), kind: r.oneOf("kind", renameKinds), table: r.string("table"), from: r.string("from"), to: r.string("to") });
     case "perf":

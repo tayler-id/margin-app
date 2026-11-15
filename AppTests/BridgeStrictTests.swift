@@ -106,6 +106,17 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(reply as? NSDictionary, ["edits": [["from": 11, "to": 28, "insert": "[[Sizes]]\n"]]])
     }
 
+    /// M24.181: a merge goes to the model's merge, and the page hears no reply.
+    func testAMergeReachesTheMerge() async {
+        let host = host()
+        var merges: [MergeNote] = []
+        host.onMergeNote = { merges.append($0) }
+        let (reply, error) = await host.receive(["type": "mergeNote", "id": "Notes/Harbour.md", "epoch": 3, "into": "Plan.md"])
+        XCTAssertNil(error)
+        XCTAssertNil(reply)
+        XCTAssertEqual(merges, [MergeNote(id: NoteID(relativePath: "Notes/Harbour.md"), epoch: 3, into: NoteID(relativePath: "Plan.md"))])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

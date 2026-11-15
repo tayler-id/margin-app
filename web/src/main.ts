@@ -22,6 +22,7 @@ import { TabRow, connectTabs } from "./editor/tabs";
 import { ReferencePane } from "./editor/reference";
 import { connectSectionMove } from "./editor/move-section";
 import { connectReference, referencePicker } from "./editor/reference-list";
+import { connectMerge, mergePicker } from "./editor/merge-note";
 import { connectSchema } from "./editor/import-schema";
 import { connectQuery, runSqlBlock } from "./editor/query";
 import { connectHeadingRename } from "./editor/heading-rename";
@@ -594,6 +595,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       findInNote,
       outlineInNote,
       referencePicker,
+      mergePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
       selectionPopover,
@@ -674,6 +676,10 @@ const referencePane = new ReferencePane({
   focus: () => view.focus(),
 });
 connectReference(referencePane);
+connectMerge({
+  rows: () => referencePane.rows(),
+  merge: (into) => void post({ type: "mergeNote", id: current.id, epoch: current.epoch, into }),
+});
 document.body.append(counts);
 const scrollSync = new ScrollSync(view, preview, () => panes.dataset.mode === "split");
 

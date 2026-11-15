@@ -1610,8 +1610,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let counted = own(planned)
         let others = await store.sectionLinkUpdates(origin: origin, moved: request.headings, to: planned, among: listed(planned), except: origin)
         let title = { (id: NoteID) in self.notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension }
-        var counts = others.map { LinkCount(title: title($0.note), count: $0.count) } + (counted.isEmpty ? [] : [LinkCount(title: title(origin), count: counted.count)])
-        counts.sort { $0.count != $1.count ? $0.count > $1.count : $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        let counts = Self.mostFirst(others.map { LinkCount(title: title($0.note), count: $0.count) } + (counted.isEmpty ? [] : [LinkCount(title: title(origin), count: counted.count)]))
         guard let answer = await ask(SectionMoveQuestion(heading: heading, note: file, notes: counts)) else { return none }
         // The moved text's links to headings that stayed name the open note.
         let body = SectionMove.outward(request.body, origin: origin, moved: request.headings, among: listed(planned))
@@ -1650,6 +1649,93 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let link = LinkRoute.wikilinkText(for: new, among: listed(new))
         edits.append(HeadingRewrite.Edit(from: request.from, to: request.to, insert: link + tail))
         return HeadingRenamed(edits: edits.sorted { $0.from < $1.from })
+    }
+
+    /// What the user is asked before the open note merges into another (M24.181): both notes'
+    /// titles, and each note whose links point at the open note, by title with how many, most first.
+    struct MergeQuestion: Equatable, Sendable {
+        let source: String
+        let target: String
+        let notes: [LinkCount]
+        var links: Int { notes.reduce(0) { $0 + $1.count } }
+    }
+
+    /// Merges the open note into `request.into` (M24.181). It saves the open note, counts the links
+    /// to it, asks, then writes its text at the end of the target after a snapshot, and only when the
+    /// target is unchanged since Margin read it. The open note goes to the Trash, the target opens,
+    /// and every link to the open note points at the target.
+    func mergeNote(_ request: MergeNote, ask: (MergeQuestion) async -> Bool) async {
+        let source = request.id
+        let target = request.into
+        guard let store, source == openNote, request.epoch == epoch, target != source, notes.contains(where: { $0.id == target }) else { return }
+        let title = { (id: NoteID) in self.notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension }
+        let say = { (text: String) async in _ = try? await self.editor.send(.notice(Notice(text: text))) }
+        if await flush()?.outcome == .failed {
+            await say("Margin could not save \(title(source)), so nothing was merged.")
+            return
+        }
+        let read = await store.renameSources([source, target])
+        guard let from = read.first(where: { $0.note == source }) else {
+            await say("\(title(source)) opens read-only or could not be read, so nothing was merged.")
+            return
+        }
+        guard let into = read.first(where: { $0.note == target }) else {
+            await say("\(title(target)) opens read-only or could not be read, so nothing was merged.")
+            return
+        }
+        let before = notes
+        let after = notes.filter { $0.id != source }
+        let own = LinkRewrite.rewrite(into.text, in: target, from: source, to: target, before: before, after: after)
+        let others = await store.linkUpdates(from: source, to: target, before: before, after: after).filter { $0.note != target }
+        let counts = Self.mostFirst(others.map { LinkCount(title: title($0.note), count: $0.count) } + (own.count == 0 ? [] : [LinkCount(title: title(target), count: own.count)]))
+        guard await ask(MergeQuestion(source: title(source), target: title(target), notes: counts)) else { return }
+        // The merged text's links to itself by name point at the target, and its relative paths start from the target's folder.
+        let moved = LinkRewrite.rewrite(from.text, in: source, from: source, to: target, before: before, after: after).text
+        let folder = { (id: NoteID) in (id.relativePath as NSString).deletingLastPathComponent }
+        let merged = NoteMerge.joined(own.text, NoteMerge.rebase(moved, from: folder(source), to: folder(target)))
+        do {
+            guard try await store.apply(NoteStore.LinkUpdate(note: target, text: merged, count: own.count, shape: into.shape, digest: into.digest)) else {
+                await say("\(title(target)) changed on disk meanwhile, so nothing was merged.")
+                return
+            }
+        } catch {
+            log.error("could not write the merge into \(target.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            await say("Margin could not write \(title(target)), so nothing was merged.")
+            return
+        }
+        let sourceTitle = title(source)
+        do {
+            _ = try await store.trash(source)
+        } catch {
+            log.error("could not move the merged \(source.relativePath, privacy: .public) to the Trash: \(String(describing: error), privacy: .public)")
+            await say("Margin merged \(sourceTitle) into \(title(target)) but could not move \(sourceTitle) to the Trash.")
+        }
+        log.notice("merged \(source.relativePath, privacy: .public) into \(target.relativePath, privacy: .public)")
+        history.moved(source, to: target)
+        if definitionsNote == source.relativePath { settings.calcDefinitions = target.relativePath }
+        // The store refuses a save of the trashed note, so opening the target cannot bring it back.
+        await open(target)
+        // Tabs and the reference pane that held the merged note hold the target.
+        _ = try? await editor.send(.noteMoved(NoteMoved(from: source, to: target)))
+        var written = [source, target].map { store.root.appendingPathComponent($0.relativePath).path }
+        var skipped = 0
+        for update in others {
+            do {
+                if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) } else { skipped += 1 }
+            } catch {
+                skipped += 1
+                log.error("could not update links in \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+        }
+        if skipped > 0 {
+            await say(skipped == 1 ? "1 note changed on disk meanwhile and still links to \(sourceTitle)." : "\(skipped) notes changed on disk meanwhile and still link to \(sourceTitle).")
+        }
+        await apply(FolderEvents(paths: written, rescan: false), from: store)
+    }
+
+    /// Link counts with the most first, and notes with as many by title.
+    static func mostFirst(_ counts: [LinkCount]) -> [LinkCount] {
+        counts.sorted { $0.count != $1.count ? $0.count > $1.count : $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     /// What the user is asked before a table's or a column's new name goes to other notes: how

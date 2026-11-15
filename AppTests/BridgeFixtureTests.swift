@@ -102,6 +102,7 @@ final class BridgeFixtureTests: XCTestCase {
             "openLink": .openLink(OpenLink(href: "https://commonmark.org/help/")),
             "openWikiLink": .openWikiLink(OpenWikiLink(target: "Groceries", create: true)),
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
+            "mergeNote": .mergeNote(MergeNote(id: NoteID(relativePath: "Notes/Harbour.md"), epoch: 3, into: NoteID(relativePath: "Plan.md"))),
             "moveSection": .moveSection(MoveSection(id: NoteID(relativePath: "Notes/Harbour.md"), epoch: 3, text: "# Harbour\n\n## Sizes\n\nForty.\n", from: 11, to: 28, body: "# Sizes\n\nForty.\n", headings: ["Sizes"])),
             "renameHeading": .renameHeading(RenameHeading(id: NoteID(relativePath: "Journal/Café.md"), epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10)),
             "renameSchemaName": .renameSchemaName(RenameSchemaName(id: cafe, epoch: 3, text: "```sql\nCREATE TABLE users (id uuid);\n```\n", kind: .table, table: "users", from: "users", to: "people")),
