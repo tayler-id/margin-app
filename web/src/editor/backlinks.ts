@@ -1,14 +1,24 @@
-import type { BacklinkNote } from "../bridge/protocol";
+import type { BacklinkNote, MentionNote } from "../bridge/protocol";
+
+/** The button's words: the notes that link here, the notes that mention the open note, or both. */
+export function backlinksLabel(links: number, mentions: number): string {
+  const linked = links === 1 ? "1 note links here" : `${links.toLocaleString()} notes link here`;
+  if (mentions === 0) return linked;
+  if (links === 0) return mentions === 1 ? "1 note mentions this" : `${mentions.toLocaleString()} notes mention this`;
+  return `${linked}, ${mentions.toLocaleString()} ${mentions === 1 ? "mentions" : "mention"} this`;
+}
 
 /**
  * The footer's "3 notes link here" and its list (M16.2). The button shows the notes that link to
  * the open note, a click lists them above the footer, the arrow keys choose one, and Enter or a
- * click opens it. Esc closes the list and gives the keys back to the editor.
+ * click opens it. Esc closes the list and gives the keys back to the editor. The notes that name
+ * the open note without a link follow under their own kicker, each with its count (M24.22).
  */
 export class BacklinksFooter {
   readonly button = document.createElement("button");
   private list: HTMLElement | null = null;
   private notes: readonly BacklinkNote[] = [];
+  private mentions: readonly MentionNote[] = [];
   private chosen = 0;
 
   constructor(
@@ -21,19 +31,25 @@ export class BacklinksFooter {
     this.button.addEventListener("click", () => (this.list === null ? this.show() : this.close()));
   }
 
-  /** The notes that link to `id`, kept only while `id` is the open note. */
-  set(id: string, open: string, notes: readonly BacklinkNote[]): void {
+  /** The notes that link to `id` and those that mention it, kept only while `id` is the open note. */
+  set(id: string, open: string, notes: readonly BacklinkNote[], mentions: readonly MentionNote[]): void {
     if (id !== open) return;
     this.close();
     this.notes = notes;
-    this.button.hidden = notes.length === 0;
-    this.button.textContent = notes.length === 1 ? "1 note links here" : `${notes.length.toLocaleString()} notes link here`;
+    this.mentions = mentions;
+    this.button.hidden = notes.length === 0 && mentions.length === 0;
+    this.button.textContent = backlinksLabel(notes.length, mentions.length);
+  }
+
+  private get entries(): readonly BacklinkNote[] {
+    return [...this.notes, ...this.mentions];
   }
 
   /** Another note opened, whose backlinks native sends when it has any. */
   clear(): void {
     this.close();
     this.notes = [];
+    this.mentions = [];
     this.button.hidden = true;
   }
 
@@ -43,7 +59,13 @@ export class BacklinksFooter {
     list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", "Notes that link here");
     list.tabIndex = -1;
-    this.notes.forEach((note, index) => {
+    this.entries.forEach((note, index) => {
+      if (index === this.notes.length) {
+        const kicker = document.createElement("div");
+        kicker.className = "backlinks-kicker";
+        kicker.textContent = "Unlinked mentions";
+        list.append(kicker);
+      }
       const row = document.createElement("div");
       row.setAttribute("role", "option");
       const title = document.createElement("span");
@@ -55,6 +77,13 @@ export class BacklinksFooter {
         folder.className = "backlinks-folder";
         folder.textContent = note.folder;
         row.append(folder);
+      }
+      const mention = this.mentions[index - this.notes.length];
+      if (mention !== undefined) {
+        const count = document.createElement("span");
+        count.className = "backlinks-count";
+        count.textContent = mention.count.toLocaleString();
+        row.append(count);
       }
       row.addEventListener("mousedown", (event) => event.preventDefault());
       row.addEventListener("click", () => this.choose(index));
@@ -81,14 +110,15 @@ export class BacklinksFooter {
   }
 
   private mark(index: number): void {
-    if (this.list === null || this.notes.length === 0) return;
-    this.chosen = Math.min(Math.max(index, 0), this.notes.length - 1);
-    [...this.list.children].forEach((row, at) => row.setAttribute("aria-selected", String(at === this.chosen)));
-    this.list.children[this.chosen]?.scrollIntoView({ block: "nearest" });
+    const options = this.list === null ? [] : [...this.list.querySelectorAll('[role="option"]')];
+    if (options.length === 0) return;
+    this.chosen = Math.min(Math.max(index, 0), options.length - 1);
+    options.forEach((row, at) => row.setAttribute("aria-selected", String(at === this.chosen)));
+    options[this.chosen]?.scrollIntoView({ block: "nearest" });
   }
 
   private choose(index: number): void {
-    const note = this.notes[index];
+    const note = this.entries[index];
     this.close();
     if (note !== undefined) this.open(note.id);
   }

@@ -2184,23 +2184,40 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     /// The open note and the backlinks the page last heard for it (M16.2).
-    private var backlinksSent: (note: NoteID, links: [NoteID])?
+    private var backlinksSent: (note: NoteID, links: [NoteID], mentions: [MentionNote])?
 
     /// The notes that link to the open note, sent after it opens when it has any, since the page
     /// clears its list on every open, and again whenever they change.
     func sendBacklinks() async {
         guard let id = openNote else { return }
         let links = await index.backlinks(to: id)
-        if let sent = backlinksSent, sent.note == id, sent.links == links { return }
+        let mentions = await unlinkedMentions(of: id)
+        if let sent = backlinksSent, sent.note == id, sent.links == links, sent.mentions == mentions { return }
         let opened = backlinksSent?.note != id
-        backlinksSent = (id, links)
-        if opened, links.isEmpty { return }
+        backlinksSent = (id, links, mentions)
+        if opened, links.isEmpty, mentions.isEmpty { return }
         let notes = links.map { link in
             let meta = self.notes.first { $0.id == link }
             let title = meta?.title ?? ((link.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
             return BacklinkNote(id: link, title: title, folder: meta?.folder ?? (link.relativePath as NSString).deletingLastPathComponent)
         }
-        _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes)))
+        _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes, mentions: mentions)))
+    }
+
+    /// The other notes that name `id`'s title outside links, code and front matter, most mentions
+    /// first (M24.22). The index names the notes whose folded text holds the title, and each is read.
+    private func unlinkedMentions(of id: NoteID) async -> [MentionNote] {
+        guard let store else { return [] }
+        let title = notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+        var found: [MentionNote] = []
+        for other in await index.notes(holding: [title]) where other != id {
+            guard let note = try? await store.peek(other) else { continue }
+            let count = UnlinkedMentions.count(of: title, in: note.text)
+            guard count > 0 else { continue }
+            let meta = notes.first { $0.id == other }
+            found.append(MentionNote(id: other, title: meta?.title ?? ((other.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension, folder: meta?.folder ?? (other.relativePath as NSString).deletingLastPathComponent, count: count))
+        }
+        return found.sorted { $0.count != $1.count ? $0.count > $1.count : $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     private func apply(_ events: FolderEvents, from store: NoteStore) async {

@@ -442,10 +442,19 @@ struct NoteHealthReport: Codable, Equatable, Sendable {
     var issues: [HealthIssue]
 }
 
-/// The notes that link to `id`, the open note (M16.2).
+/// The notes that link to `id`, the open note (M16.2), and those that mention it unlinked (M24.22).
 struct Backlinks: Codable, Equatable, Sendable {
     var id: NoteID
     var notes: [BacklinkNote]
+    var mentions: [MentionNote] = []
+}
+
+/// A note that names the open note's title without a link, and how many times (M24.22).
+struct MentionNote: Codable, Equatable, Sendable {
+    var id: NoteID
+    var title: String
+    var folder: String
+    var count: Int
 }
 
 /// A menu-driven editor command. `text` is the query for find and findAndReplace.

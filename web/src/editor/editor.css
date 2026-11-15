@@ -618,6 +618,32 @@ body {
   font-size: 11px;
 }
 
+/* M24.22: the kicker over the notes that mention the open note, and each one's count. */
+.backlinks-kicker {
+  padding: 6px 8px 2px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.backlinks-count {
+  min-width: 16px;
+  color: var(--secondary-label);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.backlinks-folder + .backlinks-count {
+  margin-left: 8px;
+}
+
+.backlinks-title + .backlinks-count {
+  margin-left: auto;
+}
+
 /* M14.15: the total of the calc scope at the caret, or of the selection. A click copies it. */
 .counts-total {
   display: inline-flex;

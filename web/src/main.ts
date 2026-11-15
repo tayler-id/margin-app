@@ -1013,7 +1013,7 @@ connect((message: NativeToWeb) => {
     case "markdownBundle":
       return markdownBundle(current.id, view.state.doc.toString(), activeProfile);
     case "backlinks":
-      backlinks.set(message.id, current.id, message.notes);
+      backlinks.set(message.id, current.id, message.notes, message.mentions);
       return null;
     case "noteHealth":
       if (message.id === current.id) view.dispatch({ effects: setHealth.of({ id: message.id, issues: message.issues }) });

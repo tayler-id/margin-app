@@ -231,7 +231,7 @@ export type NativeToWeb =
   /** Asks for the open note as Markdown with its images pointed at `attachments/`, for Export as Markdown (M15.3). */
   | { type: "markdownBundle" }
   /** The notes that link to `id`, the open note, for the footer (M16.2). */
-  | { type: "backlinks"; id: NoteId; notes: BacklinkNote[] }
+  | { type: "backlinks"; id: NoteId; notes: BacklinkNote[]; mentions: MentionNote[] }
   /** The open note's links that lead nowhere, for the Note Health panel (M16.3). */
   | { type: "noteHealth"; id: NoteId; issues: HealthIssue[] }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
@@ -640,7 +640,12 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "markdownBundle":
       return r.done({ type });
     case "backlinks":
-      return r.done({ type, id: r.string("id"), notes: r.objects("notes", (note) => ({ id: note.string("id"), title: note.string("title"), folder: note.string("folder") })) });
+      return r.done({
+        type,
+        id: r.string("id"),
+        notes: r.objects("notes", (note) => ({ id: note.string("id"), title: note.string("title"), folder: note.string("folder") })),
+        mentions: r.objects("mentions", (note) => ({ id: note.string("id"), title: note.string("title"), folder: note.string("folder"), count: note.wholeNumber("count") })),
+      });
     case "noteHealth":
       return r.done({
         type,
@@ -861,6 +866,11 @@ export interface BacklinkNote {
   readonly id: NoteId;
   readonly title: string;
   readonly folder: string;
+}
+
+/** A note that names the open one without a link, and how many times (M24.22). */
+export interface MentionNote extends BacklinkNote {
+  readonly count: number;
 }
 
 /** An image the note shows: its path in the notes folder and its file name in the bundle's `attachments/`. */
