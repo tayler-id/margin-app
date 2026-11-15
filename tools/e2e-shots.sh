@@ -1,13 +1,15 @@
 #!/bin/zsh
 # Exports the screenshots the last `make e2e` run kept, each under the name its test gave it, into
 # build/e2e-shots/<name>/. A run with no kept screenshot is an error, so a missing shot never reads as done.
+# make pdf-look passes its own result bundle and folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-name=${1:?usage: tools/e2e-shots.sh <name>}
-out="build/e2e-shots/$name"
-[[ -d build/e2e.xcresult ]] || { echo "e2e-shots: no build/e2e.xcresult, run make e2e first" >&2; exit 1 }
+name=${1:?usage: tools/e2e-shots.sh <name> [result bundle] [folder]}
+result=${2:-build/e2e.xcresult}
+out="${3:-build/e2e-shots}/$name"
+[[ -d $result ]] || { echo "e2e-shots: no $result, run the tests that write it first" >&2; exit 1 }
 rm -rf "$out" && mkdir -p "$out"
-xcrun xcresulttool export attachments --path build/e2e.xcresult --output-path "$out" > /dev/null
+xcrun xcresulttool export attachments --path "$result" --output-path "$out" > /dev/null
 python3 - "$out" <<'PY'
 import json, pathlib, re, sys
 out = pathlib.Path(sys.argv[1])

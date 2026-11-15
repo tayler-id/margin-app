@@ -233,6 +233,17 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "remoteImages") }
     }
 
+    /// The header and footer on each PDF page (M24.33).
+    var pdfHeader: String {
+        get { defaults.string(forKey: "pdfHeader") ?? "" }
+        set { defaults.set(newValue, forKey: "pdfHeader") }
+    }
+
+    var pdfFooter: String {
+        get { defaults.string(forKey: "pdfFooter") ?? "" }
+        set { defaults.set(newValue, forKey: "pdfFooter") }
+    }
+
     /// The panel size the user last resized to, or nil before any resize.
     var panelSize: CGSize? {
         get {

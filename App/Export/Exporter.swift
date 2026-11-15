@@ -64,17 +64,23 @@ enum PDFPages {
     }
 
     /// One Letter page per PDF in `slices`, each a single page as wide as the content area and
-    /// drawn from the top margin down.
-    static func compose(_ slices: [Data]) -> Data? {
+    /// drawn from the top margin down, with the header and footer of `marks` in its margins (M24.33).
+    static func compose(_ slices: [Data], marks: PageMarks = .none) -> Data? {
         let output = NSMutableData()
         var mediaBox = CGRect(origin: .zero, size: page)
         guard let consumer = CGDataConsumer(data: output as CFMutableData), let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else { return nil }
-        for slice in slices {
+        for (index, slice) in slices.enumerated() {
             guard let provider = CGDataProvider(data: slice as CFData), let source = CGPDFDocument(provider)?.page(at: 1) else { return nil }
             let box = source.getBoxRect(.mediaBox)
             context.beginPDFPage(nil)
+            context.saveGState()
+            // WebKit's slice also holds what sits above its top, which would draw over the header.
+            context.clip(to: CGRect(x: margin, y: page.height - margin - box.height, width: box.width, height: box.height))
             context.translateBy(x: margin - box.minX, y: page.height - margin - box.height - box.minY)
             context.drawPDFPage(source)
+            context.restoreGState()
+            PageMarks.draw(marks.words(marks.header, page: index + 1, pages: slices.count), baseline: page.height - 22, in: context)
+            PageMarks.draw(marks.words(marks.footer, page: index + 1, pages: slices.count), baseline: 16, in: context)
             context.endPDFPage()
         }
         context.closePDF()
@@ -122,7 +128,7 @@ enum PDFPages {
         return try await renderer.webView.pdf(configuration: configuration)
     }
 
-    static func pdf(_ html: String) async throws -> Data {
+    static func pdf(_ html: String, marks: PageMarks = .none) async throws -> Data {
         let renderer = PageRenderer()
         try await renderer.load(html)
         // Block bottoms, so pages break between paragraphs, lists and code rather than through a line.
@@ -139,7 +145,7 @@ enum PDFPages {
             configuration.rect = CGRect(x: 0, y: slice.top, width: PDFPages.content.width, height: slice.height)
             slices.append(try await renderer.webView.pdf(configuration: configuration))
         }
-        guard let pages = PDFPages.compose(slices) else { throw CocoaError(.fileWriteUnknown) }
+        guard let pages = PDFPages.compose(slices, marks: marks) else { throw CocoaError(.fileWriteUnknown) }
         return pages
     }
 }
@@ -183,8 +189,8 @@ enum PDFPages {
         try Data(text.utf8).write(to: url, options: .atomic)
     }
 
-    static func writePDF(_ html: String, to url: URL) async throws {
-        try await PageRenderer.pdf(html).write(to: url, options: .atomic)
+    static func writePDF(_ html: String, to url: URL, marks: PageMarks = .none) async throws {
+        try await PageRenderer.pdf(html, marks: marks).write(to: url, options: .atomic)
     }
 }
 

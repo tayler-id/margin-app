@@ -385,6 +385,10 @@ import OSLog
             }
         }
         settingsWindow.model.onFileChange = { [model] setting in Task { await model.change(setting) } }
+        settingsWindow.model.onPageMarksChange = { [settings] header, footer in
+            settings.pdfHeader = header
+            settings.pdfFooter = footer
+        }
         settingsWindow.model.onLaunchAtLoginChange = { [weak self] on in self?.setLaunchAtLogin(on) }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
@@ -525,7 +529,7 @@ import OSLog
                 let rendered = try await model.renderedHTML()
                 guard let (url, format) = await ExportPanel.ask(title: rendered.title, over: panel.panel) else { return }
                 switch format {
-                case .pdf: try await Exporter.writePDF(rendered.html, to: url)
+                case .pdf: try await model.notePDF(of: rendered).write(to: url, options: .atomic)
                 case .plainText: try Exporter.writeText(rendered.text, to: url)
                 case .html: try Exporter.writeHTML(rendered.html, to: url)
                 case .markdown:
@@ -596,7 +600,7 @@ import OSLog
     @objc func printNote(_ sender: Any?) {
         Task {
             do {
-                let pages = try await PageRenderer.pdf(try await model.renderedHTML().html)
+                let pages = try await model.notePDF()
                 guard let document = PDFDocument(data: pages), let operation = document.printOperation(for: NSPrintInfo.shared, scalingMode: .pageScaleNone, autoRotate: true) else { return }
                 operation.runModal(for: panel.panel, delegate: nil, didRun: nil, contextInfo: nil)
             } catch {
@@ -729,6 +733,7 @@ import OSLog
         showAI()
         settingsWindow.model.show(editor: settings.editor)
         settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
+        settingsWindow.model.show(pdfHeader: settings.pdfHeader, footer: settings.pdfFooter)
         settingsWindow.model.show(calcDefinitions: model.definitionsNote, problem: nil)
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)

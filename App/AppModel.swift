@@ -530,6 +530,26 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return RenderedHTML(title: rendered.title, html: html, text: rendered.text)
     }
 
+    /// The day ${today} writes on a PDF page. Tests fix it.
+    var today: () -> Date = Date.init
+
+    /// Export… as PDF and ⌘P (M24.33): the open note's pages, with the header and footer its
+    /// properties and the settings give.
+    func notePDF(of drawn: RenderedHTML? = nil) async throws -> Data {
+        guard let id = openNote else { throw ExportError.nothingOpen }
+        let rendered = if let drawn { drawn } else { try await renderedHTML() }
+        return try await PageRenderer.pdf(rendered.html, marks: await pageMarks(for: id, title: rendered.title))
+    }
+
+    /// The header and footer for a PDF of the note `id`, read after the open note is saved so its
+    /// front matter holds the last keystrokes. A section is titled by its heading.
+    func pageMarks(for id: NoteID, title: String, section: Bool = false) async -> PageMarks {
+        if id == openNote { _ = await flush() }
+        let text = (try? await store?.peek(id).text) ?? ""
+        let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.dash)
+        return PageMarks.of(note: text, title: title, header: settings.pdfHeader, footer: settings.pdfFooter, today: today().formatted(day), section: section)
+    }
+
     /// Copy as Markdown (M15.4): the open note's source, saved first so it holds the last keystrokes.
     func markdownSource() async throws -> String {
         guard let store, let id = openNote else { throw ExportError.nothingOpen }
@@ -2254,7 +2274,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if !settings.remoteImages { html = HTMLDocument.blockingRemoteImages(html) }
         switch format {
         case .html: try Exporter.writeHTML(html, to: url)
-        case .pdf: try await Exporter.writePDF(html, to: url)
+        case .pdf: try await Exporter.writePDF(html, to: url, marks: await pageMarks(for: request.id, title: request.bundle.title, section: true))
         case .plainText, .markdown: try Exporter.writeText(rendered.text, to: url)
         }
     }

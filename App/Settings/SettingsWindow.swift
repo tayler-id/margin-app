@@ -228,6 +228,29 @@ import SwiftUI
         if valid != attachmentsFolder { change(.attachmentsFolder(valid)) }
     }
 
+    /// The header and footer on each PDF page (M24.33).
+    private(set) var pdfHeader = ""
+    private(set) var pdfFooter = ""
+    @ObservationIgnored var onPageMarksChange: (_ header: String, _ footer: String) -> Void = { _, _ in }
+
+    func submit(pdfHeader header: String) {
+        guard header != pdfHeader else { return }
+        pdfHeader = header
+        onPageMarksChange(pdfHeader, pdfFooter)
+    }
+
+    func submit(pdfFooter footer: String) {
+        guard footer != pdfFooter else { return }
+        pdfFooter = footer
+        onPageMarksChange(pdfHeader, pdfFooter)
+    }
+
+    /// Fills the header and footer without telling native.
+    func show(pdfHeader header: String, footer: String) {
+        pdfHeader = header
+        pdfFooter = footer
+    }
+
     /// Fills the file settings without telling native.
     func show(attachmentsFolder: String, extraExtensions: Set<String>) {
         self.attachmentsFolder = attachmentsFolder
@@ -446,6 +469,17 @@ struct SettingsView: View {
                 }
             }
             Section {
+                PageMarkField(label: "Header", text: model.pdfHeader, prompt: "${title}", identifier: "PDFHeader") { model.submit(pdfHeader: $0) }
+                PageMarkField(label: "Footer", text: model.pdfFooter, prompt: "${pageNo} / ${pageCount}", identifier: "PDFFooter") { model.submit(pdfFooter: $0) }
+            } header: {
+                Text("PDF pages")
+            } footer: {
+                Text("${title}, ${author}, ${today}, ${pageNo} and ${pageCount} fill in, and so does any other property by its name. A note's header and footer properties take their place.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Section {
                 LabeledContent("Show or hide Margin") {
                     KeyboardShortcuts.Recorder(shortcut: Binding(get: { model.hotkey }, set: { model.setHotkey($0) }))
                         .accessibilityLabel("Show or hide Margin")
@@ -461,6 +495,27 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// A PDF page's header or footer (M24.33), taken when the user presses Return or leaves the field.
+private struct PageMarkField: View {
+    let label: String
+    let text: String
+    let prompt: String
+    let identifier: String
+    let submit: (String) -> Void
+    @State private var draft = ""
+    @FocusState private var editing: Bool
+
+    var body: some View {
+        TextField(label, text: $draft, prompt: Text(prompt))
+            .focused($editing)
+            .onSubmit { submit(draft) }
+            .onChange(of: editing) { _, now in if !now { submit(draft) } }
+            .onAppear { draft = text }
+            .onChange(of: text) { _, words in draft = words }
+            .accessibilityIdentifier(identifier)
     }
 }
 

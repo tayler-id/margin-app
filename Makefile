@@ -83,6 +83,12 @@ e2e: ## XCUITests, with ONLY=<testName> to run one
 e2e-shots: ## Exports the screenshots the last make e2e run kept into build/e2e-shots/NAME/, each under its test's name for it
 	tools/e2e-shots.sh $(NAME)
 
+pdf-look: ## PDF pages from the page renderer with a header and footer, as PNGs in build/pdf-look/NAME/, no window
+	xcodegen generate --quiet
+	rm -rf build/pdf-look.xcresult
+	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests/PDFLookTests -resultBundlePath build/pdf-look.xcresult $(TEST_LIMITS)
+	tools/e2e-shots.sh $(NAME) build/pdf-look.xcresult build/pdf-look
+
 soak: ## Seeded random-action soak through the e2e harness, SEED=<n> MINUTES=<n> (30), with leaks; puts the panel on screen
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) SEED=$(SEED) MINUTES=$(MINUTES) tools/soak.sh
 

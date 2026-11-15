@@ -126,6 +126,17 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).extraExtensions, ["txt"], "only the four Settings offers")
     }
 
+    /// M24.33: both start empty, so a PDF is as it was until the user writes one.
+    func testThePDFHeaderAndFooterStartEmptyAndAreKept() {
+        let storage = MemorySettings()
+        XCTAssertEqual(AppSettings(defaults: storage).pdfHeader, "")
+        XCTAssertEqual(AppSettings(defaults: storage).pdfFooter, "")
+        AppSettings(defaults: storage).pdfHeader = "${title}"
+        AppSettings(defaults: storage).pdfFooter = "${pageNo} / ${pageCount}"
+        XCTAssertEqual(AppSettings(defaults: storage).pdfHeader, "${title}")
+        XCTAssertEqual(AppSettings(defaults: storage).pdfFooter, "${pageNo} / ${pageCount}")
+    }
+
     func testAnAttachmentsFolderNameIsOneFolderAtTheTop() {
         XCTAssertEqual(AttachmentsFolder.validated("  images "), "images")
         XCTAssertEqual(AttachmentsFolder.validated("Pasted images"), "Pasted images")

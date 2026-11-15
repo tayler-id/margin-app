@@ -130,6 +130,22 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(told, [.extraExtension("mdx", true), .attachmentsFolder("images")])
     }
 
+    /// M24.33: a changed header or footer reaches native once, and filling the window tells it nothing.
+    func testThePDFHeaderAndFooterReachNativeOnceEachTimeTheyChange() {
+        let model = SettingsModel()
+        var told: [(String, String)] = []
+        model.onPageMarksChange = { told.append(($0, $1)) }
+        model.show(pdfHeader: "${title}", footer: "")
+        XCTAssertTrue(told.isEmpty, "filling the window tells native nothing")
+        model.submit(pdfHeader: "${title}")
+        XCTAssertTrue(told.isEmpty, "the same header tells native nothing")
+        model.submit(pdfFooter: "${pageNo} / ${pageCount}")
+        model.submit(pdfHeader: "${title} - ${author}")
+        XCTAssertEqual(told.map { [$0.0, $0.1] }, [["${title}", "${pageNo} / ${pageCount}"], ["${title} - ${author}", "${pageNo} / ${pageCount}"]])
+        XCTAssertEqual(model.pdfHeader, "${title} - ${author}")
+        XCTAssertEqual(model.pdfFooter, "${pageNo} / ${pageCount}")
+    }
+
     /// The page's HTML carries the CSP that allows remote images or not, and reloading the page
     /// switches it.
     func testReloadingThePageSwitchesItsRemoteImagePolicy() throws {
