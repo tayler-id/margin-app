@@ -34,7 +34,7 @@ const editorGroups: [string, string[]][] = [
   ],
   ["Lists", ["Continue a list or quote↩", "Remove a list or quote mark⌫", "Nest a list itemTab", "Unnest a list item⇧Tab"]],
   ["Links", ["Link⌘K", "Open a link⌘-click", "Link to a note[["]],
-  ["Find", ["Find⌘F", "Find and replace⌥⌘F", "Find next⌘G", "Find previous⇧⌘G", "Use selection for find⌘E", "Outline⇧⌘O", "Close find or outlineEsc"]],
+  ["Find", ["Find⌘F", "Find and replace⌥⌘F", "Find next⌘G", "Find previous⇧⌘G", "Use selection for find⌘E", "Regular expressions in find⌥⌘R", "Outline⇧⌘O", "Close find or outlineEsc"]],
 ];
 
 async function openSheet(page: Page): Promise<void> {

@@ -122,6 +122,7 @@ export const editorCommands: readonly CommandSpec[] = [
   row("findNext", "Find next", "Find", [chord("g", "cmd")]),
   row("findPrevious", "Find previous", "Find", [chord("g", "cmd", "shift")]),
   row("useSelection", "Use selection for find", "Find", [chord("e", "cmd")]),
+  row("findPattern", "Regular expressions in find", "Find", [chord("r", "cmd", "alt")]),
   row("outline", "Outline", "Find", [chord("o", "cmd", "shift")]),
   row("newTab", "New Tab", "Window", [chord("t", "cmd")]),
   row("closeTab", "Close Tab", "Window", [chord("w", "shift", "cmd")]),

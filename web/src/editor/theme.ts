@@ -285,6 +285,8 @@ export const theme = EditorView.theme({
   },
   "&.cm-editor .cm-find button:hover:not(:disabled), &.cm-editor .cm-find button:focus-visible": { backgroundColor: "var(--field-focus)" },
   "&.cm-editor .cm-find button:disabled": { color: "var(--tertiary-label)" },
+  "&.cm-editor .cm-find .cm-find-pattern": { padding: "0 7px", fontFamily: monospaced },
+  '&.cm-editor .cm-find button[aria-pressed="true"]': { backgroundColor: "var(--chosen)", fontWeight: "600" },
   "&.cm-editor .cm-find-count": { minWidth: "64px", color: "var(--secondary-label)", fontVariantNumeric: "tabular-nums", textAlign: "right" },
   "&.cm-editor .cm-find-match": { backgroundColor: "var(--search-term)" },
   "&.cm-editor .cm-find-match.cm-find-current": { backgroundColor: "var(--find-current)" },

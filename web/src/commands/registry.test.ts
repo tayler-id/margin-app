@@ -84,6 +84,7 @@ const before: readonly (readonly [string | undefined, string, string, string, bo
   ["Mod-g", "⌘G", "Find next", "Find"],
   ["Mod-Shift-g", "⇧⌘G", "Find previous", "Find"],
   ["Mod-e", "⌘E", "Use selection for find", "Find"],
+  ["Mod-Alt-r", "⌥⌘R", "Regular expressions in find", "Find"],
   ["Mod-Shift-o", "⇧⌘O", "Outline", "Find"],
   ["Mod-t", "⌘T", "New Tab", "Window"],
   ["Mod-Shift-w", "⇧⌘W", "Close Tab", "Window"],

@@ -1,24 +1,36 @@
 import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, EditorView, getPanel, type Panel, showPanel, type ViewUpdate } from "@codemirror/view";
 import { findAll, type Span } from "./highlight";
+import { escapePattern, expand, patternMatches, spanOf } from "./pattern";
 
 interface FindState {
   open: boolean;
   replacing: boolean;
   query: string;
+  /** The query is a pattern (M24.19). */
+  regex: boolean;
   /** Every match of the query while the bar is open. */
   matches: Span[];
+  /** The query is a pattern that does not compile. */
+  invalid: boolean;
 }
 
-const changeFind = StateEffect.define<Partial<Pick<FindState, "open" | "replacing" | "query">>>();
+const changeFind = StateEffect.define<Partial<Pick<FindState, "open" | "replacing" | "query" | "regex">>>();
+
+/** The query's matches, as text or as a pattern, and whether the pattern failed to compile. */
+function search(text: string, { query, regex }: Pick<FindState, "query" | "regex">): Pick<FindState, "matches" | "invalid"> {
+  if (!regex) return { matches: findAll(text, query), invalid: false };
+  const found = patternMatches(text, query);
+  return { matches: found?.map(spanOf) ?? [], invalid: found === null };
+}
 
 const findState = StateField.define<FindState>({
-  create: () => ({ open: false, replacing: false, query: "", matches: [] }),
+  create: () => ({ open: false, replacing: false, query: "", regex: false, matches: [], invalid: false }),
   update(value, transaction) {
     let next = value;
     for (const effect of transaction.effects) if (effect.is(changeFind)) next = { ...next, ...effect.value };
     if (!next.open) return next.matches.length > 0 ? { ...next, matches: [] } : next;
-    if (next !== value || transaction.docChanged) return { ...next, matches: findAll(transaction.state.doc.toString(), next.query) };
+    if (next !== value || transaction.docChanged) return { ...next, ...search(transaction.state.doc.toString(), next) };
     return next;
   },
   provide: (field) => showPanel.from(field, (state) => (state.open ? createPanel : null)),
@@ -39,7 +51,7 @@ export function findMatchLines(state: EditorState): ReadonlySet<number> {
 
 function matchesOf(state: EditorState): Span[] {
   const find = state.field(findState);
-  return find.open ? find.matches : findAll(state.doc.toString(), find.query);
+  return find.open ? find.matches : search(state.doc.toString(), find).matches;
 }
 
 function currentIndex(state: EditorState, matches: Span[]): number {
@@ -93,37 +105,52 @@ export function closeFind(view: EditorView): boolean {
 export const findNext = (view: EditorView) => step(view, true);
 export const findPrevious = (view: EditorView) => step(view, false);
 
-/** ⌘E: the selection becomes the query, so ⌘G finds its next occurrence. */
+/** ⌘E: the selection becomes the query, escaped when it is a pattern, so ⌘G finds its next occurrence. */
 export function useSelection(view: EditorView): boolean {
   const { from, to } = view.state.selection.main;
   const text = view.state.sliceDoc(from, to).split("\n")[0] ?? "";
-  if (text !== "") view.dispatch({ effects: changeFind.of({ query: text }) });
+  if (text !== "") view.dispatch({ effects: changeFind.of({ query: view.state.field(findState).regex ? escapePattern(text) : text }) });
   return true;
+}
+
+/** ⌥⌘R: the query becomes a pattern or text again, and the bar opens with the caret in its field on the first match from the caret. */
+export function togglePattern(view: EditorView): boolean {
+  const { open, replacing, query, regex } = view.state.field(findState);
+  view.dispatch({ effects: changeFind.of({ regex: !regex }) });
+  return openFind(view, open && replacing, query);
+}
+
+/** Each match with its replacement, which a pattern expands from that match. */
+function replacements(state: EditorState, text: string): (Span & { insert: string })[] {
+  const find = state.field(findState);
+  if (!find.regex) return matchesOf(state).map((match) => ({ ...match, insert: text }));
+  return (patternMatches(state.doc.toString(), find.query) ?? []).map((match) => ({ ...spanOf(match), insert: expand(text, match) }));
 }
 
 function replaceCurrent(view: EditorView, text: string): void {
   if (view.state.readOnly) return;
-  const matches = matchesOf(view.state);
-  const current = matches[currentIndex(view.state, matches)];
+  const changes = replacements(view.state, text);
+  const current = changes[currentIndex(view.state, changes)];
   if (!current) {
     step(view, true);
     return;
   }
-  view.dispatch({ changes: { from: current.from, to: current.to, insert: text }, userEvent: "input.replace", scrollIntoView: true });
-  const after = current.from + text.length;
+  view.dispatch({ changes: current, userEvent: "input.replace", scrollIntoView: true });
+  const after = current.from + current.insert.length;
   const rest = matchesOf(view.state);
   select(view, rest.find((match) => match.from >= after) ?? rest[0]);
 }
 
 function replaceAll(view: EditorView, text: string): void {
-  const matches = matchesOf(view.state);
-  if (view.state.readOnly || matches.length === 0) return;
-  view.dispatch({ changes: matches.map((match) => ({ from: match.from, to: match.to, insert: text })), userEvent: "input.replace.all" });
+  const changes = replacements(view.state, text);
+  if (view.state.readOnly || changes.length === 0) return;
+  view.dispatch({ changes, userEvent: "input.replace.all" });
 }
 
 function countText(state: EditorState): string {
-  const { matches } = state.field(findState);
-  if (matches.length === 0) return state.field(findState).query === "" ? "" : "No matches";
+  const { matches, query, invalid } = state.field(findState);
+  if (invalid) return "Invalid pattern";
+  if (matches.length === 0) return query === "" ? "" : "No matches";
   const current = currentIndex(state, matches);
   if (current >= 0) return `${current + 1} of ${matches.length}`;
   return matches.length === 1 ? "1 match" : `${matches.length} matches`;
@@ -140,14 +167,16 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<H
 
 /**
  * The find bar above the editor, in the shape of a Mac find bar: a search field with the match
- * count, previous and next, and Done, with a replace row under it for ⌥⌘F. Enter and ⇧Enter step
- * through matches from either field, Enter in the replace field replaces, and Esc closes the bar.
+ * count, a toggle that reads the query as a pattern, previous and next, and Done, with a replace
+ * row under it for ⌥⌘F. Enter and ⇧Enter step through matches from either field, Enter in the
+ * replace field replaces, and Esc closes the bar.
  */
 function createPanel(view: EditorView): Panel {
   // Typing selects the first match at or after where the selection stood when the bar opened.
   let origin = view.state.selection.main.from;
   const find = element("input", { type: "search", name: "find", placeholder: "Find", label: "Find", spellcheck: false });
   const count = element("span", { className: "cm-find-count" });
+  const pattern = element("button", { type: "button", textContent: ".*", label: "Regular expression", className: "cm-find-pattern" });
   const previous = element("button", { type: "button", textContent: "‹", label: "Previous match", tabIndex: -1 });
   const next = element("button", { type: "button", textContent: "›", label: "Next match", tabIndex: -1 });
   const done = element("button", { type: "button", textContent: "Done", className: "cm-find-done" });
@@ -155,13 +184,21 @@ function createPanel(view: EditorView): Panel {
   const replaceOne = element("button", { type: "button", textContent: "Replace", label: "Replace" });
   const replaceEvery = element("button", { type: "button", textContent: "All", label: "Replace All" });
   const replaceRow = element("div", { className: "cm-find-row" }, replace, replaceOne, replaceEvery);
-  const dom = element("div", { className: "cm-find" }, element("div", { className: "cm-find-row" }, find, count, previous, next, done), replaceRow);
+  const dom = element("div", { className: "cm-find" }, element("div", { className: "cm-find-row" }, find, count, pattern, previous, next, done), replaceRow);
   dom.setAttribute("role", "search");
 
-  find.addEventListener("input", () => {
-    view.dispatch({ effects: changeFind.of({ query: find.value }) });
+  const retarget = () => {
     const { matches } = view.state.field(findState);
     select(view, matches.find((match) => match.from >= origin) ?? matches[0]);
+  };
+  find.addEventListener("input", () => {
+    view.dispatch({ effects: changeFind.of({ query: find.value }) });
+    retarget();
+  });
+  pattern.addEventListener("click", () => {
+    view.dispatch({ effects: changeFind.of({ regex: !view.state.field(findState).regex }) });
+    retarget();
+    find.focus();
   });
   previous.addEventListener("click", () => step(view, false));
   next.addEventListener("click", () => step(view, true));
@@ -176,6 +213,7 @@ function createPanel(view: EditorView): Panel {
     else if (event.key === "Enter") step(view, !event.shiftKey);
     else if (command && event.key.toLowerCase() === "g") step(view, !event.shiftKey);
     else if (command && event.key.toLowerCase() === "f") openFind(view, event.altKey);
+    else if (command && event.altKey && event.key.toLowerCase() === "r") togglePattern(view);
     else handled = false;
     if (handled) event.preventDefault();
   });
@@ -184,6 +222,7 @@ function createPanel(view: EditorView): Panel {
     const value = state.field(findState);
     if (find.value !== value.query) find.value = value.query;
     count.textContent = countText(state);
+    pattern.setAttribute("aria-pressed", String(value.regex));
     replaceRow.hidden = !value.replacing;
     for (const control of [replace, replaceOne, replaceEvery]) control.disabled = state.readOnly;
   };

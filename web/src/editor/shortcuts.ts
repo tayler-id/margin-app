@@ -8,7 +8,7 @@ import { chordLabel, cmKey, freedChords, type Resolution } from "../commands/key
 import { allCommands, resolved } from "../commands/registry";
 import { editorCommands } from "../commands/table";
 import { copyAnswer, copyUnformattedAnswer, copyWithAnswers, insertAnswer } from "./answers";
-import { closeFind, findNext, findPrevious, openFind, useSelection } from "./find";
+import { closeFind, findNext, findPrevious, openFind, togglePattern, useSelection } from "./find";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 import { continueList } from "./lists";
 import { showFlavors } from "./flavor-list";
@@ -89,6 +89,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.findNext": { run: findNext },
   "editor.findPrevious": { run: findPrevious },
   "editor.useSelection": { run: useSelection },
+  "editor.findPattern": { run: togglePattern },
   "editor.outline": { run: openOutline },
   "editor.newTab": { run: tabCommands.newTab },
   "editor.pinReference": { run: pinReference },
