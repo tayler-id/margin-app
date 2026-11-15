@@ -594,7 +594,7 @@ import OSLog
     @objc func replaceInNotes(_ sender: Any?) {
         if !panel.isOpen { panel.open(below: statusItem?.anchor) }
         Task {
-            guard let change = await ReplaceSheet.ask(over: panel.panel, preview: { [model] find, replacement in await model.replacePreview(find, with: replacement) }) else { return }
+            guard let change = await ReplaceSheet.ask(over: panel.panel, preview: { [model] find, replacement, pattern in await model.replacePreview(find, with: replacement, pattern: pattern) }) else { return }
             await applyAcrossNotes(change, named: ReplaceSheet.text.title)
         }
     }

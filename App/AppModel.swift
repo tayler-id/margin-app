@@ -902,7 +902,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         case renameTag(from: String, to: String)
         case renameProperty(from: String, to: String)
         case setProperty(key: String, value: PropertyValue, notes: [NoteID])
-        case replaceText(find: String, with: String)
+        case replaceText(find: String, with: String, pattern: Bool = false)
     }
 
     /// The notes a change would touch, by path, which the sheet counts before anything changes.
@@ -915,8 +915,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return await index.notes { $0.properties[from] != nil }
         case .setProperty(_, _, let notes):
             return notes.sorted { $0.relativePath < $1.relativePath }
-        case .replaceText(let find, _):
-            return find.isEmpty ? [] : await index.notes(holding: [find])
+        case .replaceText(let find, _, let pattern):
+            if find.isEmpty { return [] }
+            // A pattern counts diacritics, which the index's folded text has lost, so it reads every note.
+            return pattern ? notes.map(\.id).sorted { $0.relativePath < $1.relativePath } : await index.notes(holding: [find])
         }
     }
 
@@ -930,6 +932,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await apply(FolderEvents(paths: [store.root.appendingPathComponent(openNote.relativePath).path], rescan: false), from: store)
         }
         let targets = await notes(for: change)
+        let finder: TextReplace.Finder? = if case .replaceText(let find, _, let pattern) = change { TextReplace.Finder(find, pattern: pattern) } else { nil }
         var written: [NoteWriteRecord] = []
         var held: [AcrossHeld] = []
         for id in targets {
@@ -958,8 +961,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                     held.append(AcrossHeld(id: id, reason: "\(name) keeps its front matter in TOML, so Margin left it alone."))
                     continue
                 }
-            case .replaceText(let find, let replacement):
-                next = TextReplace.replaced(note.text, find: find, with: replacement).text
+            case .replaceText(_, let replacement, let pattern):
+                guard let finder else { continue }
+                guard let edits = TextReplace.edits(finder, in: note.text, with: replacement, before: pattern ? ContinuousClock.now + replaceTimeLimit : nil) else {
+                    held.append(AcrossHeld(id: id, reason: "The pattern took too long in \(name), so Margin left it alone."))
+                    continue
+                }
+                next = TextReplace.replaced(note.text, edits: edits)
             }
             guard let next, next != note.text else { continue }
             do {
@@ -1023,8 +1031,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             if name.isEmpty { return "Name the property." }
             if name == "tags" { return "tags holds a note's tags, so Rename Tag changes those." }
             return nil
-        case .replaceText(let find, let replacement):
+        case .replaceText(let find, let replacement, let pattern):
             if find.isEmpty { return "Type the text to find." }
+            if pattern, TextReplace.Finder(find, pattern: true) == nil { return SearchProblem.invalidPattern.words }
             if find == replacement { return "The replacement is the text found." }
             return nil
         }
@@ -1033,16 +1042,26 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// The notes Replace in Notes would change, each with its changed lines, read before anything
     /// is written. A note that opens read-only is left out, as Replace holds it back. A newer
     /// preview cancels this one, which stops between notes.
-    func replacePreview(_ find: String, with replacement: String) async -> ReplacePreview {
+    /// How long a pattern may run, across the notes in a preview and in each note on Replace,
+    /// as long as a search's (M24.191).
+    var replaceTimeLimit: Duration = .seconds(1)
+
+    /// The notes Replace in Notes would change, each with its changed lines, read before anything
+    /// is written. A note that opens read-only is left out, as Replace holds it back. A newer
+    /// preview cancels this one, which stops between notes. A pattern that does not compile, or
+    /// is still running at the limit, gives no notes and says so (M24.201).
+    func replacePreview(_ find: String, with replacement: String, pattern: Bool = false) async -> ReplacePreview {
         guard let store else { return ReplacePreview(notes: []) }
+        guard let finder = TextReplace.Finder(find, pattern: pattern) else { return ReplacePreview(notes: [], problem: .invalidPattern) }
+        let deadline = pattern ? ContinuousClock.now + replaceTimeLimit : nil
         var found: [ReplacePreview.Note] = []
-        for id in await notes(for: .replaceText(find: find, with: replacement)) {
+        for id in await notes(for: .replaceText(find: find, with: replacement, pattern: pattern)) {
             if Task.isCancelled { break }
             guard let note = try? await store.peek(id), note.readOnlyReason == nil else { continue }
-            let count = TextReplace.matches(of: find, in: note.text).count
-            guard count > 0 else { continue }
+            guard let edits = TextReplace.edits(finder, in: note.text, with: replacement, before: deadline) else { return ReplacePreview(notes: [], problem: .patternTooSlow) }
+            guard !edits.isEmpty else { continue }
             let title = notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
-            found.append(ReplacePreview.Note(id: id, title: title, count: count, lines: TextReplace.lines(of: note.text, find: find, with: replacement)))
+            found.append(ReplacePreview.Note(id: id, title: title, count: edits.count, lines: TextReplace.lines(of: note.text, edits: edits)))
         }
         return ReplacePreview(notes: found)
     }

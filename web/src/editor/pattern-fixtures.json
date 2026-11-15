@@ -1,0 +1,256 @@
+{
+  "cases": [
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(\\w+) (\\d+)",
+      "template": "$2 $1",
+      "expected": "1815 Ada, 1906 Grace; ada 2024 again.\nLast 7 line"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(\\w+) (\\d+)",
+      "template": "<$&>",
+      "expected": "<Ada 1815>, <Grace 1906>; ada <again 2024>.\nLast <line 7>"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(\\w+) (\\d+)",
+      "template": "$<name>-$2",
+      "expected": "$<name>-1815, $<name>-1906; ada $<name>-2024.\nLast $<name>-7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(\\w+) (\\d+)",
+      "template": "$$-$`-$'",
+      "expected": "$--, Grace 1906; ada again 2024.\nLast line 7, $-Ada 1815, -; ada again 2024.\nLast line 7; ada $-Ada 1815, Grace 1906; ada -.\nLast line 7.\nLast $-Ada 1815, Grace 1906; ada again 2024.\nLast -"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(\\w+) (\\d+)",
+      "template": "$1$1$01$10$11",
+      "expected": "AdaAdaAdaAda0Ada1, GraceGraceGraceGrace0Grace1; ada againagainagainagain0again1.\nLast linelinelineline0line1"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(\\w+) (\\d+)",
+      "template": "$<missing>|$<name",
+      "expected": "$<missing>|$<name, $<missing>|$<name; ada $<missing>|$<name.\nLast $<missing>|$<name"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(\\w+) (\\d+)",
+      "template": "$",
+      "expected": "$, $; ada $.\nLast $"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(?<name>[a-z]+)(\\s)",
+      "template": "$2 $1",
+      "expected": "  Ada1815,   Grace1906;   ada  again2024.\n  Last  line7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(?<name>[a-z]+)(\\s)",
+      "template": "<$&>",
+      "expected": "<Ada >1815, <Grace >1906; <ada ><again >2024.\n<Last ><line >7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(?<name>[a-z]+)(\\s)",
+      "template": "$<name>-$2",
+      "expected": "Ada- 1815, Grace- 1906; ada- again- 2024.\nLast- line- 7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(?<name>[a-z]+)(\\s)",
+      "template": "$$-$`-$'",
+      "expected": "$--1815, Grace 1906; ada again 2024.\nLast line 71815, $-Ada 1815, -1906; ada again 2024.\nLast line 71906; $-Ada 1815, Grace 1906; -again 2024.\nLast line 7$-Ada 1815, Grace 1906; ada -2024.\nLast line 72024.\n$-Ada 1815, Grace 1906; ada again 2024.\n-line 7$-Ada 1815, Grace 1906; ada again 2024.\nLast -77"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(?<name>[a-z]+)(\\s)",
+      "template": "$1$1$01$10$11",
+      "expected": "AdaAdaAdaAda0Ada11815, GraceGraceGraceGrace0Grace11906; adaadaadaada0ada1againagainagainagain0again12024.\nLastLastLastLast0Last1linelinelineline0line17"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(?<name>[a-z]+)(\\s)",
+      "template": "$<missing>|$<name",
+      "expected": "|$<name1815, |$<name1906; |$<name|$<name2024.\n|$<name|$<name7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(?<name>[a-z]+)(\\s)",
+      "template": "$",
+      "expected": "$1815, $1906; $$2024.\n$$7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "^(\\w)",
+      "template": "$2 $1",
+      "expected": "$2 Ada 1815, Grace 1906; ada again 2024.\n$2 Last line 7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "^(\\w)",
+      "template": "<$&>",
+      "expected": "<A>da 1815, Grace 1906; ada again 2024.\n<L>ast line 7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "^(\\w)",
+      "template": "$<name>-$2",
+      "expected": "$<name>-$2da 1815, Grace 1906; ada again 2024.\n$<name>-$2ast line 7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "^(\\w)",
+      "template": "$$-$`-$'",
+      "expected": "$--da 1815, Grace 1906; ada again 2024.\nLast line 7da 1815, Grace 1906; ada again 2024.\n$-Ada 1815, Grace 1906; ada again 2024.\n-ast line 7ast line 7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "^(\\w)",
+      "template": "$1$1$01$10$11",
+      "expected": "AAAA0A1da 1815, Grace 1906; ada again 2024.\nLLLL0L1ast line 7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "^(\\w)",
+      "template": "$<missing>|$<name",
+      "expected": "$<missing>|$<nameda 1815, Grace 1906; ada again 2024.\n$<missing>|$<nameast line 7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "^(\\w)",
+      "template": "$",
+      "expected": "$da 1815, Grace 1906; ada again 2024.\n$ast line 7"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "\\d",
+      "template": "$2 $1",
+      "expected": "Ada $2 $1$2 $1$2 $1$2 $1, Grace $2 $1$2 $1$2 $1$2 $1; ada again $2 $1$2 $1$2 $1$2 $1.\nLast line $2 $1"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "\\d",
+      "template": "<$&>",
+      "expected": "Ada <1><8><1><5>, Grace <1><9><0><6>; ada again <2><0><2><4>.\nLast line <7>"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "\\d",
+      "template": "$<name>-$2",
+      "expected": "Ada $<name>-$2$<name>-$2$<name>-$2$<name>-$2, Grace $<name>-$2$<name>-$2$<name>-$2$<name>-$2; ada again $<name>-$2$<name>-$2$<name>-$2$<name>-$2.\nLast line $<name>-$2"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "\\d",
+      "template": "$$-$`-$'",
+      "expected": "Ada $-Ada -815, Grace 1906; ada again 2024.\nLast line 7$-Ada 1-15, Grace 1906; ada again 2024.\nLast line 7$-Ada 18-5, Grace 1906; ada again 2024.\nLast line 7$-Ada 181-, Grace 1906; ada again 2024.\nLast line 7, Grace $-Ada 1815, Grace -906; ada again 2024.\nLast line 7$-Ada 1815, Grace 1-06; ada again 2024.\nLast line 7$-Ada 1815, Grace 19-6; ada again 2024.\nLast line 7$-Ada 1815, Grace 190-; ada again 2024.\nLast line 7; ada again $-Ada 1815, Grace 1906; ada again -024.\nLast line 7$-Ada 1815, Grace 1906; ada again 2-24.\nLast line 7$-Ada 1815, Grace 1906; ada again 20-4.\nLast line 7$-Ada 1815, Grace 1906; ada again 202-.\nLast line 7.\nLast line $-Ada 1815, Grace 1906; ada again 2024.\nLast line -"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "\\d",
+      "template": "$1$1$01$10$11",
+      "expected": "Ada $1$1$01$10$11$1$1$01$10$11$1$1$01$10$11$1$1$01$10$11, Grace $1$1$01$10$11$1$1$01$10$11$1$1$01$10$11$1$1$01$10$11; ada again $1$1$01$10$11$1$1$01$10$11$1$1$01$10$11$1$1$01$10$11.\nLast line $1$1$01$10$11"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "\\d",
+      "template": "$<missing>|$<name",
+      "expected": "Ada $<missing>|$<name$<missing>|$<name$<missing>|$<name$<missing>|$<name, Grace $<missing>|$<name$<missing>|$<name$<missing>|$<name$<missing>|$<name; ada again $<missing>|$<name$<missing>|$<name$<missing>|$<name$<missing>|$<name.\nLast line $<missing>|$<name"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "\\d",
+      "template": "$",
+      "expected": "Ada $$$$, Grace $$$$; ada again $$$$.\nLast line $"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(x)?y?\\d",
+      "template": "$2 $1",
+      "expected": "Ada $2 $2 $2 $2 , Grace $2 $2 $2 $2 ; ada again $2 $2 $2 $2 .\nLast line $2 "
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(x)?y?\\d",
+      "template": "<$&>",
+      "expected": "Ada <1><8><1><5>, Grace <1><9><0><6>; ada again <2><0><2><4>.\nLast line <7>"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(x)?y?\\d",
+      "template": "$<name>-$2",
+      "expected": "Ada $<name>-$2$<name>-$2$<name>-$2$<name>-$2, Grace $<name>-$2$<name>-$2$<name>-$2$<name>-$2; ada again $<name>-$2$<name>-$2$<name>-$2$<name>-$2.\nLast line $<name>-$2"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(x)?y?\\d",
+      "template": "$$-$`-$'",
+      "expected": "Ada $-Ada -815, Grace 1906; ada again 2024.\nLast line 7$-Ada 1-15, Grace 1906; ada again 2024.\nLast line 7$-Ada 18-5, Grace 1906; ada again 2024.\nLast line 7$-Ada 181-, Grace 1906; ada again 2024.\nLast line 7, Grace $-Ada 1815, Grace -906; ada again 2024.\nLast line 7$-Ada 1815, Grace 1-06; ada again 2024.\nLast line 7$-Ada 1815, Grace 19-6; ada again 2024.\nLast line 7$-Ada 1815, Grace 190-; ada again 2024.\nLast line 7; ada again $-Ada 1815, Grace 1906; ada again -024.\nLast line 7$-Ada 1815, Grace 1906; ada again 2-24.\nLast line 7$-Ada 1815, Grace 1906; ada again 20-4.\nLast line 7$-Ada 1815, Grace 1906; ada again 202-.\nLast line 7.\nLast line $-Ada 1815, Grace 1906; ada again 2024.\nLast line -"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(x)?y?\\d",
+      "template": "$1$1$01$10$11",
+      "expected": "Ada 01010101, Grace 01010101; ada again 01010101.\nLast line 01"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(x)?y?\\d",
+      "template": "$<missing>|$<name",
+      "expected": "Ada $<missing>|$<name$<missing>|$<name$<missing>|$<name$<missing>|$<name, Grace $<missing>|$<name$<missing>|$<name$<missing>|$<name$<missing>|$<name; ada again $<missing>|$<name$<missing>|$<name$<missing>|$<name$<missing>|$<name.\nLast line $<missing>|$<name"
+    },
+    {
+      "text": "Ada 1815, Grace 1906; ada again 2024.\nLast line 7",
+      "source": "(x)?y?\\d",
+      "template": "$",
+      "expected": "Ada $$$$, Grace $$$$; ada again $$$$.\nLast line $"
+    },
+    {
+      "text": "before 2026-11-13 after",
+      "source": "(?<year>\\d{4})-(\\d{2})-(\\d{2})",
+      "template": "$3/$2/$1",
+      "expected": "before 13/11/2026 after"
+    },
+    {
+      "text": "before 2026-11-13 after",
+      "source": "(?<year>\\d{4})-(\\d{2})-(\\d{2})",
+      "template": "$<year>!",
+      "expected": "before 2026! after"
+    },
+    {
+      "text": "before 2026-11-13 after",
+      "source": "(?<year>\\d{4})-(\\d{2})-(\\d{2})",
+      "template": "[$&]",
+      "expected": "before [2026-11-13] after"
+    },
+    {
+      "text": "before 2026-11-13 after",
+      "source": "(?<year>\\d{4})-(\\d{2})-(\\d{2})",
+      "template": "$$1 $",
+      "expected": "before $1 $ after"
+    },
+    {
+      "text": "before 2026-11-13 after",
+      "source": "(?<year>\\d{4})-(\\d{2})-(\\d{2})",
+      "template": "$0 $4 $10 $01",
+      "expected": "before $0 $4 20260 2026 after"
+    },
+    {
+      "text": "before 2026-11-13 after",
+      "source": "(?<year>\\d{4})-(\\d{2})-(\\d{2})",
+      "template": "$<nope> $<year",
+      "expected": "before  $<year after"
+    },
+    {
+      "text": "before 2026-11-13 after",
+      "source": "(?<year>\\d{4})-(\\d{2})-(\\d{2})",
+      "template": "$`|$'",
+      "expected": "before before | after after"
+    }
+  ]
+}

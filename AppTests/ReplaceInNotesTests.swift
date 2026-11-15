@@ -13,6 +13,7 @@ final class ReplaceInNotesTests: XCTestCase {
         "Plan.md": "Buy oat milk and OAT bran.\nNothing else\n",
         "Café.md": "Le Café ouvre.\n",
         "Home.md": "Nothing here\n",
+        "Slow.md": String(repeating: "a", count: 30) + "\n",
     ]
     /// Not UTF-8, so the note opens read-only.
     private let badBytes = Data([0x6F, 0x61, 0x74, 0x20, 0xFF, 0x0A])
@@ -115,6 +116,40 @@ final class ReplaceInNotesTests: XCTestCase {
         XCTAssertEqual(result.applied, ids("Home.md", "Plan.md"))
         XCTAssertEqual(try text("Home.md"), "Home has rice\n")
         XCTAssertTrue(editor.sent.contains(.applyExternalText(ApplyExternalText(id: home, text: "Home has rice\n"))), "the page gets the note's new text")
+    }
+
+    /// M24.201: a pattern reads every note, counts diacritics as the find bar's pattern does, and
+    /// expands its replacement from each match.
+    func testAPatternPreviewsAndReplacesWithGroupsFromEachMatch() async throws {
+        let preview = await model.replacePreview("(o)at", with: "$1ats", pattern: true)
+        XCTAssertEqual(preview, ReplacePreview(notes: [
+            ReplacePreview.Note(id: NoteID(relativePath: "Plan.md"), title: "Plan", count: 2, lines: [
+                [.kept("Buy "), .removed("oat"), .added("oats"), .kept(" milk and "), .removed("OAT"), .added("Oats"), .kept(" bran.")],
+            ]),
+        ]))
+        let cafe = await model.replacePreview("cafe", with: "x", pattern: true)
+        XCTAssertEqual(cafe, ReplacePreview(notes: []), "a pattern counts diacritics")
+        let result = await model.apply(.replaceText(find: "(o)at", with: "$1ats", pattern: true))
+        XCTAssertEqual(result.applied, ids("Plan.md"))
+        XCTAssertEqual(try text("Plan.md"), "Buy oats milk and Oats bran.\nNothing else\n")
+        try unchanged(except: ["Plan.md"])
+        let undone = await model.undoBulk()
+        XCTAssertEqual(undone.applied, ids("Plan.md"))
+        try unchanged(except: [])
+    }
+
+    func testAPatternThatDoesNotCompileOrRunsTooLongSaysSoAndChangesNothing() async throws {
+        let invalid = await model.replacePreview("(", with: "", pattern: true)
+        XCTAssertEqual(invalid, ReplacePreview(notes: [], problem: .invalidPattern))
+        XCTAssertEqual(AppModel.problem(with: .replaceText(find: "(", with: "", pattern: true)), "Invalid pattern")
+        model.replaceTimeLimit = .milliseconds(200)
+        let slow = await model.replacePreview("(a+)+b", with: "", pattern: true)
+        XCTAssertEqual(slow, ReplacePreview(notes: [], problem: .patternTooSlow))
+        let result = await model.apply(.replaceText(find: "(a+)+b", with: "", pattern: true))
+        XCTAssertEqual(result.applied, [])
+        XCTAssertEqual(result.held.map(\.id), ids("Bad.md", "Slow.md"))
+        XCTAssertEqual(result.held.last?.reason, "The pattern took too long in Slow.md, so Margin left it alone.")
+        try unchanged(except: [])
     }
 
     func testAFindThatIsEmptyOrTheReplacementItselfSaysWhy() {

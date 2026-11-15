@@ -9,7 +9,7 @@ final class ReplaceSheetTests: XCTestCase {
     private let cafe = ReplacePreview.Note(id: NoteID(relativePath: "Café.md"), title: "Café", count: 1, lines: [[.removed("oat"), .added("rice")]])
 
     func testTheSheetNamesItsFieldsAndItsButton() {
-        XCTAssertEqual(ReplaceSheet.text, ReplaceSheet.Text(title: "Replace in Notes", find: "Find", replace: "Replace with", action: "Replace"))
+        XCTAssertEqual(ReplaceSheet.text, ReplaceSheet.Text(title: "Replace in Notes", find: "Find", replace: "Replace with", pattern: "Regular expression", action: "Replace"))
     }
 
     func testTheCountLineSaysHowManyMatchesInHowManyNotes() {
@@ -17,6 +17,12 @@ final class ReplaceSheetTests: XCTestCase {
         XCTAssertEqual(ReplaceSheet.countLine(ReplacePreview(notes: []), find: "oat"), "No note holds “oat”.")
         XCTAssertEqual(ReplaceSheet.countLine(ReplacePreview(notes: [cafe]), find: "oat"), "1 match in 1 note.")
         XCTAssertEqual(ReplaceSheet.countLine(ReplacePreview(notes: [plan, cafe]), find: "oat"), "3 matches in 2 notes.")
+    }
+
+    /// M24.201: a pattern's problem takes the count line's place.
+    func testTheCountLineSaysWhatAPatternGotWrong() {
+        XCTAssertEqual(ReplaceSheet.countLine(ReplacePreview(notes: [], problem: .invalidPattern), find: "("), "Invalid pattern")
+        XCTAssertEqual(ReplaceSheet.countLine(ReplacePreview(notes: [], problem: .patternTooSlow), find: "(a+)+b"), "Pattern took too long")
     }
 
     /// The text found is struck through and the replacement follows it in semibold. Weight and a

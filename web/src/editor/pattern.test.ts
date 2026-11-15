@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import { escapePattern, expand, patternMatches, spanOf } from "./pattern";
 
@@ -71,4 +72,19 @@ test("escaping a text makes a pattern that finds the text itself", () => {
   const text = "a.b*c (d) [e] {f} g|h ^i$ j+k? l\\m /n/";
   expect(escapePattern(text)).toBe("a\\.b\\*c \\(d\\) \\[e\\] \\{f\\} g\\|h \\^i\\$ j\\+k\\? l\\\\m \\/n\\/");
   expect(spans(`x ${text} y`, escapePattern(text))).toEqual([{ from: 2, to: 2 + text.length }]);
+});
+
+test("each shared fixture's replacement, built from expand, is what JavaScript's replace gives, and native's port reads the same file", () => {
+  const { cases } = JSON.parse(readFileSync(new URL("./pattern-fixtures.json", import.meta.url), "utf8")) as { cases: { text: string; source: string; template: string; expected: string }[] };
+  expect(cases.length).toBe(42);
+  for (const { text, source, template, expected } of cases) {
+    expect(text.replace(new RegExp(source, "gimu"), template), `${source} with ${template}`).toBe(expected);
+    let built = "";
+    let at = 0;
+    for (const match of patternMatches(text, source) ?? []) {
+      built += text.slice(at, match.index) + expand(template, match);
+      at = match.index + match[0].length;
+    }
+    expect(built + text.slice(at), `${source} with ${template}`).toBe(expected);
+  }
 });

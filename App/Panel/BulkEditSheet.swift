@@ -70,7 +70,7 @@ import AppKit
             case .renameTag(let from, let to): line = "Renamed #\(from) to #\(to) in \(notes(result.applied.count))."
             case .renameProperty(let from, let to): line = "Renamed \(from) to \(to) in \(notes(result.applied.count))."
             case .setProperty(let key, _, _): line = "Set \(key) in \(notes(result.applied.count))."
-            case .replaceText(let find, _): line = "Replaced “\(find)” in \(notes(result.applied.count))."
+            case .replaceText(let find, _, _): line = "Replaced “\(find)” in \(notes(result.applied.count))."
             }
         }
         if result.held.count == 1, let only = result.held.first {
@@ -136,5 +136,10 @@ final class FieldWatcher: NSObject, NSTextFieldDelegate {
 
     func controlTextDidChange(_ notification: Notification) {
         MainActor.assumeIsolated { changed() }
+    }
+
+    /// A checkbox beside the fields changes what they mean, so it counts as an edit (M24.201).
+    @MainActor @objc func toggled(_ sender: Any?) {
+        changed()
     }
 }

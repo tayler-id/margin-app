@@ -7,16 +7,18 @@ import AppKit
         let title: String
         let find: String
         let replace: String
+        let pattern: String
         let action: String
     }
 
-    static let text = Text(title: "Replace in Notes", find: "Find", replace: "Replace with", action: "Replace")
+    static let text = Text(title: "Replace in Notes", find: "Find", replace: "Replace with", pattern: "Regular expression", action: "Replace")
 
     /// Changed lines the preview shows before it says how many more.
     static let shownLines = 100
 
     static func countLine(_ preview: ReplacePreview, find: String) -> String {
         if find.isEmpty { return "Type the text to find." }
+        if let problem = preview.problem { return problem.words }
         if preview.notes.isEmpty { return "No note holds “\(find)”." }
         let matches = preview.matches
         let notes = preview.notes.count
@@ -59,7 +61,7 @@ import AppKit
 
     /// Shows the sheet on `window` and answers with the change, or nil for Cancel. The count and the
     /// preview follow the fields as they change, from `preview`, and a newer edit cancels an older read.
-    static func ask(over window: NSWindow, preview: @escaping @MainActor (String, String) async -> ReplacePreview) async -> AppModel.BulkChange? {
+    static func ask(over window: NSWindow, preview: @escaping @MainActor (String, String, Bool) async -> ReplacePreview) async -> AppModel.BulkChange? {
         let alert = NSAlert()
         alert.messageText = text.title
         alert.addButton(withTitle: text.action)
@@ -70,6 +72,7 @@ import AppKit
         let replace = NSTextField(string: "")
         replace.placeholderString = text.replace
         replace.setAccessibilityLabel(text.replace)
+        let pattern = NSButton(checkboxWithTitle: text.pattern, target: nil, action: nil)
         let counted = NSTextField(labelWithString: countLine(ReplacePreview(notes: []), find: ""))
         counted.textColor = .secondaryLabelColor
         counted.setAccessibilityIdentifier("ReplaceCount")
@@ -83,27 +86,29 @@ import AppKit
         scroll.hasVerticalScroller = true
         scroll.borderType = .lineBorder
         scroll.drawsBackground = false
-        let stack = NSStackView(views: [find, replace, counted, scroll])
+        let stack = NSStackView(views: [find, replace, pattern, counted, scroll])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 8
-        stack.frame = NSRect(x: 0, y: 0, width: 360, height: 22 + 22 + 16 + 180 + 3 * 8)
+        stack.frame = NSRect(x: 0, y: 0, width: 360, height: 22 + 22 + 18 + 16 + 180 + 4 * 8)
         for view in [find, replace, scroll] as [NSView] { view.widthAnchor.constraint(equalToConstant: 360).isActive = true }
         scroll.heightAnchor.constraint(equalToConstant: 180).isActive = true
         alert.accessoryView = stack
         var reading: Task<Void, Never>?
         let watcher = FieldWatcher {
-            let typed = (find.stringValue, replace.stringValue)
+            let typed = (find.stringValue, replace.stringValue, pattern.state == .on)
             reading?.cancel()
             reading = Task { @MainActor in
-                let found = typed.0.isEmpty ? ReplacePreview(notes: []) : await preview(typed.0, typed.1)
-                guard !Task.isCancelled, typed == (find.stringValue, replace.stringValue) else { return }
+                let found = typed.0.isEmpty ? ReplacePreview(notes: []) : await preview(typed.0, typed.1, typed.2)
+                guard !Task.isCancelled, typed == (find.stringValue, replace.stringValue, pattern.state == .on) else { return }
                 counted.stringValue = countLine(found, find: typed.0)
                 lines.textStorage?.setAttributedString(previewText(found))
             }
         }
         find.delegate = watcher
         replace.delegate = watcher
+        pattern.target = watcher
+        pattern.action = #selector(FieldWatcher.toggled(_:))
         alert.window.initialFirstResponder = find
         let answer = await withCheckedContinuation { done in
             alert.beginSheetModal(for: window) { done.resume(returning: $0) }
@@ -111,6 +116,6 @@ import AppKit
         reading?.cancel()
         withExtendedLifetime(watcher) {}
         guard answer == .alertFirstButtonReturn else { return nil }
-        return .replaceText(find: find.stringValue, with: replace.stringValue)
+        return .replaceText(find: find.stringValue, with: replace.stringValue, pattern: pattern.state == .on)
     }
 }
