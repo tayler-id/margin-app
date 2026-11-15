@@ -165,6 +165,27 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(text as? NSDictionary, ["text": "# Plan from 2026-11-13 10.42.00.md\n"])
     }
 
+    /// M24.271: the backups, a backup's notes and a restore come back, and Show in Finder reaches the model.
+    func testBackupsReachTheModelAndComeBack() async {
+        let host = host()
+        var shown: [String] = []
+        host.onListBackups = { BackupList(backups: [BackupItem(name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", files: 2)]) }
+        host.onListBackupNotes = { name in BackupNotes(notes: [BackupNote(path: "\(name)/Plan.md", state: .gone)]) }
+        host.onRestoreFromBackup = { request in BackupRestored(said: "Restored \(request.path).") }
+        host.onShowBackup = { shown.append($0) }
+        let (list, listError) = await host.receive(["type": "listBackups"])
+        XCTAssertNil(listError)
+        XCTAssertEqual(list as? NSDictionary, ["backups": [["name": "2026-11-14 10.30.00", "at": "2026-11-14T10:30:00Z", "files": 2]]])
+        let (notes, _) = await host.receive(["type": "listBackupNotes", "name": "B"])
+        XCTAssertEqual(notes as? NSDictionary, ["notes": [["path": "B/Plan.md", "state": "gone"]]])
+        let (restored, _) = await host.receive(["type": "restoreFromBackup", "name": "B", "path": "Plan.md"])
+        XCTAssertEqual(restored as? NSDictionary, ["said": "Restored Plan.md."])
+        let (none, showError) = await host.receive(["type": "showBackup", "name": "B"])
+        XCTAssertNil(showError)
+        XCTAssertNil(none)
+        XCTAssertEqual(shown, ["B"])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

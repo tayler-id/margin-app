@@ -280,6 +280,11 @@ export type WebToNative =
   | { type: "openTask"; id: NoteId; line: number; text: string }
   /** A note's snapshots, and one snapshot's text by a name the list gave (M24.26). */
   | { type: "listSnapshots"; id: NoteId }
+  /** The backups, a backup's notes, a restore, and Show in Finder (M24.271). */
+  | { type: "listBackups" }
+  | { type: "listBackupNotes"; name: string }
+  | { type: "restoreFromBackup"; name: string; path: string }
+  | { type: "showBackup"; name: string }
   | { type: "readSnapshot"; id: NoteId; name: string }
   | { type: "pasteImage"; mime: string; base64: string }
   /** Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as the page holds it (M16.8). */
@@ -748,6 +753,11 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id"), line: r.wholeNumber("line"), text: r.string("text") });
     case "listSnapshots":
       return r.done({ type, id: r.string("id") });
+    case "listBackupNotes":
+    case "showBackup":
+      return r.done({ type, name: r.string("name") });
+    case "restoreFromBackup":
+      return r.done({ type, name: r.string("name"), path: r.string("path") });
     case "readSnapshot":
       return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
@@ -764,6 +774,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
     case "listTasks":
+    case "listBackups":
     case "readClipboard":
     case "aiPrepare":
     case "aiAcrossUndo":
@@ -920,6 +931,45 @@ export function decodeNoteListResult(json: unknown): NoteListResult {
   if (!isFields(json)) throw new BridgeError("listNotes reply must be an object");
   const r = new Reader(json, "listNotes reply");
   return r.done({ ids: r.strings("ids") });
+}
+
+/** One backup (M24.271): its folder's name, when Margin made it in ISO 8601 UTC, and how many files it holds. */
+export interface BackupItem {
+  name: string;
+  at: string;
+  files: number;
+}
+
+/** The reply to listBackups, newest first. */
+export function decodeBackupList(json: unknown): BackupItem[] {
+  if (!isFields(json)) throw new BridgeError("listBackups reply must be an object");
+  const r = new Reader(json, "listBackups reply");
+  return r.done({ backups: r.objects("backups", (item) => ({ name: item.string("name"), at: item.string("at"), files: item.wholeNumber("files") })) }).backups;
+}
+
+export const backupNoteStates = ["same", "changed", "gone"] as const;
+
+/** A note a backup holds, by its path, with what it is in the notes folder now. */
+export interface BackupNote {
+  path: string;
+  state: (typeof backupNoteStates)[number];
+}
+
+/** The reply to listBackupNotes: the notes, or why there are none. */
+export type BackupNotes = { notes: BackupNote[] } | { problem: string };
+
+export function decodeBackupNotes(json: unknown): BackupNotes {
+  if (!isFields(json)) throw new BridgeError("listBackupNotes reply must be an object");
+  const r = new Reader(json, "listBackupNotes reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  return r.done({ notes: r.objects("notes", (note) => ({ path: note.string("path"), state: note.oneOf("state", backupNoteStates) })) });
+}
+
+/** The reply to restoreFromBackup: what native did, in words for a notice. */
+export function decodeBackupRestored(json: unknown): string {
+  if (!isFields(json)) throw new BridgeError("restoreFromBackup reply must be an object");
+  const r = new Reader(json, "restoreFromBackup reply");
+  return r.done({ said: r.string("said") }).said;
 }
 
 /** One snapshot of a note (M24.26): its file's name, and when Margin took it in ISO 8601 UTC. */

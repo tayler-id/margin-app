@@ -2241,6 +2241,55 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes, mentions: mentions)))
     }
 
+    /// The time zone a restored note's name gives its backup's time in. Tests fix it.
+    var backupTimeZone = TimeZone.current
+
+    /// The notes folder's backups, newest first, each with its count of files (M24.271).
+    func listBackups() async -> BackupList {
+        guard let backups, let found = try? await backups.list() else { return BackupList(backups: []) }
+        var items: [BackupItem] = []
+        for backup in found {
+            let files = (try? await backups.manifest(of: backup.name))?.files ?? 0
+            items.append(BackupItem(name: backup.name, at: backup.at.ISO8601Format(), files: files))
+        }
+        return BackupList(backups: items)
+    }
+
+    /// The notes a backup holds, each with what it is in the notes folder now.
+    func listBackupNotes(_ name: String) async -> BackupNotes {
+        guard let backups else { return BackupNotes(problem: BackupStore.BackupError.noSuchBackup.localizedDescription) }
+        do {
+            return BackupNotes(notes: try await backups.notes(in: name, extensions: settings.extensions).map { BackupNote(path: $0.path, state: $0.state) })
+        } catch {
+            return BackupNotes(problem: error.localizedDescription)
+        }
+    }
+
+    /// Puts one note back from a backup without overwriting anything, and says what it did. The
+    /// note it wrote joins the list at once.
+    func restoreFromBackup(_ request: RestoreFromBackup) async -> BackupRestored {
+        guard let backups, let store, let made = BackupStore.time(of: request.name) else { return BackupRestored(said: BackupStore.BackupError.noSuchBackup.localizedDescription) }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = backupTimeZone
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: made)
+        let label = String(format: "%04d-%02d-%02d %02d.%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
+        do {
+            guard let written = try await backups.restore(request.path, from: request.name, label: label) else {
+                return BackupRestored(said: "\(request.path) is the same as in that backup.")
+            }
+            await apply(FolderEvents(paths: [store.root.appendingPathComponent(written).path], rescan: false), from: store)
+            return BackupRestored(said: written == request.path ? "Restored \(written)." : "Put \(written) beside \(request.path), which changed since.")
+        } catch {
+            return BackupRestored(said: error.localizedDescription)
+        }
+    }
+
+    /// Shows a backup's folder in Finder, by a name `listBackups` gives.
+    func showBackup(_ name: String) async {
+        guard let backups, (try? await backups.list())?.contains(where: { $0.name == name }) == true else { return }
+        openInFinder(backups.root.appendingPathComponent(name, isDirectory: true))
+    }
+
     /// Backs the notes folder up at once, changed or not, and says how it went (M24.27).
     func backUpNow() async {
         guard let backups else { return }

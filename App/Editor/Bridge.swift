@@ -286,6 +286,38 @@ struct PeekLink: Codable, Equatable, Sendable {
     var target: String
 }
 
+/// One backup (M24.271): its folder's name, when Margin made it in ISO 8601 UTC, and how many files it holds.
+struct BackupItem: Codable, Equatable, Sendable {
+    var name: String
+    var at: String
+    var files: Int
+}
+
+/// The reply to listBackups, newest first.
+struct BackupList: Codable, Equatable, Sendable {
+    var backups: [BackupItem]
+}
+
+/// What a backed-up note is now, against the notes folder.
+enum BackupNoteState: String, Codable, Sendable { case same, changed, gone }
+
+/// A note a backup holds, by its path in the notes folder.
+struct BackupNote: Codable, Equatable, Sendable {
+    var path: String
+    var state: BackupNoteState
+}
+
+/// The reply to listBackupNotes: the backup's notes by path, or why there are none.
+struct BackupNotes: Codable, Equatable, Sendable {
+    var notes: [BackupNote]?
+    var problem: String?
+}
+
+/// The reply to restoreFromBackup: what Margin did, in words for a notice.
+struct BackupRestored: Codable, Equatable, Sendable {
+    var said: String
+}
+
 /// One snapshot of a note (M24.26): its file's name, and when Margin took it in ISO 8601 UTC.
 struct SnapshotItem: Codable, Equatable, Sendable {
     var name: String
@@ -603,6 +635,25 @@ struct LinkMentions: Codable, Equatable, Sendable {
 /// Asks native for every open task across notes (M24.24).
 struct ListTasks: Codable, Equatable, Sendable {}
 
+/// Asks native for the notes folder's backups (M24.271).
+struct ListBackups: Codable, Equatable, Sendable {}
+
+/// Asks native for the notes a backup holds, by a name listBackups gave.
+struct ListBackupNotes: Codable, Equatable, Sendable {
+    var name: String
+}
+
+/// Asks native to put one note back from a backup.
+struct RestoreFromBackup: Codable, Equatable, Sendable {
+    var name: String
+    var path: String
+}
+
+/// Asks native to show a backup's folder in Finder.
+struct ShowBackup: Codable, Equatable, Sendable {
+    var name: String
+}
+
 /// Asks native for a note's snapshots (M24.26).
 struct ListSnapshots: Codable, Equatable, Sendable {
     var id: NoteID
@@ -646,6 +697,10 @@ enum WebToNative: Equatable, Sendable {
     case openTask(OpenTask)
     case listSnapshots(ListSnapshots)
     case readSnapshot(ReadSnapshot)
+    case listBackups
+    case listBackupNotes(ListBackupNotes)
+    case restoreFromBackup(RestoreFromBackup)
+    case showBackup(ShowBackup)
     case pasteImage(PasteImage)
     case renameHeading(RenameHeading)
     case moveSection(MoveSection)
@@ -1057,6 +1112,12 @@ extension WebToNative: Codable {
         case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readSnapshot": self = .readSnapshot(try decodeStrict(ReadSnapshot.self, from: decoder, envelope: ["type"]))
+        case "listBackups":
+            _ = try decodeStrict(ListBackups.self, from: decoder, envelope: ["type"])
+            self = .listBackups
+        case "listBackupNotes": self = .listBackupNotes(try decodeStrict(ListBackupNotes.self, from: decoder, envelope: ["type"]))
+        case "restoreFromBackup": self = .restoreFromBackup(try decodeStrict(RestoreFromBackup.self, from: decoder, envelope: ["type"]))
+        case "showBackup": self = .showBackup(try decodeStrict(ShowBackup.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "renameHeading": self = .renameHeading(try decodeStrict(RenameHeading.self, from: decoder, envelope: ["type"]))
         case "moveSection": self = .moveSection(try decodeStrict(MoveSection.self, from: decoder, envelope: ["type"]))
@@ -1114,6 +1175,10 @@ extension WebToNative: Codable {
         case .openTask: "openTask"
         case .listSnapshots: "listSnapshots"
         case .readSnapshot: "readSnapshot"
+        case .listBackups: "listBackups"
+        case .listBackupNotes: "listBackupNotes"
+        case .restoreFromBackup: "restoreFromBackup"
+        case .showBackup: "showBackup"
         case .pasteImage: "pasteImage"
         case .renameHeading: "renameHeading"
         case .moveSection: "moveSection"
@@ -1161,13 +1226,16 @@ extension WebToNative: Codable {
         case .openTask(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readSnapshot(let payload): try payload.encode(to: encoder)
+        case .listBackupNotes(let payload): try payload.encode(to: encoder)
+        case .restoreFromBackup(let payload): try payload.encode(to: encoder)
+        case .showBackup(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .renameHeading(let payload): try payload.encode(to: encoder)
         case .moveSection(let payload): try payload.encode(to: encoder)
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .listNotes, .listTasks, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
         case .agentDone(let payload): try payload.encode(to: encoder)
         case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .queryTarget(let payload): try payload.encode(to: encoder)

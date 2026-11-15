@@ -9,9 +9,10 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeLinkPeek, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeLinkPeek, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
+import { backupLists, connectBackups } from "./editor/backup-list";
 import { hoverPreviews, LinkPreview, previewHovers } from "./editor/link-preview";
 import { renderDocument } from "./export";
 import { markdownBundle } from "./markdown-bundle";
@@ -613,6 +614,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       mergePicker,
       taskList,
       snapshotList,
+      backupLists,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
       selectionPopover,
@@ -700,6 +702,13 @@ connectMerge({
 connectTasks({
   tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
   open: (id, line, text) => void post({ type: "openTask", id, line, text }),
+});
+connectBackups({
+  list: async () => decodeBackupList(await post({ type: "listBackups" })),
+  notes: async (name) => decodeBackupNotes(await post({ type: "listBackupNotes", name })),
+  restore: async (name, path) => decodeBackupRestored(await post({ type: "restoreFromBackup", name, path })),
+  show: (name) => void post({ type: "showBackup", name }),
+  notice: (text) => showToast(text),
 });
 connectSnapshots({
   list: async (id) => decodeSnapshotList(await post({ type: "listSnapshots", id })),

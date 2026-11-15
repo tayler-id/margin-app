@@ -115,6 +115,7 @@ import AppKit
             ("New Note", #selector(AppDelegate.newNote(_:))),
             ("Open Notes Folder in Finder", #selector(AppDelegate.openNotesFolder(_:))),
             ("Browse Snapshots…", #selector(AppDelegate.browseSnapshots(_:))),
+            ("Browse Backups…", #selector(AppDelegate.browseBackups(_:))),
             ("Back Up Now", #selector(AppDelegate.backUpNow(_:))),
             nil,
             ("Settings…", #selector(AppDelegate.showSettings(_:))),

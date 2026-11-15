@@ -304,6 +304,10 @@ import OSLog
         editor.onOpenTask = { [model] request in await model.openTask(request) }
         editor.onListSnapshots = { [model] id in model.listSnapshots(id) }
         editor.onReadSnapshot = { [model] request in model.readSnapshot(request) }
+        editor.onListBackups = { [model] in await model.listBackups() }
+        editor.onListBackupNotes = { [model] name in await model.listBackupNotes(name) }
+        editor.onRestoreFromBackup = { [model] request in await model.restoreFromBackup(request) }
+        editor.onShowBackup = { [model] name in await model.showBackup(name) }
         flushBeforeCloseAndSleep(model: model, panel: panel, sleep: sleepGate)
         connectSearch(model: model, field: panel.searchField, list: list, focusEditor: { [panel, editor] in
             panel.panel.makeFirstResponder(editor.webView)
@@ -958,6 +962,12 @@ import OSLog
             Logger(subsystem: "com.tayler.margin", category: "login").error("could not turn launch at login \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
         }
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
+    }
+
+    /// Browse Backups… in the status item's menu (M24.271): the panel opens on the page's list.
+    @objc func browseBackups(_ sender: Any?) {
+        if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+        Task { _ = try? await editor.send(.runCommand(RunCommand(name: "editor.browseBackups"))) }
     }
 
     /// Back Up Now in the status item's menu (M24.27).

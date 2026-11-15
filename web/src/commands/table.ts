@@ -93,6 +93,7 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.restoreSection" as CommandId, title: "Restore Section from Snapshot…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.pinReference" as CommandId, title: "Pin Reference Note…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.unpinReference" as CommandId, title: "Unpin Reference Note", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.browseBackups" as CommandId, title: "Browse Backups…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.openTasks" as CommandId, title: "Open Tasks…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
 ];
 

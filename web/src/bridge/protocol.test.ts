@@ -5,7 +5,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeSnapshotList, decodeClipboardResult,
+  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
   decodeRenderedHTML,
@@ -131,6 +131,10 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   listNotes: { type: "listNotes" },
   listTasks: { type: "listTasks" },
   listSnapshots: { type: "listSnapshots", id: "Projects/Plan.md" },
+  listBackups: { type: "listBackups" },
+  listBackupNotes: { type: "listBackupNotes", name: "2026-11-14 10.30.00" },
+  restoreFromBackup: { type: "restoreFromBackup", name: "2026-11-14 10.30.00", path: "Projects/Plan.md" },
+  showBackup: { type: "showBackup", name: "2026-11-14 10.30.00" },
   readSnapshot: { type: "readSnapshot", id: "Projects/Plan.md", name: "2026-11-13 10.42.00.md" },
   openTask: { type: "openTask", id: "Projects/Plan.md", line: 12, text: "Call the pier office" },
   readClipboard: { type: "readClipboard" },
@@ -193,6 +197,10 @@ describe("bridge fixtures", () => {
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
     expect(decodeApplyResult(fixture("replies/applyExternalText-refused.json"))).toEqual({ applied: false, reason: "unsaved" });
     expect(decodeNoteListResult(fixture("replies/listNotes.json"))).toEqual({ ids: ["Groceries.md", "Journal/Café.md"] });
+    expect(decodeBackupList(fixture("replies/listBackups.json"))).toEqual([{ name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", files: 412 }]);
+    expect(decodeBackupNotes(fixture("replies/listBackupNotes.json"))).toEqual({ notes: [{ path: "Projects/Plan.md", state: "changed" }, { path: "Gone.md", state: "gone" }] });
+    expect(decodeBackupNotes(fixture("replies/listBackupNotes-unknown.json"))).toEqual({ problem: "Margin has no such backup." });
+    expect(decodeBackupRestored(fixture("replies/restoreFromBackup.json"))).toBe("Restored Gone.md.");
     expect(decodeSnapshotList(fixture("replies/listSnapshots.json"))).toEqual([
       { name: "2026-11-13 10.42.00.md", at: "2026-11-13T10:42:00Z" },
       { name: "2026-11-12 18.03.00.md", at: "2026-11-12T18:03:00Z" },
@@ -241,7 +249,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

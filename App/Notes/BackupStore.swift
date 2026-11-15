@@ -83,6 +83,64 @@ actor BackupStore {
             .sorted { $0.at > $1.at }
     }
 
+    enum BackupError: LocalizedError, Equatable {
+        case noSuchBackup, noSuchNote
+        var errorDescription: String? {
+            switch self {
+            case .noSuchBackup: "Margin has no such backup."
+            case .noSuchNote: "That backup holds no such note."
+            }
+        }
+    }
+
+    /// The notes a backup holds, by path, each with what it is in the notes folder now (M24.271).
+    func notes(in name: String, extensions: Set<String>) throws -> [(path: String, state: BackupNoteState)] {
+        let folder = try backup(named: name)
+        guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return [] }
+        let base = folder.standardizedFileURL.path + "/"
+        var found: [(path: String, state: BackupNoteState)] = []
+        for case let url as URL in walk where extensions.contains(url.pathExtension.lowercased()) {
+            guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
+            let path = String(url.standardizedFileURL.path.dropFirst(base.count))
+            let now = source.appendingPathComponent(path)
+            let state: BackupNoteState = !FileManager.default.fileExists(atPath: now.path) ? .gone : (try? Data(contentsOf: now)) == (try? Data(contentsOf: url)) ? .same : .changed
+            found.append((path, state))
+        }
+        return found.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+    }
+
+    /// Puts a backed-up note back without overwriting anything: at its path when nothing is there,
+    /// and otherwise beside it with the backup's time in its name. Returns the path it wrote, or
+    /// nil when the note is the same as now.
+    func restore(_ path: String, from name: String, label: String) throws -> String? {
+        let folder = try backup(named: name)
+        let copy = folder.appendingPathComponent(path)
+        guard copy.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/"), FileManager.default.fileExists(atPath: copy.path) else { throw BackupError.noSuchNote }
+        let target = source.appendingPathComponent(path)
+        if !FileManager.default.fileExists(atPath: target.path) {
+            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: copy, to: target)
+            return path
+        }
+        if (try? Data(contentsOf: target)) == (try? Data(contentsOf: copy)) { return nil }
+        let stem = (path as NSString).deletingPathExtension
+        let ext = (path as NSString).pathExtension
+        var beside = "\(stem) (backup \(label)).\(ext)"
+        var count = 2
+        while FileManager.default.fileExists(atPath: source.appendingPathComponent(beside).path) {
+            beside = "\(stem) (backup \(label) \(count)).\(ext)"
+            count += 1
+        }
+        try FileManager.default.copyItem(at: copy, to: source.appendingPathComponent(beside))
+        return beside
+    }
+
+    /// A backup's folder, by a name `list` gives, so a name can never reach outside the backups.
+    private func backup(named name: String) throws -> URL {
+        guard try list().contains(where: { $0.name == name }) else { throw BackupError.noSuchBackup }
+        return root.appendingPathComponent(name, isDirectory: true)
+    }
+
     func manifest(of name: String) throws -> Manifest {
         try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: root.appendingPathComponent(name).appendingPathComponent("backup.json")))
     }

@@ -128,6 +128,11 @@ final class EditorContainerView: NSView {
     /// A note's snapshots, and one snapshot's text (M24.26).
     var onListSnapshots: ((NoteID) async -> SnapshotList)?
     var onReadSnapshot: ((ReadSnapshot) async -> NotePeek)?
+    /// The backups, a backup's notes, a restore, and Show in Finder (M24.271).
+    var onListBackups: (() async -> BackupList)?
+    var onListBackupNotes: ((String) async -> BackupNotes)?
+    var onRestoreFromBackup: ((RestoreFromBackup) async -> BackupRestored)?
+    var onShowBackup: ((String) async -> Void)?
     var onWriteNote: ((WriteNote) async -> NoteWritten)?
     var onUndoNoteWrite: ((UndoNoteWrite) async -> NoteWritten)?
     var onCancelQuery: ((String) -> Void)?
@@ -270,6 +275,17 @@ final class EditorContainerView: NSView {
             case .readSnapshot(let request):
                 let reply = await onReadSnapshot?(request) ?? NotePeek(problem: "Margin could not read that snapshot.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .listBackups:
+                let reply = await onListBackups?() ?? BackupList(backups: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .listBackupNotes(let request):
+                let reply = await onListBackupNotes?(request.name) ?? BackupNotes(problem: "Margin has no such backup.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .restoreFromBackup(let request):
+                let reply = await onRestoreFromBackup?(request) ?? BackupRestored(said: "Margin could not restore that note.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .showBackup(let request):
+                await onShowBackup?(request.name)
             case .listNotes:
                 let reply = NoteListResult(ids: onListNotes?() ?? [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

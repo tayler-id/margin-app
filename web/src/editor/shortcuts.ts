@@ -39,6 +39,7 @@ import { pinReference, unpinReference } from "./reference-list";
 import { mergeNote } from "./merge-note";
 import { openTasks } from "./task-list";
 import { restoreSection } from "./restore-section";
+import { browseBackups } from "./backup-list";
 import { moveSection } from "./move-section";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
@@ -97,6 +98,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.pinReference": { run: pinReference },
   "editor.openTasks": { run: openTasks },
   "editor.restoreSection": { run: restoreSection },
+  "editor.browseBackups": { run: browseBackups },
   "editor.moveSection": { run: moveSection },
   "editor.unpinReference": { run: unpinReference },
   "editor.closeTab": { run: tabCommands.closeTab },
