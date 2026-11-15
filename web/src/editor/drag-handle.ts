@@ -10,7 +10,9 @@ const tall = 20;
  * A handle beside the block under the pointer (M24.61). Dragging it shows a line where the block
  * will land among its siblings, and letting go moves it there as one undo step. The blocks are
  * the ones Move block moves: the note's own blocks, a list's items, and for a heading its section.
- * Esc gives the drag up. Move block up and down are the same move from the keyboard.
+ * Esc gives the drag up. Move block up and down are the same move from the keyboard. A click on the
+ * handle that does not drag opens Move Up and Move Down, so a block moves with one pointer and no
+ * drag, as WCAG 2.2's 2.5.7 asks (M24.361).
  */
 class DragHandle implements PluginValue {
   private readonly handle = document.createElement("div");
@@ -19,6 +21,10 @@ class DragHandle implements PluginValue {
   private over: Siblings | undefined;
   /** The block being dragged, and the gap among its siblings the pointer is nearest. */
   private drag: { siblings: Siblings; gap: number } | undefined;
+  /** Where the press began, so one that hardly moves is a click. */
+  private start: { x: number; y: number } | undefined;
+  /** Move Up and Move Down, while a click has them open. */
+  private menu: HTMLElement | undefined;
 
   constructor(private readonly view: EditorView) {
     this.handle.className = "cm-drag-handle";
@@ -36,6 +42,7 @@ class DragHandle implements PluginValue {
     this.handle.addEventListener("pointerup", this.dropped);
     this.handle.addEventListener("pointercancel", this.stop);
     window.addEventListener("keydown", this.escaped, true);
+    window.addEventListener("pointerdown", this.outside, true);
   }
 
   /** Where a sibling's first line begins and its last line that holds anything ends, down the window. */
@@ -74,6 +81,7 @@ class DragHandle implements PluginValue {
     if (event.button !== 0 || !this.over) return;
     event.preventDefault();
     this.drag = { siblings: this.over, gap: this.over.index };
+    this.start = { x: event.clientX, y: event.clientY };
     this.handle.setPointerCapture(event.pointerId);
     this.view.dom.classList.add("cm-dragging");
   };
@@ -102,8 +110,16 @@ class DragHandle implements PluginValue {
     this.line.hidden = false;
   };
 
-  private readonly dropped = (): void => {
+  private readonly dropped = (event: PointerEvent): void => {
     const drag = this.drag;
+    const start = this.start;
+    // A press that hardly moved is a click, which opens the menu beside the handle.
+    if (drag && start && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 4) {
+      const at = { left: this.handle.style.left, top: this.handle.style.top };
+      this.stop();
+      this.open(drag.siblings, at);
+      return;
+    }
     this.stop();
     const moved = drag?.siblings.spans[drag.siblings.index];
     if (!drag || !moved) return;
@@ -115,14 +131,66 @@ class DragHandle implements PluginValue {
     this.view.focus();
   };
 
+  /** Move Up and Move Down for the block, under where the handle stood, with the first enabled one focused. */
+  private open(siblings: Siblings, at: { left: string; top: string }): void {
+    this.close();
+    const menu = document.createElement("div");
+    menu.className = "cm-move-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Move block");
+    // Under the handle, so the block's first line stays in sight.
+    menu.style.left = at.left;
+    menu.style.top = `calc(${at.top} + ${tall + 2}px)`;
+    const last = siblings.spans.length - 1;
+    menu.append(this.item("Move Up", siblings, siblings.index - 1, siblings.index === 0), this.item("Move Down", siblings, siblings.index + 2, siblings.index === last));
+    this.view.dom.append(menu);
+    this.menu = menu;
+    menu.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  }
+
+  private item(label: string, siblings: Siblings, gap: number, off: boolean): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("role", "menuitem");
+    button.textContent = label;
+    button.disabled = off;
+    button.addEventListener("click", () => {
+      this.close();
+      const moved = siblings.spans[siblings.index];
+      if (!moved) return;
+      const from = this.view.state.update({ selection: EditorSelection.cursor(moved.from) }).state;
+      const spec = moveTo(from, siblings, gap, "move.menu");
+      if (spec) this.view.dispatch(spec);
+      this.view.focus();
+    });
+    return button;
+  }
+
+  private close(): void {
+    this.menu?.remove();
+    this.menu = undefined;
+  }
+
+  private readonly outside = (event: PointerEvent): void => {
+    if (this.menu && !this.menu.contains(event.target as Node)) this.close();
+  };
+
   private readonly stop = (): void => {
     this.drag = undefined;
+    this.start = undefined;
     this.line.hidden = true;
     this.view.dom.classList.remove("cm-dragging");
     this.hide();
   };
 
   private readonly escaped = (event: KeyboardEvent): void => {
+    if (this.menu && event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.close();
+      this.view.focus();
+      return;
+    }
     if (!this.drag || event.key !== "Escape") return;
     event.preventDefault();
     event.stopPropagation();
@@ -131,7 +199,10 @@ class DragHandle implements PluginValue {
 
   update(update: ViewUpdate): void {
     // The spans are places in the note as it was, so an edit ends a drag and takes the handle away.
-    if (update.docChanged) this.stop();
+    if (update.docChanged) {
+      this.stop();
+      this.close();
+    }
   }
 
   destroy(): void {
@@ -139,6 +210,8 @@ class DragHandle implements PluginValue {
     this.view.dom.removeEventListener("mousemove", this.moved);
     this.view.dom.removeEventListener("mouseleave", this.left);
     window.removeEventListener("keydown", this.escaped, true);
+    window.removeEventListener("pointerdown", this.outside, true);
+    this.close();
     this.handle.remove();
     this.line.remove();
   }

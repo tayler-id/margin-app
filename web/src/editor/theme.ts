@@ -346,6 +346,11 @@ export const theme = EditorView.theme({
   "&.cm-editor .cm-drag-handle": { position: "absolute", width: "16px", height: "20px", lineHeight: "20px", textAlign: "center", fontSize: "13px", color: "var(--secondary-label)", borderRadius: "4px", cursor: "grab", userSelect: "none", WebkitUserSelect: "none", zIndex: "5" },
   "&.cm-editor .cm-drag-handle:hover": { backgroundColor: "var(--chosen)" },
   "&.cm-editor.cm-dragging .cm-drag-handle": { cursor: "grabbing", backgroundColor: "var(--chosen)" },
+  // M24.361: Move Up and Move Down beside the handle, on the popover's solid surface, rows 26 px tall.
+  "&.cm-editor .cm-move-menu": { position: "absolute", zIndex: "6", display: "flex", flexDirection: "column", padding: "4px", border: "1px solid var(--hairline)", borderRadius: "8px", backgroundColor: "var(--sheet-surface)", boxShadow: "0 6px 20px rgba(0, 0, 0, 0.14)" },
+  "&.cm-editor .cm-move-menu button": { minHeight: "26px", padding: "3px 10px", border: "none", borderRadius: "5px", background: "none", color: "var(--label)", font: "13px -apple-system, sans-serif", textAlign: "start" },
+  "&.cm-editor .cm-move-menu button:hover:not(:disabled), &.cm-editor .cm-move-menu button:focus-visible": { backgroundColor: "var(--chosen)", outline: "none" },
+  "&.cm-editor .cm-move-menu button:disabled": { color: "var(--tertiary-label)" },
   "&.cm-editor .cm-drop-line": { position: "absolute", height: "2px", borderRadius: "1px", backgroundColor: "var(--secondary-label)", pointerEvents: "none", zIndex: "5" },
   // A rule's explanation and example under the chosen row of Review. The row is one line, and this wraps.
   "&.cm-editor .cm-review-explain": { whiteSpace: "normal", padding: "4px 0 2px" },
