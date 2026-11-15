@@ -390,6 +390,7 @@ import OSLog
             settings.pdfFooter = footer
         }
         settingsWindow.model.onPDFCoverChange = { [settings] on in settings.pdfCover = on }
+        settingsWindow.model.onPDFTemplateChange = { [settings] name in settings.pdfTemplate = name }
         settingsWindow.model.onLaunchAtLoginChange = { [weak self] on in self?.setLaunchAtLogin(on) }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
@@ -532,7 +533,7 @@ import OSLog
                 switch format {
                 case .pdf: try await model.notePDF(of: rendered).write(to: url, options: .atomic)
                 case .plainText: try Exporter.writeText(rendered.text, to: url)
-                case .html: try Exporter.writeHTML(rendered.html, to: url)
+                case .html: try Exporter.writeHTML(try await model.noteHTML(of: rendered), to: url)
                 case .markdown:
                     guard let root = model.folder else { return }
                     try Exporter.writeMarkdownBundle(try await model.markdownBundle(), from: root, to: url, trash: model.trashItem)
@@ -736,6 +737,7 @@ import OSLog
         settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
         settingsWindow.model.show(pdfHeader: settings.pdfHeader, footer: settings.pdfFooter)
         settingsWindow.model.show(pdfCover: settings.pdfCover)
+        settingsWindow.model.show(templates: ExportTemplates.names(in: model.folder), chosen: settings.pdfTemplate)
         settingsWindow.model.show(calcDefinitions: model.definitionsNote, problem: nil)
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)

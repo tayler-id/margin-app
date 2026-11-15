@@ -52,6 +52,14 @@ final class PageMarksTests: XCTestCase {
         XCTAssertEqual(PageMarks.of(note: "---\ntitle: Harbour plan\ncover: true\n---\n## Light\n", title: "Light", header: "", footer: "", today: "2026-11-14", section: true).cover?.title, "Light")
     }
 
+    /// M24.332: a note's template property is kept apart from the values a header reads.
+    func testATemplatePropertyIsTheNotesTemplateAndNotAValue() {
+        let made = PageMarks.of(note: "---\ntemplate: Letter\n---\n# Plan\n", title: "Plan", header: "", footer: "", today: "2026-11-14")
+        XCTAssertEqual(made.template, "Letter")
+        XCTAssertNil(made.values["template"])
+        XCTAssertNil(PageMarks.of(note: "# Plan\n", title: "Plan", header: "", footer: "", today: "2026-11-14").template)
+    }
+
     func testASectionIsTitledByItsHeadingOverTheNotesTitleProperty() {
         let made = PageMarks.of(note: "---\ntitle: Harbour plan\n---\n## Light\n", title: "Light", header: "${title}", footer: "", today: "2026-11-14", section: true)
         XCTAssertEqual(made.values["title"], "Light")

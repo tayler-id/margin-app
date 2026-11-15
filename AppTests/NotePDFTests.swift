@@ -79,6 +79,58 @@ final class NotePDFTests: XCTestCase {
         XCTAssertEqual(document.page(at: 0)?.string?.components(separatedBy: .newlines).filter { !$0.isEmpty }, ["Loose", "2026-11-14"])
     }
 
+    /// M24.332: a template property styles the HTML and sets the PDF's margins.
+    func testATemplatePropertyStylesTheHTMLAndSetsThePDFsMargins() async throws {
+        let templates = root.appendingPathComponent(".margin/export")
+        try FileManager.default.createDirectory(at: templates, withIntermediateDirectories: true)
+        try Data("@page { margin: 72pt }\nh1 { margin-left: 40px }\n".utf8).write(to: templates.appendingPathComponent("Letter.css"))
+        try Data("---\ntemplate: Letter\n---\n# Plan\n".utf8).write(to: root.appendingPathComponent("Plan.md"))
+        await model.open(plan)
+        let html = try await model.noteHTML()
+        XCTAssertTrue(html.contains("<style data-template>@page { margin: 72pt }\nh1 { margin-left: 40px }\n</style>"), html)
+        XCTAssertTrue(html.contains("Content-Security-Policy"))
+        let pdf = try await model.notePDF()
+        let page = try XCTUnwrap(PDFDocument(data: pdf)?.page(at: 0))
+        let text = try XCTUnwrap(page.string)
+        let heading = try XCTUnwrap(page.selection(for: (text as NSString).range(of: "Plan"))).bounds(for: page)
+        XCTAssertEqual(heading.minX, 72 + 8 + 40, accuracy: 4, "the template's 40 pixels after the body's 8, inside a 72-point margin")
+        let words = String(repeating: "Harbour plan ", count: 40)
+        editor.renderReply = RenderedHTML(title: "Plan", html: "<!doctype html><html><head><title>Plan</title></head><body><article class=\"preview\"><p>\(words)</p></article></body></html>", text: words)
+        let wrapped = try await model.notePDF()
+        let lines = try XCTUnwrap(PDFDocument(data: wrapped)?.page(at: 0)).selection(for: CGRect(x: 0, y: 0, width: 612, height: 792))?.selectionsByLine() ?? []
+        XCTAssertGreaterThan(lines.count, 3, "the paragraph wraps")
+        for line in lines {
+            let page = try XCTUnwrap(line.pages.first)
+            XCTAssertLessThanOrEqual(line.bounds(for: page).maxX, 612 - 72 + 1, "each line ends inside the template's margin")
+        }
+    }
+
+    func testTheSettingsTemplateAppliesToANoteWithoutTheProperty() async throws {
+        AppSettings(defaults: storage).pdfTemplate = "Serif"
+        await model.open(NoteID(relativePath: "Loose.md"))
+        let html = try await model.noteHTML()
+        XCTAssertTrue(html.contains("<style data-template>\(ExportTemplates.serif)</style>"), html)
+        let pdf = try await model.notePDF()
+        let page = try XCTUnwrap(PDFDocument(data: pdf)?.page(at: 0))
+        let text = try XCTUnwrap(page.string)
+        XCTAssertEqual(try XCTUnwrap(page.selection(for: (text as NSString).range(of: "Plan"))).bounds(for: page).minX, 54 + 8, accuracy: 4)
+    }
+
+    func testANameNoTemplateHasReadsAsStandard() async throws {
+        AppSettings(defaults: storage).pdfTemplate = "Serif"
+        try Data("---\ntemplate: Nope\n---\n# Plan\n".utf8).write(to: root.appendingPathComponent("Plan.md"))
+        await model.open(plan)
+        let html = try await model.noteHTML()
+        XCTAssertEqual(html, editor.renderReply?.html)
+    }
+
+    func testASectionsHTMLCarriesTheTemplate() async throws {
+        AppSettings(defaults: storage).pdfTemplate = "Serif"
+        let url = root.deletingLastPathComponent().appendingPathComponent("Light.html")
+        try await model.exportSection(ExportSection(id: plan, text: "# Light\n", bundle: MarkdownBundle(title: "Light", text: "# Light\n", images: [])), as: .html, to: url)
+        XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains("<style data-template>\(ExportTemplates.serif)</style>"))
+    }
+
     func testASectionsPDFIsTitledByItsHeading() async throws {
         let url = root.deletingLastPathComponent().appendingPathComponent("Light.pdf")
         let request = ExportSection(id: plan, text: "# Light\n", bundle: MarkdownBundle(title: "Light", text: "# Light\n", images: []))

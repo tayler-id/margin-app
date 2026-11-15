@@ -6,9 +6,9 @@ import XCTest
 @MainActor
 final class PDFMarksTests: XCTestCase {
     /// One empty page as wide and tall as the page's text area, as WebKit gives a slice.
-    private func blank() throws -> Data {
+    private func blank(margin: CGFloat = PDFPages.margin) throws -> Data {
         let data = NSMutableData()
-        var box = CGRect(origin: .zero, size: PDFPages.content)
+        var box = CGRect(origin: .zero, size: CGSize(width: PDFPages.page.width - 2 * margin, height: PDFPages.page.height - 2 * margin))
         let consumer = try XCTUnwrap(CGDataConsumer(data: data as CFMutableData))
         let context = try XCTUnwrap(CGContext(consumer: consumer, mediaBox: &box, nil))
         context.beginPDFPage(nil)
@@ -97,6 +97,21 @@ final class PDFMarksTests: XCTestCase {
         for line in text.dropLast() {
             XCTAssertLessThanOrEqual(try bounds(of: line, on: cover).width, PDFPages.content.width + 1)
         }
+    }
+
+    /// M24.332: a template's margin moves the header, the footer and the cut with it.
+    func testAWiderMarginMovesTheHeaderFooterAndCut() throws {
+        var marks = PageMarks(header: String(repeating: "Harbour ", count: 60), footer: "${pageNo}", values: [:])
+        marks.margin = 72
+        let page = try XCTUnwrap(PDFDocument(data: try XCTUnwrap(PDFPages.compose([try blank(margin: 72)], marks: marks)))?.page(at: 0))
+        let header = try bounds(of: "Harbour Harbour", on: page)
+        let footer = try bounds(of: "1", on: page)
+        XCTAssertGreaterThan(header.minY, PDFPages.page.height - 72)
+        XCTAssertLessThan(header.maxY, PDFPages.page.height - 36, "the header's baseline is 14 points above the text, 58 from the top")
+        XCTAssertLessThan(footer.maxY, 72)
+        XCTAssertGreaterThan(footer.minY, 36, "the footer's baseline is 20 points below the text, 52 from the foot")
+        XCTAssertLessThanOrEqual(header.width, PDFPages.page.width - 144 + 1)
+        XCTAssertGreaterThanOrEqual(header.minX, 72 - 1)
     }
 
     func testNoMarksDrawNoText() throws {

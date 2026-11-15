@@ -25,4 +25,21 @@ final class PDFLookTests: XCTestCase {
             add(attachment)
         }
     }
+
+    /// M24.332: a page in the Serif template, with its 54-point margins.
+    func testASerifPage() async throws {
+        let paragraphs = (1...6).map { "<p>Paragraph \($0) of the harbour plan, long enough to wrap across the page's text so that the lines show their height.</p>" }.joined()
+        let html = "<!doctype html><html><head><title>Plan</title><style>body { font: 15px -apple-system; margin: 0 } h1 { margin-top: 0 }</style></head><body><article class=\"preview\"><h1>Harbour plan</h1>\(paragraphs)</article></body></html>"
+        var marks = PageMarks(header: "${title}", footer: "${pageNo} / ${pageCount}", values: ["title": "Harbour plan"])
+        marks.css = ExportTemplates.serif
+        marks.margin = ExportTemplates.margin(of: marks.css)
+        let pdf = try await PageRenderer.pdf(HTMLDocument.templated(html, css: marks.css), marks: marks)
+        let page = try XCTUnwrap(PDFDocument(data: pdf)?.page(at: 0))
+        let text = try XCTUnwrap(page.string)
+        XCTAssertEqual(try XCTUnwrap(page.selection(for: (text as NSString).range(of: "Paragraph 1"))).bounds(for: page).minX, 54, accuracy: 3)
+        let attachment = XCTAttachment(image: page.thumbnail(of: CGSize(width: 1224, height: 1584), for: .mediaBox))
+        attachment.name = "serif-page-1"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
 }

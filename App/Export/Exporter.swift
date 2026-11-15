@@ -30,6 +30,16 @@ enum HTMLDocument {
         return html.replacingCharacters(in: start.upperBound..<end.lowerBound, with: escaped)
     }
 
+    /// The document with an export template's CSS after its own styles (M24.332), and a policy
+    /// that takes styles only from the document and fonts only from data URLs, so a template's
+    /// `@import` or web font never reaches the network. A `</style` inside the CSS is dropped, so
+    /// the template cannot close its own element.
+    static func templated(_ html: String, css: String) -> String {
+        guard !css.isEmpty, let head = html.range(of: "</head>") else { return html }
+        let held = css.replacingOccurrences(of: "</style", with: "", options: .caseInsensitive)
+        return html.replacingCharacters(in: head, with: #"<meta http-equiv="Content-Security-Policy" content="style-src 'unsafe-inline'; font-src data:"><style data-template>"# + held + "</style></head>")
+    }
+
     /// The document with a policy that loads only data images, for when remote images are off.
     static func blockingRemoteImages(_ html: String) -> String {
         guard let head = html.range(of: "<head>") else { return html }
@@ -41,7 +51,10 @@ enum HTMLDocument {
 enum PDFPages {
     static let page = CGSize(width: 612, height: 792)
     static let margin: CGFloat = 36
-    static var content: CGSize { CGSize(width: page.width - 2 * margin, height: page.height - 2 * margin) }
+    static var content: CGSize { content(margin: margin) }
+
+    /// The page's text area inside `margin` on every side (M24.332).
+    static func content(margin: CGFloat) -> CGSize { CGSize(width: page.width - 2 * margin, height: page.height - 2 * margin) }
 
     /// Where each page starts and how tall its slice is, in points from the top. A page ends at
     /// the last block boundary in `breaks` that fits, unless that leaves it under a quarter full,
@@ -65,14 +78,15 @@ enum PDFPages {
 
     /// One Letter page per PDF in `slices`, each a single page as wide as the content area and
     /// drawn from the top margin down, with the header and footer of `marks` in its margins (M24.33).
-    /// A cover goes first, outside the count (M24.331).
+    /// A cover goes first, outside the count (M24.331). The margin is the template's (M24.332).
     static func compose(_ slices: [Data], marks: PageMarks = .none) -> Data? {
         let output = NSMutableData()
         var mediaBox = CGRect(origin: .zero, size: page)
         guard let consumer = CGDataConsumer(data: output as CFMutableData), let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else { return nil }
+        let inset = marks.margin
         if let cover = marks.cover {
             context.beginPDFPage(nil)
-            PageMarks.draw(cover, in: context)
+            PageMarks.draw(cover, margin: inset, in: context)
             context.endPDFPage()
         }
         for (index, slice) in slices.enumerated() {
@@ -81,12 +95,12 @@ enum PDFPages {
             context.beginPDFPage(nil)
             context.saveGState()
             // WebKit's slice also holds what sits above its top, which would draw over the header.
-            context.clip(to: CGRect(x: margin, y: page.height - margin - box.height, width: box.width, height: box.height))
-            context.translateBy(x: margin - box.minX, y: page.height - margin - box.height - box.minY)
+            context.clip(to: CGRect(x: inset, y: page.height - inset - box.height, width: box.width, height: box.height))
+            context.translateBy(x: inset - box.minX, y: page.height - inset - box.height - box.minY)
             context.drawPDFPage(source)
             context.restoreGState()
-            PageMarks.draw(marks.words(marks.header, page: index + 1, pages: slices.count), baseline: page.height - 22, in: context)
-            PageMarks.draw(marks.words(marks.footer, page: index + 1, pages: slices.count), baseline: 16, in: context)
+            PageMarks.draw(marks.words(marks.header, page: index + 1, pages: slices.count), baseline: page.height - (inset - 14), margin: inset, in: context)
+            PageMarks.draw(marks.words(marks.footer, page: index + 1, pages: slices.count), baseline: inset - 20, margin: inset, in: context)
             context.endPDFPage()
         }
         context.closePDF()
@@ -100,10 +114,10 @@ enum PDFPages {
     private let webView: WKWebView
     private var loading: CheckedContinuation<Void, any Error>?
 
-    private override init() {
+    private init(size: CGSize = PDFPages.content) {
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        webView = WKWebView(frame: CGRect(origin: .zero, size: PDFPages.content), configuration: configuration)
+        webView = WKWebView(frame: CGRect(origin: .zero, size: size), configuration: configuration)
         super.init()
         webView.navigationDelegate = self
     }
@@ -135,7 +149,8 @@ enum PDFPages {
     }
 
     static func pdf(_ html: String, marks: PageMarks = .none) async throws -> Data {
-        let renderer = PageRenderer()
+        let content = PDFPages.content(margin: marks.margin)
+        let renderer = PageRenderer(size: content)
         try await renderer.load(html)
         // Block bottoms, so pages break between paragraphs, lists and code rather than through a line.
         let layout = try await renderer.webView.callAsyncJavaScript(
@@ -146,9 +161,9 @@ enum PDFPages {
         let bottoms = (layout?["bottoms"] as? [Double] ?? []).map { CGFloat($0) }
         // One render per page: WebKit cuts a single page of a very long note short.
         var slices: [Data] = []
-        for slice in PDFPages.slices(height: height, breaks: bottoms, pageHeight: PDFPages.content.height) {
+        for slice in PDFPages.slices(height: height, breaks: bottoms, pageHeight: content.height) {
             let configuration = WKPDFConfiguration()
-            configuration.rect = CGRect(x: 0, y: slice.top, width: PDFPages.content.width, height: slice.height)
+            configuration.rect = CGRect(x: 0, y: slice.top, width: content.width, height: slice.height)
             slices.append(try await renderer.webView.pdf(configuration: configuration))
         }
         guard let pages = PDFPages.compose(slices, marks: marks) else { throw CocoaError(.fileWriteUnknown) }

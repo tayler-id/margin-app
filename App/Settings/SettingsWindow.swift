@@ -245,6 +245,24 @@ import SwiftUI
         onPageMarksChange(pdfHeader, pdfFooter)
     }
 
+    /// The export templates the folder offers and the one every export uses (M24.332).
+    private(set) var templates: [String] = []
+    private(set) var pdfTemplate = ExportTemplates.standard
+    @ObservationIgnored var onPDFTemplateChange: (String) -> Void = { _ in }
+
+    func setPDFTemplate(_ name: String) {
+        guard name != pdfTemplate else { return }
+        pdfTemplate = name
+        onPDFTemplateChange(name)
+    }
+
+    /// Fills the picker without telling native. A chosen template the folder no longer has stays
+    /// listed, so the picker never shows a choice it does not hold.
+    func show(templates names: [String], chosen: String) {
+        templates = names.contains(chosen) ? names : names + [chosen]
+        pdfTemplate = chosen
+    }
+
     /// Start PDFs with a cover page (M24.331).
     private(set) var pdfCover = false
     @ObservationIgnored var onPDFCoverChange: (Bool) -> Void = { _ in }
@@ -483,14 +501,18 @@ struct SettingsView: View {
                 }
             }
             Section {
+                Picker("Template", selection: Binding(get: { model.pdfTemplate }, set: { model.setPDFTemplate($0) })) {
+                    ForEach(model.templates, id: \.self) { Text($0).tag($0) }
+                }
+                .accessibilityIdentifier("PDFTemplate")
                 PageMarkField(label: "Header", text: model.pdfHeader, prompt: "${title}", identifier: "PDFHeader") { model.submit(pdfHeader: $0) }
                 PageMarkField(label: "Footer", text: model.pdfFooter, prompt: "${pageNo} / ${pageCount}", identifier: "PDFFooter") { model.submit(pdfFooter: $0) }
                 Toggle("Start PDFs with a cover page", isOn: Binding(get: { model.pdfCover }, set: { model.setPDFCover($0) }))
                     .accessibilityIdentifier("PDFCover")
             } header: {
-                Text("PDF pages")
+                Text("Export and print")
             } footer: {
-                Text("${title}, ${author}, ${today}, ${pageNo} and ${pageCount} fill in, and so does any other property by its name. A note's header, footer and cover properties take their place.")
+                Text("A template is a .css file in the notes folder's .margin/export. In the header and footer, ${title}, ${author}, ${today}, ${pageNo} and ${pageCount} fill in, and so does any other property by its name. A note's template, header, footer and cover properties take their place.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

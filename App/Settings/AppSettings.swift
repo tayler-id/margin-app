@@ -245,6 +245,12 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "pdfCover") }
     }
 
+    /// The export template every export uses unless its note names one (M24.332).
+    var pdfTemplate: String {
+        get { defaults.string(forKey: "pdfTemplate") ?? ExportTemplates.standard }
+        set { defaults.set(newValue, forKey: "pdfTemplate") }
+    }
+
     var pdfFooter: String {
         get { defaults.string(forKey: "pdfFooter") ?? "" }
         set { defaults.set(newValue, forKey: "pdfFooter") }

@@ -533,21 +533,32 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// The day ${today} writes on a PDF page. Tests fix it.
     var today: () -> Date = Date.init
 
+    /// Export… as HTML (M24.332): the open note's document with its export template.
+    func noteHTML(of drawn: RenderedHTML? = nil) async throws -> String {
+        guard let id = openNote else { throw ExportError.nothingOpen }
+        let rendered = if let drawn { drawn } else { try await renderedHTML() }
+        return HTMLDocument.templated(rendered.html, css: await pageMarks(for: id, title: rendered.title).css)
+    }
+
     /// Export… as PDF and ⌘P (M24.33): the open note's pages, with the header and footer its
-    /// properties and the settings give.
+    /// properties and the settings give, in its export template (M24.332).
     func notePDF(of drawn: RenderedHTML? = nil) async throws -> Data {
         guard let id = openNote else { throw ExportError.nothingOpen }
         let rendered = if let drawn { drawn } else { try await renderedHTML() }
-        return try await PageRenderer.pdf(rendered.html, marks: await pageMarks(for: id, title: rendered.title))
+        let marks = await pageMarks(for: id, title: rendered.title)
+        return try await PageRenderer.pdf(HTMLDocument.templated(rendered.html, css: marks.css), marks: marks)
     }
 
-    /// The header and footer for a PDF of the note `id`, read after the open note is saved so its
-    /// front matter holds the last keystrokes. A section is titled by its heading.
+    /// The header, footer, cover and template for an export of the note `id`, read after the open
+    /// note is saved so its front matter holds the last keystrokes. A section is titled by its heading.
     func pageMarks(for id: NoteID, title: String, section: Bool = false) async -> PageMarks {
         if id == openNote { _ = await flush() }
         let text = (try? await store?.peek(id).text) ?? ""
         let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.dash)
-        return PageMarks.of(note: text, title: title, header: settings.pdfHeader, footer: settings.pdfFooter, today: today().formatted(day), cover: settings.pdfCover, section: section)
+        var marks = PageMarks.of(note: text, title: title, header: settings.pdfHeader, footer: settings.pdfFooter, today: today().formatted(day), cover: settings.pdfCover, section: section)
+        marks.css = ExportTemplates.css(named: marks.template ?? settings.pdfTemplate, in: folder)
+        marks.margin = ExportTemplates.margin(of: marks.css)
+        return marks
     }
 
     /// Copy as Markdown (M15.4): the open note's source, saved first so it holds the last keystrokes.
@@ -2272,10 +2283,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let rendered = try decodeReply(RenderedHTML.self, from: reply ?? NSNull())
         var html = HTMLDocument.inlineImages(HTMLDocument.retitled(rendered.html, request.bundle.title), root: store.root)
         if !settings.remoteImages { html = HTMLDocument.blockingRemoteImages(html) }
-        switch format {
-        case .html: try Exporter.writeHTML(html, to: url)
-        case .pdf: try await Exporter.writePDF(html, to: url, marks: await pageMarks(for: request.id, title: request.bundle.title, section: true))
-        case .plainText, .markdown: try Exporter.writeText(rendered.text, to: url)
+        if format == .plainText { return try Exporter.writeText(rendered.text, to: url) }
+        let marks = await pageMarks(for: request.id, title: request.bundle.title, section: true)
+        html = HTMLDocument.templated(html, css: marks.css)
+        if format == .pdf {
+            try await Exporter.writePDF(html, to: url, marks: marks)
+        } else {
+            try Exporter.writeHTML(html, to: url)
         }
     }
 

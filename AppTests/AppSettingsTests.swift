@@ -145,6 +145,14 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertTrue(AppSettings(defaults: storage).pdfCover)
     }
 
+    /// M24.332: exports use Standard until the user picks another template.
+    func testTheTemplateStartsAsStandardAndIsKept() {
+        let storage = MemorySettings()
+        XCTAssertEqual(AppSettings(defaults: storage).pdfTemplate, "Standard")
+        AppSettings(defaults: storage).pdfTemplate = "Serif"
+        XCTAssertEqual(AppSettings(defaults: storage).pdfTemplate, "Serif")
+    }
+
     func testAnAttachmentsFolderNameIsOneFolderAtTheTop() {
         XCTAssertEqual(AttachmentsFolder.validated("  images "), "images")
         XCTAssertEqual(AttachmentsFolder.validated("Pasted images"), "Pasted images")

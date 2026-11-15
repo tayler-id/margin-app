@@ -160,6 +160,22 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertFalse(model.pdfCover)
     }
 
+    /// M24.332: the picker lists the folder's templates and a new choice reaches native once.
+    func testTheTemplatePickerListsTheTemplatesAndAChoiceReachesNativeOnce() {
+        let model = SettingsModel()
+        var told: [String] = []
+        model.onPDFTemplateChange = { told.append($0) }
+        model.show(templates: ["Standard", "Serif", "Letter"], chosen: "Letter")
+        XCTAssertEqual(model.templates, ["Standard", "Serif", "Letter"])
+        XCTAssertEqual(model.pdfTemplate, "Letter")
+        model.setPDFTemplate("Letter")
+        model.setPDFTemplate("Serif")
+        XCTAssertEqual(told, ["Serif"])
+        XCTAssertEqual(model.pdfTemplate, "Serif")
+        model.show(templates: ["Standard", "Serif"], chosen: "Gone")
+        XCTAssertEqual(model.templates, ["Standard", "Serif", "Gone"], "a chosen template the folder no longer has stays in the list")
+    }
+
     /// The page's HTML carries the CSP that allows remote images or not, and reloading the page
     /// switches it.
     func testReloadingThePageSwitchesItsRemoteImagePolicy() throws {
