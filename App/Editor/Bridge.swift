@@ -278,6 +278,23 @@ struct NotePeek: Codable, Equatable, Sendable {
     var text: String?
     var problem: String?
 }
+
+/// Asks for the note a link names, for its hover preview (M24.23). `target` is a wikilink's
+/// target with any #heading when `wikilink` holds, and otherwise a Markdown link's address.
+struct PeekLink: Codable, Equatable, Sendable {
+    var wikilink: Bool
+    var target: String
+}
+
+/// The reply to peekLink: the note, its title and text, and the heading the link names, or why
+/// there is no note to show.
+struct LinkPeek: Codable, Equatable, Sendable {
+    var id: NoteID?
+    var title: String?
+    var text: String?
+    var heading: String?
+    var problem: String?
+}
 /// The reply to readNote: the note's text and the digest of its bytes, or why the page cannot edit it.
 struct NoteRead: Codable, Equatable, Sendable {
     var text: String?
@@ -591,6 +608,7 @@ enum WebToNative: Equatable, Sendable {
     case readNote(ReadNote)
     /// Asks for a note's text to show beside the draft, which writes nothing (M24.171).
     case peekNote(ReadNote)
+    case peekLink(PeekLink)
     case writeNote(WriteNote)
     case undoNoteWrite(UndoNoteWrite)
     case runQuery(RunQuery)
@@ -1004,6 +1022,7 @@ extension WebToNative: Codable {
         case "newNoteFromTemplate": self = .newNoteFromTemplate(try decodeStrict(NewNoteFromTemplate.self, from: decoder, envelope: ["type"]))
         case "readNote": self = .readNote(try decodeStrict(ReadNote.self, from: decoder, envelope: ["type"]))
         case "peekNote": self = .peekNote(try decodeStrict(ReadNote.self, from: decoder, envelope: ["type"]))
+        case "peekLink": self = .peekLink(try decodeStrict(PeekLink.self, from: decoder, envelope: ["type"]))
         case "writeNote": self = .writeNote(try decodeStrict(WriteNote.self, from: decoder, envelope: ["type"]))
         case "undoNoteWrite": self = .undoNoteWrite(try decodeStrict(UndoNoteWrite.self, from: decoder, envelope: ["type"]))
         case "runQuery": self = .runQuery(try decodeStrict(RunQuery.self, from: decoder, envelope: ["type"]))
@@ -1046,6 +1065,7 @@ extension WebToNative: Codable {
         case .newNoteFromTemplate: "newNoteFromTemplate"
         case .readNote: "readNote"
         case .peekNote: "peekNote"
+        case .peekLink: "peekLink"
         case .writeNote: "writeNote"
         case .undoNoteWrite: "undoNoteWrite"
         case .runQuery: "runQuery"
@@ -1085,6 +1105,7 @@ extension WebToNative: Codable {
         case .newNoteFromTemplate(let payload): try payload.encode(to: encoder)
         case .readNote(let payload): try payload.encode(to: encoder)
         case .peekNote(let payload): try payload.encode(to: encoder)
+        case .peekLink(let payload): try payload.encode(to: encoder)
         case .writeNote(let payload): try payload.encode(to: encoder)
         case .undoNoteWrite(let payload): try payload.encode(to: encoder)
         case .runQuery(let payload): try payload.encode(to: encoder)

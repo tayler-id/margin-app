@@ -849,6 +849,27 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return NoteRead(text: note.text, digest: note.diskDigest.hex)
     }
 
+    /// The note a hovered link names, for its preview (M24.23): a wikilink's target resolved as a
+    /// click on it resolves, or a Markdown link's address read from the open note's folder, with
+    /// the heading the link names. A heading alone names the open note.
+    func peekLink(_ request: PeekLink) async -> LinkPeek {
+        let parts = request.target.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        let named = parts[0].trimmingCharacters(in: .whitespaces)
+        var heading = parts.count > 1 && !parts[1].isEmpty ? parts[1] : nil
+        let id: NoteID?
+        if request.wikilink {
+            id = named.isEmpty ? openNote : LinkRoute.wikilink(named, among: notes)
+        } else {
+            guard case .note(let found) = LinkRoute.decide(request.target, from: openNote) else { return LinkPeek(problem: "That link opens outside Margin.") }
+            id = found
+            heading = heading.map { $0.removingPercentEncoding ?? $0 }
+        }
+        guard let id, let meta = notes.first(where: { $0.id == id }) else { return LinkPeek(problem: "No note is named \(named).") }
+        let peek = await peekNote(id)
+        guard let text = peek.text else { return LinkPeek(problem: peek.problem) }
+        return LinkPeek(id: id, title: meta.title, text: text, heading: heading)
+    }
+
     /// A note's text to show beside the draft (M24.171). A read-only note gives its text too, since
     /// nothing is written, and the open note is not saved first, since the page holds its own text.
     func peekNote(_ id: NoteID) async -> NotePeek {

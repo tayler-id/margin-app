@@ -120,6 +120,8 @@ final class EditorContainerView: NSView {
     var onEvaluateBase: ((EvaluateBase) async -> BaseRows)?
     var onReadNote: ((NoteID) async -> NoteRead)?
     var onPeekNote: ((NoteID) async -> NotePeek)?
+    /// The note a hovered link names (M24.23).
+    var onPeekLink: ((PeekLink) async -> LinkPeek)?
     var onWriteNote: ((WriteNote) async -> NoteWritten)?
     var onUndoNoteWrite: ((UndoNoteWrite) async -> NoteWritten)?
     var onCancelQuery: ((String) -> Void)?
@@ -311,6 +313,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .peekNote(let peek):
                 let reply = await onPeekNote?(peek.id) ?? NotePeek(problem: "Margin could not read \(peek.id.relativePath).")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .peekLink(let link):
+                let reply = await onPeekLink?(link) ?? LinkPeek(problem: "Margin could not read that note.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .writeNote(let write):
                 let reply = await onWriteNote?(write) ?? NoteWritten(problem: "Margin could not write \(write.id.relativePath).")

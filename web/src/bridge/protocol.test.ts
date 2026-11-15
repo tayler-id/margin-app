@@ -5,7 +5,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeClipboardResult,
+  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeClipboardResult,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
   decodeRenderedHTML,
@@ -144,6 +144,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   newNoteFromTemplate: { type: "newNoteFromTemplate", template: "Meeting notes" },
   readNote: { type: "readNote", id: "Projects/Plan.md" },
   peekNote: { type: "peekNote", id: "Projects/Plan.md" },
+  peekLink: { type: "peekLink", wikilink: true, target: "Plan#Light" },
   writeNote: { type: "writeNote", id: "Projects/Plan.md", digest: "abc123", text: "---\nstatus: done\n---\n" },
   undoNoteWrite: { type: "undoNoteWrite", edit: 7, redo: false },
   runQuery: { type: "runQuery", connection: "staging", sql: "SELECT 1", confirmed: false },
@@ -201,6 +202,8 @@ describe("bridge fixtures", () => {
     expect(decodeNoteRead(fixture("replies/readNote-refused.json"))).toEqual({ problem: "Margin could not read Projects/Plan.md." });
     expect(decodeNotePeek(fixture("replies/peekNote.json"))).toEqual({ text: "# Plan\n\nShip the pier.\n" });
     expect(decodeNotePeek(fixture("replies/peekNote-gone.json"))).toEqual({ problem: "Projects/Plan.md is no longer in the notes folder." });
+    expect(decodeLinkPeek(fixture("replies/peekLink.json"))).toEqual({ id: "Plan.md", title: "Plan", text: "# Plan\n\n## Light\n\nBright.\n", heading: "Light" });
+    expect(decodeLinkPeek(fixture("replies/peekLink-missing.json"))).toEqual({ problem: "No note is named Gone." });
     expect(() => decodeNotePeek({ text: "x", digest: "y" })).toThrow();
     expect(decodeNoteWritten(fixture("replies/writeNote.json"))).toEqual({ edit: 7 });
     expect(decodeNoteWritten(fixture("replies/writeNote-refused.json"))).toEqual({ problem: "Projects/Plan.md changed on disk, so Margin left it alone." });
@@ -226,7 +229,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "moveSection", "pasteImage", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

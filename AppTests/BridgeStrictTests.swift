@@ -128,6 +128,15 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(asked, [LinkMentions(id: NoteID(relativePath: "Plan.md"), epoch: 3, note: NoteID(relativePath: "Notes/Draft.md"))])
     }
 
+    /// M24.23: a hovered link goes to the model, and its note comes back as the reply.
+    func testAHoveredLinkReachesThePeekAndThePageHearsItsNote() async {
+        let host = host()
+        host.onPeekLink = { request in LinkPeek(id: NoteID(relativePath: "Plan.md"), title: "Plan", text: "# Plan\n", heading: request.target == "Plan#Light" ? "Light" : nil) }
+        let (reply, error) = await host.receive(["type": "peekLink", "wikilink": true, "target": "Plan#Light"])
+        XCTAssertNil(error)
+        XCTAssertEqual(reply as? NSDictionary, ["id": "Plan.md", "title": "Plan", "text": "# Plan\n", "heading": "Light"])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

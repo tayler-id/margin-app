@@ -618,6 +618,43 @@ body {
   font-size: 11px;
 }
 
+/* M24.23: a linked note's preview, under the link, on the surface the footer's list uses. */
+.link-preview {
+  position: fixed;
+  z-index: 450;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 320px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background-color: var(--sheet-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  color: var(--label);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.link-preview-title {
+  margin-bottom: 4px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.link-preview-body {
+  font-size: 12px;
+}
+
+.link-preview-problem {
+  margin: 0;
+  color: var(--secondary-label);
+}
+
 /* M24.22: the kicker over the notes that mention the open note, and each one's count. */
 .backlinks-kicker {
   padding: 6px 8px 2px;

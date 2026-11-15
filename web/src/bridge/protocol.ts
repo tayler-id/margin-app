@@ -303,6 +303,7 @@ export type WebToNative =
   /** A base cell's edit to a note the editor does not have open (M28.6). */
   | { type: "readNote"; id: NoteId }
   | { type: "peekNote"; id: NoteId }
+  | { type: "peekLink"; wikilink: boolean; target: string }
   | { type: "writeNote"; id: NoteId; digest: string; text: string }
   | { type: "undoNoteWrite"; edit: number; redo: boolean }
   /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
@@ -768,6 +769,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "readNote":
     case "peekNote":
       return r.done({ type, id: r.string("id") });
+    case "peekLink":
+      return r.done({ type, wikilink: r.boolean("wikilink"), target: r.string("target") });
     case "writeNote":
       return r.done({ type, id: r.string("id"), digest: r.string("digest"), text: r.string("text") });
     case "undoNoteWrite":
@@ -962,6 +965,17 @@ export type BaseFilterReply = { filter?: BaseFilter } | { problem: string };
 
 /** The reply to peekNote (M24.171): a note's text to show, read-only notes too, or why there is none. */
 export type NotePeek = { text: string } | { problem: string };
+
+/** The reply to peekLink (M24.23): the note a link names, with the heading it names, or why there is none. */
+export type LinkPeek = { id: NoteId; title: string; text: string; heading?: string } | { problem: string };
+
+export function decodeLinkPeek(json: unknown): LinkPeek {
+  if (!isFields(json)) throw new BridgeError("peekLink reply must be an object");
+  const r = new Reader(json, "peekLink reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  const note = { id: r.string("id"), title: r.string("title"), text: r.string("text") };
+  return r.done(r.has("heading") ? { ...note, heading: r.string("heading") } : note);
+}
 
 export function decodeNotePeek(json: unknown): NotePeek {
   if (!isFields(json)) throw new BridgeError("peekNote reply must be an object");

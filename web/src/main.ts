@@ -9,6 +9,8 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
+import { decodeLinkPeek } from "./bridge/protocol";
+import { hoverPreviews, LinkPreview, previewHovers } from "./editor/link-preview";
 import { renderDocument } from "./export";
 import { markdownBundle } from "./markdown-bundle";
 import { captionImages, resolveImages } from "./preview/images";
@@ -547,6 +549,9 @@ const completion = autocompletion({
   addToOptions: [slashKeycaps],
 });
 const following = followLinks((link) => void post(link));
+// M24.23: a linked note's preview, on ⌘-hover in the editor and on hover in the preview.
+const linkPreview = new LinkPreview({ peek: async (link) => decodeLinkPeek(await post({ type: "peekLink", ...link })), fallbackProfile: () => fallbackProfile });
+const hovering = hoverPreviews(linkPreview);
 const images = imageInput({
   noteId: () => current.id,
   opening: () => current,
@@ -589,6 +594,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       completion,
       snippetEngine,
       following,
+      hovering,
       richPaste,
       pasteMenu,
       headingFolds,
@@ -725,6 +731,7 @@ connectPreviewJump({
   },
 });
 
+previewHovers(preview, linkPreview);
 routePreviewClicks(preview, {
   // M24.3: the caret goes to the word in the source. In split mode the editor is there to take it,
   // and in preview mode native is asked for the editor, which shows the caret when it comes.
