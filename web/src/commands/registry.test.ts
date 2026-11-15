@@ -58,7 +58,7 @@ test("the page can run a template's command and New Note from Template, and no c
 /** The table as `editorShortcuts` held it by hand before M13.1, so the move changes nothing. */
 const before: readonly (readonly [string | undefined, string, string, string, boolean?])[] = [
   ["Enter", "↩", "Continue a list or quote", "Lists", false],
-  ["Backspace", "⌫", "Remove a list or quote mark", "Lists", false],
+  ["Backspace", "⌫", "Remove a list, quote or heading mark", "Lists", false],
   ["Tab", "Tab", "Nest a list item", "Lists"],
   ["Shift-Tab", "⇧Tab", "Unnest a list item", "Lists"],
   ["Mod-b", "⌘B", "Bold", "Format"],

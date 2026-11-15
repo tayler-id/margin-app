@@ -10,6 +10,7 @@ import { editorCommands } from "../commands/table";
 import { copyAnswer, copyUnformattedAnswer, copyWithAnswers, insertAnswer } from "./answers";
 import { closeFind, findNext, findPrevious, openFind, togglePattern, useSelection } from "./find";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
+import { removeHeadingMark } from "./heading-mark";
 import { continueList } from "./lists";
 import { showFlavors } from "./flavor-list";
 import { editImageText } from "./image-text";
@@ -73,7 +74,7 @@ const editing =
 const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> = {
   // In a table Enter goes down a row, which comes before a list or quote that the table sits in.
   "editor.continueList": { run: editing((view) => enterInTable(view) || continueList(view)), preventDefault: false },
-  "editor.removeMark": { run: editing(deleteMarkupBackward), preventDefault: false },
+  "editor.removeMark": { run: editing((view) => removeHeadingMark(view) || deleteMarkupBackward(view)), preventDefault: false },
   "editor.nest": { run: tab },
   "editor.unnest": { run: shiftTab },
   "editor.bold": { run: toggleInline("**") },

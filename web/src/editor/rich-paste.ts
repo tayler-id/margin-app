@@ -2,6 +2,7 @@ import { EditorView } from "@codemirror/view";
 import TurndownService from "turndown";
 import { highlightedCodeBlock, taskListItems } from "turndown-plugin-gfm";
 import { inCode } from "./paste";
+import { listPaste } from "./list-paste";
 import { insertPaste } from "./paste-menu";
 import { tsvTable } from "./tsv";
 
@@ -174,7 +175,11 @@ export const richPaste = EditorView.domEventHandlers({
       // Numbers and Excel cells arrive as tab-separated text with no HTML (M15.6).
       const plain = event.clipboardData?.getData("text/plain") ?? "";
       const found = tsvTable(plain);
-      if (found === null) return false;
+      if (found === null) {
+        if (listPaste(state, plain) === null) return false;
+        insertPaste(view, plain);
+        return true;
+      }
       // A table needs lines of its own, so text around the caret moves above and below it.
       const { from, to } = state.selection.main;
       const before = state.doc.lineAt(from);

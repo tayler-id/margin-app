@@ -508,6 +508,6 @@ export function editorParser(profile: ProfileName): MarkdownParser {
 
 /** The CodeMirror language for a profile, so highlighting follows the same extensions as the preview. */
 export function editorLanguage(profile: ProfileName): LanguageSupport {
-  // Enter, Backspace and Tab come from listKeymap in lists.ts, and URL paste from urlPaste in paste.ts.
+  // Enter, Backspace and Tab come from the command table's Lists rows, and URL paste from urlPaste in paste.ts.
   return markdown({ base: commonmarkLanguage, extensions: configs(profile), addKeymap: false, pasteURLAsLink: false });
 }

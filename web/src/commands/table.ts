@@ -103,7 +103,7 @@ export const structureCommands: readonly CommandSpec[] = [
 /** Every command the editor runs, in the order the shortcut sheet lists each group. */
 export const editorCommands: readonly CommandSpec[] = [
   row("continueList", "Continue a list or quote", "Lists", [chord("Enter")], fixed),
-  row("removeMark", "Remove a list or quote mark", "Lists", [chord("Backspace")], fixed),
+  row("removeMark", "Remove a list, quote or heading mark", "Lists", [chord("Backspace")], fixed),
   row("nest", "Nest a list item", "Lists", [chord("Tab")], fixed),
   row("unnest", "Unnest a list item", "Lists", [chord("Tab", "shift")], fixed),
   row("bold", "Bold", "Format", [chord("b", "cmd")]),

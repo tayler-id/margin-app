@@ -1,6 +1,7 @@
 import { undo } from "@codemirror/commands";
 import { Prec, StateEffect, StateField } from "@codemirror/state";
 import { type EditorView, keymap, showTooltip, type Tooltip } from "@codemirror/view";
+import { listPaste } from "./list-paste";
 
 export type PasteChoice = "keep" | "clean" | "plain";
 
@@ -32,10 +33,12 @@ const pasted = StateField.define<PasteRecord | null>({
 /** Inserts a paste, which the editor's history keeps as an undo step of its own, apart from typing before it. */
 export function insertPaste(view: EditorView, text: string, record?: Omit<PasteRecord, "from" | "to">): void {
   const { from } = view.state.selection.main;
-  view.dispatch(view.state.replaceSelection(text), {
+  const listed = listPaste(view.state, text);
+  const inserted = listed?.inserted ?? text.length;
+  view.dispatch(listed?.spec ?? view.state.replaceSelection(text), {
     scrollIntoView: true,
     userEvent: "input.paste",
-    effects: setPaste.of(record === undefined ? null : { ...record, from, to: from + text.length }),
+    effects: setPaste.of(record === undefined ? null : { ...record, from, to: from + inserted }),
   });
 }
 

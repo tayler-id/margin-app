@@ -32,7 +32,7 @@ const editorGroups: [string, string[]][] = [
       "Run SQL block⇧⌘↩",
     ],
   ],
-  ["Lists", ["Continue a list or quote↩", "Remove a list or quote mark⌫", "Nest a list itemTab", "Unnest a list item⇧Tab"]],
+  ["Lists", ["Continue a list or quote↩", "Remove a list, quote or heading mark⌫", "Nest a list itemTab", "Unnest a list item⇧Tab"]],
   ["Links", ["Link⌘K", "Open a link⌘-click", "Link to a note[["]],
   ["Find", ["Find⌘F", "Find and replace⌥⌘F", "Find next⌘G", "Find previous⇧⌘G", "Use selection for find⌘E", "Regular expressions in find⌥⌘R", "Outline⇧⌘O", "Close find or outlineEsc"]],
 ];

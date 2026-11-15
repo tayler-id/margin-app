@@ -47,9 +47,10 @@ async function paste(page: Page, text: string): Promise<void> {
   }, text);
 }
 
-/** Runs every case on one page and reports each one that differs. */
-export async function checkEdits(page: Page, cases: Case[]): Promise<void> {
+/** Runs every case on one page and reports each one that differs. `settings` are sent before the first case. */
+export async function checkEdits(page: Page, cases: Case[], settings?: Record<string, unknown>): Promise<void> {
   await openEditorPage(page);
+  if (settings) await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: false, ...settings } });
   for (const [before, keys, after] of cases) {
     expect.soft(await edit(page, before, keys), `${JSON.stringify(before)} then ${keys.join(" ")}`).toBe(after);
   }
