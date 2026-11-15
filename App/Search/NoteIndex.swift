@@ -198,12 +198,46 @@ struct Query: Sendable {
         }
     }
 
-    /// `tag:work` or `status:draft` (M28.8), each value folded as search folds text, or
-    /// `modified:` or `created:` with the days a date covers, from `from` up to `to` (M24.21).
+    /// `tag:work` or `status:draft` (M28.8), each value folded as search folds text,
+    /// `modified:` or `created:` with the days a date covers, from `from` up to `to` (M24.21), or
+    /// `kind:` with what a note holds (M24.211).
     enum Filter: Equatable, Sendable {
         case tag(String)
         case property(key: String, value: String)
         case date(DateField, from: Date?, to: Date?)
+        case kind(Kind)
+    }
+
+    /// What `kind:` asks a note to hold (M24.211), from the words Bear's search help uses.
+    enum Kind: Equatable, Sendable {
+        case images, files, attachments, tasks, todo, done, code, links
+
+        init?(word: String) {
+            switch word.lowercased() {
+            case "image", "images": self = .images
+            case "file", "files": self = .files
+            case "attachment", "attachments": self = .attachments
+            case "task", "tasks": self = .tasks
+            case "todo", "todos": self = .todo
+            case "done": self = .done
+            case "code": self = .code
+            case "link", "links", "wikilink", "wikilinks": self = .links
+            default: return nil
+            }
+        }
+
+        func holds(_ kinds: NoteKinds) -> Bool {
+            switch self {
+            case .images: kinds.contains(.images)
+            case .files: kinds.contains(.files)
+            case .attachments: !kinds.isDisjoint(with: [.images, .files])
+            case .tasks: kinds.contains(.tasks)
+            case .todo: kinds.contains(.openTasks)
+            case .done: kinds.contains(.tasks) && !kinds.contains(.openTasks)
+            case .code: kinds.contains(.code)
+            case .links: kinds.contains(.links)
+            }
+        }
     }
 
     enum DateField: String, Equatable, Sendable {
@@ -250,6 +284,10 @@ struct Query: Sendable {
             if !inPhrase, let colon = current.firstIndex(of: ":"), let field = DateField(rawValue: current[..<colon].lowercased()),
                let span = Self.span(String(current[current.index(after: colon)...]), now: now, calendar: calendar) {
                 filters.append(.date(field, from: span.from, to: span.to))
+                return
+            }
+            if !inPhrase, let colon = current.firstIndex(of: ":"), current[..<colon].lowercased() == "kind", let kind = Kind(word: String(current[current.index(after: colon)...])) {
+                filters.append(.kind(kind))
                 return
             }
             if let key = phraseKey {
@@ -384,7 +422,7 @@ extension Query {
 extension Query {
     /// Whether a note's properties and tags pass every filter. A tag matches itself and the tags
     /// under it, and a list property matches when any of its items does.
-    func admits(_ note: NoteProperties, modified: Date? = nil, created: Date? = nil) -> Bool {
+    func admits(_ note: NoteProperties, modified: Date? = nil, created: Date? = nil, kinds: NoteKinds = []) -> Bool {
         filters.allSatisfy { filter in
             switch filter {
             case .tag(let tag):
@@ -395,6 +433,8 @@ extension Query {
             case .property(let key, let value):
                 guard let held = note.properties[key] else { return false }
                 return Self.texts(held).contains { FoldedText.fold($0) == value }
+            case .kind(let kind):
+                return kind.holds(kinds)
             case .date(let field, let from, let to):
                 guard let date = day(note.properties[field.rawValue]) ?? (field == .modified ? modified : created) else { return false }
                 return (from.map { date >= $0 } ?? true) && (to.map { date < $0 } ?? true)
@@ -451,6 +491,7 @@ struct IndexedNote: Sendable {
     let body: FoldedText
     /// Front matter keys and tags, read once here so a base needs no second pass over the folder.
     let properties: NoteProperties
+    let kinds: NoteKinds
 
     init(meta: NoteMeta, text: String) {
         self.meta = meta
@@ -459,6 +500,7 @@ struct IndexedNote: Sendable {
         headings = FoldedText(Self.headings(in: text).joined(separator: "\n"))
         body = FoldedText(text)
         properties = NoteProperties.read(text)
+        kinds = NoteKinds(text: text)
     }
 
     /// Packs notes one at a time as they are read, so their own small arrays are freed as they
@@ -467,6 +509,7 @@ struct IndexedNote: Sendable {
         private var texts: FoldedText.Packer
         private var metas: [NoteMeta] = []
         private var properties: [NoteProperties] = []
+        private var kinds: [NoteKinds] = []
 
         init(inMemory: Bool = false) {
             texts = FoldedText.Packer(inMemory: inMemory)
@@ -475,24 +518,26 @@ struct IndexedNote: Sendable {
         mutating func append(_ note: IndexedNote) {
             metas.append(note.meta)
             properties.append(note.properties)
+            kinds.append(note.kinds)
             for text in [note.title, note.folder, note.headings, note.body] { texts.append(text) }
         }
 
         func finish() -> [IndexedNote]? {
             guard let packed = texts.finish() else { return nil }
             return metas.indices.map { i in
-                IndexedNote(meta: metas[i], title: packed[4 * i], folder: packed[4 * i + 1], headings: packed[4 * i + 2], body: packed[4 * i + 3], properties: properties[i])
+                IndexedNote(meta: metas[i], title: packed[4 * i], folder: packed[4 * i + 1], headings: packed[4 * i + 2], body: packed[4 * i + 3], properties: properties[i], kinds: kinds[i])
             }
         }
     }
 
-    private init(meta: NoteMeta, title: FoldedText, folder: FoldedText, headings: FoldedText, body: FoldedText, properties: NoteProperties) {
+    private init(meta: NoteMeta, title: FoldedText, folder: FoldedText, headings: FoldedText, body: FoldedText, properties: NoteProperties, kinds: NoteKinds) {
         self.meta = meta
         self.title = title
         self.folder = folder
         self.headings = headings
         self.body = body
         self.properties = properties
+        self.kinds = kinds
     }
 
     /// The text of each heading outside front matter and fenced code blocks.
@@ -694,7 +739,7 @@ struct SearchCore: Sendable {
         } else {
             candidates = Array(ordered.indices)
         }
-        if !query.filters.isEmpty { candidates = candidates.filter { query.admits(ordered[$0].properties, modified: ordered[$0].meta.modified, created: ordered[$0].meta.created) } }
+        if !query.filters.isEmpty { candidates = candidates.filter { query.admits(ordered[$0].properties, modified: ordered[$0].meta.modified, created: ordered[$0].meta.created, kinds: ordered[$0].kinds) } }
         var tiers = [[Int]](repeating: [], count: Tier.allCases.count)
         if query.terms.isEmpty, query.headingsOnly {
             tiers[Tier.inHeading.rawValue] = candidates.filter { !ordered[$0].headings.bytes.isEmpty }
