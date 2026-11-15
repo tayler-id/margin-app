@@ -37,7 +37,8 @@
     --toast-surface: rgba(44, 44, 46, 0.96);
     --field-surface: rgba(255, 255, 255, 0.06);
     --field-focus: rgba(255, 255, 255, 0.12);
-    --find-current: rgba(255, 255, 255, 0.28);
+    /* 24%, so label text on it inside a code block holds 4.5 to 1 (M24.36), twice the other matches' fill. */
+    --find-current: rgba(255, 255, 255, 0.24);
     --scrim: rgba(0, 0, 0, 0.32);
     --chosen: rgba(255, 255, 255, 0.14);
     --keycap-fill: rgba(255, 255, 255, 0.1);
@@ -58,12 +59,22 @@
   }
 }
 
+/* WCAG 2.2 AA (M24.36): text reaches 4.5 to 1 without Increase Contrast too. The system's secondary
+   label is black at 50%, 3.95 to 1 on white, so light takes 60%, which keeps above 4.5 on white and
+   on a chosen row's fill. The dark system color reaches it already. The Increase Contrast rules
+   come after this one, so theirs win where they apply. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --secondary-label: rgba(0, 0, 0, 0.6);
+  }
+}
+
 /* Increase Contrast (M17.4): the quiet tokens reach 4.5 to 1 against what is behind them, the
    editor's surface of white or rgb(30, 30, 30) with any fill between laid over it. Measured under
    this media feature, the system colors above leave secondary text at 3.95 and a hairline at 1.25
    on white, so these come after them and win. Every mark, bullet, checkbox edge, keycap and answer
-   reads one of the three. The dark values are set by the hardest place, a keycap on the chosen row
-   of the slash menu, where the row's fill is behind it (M17.F4). */
+   reads one of the three. The dark values were set by the hardest place, a keycap on the chosen row
+   of the slash menu, where the row's fill is behind it (M17.F4), before keycaps took the label color (M24.36). */
 @media (prefers-contrast: more) {
   :root {
     --secondary-label: rgba(0, 0, 0, 0.68);
@@ -834,7 +845,9 @@ body {
   border: 1px solid var(--hairline);
   border-radius: 4px;
   background: var(--keycap-fill);
-  color: var(--secondary-label);
+  /* The label color, since a keycap sits on its own fill over a chosen row, where secondary text
+     falls to 3.2 to 1 in dark (M24.36). */
+  color: var(--label);
   font: -apple-system-body;
   font-size: 11px;
   font-weight: 500;

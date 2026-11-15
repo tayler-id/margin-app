@@ -38,7 +38,8 @@ final class Keycap: NSView {
         layer?.cornerRadius = 4
         layer?.borderWidth = 1
         label.font = .systemFont(ofSize: 11, weight: .medium)
-        label.textColor = .secondaryLabelColor
+        // The label color, so a key holds 4.5 to 1 on a chosen row (M24.36).
+        label.textColor = .labelColor
         label.alignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
         addSubview(label)

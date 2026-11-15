@@ -30,7 +30,7 @@ for (const scheme of ["light", "dark"] as const) {
         border: style.borderTopColor,
         hairline: probe("var(--hairline)"),
         color: style.color,
-        secondary: probe("var(--secondary-label)"),
+        label: probe("var(--label)"),
         background: style.backgroundColor,
         padding: style.padding,
         minWidth: style.minWidth,
@@ -44,7 +44,8 @@ for (const scheme of ["light", "dark"] as const) {
     expect(read.radius).toBe("4px");
     expect([read.borderWidth, read.borderStyle]).toEqual(["1px", "solid"]);
     expect(read.border).toBe(read.hairline);
-    expect(read.color).toBe(read.secondary);
+    // The label color, so a key holds 4.5 to 1 on a chosen row (M24.36).
+    expect(read.color).toBe(read.label);
     expect(read.background).toBe(scheme === "light" ? "rgba(0, 0, 0, 0.06)" : "rgba(255, 255, 255, 0.1)");
     expect(read.padding).toBe("1px 5px");
     expect(read.minWidth).toBe("18px");

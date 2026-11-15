@@ -23,7 +23,8 @@ final class KeycapViewTests: XCTestCase {
         XCTAssertEqual(font.pointSize, 11)
         let traits = font.fontDescriptor.object(forKey: .traits) as? [NSFontDescriptor.TraitKey: Any]
         XCTAssertEqual(traits?[.weight] as? CGFloat, NSFont.Weight.medium.rawValue)
-        XCTAssertEqual(cap.label.textColor, .secondaryLabelColor)
+        // The label color, so a key holds 4.5 to 1 on a chosen row, as the page's .keycap does (M24.36).
+        XCTAssertEqual(cap.label.textColor, .labelColor)
         XCTAssertEqual(cap.layer?.cornerRadius, 4)
         XCTAssertEqual(cap.layer?.borderWidth, 1)
         XCTAssertGreaterThanOrEqual(cap.fittingSize.width, 18, "an 18-point minimum width")

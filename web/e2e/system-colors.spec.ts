@@ -26,7 +26,11 @@ for (const scheme of ["light", "dark"] as const) {
       };
       return pairs.map(([token, keyword]) => ({ token, uses: probe(`var(${token})`), system: probe(keyword) }));
     }, tokens);
-    for (const { token, uses, system } of colors) expect(uses, token).toBe(system);
+    for (const { token, uses, system } of colors) {
+      // Light secondary text is black at 60%, since the system's 50% gives 3.95 to 1 on white, under WCAG 2.2's 4.5 (M24.36).
+      if (scheme === "light" && token === "--secondary-label") expect(uses, token).toBe("rgba(0, 0, 0, 0.6)");
+      else expect(uses, token).toBe(system);
+    }
   });
 }
 

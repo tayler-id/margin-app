@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openEditorPage, receive } from "./editor-page";
+import { over, ratio, surfaces, type Scheme } from "./wcag";
 
 // M17.4: with Increase Contrast on, the quiet parts of the editor reach 4.5 to 1 against its surface:
 // hairlines, dimmed syntax marks, the bullets and checkboxes that stand in for hidden syntax,
@@ -9,11 +10,6 @@ import { openEditorPage, receive } from "./editor-page";
 const id = "Plan.md";
 const text = ["# Plan", "", "- one", "- [ ] task", "", "---", "", "> quote", "", "```calc", "Rent 1,850", "30 EUR to AED", "```", "", "End."].join("\n");
 const settings = { profile: "all", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true };
-
-/** The editor's solid surface, which native draws behind the page: NSColor.textBackgroundColor in each appearance. */
-const surfaces = { light: [255, 255, 255], dark: [30, 30, 30] } as const;
-
-type Scheme = keyof typeof surfaces;
 
 /** Opens the note and gives the heading mark, read while the caret is on the heading's line, where the mark shows. */
 async function open(page: Page, scheme: Scheme, contrast: "more" | "no-preference"): Promise<Part> {
@@ -72,30 +68,6 @@ async function drawn(page: Page): Promise<Record<string, Part>> {
   };
 }
 
-function parse(color: string): [number, number, number, number] {
-  const parts = color.match(/[\d.]+/g)?.map(Number);
-  if (!color.startsWith("rgb") || parts === undefined || parts.length < 3) throw new Error(`not an rgb color: ${color}`);
-  return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
-}
-
-const over = (color: string, under: readonly number[]): number[] => {
-  const [r, g, b, a] = parse(color);
-  return [r, g, b].map((channel, i) => channel * a + (under[i] ?? 0) * (1 - a));
-};
-
-function luminance(rgb: readonly number[]): number {
-  const [r, g, b] = rgb.map((channel) => {
-    const c = channel / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
-}
-
-function ratio(a: readonly number[], b: readonly number[]): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return Math.round((((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)) * 100) / 100;
-}
-
 /** Each part's contrast ratio against what sits behind it: the editor's surface with every fill between it and the part laid over. */
 async function ratios(page: Page, scheme: Scheme, mark: Part): Promise<Record<string, number>> {
   const result: Record<string, number> = {};
@@ -120,8 +92,8 @@ test("the contrast arithmetic gives WCAG's own figures", () => {
  * menu, which is the hardest place for it.
  */
 const measured: Record<Scheme, Record<string, number>> = {
-  light: { "heading mark": 7.86, bullet: 7.86, "checkbox edge": 7.86, rule: 4.94, "footer hairline": 4.94, answer: 7.51, "answer reason": 5.55, "keycap text": 6.71, "keycap edge": 4.65 },
-  dark: { "heading mark": 10.07, bullet: 10.07, "checkbox edge": 10.07, rule: 7.51, "footer hairline": 7.51, answer: 8.33, "answer reason": 6.11, "keycap text": 4.73, "keycap edge": 4.81 },
+  light: { "heading mark": 7.86, bullet: 7.86, "checkbox edge": 7.86, rule: 4.94, "footer hairline": 4.94, answer: 7.51, "answer reason": 5.55, "keycap text": 11.27, "keycap edge": 4.65 },
+  dark: { "heading mark": 10.07, bullet: 10.07, "checkbox edge": 10.07, rule: 7.51, "footer hairline": 7.51, answer: 8.33, "answer reason": 6.11, "keycap text": 5.41, "keycap edge": 4.81 },
 };
 
 for (const scheme of ["light", "dark"] as const) {

@@ -62,8 +62,8 @@ test("each kicker is small, heavy and uppercase, in the secondary label color, o
     textTransform: "uppercase",
     fontSize: "10px",
     fontWeight: "700",
-    // WebKit prints an alpha of 0.5 as 127 of 255, and 0.1 as 25 of 255.
-    color: "rgba(0, 0, 0, 0.498)",
+    // Light secondary text is black at 60%, for WCAG 2.2's 4.5 to 1 (M24.36). WebKit prints an alpha of 0.1 as 25 of 255.
+    color: "rgba(0, 0, 0, 0.6)",
     borderTopWidth: "1px",
     borderTopColor: "rgba(0, 0, 0, 0.098)",
     borderBottomWidth: "0px",
