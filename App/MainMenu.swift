@@ -53,6 +53,7 @@ import AppKit
         note.addItem(withTitle: "Rename Tag…", action: #selector(AppDelegate.renameTag(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Rename Property…", action: #selector(AppDelegate.renameProperty(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Set Property on Listed Notes…", action: #selector(AppDelegate.setPropertyOnListedNotes(_:)), keyEquivalent: "")
+        note.addItem(withTitle: "Replace in Notes…", action: #selector(AppDelegate.replaceInNotes(_:)), keyEquivalent: "")
         main.addItem(submenu: note)
 
         let view = NSMenu(title: "View")

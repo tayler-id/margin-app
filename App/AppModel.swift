@@ -897,11 +897,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return NoteWritten(edit: undo.edit)
     }
 
-    /// A change across notes (M28.9).
+    /// A change across notes (M28.9), or text replaced across them (M24.20).
     enum BulkChange: Equatable, Sendable {
         case renameTag(from: String, to: String)
         case renameProperty(from: String, to: String)
         case setProperty(key: String, value: PropertyValue, notes: [NoteID])
+        case replaceText(find: String, with: String)
     }
 
     /// The notes a change would touch, by path, which the sheet counts before anything changes.
@@ -914,6 +915,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return await index.notes { $0.properties[from] != nil }
         case .setProperty(_, _, let notes):
             return notes.sorted { $0.relativePath < $1.relativePath }
+        case .replaceText(let find, _):
+            return find.isEmpty ? [] : await index.notes(holding: [find])
         }
     }
 
@@ -921,8 +924,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// undo. Each note changes only that key, and one that cannot take it is held back with the reason.
     func apply(_ change: BulkChange) async -> AcrossResult {
         guard let store else { return AcrossResult(applied: [], held: []) }
+        // Saved first, so text typed in the open note is among the notes the change touches. The
+        // index hears of a save from the watcher, later, so it reads the open note now.
+        if await flush()?.outcome == .written, let openNote {
+            await apply(FolderEvents(paths: [store.root.appendingPathComponent(openNote.relativePath).path], rescan: false), from: store)
+        }
         let targets = await notes(for: change)
-        await flush()
         var written: [NoteWriteRecord] = []
         var held: [AcrossHeld] = []
         for id in targets {
@@ -951,6 +958,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                     held.append(AcrossHeld(id: id, reason: "\(name) keeps its front matter in TOML, so Margin left it alone."))
                     continue
                 }
+            case .replaceText(let find, let replacement):
+                next = TextReplace.replaced(note.text, find: find, with: replacement).text
             }
             guard let next, next != note.text else { continue }
             do {
@@ -1014,7 +1023,28 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             if name.isEmpty { return "Name the property." }
             if name == "tags" { return "tags holds a note's tags, so Rename Tag changes those." }
             return nil
+        case .replaceText(let find, let replacement):
+            if find.isEmpty { return "Type the text to find." }
+            if find == replacement { return "The replacement is the text found." }
+            return nil
         }
+    }
+
+    /// The notes Replace in Notes would change, each with its changed lines, read before anything
+    /// is written. A note that opens read-only is left out, as Replace holds it back. A newer
+    /// preview cancels this one, which stops between notes.
+    func replacePreview(_ find: String, with replacement: String) async -> ReplacePreview {
+        guard let store else { return ReplacePreview(notes: []) }
+        var found: [ReplacePreview.Note] = []
+        for id in await notes(for: .replaceText(find: find, with: replacement)) {
+            if Task.isCancelled { break }
+            guard let note = try? await store.peek(id), note.readOnlyReason == nil else { continue }
+            let count = TextReplace.matches(of: find, in: note.text).count
+            guard count > 0 else { continue }
+            let title = notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+            found.append(ReplacePreview.Note(id: id, title: title, count: count, lines: TextReplace.lines(of: note.text, find: find, with: replacement)))
+        }
+        return ReplacePreview(notes: found)
     }
 
     /// The folder's saved commands. With AI off nothing here runs.
