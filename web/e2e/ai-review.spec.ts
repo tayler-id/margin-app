@@ -136,5 +136,5 @@ test("with Claude the bar comes first, as for any note", async ({ page }) => {
 test("the outline still works from the same list", async ({ page }) => {
   await open(page);
   await receive(page, { type: "runCommand", name: "outline" });
-  await expect(page.getByRole("listbox", { name: "Headings" }).getByRole("option")).toHaveText(["Draft"]);
+  await expect(page.getByRole("listbox", { name: "Headings" }).getByRole("option")).toHaveText(["Draft 8 words"], { useInnerText: true });
 });

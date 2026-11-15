@@ -24,10 +24,10 @@ test("⌘⇧O lists the note's headings by level, typing filters them, and Enter
   await openNote(page, note);
   await page.keyboard.press("Meta+Shift+o");
   await expect(filter(page)).toBeFocused();
-  await expect(outline(page).getByRole("option")).toHaveText(["Groceries", "Dairy", "Plans", "Café ideas"]);
+  await expect(outline(page).getByRole("option")).toHaveText(["Groceries 7 words", "Dairy 1 word", "Plans 3 words", "Café ideas 1 word"], { useInnerText: true });
   expect(await outline(page).getByRole("option").evaluateAll((items) => items.map((item) => item.getAttribute("data-level")))).toEqual(["1", "2", "2", "3"]);
   await page.keyboard.type("cafe");
-  await expect(outline(page).getByRole("option")).toHaveText(["Café ideas"]);
+  await expect(outline(page).getByRole("option")).toHaveText(["Café ideas 1 word"], { useInnerText: true });
   await page.keyboard.press("Enter");
   await expect(outline(page)).toBeHidden();
   await page.keyboard.type("!");
@@ -38,9 +38,9 @@ test("arrow keys choose a heading, a click jumps to one, and Esc closes the outl
   await openNote(page, note);
   await page.keyboard.press("Meta+Shift+o");
   await page.keyboard.press("ArrowDown");
-  await expect(outline(page).getByRole("option", { selected: true })).toHaveText("Dairy");
+  await expect(outline(page).getByRole("option", { selected: true })).toHaveText("Dairy 1 word", { useInnerText: true });
   await page.keyboard.press("ArrowUp");
-  await expect(outline(page).getByRole("option", { selected: true })).toHaveText("Groceries");
+  await expect(outline(page).getByRole("option", { selected: true })).toHaveText("Groceries 7 words", { useInnerText: true });
   await page.keyboard.press("Escape");
   await expect(outline(page)).toBeHidden();
   await page.keyboard.type("^");
@@ -86,4 +86,15 @@ test("native can open the outline, as make shot does", async ({ page }) => {
   await openNote(page, note);
   await receive(page, { type: "runCommand", name: "outline" });
   await expect(outline(page).getByRole("option")).toHaveCount(4);
+});
+
+// M24.29: each heading's row counts its section's words, from the line after it to the next heading of its level or above.
+test("each heading shows its section's words, and typing in a section changes its count", async ({ page }) => {
+  await openNote(page, note, note.indexOf("cheese") + "cheese".length);
+  await page.keyboard.press("Meta+Shift+o");
+  await expect(outline(page).locator(".cm-list-detail")).toHaveText(["7 words", "1 word", "3 words", "1 word"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.type(" and butter");
+  await page.keyboard.press("Meta+Shift+o");
+  await expect(outline(page).locator(".cm-list-detail")).toHaveText(["9 words", "3 words", "3 words", "1 word"]);
 });
