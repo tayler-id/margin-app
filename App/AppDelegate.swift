@@ -350,6 +350,7 @@ import OSLog
             }
         }
         settingsWindow.model.onClearDefinitions = { [model] in Task { await model.setDefinitions(nil) } }
+        model.schedulesBackups = true
         #if DEBUG
         if let folder = launchOptions.trashFolder { model.trashItem = NoteStoreTrash.into(folder) }
         if let log = launchOptions.finderLog {
@@ -957,6 +958,11 @@ import OSLog
             Logger(subsystem: "com.tayler.margin", category: "login").error("could not turn launch at login \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
         }
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
+    }
+
+    /// Back Up Now in the status item's menu (M24.27).
+    @objc func backUpNow(_ sender: Any?) {
+        Task { await model.backUpNow() }
     }
 
     @objc func browseSnapshots(_ sender: Any?) {

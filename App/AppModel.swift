@@ -31,6 +31,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var snapshotsBase = SnapshotStore.standardRoot
     /// A run with its own notes folder keeps snapshots inside it instead.
     private var snapshotsOverride: URL?
+    /// Where each notes folder's backups go (M24.27). Tests point it at a temporary folder.
+    var backupsBase = BackupStore.standardBase
+    private(set) var backupsRoot = BackupStore.standardBase
+    /// A run with its own notes folder keeps backups inside it instead.
+    private var backupsOverride: URL?
+    /// Whether opening a folder starts the hourly backups. The app turns it on, and tests leave it
+    /// off, since XCTest keeps every test's model alive and its notes would reach the real backups.
+    var schedulesBackups = false
+    /// The wait before each backup, which tests replace.
+    var backupSleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    private(set) var backupLoop: Task<Void, Never>?
+    private var backups: BackupStore?
     let index = NoteIndex()
     /// Where pins are kept. In memory unless the app points it at pins.json.
     var pins = PinStore(file: nil)
@@ -384,11 +396,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func start(override: URL?, askEvenIfSaved: Bool) {
         if let override, askEvenIfSaved {
             snapshotsOverride = override.appendingPathComponent(".margin-snapshots", isDirectory: true)
+            backupsOverride = override.appendingPathComponent(".margin-backups", isDirectory: true)
             onNeedsFolder?(override)
             return
         }
         let saved = askEvenIfSaved ? nil : settings.notesRootPath
-        if let override { snapshotsOverride = override.appendingPathComponent(".margin-snapshots", isDirectory: true) }
+        if let override {
+            snapshotsOverride = override.appendingPathComponent(".margin-snapshots", isDirectory: true)
+            backupsOverride = override.appendingPathComponent(".margin-backups", isDirectory: true)
+        }
         switch NotesLocation.resolve(override: override, saved: saved, home: FileManager.default.homeDirectoryForCurrentUser) {
         case .folder(let folder): Task { await use(folder) }
         case .ask(let suggested): onNeedsFolder?(suggested)
@@ -2225,6 +2241,52 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes, mentions: mentions)))
     }
 
+    /// Backs the notes folder up at once, changed or not, and says how it went (M24.27).
+    func backUpNow() async {
+        guard let backups else { return }
+        await backUp(backups, force: true)
+    }
+
+    /// Backs the notes folder up five minutes after it opens and then each hour. The loop holds
+    /// the model only between waits, so a model that goes away ends it.
+    private func startBackups(_ store: BackupStore) {
+        backupLoop?.cancel()
+        backups = store
+        guard schedulesBackups else { return }
+        let sleep = backupSleep
+        backupLoop = Task { [weak self] in
+            var wait = Duration.seconds(300)
+            while !Task.isCancelled {
+                do { try await sleep(wait) } catch { return }
+                guard let self, self.backups === store else { return }
+                await self.backUp(store, force: false)
+                wait = .seconds(3_600)
+            }
+        }
+    }
+
+    /// One backup and the tiers after it. A backup on the hour says nothing when it works, and
+    /// Back Up Now always says how it went.
+    private func backUp(_ store: BackupStore, force: Bool) async {
+        let say = { (text: String) async in _ = try? await self.editor.send(.notice(Notice(text: text))) }
+        do {
+            let outcome = try await store.backUp(force: force)
+            try await store.prune()
+            guard force else { return }
+            switch outcome {
+            case .made(_, let files, let leftOut):
+                let copied = files == 1 ? "Backed up 1 file." : "Backed up \(files) files."
+                let left = leftOut == 0 ? "" : leftOut == 1 ? " Left out 1 file iCloud has not put on this Mac." : " Left out \(leftOut) files iCloud has not put on this Mac."
+                await say(copied + left)
+            case .unchanged, .empty:
+                await say("The notes folder holds no file to back up.")
+            }
+        } catch {
+            log.error("could not back up: \(String(describing: error), privacy: .public)")
+            await say("Margin could not back up the notes folder. \(error.localizedDescription)")
+        }
+    }
+
     /// A listed note's snapshots, newest first, each with its time in ISO 8601 UTC (M24.26).
     func listSnapshots(_ id: NoteID) -> SnapshotList {
         guard notes.contains(where: { $0.id == id }), let found = try? SnapshotStore(root: snapshotsRoot).dated(of: id) else { return SnapshotList(snapshots: []) }
@@ -2376,6 +2438,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     private func use(_ folder: URL) async {
         snapshotsRoot = snapshotsOverride ?? SnapshotStore.root(for: folder, in: snapshotsBase)
+        backupsRoot = backupsOverride ?? SnapshotStore.root(for: folder, in: backupsBase)
+        startBackups(BackupStore(root: backupsRoot, source: folder))
         let store = NoteStore(
             root: folder, extensions: settings.extensions, attachmentsFolder: settings.attachmentsFolder,
             snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload, trashItem: trashItem
