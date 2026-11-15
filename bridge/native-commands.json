@@ -317,6 +317,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.exportListedNotes",
+    "place" : "panel",
+    "title" : "Export Listed Notes…"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "p",
         "mods" : [

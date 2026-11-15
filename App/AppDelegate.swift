@@ -550,6 +550,24 @@ import OSLog
         }
     }
 
+    /// Export Listed Notes…: the notes the list shows, through Export Notes Folder…'s save panel (M24.32).
+    @objc func exportListedNotes(_ sender: Any?) {
+        Task {
+            let listed = Set(model.results.map(\.id))
+            guard !listed.isEmpty else {
+                _ = try? await editor.send(.notice(Notice(text: "The list shows no notes to export.")))
+                return
+            }
+            guard let (url, format) = await FolderExportPanel.ask(name: "Listed Notes", over: panel.panel) else { return }
+            do {
+                let outcome = try await model.exportFolder(to: url, format: format, only: listed)
+                _ = try? await editor.send(.notice(Notice(text: FolderExport.words(outcome))))
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: "Could not export the listed notes. \(error.localizedDescription)")))
+            }
+        }
+    }
+
     /// Export Diagram…: the diagram at the caret as an SVG or a PNG, through a save panel (M24.14).
     @objc func exportDiagram(_ sender: Any?) {
         Task {

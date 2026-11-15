@@ -104,4 +104,13 @@ final class FolderExportHTMLTests: XCTestCase {
         let asked = editor.sent.compactMap { if case .renderNote(let request) = $0 { request.id.relativePath } else { nil } }
         XCTAssertEqual(asked, ["B.md", "Sub/c.md", "a.md"])
     }
+
+    /// M24.32: the listed notes alone, and a wikilink to a note left out keeps href="#".
+    func testOnlyTheListedNotesBecomePagesAndALinkToOneLeftOutLeadsNowhere() async throws {
+        let outcome = try await model.exportFolder(to: base.appendingPathComponent("Export"), format: .html, only: [NoteID(relativePath: "a.md"), NoteID(relativePath: "Sub/c.md")])
+        XCTAssertEqual(outcome, FolderExport.Outcome(notes: 2, files: 1, leftOut: 0))
+        XCTAssertEqual(try read("a.html"), "<html><body><h1>A</h1><p><a class=\"wikilink\" href=\"#\" data-target=\"B\">B</a> <img src=\"img/p.png\" alt=\"\"></p></body></html>")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: base.appendingPathComponent("Export/B.html").path))
+        XCTAssertTrue(try read("index.html").contains("<ul><li><a href=\"a.html\">a</a></li></ul><h2>Sub</h2><ul><li><a href=\"Sub/c.html\">c</a></li></ul>"))
+    }
 }

@@ -42,11 +42,12 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(items.first { $0.keyEquivalent == "p" && $0.keyEquivalentModifierMask == .command }?.action, #selector(AppDelegate.printNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Export…" }?.action, #selector(AppDelegate.exportNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Export Notes Folder…" }?.action, #selector(AppDelegate.exportNotesFolder(_:)))
+        XCTAssertEqual(items.first { $0.title == "Export Listed Notes…" }?.action, #selector(AppDelegate.exportListedNotes(_:)))
         XCTAssertEqual(items.first { $0.title == "Export Diagram…" }?.action, #selector(AppDelegate.exportDiagram(_:)))
-        // Export Diagram… sits right under Export…, and has no key, and Export Notes Folder… under it (M24.28).
+        // Export Diagram… sits right under Export…, and has no key, then Export Notes Folder… (M24.28) and Export Listed Notes… (M24.32).
         let note = MainMenu.make().items.compactMap(\.submenu).first { menu in menu.items.contains { $0.title == "Export…" } }
         let titles = note?.items.map(\.title) ?? []
-        XCTAssertEqual(titles.firstIndex(of: "Export…").map { Array(titles[$0...].prefix(4)) }, ["Export…", "Export Diagram…", "Export Notes Folder…", "Print…"])
+        XCTAssertEqual(titles.firstIndex(of: "Export…").map { Array(titles[$0...].prefix(5)) }, ["Export…", "Export Diagram…", "Export Notes Folder…", "Export Listed Notes…", "Print…"])
         XCTAssertEqual(items.first { $0.title == "Export Diagram…" }?.keyEquivalent, "")
         XCTAssertEqual(items.first { $0.title == "Share…" }?.action, #selector(AppDelegate.shareNote(_:)))
         XCTAssertEqual(items.first { $0.title == "Copy as Markdown" }?.action, #selector(AppDelegate.copyAsMarkdown(_:)))

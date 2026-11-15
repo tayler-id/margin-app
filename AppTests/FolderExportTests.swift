@@ -90,6 +90,14 @@ final class FolderExportTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: out.appendingPathComponent("img/p.png")), Data("PNG".utf8))
     }
 
+    /// M24.32: Export Listed Notes… writes the listed notes and the files they name, and no other.
+    func testOnlyTheListedNotesAndTheFilesTheyNameAreWritten() async throws {
+        let out = base.appendingPathComponent("Export")
+        let outcome = try await model.exportFolder(to: out, format: .markdown, only: [NoteID(relativePath: "a.md")])
+        XCTAssertEqual(outcome, FolderExport.Outcome(notes: 1, files: 3, leftOut: 1), "files/big.pdf, which a.md names, is still in iCloud")
+        XCTAssertEqual(listing(out), ["a.md", "files/doc.pdf", "img/p.png", "pier.png"])
+    }
+
     func testAPlaceInsideTheNotesFolderOrHoldingItIsRefused() async throws {
         let places: [URL] = [root.appendingPathComponent("Inside"), base, root]
         for place in places {

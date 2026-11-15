@@ -2243,12 +2243,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Export Notes Folder… (M24.28): the open note is saved first, then every note Margin lists
     /// and every file inside the folder a note links to or shows go to `destination`, off the main actor.
-    func exportFolder(to destination: URL, format: FolderExport.Format = .markdown) async throws -> FolderExport.Outcome {
+    func exportFolder(to destination: URL, format: FolderExport.Format = .markdown, only: Set<NoteID>? = nil) async throws -> FolderExport.Outcome {
         guard let store, let folder else { return FolderExport.Outcome(notes: 0, files: 0, leftOut: 0) }
         await flush()
         var assets = Set<String>()
         var pages: [(path: String, title: String, html: String)] = []
-        let listed = notes
+        // Export Listed Notes… (M24.32) passes the notes the list shows, and a link to any other leads nowhere.
+        let listed = only.map { only in notes.filter { only.contains($0.id) } } ?? notes
         for meta in listed.sorted(by: { $0.id.relativePath < $1.id.relativePath }) where !meta.isPlaceholder {
             guard let note = try? await store.peek(meta.id) else { continue }
             for (_, target) in await index.resolvedLinks(in: note.text, of: meta.id) {
