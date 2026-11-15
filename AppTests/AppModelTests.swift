@@ -9,6 +9,8 @@ final class FakeEditor: EditorChannel {
     var sent: [NativeToWeb] = []
     /// The page's answer to renderHTML.
     var renderReply: RenderedHTML?
+    /// The page's answer to renderNote, for the HTML export of the notes folder.
+    var renderNoteReply: ((RenderNote) -> RenderedHTML)?
     /// The page's answer to renderDiagram. Nil is a page with no diagram to give.
     var diagramReply: RenderedDiagram?
     var bundleReply: MarkdownBundle?
@@ -58,6 +60,7 @@ final class FakeEditor: EditorChannel {
         }
         if case .bindings = message, let bindingsReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bindingsReply)) }
         if message == .renderHTML, let renderReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderReply)) }
+        if case .renderNote(let request) = message, let renderNoteReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderNoteReply(request))) }
         if message == .renderDiagram, let diagramReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(diagramReply)) }
         if message == .markdownBundle, let bundleReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bundleReply)) }
         if case .readBaseFilter(let read) = message, let baseFilterReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(baseFilterReply(read.text))) }

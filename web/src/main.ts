@@ -1046,6 +1046,9 @@ connect((message: NativeToWeb) => {
       return null;
     case "renderHTML":
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
+    case "renderNote":
+      // M24.281: another note of the folder, drawn in its own flavor, without touching the open one.
+      return renderDocument(message.id, message.text, profileOf(message.text, fallbackProfile));
     case "renderDiagram":
       return exportedDiagram();
     case "markdownBundle":

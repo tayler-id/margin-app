@@ -253,6 +253,11 @@ struct OpenNote: Codable, Equatable, Sendable { var id: String }
 /// New Note from Template: the page names the template the user chose, and native asks for the title.
 struct NewNoteFromTemplate: Codable, Equatable, Sendable { var template: String }
 struct ReadBaseFilter: Codable, Equatable, Sendable { var text: String }
+/// Asks the page to draw a note's text as one HTML document, as Export… draws the open note (M24.281).
+struct RenderNote: Codable, Equatable, Sendable {
+    var id: NoteID
+    var text: String
+}
 /// The definitions note's text, whose variables, units and rates apply in every calc scope, or empty for none (M14.13).
 struct CalcDefinitions: Codable, Equatable, Sendable { var text: String }
 /// The page's reading of a base for a saved search: the filter its first view uses, none when it
@@ -602,6 +607,7 @@ enum NativeToWeb: Equatable, Sendable {
     case noteHealth(NoteHealthReport)
     /// Asks the page for a base's filter, for a saved search (M28.8).
     case readBaseFilter(ReadBaseFilter)
+    case renderNote(RenderNote)
     /// Asks the page for the edits that rename a table or a column in each note given (M22.5).
     case planSchemaRename(PlanSchemaRename)
     case convertDocument(ConvertDocument)
@@ -986,6 +992,7 @@ extension NativeToWeb: Codable {
         case "backlinks": self = .backlinks(try decodeStrict(Backlinks.self, from: decoder, envelope: ["type"]))
         case "noteHealth": self = .noteHealth(try decodeStrict(NoteHealthReport.self, from: decoder, envelope: ["type"]))
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
+        case "renderNote": self = .renderNote(try decodeStrict(RenderNote.self, from: decoder, envelope: ["type"]))
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -1089,6 +1096,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .readBaseFilter(let payload):
             try container.encode("readBaseFilter", forKey: .type)
+            try payload.encode(to: encoder)
+        case .renderNote(let payload):
+            try container.encode("renderNote", forKey: .type)
             try payload.encode(to: encoder)
         case .calcDefinitions(let payload):
             try container.encode("calcDefinitions", forKey: .type)

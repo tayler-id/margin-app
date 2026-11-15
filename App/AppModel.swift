@@ -2243,19 +2243,35 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Export Notes Folder… (M24.28): the open note is saved first, then every note Margin lists
     /// and every file inside the folder a note links to or shows go to `destination`, off the main actor.
-    func exportFolder(to destination: URL) async throws -> FolderExport.Outcome {
+    func exportFolder(to destination: URL, format: FolderExport.Format = .markdown) async throws -> FolderExport.Outcome {
         guard let store, let folder else { return FolderExport.Outcome(notes: 0, files: 0, leftOut: 0) }
         await flush()
         var assets = Set<String>()
-        for meta in notes where !meta.isPlaceholder {
+        var pages: [(path: String, title: String, html: String)] = []
+        let listed = notes
+        for meta in listed.sorted(by: { $0.id.relativePath < $1.id.relativePath }) where !meta.isPlaceholder {
             guard let note = try? await store.peek(meta.id) else { continue }
             for (_, target) in await index.resolvedLinks(in: note.text, of: meta.id) {
                 if case .file(let path) = target { assets.insert(path) }
             }
+            // A base is a view of other notes, not a page of its own.
+            guard format == .html, (meta.id.relativePath as NSString).pathExtension.lowercased() != "base" else { continue }
+            let reply = try await editor.send(.renderNote(RenderNote(id: meta.id, text: note.text)))
+            let rendered = try decodeReply(RenderedHTML.self, from: reply ?? NSNull())
+            let path = FolderExport.page(of: meta.id.relativePath)
+            var html = FolderExport.pageLinks(rendered.html, at: path) { LinkRoute.wikilink($0, among: listed)?.relativePath }
+            if !settings.remoteImages { html = HTMLDocument.blockingRemoteImages(html) }
+            pages.append((path, meta.title, html))
         }
-        let paths = notes.map(\.id.relativePath).sorted()
+        let paths = listed.map(\.id.relativePath).sorted()
         let named = assets.sorted()
         let trash = trashItem
+        if format == .html {
+            let built = pages
+            let held = listed.filter(\.isPlaceholder).count
+            let title = folder.lastPathComponent
+            return try await Task.detached { try FolderExport.writeSite(pages: built, assets: named, leftOut: held, title: title, from: folder, to: destination, trash: trash) }.value
+        }
         return try await Task.detached { try FolderExport.write(notes: paths, assets: named, from: folder, to: destination, trash: trash) }.value
     }
 

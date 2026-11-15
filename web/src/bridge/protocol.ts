@@ -236,6 +236,8 @@ export type NativeToWeb =
   | { type: "noteHealth"; id: NoteId; issues: HealthIssue[] }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
   | { type: "readBaseFilter"; text: string }
+  /** Draws a note's text as one HTML document, as Export… draws the open note (M24.281). */
+  | { type: "renderNote"; id: NoteId; text: string }
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
@@ -667,6 +669,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       });
     case "readBaseFilter":
       return r.done({ type, text: r.string("text") });
+    case "renderNote":
+      return r.done({ type, id: r.string("id"), text: r.string("text") });
     case "calcDefinitions":
       return r.done({ type, text: r.string("text") });
     case "commands":
