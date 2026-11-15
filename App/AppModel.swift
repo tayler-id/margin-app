@@ -232,6 +232,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// What the search field holds, and the notes the list shows for it.
     private(set) var query = ""
     private(set) var results: [NoteMeta] = []
+    private(set) var searchProblem: SearchProblem?
     /// Called whenever `results` changes.
     var onResultsChanged: (() -> Void)?
     /// Called after the editor shows a note.
@@ -337,6 +338,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func search(_ text: String) async {
         query = text
         semanticPassages = [:]
+        searchProblem = nil
         // A base that went away takes its saved search with it.
         if let savedSearch, !notes.contains(where: { $0.id == savedSearch }) { self.savedSearch = nil }
         let matches = await savedSearchMatches()
@@ -353,9 +355,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         // A folder that went away takes its scope with it.
         if let scope, !folders.contains(scope) { self.scope = nil }
-        let found = text.isEmpty ? Self.pinnedFirst(Self.newestFirst(notes), pinned: Set(pinned)) : await index.search(text)
+        let found = text.isEmpty ? SearchAnswer(notes: Self.pinnedFirst(Self.newestFirst(notes), pinned: Set(pinned)), problem: nil) : await index.searchReporting(text)
         guard query == text else { return }
-        results = found.filter { inScope($0) }
+        results = found.notes.filter { inScope($0) }
+        searchProblem = found.problem
         onResultsChanged?()
     }
 
@@ -450,7 +453,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             epoch += 1
             downloading = nil
             let search = Query(query)
-            let terms = search.terms.map(\.text)
+            let terms = search.terms.filter { !$0.isPattern }.map(\.text)
             let authorship = await store.authorship(of: id)
             let heading = search.headingsOnly ? Self.heading(in: note.text, holding: search) : nil
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: heading.map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
@@ -481,7 +484,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard !query.terms.isEmpty else { return nil }
         for line in IndexedNote.headingLines(in: text) {
             let folded = FoldedText(String(line))
-            if query.terms.allSatisfy({ folded.matches($0) }) { return text.utf16.distance(from: text.startIndex, to: line.startIndex) }
+            if query.allHold(in: folded) { return text.utf16.distance(from: text.startIndex, to: line.startIndex) }
         }
         return nil
     }

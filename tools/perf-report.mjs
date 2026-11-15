@@ -45,6 +45,7 @@ export const required = [
   "Keystroke handling in the editor, 1 MB note, 1,000-row result open",
   "Long tasks while typing for 30 s, a 1,000-row result arriving",
   "Search per keystroke, 5,000-note corpus, 50 MB",
+  "Pattern search, 5,000-note corpus, 50 MB",
   "Schema check, 300-table note",
   "Agent search_notes over the socket, 5,000-note corpus",
   "Base evaluation, 5,000-note corpus",

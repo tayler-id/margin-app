@@ -155,32 +155,46 @@ struct FoldedText: Sendable {
         bytes.starts(with: prefix)
     }
 
-    func matches(_ term: Query.Term) -> Bool {
-        switch term {
-        case .word(let word): containsWord(withPrefix: Array(word.utf8))
-        case .phrase(let phrase): contains(Array(phrase.utf8))
+    /// Whether the pattern matches the folded text. With a deadline it stops once the deadline
+    /// passes, reporting no match, since ICU calls back during a long match only when asked.
+    func matches(_ pattern: NSRegularExpression, before deadline: ContinuousClock.Instant?) -> Bool {
+        let text = self.text
+        var found = false
+        var calls = 0
+        pattern.enumerateMatches(in: text, options: deadline == nil ? [] : .reportProgress, range: NSRange(text.startIndex..., in: text)) { result, _, stop in
+            if result != nil {
+                found = true
+                stop.pointee = true
+            } else if let deadline {
+                // ICU calls back at each position, and reading the clock on every call made a
+                // search of the corpus five times slower than the match itself (M24.191).
+                calls &+= 1
+                if calls & 1023 == 0, ContinuousClock.now >= deadline { stop.pointee = true }
+            }
         }
-    }
-
-    fileprivate func matches(_ term: Query.Term, bytes termBytes: [UInt8]) -> Bool {
-        switch term {
-        case .word: containsWord(withPrefix: termBytes)
-        case .phrase: contains(termBytes)
-        }
+        return found
     }
 }
 
-/// A search query: words that each match the start of a word, and quoted phrases that match
-/// as written. Both ignore case and diacritics.
+/// A search query: words that each match the start of a word, quoted phrases that match as
+/// written, and patterns between slashes that match anywhere (M24.191). All ignore case and
+/// diacritics.
 struct Query: Sendable {
     enum Term: Equatable, Sendable {
         case word(String)
         case phrase(String)
+        /// The source between the slashes, folded for diacritics alone, since folding case
+        /// would read \D as \d.
+        case pattern(String)
 
         var text: String {
             switch self {
-            case .word(let text), .phrase(let text): text
+            case .word(let text), .phrase(let text), .pattern(let text): text
             }
+        }
+
+        var isPattern: Bool {
+            if case .pattern = self { true } else { false }
         }
     }
 
@@ -192,10 +206,13 @@ struct Query: Sendable {
 
     let terms: [Term]
     let filters: [Filter]
-    /// The terms joined by single spaces, compared with titles for the two title tiers.
+    /// The words and phrases joined by single spaces, compared with titles for the two title tiers.
     let normalized: String
     /// A query that starts with # matches headings alone (M16.4). Tags filter as `tag:`.
     let headingsOnly: Bool
+    /// Each term's pattern, compiled to match folded text, and nil for a word or a phrase.
+    let patterns: [Pattern?]
+    let problem: SearchProblem?
     fileprivate let termBytes: [[UInt8]]
     fileprivate let normalizedBytes: [UInt8]
 
@@ -207,6 +224,8 @@ struct Query: Sendable {
         var current = ""
         var inPhrase = false
         var phraseKey: String?
+        var pattern: String?
+        var escaped = false
         func known(_ key: Substring) -> String? {
             guard let first = key.first, first.isLetter || first == "_", key.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) else { return nil }
             if key.lowercased() == "tag" { return "tag" }
@@ -238,7 +257,19 @@ struct Query: Sendable {
             }
         }
         for character in raw {
-            if character == "\"" {
+            if var source = pattern {
+                if character == "/", !escaped {
+                    if !source.isEmpty { terms.append(.pattern(source.folding(options: .diacriticInsensitive, locale: nil))) }
+                    pattern = nil
+                } else {
+                    escaped = character == "\\" && !escaped
+                    source.append(character)
+                    pattern = source
+                }
+            } else if character == "/", current.isEmpty, !inPhrase {
+                pattern = ""
+                escaped = false
+            } else if character == "\"" {
                 if !inPhrase, current.hasSuffix(":"), let key = known(current.dropLast()) {
                     phraseKey = key
                     current = ""
@@ -252,13 +283,44 @@ struct Query: Sendable {
                 current.append(character)
             }
         }
+        if let source = pattern { current = "/" + source }
         flush()
         self.terms = terms
         self.filters = filters
         headingsOnly = raw.drop { $0.isWhitespace }.first == "#"
-        normalized = terms.map(\.text).joined(separator: " ")
+        normalized = terms.filter { !$0.isPattern }.map(\.text).joined(separator: " ")
         termBytes = terms.map { Array($0.text.utf8) }
+        patterns = terms.map { term in
+            guard case .pattern(let source) = term else { return nil }
+            return (try? NSRegularExpression(pattern: source, options: [.caseInsensitive, .anchorsMatchLines])).map(Pattern.init)
+        }
+        problem = zip(terms, patterns).contains { $0.isPattern && $1 == nil } ? .invalidPattern : nil
         normalizedBytes = Array(normalized.utf8)
+    }
+}
+
+extension Query {
+    /// A compiled pattern. NSRegularExpression is immutable, and Apple documents it as safe to use
+    /// from many threads at once, which a search across the cores does.
+    struct Pattern: @unchecked Sendable {
+        let regex: NSRegularExpression
+    }
+
+    var hasPattern: Bool { terms.contains(where: \.isPattern) }
+
+    /// Whether the term at `index` matches the folded text.
+    func holds(_ index: Int, in text: FoldedText, before deadline: ContinuousClock.Instant? = nil) -> Bool {
+        if let pattern = patterns[index] { return text.matches(pattern.regex, before: deadline) }
+        switch terms[index] {
+        case .word: return text.containsWord(withPrefix: termBytes[index])
+        case .phrase: return text.contains(termBytes[index])
+        case .pattern: return false
+        }
+    }
+
+    /// Whether every term matches the folded text.
+    func allHold(in text: FoldedText) -> Bool {
+        terms.indices.allSatisfy { holds($0, in: text) }
     }
 }
 
@@ -288,6 +350,23 @@ extension Query {
         case .list(let items): items.flatMap(texts)
         }
     }
+}
+
+/// Why a search found nothing, said in the list's empty row (M24.191).
+enum SearchProblem: Equatable, Sendable {
+    case invalidPattern, patternTooSlow
+
+    var words: String {
+        switch self {
+        case .invalidPattern: "Invalid pattern"
+        case .patternTooSlow: "Pattern took too long"
+        }
+    }
+}
+
+struct SearchAnswer: Equatable, Sendable {
+    var notes: [NoteMeta]
+    var problem: SearchProblem?
 }
 
 struct IndexedNote: Sendable {
@@ -433,11 +512,12 @@ enum Tier: Int, Comparable, CaseIterable, Sendable {
 }
 
 /// Where a note ranks for a query, or nil when some term matches nowhere in its title, folder
-/// or text.
-func rank(query: Query, note: IndexedNote) -> Tier? {
-    let pairs = zip(query.terms, query.termBytes)
+/// or text. A pattern stops at the deadline and counts as no match.
+func rank(query: Query, note: IndexedNote, before deadline: ContinuousClock.Instant? = nil) -> Tier? {
+    let terms = query.terms.indices
+    func all(in text: FoldedText) -> Bool { terms.allSatisfy { query.holds($0, in: text, before: deadline) } }
     if query.headingsOnly {
-        guard !note.headings.bytes.isEmpty, pairs.allSatisfy({ note.headings.matches($0, bytes: $1) }) else { return nil }
+        guard !note.headings.bytes.isEmpty, all(in: note.headings) else { return nil }
         var best = Tier.inHeading
         for line in note.headings.text.split(separator: "\n") {
             let words = FoldedText.words(in: String(line)).joined(separator: " ")
@@ -446,13 +526,16 @@ func rank(query: Query, note: IndexedNote) -> Tier? {
         }
         return best
     }
-    for (term, bytes) in pairs where !(note.title.matches(term, bytes: bytes) || note.folder.matches(term, bytes: bytes) || note.body.matches(term, bytes: bytes)) {
+    for term in terms where !(query.holds(term, in: note.title, before: deadline) || query.holds(term, in: note.folder, before: deadline) || query.holds(term, in: note.body, before: deadline)) {
         return nil
     }
-    if note.title.bytes.elementsEqual(query.normalizedBytes) { return .exactTitle }
-    if note.title.hasPrefix(query.normalizedBytes) { return .titlePrefix }
-    if pairs.allSatisfy({ note.title.matches($0, bytes: $1) }) { return .allInTitle }
-    if pairs.allSatisfy({ note.headings.matches($0, bytes: $1) }) { return .inHeading }
+    // A query of patterns alone has no words, and every title starts with no words.
+    if !query.normalizedBytes.isEmpty {
+        if note.title.bytes.elementsEqual(query.normalizedBytes) { return .exactTitle }
+        if note.title.hasPrefix(query.normalizedBytes) { return .titlePrefix }
+    }
+    if all(in: note.title) { return .allInTitle }
+    if all(in: note.headings) { return .inHeading }
     return .anywhere
 }
 
@@ -506,6 +589,12 @@ struct SearchCore: Sendable {
     /// Matching notes, best tier first, most recently modified first within a tier. An empty
     /// query lists every note, most recently modified first.
     mutating func search(_ raw: String) -> [NoteMeta] {
+        answer(raw).notes
+    }
+
+    /// The search's notes, or none and why: a pattern that does not compile, or one still
+    /// running after `patternTimeLimit`.
+    mutating func answer(_ raw: String, patternTimeLimit: Duration = .seconds(1)) -> SearchAnswer {
         if orderedGeneration != generation {
             ordered = notes.values.sorted { a, b in
                 if a.meta.modified != b.meta.modified { return a.meta.modified > b.meta.modified }
@@ -518,10 +607,15 @@ struct SearchCore: Sendable {
             keysGeneration = generation
         }
         let query = Query(raw, keys: keys)
+        if let problem = query.problem {
+            last = nil
+            return SearchAnswer(notes: [], problem: problem)
+        }
         var candidates: [Int]
         // A longer query matches within the shorter one's matches, but not once a filter's value grows,
-        // as "tag:wo" matches nothing that "tag:work" does.
-        if let last, last.generation == generation, !last.raw.isEmpty, raw.hasPrefix(last.raw), !last.filtered, query.filters.isEmpty {
+        // as "tag:wo" matches nothing that "tag:work" does, nor once a slash closes a pattern, as
+        // "/ar/" matches Harbour and the word "ar" in "/ar" does not.
+        if let last, last.generation == generation, !last.raw.isEmpty, raw.hasPrefix(last.raw), !last.filtered, query.filters.isEmpty, !query.hasPattern {
             candidates = last.matches
         } else {
             candidates = Array(ordered.indices)
@@ -532,6 +626,16 @@ struct SearchCore: Sendable {
             tiers[Tier.inHeading.rawValue] = candidates.filter { !ordered[$0].headings.bytes.isEmpty }
         } else if query.terms.isEmpty {
             tiers[Tier.anywhere.rawValue] = candidates
+        } else if query.hasPattern {
+            let deadline = ContinuousClock.now + patternTimeLimit
+            let found = Self.rankAcrossCores(candidates.map { ordered[$0] }, query: query, before: deadline)
+            guard ContinuousClock.now < deadline else {
+                last = nil
+                return SearchAnswer(notes: [], problem: .patternTooSlow)
+            }
+            for (index, tier) in zip(candidates, found) {
+                if let tier { tiers[tier.rawValue].append(index) }
+            }
         } else {
             for index in candidates {
                 if let tier = rank(query: query, note: ordered[index]) { tiers[tier.rawValue].append(index) }
@@ -539,7 +643,23 @@ struct SearchCore: Sendable {
         }
         let matches = tiers.flatMap { $0 }.sorted()
         last = (raw, generation, matches, !query.filters.isEmpty)
-        return tiers.flatMap { $0.map { ordered[$0].meta } }
+        return SearchAnswer(notes: tiers.flatMap { $0.map { ordered[$0].meta } }, problem: nil)
+    }
+
+    /// A pattern reads every note's whole text, which took 107 to 1,141 ms on one core for the
+    /// 52 MB corpus and 13 to 136 ms across 18 (M24.191), so the notes are ranked in parallel.
+    /// Each slot is written by one iteration alone.
+    private static func rankAcrossCores(_ notes: [IndexedNote], query: Query, before deadline: ContinuousClock.Instant) -> [Tier?] {
+        var tiers = [Tier?](repeating: nil, count: notes.count)
+        let lanes = min(notes.count, ProcessInfo.processInfo.activeProcessorCount * 4)
+        tiers.withUnsafeMutableBufferPointer { out in
+            DispatchQueue.concurrentPerform(iterations: lanes) { lane in
+                for slot in stride(from: lane, to: notes.count, by: lanes) {
+                    out[slot] = rank(query: query, note: notes[slot], before: deadline)
+                }
+            }
+        }
+        return tiers
     }
 }
 
@@ -683,7 +803,18 @@ actor NoteIndex {
     /// The indexed notes, so the perf test can drive a SearchCore without the actor hop.
     var snapshot: [IndexedNote] { Array(core.notes.values) }
 
+    /// How long a pattern may run before its search stops and says so.
+    private var patternTimeLimit: Duration = .seconds(1)
+
     func search(_ raw: String) -> [NoteMeta] {
-        core.search(raw)
+        core.answer(raw, patternTimeLimit: patternTimeLimit).notes
+    }
+
+    func searchReporting(_ raw: String) -> SearchAnswer {
+        core.answer(raw, patternTimeLimit: patternTimeLimit)
+    }
+
+    func setPatternTimeLimit(_ limit: Duration) {
+        patternTimeLimit = limit
     }
 }

@@ -65,7 +65,7 @@ final class EmptyFolderView: NSView {
     required init?(coder: NSCoder) { nil }
 }
 
-/// "No notes match", above the Create row (U12).
+/// "No notes match", or why a search found nothing (M24.191), above the Create row (U12).
 final class NoMatchView: NSTableCellView {
     static let identifier = NSUserInterfaceItemIdentifier("NoMatch")
 

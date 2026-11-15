@@ -1233,6 +1233,33 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: model.epoch, text: "alpha\n", profile: .all, highlightTerms: ["alph", "be ta"])))
     }
 
+    /// M24.191: the page highlights words, so a pattern stays out of the terms it gets.
+    func testOpeningANoteFromAPatternSearchHighlightsItsWordsAlone() async throws {
+        await model.search("/alp+/ alph")
+        editor.sent = []
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: model.epoch, text: "alpha\n", profile: .all, highlightTerms: ["alph"])))
+    }
+
+    func testAPatternThatDoesNotCompileLeavesNoResultsAndAProblemForTheList() async throws {
+        await model.search("/(/")
+        XCTAssertEqual(model.results, [])
+        XCTAssertEqual(model.searchProblem, .invalidPattern)
+        await model.search("/alp+/")
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["A.md"])
+        XCTAssertNil(model.searchProblem)
+    }
+
+    func testTheListSaysWhenTheSearchsPatternDoesNotCompile() async throws {
+        let field = NSSearchField()
+        let list = NoteListController()
+        connectSearch(model: model, field: field, list: list)
+        field.stringValue = "/(/"
+        field.sendAction(field.action, to: field.target)
+        await waitUntil { list.items == [.noMatch("Invalid pattern"), .create("/(/")] }
+        XCTAssertEqual(list.items, [.noMatch("Invalid pattern"), .create("/(/")])
+    }
+
     func testCreatingANoteWritesItEmptyAndOpensIt() async throws {
         editor.sent = []
         await model.create(title: "Plans")

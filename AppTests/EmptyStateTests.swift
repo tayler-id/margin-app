@@ -64,7 +64,7 @@ final class EmptyStateTests: XCTestCase {
         let held = window(list.scrollView)
         list.show([], query: "zebra", total: 5)
         list.scrollView.layoutSubtreeIfNeeded()
-        XCTAssertEqual(list.items, [.noMatch, .create("zebra")])
+        XCTAssertEqual(list.items, [.noMatch("No notes match"), .create("zebra")])
         XCTAssertEqual(list.tableView.rect(ofRow: 0).height, 26)
         let cell = try XCTUnwrap(list.tableView.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NoMatchView)
         XCTAssertEqual(cell.label.stringValue, "No notes match")
@@ -74,6 +74,22 @@ final class EmptyStateTests: XCTestCase {
         list.follow(NoteID(relativePath: "Plan.md"))
         XCTAssertEqual(list.item(atRow: list.tableView.selectedRow), .create("zebra"), "the highlight passes over the message")
         XCTAssertEqual(list.tableView.rowView(atRow: 0, makeIfNecessary: true)?.accessibilityIdentifier(), "NoMatch")
+        withExtendedLifetime(held) {}
+    }
+
+    /// M24.191: a search's problem takes the message's place, and goes when the search changes.
+    func testASearchWithAProblemSaysItInPlaceOfNoMatch() throws {
+        let list = NoteListController()
+        let held = window(list.scrollView)
+        list.show([], query: "/(/", total: 5, problem: "Invalid pattern")
+        list.scrollView.layoutSubtreeIfNeeded()
+        XCTAssertEqual(list.items, [.noMatch("Invalid pattern"), .create("/(/")])
+        let cell = try XCTUnwrap(list.tableView.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NoMatchView)
+        XCTAssertEqual(cell.label.stringValue, "Invalid pattern")
+        list.show([], query: "/(a)/", total: 5)
+        list.scrollView.layoutSubtreeIfNeeded()
+        let after = try XCTUnwrap(list.tableView.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NoMatchView)
+        XCTAssertEqual(after.label.stringValue, "No notes match")
         withExtendedLifetime(held) {}
     }
 

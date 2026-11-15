@@ -13,10 +13,10 @@ struct Snippet: Equatable, Sendable {
     static func make(body: String, query raw: String, width: Int = 90) -> Snippet? {
         let lines = bodyLines(body)
         guard let first = lines.first else { return nil }
-        let terms = Query(raw).terms
-        if !terms.isEmpty {
+        let query = Query(raw)
+        if !query.terms.isEmpty {
             for line in lines {
-                let found = matches(of: terms, in: line)
+                let found = matches(of: query, in: line)
                 if !found.isEmpty { return cut(line, found, width: width) }
             }
         }
@@ -40,7 +40,7 @@ struct Snippet: Equatable, Sendable {
 
     /// Every match of every term in `line`, as ranges of the line as written, sorted and merged.
     /// Each character is folded on its own, so a match in the folded text maps back to it.
-    private static func matches(of terms: [Query.Term], in line: String) -> [Range<String.Index>] {
+    private static func matches(of query: Query, in line: String) -> [Range<String.Index>] {
         var folded: [Character] = []
         var owner: [Range<String.Index>] = []
         var index = line.startIndex
@@ -53,7 +53,18 @@ struct Snippet: Equatable, Sendable {
             index = next
         }
         var found: [Range<String.Index>] = []
-        for term in terms {
+        for (index, term) in query.terms.enumerated() {
+            if term.isPattern {
+                guard let pattern = query.patterns[index] else { continue }
+                let text = String(folded)
+                for match in pattern.regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                    guard let range = Range(match.range, in: text) else { continue }
+                    let start = text.distance(from: text.startIndex, to: range.lowerBound)
+                    let end = text.distance(from: text.startIndex, to: range.upperBound)
+                    if start < end { found.append(owner[start].lowerBound..<owner[end - 1].upperBound) }
+                }
+                continue
+            }
             let wanted = Array(term.text)
             guard !wanted.isEmpty, wanted.count <= folded.count else { continue }
             for start in 0...(folded.count - wanted.count) where folded[start..<(start + wanted.count)].elementsEqual(wanted) {

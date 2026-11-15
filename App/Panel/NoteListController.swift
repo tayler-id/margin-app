@@ -6,7 +6,7 @@ import AppKit
 @MainActor final class NoteListController: NSObject, NSTableViewDelegate, NSMenuDelegate {
     enum Item: Hashable {
         case header(String)
-        case noMatch
+        case noMatch(String)
         case note(NoteID)
         case create(String)
     }
@@ -289,8 +289,10 @@ import AppKit
                 let header = table.makeView(withIdentifier: SectionHeaderView.identifier, owner: nil) as? SectionHeaderView ?? SectionHeaderView()
                 header.show(title)
                 return header
-            case .noMatch:
-                return table.makeView(withIdentifier: NoMatchView.identifier, owner: nil) ?? NoMatchView()
+            case .noMatch(let words):
+                let message = table.makeView(withIdentifier: NoMatchView.identifier, owner: nil) as? NoMatchView ?? NoMatchView()
+                message.label.stringValue = words
+                return message
             case .note(let id):
                 let cell = table.makeView(withIdentifier: NoteCellView.identifier, owner: nil) as? NoteCellView ?? NoteCellView()
                 configure(cell, id)
@@ -353,7 +355,7 @@ import AppKit
 
     /// `total` is how many notes the scope holds, nil while the folder is still being read, which
     /// says nothing about whether it is empty.
-    func show(_ results: [NoteMeta], query: String, total: Int? = nil) {
+    func show(_ results: [NoteMeta], query: String, total: Int? = nil, problem: String? = nil) {
         if query != self.query {
             self.query = query
             snippets.removeAll()
@@ -371,7 +373,7 @@ import AppKit
         var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
         items = sections.flatMap { section in (section.title.map { [Item.header($0)] } ?? []) + section.notes.map(Item.note) }
-            + (createTitle.map { (rows.isEmpty ? [.noMatch] : []) + [Item.create($0)] } ?? [])
+            + (createTitle.map { (rows.isEmpty ? [.noMatch(problem ?? "No notes match")] : []) + [Item.create($0)] } ?? [])
         noNotes.isHidden = !(total == 0 && query.isEmpty)
         snapshot.appendItems(items)
         dataSource.apply(snapshot, animatingDifferences: false)

@@ -233,6 +233,17 @@ final class SemanticModelTests: XCTestCase {
         XCTAssertEqual(model.semanticSnippet(NoteID(relativePath: "Plan.md")), "Pricing tiers start at nine.")
     }
 
+    /// M24.191: the list's empty row says what the last search found wrong, and a search by
+    /// meaning has nothing wrong to say.
+    func testASearchByMeaningClearsWhatAPatternSaid() async throws {
+        try await turnOn()
+        await model.search("/(/")
+        XCTAssertEqual(model.searchProblem, .invalidPattern)
+        await model.search("?what are the pricing tiers")
+        XCTAssertNil(model.searchProblem)
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["Plan.md", "Team.md"])
+    }
+
     func testExactSearchStaysOneKeyAway() async throws {
         try await turnOn()
         await model.search("?pricing")

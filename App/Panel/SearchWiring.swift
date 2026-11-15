@@ -65,7 +65,7 @@ import AppKit
         }
         list.showFolders(model.folders, scope: model.scope, root: model.folder, searches: model.savedSearches, search: model.savedSearch)
         list.pinned = Set(model.pinned)
-        list.show(model.results, query: model.query, total: model.notesListed ? model.scopedTotal : nil)
+        list.show(model.results, query: model.query, total: model.notesListed ? model.scopedTotal : nil, problem: model.searchProblem?.words)
         list.follow(model.openNote)
         noteChanged()
     }

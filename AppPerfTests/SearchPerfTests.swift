@@ -47,9 +47,11 @@ final class SearchPerfTests: XCTestCase {
         ], to: "index-build.json", in: output)
     }
 
+    /// Patterns the way a search field takes them, each reading every note's text (M24.191).
+    static let patterns: [String] = ["/\\d{4}-\\d{2}/", "/oat milk/", "/re(lease|lay)/", "/^#+ /", "/[a-z]+ing\\b/", "/xyzzy/"]
+
     @MainActor
-    func testSearchPerKeystroke() throws {
-        let (corpus, output) = try environment()
+    private func indexedCorpus(_ corpus: URL) throws -> [IndexedNote] {
         var notes: [IndexedNote] = []
         let built = expectation(description: "index built")
         Task { @MainActor in
@@ -61,7 +63,13 @@ final class SearchPerfTests: XCTestCase {
         }
         wait(for: [built], timeout: 120)
         XCTAssertEqual(notes.count, 5000)
+        return notes
+    }
 
+    @MainActor
+    func testSearchPerKeystroke() throws {
+        let (corpus, output) = try environment()
+        let notes = try indexedCorpus(corpus)
         var samples: [Double] = []
         measure(metrics: [XCTClockMetric()]) {
             var core = SearchCore(notes: notes)
@@ -78,6 +86,37 @@ final class SearchPerfTests: XCTestCase {
             "stat": "p95",
             "detail": ["queries": Self.queries.count, "samples": samples.count, "p50": PerfStats.percentile(samples, 50) ?? -1, "max": samples.max() ?? -1],
         ], to: "search.json", in: output)
+    }
+
+    /// Each pattern ten times. A pattern query never narrows to the last one's matches, so every
+    /// run reads the whole corpus.
+    @MainActor
+    func testPatternSearch() throws {
+        let (corpus, output) = try environment()
+        var core = SearchCore(notes: try indexedCorpus(corpus))
+        var samples: [Double] = []
+        var found: [String: Int] = [:]
+        var slowest: [String: Double] = [:]
+        for _ in 0..<10 {
+            for pattern in Self.patterns {
+                let start = ContinuousClock.now
+                let answer = core.answer(pattern)
+                let elapsed = (ContinuousClock.now - start) / .milliseconds(1)
+                samples.append(elapsed)
+                slowest[pattern] = max(slowest[pattern] ?? 0, elapsed)
+                XCTAssertNil(answer.problem, pattern)
+                found[pattern] = answer.notes.count
+            }
+        }
+        XCTAssertEqual(found["/xyzzy/"], 0)
+        XCTAssertGreaterThan(found["/oat milk/"] ?? 0, 0)
+        try write([
+            "metric": "Pattern search, 5,000-note corpus, 50 MB",
+            "value": PerfStats.percentile(samples, 95) ?? -1,
+            "unit": "ms",
+            "stat": "p95",
+            "detail": ["patterns": Self.patterns.count, "samples": samples.count, "p50": PerfStats.percentile(samples, 50) ?? -1, "max": samples.max() ?? -1, "found": found, "slowest": slowest],
+        ], to: "pattern-search.json", in: output)
     }
 }
 
