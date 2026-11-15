@@ -89,6 +89,24 @@ export function calcOf(text: string): boolean {
   }
 }
 
+/** The heading level a note's `headingDivider` names for Start Presentation (M24.34), as Marpit writes that directive. */
+export function headingDividerOf(text: string): number | undefined {
+  const front = split(text);
+  if (!front) return undefined;
+  let value: unknown;
+  if (front.kind === "toml") {
+    value = Number(/^headingDivider[ \t]*=[ \t]*(\d+)[ \t]*$/m.exec(front.body)?.[1]);
+  } else {
+    try {
+      const data = load(front.body);
+      value = typeof data === "object" && data !== null ? (data as Record<string, unknown>).headingDivider : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 6 ? value : undefined;
+}
+
 /** Front matter on the first line renders nothing. */
 function frontMatterBlock(state: StateBlock, start: number, end: number, silent: boolean): boolean {
   if (start !== 0 || state.blkIndent !== 0) return false;

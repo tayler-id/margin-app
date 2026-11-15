@@ -74,7 +74,8 @@ import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/
 import { BacklinksFooter } from "./editor/backlinks";
 import { headingFolds } from "./editor/folding";
 import { noteHealthPanel, setHealth } from "./editor/note-health";
-import { annotateAnswers, previewLineOf } from "./preview/calc-answers";
+import { annotateAnswers, previewLineOf, renderWithLines } from "./preview/calc-answers";
+import { connectSlides } from "./editor/slides";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
@@ -205,6 +206,18 @@ connectSectionMove({
 connectSectionExport({
   bundle: (text) => markdownBundle(current.id, text, activeProfile),
   save: (text, bundle) => void post({ type: "exportSection", id: current.id, text, bundle }),
+  notice: (text) => showToast(text),
+});
+connectSlides({
+  profile: () => activeProfile,
+  render: async (text) => {
+    const holder = document.createElement("div");
+    renderWithLines(createMarkdown(activeProfile), text, holder);
+    resolveImages(holder, current.id);
+    captionImages(holder);
+    await Promise.all([renderMath(holder), highlightCode(holder), renderMermaid(holder)]);
+    return [...holder.childNodes];
+  },
   notice: (text) => showToast(text),
 });
 connectImageText({ notice: (text) => showToast(text) });

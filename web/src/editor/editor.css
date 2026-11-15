@@ -1892,3 +1892,75 @@ pre.base-source.base-drawn {
   background: var(--field-focus);
   border-radius: 3px;
 }
+
+/* Start Presentation (M24.34): a solid surface, so no note text shows through, and one slide laid
+   out at 960 by 540 and scaled to fit, framed by a hairline. */
+.slides {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--sheet-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  outline: none;
+}
+
+.slide-frame {
+  position: relative;
+  flex: none;
+  width: 960px;
+  height: 540px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  overflow: hidden;
+  transform: scale(var(--slide-scale, 1));
+}
+
+/* .preview is hidden until the panes show it, and a slide is one in any mode. */
+.preview.slide {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 56px 72px;
+  overflow: hidden;
+  font-size: 28px;
+  line-height: 1.4;
+}
+
+.preview.slide img {
+  max-height: 300px;
+}
+
+.slide-count {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  color: var(--secondary-label);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary-label);
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.slide-close:hover {
+  background: var(--field-surface);
+}

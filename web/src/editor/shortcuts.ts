@@ -43,6 +43,7 @@ import { browseBackups } from "./backup-list";
 import { setCodeLanguage } from "./code-language";
 import { moveSection } from "./move-section";
 import { exportSection } from "./export-section";
+import { startPresentation } from "./slides";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 
@@ -104,6 +105,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.setCodeLanguage": { run: setCodeLanguage },
   "editor.moveSection": { run: moveSection },
   "editor.exportSection": { run: exportSection },
+  "editor.startPresentation": { run: startPresentation },
   "editor.unpinReference": { run: unpinReference },
   "editor.closeTab": { run: tabCommands.closeTab },
   "editor.nextTab": { run: tabCommands.nextTab },
