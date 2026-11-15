@@ -13,6 +13,8 @@ import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeLinkPe
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
+import { codeLanguagePicker, connectCodeLanguages } from "./editor/code-language";
+import { addCodeBars, routeCodeCopies } from "./preview/code-bars";
 import { hoverPreviews, LinkPreview, previewHovers } from "./editor/link-preview";
 import { renderDocument } from "./export";
 import { markdownBundle } from "./markdown-bundle";
@@ -615,6 +617,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       taskList,
       snapshotList,
       backupLists,
+      codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
       selectionPopover,
@@ -703,6 +706,10 @@ connectTasks({
   tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
   open: (id, line, text) => void post({ type: "openTask", id, line, text }),
 });
+connectCodeLanguages({
+  languages: async () => (await import("shiki")).bundledLanguagesInfo,
+  notice: (text) => showToast(text),
+});
 connectBackups({
   list: async () => decodeBackupList(await post({ type: "listBackups" })),
   notes: async (name) => decodeBackupNotes(await post({ type: "listBackupNotes", name })),
@@ -730,6 +737,7 @@ let previewFrame = 0;
 function buildBlock(html: string): Node[] {
   const holder = document.createElement("div");
   holder.innerHTML = sanitize(html);
+  addCodeBars(holder);
   resolveImages(holder, current.id);
   captionImages(holder);
   fillFromCache(holder);
@@ -761,6 +769,7 @@ connectPreviewJump({
 });
 
 previewHovers(preview, linkPreview);
+routeCodeCopies(preview, (text) => void post({ type: "copyText", text }));
 routePreviewClicks(preview, {
   // M24.3: the caret goes to the word in the source. In split mode the editor is there to take it,
   // and in preview mode native is asked for the editor, which shows the caret when it comes.

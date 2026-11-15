@@ -40,6 +40,7 @@ import { mergeNote } from "./merge-note";
 import { openTasks } from "./task-list";
 import { restoreSection } from "./restore-section";
 import { browseBackups } from "./backup-list";
+import { setCodeLanguage } from "./code-language";
 import { moveSection } from "./move-section";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
@@ -99,6 +100,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.openTasks": { run: openTasks },
   "editor.restoreSection": { run: restoreSection },
   "editor.browseBackups": { run: browseBackups },
+  "editor.setCodeLanguage": { run: setCodeLanguage },
   "editor.moveSection": { run: moveSection },
   "editor.unpinReference": { run: unpinReference },
   "editor.closeTab": { run: tabCommands.closeTab },

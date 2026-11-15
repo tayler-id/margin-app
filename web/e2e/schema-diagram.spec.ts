@@ -34,9 +34,9 @@ test("a sql block's tables are drawn under it, with their columns, types and key
   await expect(diagrams(page).locator("svg")).toHaveCount(1, { timeout: 10000 });
   const words = await drawn(page);
   for (const word of ["users", "orders", "email", "user_id", "numeric(10,2)", "PK", "FK", "UK"]) expect(words, word).toContain(word);
-  // The diagram sits between its block and what follows the block.
-  const order = await preview(page).evaluate((root) => [...root.children].map((child) => (child.classList.contains("schema-diagram") ? "diagram" : child.tagName.toLowerCase())));
-  expect(order).toEqual(["h1", "pre", "diagram", "p"]);
+  // The diagram sits between its block and what follows the block, and the block's own row of language and Copy (M24.31) sits above it.
+  const order = await preview(page).evaluate((root) => [...root.children].map((child) => (child.classList.contains("schema-diagram") ? "diagram" : child.classList.contains("code-bar") ? "code-bar" : child.tagName.toLowerCase())));
+  expect(order).toEqual(["h1", "code-bar", "pre", "diagram", "p"]);
   // No error, and none of the generated text left on the page as text.
   await expect(preview(page).locator("pre.mermaid")).toHaveCount(0);
   expect(await preview(page).evaluate((root) => (root as HTMLElement).innerText.includes("erDiagram"))).toBe(false);

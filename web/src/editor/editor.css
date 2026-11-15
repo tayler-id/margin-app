@@ -618,6 +618,43 @@ body {
   font-size: 11px;
 }
 
+/* M24.31: a code block's language and its Copy button, in a row above the block in the preview. */
+.preview .code-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 2px;
+}
+
+.preview .code-bar + pre {
+  margin-top: 0;
+}
+
+.code-language {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.code-copy {
+  margin-left: auto;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.code-copy:hover,
+.code-copy:focus-visible {
+  color: var(--label);
+}
+
 /* M24.26: a snapshot's version of the section, under the chosen row of the snapshot list. */
 .snapshot-version {
   margin-top: 4px;
