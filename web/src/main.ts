@@ -64,6 +64,7 @@ import { connectPreviewJump } from "./editor/preview-jump";
 import { connectReview, review } from "./editor/review";
 import { baseViews, setWholeBase } from "./editor/base-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
+import { type EmbedHost, redrawEmbeds, renderEmbeds } from "./preview/embeds";
 import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
 import { BacklinksFooter } from "./editor/backlinks";
 import { headingFolds } from "./editor/folding";
@@ -552,6 +553,11 @@ const completion = autocompletion({
 const following = followLinks((link) => void post(link));
 // M24.23: a linked note's preview, on ⌘-hover in the editor and on hover in the preview.
 const linkPreview = new LinkPreview({ peek: async (link) => decodeLinkPeek(await post({ type: "peekLink", ...link })), fallbackProfile: () => fallbackProfile });
+const embedHost: EmbedHost = {
+  peek: async (target) => decodeLinkPeek(await post({ type: "peekLink", wikilink: true, target })),
+  currentId: () => current.id,
+  fallbackProfile: () => fallbackProfile,
+};
 const hovering = hoverPreviews(linkPreview);
 const images = imageInput({
   noteId: () => current.id,
@@ -794,6 +800,7 @@ function schedulePreview(): void {
     // A .base file is one base, so the preview draws its view rather than its YAML as prose.
     reconcile(preview, renderer.render(current.id.toLowerCase().endsWith(".base") ? `\`\`\`base\n${text}\n\`\`\`\n` : text), buildBlock);
     renderBases(preview);
+    renderEmbeds(preview, embedHost);
     // M14.16: answers beside a calc scope's lines, brought up to date on every render, as an edit anywhere can change them.
     const answers = sheetFor(text);
     if (answers.scopes.length > 0) annotateAnswers(preview, answers, previewLineOf(preview, isBlockMark, blockLine));
@@ -1084,6 +1091,7 @@ connect((message: NativeToWeb) => {
       return null;
     case "notesChanged":
       redrawBases();
+      redrawEmbeds(preview, embedHost);
       void listNotes().then((ids) => tabRow.kept(new Set(ids)));
       referencePane.refresh();
       return null;

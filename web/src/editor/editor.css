@@ -618,6 +618,53 @@ body {
   font-size: 11px;
 }
 
+/* M24.25: a note embed in the preview, framed apart from the note's own text. */
+.preview p.embed-drawn {
+  display: none;
+}
+
+.note-embed {
+  margin: 8px 0 12px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background-color: var(--sheet-surface);
+}
+
+.note-embed-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.note-embed-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.note-embed-source {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.note-embed-body > :first-child {
+  margin-top: 0;
+}
+
+.note-embed-body > :last-child,
+.note-embed .note-embed-problem {
+  margin-bottom: 0;
+}
+
+.note-embed-problem {
+  margin: 0;
+  color: var(--secondary-label);
+}
+
 /* M24.23: a linked note's preview, under the link, on the surface the footer's list uses. */
 .link-preview {
   position: fixed;
