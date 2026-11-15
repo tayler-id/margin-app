@@ -389,6 +389,7 @@ import OSLog
             settings.pdfHeader = header
             settings.pdfFooter = footer
         }
+        settingsWindow.model.onPDFCoverChange = { [settings] on in settings.pdfCover = on }
         settingsWindow.model.onLaunchAtLoginChange = { [weak self] on in self?.setLaunchAtLogin(on) }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
@@ -734,6 +735,7 @@ import OSLog
         settingsWindow.model.show(editor: settings.editor)
         settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
         settingsWindow.model.show(pdfHeader: settings.pdfHeader, footer: settings.pdfFooter)
+        settingsWindow.model.show(pdfCover: settings.pdfCover)
         settingsWindow.model.show(calcDefinitions: model.definitionsNote, problem: nil)
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)

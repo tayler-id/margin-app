@@ -137,6 +137,14 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: storage).pdfFooter, "${pageNo} / ${pageCount}")
     }
 
+    /// M24.331: PDFs start without a cover until the user turns it on.
+    func testTheCoverSettingStartsOffAndIsKept() {
+        let storage = MemorySettings()
+        XCTAssertFalse(AppSettings(defaults: storage).pdfCover)
+        AppSettings(defaults: storage).pdfCover = true
+        XCTAssertTrue(AppSettings(defaults: storage).pdfCover)
+    }
+
     func testAnAttachmentsFolderNameIsOneFolderAtTheTop() {
         XCTAssertEqual(AttachmentsFolder.validated("  images "), "images")
         XCTAssertEqual(AttachmentsFolder.validated("Pasted images"), "Pasted images")

@@ -65,10 +65,16 @@ enum PDFPages {
 
     /// One Letter page per PDF in `slices`, each a single page as wide as the content area and
     /// drawn from the top margin down, with the header and footer of `marks` in its margins (M24.33).
+    /// A cover goes first, outside the count (M24.331).
     static func compose(_ slices: [Data], marks: PageMarks = .none) -> Data? {
         let output = NSMutableData()
         var mediaBox = CGRect(origin: .zero, size: page)
         guard let consumer = CGDataConsumer(data: output as CFMutableData), let context = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else { return nil }
+        if let cover = marks.cover {
+            context.beginPDFPage(nil)
+            PageMarks.draw(cover, in: context)
+            context.endPDFPage()
+        }
         for (index, slice) in slices.enumerated() {
             guard let provider = CGDataProvider(data: slice as CFData), let source = CGPDFDocument(provider)?.page(at: 1) else { return nil }
             let box = source.getBoxRect(.mediaBox)

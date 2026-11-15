@@ -58,6 +58,27 @@ final class NotePDFTests: XCTestCase {
         XCTAssertTrue(try firstPage(pdf).contains("Fresh 1"))
     }
 
+    /// M24.331: a cover property puts the cover first, and the footer counts from the page after it.
+    func testACoverPropertyPutsTheCoverFirst() async throws {
+        try Data("---\ntitle: Harbour plan\nauthor: Ana\ncover: true\nfooter: \"${pageNo} of ${pageCount}\"\n---\n# Plan\n".utf8).write(to: root.appendingPathComponent("Plan.md"))
+        await model.open(plan)
+        let pdf = try await model.notePDF()
+        let document = try XCTUnwrap(PDFDocument(data: pdf))
+        XCTAssertEqual(document.pageCount, 2)
+        XCTAssertTrue(document.page(at: 0)?.string?.contains("Ana") == true, document.page(at: 0)?.string ?? "no text")
+        XCTAssertTrue(document.page(at: 1)?.string?.contains("1 of 1") == true, document.page(at: 1)?.string ?? "no text")
+    }
+
+    func testTheSettingPutsACoverOnANoteWithoutTheProperty() async throws {
+        AppSettings(defaults: storage).pdfCover = true
+        await model.open(NoteID(relativePath: "Loose.md"))
+        editor.renderReply = RenderedHTML(title: "Loose", html: "<!doctype html><html><head><title>Loose</title></head><body><article class=\"preview\"><h1>Loose</h1></article></body></html>", text: "Loose")
+        let pdf = try await model.notePDF()
+        let document = try XCTUnwrap(PDFDocument(data: pdf))
+        XCTAssertEqual(document.pageCount, 2)
+        XCTAssertEqual(document.page(at: 0)?.string?.components(separatedBy: .newlines).filter { !$0.isEmpty }, ["Loose", "2026-11-14"])
+    }
+
     func testASectionsPDFIsTitledByItsHeading() async throws {
         let url = root.deletingLastPathComponent().appendingPathComponent("Light.pdf")
         let request = ExportSection(id: plan, text: "# Light\n", bundle: MarkdownBundle(title: "Light", text: "# Light\n", images: []))

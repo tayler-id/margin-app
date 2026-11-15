@@ -146,6 +146,20 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertEqual(model.pdfFooter, "${pageNo} / ${pageCount}")
     }
 
+    /// M24.331: the cover switch reaches native once each time it changes.
+    func testTheCoverSwitchReachesNativeOnceEachTimeItChanges() {
+        let model = SettingsModel()
+        var told: [Bool] = []
+        model.onPDFCoverChange = { told.append($0) }
+        model.show(pdfCover: true)
+        XCTAssertTrue(model.pdfCover)
+        model.setPDFCover(true)
+        model.setPDFCover(false)
+        model.setPDFCover(false)
+        XCTAssertEqual(told, [false])
+        XCTAssertFalse(model.pdfCover)
+    }
+
     /// The page's HTML carries the CSP that allows remote images or not, and reloading the page
     /// switches it.
     func testReloadingThePageSwitchesItsRemoteImagePolicy() throws {

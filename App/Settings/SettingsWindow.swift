@@ -245,6 +245,20 @@ import SwiftUI
         onPageMarksChange(pdfHeader, pdfFooter)
     }
 
+    /// Start PDFs with a cover page (M24.331).
+    private(set) var pdfCover = false
+    @ObservationIgnored var onPDFCoverChange: (Bool) -> Void = { _ in }
+
+    func setPDFCover(_ on: Bool) {
+        guard on != pdfCover else { return }
+        pdfCover = on
+        onPDFCoverChange(on)
+    }
+
+    func show(pdfCover on: Bool) {
+        pdfCover = on
+    }
+
     /// Fills the header and footer without telling native.
     func show(pdfHeader header: String, footer: String) {
         pdfHeader = header
@@ -471,10 +485,12 @@ struct SettingsView: View {
             Section {
                 PageMarkField(label: "Header", text: model.pdfHeader, prompt: "${title}", identifier: "PDFHeader") { model.submit(pdfHeader: $0) }
                 PageMarkField(label: "Footer", text: model.pdfFooter, prompt: "${pageNo} / ${pageCount}", identifier: "PDFFooter") { model.submit(pdfFooter: $0) }
+                Toggle("Start PDFs with a cover page", isOn: Binding(get: { model.pdfCover }, set: { model.setPDFCover($0) }))
+                    .accessibilityIdentifier("PDFCover")
             } header: {
                 Text("PDF pages")
             } footer: {
-                Text("${title}, ${author}, ${today}, ${pageNo} and ${pageCount} fill in, and so does any other property by its name. A note's header and footer properties take their place.")
+                Text("${title}, ${author}, ${today}, ${pageNo} and ${pageCount} fill in, and so does any other property by its name. A note's header, footer and cover properties take their place.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

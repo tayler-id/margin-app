@@ -34,6 +34,24 @@ final class PageMarksTests: XCTestCase {
         XCTAssertEqual(PageMarks.of(note: "# Plan\n", title: "Plan", header: "", footer: "${pageNo}", today: "2026-11-14"), PageMarks(header: "", footer: "${pageNo}", values: ["title": "Plan", "author": "", "today": "2026-11-14"]))
     }
 
+    /// M24.331: a note's cover property takes the setting's place, and the cover holds its title, author and date.
+    func testACoverPropertyTakesTheSettingsPlace() {
+        let on = PageMarks.of(note: "---\ntitle: Harbour plan\nauthor: Ana\ndate: 2026-12-01\ncover: true\n---\n# Plan\n", title: "Plan", header: "", footer: "", today: "2026-11-14", cover: false)
+        XCTAssertEqual(on.cover, Cover(title: "Harbour plan", author: "Ana", date: "2026-12-01"))
+        XCTAssertNil(on.values["cover"])
+        XCTAssertNil(PageMarks.of(note: "---\ncover: false\n---\n# Plan\n", title: "Plan", header: "", footer: "", today: "2026-11-14", cover: true).cover)
+    }
+
+    func testWithoutACoverPropertyTheSettingDecidesAndTheDayStandsInForADate() {
+        XCTAssertEqual(PageMarks.of(note: "# Plan\n", title: "Plan", header: "", footer: "", today: "2026-11-14", cover: true).cover, Cover(title: "Plan", author: "", date: "2026-11-14"))
+        XCTAssertNil(PageMarks.of(note: "# Plan\n", title: "Plan", header: "", footer: "", today: "2026-11-14", cover: false).cover)
+        XCTAssertEqual(PageMarks.of(note: "---\ncover: yes please\n---\n", title: "Plan", header: "", footer: "", today: "2026-11-14", cover: true).cover?.title, "Plan", "only true or false is a cover property")
+    }
+
+    func testASectionsCoverHoldsItsHeading() {
+        XCTAssertEqual(PageMarks.of(note: "---\ntitle: Harbour plan\ncover: true\n---\n## Light\n", title: "Light", header: "", footer: "", today: "2026-11-14", section: true).cover?.title, "Light")
+    }
+
     func testASectionIsTitledByItsHeadingOverTheNotesTitleProperty() {
         let made = PageMarks.of(note: "---\ntitle: Harbour plan\n---\n## Light\n", title: "Light", header: "${title}", footer: "", today: "2026-11-14", section: true)
         XCTAssertEqual(made.values["title"], "Light")

@@ -60,6 +60,45 @@ final class PDFMarksTests: XCTestCase {
         XCTAssertEqual(color.whiteComponent, 1, accuracy: 0.05, "the top margin is white")
     }
 
+    private func lines(_ page: PDFPage?) -> [String] {
+        (page?.string ?? "").components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// M24.331: the cover comes first, holds no header or footer, and the count leaves it out.
+    func testACoverPageComesFirstWithoutHeaderOrFooterAndTheCountLeavesItOut() throws {
+        var marks = PageMarks(header: "${title}", footer: "${pageNo} / ${pageCount}", values: ["title": "Harbour"])
+        marks.cover = Cover(title: "Harbour plan", author: "Ana", date: "2026-11-14")
+        let document = try XCTUnwrap(PDFDocument(data: try XCTUnwrap(PDFPages.compose([try blank(), try blank()], marks: marks))))
+        XCTAssertEqual(document.pageCount, 3)
+        let cover = try XCTUnwrap(document.page(at: 0))
+        XCTAssertEqual(lines(cover), ["Harbour plan", "Ana", "2026-11-14"])
+        XCTAssertEqual(lines(document.page(at: 1)), ["Harbour", "1 / 2"])
+        XCTAssertEqual(lines(document.page(at: 2)), ["Harbour", "2 / 2"])
+        let title = try bounds(of: "Harbour plan", on: cover)
+        let author = try bounds(of: "Ana", on: cover)
+        let date = try bounds(of: "2026-11-14", on: cover)
+        XCTAssertEqual(title.midX, PDFPages.page.width / 2, accuracy: 2)
+        XCTAssertEqual(author.midX, PDFPages.page.width / 2, accuracy: 2)
+        XCTAssertEqual(date.midX, PDFPages.page.width / 2, accuracy: 2)
+        XCTAssertGreaterThan(title.minY, PDFPages.page.height / 2, "the title sits in the page's upper half")
+        XCTAssertGreaterThan(title.minY, author.maxY)
+        XCTAssertGreaterThan(author.minY, date.maxY)
+    }
+
+    func testACoverWithoutAnAuthorHoldsTheTitleAndDateAndALongTitleWraps() throws {
+        let long = String(repeating: "Harbour plan ", count: 12) + "end"
+        var marks = PageMarks.none
+        marks.cover = Cover(title: long, author: "", date: "2026-11-14")
+        let cover = try XCTUnwrap(PDFDocument(data: try XCTUnwrap(PDFPages.compose([try blank()], marks: marks)))?.page(at: 0))
+        let text = lines(cover)
+        XCTAssertEqual(text.last, "2026-11-14")
+        XCTAssertEqual(text.dropLast().joined(separator: " "), long, "the whole title, over more than one line")
+        XCTAssertGreaterThan(text.count, 2)
+        for line in text.dropLast() {
+            XCTAssertLessThanOrEqual(try bounds(of: line, on: cover).width, PDFPages.content.width + 1)
+        }
+    }
+
     func testNoMarksDrawNoText() throws {
         let document = try XCTUnwrap(PDFDocument(data: try XCTUnwrap(PDFPages.compose([try blank()], marks: .none))))
         XCTAssertEqual(document.page(at: 0)?.string ?? "", "")

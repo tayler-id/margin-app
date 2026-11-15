@@ -1,12 +1,20 @@
 import AppKit
 import CoreText
 
+/// A PDF's cover page (M24.331).
+struct Cover: Equatable, Sendable {
+    var title: String
+    var author: String
+    var date: String
+}
+
 /// The header and footer on each PDF page (M24.33), free text with Typora's `${…}` placeholders.
 struct PageMarks: Equatable, Sendable {
     var header: String
     var footer: String
     /// What each `${key}` reads, but the page's own number and count.
     var values: [String: String]
+    var cover: Cover? = nil
 
     static let none = PageMarks(header: "", footer: "", values: [:])
 
@@ -21,18 +29,48 @@ struct PageMarks: Equatable, Sendable {
         }
     }
 
-    /// The marks for a PDF of the note `text`. Its `header` and `footer` properties take the
+    /// The marks for a PDF of the note `text`. Its `header`, `footer` and `cover` properties take the
     /// settings' place, and its other properties fill in by name. A section's title is its heading.
-    static func of(note text: String, title: String, header: String, footer: String, today: String, section: Bool = false) -> PageMarks {
+    static func of(note text: String, title: String, header: String, footer: String, today: String, cover: Bool = false, section: Bool = false) -> PageMarks {
         var properties = NoteProperties.read(text).properties
         let ownHeader = properties.removeValue(forKey: "header").map(words)
         let ownFooter = properties.removeValue(forKey: "footer").map(words)
+        let ownCover = properties.removeValue(forKey: "cover")
         if section { properties["title"] = nil }
         var values = properties.mapValues(words)
         values["title"] = values["title"] ?? title
         values["author"] = values["author"] ?? ""
         values["today"] = today
-        return PageMarks(header: ownHeader ?? header, footer: ownFooter ?? footer, values: values)
+        var marks = PageMarks(header: ownHeader ?? header, footer: ownFooter ?? footer, values: values)
+        let covered = if case .bool(let on) = ownCover { on } else { cover }
+        if covered { marks.cover = Cover(title: values["title"] ?? title, author: values["author"] ?? "", date: values["date"] ?? today) }
+        return marks
+    }
+
+    /// Draws the cover (M24.331): the title in 28-point semibold a third of the way down, then the
+    /// author and the date, each centered and wrapped within the page's text.
+    static func draw(_ cover: Cover, in context: CGContext) {
+        var top = PDFPages.page.height * 2 / 3
+        top = block(cover.title, font: .systemFont(ofSize: 28, weight: .semibold), color: CGColor(gray: 0, alpha: 1), top: top, in: context) - 14
+        if !cover.author.isEmpty {
+            top = block(cover.author, font: .systemFont(ofSize: 14), color: CGColor(gray: 0, alpha: 1), top: top, in: context) - 6
+        }
+        _ = block(cover.date, font: .systemFont(ofSize: 11), color: ink, top: top, in: context)
+    }
+
+    /// Draws `text` centered and wrapped within the page's text with its top at `top`, and gives its bottom.
+    private static func block(_ text: String, font: NSFont, color: CGColor, top: CGFloat, in context: CGContext) -> CGFloat {
+        let centered = NSMutableParagraphStyle()
+        centered.alignment = .center
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, NSAttributedString.Key(kCTForegroundColorAttributeName as String): color, .paragraphStyle: centered]
+        let setter = CTFramesetterCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
+        let size = CTFramesetterSuggestFrameSizeWithConstraints(setter, CFRange(), nil, CGSize(width: PDFPages.content.width, height: .greatestFiniteMagnitude), nil)
+        let box = CGRect(x: PDFPages.margin, y: top - size.height.rounded(.up), width: PDFPages.content.width, height: size.height.rounded(.up))
+        context.saveGState()
+        context.textMatrix = .identity
+        CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), CGPath(rect: box, transform: nil), nil), context)
+        context.restoreGState()
+        return box.minY
     }
 
     /// A property as the words a header shows: a whole number without its point, a list joined by commas.

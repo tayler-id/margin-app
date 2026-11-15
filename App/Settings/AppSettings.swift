@@ -239,6 +239,12 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "pdfHeader") }
     }
 
+    /// Whether every PDF opens with a cover page, unless its note says `cover: false` (M24.331).
+    var pdfCover: Bool {
+        get { defaults.object(forKey: "pdfCover") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "pdfCover") }
+    }
+
     var pdfFooter: String {
         get { defaults.string(forKey: "pdfFooter") ?? "" }
         set { defaults.set(newValue, forKey: "pdfFooter") }

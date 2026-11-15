@@ -547,7 +547,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if id == openNote { _ = await flush() }
         let text = (try? await store?.peek(id).text) ?? ""
         let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.dash)
-        return PageMarks.of(note: text, title: title, header: settings.pdfHeader, footer: settings.pdfFooter, today: today().formatted(day), section: section)
+        return PageMarks.of(note: text, title: title, header: settings.pdfHeader, footer: settings.pdfFooter, today: today().formatted(day), cover: settings.pdfCover, section: section)
     }
 
     /// Copy as Markdown (M15.4): the open note's source, saved first so it holds the last keystrokes.
