@@ -24,6 +24,7 @@ export class BacklinksFooter {
   constructor(
     private readonly open: (id: string) => void,
     private readonly refocus: () => void,
+    private readonly link: (id: string) => void = () => {},
   ) {
     this.button.className = "counts-backlinks";
     this.button.type = "button";
@@ -83,7 +84,19 @@ export class BacklinksFooter {
         const count = document.createElement("span");
         count.className = "backlinks-count";
         count.textContent = mention.count.toLocaleString();
-        row.append(count);
+        // M24.221: Link makes this note's mentions wikilinks, and opens nothing.
+        const link = document.createElement("button");
+        link.type = "button";
+        link.className = "backlinks-link";
+        link.textContent = "Link";
+        link.setAttribute("aria-label", `Link the mentions in ${mention.title}`);
+        link.addEventListener("mousedown", (event) => event.preventDefault());
+        link.addEventListener("click", (event) => {
+          event.stopPropagation();
+          this.close();
+          this.link(mention.id);
+        });
+        row.append(count, link);
       }
       row.addEventListener("mousedown", (event) => event.preventDefault());
       row.addEventListener("click", () => this.choose(index));

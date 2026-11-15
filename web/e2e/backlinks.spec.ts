@@ -83,7 +83,7 @@ test("the list shows the linking notes, then the mentions under their kicker wit
   await open(page);
   await receive(page, { type: "backlinks", id: cafe, notes: two.slice(0, 1), mentions: draft });
   await button(page).click();
-  await expect(rows(page)).toHaveText(["Plan", "Draft2", "LogWork1"]);
+  await expect(rows(page)).toHaveText(["Plan", "Draft2Link", "LogWork1Link"]);
   await expect(kicker(page)).toHaveText("Unlinked mentions");
   const order = await page.locator(".backlinks-list > *").evaluateAll((items) => items.map((item) => item.className || item.getAttribute("role")));
   expect(order).toEqual(["option", "backlinks-kicker", "option", "option"]);
@@ -104,4 +104,19 @@ test("mentions alone list under the kicker, and a click opens one", async ({ pag
   await expect(rows(page).first()).toHaveAttribute("aria-selected", "true");
   await rows(page).first().click();
   expect(await opened(page)).toEqual([{ type: "openNote", id: "Draft.md" }]);
+});
+
+// M24.221: each mention has a Link button that asks native to link that note's mentions.
+test("a mention's Link button asks native to link that note's mentions and opens nothing", async ({ page }) => {
+  await openEditorPage(page);
+  await open(page);
+  await receive(page, { type: "backlinks", id: cafe, notes: two.slice(0, 1), mentions: draft });
+  await button(page).click();
+  const link = page.getByRole("button", { name: "Link the mentions in Log" });
+  await expect(link).toHaveText("Link");
+  await expect(page.locator(".backlinks-list [role=option]").first().getByRole("button")).toHaveCount(0);
+  await link.click();
+  const asked = (await sent(page)).filter((m) => (m as { type: string }).type === "linkMentions");
+  expect(asked).toEqual([{ type: "linkMentions", id: cafe, epoch: 1, note: "Work/Log.md" }]);
+  expect(await opened(page)).toEqual([]);
 });

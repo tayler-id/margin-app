@@ -542,6 +542,13 @@ struct OpenWikiLink: Codable, Equatable, Sendable {
     var create: Bool
 }
 
+/// Asks native to link the unlinked mentions of the open note `id` in `note` (M24.221).
+struct LinkMentions: Codable, Equatable, Sendable {
+    var id: NoteID
+    var epoch: Int
+    var note: NoteID
+}
+
 struct PasteImage: Codable, Equatable, Sendable {
     var mime: String
     var base64: String
@@ -562,6 +569,7 @@ enum WebToNative: Equatable, Sendable {
     case save(Save)
     case openLink(OpenLink)
     case openWikiLink(OpenWikiLink)
+    case linkMentions(LinkMentions)
     case pasteImage(PasteImage)
     case renameHeading(RenameHeading)
     case moveSection(MoveSection)
@@ -965,6 +973,7 @@ extension WebToNative: Codable {
         case "save": self = .save(try decodeStrict(Save.self, from: decoder, envelope: ["type"]))
         case "openLink": self = .openLink(try decodeStrict(OpenLink.self, from: decoder, envelope: ["type"]))
         case "openWikiLink": self = .openWikiLink(try decodeStrict(OpenWikiLink.self, from: decoder, envelope: ["type"]))
+        case "linkMentions": self = .linkMentions(try decodeStrict(LinkMentions.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "renameHeading": self = .renameHeading(try decodeStrict(RenameHeading.self, from: decoder, envelope: ["type"]))
         case "moveSection": self = .moveSection(try decodeStrict(MoveSection.self, from: decoder, envelope: ["type"]))
@@ -1016,6 +1025,7 @@ extension WebToNative: Codable {
         case .save: "save"
         case .openLink: "openLink"
         case .openWikiLink: "openWikiLink"
+        case .linkMentions: "linkMentions"
         case .pasteImage: "pasteImage"
         case .renameHeading: "renameHeading"
         case .moveSection: "moveSection"
@@ -1058,6 +1068,7 @@ extension WebToNative: Codable {
         case .save(let payload): try payload.encode(to: encoder)
         case .openLink(let payload): try payload.encode(to: encoder)
         case .openWikiLink(let payload): try payload.encode(to: encoder)
+        case .linkMentions(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .renameHeading(let payload): try payload.encode(to: encoder)
         case .moveSection(let payload): try payload.encode(to: encoder)

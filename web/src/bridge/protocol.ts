@@ -274,6 +274,7 @@ export type WebToNative =
   | { type: "save"; id: NoteId; epoch: number; version: number; text: string; authorship?: AuthorshipSpan[] }
   | { type: "openLink"; href: string }
   | { type: "openWikiLink"; target: string; create: boolean }
+  | { type: "linkMentions"; id: NoteId; epoch: number; note: NoteId }
   | { type: "pasteImage"; mime: string; base64: string }
   /** Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as the page holds it (M16.8). */
   | { type: "renameHeading"; id: NoteId; epoch: number; text: string; from: number; to: number }
@@ -734,6 +735,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, href: r.string("href") });
     case "openWikiLink":
       return r.done({ type, target: r.string("target"), create: r.boolean("create") });
+    case "linkMentions":
+      return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), note: r.string("note") });
     case "pasteImage":
       return r.done({ type, mime: r.string("mime"), base64: r.string("base64") });
     case "renameHeading":

@@ -299,6 +299,7 @@ import OSLog
         editor.onOpenNote = { [model] path in Task { await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) } }
         editor.onOpenLink = { [model] href in Task { await model.openLink(href) } }
         editor.onOpenWikiLink = { [model] target, create in Task { await model.openWikiLink(target, create: create) } }
+        editor.onLinkMentions = { [model] request in await model.linkMentions(request) }
         flushBeforeCloseAndSleep(model: model, panel: panel, sleep: sleepGate)
         connectSearch(model: model, field: panel.searchField, list: list, focusEditor: { [panel, editor] in
             panel.panel.makeFirstResponder(editor.webView)

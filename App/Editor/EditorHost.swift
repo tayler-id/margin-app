@@ -105,6 +105,8 @@ final class EditorContainerView: NSView {
     var onOpenLink: ((String) -> Void)?
     /// A wikilink clicked in the preview, and whether a missing note should be made for it.
     var onOpenWikiLink: ((String, Bool) -> Void)?
+    /// Link from the footer's list of unlinked mentions (M24.221).
+    var onLinkMentions: ((LinkMentions) async -> Void)?
     /// The page is about to go, or has gone, with whatever it was running.
     var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
@@ -247,6 +249,8 @@ final class EditorContainerView: NSView {
                 onOpenLink?(link.href)
             case .openWikiLink(let link):
                 onOpenWikiLink?(link.target, link.create)
+            case .linkMentions(let request):
+                await onLinkMentions?(request)
             case .listNotes:
                 let reply = NoteListResult(ids: onListNotes?() ?? [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

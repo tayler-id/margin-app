@@ -100,6 +100,7 @@ final class BridgeFixtureTests: XCTestCase {
             "ready": .ready(Ready(bundleHash: "a9b6ca1120bb76954ad5bcf7a1d78f6aec728a807dfcfbe656a728b728faafb1")),
             "save": .save(Save(id: cafe, epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [aiSpan, AuthorshipSpan(from: 8, to: 12, quote: "TRES", source: AuthorshipSource(kind: .you))])),
             "openLink": .openLink(OpenLink(href: "https://commonmark.org/help/")),
+            "linkMentions": .linkMentions(LinkMentions(id: NoteID(relativePath: "Plan.md"), epoch: 3, note: NoteID(relativePath: "Notes/Draft.md"))),
             "openWikiLink": .openWikiLink(OpenWikiLink(target: "Groceries", create: true)),
             "pasteImage": .pasteImage(PasteImage(mime: "image/png", base64: "iVBORw0KGgo=")),
             "mergeNote": .mergeNote(MergeNote(id: NoteID(relativePath: "Notes/Harbour.md"), epoch: 3, into: NoteID(relativePath: "Plan.md"))),

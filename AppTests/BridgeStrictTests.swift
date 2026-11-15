@@ -117,6 +117,17 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(merges, [MergeNote(id: NoteID(relativePath: "Notes/Harbour.md"), epoch: 3, into: NoteID(relativePath: "Plan.md"))])
     }
 
+    /// M24.221: a Link from the footer's list goes to the model and gets no reply.
+    func testALinkOfMentionsReachesTheModel() async {
+        let host = host()
+        var asked: [LinkMentions] = []
+        host.onLinkMentions = { asked.append($0) }
+        let (reply, error) = await host.receive(["type": "linkMentions", "id": "Plan.md", "epoch": 3, "note": "Notes/Draft.md"])
+        XCTAssertNil(error)
+        XCTAssertNil(reply)
+        XCTAssertEqual(asked, [LinkMentions(id: NoteID(relativePath: "Plan.md"), epoch: 3, note: NoteID(relativePath: "Notes/Draft.md"))])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

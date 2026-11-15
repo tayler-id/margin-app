@@ -2204,6 +2204,37 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes, mentions: mentions)))
     }
 
+    /// Makes each unlinked mention of the open note in `request.note` a wikilink (M24.221), over
+    /// the bytes Margin read and after a snapshot, then says what it did. The folder event that
+    /// follows sends the footer's lists again, with that note among the linking ones.
+    func linkMentions(_ request: LinkMentions) async {
+        guard let store, let open = openNote, request.id == open, request.epoch == epoch, request.note != open, notes.contains(where: { $0.id == request.note }) else { return }
+        let title = { (id: NoteID) in self.notes.first { $0.id == id }?.title ?? ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension }
+        let say = { (text: String) async in _ = try? await self.editor.send(.notice(Notice(text: text))) }
+        let (name, named) = (title(request.note), title(open))
+        guard let note = try? await store.peek(request.note), note.readOnlyReason == nil else {
+            await say("\(name) opens read-only or could not be read, so Margin left it alone.")
+            return
+        }
+        let (text, count) = UnlinkedMentions.linked(note.text, title: named, target: LinkRoute.wikilinkTarget(for: open, among: notes))
+        guard count > 0 else {
+            await say("\(name) no longer mentions \(named).")
+            return
+        }
+        do {
+            guard try await store.write(request.note, text: text, ifStill: note.diskDigest) != nil else {
+                await say("\(name) changed on disk meanwhile, so Margin left it alone.")
+                return
+            }
+        } catch {
+            log.error("could not link mentions in \(request.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            await say("Margin could not write \(name).")
+            return
+        }
+        await apply(FolderEvents(paths: [store.root.appendingPathComponent(request.note.relativePath).path], rescan: false), from: store)
+        await say(count == 1 ? "Linked 1 mention of \(named) in \(name)." : "Linked \(count) mentions of \(named) in \(name).")
+    }
+
     /// The other notes that name `id`'s title outside links, code and front matter, most mentions
     /// first (M24.22). The index names the notes whose folded text holds the title, and each is read.
     private func unlinkedMentions(of id: NoteID) async -> [MentionNote] {

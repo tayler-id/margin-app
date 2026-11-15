@@ -413,6 +413,7 @@ countsTotal.addEventListener("click", () => {
 const backlinks = new BacklinksFooter(
   (id) => void post({ type: "openNote", id }),
   () => view.focus(),
+  (note) => void post({ type: "linkMentions", id: current.id, epoch: current.epoch, note }),
 );
 // M24.16: the headings that hold the caret, each a button that goes to its heading.
 const headingPathBar = new HeadingPathBar((end) => {

@@ -644,6 +644,22 @@ body {
   margin-left: auto;
 }
 
+/* M24.221: a quiet text button that links one note's mentions. */
+.backlinks-link {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--field-surface);
+  color: var(--label);
+  font: inherit;
+  font-size: 11px;
+}
+
+.backlinks-link:hover {
+  background: var(--field-focus);
+}
+
 /* M14.15: the total of the calc scope at the caret, or of the selection. A click copies it. */
 .counts-total {
   display: inline-flex;

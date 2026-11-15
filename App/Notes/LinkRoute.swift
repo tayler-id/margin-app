@@ -44,13 +44,18 @@ enum LinkRoute: Equatable, Sendable {
     /// The title alone, or the path without `.md` when another note shares the title, so a note
     /// added later with the same title never takes the link over. The first form that finds the
     /// note again wins, ending with the whole path.
-    static func wikilinkText(for id: NoteID, among notes: [NoteMeta]) -> String {
+    /// The name a wikilink to `id` takes: its title, or its path when another note shares the title.
+    static func wikilinkTarget(for id: NoteID, among notes: [NoteMeta]) -> String {
         let path = id.relativePath
         let title = notes.first { $0.id == id }?.title ?? ((path as NSString).lastPathComponent as NSString).deletingPathExtension
         let bare = path.lowercased().hasSuffix(".md") ? String(path.dropLast(3)) : path
         let shared = notes.contains { $0.id != id && $0.title.compare(title, options: .caseInsensitive) == .orderedSame }
         let forms = shared ? [bare, path] : [title, bare, path]
-        return "[[\(forms.first { wikilink($0, among: notes) == id } ?? bare)]]"
+        return forms.first { wikilink($0, among: notes) == id } ?? bare
+    }
+
+    static func wikilinkText(for id: NoteID, among notes: [NoteMeta]) -> String {
+        "[[\(wikilinkTarget(for: id, among: notes))]]"
     }
 
     /// The title a missing wikilink's new note gets: its last name, without a heading. Nil for a

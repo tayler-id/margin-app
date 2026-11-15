@@ -121,6 +121,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   ready: { type: "ready", bundleHash: "a9b6ca1120bb76954ad5bcf7a1d78f6aec728a807dfcfbe656a728b728faafb1" },
   save: { type: "save", id: "Journal/Café.md", epoch: 3, version: 7, text: "Edited in Margin 📝\n", authorship: [{ ...aiSpan }, { ...youSpan }] },
   openLink: { type: "openLink", href: "https://commonmark.org/help/" },
+  linkMentions: { type: "linkMentions", id: "Plan.md", epoch: 3, note: "Notes/Draft.md" },
   openWikiLink: { type: "openWikiLink", target: "Groceries", create: true },
   pasteImage: { type: "pasteImage", mime: "image/png", base64: "iVBORw0KGgo=" },
   renameHeading: { type: "renameHeading", id: "Journal/Café.md", epoch: 3, text: "# Goals 📝\nsee [[#Goals 📝]]\n", from: 2, to: 10 },

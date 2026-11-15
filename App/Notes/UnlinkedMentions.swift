@@ -5,10 +5,26 @@ import Foundation
 /// links, code and front matter.
 enum UnlinkedMentions {
     static func count(of title: String, in text: String) -> Int {
+        ranges(of: title, in: text).count
+    }
+
+    /// Where each unlinked mention of `title` stands in `text`.
+    static func ranges(of title: String, in text: String) -> [Range<String.Index>] {
         let skipped = excluded(in: text)
         return TextReplace.matches(of: title, in: text).filter { range in
             whole(range, in: text) && !skipped.contains { $0.overlaps(range) }
-        }.count
+        }
+    }
+
+    /// The text with each unlinked mention of `title` made a wikilink to `target` (M24.221):
+    /// [[target]] where the mention is the target as written, and [[target|mention]] where it
+    /// differs, so the sentence reads as it did.
+    static func linked(_ text: String, title: String, target: String) -> (text: String, count: Int) {
+        let edits = ranges(of: title, in: text).map { range in
+            let written = String(text[range])
+            return TextReplace.Edit(range: range, insert: written == target ? "[[\(target)]]" : "[[\(target)|\(written)]]")
+        }
+        return (TextReplace.replaced(text, edits: edits), edits.count)
     }
 
     private static func whole(_ range: Range<String.Index>, in text: String) -> Bool {
