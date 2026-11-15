@@ -76,6 +76,8 @@ import { headingFolds } from "./editor/folding";
 import { noteHealthPanel, setHealth } from "./editor/note-health";
 import { annotateAnswers, previewLineOf, renderWithLines } from "./preview/calc-answers";
 import { connectSlides } from "./editor/slides";
+import { lineDirections } from "./editor/direction";
+import { markDirections } from "./preview/direction";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
@@ -215,6 +217,7 @@ connectSlides({
     renderWithLines(createMarkdown(activeProfile), text, holder);
     resolveImages(holder, current.id);
     captionImages(holder);
+    markDirections(holder);
     await Promise.all([renderMath(holder), highlightCode(holder), renderMermaid(holder)]);
     return [...holder.childNodes];
   },
@@ -645,6 +648,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       languageSlot.of(languageFor(profile)),
       followFlavor,
       EditorView.lineWrapping,
+      lineDirections,
       EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences", "aria-label": "Note" }),
       gutterSlot.of(gutterFor()),
       spellSlot.of(spellFor()),
@@ -759,6 +763,7 @@ function buildBlock(html: string): Node[] {
   addCodeBars(holder);
   resolveImages(holder, current.id);
   captionImages(holder);
+  markDirections(holder);
   fillFromCache(holder);
   for (const box of holder.querySelectorAll("input[type=checkbox][disabled]")) box.removeAttribute("disabled");
   return [...holder.childNodes];

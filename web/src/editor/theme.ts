@@ -43,6 +43,11 @@ export const theme = EditorView.theme({
   '.cm-fold-toggle[aria-expanded="false"]': { opacity: "1", transform: "none" },
   // The marks of H2 to H6 reach the toggle's place in the 32 px margin, so where they show, ⌥⌘[ folds instead.
   '.cm-line:has(.cm-heading-mark) .cm-fold-toggle:not([data-level="1"])': { display: "none" },
+  // M24.35: a right-to-left heading hangs its marks and toggle in the right margin, 2 px being
+  // .cm-line's right padding, and a folded toggle points the way its text runs.
+  ".cm-line:dir(rtl) .cm-heading-mark": { right: "auto", left: "calc(100% - 2px)" },
+  ".cm-line:dir(rtl) .cm-fold-toggle": { right: "auto", left: "calc(100% + 18px)" },
+  '.cm-line:dir(rtl) .cm-fold-toggle[aria-expanded="false"]': { transform: "scaleX(-1)" },
   ".cm-foldPlaceholder": { margin: "0 4px", padding: "0 6px", border: "1px solid var(--hairline)", borderRadius: "4px", backgroundColor: "var(--field-surface)", color: dimmed },
   // The marker and the text are flex items, so a wrapped row starts under the text at any marker's width.
   ".cm-list-line": { display: "flex" },
@@ -130,7 +135,9 @@ export const theme = EditorView.theme({
   ".cm-bullet": { color: "var(--secondary-label)" },
   ".cm-list-number, .cm-list-number *": { color: "var(--secondary-label)" },
   ".cm-rule": { display: "inline-block", width: "100%", height: "1px", verticalAlign: "middle", backgroundColor: "var(--hairline)" },
-  ".cm-quote-line": { paddingLeft: "14px", boxShadow: "inset 2px 0 0 var(--hairline)" },
+  ".cm-quote-line": { paddingInlineStart: "14px", boxShadow: "inset 2px 0 0 var(--hairline)" },
+  // M24.35: a right-to-left quote line draws its rule on its start side, the right.
+  ".cm-quote-line:dir(rtl)": { boxShadow: "inset -2px 0 0 var(--hairline)" },
   ".cm-task-done": { color: "var(--secondary-label)" },
   ".cm-task-box": {
     position: "relative",

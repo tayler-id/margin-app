@@ -89,7 +89,7 @@
 
 .preview ul,
 .preview ol {
-  padding-left: 1.5em;
+  padding-inline-start: 1.5em;
 }
 
 .preview li + li,
@@ -120,8 +120,9 @@
 }
 
 .preview blockquote {
-  padding: 0 0 0 12px;
-  border-left: 1px solid var(--hairline);
+  padding: 0;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--hairline);
   color: var(--secondary-label);
 }
 
@@ -185,6 +186,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* M24.35: a table as narrow as its cells sits on its own start side, the right for a Hebrew one. */
+.preview table[dir="rtl"] {
+  margin-left: auto;
+}
+
 .preview th,
 .preview td {
   padding: 4px 12px 4px 0;
@@ -198,14 +204,14 @@
 }
 
 .preview th:not([align]) {
-  text-align: left;
+  text-align: start;
 }
 
 .preview caption {
   padding-bottom: 4px;
   color: var(--secondary-label);
   font-size: 0.857em;
-  text-align: left;
+  text-align: start;
 }
 
 .preview img {
@@ -298,17 +304,17 @@
 }
 
 .preview .toc-2 {
-  padding-left: 1em;
+  padding-inline-start: 1em;
 }
 
 .preview .toc-3 {
-  padding-left: 2em;
+  padding-inline-start: 2em;
 }
 
 .preview .toc-4,
 .preview .toc-5,
 .preview .toc-6 {
-  padding-left: 3em;
+  padding-inline-start: 3em;
 }
 
 .preview .katex-display {

@@ -8,6 +8,7 @@ import { highlightCode, renderMath, renderMermaid } from "./preview/post-render"
 import previewStyles from "./preview/preview.css?raw";
 import { annotateAnswers, renderWithLines } from "./preview/calc-answers";
 import { plainText } from "./plain-text";
+import { markDirections } from "./preview/direction";
 
 // Black on white in any appearance, as print is. Math shows as MathML, which needs no fonts, so
 // KaTeX's HTML half is hidden. The tokens come after the preview's styles, which set their own.
@@ -42,6 +43,7 @@ export async function renderDocument(noteId: string, text: string, profile: Prof
   for (const element of holder.querySelectorAll("[data-source-line]")) element.removeAttribute("data-source-line");
   resolveImages(holder, noteId);
   captionImages(holder);
+  markDirections(holder);
   await Promise.all([renderMath(holder), highlightCode(holder), renderMermaid(holder)]);
   const title = titleOf(noteId).title;
   const html = `<!doctype html><html lang="en" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style></head><body><article class="preview">${holder.innerHTML}</article></body></html>`;
