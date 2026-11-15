@@ -12,7 +12,7 @@ export interface MovedSection {
   headings: string[];
 }
 
-interface Found {
+export interface Found {
   level: number;
   text: string;
   /** Where the heading's line starts. */
@@ -22,7 +22,7 @@ interface Found {
 }
 
 /** The note's headings outside quotes and lists, as Move block reads sections. */
-function headingsIn(state: EditorState): Found[] {
+export function headingsIn(state: EditorState): Found[] {
   const found: Found[] = [];
   (ensureSyntaxTree(state, state.doc.length, 500) ?? syntaxTree(state)).iterate({
     enter: (node) => {

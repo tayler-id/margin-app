@@ -618,6 +618,25 @@ body {
   font-size: 11px;
 }
 
+/* M24.26: a snapshot's version of the section, under the chosen row of the snapshot list. */
+.snapshot-version {
+  margin-top: 4px;
+  padding: 4px 0 2px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.snapshot-version-line {
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.snapshot-version-note {
+  color: var(--secondary-label);
+}
+
 /* M24.25: a note embed in the preview, framed apart from the note's own text. */
 .preview p.embed-drawn {
   display: none;

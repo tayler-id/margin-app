@@ -278,6 +278,9 @@ export type WebToNative =
   /** Every open task across notes, and opening a note at one of them (M24.24). */
   | { type: "listTasks" }
   | { type: "openTask"; id: NoteId; line: number; text: string }
+  /** A note's snapshots, and one snapshot's text by a name the list gave (M24.26). */
+  | { type: "listSnapshots"; id: NoteId }
+  | { type: "readSnapshot"; id: NoteId; name: string }
   | { type: "pasteImage"; mime: string; base64: string }
   /** Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as the page holds it (M16.8). */
   | { type: "renameHeading"; id: NoteId; epoch: number; text: string; from: number; to: number }
@@ -743,6 +746,10 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), note: r.string("note") });
     case "openTask":
       return r.done({ type, id: r.string("id"), line: r.wholeNumber("line"), text: r.string("text") });
+    case "listSnapshots":
+      return r.done({ type, id: r.string("id") });
+    case "readSnapshot":
+      return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
       return r.done({ type, mime: r.string("mime"), base64: r.string("base64") });
     case "renameHeading":
@@ -913,6 +920,19 @@ export function decodeNoteListResult(json: unknown): NoteListResult {
   if (!isFields(json)) throw new BridgeError("listNotes reply must be an object");
   const r = new Reader(json, "listNotes reply");
   return r.done({ ids: r.strings("ids") });
+}
+
+/** One snapshot of a note (M24.26): its file's name, and when Margin took it in ISO 8601 UTC. */
+export interface SnapshotItem {
+  name: string;
+  at: string;
+}
+
+/** The reply to listSnapshots, newest first. */
+export function decodeSnapshotList(json: unknown): SnapshotItem[] {
+  if (!isFields(json)) throw new BridgeError("listSnapshots reply must be an object");
+  const r = new Reader(json, "listSnapshots reply");
+  return r.done({ snapshots: r.objects("snapshots", (item) => ({ name: item.string("name"), at: item.string("at") })) }).snapshots;
 }
 
 /** One open task (M24.24): its line from 1, its words after the box, and the heading it sits under. */

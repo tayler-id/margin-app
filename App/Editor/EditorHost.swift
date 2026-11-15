@@ -125,6 +125,9 @@ final class EditorContainerView: NSView {
     /// Every open task across notes, and opening one at its line (M24.24).
     var onListTasks: (() async -> TaskList)?
     var onOpenTask: ((OpenTask) async -> Void)?
+    /// A note's snapshots, and one snapshot's text (M24.26).
+    var onListSnapshots: ((NoteID) async -> SnapshotList)?
+    var onReadSnapshot: ((ReadSnapshot) async -> NotePeek)?
     var onWriteNote: ((WriteNote) async -> NoteWritten)?
     var onUndoNoteWrite: ((UndoNoteWrite) async -> NoteWritten)?
     var onCancelQuery: ((String) -> Void)?
@@ -261,6 +264,12 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .openTask(let request):
                 await onOpenTask?(request)
+            case .listSnapshots(let request):
+                let reply = await onListSnapshots?(request.id) ?? SnapshotList(snapshots: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .readSnapshot(let request):
+                let reply = await onReadSnapshot?(request) ?? NotePeek(problem: "Margin could not read that snapshot.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .listNotes:
                 let reply = NoteListResult(ids: onListNotes?() ?? [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

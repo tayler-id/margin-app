@@ -110,6 +110,8 @@ final class BridgeFixtureTests: XCTestCase {
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
             "listTasks": .listTasks,
+            "listSnapshots": .listSnapshots(ListSnapshots(id: NoteID(relativePath: "Projects/Plan.md"))),
+            "readSnapshot": .readSnapshot(ReadSnapshot(id: NoteID(relativePath: "Projects/Plan.md"), name: "2026-11-13 10.42.00.md")),
             "openTask": .openTask(OpenTask(id: NoteID(relativePath: "Projects/Plan.md"), line: 12, text: "Call the pier office")),
             "readClipboard": .readClipboard,
             "aiPrepare": .aiPrepare,
@@ -144,7 +146,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -168,6 +170,7 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/peekNote-gone.json", decodesTo: NotePeek(problem: "Projects/Plan.md is no longer in the notes folder."))
         try assertFixture("replies/peekLink.json", decodesTo: LinkPeek(id: NoteID(relativePath: "Plan.md"), title: "Plan", text: "# Plan\n\n## Light\n\nBright.\n", heading: "Light"))
         try assertFixture("replies/peekLink-missing.json", decodesTo: LinkPeek(problem: "No note is named Gone."))
+        try assertFixture("replies/listSnapshots.json", decodesTo: SnapshotList(snapshots: [SnapshotItem(name: "2026-11-13 10.42.00.md", at: "2026-11-13T10:42:00Z"), SnapshotItem(name: "2026-11-12 18.03.00.md", at: "2026-11-12T18:03:00Z")]))
         try assertFixture("replies/listTasks.json", decodesTo: TaskList(notes: [TaskNote(id: NoteID(relativePath: "Projects/Plan.md"), title: "Plan", folder: "Projects", tasks: [TaskItem(line: 5, text: "Call the pier office", heading: "This week"), TaskItem(line: 9, text: "Book the hall")])], more: 2))
         try assertFixture("replies/readNote-refused.json", decodesTo: NoteRead(problem: "Margin could not read Projects/Plan.md."))
         try assertFixture("replies/writeNote.json", decodesTo: NoteWritten(edit: 7))

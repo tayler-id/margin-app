@@ -152,6 +152,19 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(opened, [OpenTask(id: NoteID(relativePath: "Plan.md"), line: 3, text: "Call")])
     }
 
+    /// M24.26: the page asks for a note's snapshots and for one snapshot's text.
+    func testSnapshotsAndASnapshotsTextComeBack() async {
+        let host = host()
+        host.onListSnapshots = { id in SnapshotList(snapshots: id.relativePath == "Plan.md" ? [SnapshotItem(name: "2026-11-13 10.42.00.md", at: "2026-11-13T10:42:00Z")] : []) }
+        host.onReadSnapshot = { request in NotePeek(text: "# Plan from \(request.name)\n") }
+        let (list, error) = await host.receive(["type": "listSnapshots", "id": "Plan.md"])
+        XCTAssertNil(error)
+        XCTAssertEqual(list as? NSDictionary, ["snapshots": [["name": "2026-11-13 10.42.00.md", "at": "2026-11-13T10:42:00Z"]]])
+        let (text, refused) = await host.receive(["type": "readSnapshot", "id": "Plan.md", "name": "2026-11-13 10.42.00.md"])
+        XCTAssertNil(refused)
+        XCTAssertEqual(text as? NSDictionary, ["text": "# Plan from 2026-11-13 10.42.00.md\n"])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

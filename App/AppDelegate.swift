@@ -302,6 +302,8 @@ import OSLog
         editor.onLinkMentions = { [model] request in await model.linkMentions(request) }
         editor.onListTasks = { [model] in await model.listTasks() }
         editor.onOpenTask = { [model] request in await model.openTask(request) }
+        editor.onListSnapshots = { [model] id in model.listSnapshots(id) }
+        editor.onReadSnapshot = { [model] request in model.readSnapshot(request) }
         flushBeforeCloseAndSleep(model: model, panel: panel, sleep: sleepGate)
         connectSearch(model: model, field: panel.searchField, list: list, focusEditor: { [panel, editor] in
             panel.panel.makeFirstResponder(editor.webView)

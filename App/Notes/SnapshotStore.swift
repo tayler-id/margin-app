@@ -61,6 +61,11 @@ struct SnapshotStore: Sendable {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
+    /// Each snapshot's file name and the time in its name, newest first (M24.26).
+    func dated(of id: NoteID) throws -> [(name: String, at: Date)] {
+        try snapshots(of: id).reversed().compactMap { url in timestamp(url).map { (url.lastPathComponent, $0) } }
+    }
+
     private var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt

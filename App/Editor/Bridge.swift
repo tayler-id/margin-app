@@ -286,6 +286,17 @@ struct PeekLink: Codable, Equatable, Sendable {
     var target: String
 }
 
+/// One snapshot of a note (M24.26): its file's name, and when Margin took it in ISO 8601 UTC.
+struct SnapshotItem: Codable, Equatable, Sendable {
+    var name: String
+    var at: String
+}
+
+/// The reply to listSnapshots, newest first.
+struct SnapshotList: Codable, Equatable, Sendable {
+    var snapshots: [SnapshotItem]
+}
+
 /// One open task in a note (M24.24): its line from 1, its words after the box, and the heading it
 /// sits under.
 struct TaskItem: Codable, Equatable, Sendable {
@@ -592,6 +603,17 @@ struct LinkMentions: Codable, Equatable, Sendable {
 /// Asks native for every open task across notes (M24.24).
 struct ListTasks: Codable, Equatable, Sendable {}
 
+/// Asks native for a note's snapshots (M24.26).
+struct ListSnapshots: Codable, Equatable, Sendable {
+    var id: NoteID
+}
+
+/// Asks native for one snapshot's text, by a name listSnapshots gave (M24.26).
+struct ReadSnapshot: Codable, Equatable, Sendable {
+    var id: NoteID
+    var name: String
+}
+
 /// Asks native to open `id` at its open task with `text`, the one nearest `line` (M24.24).
 struct OpenTask: Codable, Equatable, Sendable {
     var id: NoteID
@@ -622,6 +644,8 @@ enum WebToNative: Equatable, Sendable {
     case linkMentions(LinkMentions)
     case listTasks
     case openTask(OpenTask)
+    case listSnapshots(ListSnapshots)
+    case readSnapshot(ReadSnapshot)
     case pasteImage(PasteImage)
     case renameHeading(RenameHeading)
     case moveSection(MoveSection)
@@ -1031,6 +1055,8 @@ extension WebToNative: Codable {
             _ = try decodeStrict(ListTasks.self, from: decoder, envelope: ["type"])
             self = .listTasks
         case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
+        case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
+        case "readSnapshot": self = .readSnapshot(try decodeStrict(ReadSnapshot.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "renameHeading": self = .renameHeading(try decodeStrict(RenameHeading.self, from: decoder, envelope: ["type"]))
         case "moveSection": self = .moveSection(try decodeStrict(MoveSection.self, from: decoder, envelope: ["type"]))
@@ -1086,6 +1112,8 @@ extension WebToNative: Codable {
         case .linkMentions: "linkMentions"
         case .listTasks: "listTasks"
         case .openTask: "openTask"
+        case .listSnapshots: "listSnapshots"
+        case .readSnapshot: "readSnapshot"
         case .pasteImage: "pasteImage"
         case .renameHeading: "renameHeading"
         case .moveSection: "moveSection"
@@ -1131,6 +1159,8 @@ extension WebToNative: Codable {
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .linkMentions(let payload): try payload.encode(to: encoder)
         case .openTask(let payload): try payload.encode(to: encoder)
+        case .listSnapshots(let payload): try payload.encode(to: encoder)
+        case .readSnapshot(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .renameHeading(let payload): try payload.encode(to: encoder)
         case .moveSection(let payload): try payload.encode(to: encoder)

@@ -9,8 +9,9 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeLinkPeek, decodeTaskList } from "./bridge/protocol";
+import { decodeLinkPeek, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
+import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { hoverPreviews, LinkPreview, previewHovers } from "./editor/link-preview";
 import { renderDocument } from "./export";
 import { markdownBundle } from "./markdown-bundle";
@@ -611,6 +612,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       referencePicker,
       mergePicker,
       taskList,
+      snapshotList,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
       selectionPopover,
@@ -698,6 +700,12 @@ connectMerge({
 connectTasks({
   tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
   open: (id, line, text) => void post({ type: "openTask", id, line, text }),
+});
+connectSnapshots({
+  list: async (id) => decodeSnapshotList(await post({ type: "listSnapshots", id })),
+  read: async (id, name) => decodeNotePeek(await post({ type: "readSnapshot", id, name })),
+  currentId: () => current.id,
+  notice: (text) => showToast(text),
 });
 document.body.append(counts);
 const scrollSync = new ScrollSync(view, preview, () => panes.dataset.mode === "split");

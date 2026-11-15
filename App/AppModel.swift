@@ -2225,6 +2225,25 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes, mentions: mentions)))
     }
 
+    /// A listed note's snapshots, newest first, each with its time in ISO 8601 UTC (M24.26).
+    func listSnapshots(_ id: NoteID) -> SnapshotList {
+        guard notes.contains(where: { $0.id == id }), let found = try? SnapshotStore(root: snapshotsRoot).dated(of: id) else { return SnapshotList(snapshots: []) }
+        return SnapshotList(snapshots: found.map { SnapshotItem(name: $0.name, at: $0.at.ISO8601Format()) })
+    }
+
+    /// One snapshot's text, read as the editor reads a note, by a name `listSnapshots` gives now,
+    /// so a name the page sends can never reach outside the note's own snapshots (M24.26).
+    func readSnapshot(_ request: ReadSnapshot) -> NotePeek {
+        let store = SnapshotStore(root: snapshotsRoot)
+        guard notes.contains(where: { $0.id == request.id }), let found = try? store.dated(of: request.id), found.contains(where: { $0.name == request.name }) else {
+            return NotePeek(problem: "Margin has no such snapshot of this note.")
+        }
+        let url = store.root.appendingPathComponent(request.id.relativePath, isDirectory: true).appendingPathComponent(request.name)
+        guard let data = try? Data(contentsOf: url) else { return NotePeek(problem: "Margin could not read that snapshot.") }
+        let decoded = TextCodec.decode(data)
+        return decoded.readOnlyReason == nil ? NotePeek(text: decoded.text) : NotePeek(problem: "That snapshot is not text Margin can read.")
+    }
+
     /// Every open task across notes (M24.24), as `OpenTasks.list` reads them.
     func listTasks(limit: Int = OpenTasks.limit) async -> TaskList {
         guard let store else { return TaskList(notes: [], more: 0) }
