@@ -26,6 +26,7 @@ struct NoteMeta: Identifiable, Hashable, Sendable {
     var size: Int
     /// An iCloud Drive file that is not downloaded yet, seen through its ".<name>.icloud" placeholder.
     var isPlaceholder = false
+    var created: Date? = nil
 }
 
 enum LineEnding: String, Codable, Sendable { case lf, crlf, cr }

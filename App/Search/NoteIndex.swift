@@ -198,10 +198,16 @@ struct Query: Sendable {
         }
     }
 
-    /// `tag:work` or `status:draft` (M28.8), each value folded as search folds text.
+    /// `tag:work` or `status:draft` (M28.8), each value folded as search folds text, or
+    /// `modified:` or `created:` with the days a date covers, from `from` up to `to` (M24.21).
     enum Filter: Equatable, Sendable {
         case tag(String)
         case property(key: String, value: String)
+        case date(DateField, from: Date?, to: Date?)
+    }
+
+    enum DateField: String, Equatable, Sendable {
+        case modified, created
     }
 
     let terms: [Term]
@@ -213,12 +219,14 @@ struct Query: Sendable {
     /// Each term's pattern, compiled to match folded text, and nil for a word or a phrase.
     let patterns: [Pattern?]
     let problem: SearchProblem?
+    /// The calendar a date filter's days and a front matter date are read in.
+    let calendar: Calendar
     fileprivate let termBytes: [[UInt8]]
     fileprivate let normalizedBytes: [UInt8]
 
     /// `keys` holds each property name some note has. `name:value` filters when the name is `tag` or
     /// one of them, so `http://x` and `10:30` stay text. A quoted value keeps its spaces.
-    init(_ raw: String, keys: Set<String> = []) {
+    init(_ raw: String, keys: Set<String> = [], now: Date = Date(), calendar: Calendar = .current) {
         var terms: [Term] = []
         var filters: [Filter] = []
         var current = ""
@@ -239,6 +247,11 @@ struct Query: Sendable {
         }
         func flush() {
             defer { current = "" }
+            if !inPhrase, let colon = current.firstIndex(of: ":"), let field = DateField(rawValue: current[..<colon].lowercased()),
+               let span = Self.span(String(current[current.index(after: colon)...]), now: now, calendar: calendar) {
+                filters.append(.date(field, from: span.from, to: span.to))
+                return
+            }
             if let key = phraseKey {
                 filter(key, current)
                 phraseKey = nil
@@ -296,6 +309,50 @@ struct Query: Sendable {
         }
         problem = zip(terms, patterns).contains { $0.isPattern && $1 == nil } ? .invalidPattern : nil
         normalizedBytes = Array(normalized.utf8)
+        self.calendar = calendar
+    }
+
+    /// The days a date filter's value covers, or nil when the value is not a date: one date, a
+    /// date after <, <=, > or >=, or two dates joined by `..`, as Bear's @date reads them.
+    static func span(_ value: String, now: Date, calendar: Calendar) -> (from: Date?, to: Date?)? {
+        if let dots = value.range(of: "..") {
+            guard let first = days(String(value[..<dots.lowerBound]), now: now, calendar: calendar),
+                  let last = days(String(value[dots.upperBound...]), now: now, calendar: calendar), first.start < last.end else { return nil }
+            return (first.start, last.end)
+        }
+        for sign in ["<=", ">=", "<", ">"] where value.hasPrefix(sign) {
+            guard let named = days(String(value.dropFirst(sign.count)), now: now, calendar: calendar) else { return nil }
+            switch sign {
+            case "<": return (nil, named.start)
+            case "<=": return (nil, named.end)
+            case ">": return (named.end, nil)
+            default: return (named.start, nil)
+            }
+        }
+        return days(value, now: now, calendar: calendar).map { ($0.start, $0.end) }
+    }
+
+    /// The days one date names, from the start of the first to the start of the day after the
+    /// last: a day, a month or a year written as numbers, today, yesterday, or the last N days.
+    private static func days(_ text: String, now: Date, calendar: Calendar) -> (start: Date, end: Date)? {
+        let today = calendar.startOfDay(for: now)
+        func moved(_ count: Int, _ unit: Calendar.Component, from date: Date) -> Date? { calendar.date(byAdding: unit, value: count, to: date) }
+        switch text.lowercased() {
+        case "today": return moved(1, .day, from: today).map { (today, $0) }
+        case "yesterday": return moved(-1, .day, from: today).map { ($0, today) }
+        default: break
+        }
+        if let last = text.wholeMatch(of: /(\d{1,4})d/), let count = Int(last.1), count >= 1 {
+            guard let start = moved(1 - count, .day, from: today), let end = moved(1, .day, from: today) else { return nil }
+            return (start, end)
+        }
+        guard let written = text.wholeMatch(of: /(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/), let year = Int(written.1) else { return nil }
+        let month = written.2.flatMap { Int($0) }
+        let day = written.3.flatMap { Int($0) }
+        let wanted = DateComponents(year: year, month: month ?? 1, day: day ?? 1)
+        // The calendar rolls 2026-02-30 over to March, which is not the day written.
+        guard let start = calendar.date(from: wanted), calendar.dateComponents([.year, .month, .day], from: start) == wanted else { return nil }
+        return moved(1, day != nil ? .day : month != nil ? .month : .year, from: start).map { (start, $0) }
     }
 }
 
@@ -327,7 +384,7 @@ extension Query {
 extension Query {
     /// Whether a note's properties and tags pass every filter. A tag matches itself and the tags
     /// under it, and a list property matches when any of its items does.
-    func admits(_ note: NoteProperties) -> Bool {
+    func admits(_ note: NoteProperties, modified: Date? = nil, created: Date? = nil) -> Bool {
         filters.allSatisfy { filter in
             switch filter {
             case .tag(let tag):
@@ -338,8 +395,25 @@ extension Query {
             case .property(let key, let value):
                 guard let held = note.properties[key] else { return false }
                 return Self.texts(held).contains { FoldedText.fold($0) == value }
+            case .date(let field, let from, let to):
+                guard let date = day(note.properties[field.rawValue]) ?? (field == .modified ? modified : created) else { return false }
+                return (from.map { date >= $0 } ?? true) && (to.map { date < $0 } ?? true)
             }
         }
+    }
+
+    /// The start of the day a front matter date names, such as 2026-11-13 or 2026-11-13T10:00.
+    private func day(_ value: PropertyValue?) -> Date? {
+        let text: String
+        switch value {
+        case .date(let written)?, .text(let written)?: text = written
+        default: return nil
+        }
+        guard let written = text.prefixMatch(of: /(\d{4})-(\d{2})-(\d{2})/),
+              let year = Int(written.1), let month = Int(written.2), let day = Int(written.3) else { return nil }
+        let wanted = DateComponents(year: year, month: month, day: day)
+        guard let start = calendar.date(from: wanted), calendar.dateComponents([.year, .month, .day], from: start) == wanted else { return nil }
+        return start
     }
 
     private static func texts(_ value: PropertyValue) -> [String] {
@@ -620,7 +694,7 @@ struct SearchCore: Sendable {
         } else {
             candidates = Array(ordered.indices)
         }
-        if !query.filters.isEmpty { candidates = candidates.filter { query.admits(ordered[$0].properties) } }
+        if !query.filters.isEmpty { candidates = candidates.filter { query.admits(ordered[$0].properties, modified: ordered[$0].meta.modified, created: ordered[$0].meta.created) } }
         var tiers = [[Int]](repeating: [], count: Tier.allCases.count)
         if query.terms.isEmpty, query.headingsOnly {
             tiers[Tier.inHeading.rawValue] = candidates.filter { !ordered[$0].headings.bytes.isEmpty }

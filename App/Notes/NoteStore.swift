@@ -158,7 +158,7 @@ actor NoteStore {
         try scan(from: root)
     }
 
-    private static let scanKeys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .contentModificationDateKey, .fileSizeKey]
+    private static let scanKeys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .contentModificationDateKey, .creationDateKey, .fileSizeKey]
 
     /// Settings changed which files are notes and where pasted images go. The next scan uses both.
     func reconfigure(extensions: Set<String>, attachmentsFolder: String) {
@@ -279,7 +279,7 @@ actor NoteStore {
         }
         let data = try coordinatedRead(url)
         let decoded = TextCodec.decode(data)
-        let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey, .fileSizeKey])
         known[id] = Known(text: decoded.text, shape: decoded.shape, version: 0, readOnly: decoded.readOnlyReason != nil, digest: TextCodec.digest(data), inode: inode(of: url))
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
     }
@@ -293,7 +293,7 @@ actor NoteStore {
         let url = try url(for: id)
         let data = try Data(contentsOf: url)
         let decoded = TextCodec.decode(data)
-        let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+        let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey, .fileSizeKey])
         return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
     }
 
@@ -744,7 +744,8 @@ actor NoteStore {
             title: (file.lastPathComponent as NSString).deletingPathExtension,
             folder: file.deletingLastPathComponent,
             modified: values.contentModificationDate ?? .distantPast,
-            size: values.fileSize ?? 0
+            size: values.fileSize ?? 0,
+            created: values.creationDate
         )
     }
 }

@@ -1868,7 +1868,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let after = notes
         let oldTitle = ((renamed.from.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
         let before = after.map { meta in
-            meta.id == renamed.to ? NoteMeta(id: renamed.from, title: oldTitle, folder: meta.folder, modified: meta.modified, size: meta.size) : meta
+            meta.id == renamed.to ? NoteMeta(id: renamed.from, title: oldTitle, folder: meta.folder, modified: meta.modified, size: meta.size, created: meta.created) : meta
         }
         var written: [String] = []
         for update in await store.linkUpdates(from: renamed.from, to: renamed.to, before: before, after: after) {
