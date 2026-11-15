@@ -275,6 +275,9 @@ export type WebToNative =
   | { type: "openLink"; href: string }
   | { type: "openWikiLink"; target: string; create: boolean }
   | { type: "linkMentions"; id: NoteId; epoch: number; note: NoteId }
+  /** Every open task across notes, and opening a note at one of them (M24.24). */
+  | { type: "listTasks" }
+  | { type: "openTask"; id: NoteId; line: number; text: string }
   | { type: "pasteImage"; mime: string; base64: string }
   /** Asks to rename the heading whose text sits between `from` and `to` in `text`, the open note as the page holds it (M16.8). */
   | { type: "renameHeading"; id: NoteId; epoch: number; text: string; from: number; to: number }
@@ -738,6 +741,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, target: r.string("target"), create: r.boolean("create") });
     case "linkMentions":
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), note: r.string("note") });
+    case "openTask":
+      return r.done({ type, id: r.string("id"), line: r.wholeNumber("line"), text: r.string("text") });
     case "pasteImage":
       return r.done({ type, mime: r.string("mime"), base64: r.string("base64") });
     case "renameHeading":
@@ -751,6 +756,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "perf":
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
+    case "listTasks":
     case "readClipboard":
     case "aiPrepare":
     case "aiAcrossUndo":
@@ -907,6 +913,44 @@ export function decodeNoteListResult(json: unknown): NoteListResult {
   if (!isFields(json)) throw new BridgeError("listNotes reply must be an object");
   const r = new Reader(json, "listNotes reply");
   return r.done({ ids: r.strings("ids") });
+}
+
+/** One open task (M24.24): its line from 1, its words after the box, and the heading it sits under. */
+export interface TaskItem {
+  line: number;
+  text: string;
+  heading?: string;
+}
+
+/** A note's open tasks, in line order. */
+export interface TaskNote {
+  id: NoteId;
+  title: string;
+  folder: string;
+  tasks: TaskItem[];
+}
+
+/** The reply to listTasks: each note that holds an open task, newest first, and how many older notes that hold one native did not read. */
+export interface TaskList {
+  notes: TaskNote[];
+  more: number;
+}
+
+export function decodeTaskList(json: unknown): TaskList {
+  if (!isFields(json)) throw new BridgeError("listTasks reply must be an object");
+  const r = new Reader(json, "listTasks reply");
+  return r.done({
+    notes: r.objects("notes", (note) => ({
+      id: note.string("id"),
+      title: note.string("title"),
+      folder: note.string("folder"),
+      tasks: note.objects("tasks", (task) => {
+        const item = { line: task.wholeNumber("line"), text: task.string("text") };
+        return task.has("heading") ? { ...item, heading: task.string("heading") } : item;
+      }),
+    })),
+    more: r.wholeNumber("more"),
+  });
 }
 
 /** The reply to readClipboard: the clipboard's plain text, or nothing when it holds none. */

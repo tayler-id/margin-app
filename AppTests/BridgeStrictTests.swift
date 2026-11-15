@@ -137,6 +137,21 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(reply as? NSDictionary, ["id": "Plan.md", "title": "Plan", "text": "# Plan\n", "heading": "Light"])
     }
 
+    /// M24.24: the page asks for every open task, and the one chosen goes to the model.
+    func testTheTaskListComesBackAndAChosenTaskReachesTheModel() async {
+        let host = host()
+        host.onListTasks = { TaskList(notes: [TaskNote(id: NoteID(relativePath: "Plan.md"), title: "Plan", folder: "", tasks: [TaskItem(line: 3, text: "Call")])], more: 4) }
+        var opened: [OpenTask] = []
+        host.onOpenTask = { opened.append($0) }
+        let (reply, error) = await host.receive(["type": "listTasks"])
+        XCTAssertNil(error)
+        XCTAssertEqual(reply as? NSDictionary, ["notes": [["id": "Plan.md", "title": "Plan", "folder": "", "tasks": [["line": 3, "text": "Call"]]]], "more": 4])
+        let (none, refused) = await host.receive(["type": "openTask", "id": "Plan.md", "line": 3, "text": "Call"])
+        XCTAssertNil(refused)
+        XCTAssertNil(none)
+        XCTAssertEqual(opened, [OpenTask(id: NoteID(relativePath: "Plan.md"), line: 3, text: "Call")])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

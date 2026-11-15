@@ -1,0 +1,14 @@
+{
+  "notes": [
+    {
+      "id": "Projects/Plan.md",
+      "title": "Plan",
+      "folder": "Projects",
+      "tasks": [
+        { "line": 5, "text": "Call the pier office", "heading": "This week" },
+        { "line": 9, "text": "Book the hall" }
+      ]
+    }
+  ],
+  "more": 2
+}

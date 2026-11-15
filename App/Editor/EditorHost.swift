@@ -122,6 +122,9 @@ final class EditorContainerView: NSView {
     var onPeekNote: ((NoteID) async -> NotePeek)?
     /// The note a hovered link names (M24.23).
     var onPeekLink: ((PeekLink) async -> LinkPeek)?
+    /// Every open task across notes, and opening one at its line (M24.24).
+    var onListTasks: (() async -> TaskList)?
+    var onOpenTask: ((OpenTask) async -> Void)?
     var onWriteNote: ((WriteNote) async -> NoteWritten)?
     var onUndoNoteWrite: ((UndoNoteWrite) async -> NoteWritten)?
     var onCancelQuery: ((String) -> Void)?
@@ -253,6 +256,11 @@ final class EditorContainerView: NSView {
                 onOpenWikiLink?(link.target, link.create)
             case .linkMentions(let request):
                 await onLinkMentions?(request)
+            case .listTasks:
+                let reply = await onListTasks?() ?? TaskList(notes: [], more: 0)
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .openTask(let request):
+                await onOpenTask?(request)
             case .listNotes:
                 let reply = NoteListResult(ids: onListNotes?() ?? [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

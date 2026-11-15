@@ -92,6 +92,7 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.moveSection" as CommandId, title: "Move Section to New Note…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.pinReference" as CommandId, title: "Pin Reference Note…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.unpinReference" as CommandId, title: "Unpin Reference Note", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.openTasks" as CommandId, title: "Open Tasks…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
 ];
 
 /** Every command the editor runs, in the order the shortcut sheet lists each group. */

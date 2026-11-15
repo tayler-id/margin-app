@@ -9,7 +9,8 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeLinkPeek } from "./bridge/protocol";
+import { decodeLinkPeek, decodeTaskList } from "./bridge/protocol";
+import { connectTasks, taskList } from "./editor/task-list";
 import { hoverPreviews, LinkPreview, previewHovers } from "./editor/link-preview";
 import { renderDocument } from "./export";
 import { markdownBundle } from "./markdown-bundle";
@@ -603,6 +604,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       outlineInNote,
       referencePicker,
       mergePicker,
+      taskList,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
       selectionPopover,
@@ -686,6 +688,10 @@ connectReference(referencePane);
 connectMerge({
   rows: () => referencePane.rows(),
   merge: (into) => void post({ type: "mergeNote", id: current.id, epoch: current.epoch, into }),
+});
+connectTasks({
+  tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
+  open: (id, line, text) => void post({ type: "openTask", id, line, text }),
 });
 document.body.append(counts);
 const scrollSync = new ScrollSync(view, preview, () => panes.dataset.mode === "split");

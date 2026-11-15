@@ -433,7 +433,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return try decodeReply(FlushResult.self, from: reply)
     }
 
-    func open(_ id: NoteID) async {
+    func open(_ id: NoteID, at offset: Int? = nil) async {
         guard let store else { return }
         let previous = openNote
         if openNote != nil, await flush()?.outcome == .failed {
@@ -456,7 +456,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let terms = search.terms.filter { !$0.isPattern }.map(\.text)
             let authorship = await store.authorship(of: id)
             let heading = search.headingsOnly ? Self.heading(in: note.text, holding: search) : nil
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: heading.map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: (offset ?? heading).map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
             notesShown += 1
             log.notice("opened \(id.relativePath, privacy: .public)")
             backlinksSent = nil
@@ -2223,6 +2223,23 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return BacklinkNote(id: link, title: title, folder: meta?.folder ?? (link.relativePath as NSString).deletingLastPathComponent)
         }
         _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes, mentions: mentions)))
+    }
+
+    /// Every open task across notes (M24.24), as `OpenTasks.list` reads them.
+    func listTasks(limit: Int = OpenTasks.limit) async -> TaskList {
+        guard let store else { return TaskList(notes: [], more: 0) }
+        return await OpenTasks.list(among: notes, index: index, store: store, limit: limit)
+    }
+
+    /// Opens a listed note with the caret at the words of its open task `request.text`, the one
+    /// nearest `request.line`, since lines move after the list was read. A task no longer open
+    /// opens the note at its top and says so.
+    func openTask(_ request: OpenTask) async {
+        guard let store, let meta = notes.first(where: { $0.id == request.id }) else { return }
+        let text = (try? await store.peek(request.id))?.text ?? ""
+        let offset = OpenTasks.offset(of: request.text, near: request.line, in: text)
+        await open(request.id, at: offset)
+        if offset == nil { _ = try? await editor.send(.notice(Notice(text: "That task is no longer open in \(meta.title)."))) }
     }
 
     /// Makes each unlinked mention of the open note in `request.note` a wikilink (M24.221), over

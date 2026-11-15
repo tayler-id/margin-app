@@ -71,7 +71,7 @@ struct NoteKinds: OptionSet, Sendable, Hashable {
     }
 
     /// Whether the line is a task list item, and if so whether it is open.
-    private static func task(_ line: Substring) -> Bool? {
+    static func task(_ line: Substring) -> Bool? {
         let body = line.drop { $0 == " " || $0 == "\t" }
         let marker: Substring
         if let first = body.first, "-*+".contains(first) {

@@ -5,7 +5,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeClipboardResult,
+  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeClipboardResult,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
   decodeRenderedHTML,
@@ -129,6 +129,8 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   moveSection: { type: "moveSection", id: "Notes/Harbour.md", epoch: 3, text: "# Harbour\n\n## Sizes\n\nForty.\n", from: 11, to: 28, body: "# Sizes\n\nForty.\n", headings: ["Sizes"] },
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
+  listTasks: { type: "listTasks" },
+  openTask: { type: "openTask", id: "Projects/Plan.md", line: 12, text: "Call the pier office" },
   readClipboard: { type: "readClipboard" },
   renameSchemaName: { type: "renameSchemaName", id: "Journal/Café.md", epoch: 3, text: "```sql\nCREATE TABLE users (id uuid);\n```\n", kind: "table", table: "users", from: "users", to: "people" },
   aiPrepare: { type: "aiPrepare" },
@@ -189,6 +191,10 @@ describe("bridge fixtures", () => {
     expect(decodeApplyResult(fixture("replies/applyExternalText.json"))).toEqual({ applied: true });
     expect(decodeApplyResult(fixture("replies/applyExternalText-refused.json"))).toEqual({ applied: false, reason: "unsaved" });
     expect(decodeNoteListResult(fixture("replies/listNotes.json"))).toEqual({ ids: ["Groceries.md", "Journal/Café.md"] });
+    expect(decodeTaskList(fixture("replies/listTasks.json"))).toEqual({
+      notes: [{ id: "Projects/Plan.md", title: "Plan", folder: "Projects", tasks: [{ line: 5, text: "Call the pier office", heading: "This week" }, { line: 9, text: "Book the hall" }] }],
+      more: 2,
+    });
     expect(decodeClipboardResult(fixture("replies/readClipboard.json"))).toEqual({ text: "copied in Safari\n" });
     expect(decodeQueryTarget(fixture("replies/queryTarget.json"))).toEqual({ name: "staging", engine: "sqlite", environment: "production", allowWrites: true });
     expect(decodeQueryTarget(fixture("replies/queryTarget-missing.json"))).toBeNull();
@@ -229,7 +235,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listNotes", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

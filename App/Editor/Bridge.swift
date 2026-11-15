@@ -286,6 +286,29 @@ struct PeekLink: Codable, Equatable, Sendable {
     var target: String
 }
 
+/// One open task in a note (M24.24): its line from 1, its words after the box, and the heading it
+/// sits under.
+struct TaskItem: Codable, Equatable, Sendable {
+    var line: Int
+    var text: String
+    var heading: String?
+}
+
+/// A note's open tasks, in line order.
+struct TaskNote: Codable, Equatable, Sendable {
+    var id: NoteID
+    var title: String
+    var folder: String
+    var tasks: [TaskItem]
+}
+
+/// The reply to listTasks: each note that holds an open task, newest first, and how many older
+/// notes that hold one native did not read once it had enough.
+struct TaskList: Codable, Equatable, Sendable {
+    var notes: [TaskNote]
+    var more: Int
+}
+
 /// The reply to peekLink: the note, its title and text, and the heading the link names, or why
 /// there is no note to show.
 struct LinkPeek: Codable, Equatable, Sendable {
@@ -566,6 +589,16 @@ struct LinkMentions: Codable, Equatable, Sendable {
     var note: NoteID
 }
 
+/// Asks native for every open task across notes (M24.24).
+struct ListTasks: Codable, Equatable, Sendable {}
+
+/// Asks native to open `id` at its open task with `text`, the one nearest `line` (M24.24).
+struct OpenTask: Codable, Equatable, Sendable {
+    var id: NoteID
+    var line: Int
+    var text: String
+}
+
 struct PasteImage: Codable, Equatable, Sendable {
     var mime: String
     var base64: String
@@ -587,6 +620,8 @@ enum WebToNative: Equatable, Sendable {
     case openLink(OpenLink)
     case openWikiLink(OpenWikiLink)
     case linkMentions(LinkMentions)
+    case listTasks
+    case openTask(OpenTask)
     case pasteImage(PasteImage)
     case renameHeading(RenameHeading)
     case moveSection(MoveSection)
@@ -992,6 +1027,10 @@ extension WebToNative: Codable {
         case "openLink": self = .openLink(try decodeStrict(OpenLink.self, from: decoder, envelope: ["type"]))
         case "openWikiLink": self = .openWikiLink(try decodeStrict(OpenWikiLink.self, from: decoder, envelope: ["type"]))
         case "linkMentions": self = .linkMentions(try decodeStrict(LinkMentions.self, from: decoder, envelope: ["type"]))
+        case "listTasks":
+            _ = try decodeStrict(ListTasks.self, from: decoder, envelope: ["type"])
+            self = .listTasks
+        case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
         case "pasteImage": self = .pasteImage(try decodeStrict(PasteImage.self, from: decoder, envelope: ["type"]))
         case "renameHeading": self = .renameHeading(try decodeStrict(RenameHeading.self, from: decoder, envelope: ["type"]))
         case "moveSection": self = .moveSection(try decodeStrict(MoveSection.self, from: decoder, envelope: ["type"]))
@@ -1045,6 +1084,8 @@ extension WebToNative: Codable {
         case .openLink: "openLink"
         case .openWikiLink: "openWikiLink"
         case .linkMentions: "linkMentions"
+        case .listTasks: "listTasks"
+        case .openTask: "openTask"
         case .pasteImage: "pasteImage"
         case .renameHeading: "renameHeading"
         case .moveSection: "moveSection"
@@ -1089,13 +1130,14 @@ extension WebToNative: Codable {
         case .openLink(let payload): try payload.encode(to: encoder)
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .linkMentions(let payload): try payload.encode(to: encoder)
+        case .openTask(let payload): try payload.encode(to: encoder)
         case .pasteImage(let payload): try payload.encode(to: encoder)
         case .renameHeading(let payload): try payload.encode(to: encoder)
         case .moveSection(let payload): try payload.encode(to: encoder)
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .listNotes, .listTasks, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
         case .agentDone(let payload): try payload.encode(to: encoder)
         case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .queryTarget(let payload): try payload.encode(to: encoder)

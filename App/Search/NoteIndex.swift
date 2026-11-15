@@ -823,6 +823,11 @@ actor NoteIndex {
         core.notes.values.filter { test($0.properties) }.map(\.meta.id).sorted { $0.relativePath < $1.relativePath }
     }
 
+    /// The notes that hold each of `kinds`, by path, such as those with an open task (M24.24).
+    func notes(of kinds: NoteKinds) -> [NoteID] {
+        core.notes.values.filter { $0.kinds.isSuperset(of: kinds) }.map(\.meta.id).sorted { $0.relativePath < $1.relativePath }
+    }
+
     /// The notes whose text holds each of `texts`, folded as search folds, by path. A rename
     /// across notes reads only these (M22.5). With no texts every note passes.
     func notes(holding texts: [String]) -> [NoteID] {
