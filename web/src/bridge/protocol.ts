@@ -280,6 +280,8 @@ export type WebToNative =
   /** Every open task across notes, and opening a note at one of them (M24.24). */
   | { type: "listTasks" }
   | { type: "openTask"; id: NoteId; line: number; text: string }
+  /** Export Section… (M24.321): the caret's section and its Markdown bundle, named for its heading. */
+  | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
   /** A note's snapshots, and one snapshot's text by a name the list gave (M24.26). */
   | { type: "listSnapshots"; id: NoteId }
   /** The backups, a backup's notes, a restore, and Show in Finder (M24.271). */
@@ -755,6 +757,11 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), note: r.string("note") });
     case "openTask":
       return r.done({ type, id: r.string("id"), line: r.wholeNumber("line"), text: r.string("text") });
+    case "exportSection": {
+      const bundle = r.object("bundle");
+      const read = bundle.done({ title: bundle.string("title"), text: bundle.string("text"), images: bundle.objects("images", (image) => ({ path: image.string("path"), name: image.string("name") })) });
+      return r.done({ type, id: r.string("id"), text: r.string("text"), bundle: read });
+    }
     case "listSnapshots":
       return r.done({ type, id: r.string("id") });
     case "listBackupNotes":

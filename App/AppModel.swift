@@ -2241,6 +2241,24 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.backlinks(Backlinks(id: id, notes: notes, mentions: mentions)))
     }
 
+    /// Export Section… (M24.321): the section the page read, drawn by the page as a note of its
+    /// own for HTML, PDF and plain text, with its heading as the document's title, or its Markdown bundle.
+    func exportSection(_ request: ExportSection, as format: ExportFormat, to url: URL) async throws {
+        guard let store else { throw ExportError.nothingOpen }
+        if format == .markdown {
+            return try Exporter.writeMarkdownBundle(request.bundle, from: store.root, to: url, trash: trashItem)
+        }
+        let reply = try await editor.send(.renderNote(RenderNote(id: request.id, text: request.text)))
+        let rendered = try decodeReply(RenderedHTML.self, from: reply ?? NSNull())
+        var html = HTMLDocument.inlineImages(HTMLDocument.retitled(rendered.html, request.bundle.title), root: store.root)
+        if !settings.remoteImages { html = HTMLDocument.blockingRemoteImages(html) }
+        switch format {
+        case .html: try Exporter.writeHTML(html, to: url)
+        case .pdf: try await Exporter.writePDF(html, to: url)
+        case .plainText, .markdown: try Exporter.writeText(rendered.text, to: url)
+        }
+    }
+
     /// Export Notes Folder… (M24.28): the open note is saved first, then every note Margin lists
     /// and every file inside the folder a note links to or shows go to `destination`, off the main actor.
     func exportFolder(to destination: URL, format: FolderExport.Format = .markdown, only: Set<NoteID>? = nil) async throws -> FolderExport.Outcome {

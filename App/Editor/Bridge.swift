@@ -641,6 +641,14 @@ struct LinkMentions: Codable, Equatable, Sendable {
 /// Asks native for every open task across notes (M24.24).
 struct ListTasks: Codable, Equatable, Sendable {}
 
+/// Export Section… (M24.321): the caret's section as Move Section reads it, and its Markdown
+/// bundle named for its heading, for native to save in a format the save panel picks.
+struct ExportSection: Codable, Equatable, Sendable {
+    var id: NoteID
+    var text: String
+    var bundle: MarkdownBundle
+}
+
 /// Asks native for the notes folder's backups (M24.271).
 struct ListBackups: Codable, Equatable, Sendable {}
 
@@ -701,6 +709,7 @@ enum WebToNative: Equatable, Sendable {
     case linkMentions(LinkMentions)
     case listTasks
     case openTask(OpenTask)
+    case exportSection(ExportSection)
     case listSnapshots(ListSnapshots)
     case readSnapshot(ReadSnapshot)
     case listBackups
@@ -1120,6 +1129,7 @@ extension WebToNative: Codable {
             _ = try decodeStrict(ListTasks.self, from: decoder, envelope: ["type"])
             self = .listTasks
         case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
+        case "exportSection": self = .exportSection(try decodeStrict(ExportSection.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readSnapshot": self = .readSnapshot(try decodeStrict(ReadSnapshot.self, from: decoder, envelope: ["type"]))
         case "listBackups":
@@ -1183,6 +1193,7 @@ extension WebToNative: Codable {
         case .linkMentions: "linkMentions"
         case .listTasks: "listTasks"
         case .openTask: "openTask"
+        case .exportSection: "exportSection"
         case .listSnapshots: "listSnapshots"
         case .readSnapshot: "readSnapshot"
         case .listBackups: "listBackups"
@@ -1234,6 +1245,7 @@ extension WebToNative: Codable {
         case .openWikiLink(let payload): try payload.encode(to: encoder)
         case .linkMentions(let payload): try payload.encode(to: encoder)
         case .openTask(let payload): try payload.encode(to: encoder)
+        case .exportSection(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readSnapshot(let payload): try payload.encode(to: encoder)
         case .listBackupNotes(let payload): try payload.encode(to: encoder)

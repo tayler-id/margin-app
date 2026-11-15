@@ -138,6 +138,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   showBackup: { type: "showBackup", name: "2026-11-14 10.30.00" },
   readSnapshot: { type: "readSnapshot", id: "Projects/Plan.md", name: "2026-11-13 10.42.00.md" },
   openTask: { type: "openTask", id: "Projects/Plan.md", line: 12, text: "Call the pier office" },
+  exportSection: { type: "exportSection", id: "Plan.md", text: "# Light\n\nBright ![](img/p.png).\n", bundle: { title: "Light", text: "# Light\n\nBright ![](attachments/p.png).\n", images: [{ path: "img/p.png", name: "p.png" }] } },
   readClipboard: { type: "readClipboard" },
   renameSchemaName: { type: "renameSchemaName", id: "Journal/Café.md", epoch: 3, text: "```sql\nCREATE TABLE users (id uuid);\n```\n", kind: "table", table: "users", from: "users", to: "people" },
   aiPrepare: { type: "aiPrepare" },

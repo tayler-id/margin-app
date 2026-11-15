@@ -33,6 +33,10 @@ test("each built-in template is a command that starts a new note from it", () =>
   expect(allCommands().find(({ id }) => id === "note.newFromTemplate")).toEqual({ id: "note.newFromTemplate", title: "New Note from Template…", place: "editor", owner: "web", group: "Note", defaultKeys: [] });
 });
 
+test("Export Section… is an editor command in the Blocks group, with no keys of its own (M24.321)", () => {
+  expect(allCommands().find(({ id }) => id === "editor.exportSection")).toEqual({ id: "editor.exportSection", title: "Export Section…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] });
+});
+
 test("the templates the page holds set the commands, and a command's template is read back from its id", () => {
   setTemplateNames(["Spec", "Retro"]);
   expect(templateRows()).toEqual([

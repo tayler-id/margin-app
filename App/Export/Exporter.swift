@@ -23,6 +23,13 @@ enum HTMLDocument {
         return result as String
     }
 
+    /// The document with its first title replaced by `title`, escaped.
+    static func retitled(_ html: String, _ title: String) -> String {
+        guard let start = html.range(of: "<title>"), let end = html.range(of: "</title>", range: start.upperBound..<html.endIndex) else { return html }
+        let escaped = title.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+        return html.replacingCharacters(in: start.upperBound..<end.lowerBound, with: escaped)
+    }
+
     /// The document with a policy that loads only data images, for when remote images are off.
     static func blockingRemoteImages(_ html: String) -> String {
         guard let head = html.range(of: "<head>") else { return html }

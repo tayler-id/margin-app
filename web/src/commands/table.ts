@@ -91,6 +91,7 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.renameHeading" as CommandId, title: "Rename heading…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.moveSection" as CommandId, title: "Move Section to New Note…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.setCodeLanguage" as CommandId, title: "Set Code Language…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "editor.exportSection" as CommandId, title: "Export Section…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.restoreSection" as CommandId, title: "Restore Section from Snapshot…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.pinReference" as CommandId, title: "Pin Reference Note…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.unpinReference" as CommandId, title: "Unpin Reference Note", place: "editor", owner: "web", group: "View", defaultKeys: [] },

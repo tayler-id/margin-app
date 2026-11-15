@@ -186,6 +186,17 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(shown, ["B"])
     }
 
+    /// M24.321: Export Section… reaches the host with the section and its bundle.
+    func testASectionToExportReachesTheHost() async {
+        let host = host()
+        var asked: [ExportSection] = []
+        host.onExportSection = { asked.append($0) }
+        let (reply, error) = await host.receive(["type": "exportSection", "id": "Plan.md", "text": "# Light\n", "bundle": ["title": "Light", "text": "# Light\n", "images": []]])
+        XCTAssertNil(error)
+        XCTAssertNil(reply)
+        XCTAssertEqual(asked, [ExportSection(id: NoteID(relativePath: "Plan.md"), text: "# Light\n", bundle: MarkdownBundle(title: "Light", text: "# Light\n", images: []))])
+    }
+
     func testOnlyTheFirstReadyCounts() async {
         let host = host()
         _ = await host.receive(["type": "ready", "bundleHash": "first"])

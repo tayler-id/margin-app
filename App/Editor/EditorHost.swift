@@ -125,6 +125,8 @@ final class EditorContainerView: NSView {
     /// Every open task across notes, and opening one at its line (M24.24).
     var onListTasks: (() async -> TaskList)?
     var onOpenTask: ((OpenTask) async -> Void)?
+    /// Export Section… (M24.321).
+    var onExportSection: ((ExportSection) async -> Void)?
     /// A note's snapshots, and one snapshot's text (M24.26).
     var onListSnapshots: ((NoteID) async -> SnapshotList)?
     var onReadSnapshot: ((ReadSnapshot) async -> NotePeek)?
@@ -269,6 +271,8 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .openTask(let request):
                 await onOpenTask?(request)
+            case .exportSection(let request):
+                await onExportSection?(request)
             case .listSnapshots(let request):
                 let reply = await onListSnapshots?(request.id) ?? SnapshotList(snapshots: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

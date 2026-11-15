@@ -302,6 +302,7 @@ import OSLog
         editor.onLinkMentions = { [model] request in await model.linkMentions(request) }
         editor.onListTasks = { [model] in await model.listTasks() }
         editor.onOpenTask = { [model] request in await model.openTask(request) }
+        editor.onExportSection = { [weak self] request in await self?.exportSection(request) }
         editor.onListSnapshots = { [model] id in model.listSnapshots(id) }
         editor.onReadSnapshot = { [model] request in model.readSnapshot(request) }
         editor.onListBackups = { [model] in await model.listBackups() }
@@ -547,6 +548,16 @@ import OSLog
             } catch {
                 _ = try? await editor.send(.notice(Notice(text: "Could not export the notes folder. \(error.localizedDescription)")))
             }
+        }
+    }
+
+    /// Export Section…: Export…'s save panel, named for the section's heading (M24.321).
+    private func exportSection(_ request: ExportSection) async {
+        guard let (url, format) = await ExportPanel.ask(title: request.bundle.title, over: panel.panel) else { return }
+        do {
+            try await model.exportSection(request, as: format, to: url)
+        } catch {
+            _ = try? await editor.send(.notice(Notice(text: "Could not export the section. \(error.localizedDescription)")))
         }
     }
 

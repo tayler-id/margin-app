@@ -111,6 +111,7 @@ final class BridgeFixtureTests: XCTestCase {
             "perf": .perf(Perf(name: "keystroke", ms: 3.25)),
             "listNotes": .listNotes,
             "listTasks": .listTasks,
+            "exportSection": .exportSection(ExportSection(id: NoteID(relativePath: "Plan.md"), text: "# Light\n\nBright ![](img/p.png).\n", bundle: MarkdownBundle(title: "Light", text: "# Light\n\nBright ![](attachments/p.png).\n", images: [BundleImage(path: "img/p.png", name: "p.png")]))),
             "listSnapshots": .listSnapshots(ListSnapshots(id: NoteID(relativePath: "Projects/Plan.md"))),
             "listBackups": .listBackups,
             "listBackupNotes": .listBackupNotes(ListBackupNotes(name: "2026-11-14 10.30.00")),

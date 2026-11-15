@@ -28,6 +28,7 @@ import { HeadingPathBar, headingPath } from "./editor/breadcrumbs";
 import { TabRow, connectTabs } from "./editor/tabs";
 import { ReferencePane } from "./editor/reference";
 import { connectSectionMove } from "./editor/move-section";
+import { connectSectionExport } from "./editor/export-section";
 import { connectReference, referencePicker } from "./editor/reference-list";
 import { connectMerge, mergePicker } from "./editor/merge-note";
 import { connectSchema } from "./editor/import-schema";
@@ -199,6 +200,11 @@ connectTables({ notice: (text) => showToast(text) });
 connectSectionMove({
   move: async (text, section) =>
     decodeSectionMoved(await post({ type: "moveSection", id: current.id, epoch: current.epoch, text, from: section.from, to: section.to, body: section.body, headings: section.headings })).edits,
+  notice: (text) => showToast(text),
+});
+connectSectionExport({
+  bundle: (text) => markdownBundle(current.id, text, activeProfile),
+  save: (text, bundle) => void post({ type: "exportSection", id: current.id, text, bundle }),
   notice: (text) => showToast(text),
 });
 connectImageText({ notice: (text) => showToast(text) });
@@ -1057,7 +1063,8 @@ connect((message: NativeToWeb) => {
       return renderDocument(current.id, view.state.doc.toString(), activeProfile);
     case "renderNote":
       // M24.281: another note of the folder, drawn in its own flavor, without touching the open one.
-      return renderDocument(message.id, message.text, profileOf(message.text, fallbackProfile));
+      // A section of the open note (M24.321) has no front matter, so it takes the open note's flavor.
+      return renderDocument(message.id, message.text, profileOf(message.text, message.id === current.id ? activeProfile : fallbackProfile));
     case "renderDiagram":
       return exportedDiagram();
     case "markdownBundle":
