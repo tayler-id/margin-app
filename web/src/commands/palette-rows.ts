@@ -26,6 +26,12 @@ const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLo
 /** The commands the palette offers for `query`, ignoring case and diacritics, by place and then in the sheet's group order. Every word must match. */
 export function paletteRows(query: string, commands: readonly CommandSpec[], resolution: Resolution, places: ReadonlySet<Place>): readonly PaletteRow[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
+  // A title typed out in full comes first, then a title that starts with what was typed (M19.3).
+  const typed = words.join(" ");
+  const closeness = ({ title }: CommandSpec) => {
+    const folded = fold(title).replace(/…$/, "");
+    return typed === "" || folded === typed ? 0 : folded.startsWith(typed) ? 1 : 2;
+  };
   const offered = commands.filter(({ id, title, fixed }) => {
     const folded = fold(title);
     return !fixed && id !== "native.showPalette" && id !== "ai.menu" && words.every((word) => folded.includes(word));
@@ -34,7 +40,7 @@ export function paletteRows(query: string, commands: readonly CommandSpec[], res
     places.has(place)
       ? offered
           .filter((spec) => spec.place === place)
-          .sort((one, other) => rank(one) - rank(other))
+          .sort((one, other) => closeness(one) - closeness(other) || rank(one) - rank(other))
           .map(({ id, title, owner }) => {
             const [chord] = resolution.keys.get(id) ?? [];
             return { id, title, owner, kicker, caps: chord ? chordCaps(chord) : [] };

@@ -96,6 +96,17 @@ function selectedLines(state: EditorState): Line[] {
   return [...lines.values()].sort((a, b) => a.number - b.number);
 }
 
+/** Whether `line` is in a fenced or indented code block, whose lines the heading and list commands pass by (M7-P2-5). */
+function inCode(state: EditorState, line: Line): boolean {
+  const tree = ensureSyntaxTree(state, line.to, 200) ?? syntaxTree(state);
+  // An indented block's node starts after its indent.
+  const start = line.from + line.text.length - line.text.trimStart().length;
+  for (let node: ReturnType<typeof tree.resolveInner> | null = tree.resolveInner(start, 1); node; node = node.parent) {
+    if (node.name === "FencedCode" || node.name === "CodeBlock") return true;
+  }
+  return false;
+}
+
 function blank(line: Line): boolean {
   return /^[\s>]*$/.test(line.text);
 }
@@ -126,7 +137,9 @@ export const toggleFence: Command = ({ state, dispatch }) => {
     if (close.number > open.number && fenceLine.test(close.text)) changes.push({ from: close.from - 1, to: close.to });
     return applyLines(state, dispatch, changes);
   }
-  const fence = "```";
+  // A fence inside the selection would close one of the same length around it (M7-P3-4).
+  const longest = Math.max(0, ...(state.sliceDoc(first.from, last.to).match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
   dispatch(
     state.update({
       changes: [
@@ -177,7 +190,7 @@ export function setHeading(level: number): Command {
     if (state.readOnly) return false;
     const changes: ChangeSpec[] = [];
     for (const line of selectedLines(state)) {
-      if (blank(line)) continue;
+      if (blank(line) || inCode(state, line)) continue;
       const { contentFrom } = parse(line);
       const rest = line.text.slice(contentFrom - line.from);
       const spaces = /^ {0,3}/.exec(rest)?.[0].length ?? 0;
@@ -201,7 +214,7 @@ export type ListKind = "bullet" | "ordered" | "task";
 export function toggleList(kind: ListKind): Command {
   return ({ state, dispatch }) => {
     if (state.readOnly) return false;
-    const lines = selectedLines(state).filter((line) => !blank(line));
+    const lines = selectedLines(state).filter((line) => !blank(line) && !inCode(state, line));
     const parsed = lines.map(parse);
     const changes: ChangeSpec[] = [];
     if (parsed.length > 0 && parsed.every((line) => line.kind === kind)) {

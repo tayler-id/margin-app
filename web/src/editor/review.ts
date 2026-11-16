@@ -24,6 +24,8 @@ export interface ReviewHost {
   ask(question: string, answer: (text: string) => void, back: () => void): void;
   /** Whether AI is on. With it off Review sends nothing and offers nothing that would. */
   ai(): boolean;
+  /** A model's Markdown as sanitized HTML, as the preview would draw it (M23.7). */
+  drawn(markdown: string): string;
   /** Asks a model about the selected SQL and a finding in it, and calls `done` with its whole answer (M23.7). */
   explain(view: EditorView, finding: string, span: { from: number; to: number }, done: (reply: string) => void): void;
   /** Asks a model to rewrite the selected SQL so a finding no longer holds, as a proposal over it. */
@@ -119,8 +121,10 @@ function explained({ finding }: ReviewRow, answer: string | undefined): Node {
     const kicker = document.createElement("div");
     kicker.className = "cm-list-kicker";
     kicker.textContent = "AI";
-    const text = document.createElement("p");
-    text.textContent = answer;
+    // A model writes Markdown, so the answer is drawn as the preview would draw it, sanitized (M23.7).
+    const text = document.createElement("div");
+    text.className = "cm-review-ai-text";
+    text.innerHTML = host?.drawn(answer) ?? "";
     said.append(kicker, text);
     box.append(said);
   }

@@ -1,5 +1,5 @@
-import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
-import { Decoration, EditorView, getPanel, type Panel, showPanel, type ViewUpdate } from "@codemirror/view";
+import { type ChangeSet, EditorSelection, type EditorState, StateEffect, StateField, type Text } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView, getPanel, type Panel, showPanel, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { findAll, type Span } from "./highlight";
 import { escapePattern, expand, patternMatches, spanOf } from "./pattern";
 
@@ -24,12 +24,34 @@ function search(text: string, { query, regex }: Pick<FindState, "query" | "regex
   return { matches: found?.map(spanOf) ?? [], invalid: found === null };
 }
 
+/**
+ * The matches after `changes`, found again only on the whole lines the changes touched, so typing
+ * with the bar open does not search the whole note again (M7-P2-4). A query from the bar's one-line
+ * field cannot span lines, so a match on an untouched line only moves.
+ */
+export function remapped(matches: readonly Span[], changes: ChangeSet, doc: Text, query: string, find: (text: string, query: string) => Span[] = findAll): Span[] {
+  const touched: { from: number; to: number }[] = [];
+  changes.iterChangedRanges((_fromA, _toA, fromB, toB) => {
+    const from = doc.lineAt(fromB).from;
+    const to = doc.lineAt(toB).to;
+    const last = touched.at(-1);
+    if (last && from <= last.to + 1) last.to = Math.max(last.to, to);
+    else touched.push({ from, to });
+  });
+  const kept = matches
+    .map((match) => ({ from: changes.mapPos(match.from, 1), to: changes.mapPos(match.to, -1) }))
+    .filter((match) => !touched.some(({ from, to }) => match.from <= to && match.to >= from));
+  const found = touched.flatMap(({ from, to }) => find(doc.sliceString(from, to), query).map((match) => ({ from: match.from + from, to: match.to + from })));
+  return [...kept, ...found].sort((one, other) => one.from - other.from);
+}
+
 const findState = StateField.define<FindState>({
   create: () => ({ open: false, replacing: false, query: "", regex: false, matches: [], invalid: false }),
   update(value, transaction) {
     let next = value;
     for (const effect of transaction.effects) if (effect.is(changeFind)) next = { ...next, ...effect.value };
     if (!next.open) return next.matches.length > 0 ? { ...next, matches: [] } : next;
+    if (next === value && transaction.docChanged && !next.regex) return { ...next, matches: remapped(next.matches, transaction.changes, transaction.state.doc, next.query) };
     if (next !== value || transaction.docChanged) return { ...next, ...search(transaction.state.doc.toString(), next) };
     return next;
   },
@@ -54,19 +76,52 @@ function matchesOf(state: EditorState): Span[] {
   return find.open ? find.matches : search(state.doc.toString(), find).matches;
 }
 
-function currentIndex(state: EditorState, matches: Span[]): number {
+/** The first match that starts at `pos` or after it, found by halves, since the matches are in order. */
+function firstFrom(matches: readonly Span[], pos: number): number {
+  let low = 0;
+  let high = matches.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((matches[middle]?.from ?? 0) < pos) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+function currentIndex(state: EditorState, matches: readonly Span[]): number {
   const { from, to } = state.selection.main;
-  return matches.findIndex((match) => match.from === from && match.to === to);
+  const at = firstFrom(matches, from);
+  return matches[at]?.from === from && matches[at]?.to === to ? at : -1;
 }
 
 const matchMark = Decoration.mark({ class: "cm-find-match" });
 const currentMark = Decoration.mark({ class: "cm-find-match cm-find-current" });
 
-const findMarks = EditorView.decorations.compute([findState, "selection"], (state) => {
-  const { matches } = state.field(findState);
-  const current = currentIndex(state, matches);
-  return Decoration.set(matches.map((match, index) => (index === current ? currentMark : matchMark).range(match.from, match.to)));
-});
+/** The marks for the matches in the editor's viewport alone, so a note with a million matches marks only what it draws. */
+function marksIn(view: EditorView): DecorationSet {
+  const { matches } = view.state.field(findState);
+  const current = currentIndex(view.state, matches);
+  const { from, to } = view.viewport;
+  const marks = [];
+  for (let at = firstFrom(matches, from); at < matches.length && (matches[at]?.from ?? to) < to; at += 1) {
+    const match = matches[at];
+    if (match) marks.push((at === current ? currentMark : matchMark).range(match.from, match.to));
+  }
+  return Decoration.set(marks);
+}
+
+const findMarks = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = marksIn(view);
+    }
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.selectionSet || update.viewportChanged || update.startState.field(findState) !== update.state.field(findState)) this.decorations = marksIn(update.view);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
 
 function select(view: EditorView, match: Span | undefined): void {
   if (match) view.dispatch({ selection: EditorSelection.range(match.from, match.to), scrollIntoView: true });

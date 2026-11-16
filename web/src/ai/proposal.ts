@@ -406,13 +406,9 @@ class ProposalWidget extends WidgetType {
     const reading = proposal.fromConnection !== undefined && proposal.status === "writing";
     head.append(element("span", "cm-proposal-kicker", reading ? "Reading" : proposal.popover && proposal.status === "done" ? "Explanation" : statusWords[proposal.status]));
     if (proposal.status === "asking") {
-      head.append(
-        button("Send", "Send", () => {
-          view.dispatch({ effects: sendProposal.of(null) });
-          proposal.send?.();
-        }),
-        button("Cancel", "Cancel", () => discard(view)),
-      );
+      const send = button("Send", "Send", () => sendAsked(view));
+      send.title = "Send ⌘↩";
+      head.append(send, button("Cancel", "Cancel", () => discard(view)));
     } else if (proposal.status === "writing") {
       head.append(button("Stop", "Stop", () => stopRun(view)));
     } else if (proposal.popover) {
@@ -440,13 +436,22 @@ class ProposalWidget extends WidgetType {
   }
 }
 
+/** Sends what Claude's question shows, as its Send button does (M23.7). */
+function sendAsked(view: EditorView): boolean {
+  const proposal = view.state.field(proposalField, false);
+  if (proposal?.status !== "asking") return false;
+  view.dispatch({ effects: sendProposal.of(null) });
+  proposal.send?.();
+  return true;
+}
+
 /** The proposal and its keys, above the table so Esc and ⌘↩ reach it first. */
 export const proposal = [
   proposalField,
   Prec.highest(
     keymap.of([
       { key: "Escape", run: (view) => stopRun(view) || discard(view) },
-      { key: "Mod-Enter", run: acceptAll },
+      { key: "Mod-Enter", run: (view) => sendAsked(view) || acceptAll(view) },
     ]),
   ),
 ];

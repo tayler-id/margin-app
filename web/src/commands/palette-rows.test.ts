@@ -83,3 +83,12 @@ for (const [input, caps] of [
     expect(chordCaps(input)).toEqual(caps);
   });
 }
+
+// M19.3: a title typed out in full comes before a longer title that holds its words.
+test("a title that matches what was typed comes first, then titles that start with it, then the rest in the table's order", () => {
+  const convert = [spec("editor.toTable", "Convert CSV or TSV to Table", "editor"), spec("editor.toCsv", "Convert Table to CSV", "editor"), spec("editor.csvNote", "Note from CSV", "editor"), spec("editor.csvExport", "CSV Export", "editor")];
+  const rows = (query: string) => paletteRows(query, convert, resolveKeys(convert, { version: 1, bindings: {} }), every).map(({ title }) => title);
+  expect(rows("convert table to csv")).toEqual(["Convert Table to CSV", "Convert CSV or TSV to Table"]);
+  expect(rows("csv")).toEqual(["CSV Export", "Convert CSV or TSV to Table", "Convert Table to CSV", "Note from CSV"]);
+  expect(rows("note from")).toEqual(["Note from CSV"]);
+});

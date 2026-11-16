@@ -24,9 +24,9 @@ function linkIn(text: string, needle: string) {
   return linkAt(state, text.indexOf(needle));
 }
 
-test("⌘-click reads a bare www address as linkify writes it, and opens nothing on a reference link or an image", () => {
+test("⌘-click reads a bare www address as linkify writes it, follows a reference link to its definition, and opens nothing on an image", () => {
   expect(linkIn("see www.example.com/a now", "example")).toEqual({ type: "openLink", href: "http://www.example.com/a" });
-  expect(linkIn("[label][ref]\n\n[ref]: https://example.com", "label")).toBeNull();
+  expect(linkIn("[label][ref]\n\n[ref]: https://example.com", "label")).toEqual({ type: "openLink", href: "https://example.com" });
   expect(linkIn("![alt](pic.png)", "alt")).toBeNull();
   expect(linkIn("[[Plans \\| Q4]]", "Plans")).toEqual({ type: "openWikiLink", target: "Plans", create: true });
 });

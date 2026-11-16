@@ -68,3 +68,8 @@ describe("resultLine", () => {
     expect(resultLine(reply({ failure: "no such table: nowhere" }))).toBe("no such table: nowhere");
   });
 });
+
+// M27-P3-9: a cell from the database is text, so Markdown that would make it a link, a tag or math is escaped.
+test("Insert as Table escapes a wikilink, a tag, a dollar sign and a backtick in a cell", () => {
+  expect(resultTable({ columns: ["note"], rows: [["[[Plan]] #todo $5 `x`"]], truncated: false })).toBe("| note |\n| --- |\n| \\[\\[Plan]] \\#todo \\$5 \\`x\\` |\n");
+});

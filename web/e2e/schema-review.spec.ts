@@ -306,6 +306,18 @@ async function reviewWith(page: Page, text: string, ai: boolean): Promise<void> 
   await receive(page, { type: "runCommand", name: "schema.review" });
 }
 
+// M23.7: a model writes Markdown, and the answer shows it as the preview would, sanitized.
+test("the model's Markdown in Review's AI answer is drawn, bold as bold and a fenced block as code", async ({ page }) => {
+  await reviewWith(page, aiNote, true);
+  await page.keyboard.press("Alt+Enter");
+  await receive(page, { type: "aiText", run: 1, text: "Add a **key**:\n\n```sql\nALTER TABLE logs ADD id bigint;\n```\n" });
+  await receive(page, { type: "aiDone", run: 1, finish: { kind: "done" } });
+  const answer = page.locator(".cm-review-ai");
+  await expect(answer.locator("strong")).toHaveText("key");
+  await expect(answer.locator("pre code")).toHaveText("ALTER TABLE logs ADD id bigint;\n");
+  await expect(answer).not.toContainText("**");
+});
+
 test("with AI on, Explain sends the finding and its statement, and shows the model's words under the rule's, marked as AI", async ({ page }) => {
   await reviewWith(page, aiNote, true);
   await page.keyboard.press("Alt+Enter");

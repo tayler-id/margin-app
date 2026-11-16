@@ -77,6 +77,9 @@ interface Shown extends Abbreviation {
 /** Sent when the settings change, which changes a preview with no edit to the note. */
 export const abbreviationSettingsChanged = StateEffect.define<null>();
 
+/** The editor took or lost focus. A preview is for the caret in the abbreviation, which a blurred editor does not show (M21-P3-4). */
+const focused = StateEffect.define<boolean>();
+
 function shownIn(state: EditorState): Shown | null {
   // In a live snippet Tab steps its fields, so a preview that says Tab expands would not be true.
   if (state.readOnly || snippetActive(state)) return null;
@@ -108,14 +111,17 @@ const shown = StateField.define<Shown | null>({
   create: shownIn,
   // An edit elsewhere moves the abbreviation, the caret enters or leaves it, a note turns read-only,
   // the settings change what it expands to, and a snippet's fields start or stop taking Tab.
-  update: (value, transaction) =>
-    transaction.docChanged ||
+  update: (value, transaction) => {
+    const focus = transaction.effects.find((effect) => effect.is(focused));
+    if (focus) return focus.value ? shownIn(transaction.state) : null;
+    return transaction.docChanged ||
     transaction.selection ||
     transaction.reconfigured ||
     transaction.effects.some((effect) => effect.is(abbreviationSettingsChanged)) ||
     snippetActive(transaction.startState) !== snippetActive(transaction.state)
       ? shownIn(transaction.state)
-      : value,
+      : value;
+  },
   provide: (field) => [
     showTooltip.from(field, (value) => value && tooltipAt(value)),
     // The dotted line runs from the fault to the abbreviation's end. A fault at the end has nothing to stand under.
@@ -160,4 +166,4 @@ function tooltipView(view: EditorView): TooltipView {
 const tooltipAt = ({ from }: Abbreviation): Tooltip => ({ pos: from, above: false, arrow: false, create: tooltipView });
 
 /** The preview of the abbreviation under the caret, and the mark under its fault (M21.6). */
-export const abbreviations: Extension = [shown];
+export const abbreviations: Extension = [shown, EditorView.focusChangeEffect.of((_, focusing) => focused.of(focusing))];

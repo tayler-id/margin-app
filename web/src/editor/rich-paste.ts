@@ -122,6 +122,8 @@ function literalText(body: HTMLElement): string {
  */
 export function htmlToMarkdown(html: string, style: PasteStyle = "keep"): string | null {
   const body = parsed(html);
+  // A copied slide or email body can hold megabytes of image data in a src. Its description stays.
+  for (const image of body.querySelectorAll('img[src^="data:"]')) image.replaceWith(image.getAttribute("alt") ?? "");
   if (codeEditorCopy(body)) return null;
   const elements = [...body.querySelectorAll("*")];
   const formatted = elements.some((node) => (node.matches(markup) && !docsWrapper(node)) || styledSpan(node));
@@ -251,6 +253,13 @@ export function tableNotice(html: string): string | null {
   return said.length === 0 ? null : said.join(" ");
 }
 
+/** How many pasted images came as data in their src with no file, which a paste leaves out (M7-P3-3), as the notice that says so, or null. */
+export function dataImageNotice(html: string): string | null {
+  const count = parsed(html).querySelectorAll('img[src^="data:"]').length;
+  if (count === 0) return null;
+  return `Margin left out ${count} pasted ${count === 1 ? "image that" : "images that"} came as data with no file.`;
+}
+
 let notice: (text: string) => void = () => {};
 
 /** Lets rich paste show its notices in the page's toast. */
@@ -293,8 +302,8 @@ export const richPaste = EditorView.domEventHandlers({
     if (markdown === null || markdown.trim() === "") return false;
     const plain = event.clipboardData?.getData("text/plain") || (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "");
     insertPaste(view, markdown, { chosen: "keep", texts: { keep: markdown, clean: htmlToMarkdown(html, "clean") ?? markdown, plain } });
-    const said = tableNotice(html);
-    if (said !== null) notice(said);
+    const said = [tableNotice(html), dataImageNotice(html)].filter((part) => part !== null).join(" ");
+    if (said !== "") notice(said);
     return true;
   },
 });

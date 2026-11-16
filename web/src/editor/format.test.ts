@@ -3,7 +3,7 @@ import { EditorSelection, EditorState, type Transaction } from "@codemirror/stat
 import { type Command, EditorView } from "@codemirror/view";
 import { expect, test } from "vitest";
 import { findInNote } from "./find";
-import { linkTarget, setHeading, toggleFence, toggleInline } from "./format";
+import { linkTarget, setHeading, toggleFence, toggleInline, toggleList } from "./format";
 import { outlineInNote } from "./outline";
 import { editorShortcuts } from "./shortcuts";
 import { editorLanguage } from "./syntax";
@@ -64,4 +64,27 @@ test("a link target is one http, https, mailto or www address with no spaces", (
   expect(linkTarget("javascript:alert(1)")).toBeUndefined();
   expect(linkTarget("ftp://example.com")).toBeUndefined();
   expect(linkTarget("")).toBeUndefined();
+});
+
+/** Runs `command` with the whole note selected and returns the text. */
+function runOver(command: Command, text: string): string {
+  const state = EditorState.create({ doc: text, selection: EditorSelection.single(0, text.length), extensions: [editorLanguage("all")] });
+  let after = state;
+  command({ state, dispatch: (tr: Transaction) => (after = tr.state) } as unknown as EditorView);
+  return after.doc.toString();
+}
+
+// M7-P2-5: a code block's lines are code, so a heading or list command passes them by.
+test("the heading and list commands leave the lines of a code block as written", () => {
+  const note = "Intro\n```python\n# comment\nx = 1\n```\nOutro";
+  expect(runOver(setHeading(1), note)).toBe("# Intro\n```python\n# comment\nx = 1\n```\n# Outro");
+  expect(runOver(setHeading(0), note)).toBe(note);
+  expect(runOver(toggleList("bullet"), note)).toBe("- Intro\n```python\n# comment\nx = 1\n```\n- Outro");
+  expect(runOver(setHeading(1), "    indented code\n\nText")).toBe("    indented code\n\n# Text");
+});
+
+// M7-P3-4: a fence inside the selection would close a fence of the same length around it.
+test("a fence put around lines that hold a fence is one backtick longer than the longest run inside", () => {
+  expect(runOver(toggleFence, "Text\n```\ncode\n```")).toBe("````\nText\n```\ncode\n```\n````");
+  expect(runOver(toggleFence, "Plain")).toBe("```\nPlain\n```");
 });

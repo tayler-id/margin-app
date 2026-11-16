@@ -197,5 +197,10 @@ export function schemaDiagrams(md: MarkdownIt, diagram: (sql: string) => string 
 
 /** Marks a ```mermaid block up as `pre.mermaid`, which the post-render pass turns into a diagram. */
 export function mermaid(md: MarkdownIt): void {
-  fence(md, "mermaid", (token) => `<pre class="mermaid">${md.utils.escapeHtml(token.content)}</pre>\n`);
+  // Past its limit Mermaid draws a tinted box of its own, so the block shows as code with one line that says why.
+  fence(md, "mermaid", (token) =>
+    token.content.length > diagramTextLimit
+      ? `<pre><code class="language-mermaid">${md.utils.escapeHtml(token.content)}</code></pre>\n<p class="schema-diagram-note">This diagram is past the 50,000 characters Mermaid draws.</p>\n`
+      : `<pre class="mermaid">${md.utils.escapeHtml(token.content)}</pre>\n`,
+  );
 }

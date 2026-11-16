@@ -263,6 +263,7 @@ connectReview({
       back,
     ),
   ai: aiEnabled,
+  drawn: (markdown) => sanitize(createMarkdown("commonmark").render(markdown)).trim(),
   explain: (editor, finding, span, done) => runFor(editor, "ai.explainFinding", finding, span, done),
   propose: (editor, finding, span) => runFor(editor, "ai.proposeFix", finding, span),
   target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
@@ -609,6 +610,9 @@ const completion = autocompletion({
   override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates), () => userSnippets), calcNameSource(), choiceSource, schemaSource()],
   icons: false,
   interactionDelay: 0,
+  // A list whose source filters its own rows goes stale on each key until the source runs again, so
+  // Return typed as fast as the letters picked nothing (M18.3). The sources answer at once.
+  activateOnTypingDelay: 0,
   addToOptions: [slashKeycaps],
 });
 const following = followLinks((link) => void post(link));

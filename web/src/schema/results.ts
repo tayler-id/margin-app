@@ -2,10 +2,14 @@ import type { QueryReply } from "../bridge/protocol";
 
 const rows = (count: number): string => `${count.toLocaleString("en-US")} ${count === 1 ? "row" : "rows"}`;
 
-/** Text in a table cell. A backslash goes first, so the one a pipe gains stays its own. */
+/**
+ * Text in a table cell. A backslash goes first, so the one a pipe gains stays its own. A bracket,
+ * a hash, a dollar sign and a backtick are escaped too, so a value never becomes a wikilink, a tag,
+ * math or code in the note (M27-P3-9).
+ */
 function cell(value: string | null): string {
   if (value === null) return "NULL";
-  return value.replaceAll("\\", "\\\\").replaceAll("|", "\\|").replace(/\r\n|\r|\n/g, " ");
+  return value.replaceAll("\\", "\\\\").replace(/[|[#$`]/g, "\\$&").replace(/\r\n|\r|\n/g, " ");
 }
 
 /** The Markdown table Insert Results as Table writes. */

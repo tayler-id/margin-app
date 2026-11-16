@@ -31,7 +31,7 @@ test("a quote in another note than the one it names is not found", () => {
 
 test("a note answers to its path or its name, with or without .md", () => {
   for (const name of ["Roster", "Roster.md", "Team/Roster", "Team/Roster.md"]) {
-    expect(readAnswer(`[[${name}]] "Ada"`, sources)).toEqual([{ kind: "citation", note: name, quote: "Ada", found: true }]);
+    expect(readAnswer(`[[${name}]] "Ada writes"`, sources)).toEqual([{ kind: "citation", note: name, quote: "Ada writes", found: true }]);
   }
 });
 
@@ -48,6 +48,13 @@ test("an answer with no citations is one part", () => {
 });
 
 test("two citations in a row each check", () => {
-  const parts = readAnswer('[[Plan]] "tiers" [[Roster]] "nobody"', sources);
+  const parts = readAnswer('[[Plan]] "tiers start" [[Roster]] "nobody here"', sources);
   expect(parts.filter((part) => part.kind === "citation").map((part) => (part as { found: boolean }).found)).toEqual([true, false]);
+});
+
+// M26-P3-1: a quote of one word is in nearly any note, so it proves nothing, and a word is found whole.
+test("a quote of one word, or one that is only part of a word in the note, is not found", () => {
+  expect(readAnswer('Yes [[Plan]] "Pricing".', sources)[1]).toEqual({ kind: "citation", note: "Plan", quote: "Pricing", found: false });
+  expect(readAnswer('Yes [[Team/Roster]] "a writes the".', sources)[1]).toEqual({ kind: "citation", note: "Team/Roster", quote: "a writes the", found: false });
+  expect(readAnswer('Yes [[Team/Roster]] "Ada writes".', sources)[1]).toEqual({ kind: "citation", note: "Team/Roster", quote: "Ada writes", found: true });
 });
