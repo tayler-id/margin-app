@@ -97,6 +97,31 @@ test("a plugin that does not answer within the limit gives a problem, and its la
   expect(() => host.take(frame.window, { margin: "reply", call: 1, text: "late" })).not.toThrow();
 });
 
+test("a plugin that does not answer within the limit is started again in a new frame, and its other calls end (M32.F3)", async () => {
+  vi.useFakeTimers();
+  const { host, made } = setUp();
+  host.set([spec("wordcount")]);
+  const [first] = made;
+  if (!first) throw new Error("no frame was made");
+  host.take(first.window, { margin: "ready" });
+  const stuck = host.call("wordcount", "command", "count", "x");
+  vi.advanceTimersByTime(1000);
+  const behind = host.call("wordcount", "command", "count", "y");
+  vi.advanceTimersByTime(1000);
+  vi.useRealTimers();
+  expect(await pending(stuck)).toEqual({ problem: "wordcount did not answer within 2 seconds." });
+  expect(await pending(behind)).toEqual({ problem: "wordcount was started again before it answered." });
+  expect([first.removed, made.length, host.ready("wordcount")]).toEqual([true, 2, false]);
+  host.take(first.window, { margin: "ready" });
+  expect(host.ready("wordcount")).toBe(false);
+  const fresh = made[1];
+  if (!fresh) throw new Error("no new frame was made");
+  host.take(fresh.window, { margin: "ready" });
+  const again = host.call("wordcount", "command", "count", "z");
+  host.take(fresh.window, { margin: "reply", call: 3, text: "1" });
+  expect(await again).toEqual({ text: "1" });
+});
+
 test("a plugin that is not on is refused, and turning one off takes its frame away and ends its calls", async () => {
   const { host, made } = setUp();
   expect(await host.call("nope", "command", "count", "x")).toEqual({ problem: "nope is not on." });

@@ -42,10 +42,12 @@ export async function drawPluginBlocks(root: Element, drawers: BlockDrawers, cle
       const key = `${name}\n${language}\n${source}`;
       let html = drawn.get(key);
       if (html === undefined) {
+        // A plugin that had not started never ran, so its block is asked again once it has. One that
+        // timed out is started again before its answer comes, so this is read before the call.
+        const ran = drawers.started(name);
         const answer = await drawers.call(name, "block", language, source);
         if ("problem" in answer) {
-          // A plugin that had not started never ran, so its block is asked again once it has.
-          if (drawers.started(name)) keep(key, null);
+          if (ran) keep(key, null);
           return;
         }
         html = clean(answer.text);

@@ -1,60 +1,58 @@
 // @vitest-environment happy-dom
 import { beforeAll, expect, test, vi } from "vitest";
 
-// M32.31: the shim a plugin's frame loads before the plugin. Here the frame is the test's own
-// window, whose parent is itself, so a reply to the parent lands in the spy.
+// M32.F3: the shim's part in a plugin's frame, which starts the plugin in a module worker and passes
+// messages between the page and the worker. Here the frame is the test's own window, whose parent
+// is itself, so what goes to the parent lands in the spy, and a stand-in Worker keeps what it gets.
 
 const posted = vi.fn();
-interface Shim {
-  command(id: string, run: (text: string) => string | Promise<string>): void;
-  slash(id: string, run: (text: string) => string): void;
-  block(language: string, draw: (text: string) => string): void;
+const made: { url: string; options: unknown; sent: unknown[]; hear?: (event: MessageEvent) => void }[] = [];
+const blobs = new Map<string, Blob>();
+
+class StandInWorker {
+  private readonly made: (typeof made)[number];
+  constructor(url: string, options: unknown) {
+    this.made = { url, options, sent: [] };
+    made.push(this.made);
+  }
+  postMessage(data: unknown): void {
+    this.made.sent.push(data);
+  }
+  addEventListener(type: string, hear: (event: MessageEvent) => void): void {
+    if (type === "message") this.made.hear = hear;
+  }
 }
 
 beforeAll(async () => {
   window.postMessage = posted;
+  const script = document.createElement("script");
+  script.src = "margin-plugin://tidy/.margin/api.js";
+  script.setAttribute("data-main", "margin-plugin://tidy/src/main.js");
+  Object.defineProperty(document, "currentScript", { configurable: true, value: script });
+  Object.assign(globalThis, { Worker: StandInWorker });
+  URL.createObjectURL = (blob: Blob) => {
+    const url = `blob:stand-in/${blobs.size}`;
+    blobs.set(url, blob);
+    return url;
+  };
   await import("./api");
 });
 
-const shim = (): Shim => (globalThis as unknown as { margin: Shim }).margin;
-const call = (data: unknown): void => {
-  window.dispatchEvent(new MessageEvent("message", { source: window, data }));
-};
-const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
-
-test("the shim says the plugin is ready once the frame has loaded", () => {
-  window.dispatchEvent(new Event("load"));
-  expect(posted).toHaveBeenLastCalledWith({ margin: "ready" }, "*");
+test("the frame starts one module worker that imports the shim, then the main file, then says the plugin is ready", async () => {
+  expect(made.map(({ options }) => options)).toEqual([{ type: "module" }]);
+  const [worker] = made;
+  if (!worker) throw new Error("no worker was made");
+  expect(await blobs.get(worker.url)?.text()).toBe(
+    'import("margin-plugin://tidy/.margin/api.js").then(() => import("margin-plugin://tidy/src/main.js")).then(() => postMessage({ margin: "ready" }));\n',
+  );
 });
 
-test("a call reaches the plugin's function for its kind and id, and its text goes back with the call's number", async () => {
-  shim().command("shout", (text) => text.toUpperCase());
-  shim().slash("stamp", () => "stamped");
-  call({ margin: "call", call: 4, kind: "command", id: "shout", text: "quiet words" });
-  await settle();
-  expect(posted).toHaveBeenLastCalledWith({ margin: "reply", call: 4, text: "QUIET WORDS" }, "*");
-  call({ margin: "call", call: 5, kind: "slash", id: "stamp", text: "" });
-  await settle();
-  expect(posted).toHaveBeenLastCalledWith({ margin: "reply", call: 5, text: "stamped" }, "*");
-});
-
-test("a call for nothing the plugin added, or one whose function throws, says so", async () => {
-  shim().command("broken", () => {
-    throw new Error("no");
-  });
-  call({ margin: "call", call: 6, kind: "command", id: "absent", text: "x" });
-  await settle();
-  expect(posted).toHaveBeenLastCalledWith({ margin: "reply", call: 6, failed: "missing" }, "*");
-  call({ margin: "call", call: 7, kind: "command", id: "broken", text: "x" });
-  await settle();
-  expect(posted).toHaveBeenLastCalledWith({ margin: "reply", call: 7, failed: "threw" }, "*");
-});
-
-test("a message from anything but the page, or one that is not a call, is left alone", async () => {
-  posted.mockClear();
-  window.dispatchEvent(new MessageEvent("message", { source: null, data: { margin: "call", call: 8, kind: "command", id: "shout", text: "x" } }));
-  call({ margin: "call", call: 9, kind: "elsewhere", id: "shout", text: "x" });
-  call({ margin: "reply", call: 10, text: "x" });
-  await settle();
-  expect(posted).not.toHaveBeenCalled();
+test("the page's messages go to the worker, the worker's go to the page, and no one else's go anywhere", () => {
+  const [worker] = made;
+  if (!worker?.hear) throw new Error("the frame does not hear its worker");
+  window.dispatchEvent(new MessageEvent("message", { source: window, data: { margin: "call", call: 1 } }));
+  window.dispatchEvent(new MessageEvent("message", { source: null, data: { margin: "call", call: 2 } }));
+  expect(worker.sent).toEqual([{ margin: "call", call: 1 }]);
+  worker.hear(new MessageEvent("message", { data: { margin: "reply", call: 1, text: "x" } }));
+  expect(posted).toHaveBeenLastCalledWith({ margin: "reply", call: 1, text: "x" }, "*");
 });

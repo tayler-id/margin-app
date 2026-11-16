@@ -63,15 +63,16 @@ final class PluginSchemeTests: XCTestCase {
         }
     }
 
-    func testTheFramesPageLoadsTheShimThenTheMainFile() {
+    /// M32.F3: the frame's page loads the shim alone, which starts the main file it names in a worker.
+    func testTheFramesPageLoadsTheShimAndNamesTheMainFile() {
         XCTAssertEqual(
             PluginResource.page(name: "probe", main: "src/main file.js"),
-            #"<!doctype html><meta charset="utf-8"><script src="margin-plugin://probe/.margin/api.js"></script><script type="module" src="margin-plugin://probe/src/main%20file.js"></script>"# + "\n"
+            #"<!doctype html><meta charset="utf-8"><script src="margin-plugin://probe/.margin/api.js" data-main="margin-plugin://probe/src/main%20file.js"></script>"# + "\n"
         )
     }
 
     func testEveryAnswerCarriesTheSandboxAndThePolicy() {
-        XCTAssertEqual(PluginResource.policy(for: "probe"), "sandbox allow-scripts; default-src 'none'; script-src margin-plugin://probe")
+        XCTAssertEqual(PluginResource.policy(for: "probe"), "sandbox allow-scripts; default-src 'none'; script-src margin-plugin://probe; worker-src blob:")
     }
 
     func testAChildFrameMayLoadAPluginsPageAndNothingElse() throws {

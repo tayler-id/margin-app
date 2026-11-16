@@ -96,7 +96,9 @@ export class PluginHost {
     const call = this.next++;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
-        if (this.pending.delete(call)) resolve({ problem: `${name} did not answer within ${this.limitMs / 1000} seconds.` });
+        if (!this.pending.delete(call)) return;
+        resolve({ problem: `${name} did not answer within ${this.limitMs / 1000} seconds.` });
+        this.restart(name);
       }, this.limitMs);
       this.pending.set(call, {
         name,
@@ -108,6 +110,20 @@ export class PluginHost {
       });
       plugin.frame.post({ margin: "call", call, kind, id, text });
     });
+  }
+
+  /** A plugin that did not answer may be stuck in its worker, which only taking its frame away ends (M32.F3). */
+  private restart(name: string): void {
+    const plugin = this.running.get(name);
+    if (!plugin) return;
+    plugin.frame.remove();
+    plugin.frame = this.make(plugin.spec);
+    plugin.ready = false;
+    for (const [call, waiting] of this.pending) {
+      if (waiting.name !== name) continue;
+      this.pending.delete(call);
+      waiting.settle({ problem: `${name} was started again before it answered.` });
+    }
   }
 
   /** One message from a window, taken only when the window is a frame the host made. */

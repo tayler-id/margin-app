@@ -34,14 +34,15 @@ enum PluginResource {
     /// The frame's page, which loads the shim and then the plugin's main file as a module.
     static func page(name: String, main: String) -> String {
         let script = main.split(separator: "/").map { $0.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? String($0) }.joined(separator: "/")
-        return #"<!doctype html><meta charset="utf-8"><script src="margin-plugin://\#(name)/.margin/api.js"></script><script type="module" src="margin-plugin://\#(name)/\#(script)"></script>"# + "\n"
+        // The shim starts the main file in a worker, so a plugin that never returns stops only its own thread (M32.F3).
+        return #"<!doctype html><meta charset="utf-8"><script src="margin-plugin://\#(name)/.margin/api.js" data-main="margin-plugin://\#(name)/\#(script)"></script>"# + "\n"
     }
 
     /// The sandbox gives the frame an opaque origin with no storage and no reach into the page, even
     /// when the page leaves out its own sandbox attribute, and `default-src 'none'` leaves it no
     /// network, images or styles.
     static func policy(for name: String) -> String {
-        "sandbox allow-scripts; default-src 'none'; script-src margin-plugin://\(name)"
+        "sandbox allow-scripts; default-src 'none'; script-src margin-plugin://\(name); worker-src blob:"
     }
 }
 

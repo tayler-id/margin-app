@@ -111,3 +111,16 @@ test("the blocks of one pass are asked at once, not one after another", async ()
   await pass;
   expect(root.querySelectorAll(".plugin-block")).toHaveLength(3);
 });
+
+test("a block whose plugin timed out is kept as failed, though the plugin is started again before its answer comes (M32.F3)", async () => {
+  let running = true;
+  const { asked, drawer } = drawers(() => {
+    running = false;
+    return { problem: "charts did not answer within 2 seconds." };
+  });
+  const restarting: BlockDrawers = { ...drawer, started: () => running };
+  await drawPluginBlocks(preview(fence("chart", "a")), restarting, sanitize);
+  running = true;
+  await drawPluginBlocks(preview(fence("chart", "a")), restarting, sanitize);
+  expect(asked).toEqual(["charts block chart a"]);
+});
