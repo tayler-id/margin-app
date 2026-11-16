@@ -38,6 +38,8 @@ test("a rich paste shows the menu under the caret with Keep Formatting chosen, a
   await expect(menu(page).getByRole("button")).toHaveText(["Keep Formatting", "Clean Markdown", "Plain Text"]);
   await expect(menu(page).locator('[aria-pressed="true"]')).toHaveText("Keep Formatting");
   expect(await noteText(page)).toBe(before + keep);
+  // CodeMirror draws the caret on its next frame, which a loaded machine can put after this read.
+  await expect(page.locator(".cm-cursor").first()).toBeAttached();
   const caret = await page.evaluate(() => {
     const cursor = document.querySelector(".cm-cursor")?.getBoundingClientRect();
     const shown = document.querySelector(".cm-paste-menu")?.getBoundingClientRect();

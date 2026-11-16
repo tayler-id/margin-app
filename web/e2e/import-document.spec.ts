@@ -20,7 +20,7 @@ test("the plain HTML native writes for a rich document becomes Markdown with not
     markdown:
       "# Trip plan\n\nPlain **bold**, *italic*, ~~struck~~, `code` and [the ferry](https://example.com/ferry).\n\n" +
       "- Passports\n- Tickets\n  - Return\n\n1. First\n2. Second\n\n" +
-      "| Day | Place |\n| --- | --- |\n| 1 | Leith Harbour |\n\n" +
+      "| Day | Place |\n| --- | --- |\n| 1 | Leith<br>Harbour |\n\n" +
       "```\nlet a = 1 < 2\n  let b = 2\n```\n\nSee ![](margin-import:0) here.",
     losses: [],
   });

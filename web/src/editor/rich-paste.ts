@@ -82,7 +82,8 @@ function converter(style: PasteStyle): TurndownService {
   });
   service.addRule("tableCell", {
     filter: ["th", "td"],
-    replacement: (content, node) => `${cellPrefix(node)}${content.replace(/\\?\n+/g, " ").replace(/\|/g, "\\|").trim()} |`,
+    // A row is one line, so a cell's line breaks, paragraphs and list items become <br>, as Convert to Table writes a CSV field's (M24.42).
+    replacement: (content, node) => `${cellPrefix(node)}${content.replace(/\\?\n+/g, "\n").trim().replace(/\n/g, "<br>").replace(/\|/g, "\\|")} |`,
   });
   service.addRule("tableRow", {
     filter: "tr",
@@ -152,9 +153,55 @@ function parsed(html: string): HTMLElement {
   return body;
 }
 
+/**
+ * Gives each row a cell for every column (M24.42). A merged cell keeps its text in its first column
+ * and row, and the cells it covered come back empty, so each value stays in its column.
+ */
+function splitMerged(table: HTMLTableElement): void {
+  const rows = [...table.rows];
+  const grid: (HTMLTableCellElement | null)[][] = rows.map(() => []);
+  rows.forEach((row, r) => {
+    let c = 0;
+    for (const cell of [...row.cells]) {
+      while (grid[r]?.[c] !== undefined) c += 1;
+      const across = Math.max(1, cell.colSpan);
+      const down = Math.max(1, cell.rowSpan);
+      for (let dr = 0; dr < down && r + dr < rows.length; dr += 1) {
+        for (let dc = 0; dc < across; dc += 1) {
+          const line = grid[r + dr];
+          if (line) line[c + dc] = dr === 0 && dc === 0 ? cell : null;
+        }
+      }
+      c += across;
+    }
+  });
+  const width = Math.max(0, ...grid.map((line) => line.length));
+  rows.forEach((row, r) => {
+    const tag = r === 0 ? "th" : "td";
+    for (let c = 0; c < width; c += 1) row.append(grid[r]?.[c] ?? row.ownerDocument.createElement(tag));
+  });
+}
+
 function turned(body: HTMLElement, style: PasteStyle): string {
+  for (const table of body.querySelectorAll("table")) splitMerged(table);
   shared[style] ??= converter(style);
   return shared[style].turndown(body);
+}
+
+/** What a pasted table held that a Markdown table cannot (M24.42), as the notice that says so, or null. */
+export function tableNotice(html: string): string | null {
+  const cells = [...parsed(html).querySelectorAll("th, td")];
+  const said: string[] = [];
+  if (cells.some((cell) => (cell as HTMLTableCellElement).colSpan > 1 || (cell as HTMLTableCellElement).rowSpan > 1)) said.push("This table needs HTML to keep its merged cells, so Margin split them.");
+  if (cells.some((cell) => cell.querySelector("ul, ol, pre, table, blockquote"))) said.push("This table needs HTML to keep the lists, code or tables in its cells, so Margin wrote them as lines.");
+  return said.length === 0 ? null : said.join(" ");
+}
+
+let notice: (text: string) => void = () => {};
+
+/** Lets rich paste show its notices in the page's toast. */
+export function connectRichPaste(host: { notice(text: string): void }): void {
+  notice = host.notice;
 }
 
 /**
@@ -192,6 +239,8 @@ export const richPaste = EditorView.domEventHandlers({
     if (markdown === null || markdown.trim() === "") return false;
     const plain = event.clipboardData?.getData("text/plain") || (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "");
     insertPaste(view, markdown, { chosen: "keep", texts: { keep: markdown, clean: htmlToMarkdown(html, "clean") ?? markdown, plain } });
+    const said = tableNotice(html);
+    if (said !== null) notice(said);
     return true;
   },
 });

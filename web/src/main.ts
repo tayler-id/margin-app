@@ -46,7 +46,7 @@ import { defaultDialect, parseDialect } from "./schema/dialects";
 import { imageInput } from "./editor/images";
 import { urlPaste } from "./editor/paste";
 import { pasteMenu } from "./editor/paste-menu";
-import { richPaste } from "./editor/rich-paste";
+import { connectRichPaste, richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
 import { connectTables } from "./editor/table-convert";
@@ -228,6 +228,7 @@ connectSlides({
   notice: (text) => showToast(text),
 });
 connectImageText({ notice: (text) => showToast(text) });
+connectRichPaste({ notice: (text) => showToast(text) });
 connectSchemaNames({ notice: (text) => showToast(text) });
 connectAbbreviations({ notice: (text) => showToast(text) });
 connectSchemaCopy({

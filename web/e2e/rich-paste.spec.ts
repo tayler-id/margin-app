@@ -91,7 +91,7 @@ test("GitHub tables, highlighted code and task lists paste as GFM", async ({ pag
       "| Key | Action |",
       "| --- | --: |",
       "| `⌘K` | Link |",
-      "| a\\|b | Pipe inside |",
+      "| a\\|b | Pipe<br>inside |",
       "",
       "```js",
       "const x = 1;",
