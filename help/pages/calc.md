@@ -14,7 +14,7 @@ Write arithmetic in plain words and Margin shows the answer at the right of each
 Margin works out lines only inside a calculation, so a list item such as `1. Buy milk` or a date such as `2026-11-03` elsewhere in your notes stays as it is. Start one in either of these ways:
 
 - Add a ` ```calc ` block. Type `/` and choose [Calc block](slash-menu.md#insert-a-block-from-the-slash-menu), or type the fence yourself. Margin works out every line in the block.
-- Add `calc: true` to a note's [front matter](properties-and-bases.md#edit-a-notes-properties). Margin works out every line from the end of the front matter to the end of the note, except tables, HTML and other code blocks.
+- Add `calc: true` to a note's [front matter](properties-and-bases.md#write-front-matter). Margin works out every line from the end of the front matter to the end of the note, except tables, HTML and other code blocks. In Margin 0.1.6 and later, Turn On Math for This Note in the palette (⇧⌘P) writes it for you, and Turn Off Math for This Note takes it out.
 
 A ` ```math ` block is still [LaTeX math](preview.md#write-math), not a calculation.
 

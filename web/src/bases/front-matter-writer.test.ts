@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { removeProperty, setProperty, type TextEdit } from "./front-matter-writer";
+import { frontMatterPlace, removeProperty, setProperty, type TextEdit } from "./front-matter-writer";
 import { propertiesOf, type PropertyValue } from "./properties";
 
 const apply = (text: string, edit: TextEdit | null): string => (edit ? text.slice(0, edit.from) + edit.insert + text.slice(edit.to) : text);
@@ -138,4 +138,15 @@ describe("the writer fixtures native shares", () => {
     const edit = op === "set" && value ? setProperty(text, key, value) : removeProperty(text, key);
     expect(edit ? apply(text, edit) : null).toBe(expected);
   });
+});
+
+// The owner typed --- at the top of a note on 2026-11-15 and got a rule, since one --- is a rule until
+// its closing line is there. Add Front Matter writes both lines and leaves the caret between them.
+it("Add Front Matter writes a block at the top with the caret inside, or goes to the end of the block a note has", () => {
+  expect(frontMatterPlace("")).toEqual({ edit: { from: 0, to: 0, insert: "---\n\n---\n" }, caret: 4 });
+  expect(frontMatterPlace("# Pancakes\n")).toEqual({ edit: { from: 0, to: 0, insert: "---\n\n---\n\n" }, caret: 4 });
+  expect(frontMatterPlace("# Pancakes\r\n")).toEqual({ edit: { from: 0, to: 0, insert: "---\r\n\r\n---\r\n\r\n" }, caret: 5 });
+  expect(frontMatterPlace("---\ntags: [a]\n---\n# X\n")).toEqual({ edit: null, caret: 13 });
+  expect(frontMatterPlace("---\n---\n# X\n")).toEqual({ edit: { from: 4, to: 4, insert: "\n" }, caret: 4 });
+  expect(frontMatterPlace("+++\ntitle = \"X\"\n+++\n")).toEqual({ edit: null, caret: 4 });
 });

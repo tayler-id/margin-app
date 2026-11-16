@@ -21,6 +21,36 @@ tags: [work, work/launch]
 
 A tag can hold others under it with a slash, such as `#work/launch`. The Obsidian and All [flavors](flavors.md#what-each-flavor-reads) draw tags in the text.
 
+## Write front matter
+
+Front matter is a block of settings at the very top of a note, between two `---` lines, one `key: value` per line:
+
+```
+---
+calc: true
+status: draft
+---
+```
+
+Nothing may come before the first `---`, not even an empty line, and the block needs both lines. One `---` on its own is a [rule](formatting.md), not front matter.
+
+In Margin 0.1.6 and later, press ⇧⌘P and choose Add Front Matter. Margin writes both lines at the top of the note and puts the caret between them, or puts it at the end of the front matter the note has. Type a key, a colon, a space and the value.
+
+Margin reads these keys itself:
+
+| Key | What it does |
+| --- | --- |
+| `calc: true` | Works out every line of the note as [math](calc.md#start-a-calculation) |
+| `sql: postgresql 16` | Sets the dialect of the note's [SQL blocks](schema-blocks.md#choose-the-dialect) |
+| `connection: staging` | Names the [database](databases.md) the note's SQL runs against |
+| `flavor: github` | Sets the [Markdown flavor](flavors.md) |
+| `ai: false` | Keeps the note out of [AI](ai.md) |
+| `tags: [recipes, home]` | Tags the note |
+| `cover: true` | Starts a PDF [export](export.md) with a cover page |
+| `$schema: schemas/post.yaml` | Names the schema [Check Front Matter](checks.md#check-front-matter-against-a-schema) uses |
+
+Any other key, such as `status: draft`, is a property of your own, which search, bases and the Properties panel read.
+
 ## Edit a note's properties
 
 1. Open the note.

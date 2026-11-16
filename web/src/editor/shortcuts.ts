@@ -18,6 +18,7 @@ import { editImageText } from "./image-text";
 import { showLineBreaks } from "./line-ends";
 import { closeOutline, openOutline } from "./outline";
 import { showCheatSheet } from "./cheat-sheet";
+import { frontMatterPlace, removeProperty, setProperty, type TextEdit } from "../bases/front-matter-writer";
 import { clearReferences, findReferences, goToDefinition } from "./schema-names";
 import { expandAbbreviationOrSay } from "./abbrev";
 import { copyAsDBML, copyAsDictionary, copyAsMySQL, copyAsSQLite } from "./schema-copy";
@@ -84,6 +85,12 @@ const editing =
     !view.state.readOnly && command(view);
 
 /** What each command in the table runs. Rows of the table that are not here are gestures. */
+/** Writes one front matter key's edit as one step of undo, as the Properties panel does. */
+function writeKey(view: EditorView, edit: TextEdit | null): boolean {
+  if (edit) view.dispatch({ changes: edit, userEvent: "input.properties" });
+  return true;
+}
+
 const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> = {
   // In a table Enter goes down a row, which comes before a list or quote that the table sits in.
   "editor.continueList": { run: editing((view) => enterInTable(view) || continueList(view)), preventDefault: false },
@@ -113,6 +120,16 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.outline": { run: openOutline },
   "editor.cheatSheetSchema": { run: (view) => (showCheatSheet("schema", () => view.focus()), true) },
   "editor.cheatSheetMath": { run: (view) => (showCheatSheet("math", () => view.focus()), true) },
+  "editor.addFrontMatter": {
+    run: (view) => {
+      const place = frontMatterPlace(view.state.doc.toString());
+      view.dispatch({ changes: place.edit ?? [], selection: { anchor: place.caret }, scrollIntoView: true, userEvent: "input.properties" });
+      view.focus();
+      return true;
+    },
+  },
+  "editor.mathOn": { run: (view) => writeKey(view, setProperty(view.state.doc.toString(), "calc", { bool: true })) },
+  "editor.mathOff": { run: (view) => writeKey(view, removeProperty(view.state.doc.toString(), "calc")) },
   "editor.newTab": { run: tabCommands.newTab },
   "editor.pinReference": { run: pinReference },
   "editor.openTasks": { run: openTasks },

@@ -171,6 +171,23 @@ function flowEnd(text: string): number {
 }
 
 /** What a typed value reads as: a number or a day by its shape, and otherwise text. */
+/**
+ * Add Front Matter's edit and where the caret goes after it. A note with none gains an empty block
+ * at its top, both lines, since one `---` alone is a rule, and the caret goes inside. A note with
+ * front matter keeps it, and the caret goes to the end of its last line, where the next key is typed.
+ */
+export function frontMatterPlace(text: string): { edit: TextEdit | null; caret: number } {
+  const front = frontOf(text);
+  if (front === "toml") return { edit: null, caret: text.indexOf("\n") + 1 };
+  if (front) {
+    const last = front.lines.at(-1);
+    return last ? { edit: null, caret: last.end } : { edit: { from: front.close, to: front.close, insert: front.newline }, caret: front.close };
+  }
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const gap = text === "" || text.startsWith(newline) ? "" : newline;
+  return { edit: { from: 0, to: 0, insert: `---${newline}${newline}---${newline}${gap}` }, caret: 3 + newline.length };
+}
+
 export function typed(text: string): PropertyValue {
   const trimmed = text.trim();
   if (/^-?\d+(\.\d+)?$/.test(trimmed)) return { number: Number(trimmed) };
