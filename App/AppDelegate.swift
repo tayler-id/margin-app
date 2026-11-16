@@ -1159,6 +1159,20 @@ import OSLog
         help.show(slug)
     }
 
+    /// Open Schema Settings (M39.4): the folder's `.margin/schema.json` in a sheet over the panel.
+    @objc func openSchemaSettings(_ sender: Any?) {
+        Task { @MainActor [model, panel, editor] in
+            do {
+                let text = try await model.schemaSettings()
+                if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+                guard let edited = await SchemaSettingsSheet.ask(text, over: panel.panel) else { return }
+                try await model.saveSchemaSettings(edited)
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
+            }
+        }
+    }
+
     @objc func openNotesFolder(_ sender: Any?) {
         model.openNotesFolder()
     }
@@ -1228,6 +1242,7 @@ extension AppDelegate: NSMenuItemValidation {
             // It takes hidden syntax a step further, so it waits on it.
             return settings.hideSyntax
         }
+        if menuItem.action == #selector(openSchemaSettings(_:)) { return model.folder != nil }
         if menuItem.action == #selector(toggleFocusMode(_:)) { menuItem.state = settings.focusMode ? .on : .off }
         if menuItem.action == #selector(toggleTypewriter(_:)) { menuItem.state = settings.typewriter ? .on : .off }
         if menuItem.action == #selector(toggleAuthorship(_:)) { menuItem.state = showsAuthorship ? .on : .off }

@@ -1250,6 +1250,24 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.hooks(file))
     }
 
+    struct NoFolder: LocalizedError {
+        var errorDescription: String? { "Choose a notes folder first." }
+    }
+
+    /// The folder's `.margin/schema.json` for Open Schema Settings (M39.4), made with the defaults
+    /// when the folder has none. It is not a note, so the list never shows it.
+    func schemaSettings() async throws -> String {
+        guard let folder else { throw NoFolder() }
+        return try await Task.detached { try NoteSchemaFile.openForEditing(root: folder) }.value
+    }
+
+    /// Writes the edited file and sends it to the page now, without waiting for the folder watcher.
+    func saveSchemaSettings(_ text: String) async throws {
+        guard let folder else { throw NoFolder() }
+        try await Task.detached { try NoteSchemaFile.save(text, root: folder) }.value
+        await sendSchemaConfig()
+    }
+
     /// The folder's `.margin/schema.json`, for the page to read. A page that just reloaded holds none.
     func sendSchemaConfig(reloaded: Bool = false) async {
         if reloaded { schemaSent = SnippetsFile() }

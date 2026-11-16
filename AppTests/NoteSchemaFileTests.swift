@@ -143,6 +143,86 @@ final class NoteSchemaFileTests: XCTestCase {
         XCTAssertEqual(schemaSent(editor), [.schemaConfig(SnippetsFile(text: "new"))], "the read that began first is dropped")
     }
 
+    /// The file Open Schema Settings writes into a folder that has none (M39.4), as the docs show it.
+    private let defaults = """
+    {
+      "version": 1,
+      "naming": {
+        "pk": "pk_{table}",
+        "fk": "fk_{table}_{column}",
+        "unique": "uq_{table}_{column}",
+        "index": "idx_{table}_{column}",
+        "check": "ck_{table}_{rule}"
+      },
+      "groups": {}
+    }
+
+    """
+
+    private func text(of url: URL) throws -> String {
+        String(decoding: try Data(contentsOf: url), as: UTF8.self)
+    }
+
+    func testOpenSchemaSettingsMakesTheFileWithTheDefaultsWhenTheFolderHasNoneAndKeepsItOutOfTheList() async throws {
+        let bare = FileManager.default.temporaryDirectory.appendingPathComponent("NoteSchemaFileTests-\(UUID().uuidString)").resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: bare, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: bare) }
+        try Data("# Plan\n".utf8).write(to: bare.appendingPathComponent("Plan.md"))
+        let model = model(FakeEditor(), at: bare)
+        try await model.choose(bare, remember: false)
+        await model.stopWatching()
+        let opened = try await model.schemaSettings()
+        XCTAssertEqual(opened, defaults)
+        XCTAssertEqual(try text(of: file(in: bare)), defaults)
+        await model.apply(FolderEvents(paths: [], rescan: true))
+        XCTAssertEqual(model.noteIDs.map(\.relativePath), ["Plan.md"], "the note list never holds the settings file")
+    }
+
+    func testOpenSchemaSettingsShowsAFileThatIsThereWithoutWritingOverIt() async throws {
+        let mine = #"{"version": 1, "naming": {"pk": "{table}_pkey"}}"# + "\n"
+        let root = try root(mine)
+        let model = model(FakeEditor(), at: root)
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        let opened = try await model.schemaSettings()
+        XCTAssertEqual(opened, mine)
+        XCTAssertEqual(try text(of: file(in: root)), mine)
+    }
+
+    func testSavingTheSettingsWritesTheFileAndThePageUsesItAtOnce() async throws {
+        let root = try root(good)
+        let editor = FakeEditor()
+        let model = model(editor, at: root)
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        editor.sent.removeAll()
+        let changed = #"{"version": 1, "naming": {"index": "ix_{table}_{column}"}}"#
+        try await model.saveSchemaSettings(changed)
+        XCTAssertEqual(try text(of: file(in: root)), changed)
+        XCTAssertEqual(schemaSent(editor), [.schemaConfig(SnippetsFile(text: changed))], "sent with the watcher stopped, so the save itself sends it")
+        try await model.saveSchemaSettings("{ not json")
+        XCTAssertEqual(schemaSent(editor).last, .schemaConfig(SnippetsFile(text: "{ not json")), "the page says what is wrong with a bad file")
+    }
+
+    func testTheSettingsSheetEditsPlainTextWithStraightQuotes() {
+        let (_, view) = SchemaSettingsSheet.editor(for: good)
+        XCTAssertEqual(view.string, good)
+        XCTAssertFalse(view.isRichText)
+        XCTAssertFalse(view.isAutomaticQuoteSubstitutionEnabled, "a curly quote would break the JSON")
+        XCTAssertFalse(view.isAutomaticDashSubstitutionEnabled)
+        XCTAssertFalse(view.isAutomaticTextReplacementEnabled)
+    }
+
+    /// The owner opened the sheet on 2026-11-15 and saw only the defaults, with `"groups": {}` and
+    /// nothing saying what goes there. The sheet says what each part does and shows a group.
+    func testTheSettingsSheetSaysWhatNamingAndGroupsHold() {
+        let (alert, view) = SchemaSettingsSheet.alert(for: good)
+        XCTAssertEqual(alert.messageText, "Schema Settings")
+        XCTAssertEqual(alert.informativeText, "naming sets the names Margin gives keys and indexes. groups holds your own column shortcuts, such as \"soft_delete\": [\"deleted_at timestamp\"], which +soft_delete then adds to a table. Margin uses the file when you click Save.")
+        XCTAssertEqual(alert.buttons.map(\.title), ["Save", "Cancel"])
+        XCTAssertEqual(view.string, good)
+    }
+
     /// Counts calls from any thread, for a reader a test swaps in.
     private final class Calls: @unchecked Sendable {
         private let lock = NSLock()

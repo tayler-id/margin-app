@@ -17,6 +17,25 @@ test("with no file the names are the ones the sql snippets have used since M18.2
   expect(schemaConfigFrom({})).toEqual({ config: defaults });
 });
 
+// What Open Schema Settings writes into a folder with no file (M39.4), NoteSchemaFile.defaultText in native.
+const written = `{
+  "version": 1,
+  "naming": {
+    "pk": "pk_{table}",
+    "fk": "fk_{table}_{column}",
+    "unique": "uq_{table}_{column}",
+    "index": "idx_{table}_{column}",
+    "check": "ck_{table}_{rule}"
+  },
+  "groups": {}
+}
+`;
+
+test("the file Open Schema Settings writes gives the defaults and no notice", () => {
+  expect(schemaConfigFrom({ text: written })).toEqual({ config: defaultSchemaConfig });
+  expect(statedNaming(written)).toEqual(defaultSchemaConfig.naming);
+});
+
 test("a good file's naming and groups are read as written", () => {
   const file = {
     version: 1,

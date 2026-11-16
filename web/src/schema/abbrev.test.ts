@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { expandSnippet } from "../snippets/expand";
 import { abbrevFaults, abbrevFixtures } from "./abbrev-fixtures";
 import { abbrevIn, longestAbbrev, parseAbbrev, previewAbbrev, printAbbrev } from "./abbrev";
-import { defaultSchemaConfig, type SchemaConfig } from "./config";
+import { defaultSchemaConfig, parseSchemaConfig, type SchemaConfig } from "./config";
 
 const values = { TITLE: "", DATE: "", TIME: "", CLIPBOARD: "" };
 
@@ -144,4 +144,11 @@ test("a preview is the expansion line by line, by the settings, or the fault and
   expect(previewAbbrev("table:users>id:uuid.pk+stamps", config)).toEqual({ lines: ["CREATE TABLE users (", "  id uuid,", "  made_at timestamptz,", "  CONSTRAINT users_pkey PRIMARY KEY (id)", ");"] });
   expect(previewAbbrev("table:users>id:uuid.pk+audit", config)).toEqual({ error: "No group is named audit. A column needs a type, as in audit:uuid.", at: 23 });
   expect(previewAbbrev("table:users>id:", defaultSchemaConfig)).toEqual({ error: "A type goes here.", at: 15 });
+});
+
+test("the group the Schema Settings sheet shows as an example works once saved in the file", () => {
+  const file = parseSchemaConfig('{ "version": 1, "groups": { "soft_delete": ["deleted_at timestamp"] } }');
+  if (!("config" in file)) throw new Error(`the example file has a problem: ${file.problem}`);
+  const found = expanded("table:posts>id:uuid.pk+soft_delete", file.config);
+  expect("error" in found ? found : found.text).toBe(["CREATE TABLE posts (", "  id uuid,", "  deleted_at timestamp,", "  CONSTRAINT pk_posts PRIMARY KEY (id)", ");"].join("\n"));
 });

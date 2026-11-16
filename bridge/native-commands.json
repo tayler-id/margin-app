@@ -15,6 +15,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Margin",
+    "id" : "native.openSchemaSettings",
+    "place" : "panel",
+    "title" : "Open Schema Settings"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "q",
         "mods" : [

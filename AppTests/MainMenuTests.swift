@@ -75,6 +75,14 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(NativeCommands.all().filter { $0.title == "Margin Help" }.map(\.id), ["native.showHelp"])
     }
 
+    /// M39.4: Open Schema Settings sits in the app menu under Settings…, so the palette lists it.
+    func testOpenSchemaSettingsIsAMenuItemThePaletteLists() throws {
+        let app = try XCTUnwrap(MainMenu.make().items.first?.submenu)
+        XCTAssertEqual(app.items.map(\.title), ["Settings…", "Open Schema Settings", "", "Quit Margin"])
+        XCTAssertEqual(app.items[1].action, #selector(AppDelegate.openSchemaSettings(_:)))
+        XCTAssertEqual(NativeCommands.all().filter { $0.title == "Open Schema Settings" }.map(\.id), ["native.openSchemaSettings"])
+    }
+
     /// ⌘, opens Settings from the app menu.
     func testCommandCommaOpensSettings() throws {
         let app = try XCTUnwrap(MainMenu.make().items.first?.submenu)
