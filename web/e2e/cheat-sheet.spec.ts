@@ -79,3 +79,14 @@ test("the Bases sheet opens from the palette and says what a filter test does", 
   await expect(row.locator(".cheat-said")).toHaveText('file.inFolder("Projects")');
   await expect(row.locator("span.cheat-gives")).toHaveText("A note sits in that folder or one inside it.");
 });
+
+test("the Search Filters sheet opens from the palette and says what a filter finds", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Sheet.md", epoch: 1, text: "Words\n", profile: "all", selection: { anchor: 0, head: 0 } });
+  await receive(page, { type: "runCommand", name: "editor.cheatSheetSearch" });
+  const sheet = page.getByRole("dialog", { name: "Search Filters Cheat Sheet" });
+  await sheet.getByRole("searchbox", { name: "Filter" }).fill("7d");
+  const row = sheet.locator(".cheat-row").first();
+  await expect(row.locator(".cheat-said")).toHaveText("modified:7d");
+  await expect(row.locator("span.cheat-gives")).toHaveText("Changed in the last 7 days, today included");
+});

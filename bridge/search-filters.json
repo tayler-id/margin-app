@@ -1,0 +1,152 @@
+{
+  "note": "The Search Filters Cheat Sheet's rows. SearchFilterSheetTests parses each with the real Query, on 2026-11-15 in UTC, with status and owner as property names, and checks what it makes.",
+  "rows": [
+    {
+      "section": "Tags and properties",
+      "said": "tag:work",
+      "gives": "Notes tagged work, or with a tag inside it such as work/launch",
+      "makes": [
+        "tag work"
+      ]
+    },
+    {
+      "section": "Tags and properties",
+      "said": "tag:#work",
+      "gives": "The same, written with the #",
+      "makes": [
+        "tag work"
+      ]
+    },
+    {
+      "section": "Tags and properties",
+      "said": "status:draft",
+      "gives": "Notes whose status property is draft. Any property some note has works",
+      "makes": [
+        "property status draft"
+      ]
+    },
+    {
+      "section": "Tags and properties",
+      "said": "owner:\"Ada Lovelace\"",
+      "gives": "A value with spaces, in quotes",
+      "makes": [
+        "property owner ada lovelace"
+      ]
+    },
+    {
+      "section": "Dates",
+      "said": "modified:today",
+      "gives": "Changed today",
+      "makes": [
+        "modified 2026-11-15..2026-11-16"
+      ]
+    },
+    {
+      "section": "Dates",
+      "said": "modified:yesterday",
+      "gives": "Changed yesterday",
+      "makes": [
+        "modified 2026-11-14..2026-11-15"
+      ]
+    },
+    {
+      "section": "Dates",
+      "said": "modified:7d",
+      "gives": "Changed in the last 7 days, today included",
+      "makes": [
+        "modified 2026-11-09..2026-11-16"
+      ]
+    },
+    {
+      "section": "Dates",
+      "said": "created:2026-11",
+      "gives": "Made in November 2026. A year or a day works too",
+      "makes": [
+        "created 2026-11-01..2026-12-01"
+      ]
+    },
+    {
+      "section": "Dates",
+      "said": "created:>2026-01-01",
+      "gives": "Made after January 1, 2026. Also <, <= and >=",
+      "makes": [
+        "created 2026-01-02..*"
+      ]
+    },
+    {
+      "section": "Dates",
+      "said": "modified:2026-01..2026-03",
+      "gives": "Changed from January through March 2026",
+      "makes": [
+        "modified 2026-01-01..2026-04-01"
+      ]
+    },
+    {
+      "section": "What a note holds",
+      "said": "kind:todo",
+      "gives": "Notes with an open task. kind:done for notes whose tasks are all done",
+      "makes": [
+        "kind todo"
+      ]
+    },
+    {
+      "section": "What a note holds",
+      "said": "kind:images",
+      "gives": "Notes with an image. Also kind:files and kind:attachments",
+      "makes": [
+        "kind images"
+      ]
+    },
+    {
+      "section": "What a note holds",
+      "said": "kind:code",
+      "gives": "Notes with a code block",
+      "makes": [
+        "kind code"
+      ]
+    },
+    {
+      "section": "What a note holds",
+      "said": "kind:links",
+      "gives": "Notes that link to another note",
+      "makes": [
+        "kind links"
+      ]
+    },
+    {
+      "section": "Words",
+      "said": "\"the exact words\"",
+      "gives": "The words together, in this order",
+      "makes": [
+        "phrase"
+      ]
+    },
+    {
+      "section": "Words",
+      "said": "/\\d{4}-\\d{2}/",
+      "gives": "A regular expression, between slashes",
+      "makes": [
+        "pattern"
+      ]
+    },
+    {
+      "section": "Words",
+      "said": "#Budget",
+      "gives": "Headings that hold the words, across every note",
+      "makes": [
+        "headings",
+        "word"
+      ]
+    },
+    {
+      "section": "Words",
+      "said": "tag:work kind:todo plan",
+      "gives": "Filters and words together. A note must meet them all",
+      "makes": [
+        "tag work",
+        "kind todo",
+        "word"
+      ]
+    }
+  ]
+}

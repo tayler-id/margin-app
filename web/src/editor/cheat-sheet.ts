@@ -4,6 +4,7 @@ import { emmetFixtures, type EmmetFixture } from "../emmet/fixtures";
 import { chordCaps } from "../commands/keys";
 import { editorCommands } from "../commands/table";
 import { abbrevFixtures } from "../schema/abbrev-fixtures";
+import searchFilters from "../../../bridge/search-filters.json";
 import { markdownSections } from "./markdown-cheat";
 import { slashItems } from "./slash";
 
@@ -29,7 +30,7 @@ function varies(example: CalcExample): string | undefined {
   return undefined;
 }
 
-export type CheatKind = "schema" | "math" | "emmet" | "markdown" | "slash" | "bases";
+export type CheatKind = "schema" | "math" | "emmet" | "markdown" | "slash" | "bases" | "search";
 
 const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "HTML", jsx: "JSX and TSX", css: "CSS" };
 
@@ -41,6 +42,10 @@ const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "
 export function cheatSections(kind: CheatKind): CheatSection[] {
   if (kind === "schema") {
     return [{ title: "Abbreviations", rows: abbrevFixtures.map(({ rule, abbreviation, sql }) => ({ said: abbreviation, gives: sql, note: plainText(rule) })) }];
+  }
+  if (kind === "search") {
+    const titles = [...new Set(searchFilters.rows.map(({ section }) => section))];
+    return titles.map((title) => ({ title, rows: searchFilters.rows.filter(({ section }) => section === title).map(({ said, gives }) => ({ said, gives })) }));
   }
   if (kind === "bases") {
     const places = { Base: "In a base", View: "In a view", Test: "In a filter", Note: "In a note" } as const;
@@ -116,7 +121,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
-const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations", markdown: "Markdown", slash: "Slash Menu", bases: "Bases" } as const;
+const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations", markdown: "Markdown", slash: "Slash Menu", bases: "Bases", search: "Search Filters" } as const;
 const hints = {
   schema: "Nothing needs setting up. Type one on a line of a ```sql block and press Tab, and ⌘Z brings the abbreviation back.",
   math: "Type one line at a time in a ```calc block or a note with calc: true. The answer shows at the right.",
@@ -124,6 +129,7 @@ const hints = {
   markdown: "Type these anywhere in a note. The preview, ⌘2 or ⌘3, shows what they make.",
   slash: "Type / and part of a name, then press Return. Your own snippets show in the menu too, under Snippets.",
   bases: "Write a base in a ```base block or a .base file. Its views read the front matter of your notes.",
+  search: "Type these in the search field above the note list. Put several together to narrow the list.",
 } as const;
 
 /**
@@ -158,9 +164,9 @@ export function showCheatSheet(kind: CheatKind, restore: () => void): void {
       const part = element("section", "");
       part.append(element("h3", "", section.title));
       for (const row of section.rows) {
-        const line = element("div", kind === "math" || kind === "markdown" || kind === "bases" ? "cheat-row" : "cheat-row cheat-block");
+        const line = element("div", kind === "math" || kind === "markdown" || kind === "bases" || kind === "search" ? "cheat-row" : "cheat-row cheat-block");
         line.append(element("code", "cheat-said", row.said));
-        if (row.gives) line.append(element(kind === "math" || kind === "markdown" || kind === "bases" ? "span" : "pre", "cheat-gives", row.gives));
+        if (row.gives) line.append(element(kind === "math" || kind === "markdown" || kind === "bases" || kind === "search" ? "span" : "pre", "cheat-gives", row.gives));
         if (row.note) line.append(element("span", "cheat-note", row.note));
         part.append(line);
       }
