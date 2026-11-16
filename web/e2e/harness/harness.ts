@@ -11,7 +11,7 @@ Object.assign(window, {
     if (!preview) throw new Error("no #preview element");
     forgetPluginBlocks();
     preview.innerHTML = `<pre><code class="language-chart">${source}</code></pre>`;
-    await drawPluginBlocks(preview, { drawer: () => "charts", call: () => Promise.resolve({ text: drawing }) }, sanitize);
+    await drawPluginBlocks(preview, { drawer: () => "charts", started: () => true, call: () => Promise.resolve({ text: drawing }) }, sanitize);
     const block = preview.querySelector(".plugin-block");
     if (!block) throw new Error("the plugin's block was not drawn");
     return block.innerHTML;

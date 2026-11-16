@@ -84,6 +84,11 @@ export class PluginHost {
     return [...this.running.values()].map(({ spec }) => spec);
   }
 
+  /** Whether a plugin that is on has said it is ready. */
+  ready(name: string): boolean {
+    return this.running.get(name)?.ready ?? false;
+  }
+
   call(name: string, kind: PluginCallKind, id: string, text: string): Promise<PluginAnswer> {
     const plugin = this.running.get(name);
     if (!plugin) return Promise.resolve({ problem: `${name} is not on.` });

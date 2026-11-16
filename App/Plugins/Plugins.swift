@@ -62,6 +62,12 @@ enum PluginFolder {
     /// The fenced blocks Margin draws itself: Mermaid, a schema's diagram, KaTeX, calc's answers and a base.
     static let drawn: Set<String> = ["mermaid", "sql", "math", "calc", "base"]
 
+    /// Whether a batch of folder events names the plugins folder or anything in it, so the page and
+    /// Settings hear of a plugin whose manifest broke, or one added or taken away (M32.F2).
+    static func touched(_ paths: [String]) -> Bool {
+        paths.contains { $0.contains("/.margin/plugins/") || $0.hasSuffix("/.margin/plugins") }
+    }
+
     static func list(in notesRoot: URL) -> [PluginListing] {
         let base = notesRoot.appendingPathComponent(".margin/plugins", isDirectory: true)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: base.path) else { return [] }
@@ -91,6 +97,8 @@ enum PluginFolder {
         if manifest.version.wholeMatch(of: /[0-9]+\.[0-9]+\.[0-9]+/) == nil { return "Its version is \(manifest.version), not three numbers such as 1.2.3." }
         let outside = "Its main file \(manifest.main) is outside its folder."
         if manifest.main.hasPrefix("/") || manifest.main.split(separator: "/").contains("..") { return outside }
+        // Native serves no hidden part of a plugin's folder, so such a main file could never start.
+        if manifest.main.split(separator: "/").contains(where: { $0.hasPrefix(".") }) { return "Its main file \(manifest.main) is hidden or in a hidden folder, and Margin serves neither." }
         let main = folder.appendingPathComponent(manifest.main)
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: main.path, isDirectory: &isDirectory), !isDirectory.boolValue else { return "Its main file \(manifest.main) is not there." }

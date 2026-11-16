@@ -88,6 +88,28 @@ final class PluginsTests: XCTestCase {
         XCTAssertEqual(PluginFolder.list(in: notes).first?.problem, "Its main file main.js is outside its folder.")
     }
 
+    /// M32.F2: native serves no hidden part of a plugin's folder, so a main file in one could be turned on and never start.
+    func testAMainFileThatIsHiddenOrInAHiddenFolderIsRefused() throws {
+        let tucked = try plugin("tucked", manifest: #"{"name": "tucked", "version": "1.0.0", "main": ".lib/main.js"}"#, main: nil)
+        try FileManager.default.createDirectory(at: tucked.appendingPathComponent(".lib"), withIntermediateDirectories: true)
+        try Data("export {};\n".utf8).write(to: tucked.appendingPathComponent(".lib/main.js"))
+        try plugin("dotted", manifest: #"{"name": "dotted", "version": "1.0.0", "main": ".main.js"}"#, main: ".main.js")
+        let shown = try plugin("shown", manifest: #"{"name": "shown", "version": "1.0.0", "main": "lib/main.js"}"#, main: nil)
+        try FileManager.default.createDirectory(at: shown.appendingPathComponent("lib"), withIntermediateDirectories: true)
+        try Data("export {};\n".utf8).write(to: shown.appendingPathComponent("lib/main.js"))
+        let found = Dictionary(uniqueKeysWithValues: PluginFolder.list(in: notes).map { ($0.name, $0.problem) })
+        XCTAssertEqual(found["tucked"] ?? nil, "Its main file .lib/main.js is hidden or in a hidden folder, and Margin serves neither.")
+        XCTAssertEqual(found["dotted"] ?? nil, "Its main file .main.js is hidden or in a hidden folder, and Margin serves neither.")
+        XCTAssertEqual(found["shown"] ?? "missing", nil)
+    }
+
+    /// M32.F2: an event in the plugins folder sends the plugins again, so one whose manifest broke stops in the page.
+    func testOnlyAnEventInThePluginsFolderSendsThePluginsAgain() {
+        XCTAssertTrue(PluginFolder.touched(["/Notes/A.md", "/Notes/.margin/plugins/fmt/manifest.json"]))
+        XCTAssertTrue(PluginFolder.touched(["/Notes/.margin/plugins"]))
+        XCTAssertFalse(PluginFolder.touched(["/Notes/.margin/pluginsx/a.js", "/Notes/plugins/fmt/manifest.json", "/Notes/.margin/hooks.json"]))
+    }
+
     func testTheFolderListsItsPluginsByNameAndSkipsFilesAndHiddenFolders() throws {
         try plugin("zeta", manifest: #"{"name": "zeta", "version": "1.0.0", "main": "main.js"}"#)
         try plugin("alpha", manifest: #"{"name": "alpha", "version": "1.0.0", "main": "main.js"}"#)

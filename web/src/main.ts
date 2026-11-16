@@ -465,7 +465,7 @@ function runOpenHook(): void {
   scheduler.cancel();
 }
 /** The plugin that draws a language in the preview, when one that is on does (M32.5). */
-const blockDrawers = { drawer: (language: string) => plugins.list().find(({ blocks }) => blocks.includes(language))?.name, call: (name: string, kind: "block", id: string, text: string) => plugins.call(name, kind, id, text) };
+const blockDrawers = { drawer: (language: string) => plugins.list().find(({ blocks }) => blocks.includes(language))?.name, started: (name: string) => plugins.ready(name), call: (name: string, kind: "block", id: string, text: string) => plugins.call(name, kind, id, text) };
 const claimedLanguage = (language: string): boolean => blockDrawers.drawer(language) !== undefined;
 const drawnLanguages = (): string => plugins.list().flatMap(({ name, blocks }) => blocks.map((language) => `${name} ${language}`)).sort().join("\n");
 // A block the preview drew before its plugin started stayed as code, so it is drawn once the plugin starts.

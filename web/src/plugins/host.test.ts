@@ -123,6 +123,18 @@ test("the page hears each plugin start, so it can draw what the plugin draws", (
   expect(started).toEqual(["second", "first"]);
 });
 
+test("the page can ask whether a plugin has started, so a block it failed on is kept only once it ran (M32.F2)", () => {
+  const { host, made } = setUp();
+  host.set([spec("first")]);
+  const [first] = made;
+  if (!first) throw new Error("no frame was made");
+  expect([host.ready("first"), host.ready("other")]).toEqual([false, false]);
+  host.take(first.window, { margin: "ready" });
+  expect([host.ready("first"), host.ready("other")]).toEqual([true, false]);
+  host.set([]);
+  expect(host.ready("first")).toBe(false);
+});
+
 test("a plugin that stays on keeps its frame when the list changes", () => {
   const { host, made } = setUp();
   host.set([spec("first")]);

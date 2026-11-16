@@ -2268,6 +2268,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Makes the folder watcher. Tests replace it.
     var makeWatcher: @Sendable (URL) -> FolderWatcher? = { FolderWatcher(root: $0) }
+    /// Called when a folder event names `.margin/plugins/`, so the page and Settings hear of a plugin that changed (M32.F2).
+    var onPluginsChanged: (@MainActor () -> Void)?
 
     /// Starts the folder watcher before the scan, so a change made during the scan still arrives.
     private func watch(_ folder: URL, store: NoteStore) async {
@@ -2291,6 +2293,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSnippets.file)") }) { await self?.sendSnippets() }
                 if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSchemaFile.file)") }) { await self?.sendSchemaConfig() }
                 if events.rescan || marginMoved || NoteHooks.touched(events.paths) { await self?.sendHooks() }
+                if events.rescan || marginMoved || PluginFolder.touched(events.paths) { self?.onPluginsChanged?() }
                 if events.rescan || marginMoved || OwnThemes.touched(events.paths) { await self?.sendOwnTheme() }
                 if events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") }) { self?.startSemanticIndex() }
             }
