@@ -112,6 +112,22 @@ function converter(style: PasteStyle): TurndownService {
 
 const shared: Partial<Record<PasteStyle, TurndownService>> = {};
 
+let literal: TurndownService | undefined;
+
+/**
+ * Text a page set in plain paragraphs, as written (M24.44): nothing escaped, and each line break a
+ * line end, so Markdown copied as text stays Markdown. The paragraphs stay apart.
+ */
+function literalText(body: HTMLElement): string {
+  if (!literal) {
+    literal = new TurndownService({ br: "" });
+    literal.escape = (text: string) => text;
+    literal.remove(["script", "style", "noscript"]);
+    literal.addRule("docsWrapper", { filter: (node) => docsWrapper(node), replacement: (content) => content });
+  }
+  return literal.turndown(body);
+}
+
 /**
  * Markdown for HTML from the clipboard, or null when plain text says it better: HTML with no
  * element Markdown can show, or a code editor's copy, whose indents conversion would collapse.
@@ -121,8 +137,9 @@ export function htmlToMarkdown(html: string, style: PasteStyle = "keep"): string
   const body = parsed(html);
   if (codeEditorCopy(body)) return null;
   const elements = [...body.querySelectorAll("*")];
-  const meaningful = elements.some((node) => (node.matches(markup) && !docsWrapper(node)) || styledSpan(node)) || body.querySelectorAll("p").length > 1;
-  if (!meaningful) return null;
+  const formatted = elements.some((node) => (node.matches(markup) && !docsWrapper(node)) || styledSpan(node));
+  // Paragraphs alone keep their breaks through the converter, and their text as written.
+  if (!formatted) return body.querySelectorAll("p").length > 1 ? literalText(body) : null;
   return turned(body, style);
 }
 

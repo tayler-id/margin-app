@@ -24,6 +24,8 @@ declare module "turndown" {
     remove(filter: TurndownService.Filter): this;
     use(plugins: TurndownService.Plugin | TurndownService.Plugin[]): this;
     turndown(input: string | Node): string;
+    /** Escapes Markdown's marks in an element's text. Turndown's README says to replace it to change what is escaped. */
+    escape(text: string): string;
   }
   export default TurndownService;
 }

@@ -31,7 +31,9 @@ const pasted = StateField.define<PasteRecord | null>({
 });
 
 /** Inserts a paste, which the editor's history keeps as an undo step of its own, apart from typing before it. */
-export function insertPaste(view: EditorView, text: string, record?: Omit<PasteRecord, "from" | "to">): void {
+export function insertPaste(view: EditorView, pasted: string, record?: Omit<PasteRecord, "from" | "to">): void {
+  // The document keeps "\n" for "\r\n", so the menu's end is measured on the text as it will be stored.
+  const text = pasted.replace(/\r\n?/g, "\n");
   const { from } = view.state.selection.main;
   const listed = listPaste(view.state, text);
   const inserted = listed?.inserted ?? text.length;
