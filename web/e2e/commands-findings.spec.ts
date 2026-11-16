@@ -24,6 +24,26 @@ test("an abbreviation's preview goes when the editor loses focus and comes back 
   await expect(page.locator(".cm-abbrev-tip")).toBeVisible();
 });
 
+// M24.394's run: a preview drawn as a note opened stayed when the editor lost focus before it noticed having it, so no change of focus came to take it away.
+test("a note that opens with the caret in an abbreviation shows no preview while the editor lacks focus", async ({ page }) => {
+  await openEditorPage(page);
+  const text = "```sql\ntable:users>id:uuid.pk";
+  await receive(page, { type: "openDocument", id: "Schema.md", epoch: 1, text, profile: "all", selection: { anchor: text.length, head: text.length } });
+  await page.evaluate(() => {
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Elsewhere");
+    document.body.append(field);
+    const content = document.querySelector(".cm-content");
+    if (!(content instanceof HTMLElement)) throw new Error("no editor content");
+    content.focus();
+    field.focus();
+  });
+  await page.waitForTimeout(200);
+  await expect(page.locator(".cm-abbrev-tip")).toHaveCount(0);
+  await page.locator(".cm-content").focus();
+  await expect(page.locator(".cm-abbrev-tip")).toBeVisible();
+});
+
 // M23.7: Claude's question before a send had buttons only, so a keyboard user had to click.
 test("⌘Return sends what Claude's question shows, as Send does, and the Send button names the key", async ({ page }) => {
   const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" };

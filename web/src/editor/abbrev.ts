@@ -1,5 +1,5 @@
 import { type EditorState, type Extension, StateEffect, StateField } from "@codemirror/state";
-import { type Command, Decoration, type DecorationSet, EditorView, showTooltip, type Tooltip, type TooltipView } from "@codemirror/view";
+import { type Command, Decoration, type DecorationSet, EditorView, showTooltip, type Tooltip, type TooltipView, ViewPlugin } from "@codemirror/view";
 import { abbrevIn, type AbbrevError, parseAbbrev, previewAbbrev, printAbbrev } from "../schema/abbrev";
 import { schemaConfig } from "../schema/config";
 import { capped } from "../schema/names";
@@ -166,4 +166,17 @@ function tooltipView(view: EditorView): TooltipView {
 const tooltipAt = ({ from }: Abbreviation): Tooltip => ({ pos: from, above: false, arrow: false, create: tooltipView });
 
 /** The preview of the abbreviation under the caret, and the mark under its fault (M21.6). */
-export const abbreviations: Extension = [shown, EditorView.focusChangeEffect.of((_, focusing) => focused.of(focusing))];
+/**
+ * A note's state starts with its preview shown. When the editor lacks focus as the state starts, no
+ * change of focus may come to take the preview away, so it goes here, before the page draws.
+ */
+const startsBlurred = ViewPlugin.define((view) => {
+  if (!view.hasFocus && view.state.field(shown, false)) {
+    queueMicrotask(() => {
+      if (!view.hasFocus && view.state.field(shown, false)) view.dispatch({ effects: focused.of(false) });
+    });
+  }
+  return {};
+});
+
+export const abbreviations: Extension = [shown, startsBlurred, EditorView.focusChangeEffect.of((_, focusing) => focused.of(focusing))];

@@ -23,7 +23,12 @@ export function planRun(statements: readonly Classified[], target: QueryTarget):
   const changing = statements.filter(({ cls }) => cls !== "read");
   const first = changing[0];
   if (!first) return { kind: "run" };
-  if (!target.allowWrites) return { kind: "refused", reason: `${target.name} is read-only, so Margin did not run ${described(first)}.` };
+  if (!target.allowWrites) {
+    // The database holds a read-only connection to read-only, so what Margin cannot classify runs and the database says no to a write (M27-P3-2).
+    const known = changing.find(({ cls }) => cls !== "unknown");
+    if (!known) return { kind: "run" };
+    return { kind: "refused", reason: `${target.name} is read-only, so Margin did not run ${described(known)}.` };
+  }
   return { kind: "ask", operations: changing.map(described), effects: effectsOf(changing), typeName: target.environment === "production" };
 }
 

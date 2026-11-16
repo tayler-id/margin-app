@@ -1,13 +1,13 @@
-import { EditorSelection, type EditorState, StateEffect, StateField } from "@codemirror/state";
-import { type Command, EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
+import { EditorSelection, type EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
+import { type Command, EditorView, getPanel, keymap, type Panel, showPanel } from "@codemirror/view";
 import { protectedRanges } from "../ai/protect";
-import { connectionOf } from "../flavors/front-matter";
+import { connectionOf, frontMatterEnd } from "../flavors/front-matter";
 import { classify } from "../schema/classify";
 import type { NamingConvention } from "../schema/config";
 import { dismissEdit, fixPreview, statementOf } from "../schema/review/dismiss";
 import { reviewExamples } from "../schema/review/examples";
 import { reviewedNote, type Reviewed } from "../schema/review/index";
-import { explainOf, planFrom, readSizes, statementAt, type LivePlan, type ObservedSizes, type Rows } from "../schema/review/live";
+import { explainOf, placeOf, planFrom, readSizes, statementAt, type LivePlan, type ObservedSizes, type Rows } from "../schema/review/live";
 import { reviewRows, type ReviewRow } from "../schema/review/rows";
 import type { ReviewRuleId } from "../schema/review/rule";
 import { planRun, type QueryTarget } from "../schema/run-plan";
@@ -34,6 +34,10 @@ export interface ReviewHost {
   target(connection: string): Promise<QueryTarget | null>;
   /** Runs one statement on a connection. Unconfirmed, the connection is opened read-only. */
   run(connection: string, sql: string, confirmed: boolean): Promise<Rows & { failure?: string }>;
+  /** Stops what a connection is running. Its reply still comes, and Review leaves it out. */
+  cancel(connection: string): void;
+  /** Takes a notice away if it still shows this text. */
+  quiet(text: string): void;
   /** Gives the editor the keys back, after a sheet. */
   focus(): void;
 }
@@ -73,20 +77,30 @@ const reviewField = StateField.define<Reviewing | null>({
   provide: (field) => showPanel.from(field, (open) => (open ? createList : null)),
 });
 
-const setSizes = StateEffect.define<ObservedSizes>();
-const addPlan = StateEffect.define<LivePlan>();
+const setSizes = StateEffect.define<{ sizes: ObservedSizes; connection: string }>();
+const addPlan = StateEffect.define<{ plan: LivePlan; connection: string }>();
 
 /** What the note's connection gave Review (M23.8): its tables' rows, and plans of its statements. It is kept beside the note, outlives the list, and is never written into the file. */
 interface FromConnection {
   readonly observed?: ObservedSizes;
   readonly plans: readonly LivePlan[];
+  /** The connection the note named when they came, and where its front matter ends, which an edit has to reach to name another. */
+  readonly connection?: string;
+  readonly head: number;
 }
 
+const nothingLive: FromConnection = { plans: [], head: 0 };
+
 const liveField = StateField.define<FromConnection>({
-  create: () => ({ plans: [] }),
+  create: () => nothingLive,
   update(value, transaction) {
     let next = value;
-    if (transaction.docChanged && value.plans.length > 0) {
+    if (transaction.docChanged && value.connection !== undefined && transaction.changes.touchesRange(0, value.head)) {
+      const note = transaction.state.doc.toString();
+      // What one connection gave says nothing of another's tables (M23-P3.7).
+      next = connectionOf(note) === value.connection ? { ...next, head: frontMatterEnd(note) } : nothingLive;
+    }
+    if (transaction.docChanged && next.plans.length > 0) {
       // A plan is of its statement as it was sent. It moves with the statement, and goes when the statement's text changes.
       const plans = value.plans.flatMap((plan) => {
         const from = transaction.changes.mapPos(plan.span.from, 1);
@@ -96,13 +110,18 @@ const liveField = StateField.define<FromConnection>({
       next = { ...next, plans };
     }
     for (const effect of transaction.effects) {
-      if (effect.is(setSizes)) next = { ...next, observed: effect.value };
+      if (!effect.is(setSizes) && !effect.is(addPlan)) continue;
+      const head = frontMatterEnd(transaction.state.doc.toString());
+      if (effect.is(setSizes)) next = { ...next, observed: effect.value.sizes, connection: effect.value.connection, head };
       // A statement has one plan, its newest.
-      if (effect.is(addPlan)) next = { ...next, plans: [...next.plans.filter(({ span }) => span.from !== effect.value.span.from), effect.value] };
+      else next = { ...next, plans: [...next.plans.filter(({ span }) => span.from !== effect.value.plan.span.from), effect.value.plan], connection: effect.value.connection, head };
     }
     return next;
   },
 });
+
+/** One object for each note's state. A reply that comes after the user opened another note finds another, and goes nowhere. */
+const noteOf = StateField.define<object>({ create: () => ({}), update: (value) => value });
 
 type Row = JumpRow & ReviewRow;
 
@@ -167,13 +186,16 @@ const nothingRaised = "Review found nothing to raise in this note.";
 
 /** The list's last line: what the note's comments dismiss, and where the table sizes are from when a connection gave them. */
 function lastLine(state: EditorState): string {
-  const { findings, dismissed } = reviewedOf(state);
+  const { findings, dismissed, unended } = reviewedOf(state);
   const sizes = state.field(liveField).observed;
   const dismissal = dismissed === 0 ? "" : dismissed === 1 ? "1 finding is dismissed by a comment in this note." : `${dismissed} findings are dismissed by comments in this note.`;
   const without = sizes && sizes.without.length > 0 ? ` It gave none for ${new Intl.ListFormat("en-US").format(sizes.without)}.` : "";
   const from = sizes ? `Table sizes are from ${sizes.source}.${without}` : "";
+  // Two statements read as one raise nothing of their own, so the list says why (M23-P3.8).
+  const runOn = unended === undefined ? "" : `The statement on line ${unended} runs into the next for want of a semicolon, so Review read the two as one.`;
+  const told = [dismissal, from, runOn].filter((part) => part !== "");
   // This line takes the place of the empty list's own sentence, so it says that too when nothing was dismissed.
-  return [findings.length === 0 && dismissed === 0 && from !== "" ? nothingRaised : "", dismissal, from].filter((part) => part !== "").join(" ");
+  return [findings.length === 0 && dismissed === 0 && told.length > 0 ? nothingRaised : "", ...told].filter((part) => part !== "").join(" ");
 }
 
 /** The row Run Plan just brought, which the list chooses when it next draws. */
@@ -200,6 +222,8 @@ function rowsOf(state: EditorState): Row[] {
 
 function createList(view: EditorView): Panel {
   const close = (): void => {
+    // Esc in the list stops a read the list is waiting on, as the toast says.
+    stopAsking();
     view.dispatch({ effects: setReview.of(null) });
     view.focus();
   };
@@ -324,7 +348,36 @@ function createList(view: EditorView): Panel {
   return panel;
 }
 
-export const review = [reviewField, liveField];
+/** The read Review is waiting on, which Esc stops (M23.8). */
+let asking: { connection: string; stopped: boolean } | undefined;
+
+/** What a read gave is of its connection's tables, and is left out when the note names another by the time it comes. */
+const changedConnection = (source: string): string => `The note's connection changed meanwhile, so what ${source} gave was left out.`;
+
+/** Sends a read and says so. Undefined when Esc stopped it, since its reply is then left out. */
+async function asked<T>(on: ReviewHost, connection: string, said: string, read: (stopped: () => boolean) => Promise<T>): Promise<T | undefined> {
+  const ask = { connection, stopped: false };
+  asking = ask;
+  on.notice(said);
+  try {
+    const reply = await read(() => ask.stopped);
+    return ask.stopped ? undefined : reply;
+  } finally {
+    if (asking === ask) asking = undefined;
+    if (!ask.stopped) on.quiet(said);
+  }
+}
+
+function stopAsking(): boolean {
+  if (!asking || !host) return false;
+  asking.stopped = true;
+  host.cancel(asking.connection);
+  asking = undefined;
+  host.notice("Stopped.");
+  return true;
+}
+
+export const review = [reviewField, liveField, noteOf, Prec.highest(keymap.of([{ key: "Escape", run: stopAsking }]))];
 
 function openList(view: EditorView): void {
   if (!view.state.field(reviewField)) view.dispatch({ effects: setReview.of({ explaining: false, answers: noAnswers }) });
@@ -368,9 +421,14 @@ async function sizesFor(view: EditorView): Promise<void> {
   if (!reached) return;
   const { connection, target } = reached;
   // Each statement goes unconfirmed, so the connection is opened read-only whatever it allows.
-  const sizes = await readSizes(target.engine, note, [...reviewedOf(state).model.tables.values()], target.name, (sql) => on.run(connection, sql, false).catch(() => unread));
+  // SQLite's sizes take two statements, and a stopped read sends no second.
+  const sizes = await asked(on, connection, `Reading table sizes from ${target.name}. Esc stops it.`, (stopped) =>
+    readSizes(target.engine, note, [...reviewedOf(state).model.tables.values()], target.name, (sql) => (stopped() ? Promise.resolve(unread) : on.run(connection, sql, false).catch(() => unread))),
+  );
+  if (sizes === undefined || view.state.field(noteOf, false) !== state.field(noteOf)) return;
   if ("problem" in sizes) return on.notice(sizes.problem);
-  view.dispatch({ effects: setSizes.of(sizes) });
+  if (connectionOf(view.state.doc.toString()) !== connection) return on.notice(changedConnection(target.name));
+  view.dispatch({ effects: setSizes.of({ sizes, connection }) });
   openList(view);
 }
 
@@ -402,15 +460,19 @@ async function planFor(view: EditorView, analyze: boolean): Promise<void> {
   const run = planRun(classify(explain), target);
   if (run.kind === "refused") return on.notice(run.reason);
   if (run.kind === "ask" && !(await askToRun(target, run, on.focus))) return;
-  const reply = await on.run(connection, explain, run.kind === "ask").catch(() => unread);
+  const reply = await asked(on, connection, `Asking ${target.name} for the plan. Esc stops it.`, () => on.run(connection, explain, run.kind === "ask").catch(() => unread));
+  if (reply === undefined || view.state.field(noteOf, false) !== state.field(noteOf)) return;
   if (reply.failure !== undefined) return on.notice(reply.failure);
   const text = planFrom(reply);
   if (text === undefined) return on.notice(`${target.name} gave no plan for this statement.`);
-  // The plan is of the statement as it was sent, and its findings point at where the statement was.
-  if (view.state.doc !== state.doc) return on.notice("The note changed meanwhile, so the plan was left out. Run Plan again.");
-  arrived = { source: target.name, from: found.span.from };
-  view.dispatch({ effects: addPlan.of({ text, sql, span: found.span, source: target.name }) });
-  if (!reviewedOf(view.state).findings.some(({ source, span }) => source === target.name && span.from === found.span.from)) {
+  const now = view.state.doc.toString();
+  if (connectionOf(now) !== connection) return on.notice(changedConnection(target.name));
+  // The plan is of the statement as it was sent. An edit elsewhere moves it, and an edit in it leaves the plan of text that is gone (M23-P3.7).
+  const span = placeOf(now, sql, found.span.from);
+  if (span === undefined) return on.notice("The statement changed meanwhile, so the plan was left out. Run Plan again.");
+  arrived = { source: target.name, from: span.from };
+  view.dispatch({ effects: addPlan.of({ plan: { text, sql, span, source: target.name }, connection }) });
+  if (!reviewedOf(view.state).findings.some(({ source, span: at }) => source === target.name && at.from === span.from)) {
     arrived = undefined;
     return on.notice(`The plan from ${target.name} raised nothing.`);
   }

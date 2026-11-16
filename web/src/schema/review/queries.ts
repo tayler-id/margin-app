@@ -5,7 +5,7 @@ import { keyOf } from "../parse";
 import { declaredUnread } from "../rules/walk";
 import { everyGroup, groupsOf, isGroup, isPunct, refAt, refBefore, sourcesOf, verbOf, withNames, word, type ColumnRef, type Group, type Item, type Source } from "./query";
 import type { ReviewFinding, ReviewInput, ReviewRule, ReviewRuleId } from "./rule";
-import { indexesOf, named, nullable, settledTables, sized } from "./walk";
+import { indexesOf, indexName, nullable, settledTables, sized } from "./walk";
 
 /** One query of the note as its groups, with what its rules ask more than once. */
 interface Query {
@@ -229,7 +229,7 @@ export const filterNoIndex = queryRule(
         if (!column || served(model, table, column) || !once(`${table.key}.${column.key}`)) return [];
         const made = model.statements.find((one) => one.kind === "table" && one.table.key === table.key);
         const fix = made
-          ? [{ from: made.span.to, to: made.span.to, insert: `\nCREATE INDEX ${named(naming.index ?? defaultSchemaConfig.naming.index, table, [column])} ON ${note.slice(table.nameSpan.from, table.nameSpan.to)} (${note.slice(column.nameSpan.from, column.nameSpan.to)});` }]
+          ? [{ from: made.span.to, to: made.span.to, insert: `\nCREATE INDEX ${indexName(naming.index ?? defaultSchemaConfig.naming.index, table, [column], model.dialect.maxIdentifier)} ON ${note.slice(table.nameSpan.from, table.nameSpan.to)} (${note.slice(column.nameSpan.from, column.nameSpan.to)});` }]
           : undefined;
         const size = sized(input, table);
         return [{ severity: size.severity, title: `${table.name}.${column.name} is ${joined ? "joined" : "filtered"} on, and no index starts with it${size.said}`, span: ref.span, ...(fix ? { fix } : {}) }];

@@ -404,11 +404,11 @@ test("dismissing writes the rule and the reason on a line of its own above the f
   // The finding is inside the statement, three lines down, and the comment goes above the statement's first line.
   const edit = dismissEdit(note, model, find("foreign-key-no-index"), "  small table,\nnever joined ");
   if (!edit) throw new Error("the finding is in a statement");
-  expect(apply(note, [edit])).toBe(note.replace("  CREATE TABLE logs (", "  -- margin-review: ignore foreign-key-no-index small table, never joined\n  CREATE TABLE logs ("));
+  expect(apply(note, [edit])).toBe(note.replace("  CREATE TABLE logs (", "  -- margin-review: ignore foreign-key-no-index [logs.user_id references users and has no index] small table, never joined\n  CREATE TABLE logs ("));
   expect(reviewNote(apply(note, [edit]), defaultDialect, {}).map(({ rule }) => rule)).toEqual(["no-primary-key", "write-no-where"]);
   const query = dismissEdit(note, model, find("write-no-where"), "the nightly clear");
   if (!query) throw new Error("the finding is in a statement");
-  expect(apply(note, [query])).toBe(note.replace("DELETE FROM logs;", "-- margin-review: ignore write-no-where the nightly clear\nDELETE FROM logs;"));
+  expect(apply(note, [query])).toBe(note.replace("DELETE FROM logs;", "-- margin-review: ignore write-no-where [This DELETE has no WHERE, so it removes every row of logs] the nightly clear\nDELETE FROM logs;"));
   // A finding in a plan is in no statement, and a SQL comment has no place in json.
   const plan = fence(estimatePlan, "json");
   const [observed] = reviewedNote(plan, defaultDialect, {}).findings;

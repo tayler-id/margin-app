@@ -252,7 +252,7 @@ test("Dismiss asks why, writes the rule and the reason above the statement, and 
   await actions(page).filter({ hasText: "Dismiss" }).click();
   await page.keyboard.type("rows are only ever added");
   await page.keyboard.press("Enter");
-  const dismissedNote = note.replace("CREATE TABLE logs (", "-- margin-review: ignore no-primary-key rows are only ever added\nCREATE TABLE logs (");
+  const dismissedNote = note.replace("CREATE TABLE logs (", "-- margin-review: ignore no-primary-key [logs has no primary key] rows are only ever added\nCREATE TABLE logs (");
   expect(await text()).toBe(dismissedNote);
   await expect(rows(page)).toHaveCount(0);
   // The list says that something is not shown, and why.
@@ -274,7 +274,7 @@ test("a dismissal is one step that \u2318Z takes back, and a finding in a plan h
   await page.keyboard.press("Meta+d");
   await page.keyboard.type("append only");
   await page.keyboard.press("Enter");
-  expect(await text()).toBe(note.replace("CREATE TABLE logs", "-- margin-review: ignore no-primary-key append only\nCREATE TABLE logs"));
+  expect(await text()).toBe(note.replace("CREATE TABLE logs", "-- margin-review: ignore no-primary-key [logs has no primary key] append only\nCREATE TABLE logs"));
   expect(await shown(page)).toEqual([["Plans", "! Warning  Sort did not fit in memory and wrote its rows to disk", "Observed \u00b7 line 7"]]);
   // A SQL comment has no place in json, so a plan's finding cannot be dismissed.
   await expect(actions(page)).toHaveText(["Explain \u2325\u21a9"]);
@@ -587,4 +587,11 @@ test("the open list follows the folder's naming when its file changes, with no e
   await expect.poll(() => shown(page)).toEqual([["Names", "i Note  users_pkey would be pk_users by this folder's naming", "Structural · line 2"]]);
   await receive(page, { type: "schemaConfig", text: '{"version": 1}' });
   await expect(rows(page)).toHaveCount(0);
+});
+
+// M23-P3.8: two statements read as one for want of a semicolon raised nothing, and the list said only that.
+test("a statement that runs into the next is named by its line where the list would say only that nothing was raised", async ({ page }) => {
+  await review(page, fence("CREATE TABLE p (id int PRIMARY KEY)\nCREATE TABLE c (id int PRIMARY KEY, p int REFERENCES p(id));"));
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.locator(".cm-outline-empty")).toHaveText("Review found nothing to raise in this note. The statement on line 2 runs into the next for want of a semicolon, so Review read the two as one.");
 });

@@ -278,7 +278,7 @@ test("Dismiss on a plan's finding writes its comment above the statement, and th
   await expect(rows(page)).toHaveCount(2);
   await expect(lastLine(page)).toHaveText("1 finding is dismissed by a comment in this note.");
   const flushed = (await receive(page, { type: "flush" })) as { text: string };
-  expect(flushed.text).toContain("-- margin-review: ignore plan-seq-scan-filter orders is small\nSELECT id FROM orders\nWHERE note = 'late';");
+  expect(flushed.text).toContain("-- margin-review: ignore plan-seq-scan-filter [Seq Scan on orders reads every row and keeps those where (note = 'late'::text)] orders is small\nSELECT id FROM orders\nWHERE note = 'late';");
 });
 
 test("Run Plan says why it cannot: no statement at the caret, a connection that is not PostgreSQL, a failure, a reply with no plan, and a plan that raises nothing", async ({ page }) => {
@@ -317,9 +317,10 @@ test("a plan that comes after the note changed is of text that is gone, so it is
   await caretIn(page, "WHERE note");
   await command(page, "database.runPlan");
   await expect.poll(async () => (await runs(page)).length).toBe(1);
+  await page.keyboard.press("Home");
   await page.keyboard.type(" ");
   await page.evaluate(() => (window as unknown as { __release(): void }).__release());
-  await expect(toast(page)).toHaveText("The note changed meanwhile, so the plan was left out. Run Plan again.");
+  await expect(toast(page)).toHaveText("The statement changed meanwhile, so the plan was left out. Run Plan again.");
   await expect(list(page)).toHaveCount(0);
 });
 
@@ -376,4 +377,91 @@ test("two findings of one rule from one plan sit on one statement, and a model's
   await expect(rows(page).nth(3)).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".cm-review-explain")).toHaveCount(1);
   await expect(page.locator(".cm-review-ai")).toHaveCount(0);
+});
+
+// M23-P3.7: a plan was left out for an edit anywhere in the note, where the list keeps one through an edit elsewhere.
+test("a plan that comes after an edit elsewhere in the note is kept, and Review opens on its finding", async ({ page }) => {
+  await open(page, note("staging"), { EXPLAIN: plan }, true);
+  await caretIn(page, "WHERE note");
+  await command(page, "database.runPlan");
+  await expect.poll(async () => (await runs(page)).length).toBe(1);
+  await expect(toast(page)).toHaveText("Asking staging for the plan. Esc stops it.");
+  await page.locator(".cm-line", { hasText: "# Shop" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("s");
+  await page.evaluate(() => (window as unknown as { __release(): void }).__release());
+  await expect(list(page)).toBeVisible();
+  await expect(list(page).locator('[aria-selected="true"]')).toContainText("staging");
+});
+
+// M23-P3.7: sizes from staging still said so after the note named another connection.
+test("table sizes from one connection go when the note names another", async ({ page }) => {
+  await open(page, note("staging"), { [sizesAsked]: sizes });
+  await command(page, "database.readSizes");
+  await expect(lastLine(page)).toContainText("Table sizes are from staging.");
+  // What the read said while it waited goes when its answer comes.
+  await expect(toast(page)).toHaveCount(0);
+  await receive(page, { type: "applyExternalText", id: "Shop.md", text: note("dev") });
+  if ((await list(page).count()) === 0) await command(page, "schema.review");
+  await expect(list(page)).toBeVisible();
+  await expect(lastLine(page)).not.toContainText("staging");
+});
+
+// M23.8: a run for sizes showed nothing while it waited and had no Stop of its own.
+test("Read Table Sizes says what it is asking and of which connection, and Esc stops it", async ({ page }) => {
+  await open(page, note("staging"), { [sizesAsked]: sizes }, true);
+  await command(page, "database.readSizes");
+  await expect(toast(page)).toHaveText("Reading table sizes from staging. Esc stops it.");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => sent(page, "cancelQuery")).toEqual([{ type: "cancelQuery", connection: "staging" }]);
+  await expect(toast(page)).toHaveText("Stopped.");
+  await page.evaluate(() => (window as unknown as { __release(): void }).__release());
+  await page.waitForTimeout(300);
+  await expect(list(page)).toHaveCount(0);
+});
+
+// M23.8: Esc in the open list closed it and left the read going, which then opened it again.
+test("Esc in the open list stops a read the list is waiting on, and SQLite is sent no second statement", async ({ page }) => {
+  const held: Reply = { columns: ["name"], rows: [["users"], ["orders"]], truncated: false };
+  await open(page, note("probe", "sql: sqlite\n"), { "SELECT name": held }, true);
+  await command(page, "schema.review");
+  await expect(list(page)).toBeVisible();
+  await command(page, "database.readSizes");
+  await expect(toast(page)).toHaveText("Reading table sizes from probe. Esc stops it.");
+  await page.keyboard.press("Escape");
+  await expect(list(page)).toHaveCount(0);
+  await expect.poll(() => sent(page, "cancelQuery")).toEqual([{ type: "cancelQuery", connection: "probe" }]);
+  await expect(toast(page)).toHaveText("Stopped.");
+  await page.evaluate(() => (window as unknown as { __release(): void }).__release());
+  await page.waitForTimeout(300);
+  expect((await runs(page)).map(({ sql }) => sql)).toEqual(["SELECT name FROM sqlite_master WHERE type = 'table'"]);
+  await expect(list(page)).toHaveCount(0);
+});
+
+// M23-P3.7: with the doc check gone, a plan could land in another note that holds the same statement.
+test("a plan that comes after the user opened another note goes nowhere", async ({ page }) => {
+  await open(page, note("staging"), { EXPLAIN: plan }, true);
+  await caretIn(page, "WHERE note");
+  await command(page, "database.runPlan");
+  await expect.poll(async () => (await runs(page)).length).toBe(1);
+  await receive(page, { type: "openDocument", id: "Other.md", epoch: 2, text: note("staging"), profile: "all" });
+  await page.evaluate(() => (window as unknown as { __release(): void }).__release());
+  await page.waitForTimeout(300);
+  await expect(list(page)).toHaveCount(0);
+  await command(page, "schema.review");
+  await expect(list(page)).toBeVisible();
+  expect((await shown(page)).some((row) => row.join(" ").includes("staging"))).toBe(false);
+});
+
+// M23-P3.7: sizes from staging that came after the note named dev were kept as dev's.
+test("sizes that come after the note named another connection are left out, and a toast says so", async ({ page }) => {
+  await open(page, note("staging"), { [sizesAsked]: sizes }, true);
+  await command(page, "database.readSizes");
+  await expect.poll(async () => (await runs(page)).length).toBe(1);
+  await receive(page, { type: "applyExternalText", id: "Shop.md", text: note("dev") });
+  await page.evaluate(() => (window as unknown as { __release(): void }).__release());
+  await expect(toast(page)).toHaveText("The note's connection changed meanwhile, so what staging gave was left out.");
+  await command(page, "schema.review");
+  await expect(list(page)).toBeVisible();
+  await expect(lastLine(page)).not.toContainText("staging");
 });

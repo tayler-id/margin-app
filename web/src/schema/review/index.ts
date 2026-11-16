@@ -20,6 +20,15 @@ export interface Reviewed {
   readonly findings: readonly ReviewFinding[];
   readonly dismissed: number;
   readonly model: SchemaModel;
+  /** The line of a statement that runs into the next for want of a semicolon, which Review says when it raises nothing (M23-P3.8). */
+  readonly unended?: number;
+}
+
+/** The first statement whose text goes on, after its first line, into a line that starts another statement. */
+function unendedLine(note: string, model: SchemaModel): number | undefined {
+  const next = /\n[ \t]*(?:CREATE|ALTER|DROP|INSERT|UPDATE|DELETE|SELECT|COMMENT|WITH)\b/i;
+  const one = model.statements.find(({ span }) => next.test(note.slice(span.from, span.to)));
+  return one ? note.slice(0, one.span.from).split("\n").length : undefined;
 }
 
 /**
@@ -31,7 +40,8 @@ export function reviewedNote(note: string, fallback: Dialect, naming: ReviewInpu
   const model = parseSchema(note, sqlOf(note, fallback).dialect);
   const all = reviewSchema({ note, model, naming, workload: workloadOf(note), ...live });
   const findings = all.filter((finding) => !dismissed(note, model, finding));
-  return { findings, dismissed: all.length - findings.length, model };
+  const unended = unendedLine(note, model);
+  return { findings, dismissed: all.length - findings.length, model, ...(unended === undefined ? {} : { unended }) };
 }
 
 /** A note's findings, without those a comment in the note dismisses. */

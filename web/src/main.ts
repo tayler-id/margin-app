@@ -268,6 +268,10 @@ connectReview({
   propose: (editor, finding, span) => runFor(editor, "ai.proposeFix", finding, span),
   target: async (connection) => decodeQueryTarget(await post({ type: "queryTarget", connection })),
   run: async (connection, sql, confirmed) => decodeQueryReply(await post({ type: "runQuery", connection, sql, confirmed })),
+  cancel: (connection) => void post({ type: "cancelQuery", connection }),
+  quiet: (text) => {
+    if (toast.textContent === text) toast.remove();
+  },
   focus: () => view.focus(),
 });
 

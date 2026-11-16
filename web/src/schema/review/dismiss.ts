@@ -1,8 +1,15 @@
 import type { SchemaModel, Statement } from "../model";
 import type { ReviewFinding, TextEdit } from "./rule";
 
-/** A comment that tells Review to leave one rule's finding out of the statement under it. What follows the rule is the reason. */
-const ignores = /^[ \t]*--[ \t]*margin-review:[ \t]*ignore[ \t]+(\S+)/;
+/**
+ * A comment that tells Review to leave one finding out of the statement under it: its rule, then
+ * the finding's title in brackets, then the reason. A comment with no title, as Margin wrote before
+ * M24.394, answers every finding of its rule in the statement.
+ */
+const ignores = /^[ \t]*--[ \t]*margin-review:[ \t]*ignore[ \t]+([^\s[]+)(?:[ \t]+\[([^\]]*)\])?/;
+
+/** A finding's title as a dismissal names it, with a bracket that would end the name changed. */
+const subject = (finding: ReviewFinding): string => finding.title.replaceAll("]", ")");
 
 /** The statement a finding sits in, or nothing for a finding in a plan, which is no SQL. */
 export function statementOf(model: SchemaModel, finding: ReviewFinding): Statement | undefined {
@@ -19,12 +26,15 @@ const lineStart = (note: string, at: number): number => note.lastIndexOf("\n", a
 export function dismissed(note: string, model: SchemaModel, finding: ReviewFinding): boolean {
   const statement = statementOf(model, finding);
   if (!statement) return false;
-  let end = lineStart(note, statement.span.from) - 1;
+  // The comments above a line answer the statement that starts it, and not one later on it (M23-P3.6).
+  const first = lineStart(note, statement.span.from);
+  if (note.slice(first, statement.span.from).trim() !== "") return false;
+  let end = first - 1;
   while (end > 0) {
     const start = lineStart(note, end);
-    const rule = ignores.exec(note.slice(start, end))?.[1];
-    if (rule === undefined) return false;
-    if (rule === finding.rule) return true;
+    const found = ignores.exec(note.slice(start, end).replace(/\r$/, ""));
+    if (!found) return false;
+    if (found[1] === finding.rule && (found[2] === undefined || found[2] === subject(finding))) return true;
     end = start - 1;
   }
   return false;
@@ -35,9 +45,15 @@ export function dismissEdit(note: string, model: SchemaModel, finding: ReviewFin
   const statement = statementOf(model, finding);
   if (!statement) return undefined;
   const start = lineStart(note, statement.span.from);
-  const indent = /^[ \t]*/.exec(note.slice(start, statement.span.from))?.[0] ?? "";
+  const before = note.slice(start, statement.span.from);
+  const indent = /^[ \t]*/.exec(before)?.[0] ?? "";
   const said = reason.replace(/\s+/g, " ").trim();
-  return { from: start, to: start, insert: `${indent}-- margin-review: ignore ${finding.rule}${said === "" ? "" : ` ${said}`}\n` };
+  // A CRLF note keeps CRLF (M23-P3.6).
+  const end = note.includes("\r\n") ? "\r\n" : "\n";
+  const comment = `-- margin-review: ignore ${finding.rule} [${subject(finding)}]${said === "" ? "" : ` ${said}`}`;
+  // A statement that shares its line with one before it starts a line of its own, under its comment.
+  if (before.trim() !== "") return { from: statement.span.from, to: statement.span.from, insert: `${end}${indent}${comment}${end}${indent}` };
+  return { from: start, to: start, insert: `${indent}${comment}${end}` };
 }
 
 /** What a fix changes, as the lines it touches before and after it is made. */

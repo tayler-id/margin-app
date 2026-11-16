@@ -94,13 +94,14 @@ class Cursor {
   /** A name, with its schema when it has one. */
   name(): NameRef {
     const head = this.part();
-    if (!this.isPunct(".")) return { name: head.text, key: keyOf([head]), span: { from: head.from, to: head.to } };
+    if (!this.isPunct(".")) return { name: head.kind === "quoted" && head.text.includes(".") ? `"${head.text.replaceAll('"', '""')}"` : head.text, key: keyOf([head]), span: { from: head.from, to: head.to } };
     const parts = [head];
     while (this.acceptPunct(".")) parts.push(this.part());
     const first = parts[0];
     const last = parts.at(-1);
     if (!first || !last) throw new Unread("Expected a name.");
-    return { name: parts.map(({ text }) => text).join("."), key: keyOf(parts), span: { from: first.from, to: last.to } };
+    // A quoted part with a dot keeps its quotes in the name, so "a.b" never reads as a.b (M23-P3.3).
+    return { name: parts.map(({ kind, text }) => (kind === "quoted" && text.includes(".") ? `"${text.replaceAll('"', '""')}"` : text)).join("."), key: keyOf(parts), span: { from: first.from, to: last.to } };
   }
 
   /** Skips a balanced group from its opening paren, and returns the inside as written. */

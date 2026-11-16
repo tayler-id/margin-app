@@ -87,6 +87,14 @@ export function statementAt(note: string, fallback: Dialect, from: number, to: n
   return { span: chosen.span };
 }
 
+/** Where a statement sent for its plan sits now: where it was, or else the one place the note holds its text. Undefined when its text is gone or is in two places (M23-P3.7). */
+export function placeOf(note: string, sql: string, was: number): Span | undefined {
+  if (note.startsWith(sql, was)) return { from: was, to: was + sql.length };
+  const first = note.indexOf(sql);
+  if (first < 0 || note.indexOf(sql, first + 1) >= 0) return undefined;
+  return { from: first, to: first + sql.length };
+}
+
 /** The statement after EXPLAIN, alone and without its semicolon, since what follows a semicolon would run as itself. */
 export function explainOf(sql: string, analyze: boolean): string {
   return `EXPLAIN (${analyze ? "ANALYZE, " : ""}FORMAT JSON) ${sql.trim().replace(/;$/, "").trimEnd()}`;

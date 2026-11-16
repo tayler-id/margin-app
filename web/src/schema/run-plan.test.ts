@@ -24,8 +24,8 @@ describe("planRun", () => {
     expect(plan("SELECT 1; DROP TABLE t; DELETE FROM a", { allowWrites: false })).toEqual({ kind: "refused", reason: "staging is read-only, so Margin did not run DROP TABLE on t." });
   });
 
-  test("an unknown statement stops on a read-only connection too", () => {
-    expect(plan("FROBNICATE", { allowWrites: false })).toEqual({ kind: "refused", reason: "staging is read-only, so Margin did not run FROBNICATE." });
+  test("an unknown statement runs on a read-only connection, which the database holds to read-only (M27-P3-2)", () => {
+    expect(plan("FROBNICATE", { allowWrites: false })).toEqual({ kind: "run" });
   });
 
   test("a write where writes are on asks, naming each operation and its effect", () => {
@@ -88,4 +88,12 @@ describe("connectionOf", () => {
     expect(connectionOf("---\nconnection: 12\n---\n")).toBeUndefined();
     expect(connectionOf("---\nconnection: [\n---\n")).toBeUndefined();
   });
+});
+
+// M27-P3-2: a read-only connection refused PRAGMA table_info and CALL, which the database itself holds to read-only.
+test("on a read-only connection a statement Margin cannot classify runs read-only, and SET and a known write stay refused", () => {
+  expect(plan("PRAGMA table_info(books)", { allowWrites: false })).toEqual({ kind: "run" });
+  expect(plan("CALL refresh_totals()", { allowWrites: false })).toEqual({ kind: "run" });
+  expect(plan("SET search_path = x", { allowWrites: false })).toEqual({ kind: "refused", reason: "staging is read-only, so Margin did not run SET." });
+  expect(plan("PRAGMA table_info(books); DELETE FROM books", { allowWrites: false })).toEqual({ kind: "refused", reason: "staging is read-only, so Margin did not run DELETE on books." });
 });

@@ -35,12 +35,38 @@ export function sized({ workload, observed }: Pick<ReviewInput, "workload" | "ob
   return expected !== undefined && expected > large ? { severity: "warning", said: `, and this note expects ${count(expected)} rows in ${table.name}` } : { severity: "info", said: "" };
 }
 
-/** A table's own name, without the schema before it. */
-export const ownName = (table: { name: string }): string => table.name.split(".").at(-1) ?? table.name;
+/** A table's own name, without the schema before it: the part after the last dot outside quotes, so a quoted name with a dot in it stays whole (M23-P3.3). */
+export function ownName(table: { name: string }): string {
+  let quoted = false;
+  let start = 0;
+  for (let at = 0; at < table.name.length; at += 1) {
+    if (table.name[at] === '"') quoted = !quoted;
+    else if (table.name[at] === "." && !quoted) start = at + 1;
+  }
+  const own = table.name.slice(start);
+  return own.length > 1 && own.startsWith('"') && own.endsWith('"') ? own.slice(1, -1).replaceAll('""', '"') : own;
+}
+
+/** Eight hex digits of FNV-1a, so two names cut to one length stay apart. */
+function hashOf(text: string): string {
+  let hash = 0x811c9dc5;
+  for (const character of text) hash = Math.imul(hash ^ (character.codePointAt(0) ?? 0), 0x01000193) >>> 0;
+  return hash.toString(16).padStart(8, "0");
+}
 
 /** A name by one of the convention's patterns. `column` stands for every column of a key or an index, joined as the patterns join words. */
 export function named(pattern: string, table: { name: string }, columns: readonly { name: string }[] = []): string {
   return pattern.replace(/\{(\w+)\}/g, (_, part: string) => (part === "table" ? ownName(table) : part === "column" ? columns.map(({ name }) => name).join("_") : ""));
+}
+
+/**
+ * The name a fix gives its index: by the pattern, with a character no plain name holds turned to an
+ * underscore, and cut at `limit` with a hash of the whole, as PostgreSQL would cut it silently and
+ * two cut names could meet (M23-P3.3, P3.5).
+ */
+export function indexName(pattern: string, table: { name: string }, columns: readonly { name: string }[], limit: number): string {
+  const name = named(pattern, { name: ownName(table).replace(/[^\p{L}\p{N}_$]/gu, "_") }, columns);
+  return name.length > limit ? `${name.slice(0, limit - 9)}_${hashOf(name)}` : name;
 }
 
 /** Whether a column can hold null. A primary key's cannot, nor can one that counts up by itself. */

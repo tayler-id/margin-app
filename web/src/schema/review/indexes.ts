@@ -1,7 +1,7 @@
 import { defaultSchemaConfig } from "../config";
 import type { NameRef, Table } from "../model";
 import type { ReviewFinding, ReviewRule } from "./rule";
-import { indexesOf, named, regclass, settledTables, sized } from "./walk";
+import { indexesOf, indexName, regclass, settledTables, sized } from "./walk";
 
 /** Whether `leading`, an index's or a key's columns in order, starts with `columns` in any order. */
 function leads(leading: readonly (NameRef | undefined)[], columns: readonly NameRef[]): boolean {
@@ -32,7 +32,7 @@ export const foreignKeyNoIndex: ReviewRule = {
           indexesOf(model, table).some((index) => index.where === undefined && leads(index.parts.map(({ column }) => column), columns)) ||
           table.constraints.some((each) => (each.kind === "primaryKey" || each.kind === "unique") && leads(each.columns, columns));
         if (indexed) continue;
-        const name = named(naming.index ?? defaultSchemaConfig.naming.index, table, columns);
+        const name = indexName(naming.index ?? defaultSchemaConfig.naming.index, table, columns, model.dialect.maxIdentifier);
         const written = columns.map(({ name: column }) => column).join(", ");
         const size = sized(input, table);
         found.push({

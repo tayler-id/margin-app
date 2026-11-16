@@ -18,8 +18,10 @@ export function workloadOf(note: string): ReadonlyMap<NameKey, number> {
   if (!front) return sizes;
   const put = (name: string, rows: unknown): void => {
     const parts = lex(name).filter(({ kind }) => kind === "word" || kind === "quoted");
-    if (typeof rows !== "number" || !Number.isFinite(rows) || rows < 0 || parts.length === 0) return;
-    sizes.set(keyOf(parts), Math.round(rows));
+    // YAML reads 1_000_000 as text, where TOML reads it as a number (M23-P3.1).
+    const counted = typeof rows === "string" && /^[0-9][0-9_]*(?:\.[0-9]+)?$/.test(rows) ? Number(rows.replaceAll("_", "")) : rows;
+    if (typeof counted !== "number" || !Number.isFinite(counted) || counted < 0 || parts.length === 0) return;
+    sizes.set(keyOf(parts), Math.round(counted));
   };
   if (front.kind === "yaml") {
     let data: unknown;
@@ -39,7 +41,10 @@ export function workloadOf(note: string): ReadonlyMap<NameKey, number> {
   for (const line of start < 0 ? [] : lines.slice(start + 1)) {
     if (/^[ \t]*\[/.test(line)) break;
     const match = tomlRows.exec(line);
-    if (match) put(match[1] ?? match[2] ?? match[3] ?? "", Number((match[4] ?? "").replaceAll("_", "")));
+    // A quoted key with a space can only be one name, which SQL writes in quotes (M23-P3.2).
+    const quotedKey = match?.[1] ?? match?.[2];
+    const name = quotedKey !== undefined && /\s/.test(quotedKey) ? `"${quotedKey.replaceAll('"', '""')}"` : (quotedKey ?? match?.[3] ?? "");
+    if (match) put(name, Number((match[4] ?? "").replaceAll("_", "")));
   }
   return sizes;
 }
