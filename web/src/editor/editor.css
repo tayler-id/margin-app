@@ -2127,3 +2127,80 @@ pre.base-source.base-drawn {
   font-weight: 600;
   text-decoration: underline;
 }
+
+/* Cheat sheets (2026-11-15): what is typed, what Margin gives, and a note, one line a row, under
+   one hairline each, on the same sheet as Keyboard Shortcuts. */
+.cheat-hint {
+  flex: none;
+  margin: 10px 16px 8px;
+  font-size: 12px;
+  color: var(--secondary-label);
+}
+
+.cheat-filter {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  margin: 0 16px 8px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--label);
+  background: var(--field-surface);
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+}
+
+.cheat-filter:focus {
+  background: var(--field-focus);
+}
+
+.cheat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.cheat-row.cheat-block {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cheat-said {
+  font: 12px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.cheat-gives {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--secondary-label);
+}
+
+pre.cheat-gives {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace;
+  text-align: left;
+  white-space: pre-wrap;
+  color: var(--label);
+  background: var(--code-fill);
+  border-radius: 6px;
+}
+
+.cheat-note {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--secondary-label);
+}
+
+/* The schema sheet's one section takes the sheet's whole width, and its SQL reads at full length. */
+.cheat-sheet.cheat-schema .sheet-body {
+  columns: auto;
+}
+
+.cheat-none {
+  color: var(--secondary-label);
+}

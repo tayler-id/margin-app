@@ -123,7 +123,7 @@ CREATE TABLE users (
 CREATE INDEX idx_users_email ON users (email);
 ```
 
-A name with no type is a group of columns from the settings, such as `audit`.
+A name with no type is a shortcut for several columns. Margin comes with `audit`, two timestamps. Your own go in `.margin/schema.json`, and you never need one.
 
 ```text
 table:users>id:uuid.pk+audit

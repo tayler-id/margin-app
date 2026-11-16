@@ -17,6 +17,7 @@ import { showFlavors } from "./flavor-list";
 import { editImageText } from "./image-text";
 import { showLineBreaks } from "./line-ends";
 import { closeOutline, openOutline } from "./outline";
+import { showCheatSheet } from "./cheat-sheet";
 import { clearReferences, findReferences, goToDefinition } from "./schema-names";
 import { expandAbbreviationOrSay } from "./abbrev";
 import { copyAsDBML, copyAsDictionary, copyAsMySQL, copyAsSQLite } from "./schema-copy";
@@ -110,6 +111,8 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.useSelection": { run: useSelection },
   "editor.findPattern": { run: togglePattern },
   "editor.outline": { run: openOutline },
+  "editor.cheatSheetSchema": { run: (view) => (showCheatSheet("schema", () => view.focus()), true) },
+  "editor.cheatSheetMath": { run: (view) => (showCheatSheet("math", () => view.focus()), true) },
   "editor.newTab": { run: tabCommands.newTab },
   "editor.pinReference": { run: pinReference },
   "editor.openTasks": { run: openTasks },

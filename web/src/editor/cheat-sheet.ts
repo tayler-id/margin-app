@@ -1,0 +1,140 @@
+import { calcTopics, type CalcExample, expected } from "../calc/fixtures";
+import { abbrevFixtures } from "../schema/abbrev-fixtures";
+
+/** One line of a cheat sheet: what is typed, what Margin gives, and a word about it. */
+export interface CheatRow {
+  readonly said: string;
+  readonly gives: string;
+  readonly note?: string;
+}
+
+export interface CheatSection {
+  readonly title: string;
+  readonly rows: readonly CheatRow[];
+}
+
+const plainText = (text: string): string => text.replaceAll("`", "");
+
+/** Why a line's answer is left off the sheet, when it would differ on the reader's Mac. */
+function varies(example: CalcExample): string | undefined {
+  if (example.now !== undefined || example.zone !== undefined) return "The answer depends on the date and time.";
+  if (example.rates !== undefined) return "The answer depends on the exchange rates.";
+  if (example.draw !== undefined) return "The answer is random.";
+  return undefined;
+}
+
+/**
+ * The owner's cheat sheets (2026-11-15), built from the fixtures the tests assert: every
+ * abbreviation rule with its SQL, and every math line the reference apps publish with Margin's
+ * answer, so a sheet shows only what Margin does.
+ */
+export function cheatSections(kind: "schema" | "math"): CheatSection[] {
+  if (kind === "schema") {
+    return [{ title: "Abbreviations", rows: abbrevFixtures.map(({ rule, abbreviation, sql }) => ({ said: abbreviation, gives: sql, note: plainText(rule) })) }];
+  }
+  return calcTopics
+    .map(({ topic, examples }) => ({
+      title: topic,
+      rows: examples.flatMap((example) => {
+        const why = varies(example);
+        const region = example.locale !== undefined && example.locale !== "en_US" ? `Written for the ${example.locale.replace("_", " ")} region.` : undefined;
+        return example.lines.map((row): CheatRow => {
+          const note = why ?? region;
+          return note === undefined ? { said: row[0], gives: expected(row) } : { said: row[0], gives: why ? "" : expected(row), note };
+        });
+      }),
+    }))
+    .filter((section) => section.rows.length > 0);
+}
+
+const fold = (text: string): string => text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** The rows that hold every word of `query` in what is typed, what it gives or its note. */
+export function filterCheat(sections: readonly CheatSection[], query: string): CheatSection[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...sections];
+  return sections
+    .map((section) => ({ title: section.title, rows: section.rows.filter((row) => words.every((word) => fold(`${section.title} ${row.said} ${row.gives} ${row.note ?? ""}`).includes(word))) }))
+    .filter((section) => section.rows.length > 0);
+}
+
+let open: { close(): void } | undefined;
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+const titles = { schema: "Schema Abbreviations", math: "Math" } as const;
+const hints = {
+  schema: "Nothing needs setting up. Type one on a line of a ```sql block and press Tab, and ⌘Z brings the abbreviation back.",
+  math: "Type one line at a time in a ```calc block or a note with calc: true. The answer shows at the right.",
+} as const;
+
+/**
+ * Shows a cheat sheet over the panel, as ⌘/ shows Keyboard Shortcuts, with a filter. Esc, Done
+ * and a click outside close it, and `restore` puts focus back.
+ */
+export function showCheatSheet(kind: "schema" | "math", restore: () => void): void {
+  open?.close();
+  const sections = cheatSections(kind);
+  const backdrop = element("div", "sheet-backdrop");
+  const sheet = element("div", `sheet cheat-sheet cheat-${kind}`);
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.setAttribute("aria-label", `${titles[kind]} Cheat Sheet`);
+  const done = element("button", "sheet-done", "Done");
+  done.type = "button";
+  const header = element("header", "");
+  header.append(element("h2", "", `${titles[kind]} Cheat Sheet`), done);
+  const filter = element("input", "cheat-filter");
+  filter.type = "search";
+  filter.placeholder = "Filter";
+  filter.setAttribute("aria-label", "Filter");
+  filter.spellcheck = false;
+  const body = element("div", "sheet-body");
+  sheet.append(header, element("p", "cheat-hint", hints[kind]), filter, body);
+
+  const draw = () => {
+    body.replaceChildren();
+    const shown = filterCheat(sections, filter.value);
+    if (shown.length === 0) body.append(element("p", "cheat-none", "No line holds every word."));
+    for (const section of shown) {
+      const part = element("section", "");
+      part.append(element("h3", "", section.title));
+      for (const row of section.rows) {
+        const line = element("div", kind === "schema" ? "cheat-row cheat-block" : "cheat-row");
+        line.append(element("code", "cheat-said", row.said));
+        if (row.gives) line.append(element(kind === "schema" ? "pre" : "span", "cheat-gives", row.gives));
+        if (row.note) line.append(element("span", "cheat-note", row.note));
+        part.append(line);
+      }
+      body.append(part);
+    }
+  };
+  draw();
+  filter.addEventListener("input", draw);
+  backdrop.append(sheet);
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    close();
+  };
+  const close = () => {
+    window.removeEventListener("keydown", onKey, true);
+    backdrop.remove();
+    open = undefined;
+    restore();
+  };
+  window.addEventListener("keydown", onKey, true);
+  backdrop.addEventListener("mousedown", (event) => {
+    if (event.target === backdrop) close();
+  });
+  done.addEventListener("click", close);
+  document.body.append(backdrop);
+  filter.focus();
+  open = { close };
+}

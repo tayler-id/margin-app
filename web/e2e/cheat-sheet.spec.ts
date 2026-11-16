@@ -1,0 +1,30 @@
+import { expect, test } from "@playwright/test";
+import { openEditorPage, receive } from "./editor-page";
+
+// The cheat sheets in the built page: the palette's command opens each over the panel with its
+// rows, the filter narrows them, and Esc closes it and gives the keys back to the note.
+
+test("the schema sheet lists the abbreviations, and the filter keeps the ones with a primary key", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Sheet.md", epoch: 1, text: "Words\n", profile: "all", selection: { anchor: 0, head: 0 } });
+  await receive(page, { type: "runCommand", name: "editor.cheatSheetSchema" });
+  const sheet = page.getByRole("dialog", { name: "Schema Abbreviations Cheat Sheet" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator(".cheat-said").first()).toHaveText("table:users>id:uuid+email:text");
+  await sheet.getByRole("searchbox", { name: "Filter" }).fill("primary key");
+  await expect(sheet.locator(".cheat-said")).toHaveCount(4);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".cm-content")).toBeFocused();
+});
+
+test("the math sheet lists lines by topic with their answers", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Sheet.md", epoch: 1, text: "Words\n", profile: "all", selection: { anchor: 0, head: 0 } });
+  await receive(page, { type: "runCommand", name: "editor.cheatSheetMath" });
+  const sheet = page.getByRole("dialog", { name: "Math Cheat Sheet" });
+  await sheet.getByRole("searchbox", { name: "Filter" }).fill("10% of 200");
+  const row = sheet.locator(".cheat-row").first();
+  await expect(row.locator(".cheat-said")).toHaveText("10% of 200");
+  await expect(row.locator(".cheat-gives")).toHaveText("20");
+});

@@ -36,7 +36,7 @@ export const abbrevFixtures: readonly AbbrevFixture[] = [
   },
   { rule: "`.index` adds an index on the column, after the table.", abbreviation: "table:users>email:text.index", sql: `${table("users", "email text")}\nCREATE INDEX idx_users_email ON users (email);` },
   {
-    rule: "A name with no type is a group of columns from the settings, such as `audit`.",
+    rule: "A name with no type is a shortcut for several columns. Margin comes with `audit`, two timestamps. Your own go in `.margin/schema.json`, and you never need one.",
     abbreviation: "table:users>id:uuid.pk+audit",
     sql: table("users", "id uuid", "created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP", "updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP", "CONSTRAINT pk_users PRIMARY KEY (id)"),
   },

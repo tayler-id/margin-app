@@ -115,6 +115,8 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.saveLayout" as CommandId, title: "Save Layout…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.browseBackups" as CommandId, title: "Browse Backups…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.openTasks" as CommandId, title: "Open Tasks…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.cheatSheetSchema" as CommandId, title: "Schema Abbreviations Cheat Sheet", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.cheatSheetMath" as CommandId, title: "Math Cheat Sheet", place: "editor", owner: "web", group: "View", defaultKeys: [] },
 ];
 
 /** Every command the editor runs, in the order the shortcut sheet lists each group. */

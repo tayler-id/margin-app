@@ -535,6 +535,8 @@ Edit Without Marks, in the View menu and in Settings, takes M12b's hidden syntax
 
 Margin explains itself in two places, and neither reads the network. Two cheat sheets in the palette list what the schema abbreviations and the math read, built from the fixtures the tests assert. Margin Help, a guide with a page for each part of the app, opens in a window of its own from the page Margin bundles, and the same page is the public docs site.
 
+**Cheat sheets (M39.1).** Schema Abbreviations Cheat Sheet and Math Cheat Sheet, in the palette's View group, each open a sheet over the editor. The schema sheet lists every abbreviation rule with its SQL, from the fixtures `make schema-doc` prints, and says nothing needs setting up, since Margin comes with `audit` and a folder's own groups are optional. The math sheet lists every example line in `web/src/calc/fixtures.ts` with Margin's answer, by topic, and a line whose answer depends on the clock, the exchange rates or a random draw says so in place of an answer. A filter keeps the rows that hold every word typed, and Esc closes the sheet and gives the keys back to the note.
+
 ### Out of scope for v1
 
 Accounts, a sync service, collaboration, an iPhone app, encryption, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
