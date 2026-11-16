@@ -1,6 +1,6 @@
 import { history, redo, undo } from "@codemirror/commands";
 import { builtinKeys } from "./editor/builtin-keys";
-import { Compartment, EditorSelection, EditorState, StateEffect, Transaction } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, StateEffect, type Text, Transaction } from "@codemirror/state";
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
@@ -865,6 +865,8 @@ const scrollSync = new ScrollSync(view, preview, () => panes.dataset.mode === "s
 
 const renderers = new Map<Profile, BlockRenderer>();
 let previewFrame = 0;
+/** The note as the preview last drew it. A click on a box drawn from an older one would land on whatever line moved under it (M6-P2-5). */
+let previewDoc: Text | undefined;
 
 /**
  * A changed preview block, sanitized, parsed, and filled with math, code and diagrams already
@@ -921,7 +923,7 @@ routePreviewClicks(preview, {
   },
   toggleTask(line) {
     const { doc, readOnly } = view.state;
-    if (readOnly || line < 0 || line >= doc.lines) return;
+    if (readOnly || doc !== previewDoc || line < 0 || line >= doc.lines) return;
     const text = doc.line(line + 1);
     const toggle = taskToggle(text.text);
     if (!toggle) return;
@@ -968,7 +970,8 @@ function schedulePreview(): void {
       renderer = new BlockRenderer(createMarkdown(activeProfile));
       renderers.set(activeProfile, renderer);
     }
-    const text = view.state.doc.toString();
+    previewDoc = view.state.doc;
+    const text = previewDoc.toString();
     // A .base file is one base, so the preview draws its view rather than its YAML as prose.
     reconcile(preview, renderer.render(current.id.toLowerCase().endsWith(".base") ? `\`\`\`base\n${text}\n\`\`\`\n` : text), buildBlock);
     renderBases(preview);

@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { expect, test } from "vitest";
-import { imagesIn } from "./inline-images";
+import { embedPath, imagesIn } from "./inline-images";
 import { editorLanguage } from "./syntax";
 
 function images(text: string, noteId = "Note.md", remote = false) {
@@ -53,4 +53,11 @@ test("a remote image shows when Settings allows it, at its own URL", () => {
 test("each image sits at the end of its line", () => {
   const text = "![a](a.png) trailing words\n\nNext";
   expect(images(text).map(({ at }) => at)).toEqual(["![a](a.png) trailing words".length]);
+});
+
+// M12b-P2-2: an embed names a file in the notes folder, so a web address in one is not an image to draw.
+test("an embed of a web address is not an image, so its source stays as written, while a file's embed is", () => {
+  expect(embedPath("![[https://x.test/a.png]]")).toBeUndefined();
+  expect(embedPath("![[attachments/a.png|300]]")).toBe("attachments/a.png");
+  expect(images("![[https://x.test/a.png]]\n", "Note.md", true)).toEqual([]);
 });

@@ -37,7 +37,8 @@ export const drawsImage = (path: string, remoteAllowed: boolean) => (remote.test
 export function embedPath(text: string): string | undefined {
   if (!text.startsWith("![[")) return undefined;
   const target = text.slice(3, -2).split("|")[0]?.trim() ?? "";
-  return imageFile.test(target) ? target : undefined;
+  // An embed names a file in the notes folder, so a web address in one is no image (M12b-P2-2).
+  return imageFile.test(target) && !/^[a-z][a-z0-9+.-]*:/i.test(target) ? target : undefined;
 }
 
 /** The images in `ranges`, in document order. Nothing here loads them. */
@@ -132,8 +133,10 @@ class ImageWidget extends WidgetType {
 /** Keeps the widgets for the images in view. Each file loads aside first, and the page reuses it. */
 class ImagesUnderLines {
   decorations: DecorationSet;
-  /** Whether each file loaded, undefined while it is loading. This lasts for one opening of a note, so reopening it tries a failed file again. */
+  /** Whether each file loaded, undefined while it is loading. A file that loaded stays for one opening of a note. */
   private readonly loaded = new Map<string, boolean | undefined>();
+  /** When each file failed. A failed file is tried again when its line is drawn after three seconds, as a file copied in after the note opened would be missed (M12b-P2-3). */
+  private readonly failedAt = new Map<string, number>();
 
   constructor(
     private readonly view: EditorView,
@@ -154,6 +157,7 @@ class ImagesUnderLines {
   private load(url: string) {
     const settle = (found: boolean) => {
       this.loaded.set(url, found);
+      if (!found) this.failedAt.set(url, Date.now());
       this.view.dispatch({ effects: settled.of(null) });
     };
     const probe = new Image();
@@ -167,6 +171,7 @@ class ImagesUnderLines {
     const ranges: Range<Decoration>[] = [];
     for (const image of imagesIn(syntaxTree(state), state.doc, visibleRanges, this.noteId(), state.facet(remoteImagesOn))) {
       const { url } = image;
+      if (url !== undefined && this.loaded.get(url) === false && Date.now() - (this.failedAt.get(url) ?? 0) > 3000) this.loaded.delete(url);
       if (url !== undefined && !this.loaded.has(url)) {
         this.loaded.set(url, undefined);
         this.load(url);

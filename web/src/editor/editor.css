@@ -1893,7 +1893,10 @@ pre.base-source.base-drawn {
 
 /* Focus Mode (M17.1): lines outside the caret's block step back, and the footer goes. Opacity keeps
    every line's size, so the text does not move when the caret does. */
-.cm-unfocused {
+.cm-unfocused,
+/* A block widget, such as a base's table or a query's results, sits after its block's last line and
+   not on one, so it takes the dimming of the line before it (M17-P3-1). */
+.cm-unfocused + :not(.cm-line) {
   opacity: 0.4;
 }
 

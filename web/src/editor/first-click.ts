@@ -16,6 +16,9 @@ export function caretBeforeFocus(view: View, click: Click): number | null {
   const shown = (block: { top: number; bottom: number }) => block.top >= top && block.bottom <= bottom;
   if (shown(view.lineBlockAt(view.state.selection.main.head))) return null;
   const clicked = view.lineBlockAtHeight(click.clientY - view.documentTop);
+  // A press on the selection may start a drag of its text, which a caret moved first would end (M13-P3-1).
+  const { from, to, empty } = view.state.selection.main;
+  if (!empty && clicked.from <= to && clicked.to >= from) return null;
   return [...view.viewportLineBlocks].reverse().find((block) => shown(block) && block.from !== clicked.from)?.from ?? null;
 }
 

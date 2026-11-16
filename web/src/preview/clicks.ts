@@ -27,6 +27,15 @@ export function taskToggle(line: string): { at: number; insert: string } | undef
   return { at: match[1].length, insert: match[2] === " " ? "x" : " " };
 }
 
+/** The id a `#` link names, decoded, or as written when a percent sign in it starts no escape (M6-P3-1). */
+export function anchorId(href: string): string {
+  try {
+    return decodeURIComponent(href.slice(1));
+  } catch {
+    return href.slice(1);
+  }
+}
+
 export interface ClickHandlers {
   toggleTask(line: number): void;
   /** A block was double-clicked: its first line, the word under the pointer, and how many of that word the block draws before it. */
@@ -73,7 +82,7 @@ export function routePreviewClicks(preview: HTMLElement, handlers: ClickHandlers
     }
     const href = link.getAttribute("href") ?? "";
     if (href.startsWith("#")) {
-      const id = decodeURIComponent(href.slice(1));
+      const id = anchorId(href);
       const element = id === "" ? null : preview.querySelector(`[id="${CSS.escape(id)}"]`);
       element?.scrollIntoView({ block: "start" });
       return;

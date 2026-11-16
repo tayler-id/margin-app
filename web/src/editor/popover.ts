@@ -76,6 +76,21 @@ export function chosenFormats(state: EditorState): ReadonlySet<string> {
   return found;
 }
 
+/** Whether code, math or front matter lies anywhere in `from` to `to`, which Bold would write marks through (M12b-P2-4). */
+function holdsCode(state: EditorState, from: number, to: number): boolean {
+  let found = false;
+  syntaxTree(state).iterate({
+    from,
+    to,
+    enter: (node) => {
+      if (found) return false;
+      if (notProse.has(node.name) && node.from < to && node.to > from) found = true;
+      return !found;
+    },
+  });
+  return found;
+}
+
 /** Where the popover goes: above the selection's first row, or below its last when there is no room. */
 export function popoverPlace(first: Box, last: Box, size: { width: number; height: number }, frame: Box): { top: number; left: number } {
   const above = first.top - gap - size.height;
@@ -179,7 +194,7 @@ class Popover {
   private show() {
     const { state } = this.view;
     const { main } = state.selection;
-    if (main.empty || state.readOnly || inside(state, main.from, notProse) || inside(state, main.to, notProse)) return;
+    if (main.empty || state.readOnly || inside(state, main.from, notProse) || inside(state, main.to, notProse) || holdsCode(state, main.from, main.to)) return;
     this.open = true;
     this.ai.hidden = !aiEnabled();
     this.shownAt = this.view.scrollDOM.scrollTop;

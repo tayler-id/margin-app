@@ -45,6 +45,8 @@ class TaskBox extends WidgetType {
     box.setAttribute("aria-checked", String(this.checked));
     box.setAttribute("aria-label", "Task");
     box.addEventListener("mousedown", (event) => {
+      // A secondary click, or a Control-click on a Mac, asks for the menu and changes nothing (M12b-P2-1).
+      if (event.button !== 0 || event.ctrlKey) return;
       event.preventDefault();
       if (view.state.readOnly) return;
       const at = view.posAtDOM(box) + 1;

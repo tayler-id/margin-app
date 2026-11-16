@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { placeInSource, taskToggle } from "./clicks";
+import { anchorId, placeInSource, taskToggle } from "./clicks";
 
 test("a task item's box character is found after its marker, inside quotes and lists of any kind", () => {
   expect(taskToggle("- [ ] buy milk")).toEqual({ at: 3, insert: "x" });
@@ -31,4 +31,11 @@ test("a word double-clicked in the preview is placed in its block's own lines, a
   expect(placeInSource(note, 0, 2, "Title", 0)).toBe(2);
   // A line past the note's end gives the note's end.
   expect(placeInSource(note, 40, undefined, "beta", 0)).toBe(note.length);
+});
+
+// M6-P3-1: a percent sign that starts no escape is part of the id, as the heading's slug wrote it.
+test("a link to a place in the note reads its id, decoded, and keeps a percent sign that starts no escape", () => {
+  expect(anchorId("#caf%C3%A9")).toBe("café");
+  expect(anchorId("#50%")).toBe("50%");
+  expect(anchorId("#")).toBe("");
 });
