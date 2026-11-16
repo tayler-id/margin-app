@@ -167,6 +167,22 @@ final class ExportTests: XCTestCase {
     /// 192.0.2.1 is reserved for documentation and never answers, so fetching it would hang.
     private let deadImage = #"<img src="https://192.0.2.1/photo.png" alt="photo">"#
 
+    /// M24.48: the print copy a note with conditional sections sends is made ready as the HTML is.
+    func testThePrintCopyBlocksRemoteImagesAsTheHTMLDoes() async throws {
+        let editor = FakeEditor()
+        editor.renderReply = RenderedHTML(title: "Groceries", html: document("<p>screen</p>"), print: document("<p>paper</p>\(deadImage)"))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "ExportTests-\(UUID().uuidString)"))
+        let settings = AppSettings(defaults: defaults)
+        settings.remoteImages = false
+        let model = AppModel(editor: editor, settings: settings)
+        model.startDownload = { _ in }
+        try Data("# Groceries\n".utf8).write(to: root.appendingPathComponent("Groceries.md"))
+        try await model.choose(root, remember: false)
+        let rendered = try await model.renderedHTML()
+        let print = try XCTUnwrap(rendered.print)
+        XCTAssertTrue(print.contains(#"<meta http-equiv="Content-Security-Policy" content="img-src data:">"#), print)
+    }
+
     func testWithRemoteImagesOffEveryExportBlocksThemAndThePDFDoesNotWait() async throws {
         let editor = FakeEditor()
         editor.renderReply = RenderedHTML(title: "Groceries", html: document("<p>oat milk</p>\(deadImage)"))

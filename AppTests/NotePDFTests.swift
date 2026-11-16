@@ -37,6 +37,20 @@ final class NotePDFTests: XCTestCase {
         try XCTUnwrap(PDFDocument(data: data)?.page(at: 0)?.string)
     }
 
+    /// M24.48: the page's print copy, which keeps a note's PDF-only sections, is what the PDF
+    /// holds, and Export… as HTML keeps the HTML the page sent.
+    func testThePrintCopyIsWhatThePDFHoldsAndTheHTMLKeepsItsOwn() async throws {
+        await model.open(plan)
+        let page = { (body: String) in "<!doctype html><html><head><title>Plan</title></head><body><article class=\"preview\">\(body)</article></body></html>" }
+        editor.renderReply = RenderedHTML(title: "Plan", html: page("<p>Screen only.</p>"), text: "Plan", print: page("<p>Paper only.</p>"))
+        let text = try firstPage(try await model.notePDF())
+        XCTAssertTrue(text.contains("Paper only."), text)
+        XCTAssertFalse(text.contains("Screen only."), text)
+        let html = try await model.noteHTML()
+        XCTAssertTrue(html.contains("Screen only."))
+        XCTAssertFalse(html.contains("Paper only."))
+    }
+
     func testTheOpenNotesFooterPropertyFillsInFromItsProperties() async throws {
         await model.open(plan)
         let pdf = try await model.notePDF()

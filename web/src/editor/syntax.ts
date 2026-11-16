@@ -485,6 +485,8 @@ export const editorSyntax: Record<ExtensionName, EditorSyntax> = {
   emoji: [EmojiShortcodes],
   attributes: [Attributes],
   crossReferences: [LabeledMath],
+  // A conditional section's fence lines stay text in the editor (M24.48).
+  conditional: [],
   headingAnchors: "none",
   toc: [TableOfContents],
   breaks: "none",

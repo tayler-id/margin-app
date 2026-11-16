@@ -14,6 +14,7 @@ import { frontMatter } from "./front-matter";
 import { alignCells, autolinks, strikethrough, tableAlign, tagFilter, taskLists } from "./gfm";
 import { type ExtensionName, profileNames, type ProfileName, profiles } from "./names";
 import { admonitions, blockquoteCallouts } from "./callouts";
+import { conditional } from "./conditional";
 import { crossReferences } from "./crossrefs";
 import { erDiagramOf } from "../schema/er";
 import { fence, math, mermaid, schemaDiagrams } from "./math";
@@ -187,6 +188,7 @@ export const extensions: Record<ExtensionName, Extension> = {
     },
   },
   crossReferences: { label: "Cross-references", syntax: "`{#fig:id}`, `{#eq:id}`, `{#tbl:id}`, `@fig:id`", source: "Margin rule, with pandoc-crossref's and Quarto's labels", apply: crossReferences },
+  conditional: { label: "Conditional content", syntax: '`::: {.content-visible when-format="pdf"}`, `.content-hidden`, `unless-format`', source: "Quarto", apply: conditional },
   headingAnchors: { label: "Heading anchors", syntax: "automatic ids", source: "Margin rule, GitHub's slugs", apply: headingAnchors },
   toc: { label: "Table of contents", syntax: "`[TOC]`, `[[_TOC_]]`, `{{TOC}}`", source: "Margin rule", apply: tableOfContents },
   breaks: { label: "Hard line breaks on single newline", syntax: "", source: "markdown-it `breaks`", apply: (md) => md.set({ breaks: true }) },

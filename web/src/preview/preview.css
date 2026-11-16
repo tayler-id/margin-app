@@ -191,6 +191,18 @@
   margin-left: auto;
 }
 
+/* M24.48: a conditional section shows in the preview under a label naming the exports that keep it. */
+.preview .conditional::before {
+  content: attr(data-label);
+  display: block;
+  margin-bottom: 4px;
+  color: var(--secondary-label);
+  font-size: 0.75em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .preview th,
 .preview td {
   padding: 4px 12px 4px 0;

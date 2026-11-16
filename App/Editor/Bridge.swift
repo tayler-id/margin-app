@@ -526,6 +526,8 @@ struct RenderedHTML: Codable, Equatable, Sendable {
     var html: String
     /// The note as plain text with its answers, for Export as Plain Text (M14.16).
     var text: String = ""
+    /// The note for PDF and Print when its conditional sections differ from the HTML's (M24.48).
+    var print: String? = nil
 }
 
 /// The page's answer to renderDiagram (M24.14): one diagram as an SVG that stands alone in a file,

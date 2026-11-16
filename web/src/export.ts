@@ -1,4 +1,5 @@
 import type { RenderedHTML } from "./bridge/protocol";
+import { forFormat, textFor } from "./flavors/conditional";
 import { sheetFor } from "./editor/answers";
 import { titleOf } from "./editor/wikilinks";
 import type { Profile, TextDirection } from "./bridge/protocol";
@@ -47,6 +48,16 @@ export async function renderDocument(noteId: string, text: string, profile: Prof
   if (direction === "auto") markDirections(holder);
   await Promise.all([renderMath(holder), highlightCode(holder), renderMermaid(holder)]);
   const title = titleOf(noteId).title;
-  const html = `<!doctype html><html lang="en" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style></head><body><article class="preview"${direction === "auto" ? "" : ` dir="${direction}"`}>${holder.innerHTML}</article></body></html>`;
-  return { title, html, text: plainText(text, profile) };
+  const page = (body: Element) =>
+    `<!doctype html><html lang="en" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style></head><body><article class="preview"${direction === "auto" ? "" : ` dir="${direction}"`}>${body.innerHTML}</article></body></html>`;
+  // M24.48: each format keeps its own conditional sections, and PDF and Print get a copy of their own.
+  const conditional = holder.querySelector(".conditional") !== null;
+  const print = holder.cloneNode(true) as Element;
+  forFormat(holder, "html");
+  const rendered: RenderedHTML = { title, html: page(holder), text: plainText(conditional ? textFor(text, "html") : text, profile) };
+  if (conditional) {
+    forFormat(print, "pdf");
+    rendered.print = page(print);
+  }
+  return rendered;
 }

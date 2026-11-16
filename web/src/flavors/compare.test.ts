@@ -88,16 +88,16 @@ test("the note is read no more often than the answer needs", () => {
   };
   // Two flavors that agree: one reading each.
   expect(count(() => compareFlavors("plain words\n", "commonmark", "all", counting))).toBe(2);
-  // All and Obsidian differ in 15 features, and each is tried once.
-  expect(count(() => compareFlavors(note, "all", "obsidian", counting))).toBe(17);
-  // All and CommonMark differ in 26, and a place none explains alone has each tried the other way too.
-  expect(count(() => compareFlavors("> [!tip]\n> body\n", "all", "commonmark", counting))).toBe(54);
+  // All and Obsidian differ in 16 features, and each is tried once.
+  expect(count(() => compareFlavors(note, "all", "obsidian", counting))).toBe(18);
+  // All and CommonMark differ in 27, and a place none explains alone has each tried the other way too.
+  expect(count(() => compareFlavors("> [!tip]\n> body\n", "all", "commonmark", counting))).toBe(56);
   // The list reads the note once as each of the six flavors.
   expect(count(() => flavorRows(note, "all", counting))).toBe(6);
-  // A row's features are worked out when they are first asked for, and once: 2 readings and 26 features for CommonMark.
+  // A row's features are worked out when they are first asked for, and once: 2 readings and 27 features for CommonMark.
   const [commonmark] = flavorRows(note, "all", counting);
   const alike = flavorRows("plain words\n", "all", counting)[0];
-  expect(count(() => commonmark?.features())).toBe(28);
+  expect(count(() => commonmark?.features())).toBe(29);
   expect(count(() => commonmark?.features())).toBe(0);
   expect(commonmark?.features().length).toBe(5);
   expect(count(() => alike?.features())).toBe(0);

@@ -889,12 +889,16 @@ export interface RenderedHTML {
   html: string;
   /** The note as plain text with its answers, for Export as Plain Text (M14.16). */
   text: string;
+  /** The note for PDF and Print when its conditional sections differ from the HTML's (M24.48). */
+  print?: string;
 }
 
 export function decodeRenderedHTML(json: unknown): RenderedHTML {
   if (!isFields(json)) throw new BridgeError("renderHTML reply must be an object");
   const r = new Reader(json, "renderHTML reply");
-  return r.done({ title: r.string("title"), html: r.string("html"), text: r.string("text") });
+  const decoded: RenderedHTML = { title: r.string("title"), html: r.string("html"), text: r.string("text") };
+  if (r.has("print")) decoded.print = r.string("print");
+  return r.done(decoded);
 }
 
 /** The reply to renderDiagram (M24.14): one diagram as an SVG that stands alone in a file, its size in points, and a name for the file with no extension. */

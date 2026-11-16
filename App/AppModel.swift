@@ -525,9 +525,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard let store, openNote != nil else { throw ExportError.nothingOpen }
         let reply = try await editor.send(.renderHTML)
         let rendered = try decodeReply(RenderedHTML.self, from: reply ?? NSNull())
-        var html = HTMLDocument.inlineImages(rendered.html, root: store.root)
-        if !settings.remoteImages { html = HTMLDocument.blockingRemoteImages(html) }
-        return RenderedHTML(title: rendered.title, html: html, text: rendered.text)
+        let ready = { (page: String) in
+            let inlined = HTMLDocument.inlineImages(page, root: store.root)
+            return self.settings.remoteImages ? inlined : HTMLDocument.blockingRemoteImages(inlined)
+        }
+        return RenderedHTML(title: rendered.title, html: ready(rendered.html), text: rendered.text, print: rendered.print.map(ready))
     }
 
     /// The day ${today} writes on a PDF page. Tests fix it.
@@ -546,7 +548,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard let id = openNote else { throw ExportError.nothingOpen }
         let rendered = if let drawn { drawn } else { try await renderedHTML() }
         let marks = await pageMarks(for: id, title: rendered.title)
-        return try await PageRenderer.pdf(HTMLDocument.templated(rendered.html, css: marks.css), marks: marks)
+        // A note whose conditional sections differ by format sends a copy of its own for paper (M24.48).
+        return try await PageRenderer.pdf(HTMLDocument.templated(rendered.print ?? rendered.html, css: marks.css), marks: marks)
     }
 
     /// The header, footer, cover and template for an export of the note `id`, read after the open
