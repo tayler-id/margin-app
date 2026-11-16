@@ -22,7 +22,9 @@ enum LinkRewrite {
         while i < chars.count {
             if !code[i], chars[i] == "[", i + 1 < chars.count, chars[i + 1] == "[", let end = wikilinkEnd(chars, from: i + 2) {
                 let inner = String(chars[(i + 2)..<end])
-                let split = inner.firstIndex { $0 == "#" || $0 == "|" } ?? inner.endIndex
+                var split = inner.firstIndex { $0 == "#" || $0 == "|" } ?? inner.endIndex
+                // In a table cell the alias's pipe is written \| (M3-P3-4).
+                if split < inner.endIndex, inner[split] == "|", split > inner.startIndex, inner[inner.index(before: split)] == "\\" { split = inner.index(before: split) }
                 let target = String(inner[..<split])
                 if LinkRoute.wikilink(target, among: before) == old {
                     output += "[[" + wikilinkTarget(target, from: old, to: new, after: after) + inner[split...] + "]]"
@@ -43,7 +45,48 @@ enum LinkRewrite {
             output.append(chars[i])
             i += 1
         }
+        let inline = Result(text: count == 0 ? text : output, count: count)
+        let defined = definitions(inline.text, in: note, from: old, to: new, before: before, after: after)
+        return Result(text: defined.text, count: inline.count + defined.count)
+    }
+
+    /// A reference definition, `[label]: Old.md`, names the note as an inline link does, so each
+    /// destination goes through the inline rewrite and keeps its form (M3-P3-4).
+    private static func definitions(_ text: String, in note: NoteID, from old: NoteID, to new: NoteID, before: [NoteMeta], after: [NoteMeta]) -> Result {
+        let chars = Array(text)
+        let code = codeMask(chars)
+        var output = ""
+        var count = 0
+        var i = 0
+        while i < chars.count {
+            if i == 0 || chars[i - 1].isNewline, !code[i], let start = definitionStart(chars, from: i), let found = destination(chars, from: start) {
+                let written = String(chars[start..<found.end])
+                let done = rewrite("[](\(written))", in: note, from: old, to: new, before: before, after: after)
+                if done.count > 0 {
+                    output += String(chars[i..<start]) + done.text.dropFirst(3).dropLast()
+                    count += 1
+                    i = found.end
+                    continue
+                }
+            }
+            output.append(chars[i])
+            i += 1
+        }
         return Result(text: count == 0 ? text : output, count: count)
+    }
+
+    /// Where the destination of a reference definition on the line from `start` begins: up to
+    /// three spaces, a label in brackets, a colon, then spaces or tabs.
+    private static func definitionStart(_ chars: [Character], from start: Int) -> Int? {
+        var j = start
+        while j < chars.count, j - start < 3, chars[j] == " " { j += 1 }
+        guard j < chars.count, chars[j] == "[" else { return nil }
+        var k = j + 1
+        while k < chars.count, chars[k] != "]", chars[k] != "[", !chars[k].isNewline { k += 1 }
+        guard k < chars.count, chars[k] == "]", k > j + 1, k + 1 < chars.count, chars[k + 1] == ":" else { return nil }
+        var d = k + 2
+        while d < chars.count, chars[d] == " " || chars[d] == "\t" { d += 1 }
+        return d < chars.count && !chars[d].isNewline ? d : nil
     }
 
     /// The index of the "]]" that closes a wikilink whose inside starts at `start`, on the same

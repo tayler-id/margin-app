@@ -15,3 +15,16 @@ test.each(cases)("heading ids: $name", ({ headings, ids }) => {
   const opened = [...html.matchAll(/<h2([^>]*)>/g)].map((tag) => /\bid="([^"]*)"/.exec(tag[1] ?? "")?.[1] ?? "");
   expect(opened).toEqual(ids);
 });
+
+// M16.F4: AppTests/NoteSafetyTests.swift reads these with native's reader of a heading's Markdown.
+const sourced = JSON.parse(readFileSync(new URL("./heading-sources-fixtures.json", import.meta.url), "utf8")) as { cases: { name: string; sources: string[]; ids: string[] }[] };
+
+test("the file of headings as written holds every case", () => {
+  expect(sourced.cases.length).toBe(7);
+});
+
+test.each(sourced.cases)("heading ids from Markdown: $name", ({ sources, ids }) => {
+  const html = createMarkdown("all").render(sources.map((source) => `## ${source}`).join("\n\n"));
+  const opened = [...html.matchAll(/<h2([^>]*)>/g)].map((tag) => /\bid="([^"]*)"/.exec(tag[1] ?? "")?.[1] ?? "");
+  expect(opened).toEqual(ids);
+});

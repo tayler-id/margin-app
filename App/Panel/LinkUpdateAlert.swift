@@ -26,8 +26,11 @@ import AppKit
         let references = question.references == 1 ? "1 reference" : "\(question.references) references"
         let notes = question.notes == 1 ? "1 other note" : "\(question.notes) other notes"
         let verb = question.references == 1 ? "names" : "name"
+        let clashing = question.clashes == 0 ? "" : question.clashes == 1
+            ? " 1 other note already has a \(question.kind.rawValue) named \"\(shown(question.to))\" and stays as it is."
+            : " \(question.clashes) other notes already have a \(question.kind.rawValue) named \"\(shown(question.to))\" and stay as they are."
         return Text(
-            message: "Rename \"\(shown(question.from))\" to \"\(shown(question.to))\" in other notes?", detail: "\(references) in \(notes) \(verb) this \(question.kind.rawValue).",
+            message: "Rename \"\(shown(question.from))\" to \"\(shown(question.to))\" in other notes?", detail: "\(references) in \(notes) \(verb) this \(question.kind.rawValue).\(clashing)",
             update: "Update References", keep: "Don't Update", cancel: "Cancel")
     }
 

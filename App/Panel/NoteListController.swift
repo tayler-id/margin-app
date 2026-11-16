@@ -369,7 +369,7 @@ import AppKit
         // APFS ignores case by default, so a title that differs only in case is already taken.
         let taken = results.contains { $0.title.compare(typed, options: .caseInsensitive) == .orderedSame }
         createTitle = typed.isEmpty || taken ? nil : typed
-        footer.count.stringValue = Self.footerText(shown: rows.count, total: total ?? rows.count, searching: !query.isEmpty)
+        footer.count.stringValue = Self.footerText(shown: rows.count, total: total ?? rows.count, searching: searches(query))
         var snapshot = NSDiffableDataSourceSnapshot<Int, Item>()
         snapshot.appendSections([0])
         items = sections.flatMap { section in (section.title.map { [Item.header($0)] } ?? []) + section.notes.map(Item.note) }

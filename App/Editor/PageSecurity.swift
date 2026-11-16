@@ -35,7 +35,7 @@ enum NavigationDecision: Equatable, Sendable {
     case openExternally(URL)
     case openNote(String)
 
-    static func decide(_ url: URL?, isMainFrame: Bool, page: URL) -> NavigationDecision {
+    static func decide(_ url: URL?, isMainFrame: Bool, page: URL, noteExtensions: Set<String> = ["md", "markdown"]) -> NavigationDecision {
         guard let url, isMainFrame else { return .cancel }
         var withoutFragment = URLComponents(url: url, resolvingAgainstBaseURL: false)
         withoutFragment?.fragment = nil
@@ -44,7 +44,7 @@ enum NavigationDecision: Equatable, Sendable {
         case "http", "https", "mailto": return .openExternally(url)
         case WebResource.scheme where url.host() == WebResource.host:
             let path = url.path(percentEncoded: false)
-            guard path.lowercased().hasSuffix(".md") else { return .cancel }
+            guard noteExtensions.contains((path as NSString).pathExtension.lowercased()) else { return .cancel }
             return .openNote(String(path.drop { $0 == "/" }))
         default: return .cancel
         }

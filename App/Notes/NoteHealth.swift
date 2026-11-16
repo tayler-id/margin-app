@@ -43,10 +43,11 @@ enum NoteHealth {
 
     /// Whether `heading` names one of `headings`, as written or by the id the preview gives it,
     /// such as `launch-dates` for "Launch dates" and `intro-1` for a second "Intro". `headings` hold
-    /// each heading's text alone, as the index reads it.
+    /// each heading's Markdown alone, as the index reads it, so a link in one is read for its text
+    /// and a `{#id}` gives its id (M16.F4).
     private static func names(_ heading: String, among headings: [String]) -> Bool {
         let wanted = FoldedText.fold(heading).trimmingCharacters(in: .whitespaces)
         guard !wanted.isEmpty else { return false }
-        return headings.contains(wanted) || HeadingID.ids(of: headings).contains(wanted)
+        return headings.contains(wanted) || headings.contains { HeadingID.reading($0).text.trimmingCharacters(in: .whitespaces) == wanted } || HeadingID.ids(ofSources: headings).contains(wanted)
     }
 }

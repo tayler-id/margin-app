@@ -1030,6 +1030,8 @@ struct NoteRenameEdits: Codable, Equatable, Sendable {
     var id: NoteID
     var changes: [HeadingRewrite.Edit]
     var count: Int
+    /// The note's schema already has the new name, so the rename would leave two of it there (M22-P2.7).
+    var clash: Bool?
 }
 
 /// The reply to planSchemaRename. A note with nothing to change is left out.

@@ -158,3 +158,21 @@ test("a character typed inside the selection while native writes stays in the no
   await page.keyboard.type("Z");
   await expect.poll(() => noteText(page)).toBe("Keep ![](attachments/2026-11-01%2014.20.03.png)thZis text");
 });
+
+// M10-P3-5: a paste of any size crossed the bridge as one string and was written.
+test("an image past 20 MB stays on the page, and a toast says how large an image may be", async ({ page }) => {
+  await openNote(page, "Note.md", "Look: ");
+  await page.evaluate(() => {
+    const target = document.querySelector(".cm-content");
+    if (!target) throw new Error("no editor content");
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array(20_000_001)], "huge.png", { type: "image/png" }));
+    const event = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data });
+    if (!event.clipboardData) Object.defineProperty(event, "clipboardData", { value: data });
+    target.dispatchEvent(event);
+  });
+  await expect(page.locator(".toast")).toHaveText("Could not paste the image. Margin pastes images up to 20 MB.");
+  expect(await images(page)).toEqual([]);
+  await page.keyboard.type("!");
+  expect(await noteText(page)).toBe("Look: !");
+});

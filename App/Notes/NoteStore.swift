@@ -138,11 +138,17 @@ actor NoteStore {
     /// Asks iCloud Drive to download a file. Tests replace it, since real iCloud is not there.
     private let startDownload: @Sendable (URL) throws -> Void
 
+    /// Called with a new file's place once its name is chosen and before it is written. Tests write
+    /// a file there, as another app could in that moment.
+    private let named: @Sendable (URL) -> Void
+
     init(
         root: URL, extensions: Set<String> = ["md", "markdown"], attachmentsFolder: String = "attachments", snapshots: SnapshotStore? = nil,
         startDownload: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) },
-        trashItem: @escaping @Sendable (URL) throws -> URL = NoteStore.systemTrash
+        trashItem: @escaping @Sendable (URL) throws -> URL = NoteStore.systemTrash,
+        named: @escaping @Sendable (URL) -> Void = { _ in }
     ) {
+        self.named = named
         self.startDownload = startDownload
         self.trashItem = trashItem
         self.root = root
@@ -318,7 +324,8 @@ actor NoteStore {
             let path = "\(attachmentsFolder)/\(stamp)\(number == 1 ? "" : " \(number)").\(ext)"
             let url = root.appendingPathComponent(path)
             guard !FileManager.default.fileExists(atPath: url.path) else { continue }
-            try replace(url, with: data)
+            named(url)
+            guard try writeNew(url, with: data) else { continue }
             return path
         }
         throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: attachmentsFolder])
@@ -329,11 +336,17 @@ actor NoteStore {
     /// empty unless an import gives it `text` (M24.10).
     func create(title: String, in folder: String = "", text: String = "") throws -> NoteID {
         try FileManager.default.createDirectory(at: folder.isEmpty ? root : root.appendingPathComponent(folder), withIntermediateDirectories: true)
-        let file = try freeName(NoteName.clean(title), in: folder)
-        let id = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
-        try replace(try url(for: id), with: Data(text.utf8))
-        departed.remove(id)
-        return id
+        // A file that appears after the name is chosen keeps its bytes, and the note takes the next free name (M3-P2-2).
+        for _ in 1...999 {
+            let file = try freeName(NoteName.clean(title), in: folder)
+            let id = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
+            let url = try url(for: id)
+            named(url)
+            guard try writeNew(url, with: Data(text.utf8)) else { continue }
+            departed.remove(id)
+            return id
+        }
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: root.appendingPathComponent(folder).path])
     }
 
     /// The file name `create` would give a note titled `title` in `folder` now, numbered when taken (M24.18).
@@ -513,11 +526,22 @@ actor NoteStore {
     /// Reads each note in `after` that mentions the old title and rewrites its links to `new`.
     /// `before` is the list in which `old` still exists. A note that cannot be read, or that opens
     /// read-only, is left out.
-    func linkUpdates(from old: NoteID, to new: NoteID, before: [NoteMeta], after: [NoteMeta]) -> [LinkUpdate] {
+    /// The notes of `metas` whose file changed since they were listed, which the index may not
+    /// have read again yet. A stat each, where a link update would read each note (M3-P2-6).
+    func changed(since metas: [NoteMeta]) -> Set<NoteID> {
+        Set(metas.compactMap { meta in
+            guard !meta.isPlaceholder, let url = try? url(for: meta.id) else { return nil }
+            let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            return modified == meta.modified ? nil : meta.id
+        })
+    }
+
+    func linkUpdates(from old: NoteID, to new: NoteID, before: [NoteMeta], after: [NoteMeta], among candidates: Set<NoteID>? = nil) -> [LinkUpdate] {
         let title = ((old.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
         let mentions = [title, title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title]
         var updates: [LinkUpdate] = []
-        for meta in after where !meta.isPlaceholder {
+        // Only the notes the index says may name the old title are read, so a save waits behind fewer reads (M3-P2-6).
+        for meta in after where !meta.isPlaceholder && candidates?.contains(meta.id) != false {
             guard let url = try? url(for: meta.id), let data = try? coordinatedRead(url) else { continue }
             let decoded = TextCodec.decode(data)
             guard decoded.readOnlyReason == nil, mentions.contains(where: { decoded.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
@@ -648,6 +672,28 @@ actor NoteStore {
         return url
     }
 
+    /// Writes a new file, or returns false and writes nothing when a file is there by the time it
+    /// lands. The rename refuses an existing name in the same step that makes it, so no file
+    /// another app writes meanwhile is replaced.
+    private func writeNew(_ url: URL, with data: Data) throws -> Bool {
+        let folder = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var coordination: NSError?
+        var outcome: Result<Bool, any Error> = .success(false)
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: [], error: &coordination) { url in
+            outcome = Result {
+                let temporary = folder.appendingPathComponent(".\(url.lastPathComponent).margin-\(UUID().uuidString)")
+                defer { try? FileManager.default.removeItem(at: temporary) }
+                try data.write(to: temporary)
+                guard renamex_np(temporary.path, url.path, UInt32(RENAME_EXCL)) != 0 else { return true }
+                guard errno == EEXIST else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path, NSUnderlyingErrorKey: POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)]) }
+                return false
+            }
+        }
+        if let coordination { throw coordination }
+        return try outcome.get()
+    }
+
     /// Writes a temporary file in the same folder, then swaps it in with replaceItemAt, which
     /// keeps the original's creation date, Finder tags and extended attributes.
     func replace(_ url: URL, with data: Data) throws {
@@ -730,7 +776,7 @@ actor NoteStore {
     /// file cannot be read or has no body.
     func snippet(_ id: NoteID, query: String) -> Snippet? {
         guard let url = try? url(for: id), let data = try? Data(contentsOf: url) else { return nil }
-        return Snippet.forRow(body: TextCodec.decode(data).text, query: query)
+        return Snippet.forRow(body: TextCodec.decode(data).text, query: query, title: ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension)
     }
 
     func pruneSnapshots() throws {

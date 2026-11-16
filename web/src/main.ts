@@ -1059,6 +1059,8 @@ connect((message: NativeToWeb) => {
     case "openDocument": {
       stopRun(view);
       scheduler.cancel();
+      // Text typed since native's last flush is still the note before's, so it goes back for native to write (M10-P2-2).
+      const left = current.id !== "" && current.id !== message.id && current.version !== current.savedVersion ? { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString(), ...record() } : null;
       if (current.id !== "") states.set(current.id, view.state);
       current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0, inFlight: 0 };
       tabRow.opened(message.id);
@@ -1093,7 +1095,7 @@ connect((message: NativeToWeb) => {
       });
       scrollSync.alignAfterRender();
       schedulePreview();
-      return null;
+      return left;
     }
     case "flush": {
       scheduler.cancel();

@@ -27,12 +27,20 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Counts openings. A save carries the epoch of the opening it came from.
     private(set) var epoch = 0
     private(set) var snapshotsRoot = SnapshotStore.standardRoot
-    /// Where each notes folder's snapshot folder goes. Tests point it at a temporary folder.
-    var snapshotsBase = SnapshotStore.standardRoot
+    /// Where each notes folder's snapshot folder goes. Under XCTest it is a temporary folder, so a
+    /// test that opens a folder never writes or prunes the user's (M24.395).
+    var snapshotsBase = AppModel.testRoot.map { $0.appendingPathComponent("Snapshots") } ?? SnapshotStore.standardRoot
     /// A run with its own notes folder keeps snapshots inside it instead.
     private var snapshotsOverride: URL?
-    /// Where each notes folder's backups go (M24.27). Tests point it at a temporary folder.
-    var backupsBase = BackupStore.standardBase
+    /// Where each notes folder's backups go (M24.27), in a temporary folder under XCTest too.
+    var backupsBase = AppModel.testRoot.map { $0.appendingPathComponent("Backups") } ?? BackupStore.standardBase
+
+    #if DEBUG
+    /// A folder of the test run's own, which AppDelegate.runsIsolated knows the run by too.
+    private static let testRoot = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil ? nil : FileManager.default.temporaryDirectory.appendingPathComponent("Margin tests \(ProcessInfo.processInfo.processIdentifier)")
+    #else
+    private static let testRoot: URL? = nil
+    #endif
     private(set) var backupsRoot = BackupStore.standardBase
     /// A run with its own notes folder keeps backups inside it instead.
     private var backupsOverride: URL?
@@ -259,7 +267,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var notesShown = 0
 
     /// The awaits in a delivery where the user can open another note or switch folders.
-    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving, headingLinksRead, sectionLinksRead }
+    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving, headingLinksRead, sectionLinksRead, linksRead }
     /// Runs at each DeliveryStep, so a test can act as the user there.
     var whileDelivering: (@MainActor (DeliveryStep) async -> Void)?
 
@@ -439,7 +447,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// and writes it to the folder it belongs to. A failed write reopens the note and keeps the folder.
     private func closeForSwitch() async -> Bool {
         guard let id = openNote else { return true }
-        guard let result = await within(.seconds(2), "closeDocument", { try await self.requestClose(id) }) ?? nil else { return true }
+        // A page that does not answer may still hold text, so the folder stays (M10-P2-3).
+        guard let answered = await within(.seconds(2), "closeDocument", { try await self.requestClose(id) }) else {
+            log.error("kept \(id.relativePath, privacy: .public) open, because the editor did not answer the close before the folder switch")
+            return false
+        }
+        guard let result = answered else { return true }
         let saved = await save(Save(id: result.id, epoch: result.epoch, version: result.version, text: result.text, authorship: result.authorship))
         guard saved.outcome != .failed else {
             log.error("kept \(id.relativePath, privacy: .public) open, because the text typed before the folder switch could not be saved")
@@ -477,7 +490,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let terms = search.terms.filter { !$0.isPattern }.map(\.text)
             let authorship = await store.authorship(of: id)
             let heading = search.headingsOnly ? Self.heading(in: note.text, holding: search) : nil
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: (offset ?? heading).map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
+            let left = try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: (offset ?? heading).map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
+            // Text typed after the second flush was still the note before's when the page took this one (M10-P2-2).
+            if let previous, previous != id, let left, !(left is NSNull), let typed = try? decodeReply(FlushResult.self, from: left), typed.id == previous {
+                await writeLeft(typed, to: store)
+            }
             notesShown += 1
             log.notice("opened \(id.relativePath, privacy: .public)")
             backlinksSent = nil
@@ -497,6 +514,40 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Writes what the page gave back of the note it let go, as a save would, though that note is no longer the open one.
+    private func writeLeft(_ typed: FlushResult, to store: NoteStore) async {
+        do {
+            if case .written(_, let copy) = try await store.write(typed.id, text: typed.text, version: typed.version, at: now()) {
+                log.notice("saved \(typed.id.relativePath, privacy: .public) version \(typed.version), typed as another note opened")
+                await refreshPinInodes(of: [typed.id], store: store)
+                if let copy { await keptDiskVersion(of: typed.id, as: copy) }
+            }
+            await record(typed.authorship, of: typed.id, in: store)
+        } catch {
+            log.error("could not save \(typed.id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            await notify("Margin could not save the last changes to \"\(Self.title(of: typed.id))\". \(error.localizedDescription)")
+        }
+    }
+
+    /// The notes that may link to `id` by its title: those whose text holds the title, as written or
+    /// percent-encoded, those the index has not read yet, and those changed on disk since they were
+    /// listed, which the index may hold an older text of (M3-P2-6).
+    private func mayLink(to id: NoteID) async -> Set<NoteID> {
+        let title = Self.title(of: id)
+        let listed = notes.map(\.id)
+        let encoded = title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title
+        let changed = await store?.changed(since: notes) ?? []
+        return Set(await index.notes(holding: [title], among: listed)).union(await index.notes(holding: [encoded], among: listed)).union(changed)
+    }
+
+    private func notify(_ text: String) async {
+        _ = try? await editor.send(.notice(Notice(text: text)))
+    }
+
+    private static func title(of id: NoteID) -> String {
+        ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
     }
 
     /// Where the first heading that holds every word of a # search starts, in the editor's UTF-16
@@ -915,7 +966,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if request.wikilink {
             id = named.isEmpty ? openNote : LinkRoute.wikilink(named, among: notes)
         } else {
-            guard case .note(let found) = LinkRoute.decide(request.target, from: openNote) else { return LinkPeek(problem: "That link opens outside Margin.") }
+            guard case .note(let found) = LinkRoute.decide(request.target, from: openNote, extensions: settings.extensions) else { return LinkPeek(problem: "That link opens outside Margin.") }
             id = found
             heading = heading.map { $0.removingPercentEncoding ?? $0 }
         }
@@ -1304,19 +1355,29 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     enum PasteError: LocalizedError {
-        case noFolder, unreadable
+        case noFolder, unreadable, tooLarge
         var errorDescription: String? {
             switch self {
             case .noFolder: "Choose a notes folder first."
             case .unreadable: "The pasted image could not be read."
+            case .tooLarge: "Margin pastes images up to 20 MB."
             }
         }
+    }
+
+    /// Whether the notes folder has a folder of this name at its top, in any case, that holds notes,
+    /// which an attachments folder of that name would hide (M8-P2-2).
+    func holdsNotes(in name: String) -> Bool {
+        let folder = name.lowercased() + "/"
+        return notes.contains { $0.id.relativePath.lowercased().hasPrefix(folder) }
     }
 
     /// Writes a pasted or dropped image into the attachments folder and returns its path from the root.
     func pasteImage(_ image: PasteImage) async throws -> PasteImageResult {
         guard let store else { throw PasteError.noFolder }
         guard let data = Data(base64Encoded: image.base64), !data.isEmpty else { throw PasteError.unreadable }
+        // The page stops a larger one before it crosses the bridge, and native holds to the same size (M10-P3-5).
+        guard data.count <= HTMLDocument.largestInlinedImage else { throw PasteError.tooLarge }
         return PasteImageResult(relativePath: try await store.writeAttachment(data, mime: image.mime, at: now()))
     }
 
@@ -1562,7 +1623,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Follows a link clicked in the preview, as ⌘-click in the editor does. A note link opens only
     /// a note the index knows.
     func openLink(_ href: String) async {
-        switch LinkRoute.decide(href, from: openNote) {
+        switch LinkRoute.decide(href, from: openNote, extensions: settings.extensions) {
         case .external(let url):
             openExternally(url)
         case .note(let id) where notes.contains { $0.id == id }:
@@ -1596,6 +1657,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             if let template { _ = try? await editor.send(.runCommand(RunCommand(name: "insertTemplate", text: template))) }
         } catch {
             log.error("could not create \(title, privacy: .public): \(String(describing: error), privacy: .public)")
+            await notify("Margin could not create \"\(title)\". \(error.localizedDescription)")
         }
     }
 
@@ -1626,6 +1688,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             location = try await store.trash(id)
         } catch {
             log.error("could not move \(id.relativePath, privacy: .public) to the Trash: \(String(describing: error), privacy: .public)")
+            await notify("Margin could not move \"\(title)\" to the Trash. \(error.localizedDescription)")
             return nil
         }
         log.notice("moved \(id.relativePath, privacy: .public) to the Trash")
@@ -1654,6 +1717,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await open(restored)
         } catch {
             log.error("could not restore \(trashed.id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            await notify("Margin could not bring back \"\(trashed.title)\". \(error.localizedDescription)")
         }
     }
 
@@ -1677,6 +1741,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             renamed = try await store.rename(id, to: title)
         } catch {
             log.error("could not rename \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            await notify("Margin could not rename \"\(Self.title(of: id))\". \(error.localizedDescription)")
             return nil
         }
         guard renamed != id else { return nil }
@@ -1692,7 +1757,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.noteMoved(NoteMoved(from: id, to: renamed)))
         if wasOpen { onOpened?(renamed) }
         await apply(FolderEvents(paths: [id, renamed].map { store.root.appendingPathComponent($0.relativePath).path }, rescan: false), from: store)
-        let updates = await store.linkUpdates(from: id, to: renamed, before: before, after: notes)
+        let updates = await store.linkUpdates(from: id, to: renamed, before: before, after: notes, among: await mayLink(to: id))
         return Renamed(from: id, to: renamed, links: updates.reduce(0) { $0 + $1.count }, notes: updates.count)
     }
 
@@ -1928,6 +1993,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let to: String
         let references: Int
         let notes: Int
+        /// Other notes whose schema already has the new name, which the rename leaves as they are (M22-P2.7).
+        var clashes = 0
     }
 
     /// The sheet's three answers. Cancel leaves every note as it is, the open one too.
@@ -1945,7 +2012,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         // A note that uses a name holds the name's last word, whatever schema or quotes SQL writes around it.
         let word = { (name: String) in FoldedText.words(in: FoldedText.fold(name)).last }
         let words = Set([request.table, request.from].compactMap(word))
-        let others = await store.renameSources(await index.notes(holding: words.sorted()).filter { $0 != request.id })
+        let others = await store.renameSources(await index.notes(holding: words.sorted(), among: notes.map(\.id)).filter { $0 != request.id })
         let asked = PlanSchemaRename(kind: request.kind, table: request.table, from: request.from, to: to, notes: [RenameNote(id: request.id, text: request.text)] + others.map { RenameNote(id: $0.note, text: $0.text) })
         guard let answer = try? await editor.send(.planSchemaRename(asked)), let plan = try? decodeReply(SchemaRenamePlan.self, from: answer) else { return none }
         // Native has both names, so a note's edits must be this rename and nothing else before a file
@@ -1962,11 +2029,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
         guard let own = plan.edits.first(where: { $0.id == request.id })?.changes, let insert = own.first?.insert, !insert.isEmpty, !insert.contains(where: \.isNewline),
               newWord.map({ FoldedText.fold(insert).contains($0) }) ?? true, renames(own, in: request.text, to: insert) else { return none }
+        // A note that already has the new name would hold two of it, so it stays as it is (M22-P2.7).
+        let clashes = others.filter { source in plan.edits.contains { $0.id == source.note && $0.clash == true } }.count
         let updates = others.compactMap { source -> NoteStore.LinkUpdate? in
-            guard let changes = plan.edits.first(where: { $0.id == source.note })?.changes, renames(changes, in: source.text, to: insert) else { return nil }
+            guard let edits = plan.edits.first(where: { $0.id == source.note }), edits.clash != true, renames(edits.changes, in: source.text, to: insert) else { return nil }
+            let changes = edits.changes
             return NoteStore.LinkUpdate(note: source.note, text: HeadingRewrite.applying(changes, to: source.text), count: changes.count, shape: source.shape, digest: source.digest)
         }
-        let question = SchemaRenameQuestion(kind: request.kind, from: request.from, to: to, references: updates.reduce(0) { $0 + $1.count }, notes: updates.count)
+        let question = SchemaRenameQuestion(kind: request.kind, from: request.from, to: to, references: updates.reduce(0) { $0 + $1.count }, notes: updates.count, clashes: clashes)
+        if updates.isEmpty, clashes > 0 {
+            let notes = clashes == 1 ? "1 other note already has" : "\(clashes) other notes already have"
+            await notify("\(notes) a \(request.kind.rawValue) named \"\(RenameSchemaName.shown(to))\", so Margin left \(clashes == 1 ? "it" : "them") as \(clashes == 1 ? "it was" : "they were").")
+        }
         let choice = updates.isEmpty ? SchemaRenameAnswer.keep : await ask(question)
         if choice == .cancel { return none }
         if choice == .update {
@@ -2001,14 +2075,22 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             meta.id == renamed.to ? NoteMeta(id: renamed.from, title: oldTitle, folder: meta.folder, modified: meta.modified, size: meta.size, created: meta.created) : meta
         }
         var written: [String] = []
-        for update in await store.linkUpdates(from: renamed.from, to: renamed.to, before: before, after: after) {
+        var skipped = 0
+        let updates = await store.linkUpdates(from: renamed.from, to: renamed.to, before: before, after: after, among: await mayLink(to: renamed.from))
+        await reached(.linksRead)
+        for update in updates {
             do {
-                if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) }
+                if try await store.apply(update) { written.append(store.root.appendingPathComponent(update.note.relativePath).path) } else { skipped += 1 }
             } catch {
+                skipped += 1
                 log.error("could not update links in \(update.note.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
             }
         }
         await apply(FolderEvents(paths: written, rescan: false), from: store)
+        // The question counted these links, so a note left as it was is told of (M3-P2-4).
+        if skipped > 0 {
+            await notify(skipped == 1 ? "1 note changed on disk meanwhile and still links to \"\(oldTitle)\"." : "\(skipped) notes changed on disk meanwhile and still link to \"\(oldTitle)\".")
+        }
     }
 
     /// Writes a save the editor posted, only for the open note and the opening it came from, so a
@@ -2741,6 +2823,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             try await store.pruneSnapshots()
         } catch {
             log.error("could not prune snapshots: \(String(describing: error), privacy: .public)")
+        }
+        if snapshotsOverride == nil {
+            do {
+                let left = try SnapshotStore.pruneEarlierLayout(in: snapshotsBase, now: now())
+                if left > 0 { log.notice("kept \(left) snapshots from before M8.10, under 7 days old, in \(self.snapshotsBase.path, privacy: .public)") }
+            } catch {
+                log.error("could not prune snapshots from before M8.10: \(String(describing: error), privacy: .public)")
+            }
         }
         await watch(folder, store: store)
         await sendSavedCommands()

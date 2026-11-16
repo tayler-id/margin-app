@@ -318,6 +318,7 @@ import OSLog
             await model.renameSchemaName(request) { question in await LinkUpdateAlert.ask(question, over: panel.panel) }
         }
         editor.onOpenNote = { [model] path in Task { await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) } }
+        editor.noteExtensions = { [settings] in settings.extensions }
         editor.onOpenLink = { [model] href in Task { await model.openLink(href) } }
         editor.onOpenWikiLink = { [model] target, create in Task { await model.openWikiLink(target, create: create) } }
         editor.onLinkMentions = { [model] request in await model.linkMentions(request) }
@@ -419,6 +420,7 @@ import OSLog
             }
         }
         settingsWindow.model.onFileChange = { [model] setting in Task { await model.change(setting) } }
+        settingsWindow.model.holdsNotes = { [model] name in model.holdsNotes(in: name) }
         settingsWindow.model.onPageMarksChange = { [settings] header, footer in
             settings.pdfHeader = header
             settings.pdfFooter = footer
@@ -663,10 +665,11 @@ import OSLog
 
     /// ⌘N, and New Note in the status item menu: the panel opens with an empty search field that
     /// asks for the new note's title.
-    /// ⌘⌫ from the list or the search field: the selected note, or else the open one, goes to the
-    /// Trash, with an Undo toast for 8 seconds and ⌘Z in the panel.
+    /// ⌘⌫ from the list or the search field: the selected note goes to the Trash, with an Undo
+    /// toast for 8 seconds and ⌘Z in the panel. With no row selected nothing goes, since the open
+    /// note may be one a search left out of the list (M3-P2-5).
     @objc func trashNote(_ sender: Any?) {
-        guard panel.isOpen, let id = list.selectedNote ?? model.openNote else { return }
+        guard panel.isOpen, let id = list.selectedNote else { return }
         trash(id)
     }
 
@@ -678,14 +681,13 @@ import OSLog
         }
     }
 
+    private let trashUndo = TrashUndo()
+
     /// Moves `id` to the Trash with the Undo toast and ⌘Z, for ⌘⌫ and a row's Move to Trash.
     private func trash(_ id: NoteID) {
         Task {
             guard let trashed = await model.trash(id) else { return }
-            panel.panel.undoManager?.registerUndo(withTarget: self) { delegate in
-                MainActor.assumeIsolated { delegate.restore(trashed, fromToast: false) }
-            }
-            panel.panel.undoManager?.setActionName("Move to Trash")
+            trashUndo.register(trashed, on: panel.panel.undoManager) { [weak self] trashed in self?.restore(trashed, fromToast: false) }
             panel.showToast("Moved \"\(trashed.title)\" to Trash", action: "Undo") { [weak self] in
                 self?.restore(trashed, fromToast: true)
             }
@@ -745,7 +747,7 @@ import OSLog
 
     /// Undo from the toast also takes the ⌘Z step away, and ⌘Z also takes the toast away.
     private func restore(_ trashed: AppModel.Trashed, fromToast: Bool) {
-        if fromToast { panel.panel.undoManager?.removeAllActions(withTarget: self) }
+        if fromToast { trashUndo.drop(trashed, from: panel.panel.undoManager) }
         panel.hideToast()
         Task { await model.restore(trashed) }
     }

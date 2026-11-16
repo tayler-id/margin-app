@@ -347,7 +347,9 @@ struct LinkGraph: Sendable {
                 if let fragment, !fragment.isEmpty { return .heading(source, fragment) }
                 return .missing(link.target)
             }
-            guard let decoded = path.removingPercentEncoding, !decoded.hasPrefix("/") else { return .missing(link.target) }
+            // A percent sign that is not an escape, as in 100%.md, is the name's own (M16.F3).
+            let decoded = path.removingPercentEncoding ?? path
+            guard !decoded.hasPrefix("/") else { return .missing(link.target) }
             var names = source.relativePath.split(separator: "/").dropLast().map(String.init)
             for part in decoded.split(separator: "/", omittingEmptySubsequences: true) {
                 switch part {
@@ -357,8 +359,8 @@ struct LinkGraph: Sendable {
                 }
             }
             let resolved = names.joined(separator: "/").precomposedStringWithCanonicalMapping
-            guard decoded.lowercased().hasSuffix(".md") else { return .file(resolved) }
-            guard let id = resolver.note(atPath: resolved) else { return .missing(link.target) }
+            // A note of any kind the folder lists, such as Ideas.markdown, is a note (M10-P3-3).
+            guard let id = resolver.note(atPath: resolved) else { return decoded.lowercased().hasSuffix(".md") ? .missing(link.target) : .file(resolved) }
             if let fragment, !fragment.isEmpty { return .heading(id, fragment) }
             return .note(id)
         }

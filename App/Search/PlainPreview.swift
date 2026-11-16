@@ -3,19 +3,23 @@ import Foundation
 /// A note's text with its Markdown taken out, for a list row (SPEC "Panel anatomy", U4). It skips
 /// front matter and fence lines, takes off heading, list, task and quote marks, emphasis marks,
 /// code ticks and images, keeps a link's text, joins the lines with single spaces, and stops at
-/// `limit` characters.
-func plainPreview(_ text: String, limit: Int) -> String {
+/// `limit` characters. A first line that says the note's `title`, heading or not, is left out,
+/// since the row shows the title above the preview (M12-P3-1).
+func plainPreview(_ text: String, limit: Int, title: String? = nil) -> String {
     var lines = text.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" || $0 == "\r" }.map(String.init)
     if lines.first?.trimmingCharacters(in: .whitespaces) == "---",
        let close = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" }) {
         lines.removeSubrange(0...close)
     }
     var words = ""
+    var first = true
     for line in lines {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, !trimmed.hasPrefix("```"), !trimmed.hasPrefix("~~~") else { continue }
         let plain = PreviewRules.inline(PreviewRules.block(trimmed)).trimmingCharacters(in: .whitespaces)
         guard !plain.isEmpty else { continue }
+        defer { first = false }
+        if first, let title, plain.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame { continue }
         words += (words.isEmpty ? "" : " ") + plain
         if words.count >= limit { break }
     }
@@ -51,9 +55,9 @@ private enum PreviewRules {
 
 extension Snippet {
     /// A list row's text: the plain preview with an empty search, or the line around the first match.
-    static func forRow(body: String, query: String) -> Snippet? {
+    static func forRow(body: String, query: String, title: String? = nil) -> Snippet? {
         guard Query(query).terms.isEmpty else { return make(body: body, query: query, width: 80) }
-        let preview = plainPreview(body, limit: 160)
+        let preview = plainPreview(body, limit: 160, title: title)
         return preview.isEmpty ? nil : Snippet(text: preview, highlights: [])
     }
 }

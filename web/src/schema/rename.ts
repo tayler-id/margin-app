@@ -14,6 +14,8 @@ export interface RenameEdits {
   readonly id: string;
   readonly changes: readonly { readonly from: number; readonly to: number; readonly insert: string }[];
   readonly count: number;
+  /** The note's schema already has the new name, so native leaves it as it is (M22-P2.7). */
+  readonly clash?: true;
 }
 
 /** The reply to native's planSchemaRename: each note's edits. */
@@ -80,8 +82,10 @@ export function planSchemaRename({ kind, table, from, to, notes }: RenameRequest
   // Names are matched as SQL folds them, so USERS and public.users are users, and "Users" is not.
   const tableKey = keyOf(nameTokens(table));
   const columnKey = kind === "column" ? keyOf(nameTokens(from)) : undefined;
+  const newKey = kind === "table" ? renamedKey(table, to) : renamedKey(from, to);
   return notes.flatMap(({ id, text }): RenameEdits[] => {
     const model = parseSchema(text, defaultDialect);
+    const clash = kind === "table" ? model.tables.has(newKey) : (model.tables.get(tableKey)?.columns.some(({ key }) => key === newKey) ?? false);
     // A name in backticks keeps its backticks, as MySQL wrote it.
     const insertAt = (from: number) => (text[from] === "`" ? `\`${to.replaceAll("`", "``")}\`` : written(to));
     const named = usesNamed(model, tableKey, columnKey).map((span) => {
@@ -92,6 +96,6 @@ export function planSchemaRename({ kind, table, from, to, notes }: RenameRequest
     });
     const inExpressions = columnKey === undefined ? [] : expressionUses(readable(text), model, tableKey, columnKey).map(({ from, to }) => ({ from, to, insert: insertAt(from) }));
     const changes = [...named, ...inExpressions].sort((one, other) => one.from - other.from);
-    return changes.length === 0 ? [] : [{ id, changes, count: changes.length }];
+    return changes.length === 0 ? [] : [{ id, changes, count: changes.length, ...(clash ? { clash: true as const } : {}) }];
   });
 }

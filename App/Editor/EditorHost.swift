@@ -44,25 +44,47 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
 /// Serves images and attachments from the notes root at margin-file:///<path>, through NoteFileResource.
 final class NoteFileSchemeHandler: NSObject, WKURLSchemeHandler {
     private let root: @MainActor () -> URL?
+    /// The loads still waiting on their read. WebKit raises on a call to a task it stopped.
+    @MainActor private var running: Set<ObjectIdentifier> = []
 
     init(root: @escaping @MainActor () -> URL?) {
         self.root = root
     }
 
+    /// Serves an image under the notes folder, read off the main actor, so a large file never
+    /// holds the panel, and only up to the size the export inlines (M10-P2-4). The page shows
+    /// these files as images alone, so a note or a dotfile is not served.
     @MainActor func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-        guard let url = task.request.url, let root = root(), let file = NoteFileResource.resolve(url, in: root), let data = try? Data(contentsOf: file) else {
+        guard let url = task.request.url, let root = root(), let file = NoteFileResource.resolve(url, in: root), NoteKinds.imageExtensions.contains(file.pathExtension.lowercased()) else {
             task.didFailWithError(URLError(.fileDoesNotExist))
             return
         }
-        let headers = ["Content-Type": WebResource.mimeType(for: file), "Content-Length": String(data.count)]
-        if let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
-            task.didReceive(response)
+        let key = ObjectIdentifier(task)
+        running.insert(key)
+        Task { @MainActor in
+            let data = await Task.detached { Self.image(at: file) }.value
+            guard running.remove(key) != nil else { return }
+            guard let data else {
+                task.didFailWithError(URLError(.fileDoesNotExist))
+                return
+            }
+            let headers = ["Content-Type": WebResource.mimeType(for: file), "Content-Length": String(data.count)]
+            if let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
+                task.didReceive(response)
+            }
+            task.didReceive(data)
+            task.didFinish()
         }
-        task.didReceive(data)
-        task.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    @MainActor func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
+        running.remove(ObjectIdentifier(task))
+    }
+
+    nonisolated private static func image(at file: URL) -> Data? {
+        guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= HTMLDocument.largestInlinedImage else { return nil }
+        return try? Data(contentsOf: file)
+    }
 }
 
 /// How AppModel talks to the editor page, so tests can stand in for the web view.
@@ -101,6 +123,8 @@ final class EditorContainerView: NSView {
     var onReloaded: (() -> Void)?
     /// Called with a note's relative path when the page follows a link to it.
     var onOpenNote: ((String) -> Void)?
+    /// The kinds of file the folder lists as notes, which a navigation in the page may open (M10-P3-3).
+    var noteExtensions: () -> Set<String> = { ["md", "markdown"] }
     /// A link clicked in the preview, as written in the note.
     var onOpenLink: ((String) -> Void)?
     /// A wikilink clicked in the preview, and whether a missing note should be made for it.
@@ -193,7 +217,7 @@ final class EditorContainerView: NSView {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-        switch NavigationDecision.decide(action.request.url, isMainFrame: action.targetFrame?.isMainFrame ?? false, page: page) {
+        switch NavigationDecision.decide(action.request.url, isMainFrame: action.targetFrame?.isMainFrame ?? false, page: page, noteExtensions: noteExtensions()) {
         case .allow:
             decisionHandler(.allow)
         case .cancel:

@@ -133,3 +133,17 @@ test("a column's new name reaches a CHECK, a default, a generated column and an 
   expect(applied(note, dated[0])).toContain("  day date,\n");
   expect(applied(note, dated[0])).toContain("  starts date,\n");
 });
+
+// M22-P2.7: a note whose schema already had the new name got a second table or column of it.
+test("a note that already has the new name is marked, so native leaves it as it is", () => {
+  const holder = [
+    { id: "Open.md", text: fence("CREATE TABLE users (id int, email text);") },
+    { id: "People.md", text: fence("CREATE TABLE people (id int);\nCREATE TABLE orders (user_id int REFERENCES users (id));") },
+    { id: "Orders.md", text: fence("CREATE TABLE orders (user_id int REFERENCES users (id));") },
+    { id: "Mail.md", text: fence("CREATE TABLE users (id int, mail text, email text);") },
+  ];
+  const tables = planSchemaRename({ kind: "table", table: "users", from: "users", to: "people", notes: holder });
+  expect(tables.map(({ id, clash }) => [id, clash ?? false])).toEqual([["Open.md", false], ["People.md", true], ["Orders.md", false], ["Mail.md", false]]);
+  const columns = planSchemaRename({ kind: "column", table: "users", from: "email", to: "mail", notes: holder });
+  expect(columns.map(({ id, clash }) => [id, clash ?? false])).toEqual([["Open.md", false], ["Mail.md", true]]);
+});

@@ -282,6 +282,8 @@ import SwiftUI
     /// Why the attachments folder name just typed cannot be used.
     var attachmentsProblem: String?
     @ObservationIgnored var onFileChange: (AppSettings.FileSetting) -> Void = { _ in }
+    /// Whether the notes folder has a folder of this name at its top that holds notes.
+    @ObservationIgnored var holdsNotes: (String) -> Bool = { _ in false }
 
     func change(_ setting: AppSettings.FileSetting) {
         switch setting {
@@ -296,6 +298,11 @@ import SwiftUI
     func submit(attachmentsFolder name: String) {
         guard let valid = AttachmentsFolder.validated(name) else {
             attachmentsProblem = AttachmentsFolder.problem
+            return
+        }
+        // The list leaves out what is in the attachments folder, so a folder of notes by that name would go from it (M8-P2-2).
+        if valid.lowercased() != attachmentsFolder.lowercased(), holdsNotes(valid) {
+            attachmentsProblem = "\(valid) holds notes, which the list would hide. Pick another name."
             return
         }
         attachmentsProblem = nil

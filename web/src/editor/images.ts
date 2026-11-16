@@ -49,11 +49,15 @@ export interface ImageHandlers {
  * over the text that came with it. The spot is mapped through anything typed while native writes,
  * and the caret moves past the link when it was still at the spot.
  */
+/** Native writes no larger image, the size the export inlines, so a larger one never crosses the bridge as a string (M10-P3-5). */
+const largestImage = 20_000_000;
+
 export function imageInput(handlers: ImageHandlers) {
   const waiting = new Set<{ from: number; to: number }>();
 
   /** Writes the images, then puts their links over `from` to `to`, which stays as it was if native refuses. */
   async function insert(view: EditorView, files: File[], from: number, to = from): Promise<void> {
+    if (files.some((file) => file.size > largestImage)) return handlers.fail("Margin pastes images up to 20 MB.");
     const spot = { from, to };
     waiting.add(spot);
     const opening = handlers.opening();

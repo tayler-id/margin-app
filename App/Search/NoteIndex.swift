@@ -830,9 +830,13 @@ actor NoteIndex {
 
     /// The notes whose text holds each of `texts`, folded as search folds, by path. A rename
     /// across notes reads only these (M22.5). With no texts every note passes.
-    func notes(holding texts: [String]) -> [NoteID] {
+    /// The notes whose text holds every one of `texts`, and those of `listed` the index has not
+    /// read yet, which may, so a caller reads them from disk (M22-P3.7).
+    func notes(holding texts: [String], among listed: [NoteID] = []) -> [NoteID] {
         let wanted = texts.map { Array(FoldedText.fold($0).utf8) }
-        return core.notes.values.filter { note in wanted.allSatisfy(note.body.contains) }.map(\.meta.id).sorted { $0.relativePath < $1.relativePath }
+        let held = core.notes.values.filter { note in wanted.allSatisfy(note.body.contains) }.map(\.meta.id)
+        let unread = listed.filter { core.notes[$0] == nil }
+        return (held + unread).sorted { $0.relativePath < $1.relativePath }
     }
 
     /// A base's rows over every indexed note, by name and then path, with the columns it asks for (M28.5).

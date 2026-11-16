@@ -114,6 +114,20 @@ test("closeDocument answers with the text typed since the last save, so a folder
   await expect(page.locator(".cm-placeholder")).toHaveCount(1);
 });
 
+// M10-P2-2: text typed between native's last flush and the next note's arrival was replaced with the next note and never written.
+test("openDocument answers with the text typed in the note before since its last save, and with nothing when there is none", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", epoch: 6, id: "Draft.md", text: "draft\n", profile: "all" });
+  expect(await receive(page, { type: "openDocument", epoch: 7, id: "Next.md", text: "next\n", profile: "all" })).toBeNull();
+  await receive(page, { type: "openDocument", epoch: 8, id: "Draft.md", text: "draft\n", profile: "all" });
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.type("late");
+  const reply = (await receive(page, { type: "openDocument", epoch: 9, id: "Next.md", text: "next\n", profile: "all" })) as { id: string; epoch: number; text: string } | null;
+  expect(reply && { id: reply.id, epoch: reply.epoch, text: reply.text }).toEqual({ id: "Draft.md", epoch: 8, text: "draft\nlate" });
+  await expect(page.locator(".cm-content")).toHaveText("next");
+});
+
 test("spell check, autocorrect and sentence capitalization are on in the editor", async ({ page }) => {
   await openEditorPage(page);
   const content = page.locator(".cm-content");

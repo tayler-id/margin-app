@@ -25,6 +25,10 @@ final class FakeEditor: EditorChannel {
     var reloads: [Bool] = []
     /// What the page answers to closeDocument: the unsaved text it held, or nil.
     var closeReply: FlushResult?
+    /// What the page answers an openDocument with: text typed in the note before it, since the last flush.
+    var openReply: FlushResult?
+    /// A close the page never answers.
+    var hangOnClose = false
     /// Makes flush never answer, like a stuck web view.
     var hangOnFlush = false
     /// What the page answers to applyExternalText, and why when it refuses.
@@ -51,6 +55,11 @@ final class FakeEditor: EditorChannel {
             self.whileOpening = nil
             await whileOpening()
         }
+        if case .openDocument = message, let openReply {
+            self.openReply = nil
+            return try JSONSerialization.jsonObject(with: JSONEncoder().encode(openReply))
+        }
+        if case .closeDocument = message, hangOnClose { try await Task.sleep(for: .seconds(30)) }
         if case .applyExternalText = message {
             if let whileApplying {
                 self.whileApplying = nil
@@ -1430,6 +1439,55 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(try text("B.md"), "users, saved\n", "the open note changes through the page, which saves it")
         let indexed = await model.index.notes(holding: ["people"])
         XCTAssertEqual(indexed, [NoteID(relativePath: "A.md"), NoteID(relativePath: "E.md")], "the index reads the written notes again")
+    }
+
+    /// M22-P2.7: a note whose schema already had a table of the new name got a second one.
+    func testANoteThatAlreadyHasTheNewNameIsLeftAsItIsAndTheQuestionSaysSo() async throws {
+        await model.stopWatching()
+        // The table's name is between offsets 82 and 87, after a people table of its own.
+        let peopleNote = "```sql\nCREATE TABLE people (id int);\nCREATE TABLE orders (user_id uuid REFERENCES users (id));\n```\n"
+        try await write(["A.md": ordersNote, "C.md": peopleNote])
+        let clashing = NoteRenameEdits(id: NoteID(relativePath: "C.md"), changes: [HeadingRewrite.Edit(from: 82, to: 87, insert: "people")], count: 1, clash: true)
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders, clashing])
+        var asked: [AppModel.SchemaRenameQuestion] = []
+        _ = await model.renameSchemaName(tableRename()) { question in
+            asked.append(question)
+            return .update
+        }
+        XCTAssertEqual(asked, [AppModel.SchemaRenameQuestion(kind: .table, from: "users", to: "people", references: 1, notes: 1, clashes: 1)])
+        XCTAssertEqual(try text("C.md"), peopleNote)
+        XCTAssertEqual(try text("A.md"), "```sql\nCREATE TABLE orders (user_id uuid REFERENCES people (id));\n```\n")
+        XCTAssertEqual(LinkUpdateAlert.text(asked[0]).detail, "1 reference in 1 other note names this table. 1 other note already has a table named \"people\" and stays as it is.")
+    }
+
+    /// M22-P2.7: when every other note already has the new name, nothing is asked and a notice says why.
+    func testWhenEachOtherNoteAlreadyHasTheNewNameANoticeSaysSo() async throws {
+        await model.stopWatching()
+        let peopleNote = "```sql\nCREATE TABLE people (id int);\nCREATE TABLE orders (user_id uuid REFERENCES users (id));\n```\n"
+        try await write(["C.md": peopleNote])
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, NoteRenameEdits(id: NoteID(relativePath: "C.md"), changes: [HeadingRewrite.Edit(from: 82, to: 87, insert: "people")], count: 1, clash: true)])
+        editor.sent = []
+        var asked = 0
+        let reply = await model.renameSchemaName(tableRename()) { _ in
+            asked += 1
+            return .update
+        }
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(reply, SchemaNameRenamed(edits: [HeadingRewrite.Edit(from: 20, to: 25, insert: "people")]))
+        XCTAssertEqual(try text("C.md"), peopleNote)
+        XCTAssertEqual(editor.sent.compactMap { if case .notice(let notice) = $0 { notice.text } else { nil } }, ["1 other note already has a table named \"people\", so Margin left it as it was."])
+    }
+
+    /// M22-P3.7: a note the index had not read yet was never offered, so it kept the old name.
+    func testARenameAcrossNotesReadsANoteTheIndexHasNotReadYet() async throws {
+        await model.stopWatching()
+        try await write(["A.md": ordersNote])
+        await model.index.remove(NoteID(relativePath: "A.md"))
+        editor.renamePlan = SchemaRenamePlan(edits: [inOpenNote, inOrders])
+        editor.sent = []
+        _ = await model.renameSchemaName(tableRename()) { _ in .update }
+        XCTAssertEqual(plansAsked.map { $0.notes.map(\.id.relativePath) }, [["B.md", "A.md"]])
+        XCTAssertEqual(try text("A.md"), "```sql\nCREATE TABLE orders (user_id uuid REFERENCES people (id));\n```\n")
     }
 
     func testAColumnRenameReadsOnlyNotesThatHoldBothTheTableAndTheColumn() async throws {

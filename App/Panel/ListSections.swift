@@ -12,7 +12,7 @@ struct ListSection: Equatable {
 /// order. `results` arrive in list order, so each section keeps the order it is given.
 func listSnapshot(_ results: [NoteMeta], query: String, pinned: Set<NoteID>, now: Date, calendar: Calendar) -> [ListSection] {
     guard !results.isEmpty else { return [] }
-    guard query.isEmpty else { return [ListSection(title: nil, notes: results.map(\.id))] }
+    guard !searches(query) else { return [ListSection(title: nil, notes: results.map(\.id))] }
     var groups: [DateGroup: [NoteID]] = [:]
     for note in results {
         let group = pinned.contains(note.id) ? .pinned : DateGroup(note.modified, now: now, calendar: calendar)
@@ -107,4 +107,10 @@ final class SectionHeaderView: NSTableCellView {
 /// A header's row: no selection surface and no hairline.
 final class SectionHeaderRowView: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {}
+}
+
+/// Whether the field's text searches. Spaces alone do not, so they leave the list's sections as an
+/// empty field does (M12-P2-4).
+func searches(_ query: String) -> Bool {
+    !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 }

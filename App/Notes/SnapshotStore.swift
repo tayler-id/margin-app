@@ -36,21 +36,48 @@ struct SnapshotStore: Sendable {
         return url
     }
 
-    /// Deletes snapshots older than 7 days and the folders they leave empty.
+    /// Deletes snapshots older than 7 days and the folders they leave empty. One it cannot delete
+    /// stops nothing after it, and the first failure is thrown once the rest are done (M10-P3-1).
     func prune() throws {
+        try Self.prune(root, before: now().addingTimeInterval(-retention), named: timestamp, skipping: { _ in false })
+    }
+
+    private static func prune(_ root: URL, before cutoff: Date, named time: (URL) -> Date?, skipping skipped: (URL) -> Bool) throws {
         guard let enumerator = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey]) else { return }
         var folders: [URL] = []
-        let cutoff = now().addingTimeInterval(-retention)
+        var failure: (any Error)?
         for case let url as URL in enumerator {
-            if try url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
+            if skipped(url) {
+                enumerator.skipDescendants()
+            } else if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
                 folders.append(url)
-            } else if let time = timestamp(url), time < cutoff {
-                try FileManager.default.removeItem(at: url)
+            } else if let at = time(url), at < cutoff {
+                do { try FileManager.default.removeItem(at: url) } catch { failure = failure ?? error }
             }
         }
-        for folder in folders.sorted(by: { $0.path.count > $1.path.count }) where try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty {
-            try FileManager.default.removeItem(at: folder)
+        for folder in folders.sorted(by: { $0.path.count > $1.path.count }) where (try? FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty) == true {
+            do { try FileManager.default.removeItem(at: folder) } catch { failure = failure ?? error }
         }
+        if let failure { throw failure }
+    }
+
+    /// Before M8.10 every note's snapshots sat under its own path in `base`, named in local time,
+    /// and nothing pruned them. This holds them to the same 7 days and returns how many are left.
+    /// A notes folder's own folder, named by `root(for:in:)`, is left to that folder's prune (M8-P2-5).
+    static func pruneEarlierLayout(in base: URL, now: Date, retention: TimeInterval = 7 * 24 * 60 * 60) throws -> Int {
+        let filed = { (url: URL) in url.deletingLastPathComponent().standardizedFileURL == base.standardizedFileURL && url.lastPathComponent.range(of: #" [0-9a-f]{12}$"#, options: .regularExpression) != nil }
+        let local = DateFormatter()
+        local.locale = Locale(identifier: "en_US_POSIX")
+        local.timeZone = .current
+        local.dateFormat = "yyyy-MM-dd HH.mm.ss"
+        let time = { (url: URL) in url.pathExtension == "md" ? local.date(from: url.deletingPathExtension().lastPathComponent) : nil }
+        try prune(base, before: now.addingTimeInterval(-retention), named: time, skipping: filed)
+        guard let left = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil) else { return 0 }
+        var count = 0
+        for case let url as URL in left {
+            if filed(url) { left.skipDescendants() } else if time(url) != nil { count += 1 }
+        }
+        return count
     }
 
     func snapshots(of id: NoteID) throws -> [URL] {
