@@ -28,11 +28,6 @@ function alignment(cell: Element): string {
 
 const cellPrefix = (cell: Element) => (cell.parentElement?.firstElementChild === cell ? "| " : " ");
 
-function fenceFor(code: string): string {
-  const longest = Math.max(0, ...[...code.matchAll(/^`{3,}/gm)].map((match) => match[0].length));
-  return "`".repeat(Math.max(3, longest + 1));
-}
-
 /** Clean Markdown keeps a paste's structure and drops its styling (M15.5). */
 export type PasteStyle = "keep" | "clean";
 
@@ -70,14 +65,6 @@ function converter(style: PasteStyle): TurndownService {
       const prefix = parent?.nodeName === "OL" ? `${start + [...parent.children].indexOf(node)}. ` : "- ";
       const text = content.replace(/^\n+/, "").replace(/\n+$/, "").replace(/^(\[[ x]\])\s+/, "$1 ");
       return prefix + text.replace(/\n/g, `\n${" ".repeat(prefix.length)}`) + (node.nextElementSibling ? "\n" : "");
-    },
-  });
-  service.addRule("bareCodeBlock", {
-    filter: (node) => node.nodeName === "PRE" && node.firstElementChild?.nodeName !== "CODE",
-    replacement: (_content, node) => {
-      const code = (node.textContent ?? "").replace(/\n$/, "");
-      const fence = fenceFor(code);
-      return `\n\n${fence}\n${code}\n${fence}\n\n`;
     },
   });
   service.addRule("tableCell", {
@@ -199,7 +186,57 @@ function splitMerged(table: HTMLTableElement): void {
   });
 }
 
+/** A header's text without its buttons, when that is one word, such as "python" or "c++". */
+function labelOf(header: Element): string | null {
+  const copy = header.cloneNode(true) as Element;
+  for (const button of copy.querySelectorAll("button")) button.remove();
+  const text = (copy.textContent ?? "").trim();
+  return /^[A-Za-z][\w+#.-]{0,19}$/.test(text) ? text : null;
+}
+
+/**
+ * Code blocks as chats and developer tools copy them (M24.45). Each `<pre>` ends up holding one
+ * code element, so turndown fences it whole. A header inside the `<pre>` before the code, or just
+ * before the `<pre>` in a wrapper of its own, gives its one-word label as the language when the
+ * code has no `language-` class, and drops out with its buttons. A header there with a longer title
+ * keeps the title and loses its buttons. A `<br>` is a line end. A `<pre>` that holds a table is
+ * not code, and gives its table back.
+ */
+function tidyCodeBlocks(body: HTMLElement): void {
+  for (const pre of [...body.querySelectorAll("pre")]) {
+    if (pre.querySelector("table")) {
+      pre.replaceWith(...pre.childNodes);
+      continue;
+    }
+    for (const br of [...pre.querySelectorAll("br")]) br.replaceWith("\n");
+    let label: string | null = null;
+    let code = pre.querySelector("code");
+    if (code) {
+      for (const child of [...pre.children]) if (!child.contains(code)) label ??= labelOf(child);
+      pre.replaceChildren(code);
+    } else {
+      code = pre.ownerDocument.createElement("code");
+      code.append(...pre.childNodes);
+      pre.append(code);
+    }
+    const header = pre.previousElementSibling;
+    const own = header !== null && (header.querySelector("button") !== null || pre.parentElement?.children.length === 2);
+    if (header && own && /^(DIV|SPAN)$/.test(header.nodeName)) {
+      const word = labelOf(header);
+      if (word) {
+        label ??= word;
+        header.remove();
+      } else {
+        for (const button of [...header.querySelectorAll("button")]) button.remove();
+      }
+    }
+    // Turndown reads the first language- class, so a class the code came with stays ahead of this one.
+    if (label) code.classList.add(`language-${label.toLowerCase()}`);
+  }
+}
+
 function turned(body: HTMLElement, style: PasteStyle): string {
+  tidyCodeBlocks(body);
   for (const table of body.querySelectorAll("table")) splitMerged(table);
   shared[style] ??= converter(style);
   return shared[style].turndown(body);
