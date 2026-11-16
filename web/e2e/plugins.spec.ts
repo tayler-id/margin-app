@@ -47,3 +47,16 @@ test("a plugin's slash row is under Plugins, and a run before it starts leaves w
   await expect(page.locator(".toast")).toHaveText("wordcount has not started yet.");
   expect(await noteText(page)).toBe("/stamp");
 });
+
+test("a block in a language a plugin draws stays plain code, highlighted by nothing and by no cached highlight, while the plugin has not started", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Note.md", epoch: 1, text: "```js\nconst a = 1;\n```\n\n```ts\nconst b = 2;\n```\n", profile: "all" });
+  // With no plugin, both blocks are highlighted, and the js block's highlight is cached.
+  await receive(page, { type: "setMode", mode: "preview" });
+  await expect(page.locator(".preview pre.shiki")).toHaveCount(2);
+  // Turning the plugin on draws the preview again, with neither the highlighter nor its cache taking the block.
+  await receive(page, { type: "setPlugins", plugins: [{ name: "drawer", commands: [], slash: [], blocks: ["js"] }] });
+  await expect(page.locator(".preview pre.shiki")).toHaveCount(1);
+  await expect(page.locator(".preview pre.shiki")).toContainText("const b = 2;");
+  await expect(page.locator(".preview pre > code.language-js")).toHaveText("const a = 1;");
+});

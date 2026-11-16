@@ -146,7 +146,8 @@ function placeFailure(pre: HTMLElement, reason: string, key: string): void {
 }
 
 /** Fills math, code and diagrams whose source an earlier render already turned into output. */
-export function fillFromCache(root: ParentNode): void {
+/** `claimed` names the languages a plugin draws (M32.5), whose blocks no cached highlight may take. */
+export function fillFromCache(root: ParentNode, claimed: (language: string) => boolean = () => false): void {
   for (const element of unrenderedMath(root)) {
     const key = mathKey(element);
     const hit = recall(key);
@@ -154,6 +155,7 @@ export function fillFromCache(root: ParentNode): void {
   }
   for (const code of root.querySelectorAll("pre > code[class*='language-']")) {
     const language = languageOf(code);
+    if (language !== undefined && claimed(language)) continue;
     const key = language === undefined ? undefined : codeKey(language, code);
     const hit = key === undefined ? undefined : recall(key);
     if (key !== undefined && hit && code.parentElement) placeCode(code.parentElement, hit.html, key);
@@ -189,11 +191,11 @@ const highlighters = new WeakMap<object, Promise<Highlighter>>();
  * JavaScript regex engine, since the page's CSP leaves no room for WebAssembly. Each language
  * loads the first time a note uses it. Other code stays as it is.
  */
-export async function highlightCode(root: Element, load: Load<typeof import("shiki")> = () => import("shiki")): Promise<void> {
+export async function highlightCode(root: Element, load: Load<typeof import("shiki")> = () => import("shiki"), claimed: (language: string) => boolean = () => false): Promise<void> {
   const jobs = [...root.querySelectorAll<HTMLElement>("pre > code[class*='language-']")].flatMap((code) => {
     const language = languageOf(code);
     const pre = code.parentElement;
-    return language && pre ? [{ code, pre, language, source: code.textContent ?? "", key: codeKey(language, code) }] : [];
+    return language && pre && !claimed(language) ? [{ code, pre, language, source: code.textContent ?? "", key: codeKey(language, code) }] : [];
   });
   if (jobs.length === 0) return;
   const shiki = await load();

@@ -131,3 +131,12 @@ test("the allow-list follows GitHub's: no style attributes, no form controls but
   }));
   expect(found).toEqual({ dataHrefs: 0, styled: 0, controls: ["input:checkbox"], remoteImage: true, use: 0, protocolRelative: true });
 });
+
+// M32.5: what a plugin draws for a block goes through the same sanitizer, so no vector runs.
+test("a plugin's drawing of a block runs no vector and keeps its plain markup", async ({ page }) => {
+  await openHarness(page);
+  const draw = (drawing: string) => page.evaluate((html) => (window as unknown as { drawPluginBlock(source: string, drawing: string): Promise<string> }).drawPluginBlock("a,b", html), drawing);
+  for (const vector of vectors) await draw(vector);
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+  expect(await draw('<b>a,b</b><script>window.__pwned = 1</script><span onclick="window.__pwned = 1">s</span>')).toBe("<b>a,b</b><span>s</span>");
+});

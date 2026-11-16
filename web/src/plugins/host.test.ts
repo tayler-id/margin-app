@@ -110,6 +110,19 @@ test("a plugin that is not on is refused, and turning one off takes its frame aw
   expect(await pending(answer)).toEqual({ problem: "wordcount was turned off." });
 });
 
+test("the page hears each plugin start, so it can draw what the plugin draws", () => {
+  const { host, made } = setUp();
+  const started: string[] = [];
+  host.onReady = (name) => started.push(name);
+  host.set([spec("first"), spec("second")]);
+  const [first, second] = made;
+  if (!first || !second) throw new Error("two frames were not made");
+  host.take(second.window, { margin: "ready" });
+  host.take({ name: "stranger" }, { margin: "ready" });
+  host.take(first.window, { margin: "ready" });
+  expect(started).toEqual(["second", "first"]);
+});
+
 test("a plugin that stays on keeps its frame when the list changes", () => {
   const { host, made } = setUp();
   host.set([spec("first")]);

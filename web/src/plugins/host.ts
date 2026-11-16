@@ -47,6 +47,8 @@ export class PluginHost {
   private readonly running = new Map<string, Running>();
   private readonly pending = new Map<number, { name: string; id: string; settle: (answer: PluginAnswer) => void }>();
   private next = 1;
+  /** Hears each plugin start, so the page can draw what it draws. */
+  onReady: (name: string) => void = () => {};
 
   constructor(
     private readonly make: (spec: PluginSpec) => PluginFrame,
@@ -112,6 +114,7 @@ export class PluginHost {
     const message = data as { margin?: unknown; call?: unknown; text?: unknown; failed?: unknown };
     if (message.margin === "ready") {
       plugin.ready = true;
+      this.onReady(name);
       return;
     }
     if (message.margin !== "reply" || typeof message.call !== "number") return;

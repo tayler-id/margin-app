@@ -131,6 +131,7 @@ import { typewriter } from "./editor/typewriter";
 import { highlighting, theme } from "./editor/theme";
 import { domFrame, PluginHost } from "./plugins/host";
 import { connectPluginRunner } from "./plugins/commands";
+import { drawPluginBlocks, forgetPluginBlocks } from "./plugins/blocks";
 
 /**
  * An opening of a note. Versions count edits since it opened; native refuses a version it already
@@ -421,6 +422,12 @@ const scheduler = new SaveScheduler(saveNow);
 /** The plugins that are on, each in a sandboxed frame of its own (M32.31). */
 const plugins = new PluginHost(domFrame(document), window);
 connectPluginRunner({ call: (name, kind, id, text) => plugins.call(name, kind, id, text), toast: (text) => showToast(text) });
+/** The plugin that draws a language in the preview, when one that is on does (M32.5). */
+const blockDrawers = { drawer: (language: string) => plugins.list().find(({ blocks }) => blocks.includes(language))?.name, call: (name: string, kind: "block", id: string, text: string) => plugins.call(name, kind, id, text) };
+const claimedLanguage = (language: string): boolean => blockDrawers.drawer(language) !== undefined;
+const drawnLanguages = (): string => plugins.list().flatMap(({ name, blocks }) => blocks.map((language) => `${name} ${language}`)).sort().join("\n");
+// A block the preview drew before its plugin started stayed as code, so it is drawn once the plugin starts.
+plugins.onReady = () => void drawPluginBlocks(preview, blockDrawers, sanitize);
 
 let authorshipShown = false;
 
@@ -894,7 +901,7 @@ function buildBlock(html: string): Node[] {
   captionImages(holder);
   if (activeDirection === "auto") markDirections(holder);
   markLongCells(holder);
-  fillFromCache(holder);
+  fillFromCache(holder, claimedLanguage);
   for (const box of holder.querySelectorAll("input[type=checkbox][disabled]")) box.removeAttribute("disabled");
   return [...holder.childNodes];
 }
@@ -1001,7 +1008,7 @@ function schedulePreview(): void {
     if (place !== undefined) scrollPreviewTo(place);
     revealLine = undefined;
     keptLine = undefined;
-    Promise.all([renderMath(preview), highlightCode(preview), renderMermaid(preview)])
+    Promise.all([renderMath(preview), highlightCode(preview, undefined, claimedLanguage), renderMermaid(preview), drawPluginBlocks(preview, blockDrawers, sanitize)])
       .then(() => scrollSync.rendered())
       .catch((error: unknown) => console.error("post-render failed", error));
   });
@@ -1248,10 +1255,18 @@ connect((message: NativeToWeb) => {
     case "formatBar":
       setFormatBar(view, message.ids);
       return null;
-    case "setPlugins":
+    case "setPlugins": {
+      const drawnBefore = drawnLanguages();
       plugins.set(message.plugins);
       setPluginCommands(message.plugins);
+      forgetPluginBlocks();
+      // A block keeps what it was drawn as while its text stays, so a change in what plugins draw draws the preview again.
+      if (drawnLanguages() !== drawnBefore) {
+        preview.replaceChildren();
+        schedulePreview();
+      }
       return null;
+    }
     case "commands":
       setNativeCommands(message.list);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
