@@ -1,0 +1,12 @@
+{
+  "type": "setPlugins",
+  "plugins": [
+    {
+      "name": "wordcount",
+      "commands": [{ "id": "count", "title": "Count Words" }],
+      "slash": [{ "id": "stamp", "title": "Word Stamp" }],
+      "blocks": ["chart"]
+    },
+    { "name": "quiet", "commands": [], "slash": [], "blocks": [] }
+  ]
+}

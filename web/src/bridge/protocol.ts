@@ -30,6 +30,14 @@ export const authorshipKinds = ["ai", "you", "unknown"] as const;
 export const dependsStates = ["changed", "missing"] as const;
 
 /** Dollars per million tokens, from a table dated `pricesDate`. */
+/** A plugin that is on, as native lists it for the page to make its frame (M32.31). */
+export interface PluginSpec {
+  name: string;
+  commands: { id: string; title: string }[];
+  slash: { id: string; title: string }[];
+  blocks: string[];
+}
+
 export interface AIClaudeState {
   model: string;
   rates: { input: number; output: number; cacheRead: number; cacheWrite: number };
@@ -257,6 +265,7 @@ export type NativeToWeb =
   | { type: "commands"; list: NativeCommand[] }
   /** The selection popover's buttons by command id, in their order (M24.601). */
   | { type: "formatBar"; ids: string[] }
+  | { type: "setPlugins"; plugins: PluginSpec[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
   /** `.margin/snippets.json`: its text, or why native could not read it. Neither means the folder has no such file. */
   | { type: "snippets"; text?: string; problem?: string }
@@ -594,6 +603,11 @@ function savedCommand(r: Reader): SavedCommandRow {
   return row;
 }
 
+function pluginSpec(r: Reader): PluginSpec {
+  const item = (row: Reader) => ({ id: row.string("id"), title: row.string("title") });
+  return { name: r.string("name"), commands: r.objects("commands", item), slash: r.objects("slash", item), blocks: r.strings("blocks") };
+}
+
 function nativeCommand(r: Reader): NativeCommand {
   const decoded: NativeCommand = {
     id: r.string("id"),
@@ -710,6 +724,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, list: r.objects("list", nativeCommand) });
     case "formatBar":
       return r.done({ type, ids: r.strings("ids") });
+    case "setPlugins":
+      return r.done({ type, plugins: r.objects("plugins", pluginSpec) });
     case "savedCommands":
       return r.done({ type, list: r.objects("list", savedCommand) });
     case "templates":

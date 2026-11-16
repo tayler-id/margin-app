@@ -22,6 +22,11 @@ export default defineConfig({
     emptyOutDir: true,
     // The page's font-src is 'self', so an inlined font is refused. Every asset stays a file.
     assetsInlineLimit: 0,
+    rollupOptions: {
+      // A plugin's frame loads the shim by a fixed name, as a classic script (M32.31).
+      input: { index: "index.html", "plugin-api": "src/plugins/api.ts" },
+      output: { entryFileNames: (chunk) => (chunk.name === "plugin-api" ? "plugin-api.js" : "assets/[name]-[hash].js") },
+    },
   },
   plugins: [bundleHash()],
 });

@@ -83,6 +83,13 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   readBaseFilter: { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' },
   renderNote: { type: "renderNote", id: "Projects/Plan.md", text: "# Plan\n\nSee [[Draft]].\n" },
   formatBar: { type: "formatBar", ids: ["editor.heading2", "editor.bold"] },
+  setPlugins: {
+    type: "setPlugins",
+    plugins: [
+      { name: "wordcount", commands: [{ id: "count", title: "Count Words" }], slash: [{ id: "stamp", title: "Word Stamp" }], blocks: ["chart"] },
+      { name: "quiet", commands: [], slash: [], blocks: [] },
+    ],
+  },
   commands: {
     type: "commands",
     list: [

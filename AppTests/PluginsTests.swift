@@ -159,6 +159,20 @@ final class PluginsTests: XCTestCase {
         XCTAssertTrue(isolated.path.hasPrefix(FileManager.default.temporaryDirectory.path), isolated.path)
     }
 
+    /// M32.31: what native tells the page, which makes a frame for each plugin listed.
+    func testThePageIsToldEachPluginThatIsOnWithWhatItAdds() throws {
+        try plugin("wordcount", manifest: goodManifest)
+        try plugin("quiet", manifest: #"{"name": "quiet", "version": "0.1.0", "main": "main.js"}"#)
+        try plugin("loose", manifest: #"{"name": "loose", "version": "1.0", "main": "main.js"}"#)
+        let store = switches()
+        XCTAssertEqual(store.specs(in: notes), [])
+        try store.set("wordcount", on: true, in: notes)
+        XCTAssertEqual(store.specs(in: notes), [
+            PluginSpec(name: "wordcount", commands: [.init(id: "count", title: "Count Words")], slash: [.init(id: "stamp", title: "Word Stamp")], blocks: ["chart"]),
+        ])
+        XCTAssertEqual(store.specs(in: nil), [])
+    }
+
     func testEachListingSaysWhatItAdds() {
         let full = PluginListing(
             name: "wordcount",

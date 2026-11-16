@@ -65,6 +65,10 @@ final class BridgeFixtureTests: XCTestCase {
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
             "renderNote": .renderNote(RenderNote(id: NoteID(relativePath: "Projects/Plan.md"), text: "# Plan\n\nSee [[Draft]].\n")),
             "formatBar": .formatBar(FormatBarIDs(ids: ["editor.heading2", "editor.bold"])),
+            "setPlugins": .setPlugins(PluginsMessage(plugins: [
+                PluginSpec(name: "wordcount", commands: [.init(id: "count", title: "Count Words")], slash: [.init(id: "stamp", title: "Word Stamp")], blocks: ["chart"]),
+                PluginSpec(name: "quiet", commands: [], slash: [], blocks: []),
+            ])),
             "commands": .commands(Commands(list: [
                 NativeCommand(id: "native.focusSearch", title: "Find Notes", place: .panel, group: "Note", defaultKeys: [KeyChord(key: "l", mods: [.cmd])]),
                 NativeCommand(id: "native.exportNote", title: "Export…", place: .panel, group: "Note", defaultKeys: []),

@@ -129,6 +129,7 @@ import { selectionPopover, setFormatBar } from "./editor/popover";
 import { sourceMarks } from "./editor/source-marks";
 import { typewriter } from "./editor/typewriter";
 import { highlighting, theme } from "./editor/theme";
+import { domFrame, PluginHost } from "./plugins/host";
 
 /**
  * An opening of a note. Versions count edits since it opened; native refuses a version it already
@@ -416,6 +417,8 @@ function saveNow(): void {
 }
 
 const scheduler = new SaveScheduler(saveNow);
+/** The plugins that are on, each in a sandboxed frame of its own (M32.31). */
+const plugins = new PluginHost(domFrame(document), window);
 
 let authorshipShown = false;
 
@@ -1242,6 +1245,9 @@ connect((message: NativeToWeb) => {
       return null;
     case "formatBar":
       setFormatBar(view, message.ids);
+      return null;
+    case "setPlugins":
+      plugins.set(message.plugins);
       return null;
     case "commands":
       setNativeCommands(message.list);

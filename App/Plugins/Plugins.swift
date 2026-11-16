@@ -145,6 +145,15 @@ final class PluginSwitches: Sendable {
         return try? JSONDecoder().decode([String: [String]].self, from: data)
     }
 
+    /// Each plugin that is on with what it adds, which the page makes a frame for (M32.31).
+    func specs(in notesRoot: URL?) -> [PluginSpec] {
+        guard let notesRoot else { return [] }
+        let on = on(in: notesRoot)
+        return PluginFolder.list(in: notesRoot).filter { on.contains($0.name) }.compactMap { listing in
+            listing.manifest.map { PluginSpec(name: listing.name, commands: $0.commands, slash: $0.slash, blocks: $0.blocks) }
+        }
+    }
+
     /// The plugins turned on for this folder whose folders still read with no problem.
     func on(in notesRoot: URL) -> Set<String> {
         let wanted = Set(saved()?[Self.key(for: notesRoot)] ?? [])

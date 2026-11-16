@@ -266,6 +266,7 @@ import OSLog
                 await model.sendSchemaConfig(reloaded: true)
                 await model.sendOwnTheme(reloaded: true)
                 await self?.sendAIState()
+                await self?.sendPlugins()
                 await model.loadBindings()
                 await model.reopen()
             }
@@ -379,6 +380,7 @@ import OSLog
             settingsWindow.model.folder = model.folder
             settingsWindow.model.folderProblem = nil
             self?.showPlugins()
+            Task { await self?.sendPlugins() }
             panel.showEditor()
         }
         settingsWindow.model.chooseFolder = { [weak self] in
@@ -830,6 +832,11 @@ import OSLog
         settingsWindow.show()
     }
 
+    /// Tells the page which plugins are on, so it makes each one's frame (M32.31).
+    private func sendPlugins() async {
+        _ = try? await editor.send(.setPlugins(PluginsMessage(plugins: pluginSwitches.specs(in: model.folder))))
+    }
+
     /// Lists the notes folder's plugins in Settings, with which are on (M32.2).
     private func showPlugins(problem: String? = nil) {
         guard let root = model.folder else { return settingsWindow.model.show(plugins: [], on: [], problem: problem) }
@@ -841,6 +848,7 @@ import OSLog
         do {
             try pluginSwitches.set(name, on: on, in: root)
             showPlugins()
+            Task { await sendPlugins() }
         } catch let refusal as PluginSwitches.Refusal {
             showPlugins(problem: refusal.reason)
         } catch {
