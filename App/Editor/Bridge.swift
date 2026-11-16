@@ -370,6 +370,17 @@ struct SnapshotList: Codable, Equatable, Sendable {
     var snapshots: [SnapshotItem]
 }
 
+/// One .editorconfig (M24.52): its text, and the note's folder as a path from the file's own folder.
+struct FoundEditorConfig: Codable, Equatable, Sendable {
+    var text: String
+    var folder: String
+}
+
+/// The reply to readEditorConfigs, nearest first.
+struct EditorConfigs: Codable, Equatable, Sendable {
+    var files: [FoundEditorConfig]
+}
+
 /// One open task in a note (M24.24): its line from 1, its words after the box, and the heading it
 /// sits under.
 struct TaskItem: Codable, Equatable, Sendable {
@@ -712,6 +723,11 @@ struct ListSnapshots: Codable, Equatable, Sendable {
     var id: NoteID
 }
 
+/// Asks native for the .editorconfig files that apply to a note's folder (M24.52).
+struct ReadEditorConfigs: Codable, Equatable, Sendable {
+    var id: NoteID
+}
+
 /// Asks native for one snapshot's text, by a name listSnapshots gave (M24.26).
 struct ReadSnapshot: Codable, Equatable, Sendable {
     var id: NoteID
@@ -750,6 +766,7 @@ enum WebToNative: Equatable, Sendable {
     case openTask(OpenTask)
     case exportSection(ExportSection)
     case listSnapshots(ListSnapshots)
+    case readEditorConfigs(ReadEditorConfigs)
     case readSnapshot(ReadSnapshot)
     case listBackups
     case listBackupNotes(ListBackupNotes)
@@ -1174,6 +1191,7 @@ extension WebToNative: Codable {
         case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
         case "exportSection": self = .exportSection(try decodeStrict(ExportSection.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
+        case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
         case "readSnapshot": self = .readSnapshot(try decodeStrict(ReadSnapshot.self, from: decoder, envelope: ["type"]))
         case "listBackups":
             _ = try decodeStrict(ListBackups.self, from: decoder, envelope: ["type"])
@@ -1238,6 +1256,7 @@ extension WebToNative: Codable {
         case .openTask: "openTask"
         case .exportSection: "exportSection"
         case .listSnapshots: "listSnapshots"
+        case .readEditorConfigs: "readEditorConfigs"
         case .readSnapshot: "readSnapshot"
         case .listBackups: "listBackups"
         case .listBackupNotes: "listBackupNotes"
@@ -1290,6 +1309,7 @@ extension WebToNative: Codable {
         case .openTask(let payload): try payload.encode(to: encoder)
         case .exportSection(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
+        case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readSnapshot(let payload): try payload.encode(to: encoder)
         case .listBackupNotes(let payload): try payload.encode(to: encoder)
         case .restoreFromBackup(let payload): try payload.encode(to: encoder)

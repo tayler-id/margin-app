@@ -9,7 +9,7 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeLinkPeek, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
@@ -113,6 +113,7 @@ import "katex/dist/katex.min.css";
 import "./editor/editor.css";
 import "./preview/preview.css";
 import { headingLines } from "./editor/headings";
+import { connectCodeFormat } from "./editor/format-code";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
@@ -770,6 +771,10 @@ connectMerge({
 connectTasks({
   tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
   open: (id, line, text) => void post({ type: "openTask", id, line, text }),
+});
+connectCodeFormat({
+  configs: async () => decodeEditorConfigs(await post({ type: "readEditorConfigs", id: current.id })),
+  notice: (text) => showToast(text),
 });
 connectCodeLanguages({
   languages: async () => (await import("shiki")).bundledLanguagesInfo,

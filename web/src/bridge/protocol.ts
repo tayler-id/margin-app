@@ -1,3 +1,4 @@
+import type { FoundConfig } from "../editor/editorconfig";
 import type { PropertyValue } from "../bases/properties";
 import type { QueryTarget } from "../schema/run-plan";
 
@@ -296,6 +297,7 @@ export type WebToNative =
   | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
   /** A note's snapshots, and one snapshot's text by a name the list gave (M24.26). */
   | { type: "listSnapshots"; id: NoteId }
+  | { type: "readEditorConfigs"; id: NoteId }
   /** The backups, a backup's notes, a restore, and Show in Finder (M24.271). */
   | { type: "listBackups" }
   | { type: "listBackupNotes"; name: string }
@@ -779,6 +781,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id"), text: r.string("text"), bundle: read });
     }
     case "listSnapshots":
+    case "readEditorConfigs":
       return r.done({ type, id: r.string("id") });
     case "listBackupNotes":
     case "showBackup":
@@ -1029,6 +1032,13 @@ export function decodeBackupRestored(json: unknown): BackupRestored {
 export interface SnapshotItem {
   name: string;
   at: string;
+}
+
+/** The reply to readEditorConfigs: each .editorconfig from the note's folder upward, nearest first (M24.52). */
+export function decodeEditorConfigs(json: unknown): FoundConfig[] {
+  if (!isFields(json)) throw new BridgeError("readEditorConfigs reply must be an object");
+  const r = new Reader(json, "readEditorConfigs reply");
+  return r.done({ files: r.objects("files", (file) => ({ text: file.string("text"), folder: file.string("folder") })) }).files;
 }
 
 /** The reply to listSnapshots, newest first. */

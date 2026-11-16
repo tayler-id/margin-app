@@ -129,6 +129,7 @@ final class EditorContainerView: NSView {
     var onExportSection: ((ExportSection) async -> Void)?
     /// A note's snapshots, and one snapshot's text (M24.26).
     var onListSnapshots: ((NoteID) async -> SnapshotList)?
+    var onReadEditorConfigs: ((NoteID) async -> EditorConfigs)?
     var onReadSnapshot: ((ReadSnapshot) async -> NotePeek)?
     /// The backups, a backup's notes, a restore, and Show in Finder (M24.271).
     var onListBackups: (() async -> BackupList)?
@@ -275,6 +276,9 @@ final class EditorContainerView: NSView {
                 await onExportSection?(request)
             case .listSnapshots(let request):
                 let reply = await onListSnapshots?(request.id) ?? SnapshotList(snapshots: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .readEditorConfigs(let request):
+                let reply = await onReadEditorConfigs?(request.id) ?? EditorConfigs(files: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .readSnapshot(let request):
                 let reply = await onReadSnapshot?(request) ?? NotePeek(problem: "Margin could not read that snapshot.")

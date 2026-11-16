@@ -152,6 +152,15 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(opened, [OpenTask(id: NoteID(relativePath: "Plan.md"), line: 3, text: "Call")])
     }
 
+    /// M24.52: the page asks for the .editorconfig files of a note's folder, and they come back.
+    func testEditorConfigsComeBack() async {
+        let host = host()
+        host.onReadEditorConfigs = { id in EditorConfigs(files: [FoundEditorConfig(text: "root = true\n", folder: id.relativePath)]) }
+        let (reply, error) = await host.receive(["type": "readEditorConfigs", "id": "Trip/Code.md"])
+        XCTAssertNil(error)
+        XCTAssertEqual(reply as? NSDictionary, ["files": [["text": "root = true\n", "folder": "Trip/Code.md"]]])
+    }
+
     /// M24.26: the page asks for a note's snapshots and for one snapshot's text.
     func testSnapshotsAndASnapshotsTextComeBack() async {
         let host = host()

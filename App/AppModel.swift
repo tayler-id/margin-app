@@ -2455,6 +2455,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// The .editorconfig files that apply to a listed note's folder, nearest first (M24.52).
+    func editorConfigs(for id: NoteID) -> EditorConfigs {
+        guard let store, notes.contains(where: { $0.id == id }) else { return EditorConfigs(files: []) }
+        return EditorConfigs(files: EditorConfigLookup.find(from: store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent()))
+    }
+
     /// A listed note's snapshots, newest first, each with its time in ISO 8601 UTC (M24.26).
     func listSnapshots(_ id: NoteID) -> SnapshotList {
         guard notes.contains(where: { $0.id == id }), let found = try? SnapshotStore(root: snapshotsRoot).dated(of: id) else { return SnapshotList(snapshots: []) }
