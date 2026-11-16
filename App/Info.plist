@@ -26,5 +26,15 @@
 	<string>$(MARGIN_GIT_SHA)</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Margin connects to the database servers you add in Settings.</string>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://tayler-id.github.io/margin-releases/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>xF39MoSyMB+C2g6JAHn0hXNUx5DV4qr3vJr+E72TGFI=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>

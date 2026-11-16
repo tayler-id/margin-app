@@ -460,6 +460,19 @@ import SwiftUI
         launchAtLogin = on
     }
 
+    /// Whether Sparkle checks for an update once a day (M39.8). Change it through `setChecksDaily`.
+    private(set) var checksDaily = true
+    @ObservationIgnored var onChecksDailyChange: (Bool) -> Void = { _ in }
+
+    func setChecksDaily(_ on: Bool) {
+        checksDaily = on
+        onChecksDailyChange(on)
+    }
+
+    func show(checksDaily on: Bool) {
+        checksDaily = on
+    }
+
     /// Whether Margin shows in the Dock as well as the menu bar (M39.6). Change it through `setShowInDock`.
     private(set) var showInDock = true
     @ObservationIgnored var onShowInDockChange: (Bool) -> Void = { _ in }
@@ -702,6 +715,8 @@ struct SettingsView: View {
                     .accessibilityIdentifier("LaunchAtLogin")
                 Toggle("Show Margin in the Dock", isOn: Binding(get: { model.showInDock }, set: { model.setShowInDock($0) }))
                     .accessibilityIdentifier("ShowInDock")
+                Toggle("Check for updates once a day", isOn: Binding(get: { model.checksDaily }, set: { model.setChecksDaily($0) }))
+                    .accessibilityIdentifier("ChecksDaily")
                 if let problem = model.launchAtLoginProblem {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.primary)

@@ -52,6 +52,7 @@ test("the cask holds the version, the zip's checksum, its URL and each stanza in
       '  desc "Menu bar Markdown notebook"',
       '  homepage "https://github.com/tayler-id/margin-releases"',
       "",
+      "  auto_updates true",
       "  depends_on macos: :tahoe",
       "",
       '  app "Margin.app"',

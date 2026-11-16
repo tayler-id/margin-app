@@ -18,12 +18,17 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    # Sparkle compares build numbers, so the build number is the version, rising with each release (M39.8).
+    CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
     MARGIN_GIT_SHA: unknown
 packages:
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     exactVersion: 3.1.0
+  # The owner allowed Sparkle and a daily update check on 2026-11-15 (M39.8).
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 targets:
   MarginHelper:
     type: tool
@@ -42,6 +47,7 @@ targets:
     platform: macOS
     dependencies:
       - package: KeyboardShortcuts
+      - package: Sparkle
       - target: MarginHelper
         embed: true
         codeSign: true
@@ -79,6 +85,13 @@ targets:
         LSUIElement: true
         MarginGitSHA: $(MARGIN_GIT_SHA)
         NSLocalNetworkUsageDescription: Margin connects to the database servers you add in Settings.
+        # Sparkle (M39.8): the feed beside the docs site, checked once a day, and the public half of the
+        # key whose private half signs each release, kept in the owner's login keychain as `margin`.
+        SUFeedURL: https://tayler-id.github.io/margin-releases/appcast.xml
+        SUPublicEDKey: xF39MoSyMB+C2g6JAHn0hXNUx5DV4qr3vJr+E72TGFI=
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+        SUAutomaticallyUpdate: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin

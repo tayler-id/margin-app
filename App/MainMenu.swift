@@ -8,6 +8,7 @@ import AppKit
 
         let app = NSMenu(title: "Margin")
         app.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")
+        app.addItem(withTitle: "Check for Updates…", action: #selector(AppDelegate.checkForUpdates(_:)), keyEquivalent: "")
         app.addItem(withTitle: "Open Schema Settings", action: #selector(AppDelegate.openSchemaSettings(_:)), keyEquivalent: "")
         app.addItem(.separator())
         app.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -138,6 +139,7 @@ import AppKit
             ("Settings…", #selector(AppDelegate.showSettings(_:))),
             ("Launch at Login", #selector(AppDelegate.toggleLaunchAtLogin(_:))),
             ("Margin Help", #selector(AppDelegate.showHelp(_:))),
+            ("Check for Updates…", #selector(AppDelegate.checkForUpdates(_:))),
             nil,
         ]
         for entry in items {
@@ -151,6 +153,19 @@ import AppKit
         }
         menu.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu
+    }
+
+    /// Puts Update to x.y.z… first in the menu while an update waits (M39.8).
+    static func show(_ offer: UpdateOffer?, in menu: NSMenu, target: AnyObject?) {
+        if let first = menu.items.first, first.action == #selector(AppDelegate.checkForUpdates(_:)), first.title.hasPrefix("Update to ") {
+            menu.removeItem(at: 1)
+            menu.removeItem(at: 0)
+        }
+        guard let offer else { return }
+        let item = NSMenuItem(title: "\(offer.title)…", action: #selector(AppDelegate.checkForUpdates(_:)), keyEquivalent: "")
+        item.target = target
+        menu.insertItem(.separator(), at: 0)
+        menu.insertItem(item, at: 0)
     }
 }
 

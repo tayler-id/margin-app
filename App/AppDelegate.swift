@@ -21,8 +21,12 @@ import OSLog
     private lazy var hotkey = Hotkey { [weak self] in self?.panel.toggle(below: nil) }
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
+    private var statusMenu: NSMenu?
+    /// Off in a test or an isolated run, so neither reaches Sparkle's feed (M39.8).
+    private let checksForUpdates: Bool
     private let settingsWindow = SettingsWindow(model: SettingsModel())
     private lazy var dock = DockPresence(settings: settings)
+    private let updates = Updates()
     private lazy var help = HelpWindow(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
     private let pluginSwitches: PluginSwitches
     private var firstRunView: FirstRunView?
@@ -41,6 +45,7 @@ import OSLog
         #endif
         let settings = AppSettings.forRun(isolated: isolated)
         self.settings = settings
+        checksForUpdates = !isolated
         // Isolated runs keep a key in memory, so a test never touches the user's Keychain.
         #if DEBUG || PERF_PROBES
         if let reply = LaunchOptions(arguments: CommandLine.arguments).aiReply, isolated {
@@ -132,7 +137,14 @@ import OSLog
         startAgents()
         startDatabases()
         startHotkey()
-        statusItem = StatusItemController(menu: StatusMenu.make(target: self)) { [weak self] anchor in
+        let statusMenu = StatusMenu.make(target: self)
+        self.statusMenu = statusMenu
+        updates.onChange = { [weak self] offer in
+            guard let self, let menu = self.statusMenu else { return }
+            StatusMenu.show(offer, in: menu, target: self)
+        }
+        if checksForUpdates { updates.start() }
+        statusItem = StatusItemController(menu: statusMenu) { [weak self] anchor in
             self?.willToggleFromStatusItem?()
             self?.panel.toggle(below: anchor)
         }
@@ -467,6 +479,7 @@ import OSLog
         }
         settingsWindow.model.onLaunchAtLoginChange = { [weak self] on in self?.setLaunchAtLogin(on) }
         settingsWindow.model.onShowInDockChange = { [weak self] on in self?.dock.set(on) }
+        settingsWindow.model.onChecksDailyChange = { [weak self] on in self?.updates.checksDaily = on }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
             self?.settings.hotkey = shortcut
@@ -847,6 +860,7 @@ import OSLog
         settingsWindow.model.show(pdfHeader: settings.pdfHeader, footer: settings.pdfFooter)
         settingsWindow.model.show(pdfCover: settings.pdfCover)
         settingsWindow.model.show(showInDock: settings.showInDock)
+        if checksForUpdates { settingsWindow.model.show(checksDaily: updates.checksDaily) }
         settingsWindow.model.show(templates: ExportTemplates.names(in: model.folder), chosen: settings.pdfTemplate)
         settingsWindow.model.show(ownThemes: OwnThemes.names(in: model.folder), chosen: settings.ownTheme)
         settingsWindow.model.show(calcDefinitions: model.definitionsNote, problem: nil)
@@ -1157,6 +1171,11 @@ import OSLog
 
     @objc func createFromSearch(_ sender: Any?) {
         if panel.isOpen { list.createFromSearch(panel.searchField.stringValue) }
+    }
+
+    /// Check for Updates… and the Update button open Sparkle's window (M39.8).
+    @objc func checkForUpdates(_ sender: Any?) {
+        updates.checkForUpdates(sender)
     }
 
     /// Margin Help (M39.3). The panel floats above other windows, so an unpinned one closes, as for Settings.
