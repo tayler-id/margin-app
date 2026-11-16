@@ -181,6 +181,7 @@ test("a click on a table's reference brings the table's figure to the top", asyn
 test("the exported document has the table's caption and number", async ({ page }) => {
   await open(page, sizes);
   const rendered = (await receive(page, { type: "renderHTML" })) as { html: string };
-  expect(rendered.html).toContain('<figure class="table" id="tbl-sizes">\n<figcaption><span class="table-number">Table 1</span>: Sizes at the <em>harbour</em></figcaption>\n<table>');
+  // M24.59 moves the caption into the table, as WCAG 2.2's H39 names a table.
+  expect(rendered.html).toContain('<figure class="table" id="tbl-sizes">\n\n<table><caption><span class="table-number">Table 1</span>: Sizes at the <em>harbour</em></caption>\n<thead>');
   expect(rendered.html).toContain('<p>See <a class="crossref" href="#tbl-sizes">Table 1</a>.</p>');
 });

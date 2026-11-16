@@ -263,9 +263,14 @@ final class BridgeStrictTests: XCTestCase {
         ]
         for body in bodies { _ = await host.receive(body) }
         let store = try OSLogStore(scope: .currentProcessIdentifier)
+        // Under load the store can return one entry twice, side by side, as in issue #12. Two log
+        // calls on one thread never share a timestamp, so an entry counts once by its time, thread
+        // and text, and native logging a line twice still shows twice.
+        var seen = Set<String>()
         let messages = try store.getEntries(at: store.position(date: Date().addingTimeInterval(-60)))
             .compactMap { $0 as? OSLogEntryLog }
             .filter { $0.subsystem == "com.tayler.margin" && $0.category == "editor" && $0.level == .error }
+            .filter { seen.insert("\($0.date.timeIntervalSince1970) \($0.threadIdentifier) \($0.composedMessage)").inserted }
             .map(\.composedMessage)
         let errors = messages.drop { $0 != marker }.dropFirst().filter { $0.hasPrefix("unhandled") || $0.hasPrefix("ignored") }
         XCTAssertEqual(Array(errors), [

@@ -118,6 +118,7 @@ import { connectFrontMatter, frontMatterProblems } from "./editor/frontmatter-ch
 import { connectStyleCheck, styleAlerts } from "./editor/style-check";
 import { agentFilesList, connectAgentFiles } from "./editor/agent-check";
 import { agentContextList, connectAgentContext } from "./editor/agent-context";
+import { accessibilityList, connectAccessibility } from "./editor/a11y-check";
 import { comparisonPanels, connectCompare } from "./editor/compare-snapshot";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { insertImageLink } from "./editor/insert-image";
@@ -690,6 +691,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       comparisonPanels,
       agentFilesList,
       agentContextList,
+      accessibilityList,
       codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
@@ -787,6 +789,10 @@ connectAgentContext({
   read: async (path) => decodeProjectFile(await post({ type: "readProjectFile", id: current.id, path })),
   show: (path) => void post({ type: "showAgentFile", path }),
   noteId: () => current.id,
+  notice: (text) => showToast(text),
+});
+connectAccessibility({
+  fallbackLanguage: () => navigator.language || "en",
   notice: (text) => showToast(text),
 });
 connectAgentFiles({

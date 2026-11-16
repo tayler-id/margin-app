@@ -29,6 +29,7 @@ import { checkFrontMatterCommand } from "./frontmatter-check";
 import { checkStyle } from "./style-check";
 import { checkAgentFiles } from "./agent-check";
 import { agentContext } from "./agent-context";
+import { checkAccessibility } from "./a11y-check";
 import { formatDocument } from "./format-document";
 import { expandSelection, shrinkSelection } from "./grow";
 import { showInPreview } from "./preview-jump";
@@ -138,6 +139,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.checkStyle": { run: checkStyle },
   "editor.checkAgentFiles": { run: checkAgentFiles },
   "editor.agentContext": { run: agentContext },
+  "editor.checkAccessibility": { run: checkAccessibility },
   "editor.lineBreaks": { run: showLineBreaks },
   "editor.compareFlavors": { run: showFlavors },
   "editor.imageText": { run: editImageText },

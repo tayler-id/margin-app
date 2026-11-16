@@ -90,6 +90,7 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.checkStyle" as CommandId, title: "Check Style", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
   { id: "editor.checkAgentFiles" as CommandId, title: "Check Agent Files", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
   { id: "editor.agentContext" as CommandId, title: "Agent Context", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
+  { id: "editor.checkAccessibility" as CommandId, title: "Check Accessibility", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
   { id: "editor.lineBreaks" as CommandId, title: "Line breaks", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.compareFlavors" as CommandId, title: "Compare flavors", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.startPresentation" as CommandId, title: "Start Presentation", place: "editor", owner: "web", group: "View", defaultKeys: [] },
