@@ -8,9 +8,9 @@ const notes = [
 
 test("each task is a row under its note's folder and name, with its heading below", () => {
   expect(taskRows(notes)).toEqual([
-    { id: "Work/Week.md", line: 2, text: "Send the café notes", group: "Work/Week" },
-    { id: "Work/Week.md", line: 5, text: "Book the hall", group: "Work/Week", detail: "Friday" },
-    { id: "Plan.md", line: 5, text: "Call the pier office", group: "Plan", detail: "This week" },
+    { id: "Work/Week.md", line: 2, text: "Send the café notes", source: "Send the café notes", fields: { words: "Send the café notes" }, group: "Work/Week" },
+    { id: "Work/Week.md", line: 5, text: "Book the hall", source: "Book the hall", fields: { words: "Book the hall" }, group: "Work/Week", detail: "Friday" },
+    { id: "Plan.md", line: 5, text: "Call the pier office", source: "Call the pier office", fields: { words: "Call the pier office" }, group: "Plan", detail: "This week" },
   ]);
 });
 

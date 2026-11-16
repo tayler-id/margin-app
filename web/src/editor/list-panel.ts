@@ -45,6 +45,8 @@ export interface JumpList<Row extends JumpRow> {
   stale?(update: ViewUpdate): boolean;
   /** The row to choose when the list opens or its rows change, such as one that just came. Nothing leaves the choice where it was. */
   choose?(rows: readonly Row[]): number | undefined;
+  /** Whether the filter's words pick a row by more than its text, or undefined to match the text (M24.50). */
+  matches?(row: Row, query: string): boolean | undefined;
 }
 
 let lists = 0;
@@ -133,7 +135,7 @@ export function jumpListPanel<Row extends JumpRow>(view: EditorView, options: Ju
 
   const refilter = () => {
     const query = filter.value;
-    shown = query === "" ? rows : rows.filter((row) => findAll(row.text, query).length > 0);
+    shown = query === "" ? rows : rows.filter((row) => options.matches?.(row, query) ?? findAll(row.text, query).length > 0);
     chosen = Math.min(chosen, Math.max(shown.length - 1, 0));
     render();
   };

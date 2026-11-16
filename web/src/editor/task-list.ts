@@ -2,12 +2,17 @@ import { StateEffect, StateField } from "@codemirror/state";
 import { type Command, type EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
 import type { TaskList, TaskNote } from "../bridge/protocol";
 import { jumpListPanel, type JumpRow } from "./list-panel";
+import { fieldSummary, type TaskFields, taskFields, taskMatches, today } from "./task-fields";
 
 // M24.24: every open task across notes, in the list above the editor, under its note's name.
 
 export interface TaskRow extends JumpRow {
   id: string;
   line: number;
+  /** The task's words as the note writes them, fields and all, which native finds the line by. */
+  source: string;
+  /** Its due date, priority and owner (M24.50). */
+  fields: TaskFields;
 }
 
 /** What the list needs of native, so this module loads with no DOM, as the command tests do. */
@@ -22,16 +27,25 @@ export function connectTasks(tasks: TaskSource): void {
   source = tasks;
 }
 
-/** One row per task, in the order native sends them, each under its note's folder and name. */
+/**
+ * One row per task, in the order native sends them, each under its note's folder and name. A row
+ * shows the task's words without its fields, and below them its heading and fields.
+ */
 export function taskRows(notes: readonly TaskNote[]): TaskRow[] {
   return notes.flatMap((note) =>
-    note.tasks.map((task) => ({
-      id: note.id,
-      line: task.line,
-      text: task.text,
-      group: note.folder === "" ? note.title : `${note.folder}/${note.title}`,
-      ...(task.heading === undefined ? {} : { detail: task.heading }),
-    })),
+    note.tasks.map((task) => {
+      const fields = taskFields(task.text);
+      const detail = fieldSummary(fields, task.heading);
+      return {
+        id: note.id,
+        line: task.line,
+        text: fields.words,
+        source: task.text,
+        fields,
+        group: note.folder === "" ? note.title : `${note.folder}/${note.title}`,
+        ...(detail === "" ? {} : { detail }),
+      };
+    }),
   );
 }
 
@@ -78,9 +92,10 @@ function createList(view: EditorView): Panel {
     stale: (update) => update.startState.field(shownTasks) !== update.state.field(shownTasks),
     jump: (row) => {
       closeList(view);
-      source?.open(row.id, row.line, row.text);
+      source?.open(row.id, row.line, row.source);
     },
     close: () => closeList(view),
+    matches: (row, query) => taskMatches(row.fields, query, today()),
   });
 }
 
