@@ -197,3 +197,29 @@ private final class HangingProvider: AIProvider, @unchecked Sendable {
         }
     }
 }
+
+/// M25-P3-1: a stopped run logged 0 tokens and no cost, though the provider bills what went out and what came back.
+@MainActor
+final class StoppedRunLogTests: XCTestCase {
+    func testAStoppedRunLogsAnEstimateMarkedAsOne() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("StoppedRunLogTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("ai-log.jsonl")
+        let hanging = HangingProvider()
+        let ai = AIRunner(provider: { hanging }, send: { _ in }, describe: { ("claude", .opus) }, log: AILog(file: file))
+        let run = AIRun(run: 7, command: "ai.fixGrammar", scope: .selection, text: String(repeating: "teh note ", count: 40), detail: nil)
+        let running = Task { await ai.run(run) }
+        await hanging.started.wait()
+        try await Task.sleep(for: .milliseconds(100))
+        await ai.cancel(AICancel(run: 7))
+        await running.value
+        let line = try XCTUnwrap(String(contentsOf: file, encoding: .utf8).split(separator: "\n").last)
+        let entry = try JSONDecoder().decode(AILogEntry.self, from: Data(line.utf8))
+        let request = try XCTUnwrap(AICommand.request(for: run))
+        let sent = request.instructions.utf8.count + request.task.utf8.count + run.text.utf8.count
+        XCTAssertEqual(entry.finish, .cancelled)
+        XCTAssertEqual(entry.estimated, true)
+        XCTAssertEqual([entry.input, entry.output], [(sent + 3) / 4, 1], "\"Par\" came back, one token")
+        XCTAssertNotNil(entry.cost)
+    }
+}

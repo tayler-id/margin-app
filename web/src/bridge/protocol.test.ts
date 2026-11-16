@@ -115,7 +115,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
     ],
   },
   templates: { type: "templates", list: [{ name: "Retro", text: "# $TITLE\n\n${1:What went well}\n" }, { name: "Empty", text: "" }] },
-  setAI: { type: "setAI", enabled: true, claude: { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" } },
+  setAI: { type: "setAI", enabled: true, claude: { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06", promptBytes: 531 } },
   aiText: { type: "aiText", run: 7, text: "The " },
   aiDone: { type: "aiDone", run: 7, finish: { kind: "refused", reason: "Claude declined this text." }, usage: { input: 120, output: 7, cacheRead: 40, cacheWrite: 900 } },
 };

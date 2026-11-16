@@ -197,7 +197,7 @@ test("with Claude, one line shows the notes, the words and the cost before anyth
   await open(page, { claude: true, context: [{ title: "Project instructions", words: 2, bytes: 20 }] });
   await start(page);
   await pick(page, "A.md", "B.md");
-  await expect(sheet(page)).toContainText("Claude gets 2 notes and Project instructions, 10 words, an estimated cost of under $0.01.");
+  await expect(sheet(page)).toContainText("Claude gets 2 notes and Project instructions, 10 words, an estimated cost of under $0.01, before thinking.");
   expect(await sent(page, "aiRun")).toEqual([]);
   await sheet(page).getByRole("button", { name: "Send" }).click();
   await expect.poll(async () => (await sent(page, "aiRun")).length).toBe(1);

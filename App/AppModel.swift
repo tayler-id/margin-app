@@ -73,6 +73,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var agentEvents: [AgentEvent] = []
     /// What agents asked for, waiting for the user.
     var agentProposals: [AgentProposal] = []
+    /// Moves on when the folder changes or Agents turns off, so a tool call that ends after either queues nothing (M29-P3-6).
+    var agentEpoch = 0
     var nextProposal = 1
     /// What the queue may hold, counting each note's text twice as a proposal does.
     var proposalByteLimit = 64 * 1_048_576
@@ -97,6 +99,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Opens or closes the socket. It exists only while Agents is on (SPEC "Agents").
     func setAgents(_ on: Bool) {
         settings.agentsEnabled = on
+        if !on { agentEpoch += 1 }
         agents?.stop()
         agents = nil
         agentProblem = nil
@@ -151,8 +154,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let index = existing ?? SemanticIndex(embedder: semanticEmbedder ?? ContextualEmbedder(), file: semanticFile ?? Self.semanticFile(for: folder))
         semantic = index
         let ids = notes.filter { !$0.isPlaceholder }.map(\.id)
-        semanticBuild?.cancel()
+        // A build stopped by a folder switch may still be saving, so the next waits for it, and one file never has two writers (M26-P3-3).
+        let previous = semanticBuild
+        previous?.cancel()
         semanticBuild = Task.detached(priority: .utility) {
+            await previous?.value
             if existing == nil { await index.load() }
             let workspace = AIWorkspace.read(root: folder)
             // The path alone settles a kept-out folder, so those go before the first note is read.
@@ -903,12 +909,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 continue
             }
             do {
-                guard let undo = try await store.change(edit.id, to: edit.text, ifStill: Digest(hex: edit.digest)) else {
+                let before = await store.authorship(of: edit.id)
+                guard var undo = try await store.change(edit.id, to: edit.text, ifStill: Digest(hex: edit.digest)) else {
                     held.append(AcrossHeld(id: edit.id, reason: "\(name) changed on disk, so Margin left it alone."))
                     continue
                 }
+                // Undo puts the record back as it was (M26-P2-1), and the spans it held move with their text (M26-P2-2).
+                undo.spans = before
                 written.append(undo)
-                if let spans = edit.authorship { await record(((await store.authorship(of: edit.id)) ?? []) + spans, of: edit.id, in: store) }
+                if before != nil || edit.authorship != nil { await record(AuthorshipPlace.moved(before ?? [], from: note.text, into: edit.text) + (edit.authorship ?? []), of: edit.id, in: store) }
             } catch {
                 log.error("could not change \(name, privacy: .public): \(String(describing: error), privacy: .public)")
                 held.append(AcrossHeld(id: edit.id, reason: "Margin could not write \(name)."))
@@ -931,6 +940,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         for record in lastAcross {
             if (try? await store.undo(record)) == true {
                 restored.append(record.note)
+                if record.previous != nil { try? await store.setAuthorship(record.spans ?? [], of: record.note) }
             } else {
                 left.append(record)
                 held.append(AcrossHeld(id: record.note, reason: "\(record.note.relativePath) changed since, so Margin left it alone."))
@@ -2805,6 +2815,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         // A definitions note saved before M14.F4 recorded no folder, and belongs to the first one opened.
         if settings.calcDefinitions != nil, settings.calcDefinitionsFolder == nil { settings.calcDefinitionsFolder = PinStore.key(for: folder) }
         lastAcross = []
+        agentEpoch += 1
         noteWrites = []
         lastBulk = []
         // A note at the same path in another folder is another note (M16.F2).

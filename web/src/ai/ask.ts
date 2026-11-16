@@ -11,7 +11,7 @@ export interface AskHost {
   restore(): void;
   /** Opens a note by a wiki link's target. */
   open(target: string): void;
-  estimate(text: string, context: readonly AIContextRow[], claude: AIClaudeState): string;
+  estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], claude: AIClaudeState, runs?: number): string;
   claude(): AIClaudeState | undefined;
 }
 
@@ -142,7 +142,7 @@ class AskSheet {
   private bar(claude: AIClaudeState): string {
     const words = this.passages.reduce((sum, { text }) => sum + text.split(/\s+/).filter(Boolean).length, 0) + this.context.reduce((sum, row) => sum + row.words, 0);
     const named = new Intl.ListFormat("en-US").format([plural(this.passages.length, "note"), ...this.context.map(({ title }) => title)]);
-    return `Claude gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${this.host.estimate(this.passages.map(({ text }) => text).join("\n"), this.context, claude)}.`;
+    return `Claude gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${this.host.estimate(this.passages.map(({ text }) => text).join("\n"), this.question, this.context, claude)}, before thinking.`;
   }
 
   private send(): void {

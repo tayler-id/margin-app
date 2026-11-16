@@ -17,7 +17,7 @@ export interface AcrossHost {
   /** Who writes the replies, for the note's authorship record. */
   author(): AuthorshipSource;
   /** What these words should cost, in the Send bar's words. */
-  estimate(text: string, context: readonly AIContextRow[], claude: AIClaudeState): string;
+  estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], claude: AIClaudeState, runs?: number): string;
   claude(): AIClaudeState | undefined;
 }
 
@@ -233,8 +233,9 @@ class AcrossSheet {
     const going = this.slots.filter(({ message }) => message === undefined);
     const words = going.reduce((sum, { masked }) => sum + masked.split(/\s+/).filter(Boolean).length, 0) + this.context.reduce((sum, row) => sum + row.words, 0);
     const named = new Intl.ListFormat("en-US").format([plural(going.length, "note"), ...this.context.map(({ title }) => title)]);
-    const cost = this.host.estimate(going.map(({ masked }) => masked).join("\n"), this.context, claude);
-    this.body.append(element("p", "across-line", `Claude gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${cost}.`));
+    // Each note goes as a run of its own, with native's instructions and the ask (M25-P3-2).
+    const cost = this.host.estimate(going.map(({ masked }) => masked).join("\n"), this.ask, this.context, claude, going.length);
+    this.body.append(element("p", "across-line", `Claude gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${cost}, before thinking.`));
     this.footer.append(button("Cancel", () => this.close()), button("Send", () => void this.writeAll()));
   }
 

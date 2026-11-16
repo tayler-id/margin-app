@@ -42,6 +42,7 @@ extension AppModel {
 
     private func runAgentTool(_ tool: String, _ arguments: [String: String], _ client: String) async -> AgentResult {
         guard let folder, let store else { return .failure("Margin has no notes folder yet.") }
+        let epoch = agentEpoch
         await flush()
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
         // The file may be all that keeps a note out, so a broken one stops every tool.
@@ -57,8 +58,8 @@ extension AppModel {
             return await agentNote(tool, arguments["path"], store, workspace) { text in
                 Self.json(["headings": AskPassages.headings(of: text).map { ["level": $0.level, "text": $0.text] }])
             }
-        case "propose_edit": return await agentEdit(arguments, client, store, workspace)
-        case "propose_note": return await agentNewNote(arguments, client, store, workspace)
+        case "propose_edit": return await agentEdit(arguments, client, store, workspace, epoch)
+        case "propose_note": return await agentNewNote(arguments, client, store, workspace, epoch)
         default: return .failure("Margin does not know that tool.")
         }
     }
@@ -68,7 +69,8 @@ extension AppModel {
     private static let answerLimit = 8 * 1_048_576
 
     /// Queues a proposal, which changes nothing on disk. Only the user's Apply writes (SPEC "Agents").
-    private func queue(_ proposal: AgentProposal, replacing old: Int? = nil) async -> AgentResult {
+    private func queue(_ proposal: AgentProposal, replacing old: Int? = nil, since epoch: Int) async -> AgentResult {
+        guard epoch == agentEpoch else { return .failure("The notes folder changed or Agents turned off while this ran, so Margin dropped the proposal.") }
         let others = agentProposals.filter { $0.id != old }
         guard others.count < Self.proposalLimit else { return .failure("Margin is holding 50 proposals for review. Ask the user to review them.") }
         let bytes = (others + [proposal]).reduce(0) { $0 + $1.base.utf8.count + $1.text.utf8.count }
@@ -82,7 +84,7 @@ extension AppModel {
         return Self.proposed
     }
 
-    private func agentEdit(_ arguments: [String: String], _ client: String, _ store: NoteStore, _ workspace: AIWorkspace) async -> AgentResult {
+    private func agentEdit(_ arguments: [String: String], _ client: String, _ store: NoteStore, _ workspace: AIWorkspace, _ epoch: Int) async -> AgentResult {
         for (field, word) in [("path", "a path"), ("find", "find"), ("why", "why")] where arguments[field]?.isEmpty != false {
             return .failure("propose_edit needs \(word).")
         }
@@ -102,11 +104,11 @@ extension AppModel {
         let edited = text.replacingCharacters(in: match, with: arguments["replace"] ?? "")
         // A new id, so a review already open on the first cannot settle what it never showed.
         nextProposal += 1
-        if let waiting { return await queue(AgentProposal(id: nextProposal, client: client, why: "\(waiting.why). \(why)", path: id, base: waiting.base, digest: waiting.digest, text: edited), replacing: waiting.id) }
-        return await queue(AgentProposal(id: nextProposal, client: client, why: why, path: id, base: note.text, digest: note.diskDigest.hex, text: edited), replacing: earlier?.id)
+        if let waiting { return await queue(AgentProposal(id: nextProposal, client: client, why: "\(waiting.why). \(why)", path: id, base: waiting.base, digest: waiting.digest, text: edited), replacing: waiting.id, since: epoch) }
+        return await queue(AgentProposal(id: nextProposal, client: client, why: why, path: id, base: note.text, digest: note.diskDigest.hex, text: edited), replacing: earlier?.id, since: epoch)
     }
 
-    private func agentNewNote(_ arguments: [String: String], _ client: String, _ store: NoteStore, _ workspace: AIWorkspace) async -> AgentResult {
+    private func agentNewNote(_ arguments: [String: String], _ client: String, _ store: NoteStore, _ workspace: AIWorkspace, _ epoch: Int) async -> AgentResult {
         for (field, word) in [("title", "a title"), ("text", "text"), ("why", "why")] where arguments[field]?.isEmpty != false {
             return .failure("propose_note needs \(word).")
         }
@@ -119,7 +121,7 @@ extension AppModel {
         // Apply holds a note in a kept-out folder, so this answers as for any other and an agent cannot map the rules.
         if AIWorkspace.optsOut(text) { return .failure("This note says ai: false, so it stays out of AI.") }
         nextProposal += 1
-        return await queue(AgentProposal(id: nextProposal, client: client, why: why, path: id, base: "", digest: "", text: text))
+        return await queue(AgentProposal(id: nextProposal, client: client, why: why, path: id, base: "", digest: "", text: text), since: epoch)
     }
 
     /// Reads a note the rules let through, with its marked passages taken out, and hands it to `answer`.

@@ -34,6 +34,8 @@ export interface AIClaudeState {
   model: string;
   rates: { input: number; output: number; cacheRead: number; cacheWrite: number };
   pricesDate: string;
+  /** What native adds to every run before the note, in bytes (M25-P3-2). */
+  promptBytes?: number;
 }
 
 /** Who wrote a passage (D26). */
@@ -745,6 +747,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
           model: claude.string("model"),
           rates: rates.done({ input: rates.number("input"), output: rates.number("output"), cacheRead: rates.number("cacheRead"), cacheWrite: rates.number("cacheWrite") }),
           pricesDate: claude.string("pricesDate"),
+          ...(claude.has("promptBytes") ? { promptBytes: claude.wholeNumber("promptBytes") } : {}),
         });
       }
       return r.done(decoded);

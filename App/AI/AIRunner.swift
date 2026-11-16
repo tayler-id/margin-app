@@ -4,6 +4,17 @@ import Foundation
 enum AICommand {
     static let instructions = "You edit Markdown notes. Return only the edited text, with no preamble and no quotes around it. Keep the Markdown, the numbers, the names and the links unless the task changes them."
 
+    /// The built-in commands \`request(for:)\` knows.
+    static let commands = ["ai.rewrite", "ai.shorten", "ai.expand", "ai.fixGrammar", "ai.changeTone", "ai.changeReadingLevel", "ai.translate", "ai.across", "ai.ask", "ai.reviewDraft", "ai.checkAgainst", "ai.outline", "ai.summarize", "ai.notesToDraft", "ai.draftFromTemplate", "ai.suggestHeadings", "ai.suggestTitle", "ai.proseToTable", "ai.proseToChecklist", "ai.actionItems", "ai.proseToDiagram", "ai.explain", "ai.explainFinding", "ai.proposeFix"]
+
+    /// The bytes native's instructions and the longest built-in task add to a run, so the page's
+    /// estimate counts them and errs high rather than low (M25-P3-2). The page counts a run's detail.
+    static let promptBytes: Int = commands.compactMap { (id: String) -> Int? in
+        guard let built = request(for: AIRun(run: 0, command: id, scope: .selection, text: "", detail: "x")) else { return nil }
+        let detail = request(for: AIRun(run: 0, command: id, scope: .selection, text: "", detail: nil)) == nil ? 1 : 0
+        return built.instructions.utf8.count + built.task.utf8.count - detail
+    }.max() ?? instructions.utf8.count
+
     static func request(for run: AIRun) -> AIRequest? {
         let detail = run.detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let task: String?
@@ -71,6 +82,8 @@ enum AICommand {
 
     private var running: Set<Int> = []
     private var scopes: [Int: AIScopeKind] = [:]
+    /// What each run sent and has taken back, in bytes, so a stopped run logs an estimate (M25-P3-1).
+    private var sizes: [Int: (sent: Int, back: Int)] = [:]
     /// Which call owns a run number, so an old run ending cannot clear a new one with the same number.
     private var tokens: [Int: UUID] = [:]
     private var tasks: [Int: Task<Void, Never>] = [:]
@@ -94,12 +107,15 @@ enum AICommand {
             return
         }
         scopes[run.run] = run.scope
+        sizes[run.run] = (request.instructions.utf8.count + request.task.utf8.count + request.text.utf8.count + request.context.reduce(0) { $0 + $1.title.utf8.count + $1.text.utf8.count }, 0)
         let task = Task { [weak self] in
             do {
                 for try await event in provider.stream(request) {
                     guard let self, !Task.isCancelled else { return }
                     switch event {
-                    case .text(let text): await send(.aiText(AIText(run: run.run, text: text)))
+                    case .text(let text):
+                        self.sizes[run.run]?.back += text.utf8.count
+                        await send(.aiText(AIText(run: run.run, text: text)))
                     case .finished(let finish, let usage): await self.finish(run.run, finish, usage)
                     }
                 }
@@ -167,11 +183,16 @@ enum AICommand {
     /// A run that never started sent nothing, so only a run with a scope goes in the log.
     private func record(_ run: Int, _ finish: AIFinishKind, _ usage: AIUsage?) {
         guard let scope = scopes.removeValue(forKey: run) else { return }
+        let size = sizes.removeValue(forKey: run)
+        // A stopped run was billed for what went and what came back, which the provider never counted, so Margin's count stands in, marked as one.
+        let estimate = finish == .cancelled && usage == nil ? size.map { AIUsage(input: ($0.sent + 3) / 4, output: ($0.back + 3) / 4, cacheRead: 0) } : nil
+        let counted = usage ?? estimate
         let (name, model) = describe()
         log.append(AILogEntry(
             time: now().formatted(.iso8601), provider: name, model: model?.rawValue, scope: scope,
-            input: usage?.input ?? 0, output: usage?.output ?? 0, cacheRead: usage?.cacheRead ?? 0, cacheWrite: usage?.cacheWrite ?? 0,
-            cost: model.flatMap { model in usage.map { (AIPrices.cost($0, model: model) * 100_000).rounded() / 100_000 } }, finish: finish
+            input: counted?.input ?? 0, output: counted?.output ?? 0, cacheRead: counted?.cacheRead ?? 0, cacheWrite: counted?.cacheWrite ?? 0,
+            cost: model.flatMap { model in counted.map { (AIPrices.cost($0, model: model) * 100_000).rounded() / 100_000 } }, finish: finish,
+            estimated: estimate == nil ? nil : true
         ))
     }
 }

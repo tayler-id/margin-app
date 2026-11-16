@@ -47,6 +47,8 @@ struct AILogEntry: Codable, Equatable, Sendable {
     var cacheWrite: Int
     var cost: Double?
     var finish: AIFinishKind
+    /// The counts are Margin's estimate, as for a run stopped before the provider counted it.
+    var estimated: Bool?
 }
 
 /// What left the Mac, one JSON line a run, in Margin's Application Support folder (SPEC "AI").

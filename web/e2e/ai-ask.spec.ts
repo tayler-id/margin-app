@@ -117,7 +117,7 @@ test("removing every note leaves nothing to ask", async ({ page }) => {
 test("with Claude the line shows the notes, the words and the cost", async ({ page }) => {
   await open(page, { claude: true });
   await ask(page);
-  await expect(sheet(page)).toContainText("Claude gets 2 notes, 11 words, an estimated cost of under $0.01.");
+  await expect(sheet(page)).toContainText("Claude gets 2 notes, 11 words, an estimated cost of under $0.01, before thinking.");
 });
 
 test("a run that fails says why", async ({ page }) => {

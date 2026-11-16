@@ -47,11 +47,17 @@ export function setClaude(next: AIClaudeState | undefined): void {
   claude = next;
 }
 
-/** What a rewrite of `text` should cost: as many tokens out as in, at four bytes a token. Context only goes in, and a first run writes it to the cache. */
-function estimate(text: string, context: readonly AIContextRow[], { rates }: AIClaudeState): string {
-  const tokens = new TextEncoder().encode(text).length / 4;
+/**
+ * What a rewrite of `text` should cost: as many tokens out as in, at four bytes a token. Native's
+ * instructions and the run's detail go in too (M25-P3-2). Context only goes in, and a first run
+ * writes it to the cache. Thinking is billed as output and cannot be told ahead, so the bar says so.
+ */
+function estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], { rates, promptBytes = 0 }: AIClaudeState, runs = 1): string {
+  const bytes = new TextEncoder();
+  const tokens = bytes.encode(text).length / 4;
+  const asked = ((bytes.encode(detail ?? "").length + promptBytes) * runs) / 4;
   const read = context.reduce((sum, { bytes }) => sum + bytes, 0) / 4;
-  return money((tokens * rates.input + read * rates.cacheWrite + tokens * rates.output) / 1_000_000);
+  return money(((tokens + asked) * rates.input + read * rates.cacheWrite + tokens * rates.output) / 1_000_000);
 }
 
 /** A run number no other proposal holds, for a proposal that is not an AI run. */
@@ -140,7 +146,7 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
   const asks = shape?.picked === true || kind !== "selection" || words > longSelection || context.length > 0;
   const named = new Intl.ListFormat("en-US").format([`this ${scope.name ?? kind}`, ...context.map(({ title }) => title)]);
   const total = context.reduce((sum, row) => sum + row.words, words);
-  const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, context, claude)}.` : undefined;
+  const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, detail, context, claude)}, before thinking.` : undefined;
   view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(check ? { check: (reply: string) => (shape?.empty !== undefined && reply.trim() === "" ? Promise.resolve(shape.empty) : parses(check, reply)) } : {}), ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
 }

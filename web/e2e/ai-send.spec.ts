@@ -26,7 +26,7 @@ const runs = (page: Page) => page.evaluate(() => (window as unknown as { __sent:
 test("before Claude gets a section, one line shows the scope, the words and the cost, and nothing has gone", async ({ page }) => {
   await open(page, true);
   await rewrite(page);
-  await expect(proposal(page)).toContainText("Claude gets this section, 8 words, an estimated cost of under $0.01.");
+  await expect(proposal(page)).toContainText("Claude gets this section, 8 words, an estimated cost of under $0.01, before thinking.");
   expect(await runs(page)).toEqual([]);
 });
 
@@ -94,7 +94,7 @@ const instructions = { context: [{ title: "Project instructions", words: 40, byt
 test("the bar names the folder's instructions, counts their words and prices them as a cache write", async ({ page }) => {
   await open(page, true, instructions);
   await rewrite(page);
-  await expect(proposal(page)).toContainText("Claude gets this section and Project instructions, 48 words, an estimated cost of about $0.50.");
+  await expect(proposal(page)).toContainText("Claude gets this section and Project instructions, 48 words, an estimated cost of about $0.50, before thinking.");
   expect(await runs(page)).toEqual([]);
 });
 
@@ -164,4 +164,17 @@ test("a Claude proposal never says it stayed on this Mac", async ({ page }) => {
   await rewrite(page);
   await proposal(page).getByRole("button", { name: "Send" }).click();
   await expect(proposal(page)).not.toContainText("Stays on this Mac");
+});
+
+// M25-P3-2: the estimate counted the note alone, leaving out the instructions native writes, and said nothing of thinking.
+test("the estimate counts what native adds to the run and says it comes before thinking", async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 600 });
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "A.md", epoch: 1, text, profile: "all" });
+  await receive(page, { type: "setAI", enabled: true, claude: { ...claude, promptBytes: 400000 } });
+  await page.locator(".cm-line").first().waitFor();
+  await page.locator(".cm-content").focus();
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Claude gets this section, 8 words, an estimated cost of about $0.40, before thinking.");
+  expect(await runs(page)).toEqual([]);
 });

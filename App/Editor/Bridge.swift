@@ -576,6 +576,8 @@ struct AIClaudeState: Codable, Equatable, Sendable {
     var model: String
     var rates: AIRates
     var pricesDate: String
+    /// What native adds to every run before the note, so the page's estimate counts it (M25-P3-2).
+    var promptBytes: Int?
 }
 
 /// Whether the page shows AI commands, and what it needs to say what a Claude run costs. Off shows none.
@@ -587,7 +589,7 @@ struct SetAI: Codable, Equatable, Sendable {
         switch choice {
         case .off: SetAI(enabled: false)
         case .onDevice: SetAI(enabled: true)
-        case .claude: SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date))
+        case .claude: SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date, promptBytes: AICommand.promptBytes))
         }
     }
 }

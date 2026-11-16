@@ -29,6 +29,8 @@ final class FakeEditor: EditorChannel {
     var openReply: FlushResult?
     /// A close the page never answers.
     var hangOnClose = false
+    /// Runs once when native asks for a flush, so a test can act as the user then.
+    var whileFlushing: (@MainActor () async -> Void)?
     /// Makes flush never answer, like a stuck web view.
     var hangOnFlush = false
     /// What the page answers to applyExternalText, and why when it refuses.
@@ -77,6 +79,10 @@ final class FakeEditor: EditorChannel {
         if case .closeDocument = message, let closeReply {
             self.closeReply = nil
             return try JSONSerialization.jsonObject(with: JSONEncoder().encode(closeReply))
+        }
+        if message == .flush, let whileFlushing {
+            self.whileFlushing = nil
+            await whileFlushing()
         }
         if message == .flush && hangOnFlush { try await Task.sleep(for: .seconds(30)) }
         guard message == .flush, !flushReplies.isEmpty, let reply = flushReplies.removeFirst() else { return nil }

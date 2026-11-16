@@ -4,6 +4,19 @@ import Foundation
 struct AIWorkspace: Equatable, Sendable {
     var instructions: String?
     var excluded: [String] = []
+    /// The notes folder the rules were read from.
+    var root: URL?
+
+    /// Whether the note's path inside the folder runs through a symbolic link.
+    private static func throughLink(_ path: String, in root: URL) -> Bool {
+        let file = root.resolvingSymlinksInPath().appendingPathComponent(path).standardizedFileURL
+        return file.resolvingSymlinksInPath().path != file.path
+    }
+
+    /// Two readings hold the same rules whatever folder each was read from.
+    static func == (lhs: AIWorkspace, rhs: AIWorkspace) -> Bool {
+        lhs.instructions == rhs.instructions && lhs.excluded == rhs.excluded && lhs.problem == rhs.problem
+    }
     /// Why `.margin/ai.json` could not be read. The file may be all that keeps a note out, so
     /// every run stops until it reads.
     var problem: String?
@@ -11,6 +24,7 @@ struct AIWorkspace: Equatable, Sendable {
     static func read(root: URL) -> AIWorkspace {
         let folder = root.appendingPathComponent(".margin")
         var workspace = AIWorkspace()
+        workspace.root = root
         if let text = try? String(contentsOf: folder.appendingPathComponent("ai.md"), encoding: .utf8),
            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             workspace.instructions = text
@@ -52,6 +66,8 @@ struct AIWorkspace: Equatable, Sendable {
     /// Why this note stays out of AI, in words for the user. Nil when it may go.
     func refusal(note: NoteID, text: String) -> String? {
         if let problem { return "AI is paused for this folder. \(problem)" }
+        // A scan never lists a link, so a note that is one was swapped in since, and its file may be a kept-out note's (M29-P3-2).
+        if let root, Self.throughLink(note.relativePath, in: root) { return "\(note.relativePath) is a link to another file, so it stays out of AI." }
         let path = Self.parts(of: note.relativePath)
         if let folder = excluded.first(where: { path.starts(with: Self.parts(of: $0)) }) {
             return "\(folder) is kept out of AI by .margin/ai.json."
