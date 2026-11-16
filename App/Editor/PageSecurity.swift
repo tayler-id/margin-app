@@ -27,6 +27,14 @@ enum ContentSecurityPolicy {
     }
 }
 
+/// Which frames native takes a bridge message from. WebKit adds the handler to every frame in the
+/// page's content world, so a frame inside the page, such as a plugin's, could post one too.
+enum MessageSender {
+    static func accepts(isMainFrame: Bool, scheme: String, host: String) -> Bool {
+        isMainFrame && scheme == WebResource.scheme && host == WebResource.host
+    }
+}
+
 /// What the editor page's web view does with a navigation: it stays on its page, anchors on it
 /// included, hands web and mail links to the system and note links to Margin, and refuses the rest.
 enum NavigationDecision: Equatable, Sendable {

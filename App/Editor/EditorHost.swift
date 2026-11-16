@@ -266,7 +266,12 @@ final class EditorContainerView: NSView {
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        await receive(message.body)
+        let origin = message.frameInfo.securityOrigin
+        guard MessageSender.accepts(isMainFrame: message.frameInfo.isMainFrame, scheme: origin.protocol, host: origin.host) else {
+            log.error("dropped a message from a frame that is not the editor page's, \(origin.protocol, privacy: .public)://\(origin.host, privacy: .public)")
+            return (nil, "Margin takes messages from the editor page alone")
+        }
+        return await receive(message.body)
     }
 
     /// Applies one message the page posted and returns the reply and error for the page.

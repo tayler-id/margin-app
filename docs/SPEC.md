@@ -720,7 +720,7 @@ TypeScript, in `web/src/bridge/protocol.ts`, mirrors every message type. Shared 
 
 ### The bridge
 
-One `WKWebView`. Native calls into JavaScript with `callAsyncJavaScript` on a single `window.margin` object. JavaScript calls native through one `WKScriptMessageHandlerWithReply` named `margin`. Every message is a tagged union with a `type` field.
+One `WKWebView`. Native calls into JavaScript with `callAsyncJavaScript` on a single `window.margin` object. JavaScript calls native through one `WKScriptMessageHandlerWithReply` named `margin`. WebKit adds the handler to every frame in the page, so native takes a message from the editor page's main frame on `margin-app://app` alone and answers any other frame with an error (M32.1). Every message is a tagged union with a `type` field.
 
 Native to web:
 
