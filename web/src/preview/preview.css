@@ -198,6 +198,30 @@
   vertical-align: top;
 }
 
+/*
+ * M24.41: on screen a table wider than the preview scrolls sideways in its own box. A cell of up
+ * to 24 characters stays on one line, and a longer one, marked long, wraps no narrower than 16em.
+ * An exported page and a printed one keep the table in the page.
+ */
+@media screen {
+  html:not([data-export]) .preview table {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  html:not([data-export]) .preview :is(th, td) {
+    white-space: nowrap;
+  }
+
+  html:not([data-export]) .preview :is(th, td).long {
+    min-width: 16em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* A column's align attribute sets its cells, so only header cells without one move off center. */
 .preview th {
   font-weight: 600;

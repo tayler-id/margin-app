@@ -258,6 +258,16 @@ body {
   margin-inline: auto;
 }
 
+/* M24.41: a table row stays on one line, past the width the text wraps at, and the editor scrolls sideways to follow the caret along it. */
+.cm-content.cm-lineWrapping .cm-line.cm-table-row {
+  white-space: pre;
+}
+
+/* A flex item is as wide as its widest unbreakable line by default, which would widen the prose with the row. */
+.cm-content.cm-lineWrapping {
+  min-width: 0;
+}
+
 .panes > .cm-editor,
 .panes > .preview {
   flex: 1;

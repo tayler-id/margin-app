@@ -78,7 +78,9 @@ import { annotateAnswers, previewLineOf, renderWithLines } from "./preview/calc-
 import { connectSlides } from "./editor/slides";
 import { applyOwnTheme, applyTheme } from "./themes";
 import { lineDirections, noteDirection } from "./editor/direction";
+import { wideTables } from "./editor/wide-tables";
 import { markDirections } from "./preview/direction";
+import { markLongCells } from "./preview/wide-tables";
 import { calcNameSource } from "./editor/calc-names";
 import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
@@ -668,6 +670,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       languageSlot.of(languageFor(profile)),
       followFlavor,
       EditorView.lineWrapping,
+      wideTables,
       lineDirections,
       directionSlot.of(noteDirection.of(activeDirection)),
       EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences", "aria-label": "Note" }),
@@ -785,6 +788,7 @@ function buildBlock(html: string): Node[] {
   resolveImages(holder, current.id);
   captionImages(holder);
   if (activeDirection === "auto") markDirections(holder);
+  markLongCells(holder);
   fillFromCache(holder);
   for (const box of holder.querySelectorAll("input[type=checkbox][disabled]")) box.removeAttribute("disabled");
   return [...holder.childNodes];
