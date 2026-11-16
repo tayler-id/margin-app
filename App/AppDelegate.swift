@@ -142,7 +142,9 @@ import OSLog
         updates.onChange = { [weak self] offer in
             guard let self, let menu = self.statusMenu else { return }
             StatusMenu.show(offer, in: menu, target: self)
+            Task { [editor] in _ = try? await editor.send(.updateOffer(UpdateOfferMessage(version: offer?.version))) }
         }
+        editor.onInstallUpdate = { [weak self] in self?.updates.checkForUpdates(nil) }
         if checksForUpdates { updates.start() }
         statusItem = StatusItemController(menu: statusMenu) { [weak self] anchor in
             self?.willToggleFromStatusItem?()

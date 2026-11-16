@@ -322,6 +322,10 @@ struct RenderNote: Codable, Equatable, Sendable {
 }
 /// The definitions note's text, whose variables, units and rates apply in every calc scope, or empty for none (M14.13).
 struct CalcDefinitions: Codable, Equatable, Sendable { var text: String }
+/// The update Sparkle found, or none, which takes the footer's button away (M39.8).
+struct UpdateOfferMessage: Codable, Equatable, Sendable { var version: String? }
+/// The footer's Update button, which opens Sparkle's window to install (M39.8).
+struct InstallUpdate: Codable, Equatable, Sendable {}
 /// The page's reading of a base for a saved search: the filter its first view uses, none when it
 /// shows every note, or why the base does not parse.
 struct BaseFilterReply: Codable, Equatable, Sendable {
@@ -741,6 +745,7 @@ enum NativeToWeb: Equatable, Sendable {
     /// The folder's notes changed, so every base on the page draws again (M28.F2).
     case notesChanged
     case calcDefinitions(CalcDefinitions)
+    case updateOffer(UpdateOfferMessage)
     case aiText(AIText)
     case aiDone(AIDone)
     case setAI(SetAI)
@@ -952,6 +957,7 @@ enum WebToNative: Equatable, Sendable {
     case aiAcrossRead(AcrossRead)
     case aiAcrossApply(AcrossApply)
     case aiAcrossUndo
+    case installUpdate
     case aiRun(AIRun)
     case aiCancel(AICancel)
 }
@@ -1203,6 +1209,7 @@ extension NativeToWeb: Codable {
         case "closePalette": self = .closePalette
         case "notesChanged": self = .notesChanged
         case "calcDefinitions": self = .calcDefinitions(try decodeStrict(CalcDefinitions.self, from: decoder, envelope: ["type"]))
+        case "updateOffer": self = .updateOffer(try decodeStrict(UpdateOfferMessage.self, from: decoder, envelope: ["type"]))
         case "aiText": self = .aiText(try AIText(from: decoder))
         case "aiDone": self = .aiDone(try AIDone(from: decoder))
         case "setAI": self = .setAI(try SetAI(from: decoder))
@@ -1338,6 +1345,9 @@ extension NativeToWeb: Codable {
         case .calcDefinitions(let payload):
             try container.encode("calcDefinitions", forKey: .type)
             try payload.encode(to: encoder)
+        case .updateOffer(let payload):
+            try container.encode("updateOffer", forKey: .type)
+            try payload.encode(to: encoder)
         }
     }
 }
@@ -1420,6 +1430,9 @@ extension WebToNative: Codable {
         case "aiAcrossUndo":
             _ = try decodeStrict(AIAcrossUndo.self, from: decoder, envelope: ["type"])
             self = .aiAcrossUndo
+        case "installUpdate":
+            _ = try decodeStrict(InstallUpdate.self, from: decoder, envelope: ["type"])
+            self = .installUpdate
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -1480,6 +1493,7 @@ extension WebToNative: Codable {
         case .aiAcrossRead: "aiAcrossRead"
         case .aiAcrossApply: "aiAcrossApply"
         case .aiAcrossUndo: "aiAcrossUndo"
+        case .installUpdate: "installUpdate"
         case .aiRun: "aiRun"
         case .aiCancel: "aiCancel"
         }
@@ -1510,7 +1524,7 @@ extension WebToNative: Codable {
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .installUpdate: break
         case .showAgentFile(let payload): try payload.encode(to: encoder)
         case .saveLayout(let payload): try payload.encode(to: encoder)
         case .loadLayout(let payload): try payload.encode(to: encoder)

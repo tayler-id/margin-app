@@ -180,6 +180,8 @@ final class EditorContainerView: NSView {
     var onAcrossRead: (([NoteID]) async -> AcrossNotes)?
     var onAcrossApply: (([AcrossEdit]) async -> AcrossResult)?
     var onAcrossUndo: (() async -> AcrossResult)?
+    /// The footer's Update button (M39.8).
+    var onInstallUpdate: (() -> Void)?
     var onAIRun: ((AIRun) -> Void)?
     var onAICancel: ((AICancel) -> Void)?
     /// The palette closed, saying what it ran.
@@ -452,6 +454,8 @@ final class EditorContainerView: NSView {
             case .aiAcrossUndo:
                 let reply = await onAcrossUndo?() ?? AcrossResult(applied: [], held: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .installUpdate:
+                onInstallUpdate?()
             case .aiRun(let run):
                 onAIRun?(run)
             case .aiCancel(let cancel):

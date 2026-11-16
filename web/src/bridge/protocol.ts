@@ -250,6 +250,8 @@ export type NativeToWeb =
   | { type: "setSettings"; settings: EditorSettings }
   /** The definitions note's text, whose variables, units and rates apply in every calc scope, or empty for none (M14.13). */
   | { type: "calcDefinitions"; text: string }
+  /** M39.8: the update Sparkle found, or none, which takes the footer's button away. */
+  | { type: "updateOffer"; version?: string }
   /** Asks for the open note as one self-contained HTML document, for copy, export and print. */
   | { type: "renderHTML" }
   | { type: "renderDiagram" }
@@ -376,6 +378,8 @@ export type WebToNative =
   | { type: "aiAcrossRead"; ids: NoteId[] }
   | { type: "aiAcrossApply"; edits: AcrossEdit[] }
   | { type: "aiAcrossUndo" }
+  /** M39.8: the footer's Update button, which opens Sparkle's window to install. */
+  | { type: "installUpdate" }
   | { type: "aiRun"; run: number; command: string; scope: (typeof aiScopes)[number]; text: string; detail?: string; note?: NoteId }
   | { type: "aiCancel"; run: number };
 
@@ -727,6 +731,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, id: r.string("id"), text: r.string("text") });
     case "calcDefinitions":
       return r.done({ type, text: r.string("text") });
+    case "updateOffer":
+      return r.done(r.has("version") ? { type, version: r.string("version") } : { type });
     case "commands":
       return r.done({ type, list: r.objects("list", nativeCommand) });
     case "formatBar":
@@ -866,6 +872,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "aiPrepare":
     case "aiAcrossUndo":
     case "aiDependsRead":
+    case "installUpdate":
       return r.done({ type });
     case "agentDone":
       return r.done({ type, ids: r.numbers("ids") });

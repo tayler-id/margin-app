@@ -448,7 +448,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.counts-proposals {
+/* M39.8: an update waiting reads like the proposals button, plain text the user can act on. */
+.counts-proposals,
+.counts-update {
   margin-right: auto;
   padding: 0;
   border: 0;

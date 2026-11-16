@@ -81,6 +81,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
     mentions: [{ id: "Notes/Draft.md", title: "Draft", folder: "Notes", count: 2 }],
   },
   calcDefinitions: { type: "calcDefinitions", text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n" },
+  updateOffer: { type: "updateOffer", version: "0.1.7" },
   readBaseFilter: { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' },
   renderNote: { type: "renderNote", id: "Projects/Plan.md", text: "# Plan\n\nSee [[Draft]].\n" },
   formatBar: { type: "formatBar", ids: ["editor.heading2", "editor.bold"] },
@@ -186,6 +187,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   aiAcrossRead: { type: "aiAcrossRead", ids: ["A.md", "Journal/Café.md"] },
   aiAcrossApply: { type: "aiAcrossApply", edits: [{ id: "A.md", digest: "abc123", text: "Apex ships\n", authorship: [{ from: 0, to: 4, quote: "Apex", source: { kind: "ai", provider: "onDevice", model: "SystemLanguageModel", at: "2026-11-06T12:00:00.000Z" } }] }] },
   aiAcrossUndo: { type: "aiAcrossUndo" },
+  installUpdate: { type: "installUpdate" },
   aiCancel: { type: "aiCancel", run: 7 },
 };
 

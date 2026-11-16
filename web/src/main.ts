@@ -500,6 +500,11 @@ const proposalsButton = document.createElement("button");
 proposalsButton.className = "counts-proposals";
 proposalsButton.type = "button";
 proposalsButton.addEventListener("click", () => openProposals());
+// M39.8: the update Sparkle found, which a click asks native to install.
+const updateButton = document.createElement("button");
+updateButton.className = "counts-update";
+updateButton.type = "button";
+updateButton.addEventListener("click", () => void post({ type: "installUpdate" }));
 // M14.15: the total of the calc scope at the caret, or of the selected lines, which a click copies.
 const countsTotal = document.createElement("button");
 countsTotal.className = "counts-total";
@@ -1302,6 +1307,13 @@ connect((message: NativeToWeb) => {
       return null;
     case "readBaseFilter":
       return savedFilter(message.text);
+    case "updateOffer":
+      if (message.version === undefined) updateButton.remove();
+      else {
+        updateButton.textContent = `Update to ${message.version}`;
+        counts.prepend(updateButton);
+      }
+      return null;
     case "calcDefinitions":
       configureAnswers({ definitions: message.text }, view);
       return null;
