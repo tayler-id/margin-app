@@ -7,7 +7,8 @@ import { openEditorPage, receive } from "./editor-page";
 // so each image draws as its holder with "Image not found", which is where a click lands.
 
 const note = "before\n![Cat](cat.png)\nafter";
-const fileText = async (page: Page): Promise<string> => ((await receive(page, { type: "flush" })) as { text: string }).text;
+// A flush answers null when nothing is unsaved, which the assertion then shows.
+const fileText = async (page: Page): Promise<string | null> => ((await receive(page, { type: "flush" })) as { text: string } | null)?.text ?? null;
 
 async function open(page: Page): Promise<void> {
   await openEditorPage(page);

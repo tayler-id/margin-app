@@ -7,7 +7,8 @@ import { openEditorPage, receive } from "./editor-page";
 
 const settings = (hideSyntax: boolean, editWithoutMarks: boolean) => ({ type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: true, remoteImages: false, hideSyntax, editWithoutMarks } });
 const firstLine = (page: Page) => page.locator(".cm-line").first();
-const fileText = async (page: Page): Promise<string> => ((await receive(page, { type: "flush" })) as { text: string }).text;
+// A flush answers null when nothing is unsaved, which the assertion then shows.
+const fileText = async (page: Page): Promise<string | null> => ((await receive(page, { type: "flush" })) as { text: string } | null)?.text ?? null;
 
 test("the caret's line hides its marks, Home goes to the text, and Backspace and typing keep every other mark", async ({ page }) => {
   await openEditorPage(page);

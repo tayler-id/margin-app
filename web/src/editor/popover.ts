@@ -6,6 +6,8 @@ import { aiEnabled, keyLabel } from "../commands/registry";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList } from "./format";
 import { notProse } from "./slash";
 import { inside } from "./wikilinks";
+import { type BlockKind, blockAt, blockTitles, menuKinds, setBlock } from "./block-menu";
+import { marksEverywhere } from "./without-marks";
 
 export interface Box {
   top: number;
@@ -108,6 +110,8 @@ class Popover {
   private open = false;
   private shownAt = 0;
   private readonly ai = document.createElement("button");
+  /** The block menu, with Edit Without Marks on (M33.4). */
+  private readonly block = document.createElement("select");
   /** Set while the mouse is down in the text, so only a mouse selection shows the popover. */
   private armed = false;
   private tipTimer: ReturnType<typeof setTimeout> | undefined;
@@ -137,6 +141,13 @@ class Popover {
     this.ai.setAttribute("aria-label", "AI");
     this.ai.addEventListener("mousedown", (event) => event.preventDefault());
     this.ai.addEventListener("click", () => openAIMenu(view));
+    this.block.className = "cm-popover-block";
+    this.block.setAttribute("aria-label", "Block");
+    this.block.hidden = true;
+    this.block.addEventListener("change", () => {
+      setBlock(view, this.block.value as BlockKind);
+      view.focus();
+    });
     this.draw();
     view.dom.append(this.dom);
     view.dom.ownerDocument.addEventListener("mouseup", this.mouseUp);
@@ -147,7 +158,7 @@ class Popover {
   draw() {
     this.hideTip();
     this.buttons = bar.map((format) => ({ format, button: this.button(format) }));
-    this.dom.replaceChildren(...this.buttons.map(({ button }) => button), this.ai, this.tip);
+    this.dom.replaceChildren(this.block, ...this.buttons.map(({ button }) => button), this.ai, this.tip);
   }
 
   private button(format: Format): HTMLButtonElement {
@@ -197,6 +208,7 @@ class Popover {
     if (main.empty || state.readOnly || inside(state, main.from, notProse) || inside(state, main.to, notProse) || holdsCode(state, main.from, main.to)) return;
     this.open = true;
     this.ai.hidden = !aiEnabled();
+    this.showBlock(state, main.head);
     this.shownAt = this.view.scrollDOM.scrollTop;
     this.dom.hidden = false;
     this.refresh();
@@ -211,10 +223,42 @@ class Popover {
     return true;
   }
 
+  /** The block menu names the caret's block, with Edit Without Marks on, and is hidden with it off. */
+  private showBlock(state: EditorState, head: number) {
+    this.block.hidden = !state.facet(marksEverywhere);
+    if (this.block.hidden) return;
+    const current = blockAt(state, head);
+    this.block.replaceChildren(
+      ...menuKinds(current).map((kind) => {
+        const option = document.createElement("option");
+        option.value = kind;
+        option.textContent = blockTitles[kind];
+        return option;
+      }),
+    );
+    this.block.value = current;
+  }
+
+  /** With Edit Without Marks on, a selection made by the keys opens the popover too, but Select All does not (M33.4). */
+  private selectedByKeys(update: ViewUpdate): boolean {
+    const { main } = update.state.selection;
+    if (!update.selectionSet || main.empty || !update.state.facet(marksEverywhere)) return false;
+    if (main.from === 0 && main.to === update.state.doc.length) return false;
+    return update.transactions.some((transaction) => transaction.isUserEvent("select") && !transaction.isUserEvent("select.pointer"));
+  }
+
   update(update: ViewUpdate) {
-    if (!this.open) return;
-    if (update.state.selection.main.empty || (update.focusChanged && !update.view.hasFocus)) this.hide();
-    else this.refresh();
+    if (!this.open) {
+      if (this.selectedByKeys(update)) setTimeout(() => this.show(), 0);
+      return;
+    }
+    // The block menu takes focus while it is open, and the popover stays for it.
+    const left = update.focusChanged && !update.view.hasFocus && !this.dom.contains(this.dom.ownerDocument.activeElement);
+    if (update.state.selection.main.empty || left) this.hide();
+    else {
+      if (update.docChanged) this.showBlock(update.state, update.state.selection.main.head);
+      this.refresh();
+    }
   }
 
   /** Runs on every update, since hidden syntax moves the text once a click has settled. */

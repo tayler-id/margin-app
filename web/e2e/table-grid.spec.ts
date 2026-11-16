@@ -5,7 +5,8 @@ import { openEditorPage, receive } from "./editor-page";
 // in it. Typing in a cell, Tab past the last cell and Add Table Column After change only what they
 // should, and every other cell keeps its bytes.
 
-const fileText = async (page: Page): Promise<string> => ((await receive(page, { type: "flush" })) as { text: string }).text;
+// A flush answers null when nothing is unsaved, which the assertion then shows.
+const fileText = async (page: Page): Promise<string | null> => ((await receive(page, { type: "flush" })) as { text: string } | null)?.text ?? null;
 const table = "intro\n\n| a | b |\n| --- | --- |\n| c | d |\n\nend";
 
 async function palette(page: Page, title: string): Promise<void> {
