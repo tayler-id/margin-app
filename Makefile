@@ -58,7 +58,10 @@ look: ## Renders a note on the editor page headless into build/look/, no window 
 
 help-site: ## Writes Margin Help as a static site into build/help-site/ for GitHub Pages, help.html as index.html with only the assets it loads
 	$(MAKE) --no-print-directory web
-	python3 tools/help-site.py App/Resources/Web build/help-site
+	python3 tools/help-site.py App/Resources/Web build/help-site packaging/appcast.xml
+
+appcast: ## Signs a release's zip with the owner's Sparkle key and puts it first in packaging/appcast.xml, ZIP=<path> VERSION=<x.y.z> NOTES=<notes.md>
+	node tools/appcast.mjs $(ZIP) $(VERSION) $(NOTES)
 
 help-look: ## Renders Margin Help headless into build/help-look/, no window on screen, NAME=<name> PAGE=<slug> APPEARANCE=light,dark WIDTHS=<px,px> SEARCH=<words>
 	$(MAKE) --no-print-directory web

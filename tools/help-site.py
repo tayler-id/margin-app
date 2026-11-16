@@ -27,4 +27,7 @@ for rel in sorted(needed):
     (site / rel).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(web / rel, site / rel)
 (site / ".nojekyll").write_text("")
+# Sparkle's feed (M39.10) is served beside the guide, from the copy each release writes in the repository.
+if len(sys.argv) > 3 and pathlib.Path(sys.argv[3]).exists():
+    shutil.copy2(sys.argv[3], site / "appcast.xml")
 print(f"{len(needed)} files in {site}")
