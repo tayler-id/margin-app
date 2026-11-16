@@ -217,6 +217,8 @@ final class NoteSafetyModelTests: XCTestCase {
 
     /// M22-P3.7: the index offered only notes it had read, so one it had not was never read at all.
     func testTheIndexOffersANoteItHasNotReadYetAsOneThatMayHoldTheWords() async throws {
+        // A folder delivery that arrived after the remove read Plan.md again, so the test failed on a busy Mac (M24.F43).
+        await model.stopWatching()
         await model.index.remove(NoteID(relativePath: "Projects/Plan.md"))
         let held = await model.index.notes(holding: ["beta"], among: model.notes.map(\.id))
         XCTAssertEqual(held, [NoteID(relativePath: "B.md"), NoteID(relativePath: "Projects/Plan.md")])
