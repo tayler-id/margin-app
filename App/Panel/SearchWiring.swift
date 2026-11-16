@@ -103,7 +103,7 @@ import AppKit
             list?.beginRename(note, in: field)
             panel?.focusSearch()
         case .fullScreen: panel?.toggleExpanded()
-        case .copyHTML, .share, .export, .print, .trash, .command: run(action)
+        case .copyHTML, .share, .export, .print, .help, .trash, .command: run(action)
         }
     }
     header.show(mode: model.mode)

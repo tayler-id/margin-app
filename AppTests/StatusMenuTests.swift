@@ -8,7 +8,7 @@ final class StatusMenuTests: XCTestCase {
     func testTheRightClickMenuHasTheSpecsItems() {
         let target = NSObject()
         let menu = StatusMenu.make(target: target)
-        XCTAssertEqual(menu.items.map(\.title), ["New Note", "Open Notes Folder in Finder", "Browse Snapshots…", "Browse Backups…", "Back Up Now", "", "Settings…", "Launch at Login", "", "Quit Margin"])
+        XCTAssertEqual(menu.items.map(\.title), ["New Note", "Open Notes Folder in Finder", "Browse Snapshots…", "Browse Backups…", "Back Up Now", "", "Settings…", "Launch at Login", "Margin Help", "", "Quit Margin"])
         let actions: [String: Selector] = [
             "New Note": #selector(AppDelegate.newNote(_:)),
             "Open Notes Folder in Finder": #selector(AppDelegate.openNotesFolder(_:)),
@@ -17,6 +17,7 @@ final class StatusMenuTests: XCTestCase {
             "Back Up Now": #selector(AppDelegate.backUpNow(_:)),
             "Settings…": #selector(AppDelegate.showSettings(_:)),
             "Launch at Login": #selector(AppDelegate.toggleLaunchAtLogin(_:)),
+            "Margin Help": #selector(AppDelegate.showHelp(_:)),
             "Quit Margin": #selector(NSApplication.terminate(_:)),
         ]
         for item in menu.items where !item.isSeparatorItem {

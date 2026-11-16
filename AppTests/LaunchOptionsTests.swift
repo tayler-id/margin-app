@@ -89,6 +89,13 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(DebugCommand(url: try XCTUnwrap(URL(string: "margin://open?path="))))
     }
 
+    /// M39.3: margin://help opens Margin Help, at the page a path after it names.
+    func testHelpURLCarriesThePageItNames() throws {
+        XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://help"))), .help(slug: nil))
+        XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://help/schema-blocks"))), .help(slug: "schema-blocks"))
+        XCTAssertEqual(DebugCommand(url: try XCTUnwrap(URL(string: "margin://help/schema-blocks/naming"))), .help(slug: "schema-blocks/naming"))
+    }
+
     /// M0-P3-4: margin://open names a note under the root, never an absolute path or one with `..`.
     func testOpenURLRefusesAbsolutePathsAndDotDot() throws {
         for path in ["/etc/hosts", "../x.md", "a/../../x.md", "a/.."] {

@@ -115,6 +115,10 @@ import AppKit
         shifted.isHidden = true
         main.addItem(submenu: window)
 
+        let help = NSMenu(title: "Help")
+        help.addItem(withTitle: "Margin Help", action: #selector(AppDelegate.showHelp(_:)), keyEquivalent: "")
+        main.addItem(submenu: help)
+
         return main
     }
 }
@@ -132,6 +136,7 @@ import AppKit
             nil,
             ("Settings…", #selector(AppDelegate.showSettings(_:))),
             ("Launch at Login", #selector(AppDelegate.toggleLaunchAtLogin(_:))),
+            ("Margin Help", #selector(AppDelegate.showHelp(_:))),
             nil,
         ]
         for entry in items {

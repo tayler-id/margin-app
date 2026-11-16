@@ -22,6 +22,7 @@ import OSLog
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
     private let settingsWindow = SettingsWindow(model: SettingsModel())
+    private lazy var help = HelpWindow(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
     private let pluginSwitches: PluginSwitches
     private var firstRunView: FirstRunView?
     #if DEBUG || PERF_PROBES
@@ -238,6 +239,8 @@ import OSLog
                 panel.toggle(below: statusItem?.anchor)
             case .open(let path):
                 Task { [model] in await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) }
+            case .help(let slug):
+                showHelp(at: slug)
             }
         }
         #endif
@@ -370,6 +373,7 @@ import OSLog
             case .command(let id):
                 // A native command runs as its menu item does, and a page command in the page.
                 if id.hasPrefix("native."), let menu = NSApp.mainMenu { _ = NativeCommands.run(id, in: menu) } else { Task { await self?.model.runPageCommand(id) } }
+            case .help: self?.showHelp(nil)
             case .pin, .rename, .reveal, .fullScreen: break
             }
         }
@@ -1143,6 +1147,16 @@ import OSLog
 
     @objc func createFromSearch(_ sender: Any?) {
         if panel.isOpen { list.createFromSearch(panel.searchField.stringValue) }
+    }
+
+    /// Margin Help (M39.3). The panel floats above other windows, so an unpinned one closes, as for Settings.
+    @objc func showHelp(_ sender: Any?) {
+        showHelp(at: nil)
+    }
+
+    func showHelp(at slug: String?) {
+        if panel.isOpen, !panel.isPinned { panel.close() }
+        help.show(slug)
     }
 
     @objc func openNotesFolder(_ sender: Any?) {

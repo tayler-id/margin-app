@@ -707,6 +707,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Help",
+    "id" : "native.showHelp",
+    "place" : "panel",
+    "title" : "Margin Help"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "ArrowDown",
         "mods" : [

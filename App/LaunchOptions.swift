@@ -133,12 +133,17 @@ enum DebugCommand: Equatable, Sendable {
     case toggle
     /// Opens a note by its path relative to the notes root.
     case open(path: String)
+    /// Opens Margin Help at a page of the guide, by its route, such as `schema-blocks/naming`.
+    case help(slug: String?)
 
     init?(url: URL) {
         guard url.scheme == "margin" else { return nil }
         switch url.host() {
         case "toggle":
             self = .toggle
+        case "help":
+            let slug = url.path(percentEncoded: false).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            self = .help(slug: slug.isEmpty ? nil : slug)
         case "open":
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
             guard let path = query?.first(where: { $0.name == "path" })?.value, !path.isEmpty, !path.hasPrefix("/"),

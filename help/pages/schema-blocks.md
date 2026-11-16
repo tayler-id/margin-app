@@ -66,9 +66,9 @@ Nothing is offered where you name something new, such as a new column, or in a c
 Put a `.margin/schema.json` file in your [notes folder](notes-folder.md#files-margin-keeps-in-the-margin-folder) to set how constraint and index names are made, and to define groups of columns a table can take whole. Margin 0.1.5 and later open the file for you. In 0.1.4, open it in any text editor.
 
 1. Press ⇧⌘P to open the [command palette](window-tour.md#the-command-palette).
-2. Type "schema settings" and choose Open Schema Settings. Margin opens `.margin/schema.json`, and first writes it with the defaults below when the folder has none.
+2. Type "schema settings" and choose Open Schema Settings. A sheet over the panel shows `.margin/schema.json` as plain text. When the folder has no file, Margin first writes one with the defaults below.
 3. Change a pattern or a group.
-4. Save the file. Margin uses the saved change in your SQL blocks right away.
+4. Click Save. Margin uses the change in your SQL blocks right away. Cancel or Esc leaves the file as it was.
 
 With no file, Margin uses these defaults:
 

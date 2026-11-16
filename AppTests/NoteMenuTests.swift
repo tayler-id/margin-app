@@ -88,11 +88,11 @@ final class NoteMenuTests: XCTestCase {
         items[2].shown = false
         header.show(menu: NoteMenu.entries(items, commands: commands))
         let shown = header.noteMenu.itemArray.dropFirst()
-        XCTAssertEqual(shown.map { $0.isSeparatorItem ? "-" : $0.title }, ["Pin Note", "Rename…", "Copy as HTML", "Share…", "Export…", "Print…", "Check Accessibility", "-", "Enter Full Screen", "-", "Move to Trash"])
+        XCTAssertEqual(shown.map { $0.isSeparatorItem ? "-" : $0.title }, ["Pin Note", "Rename…", "Copy as HTML", "Share…", "Export…", "Print…", "Check Accessibility", "-", "Enter Full Screen", "-", "Margin Help", "-", "Move to Trash"])
         for item in shown where !item.isSeparatorItem {
             header.noteMenu.menu?.performActionForItem(at: header.noteMenu.index(of: item))
         }
-        XCTAssertEqual(actions, [.pin, .rename, .copyHTML, .share, .export, .print, .command("editor.checkAccessibility"), .fullScreen, .trash])
+        XCTAssertEqual(actions, [.pin, .rename, .copyHTML, .share, .export, .print, .command("editor.checkAccessibility"), .fullScreen, .help, .trash])
         header.show(menu: NoteMenu.entries(NoteMenu.moved(NoteMenu.defaults, at: 7, by: -7), commands: commands))
         XCTAssertEqual(header.noteMenu.itemArray.dropFirst().prefix(3).map { $0.isSeparatorItem ? "-" : $0.title }, ["Enter Full Screen", "Pin Note", "Rename…"], "no separator before Full Screen when it is first")
     }

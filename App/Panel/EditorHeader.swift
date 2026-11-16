@@ -60,7 +60,7 @@ final class ModeButton: NSButton {
 /// The 38-point bar over the editor column (SPEC "Panel anatomy", U11): the open note's folder and
 /// title, the mode buttons and the note menu, with a hairline along the bottom.
 final class EditorHeader: NSView {
-    enum Action: Equatable { case pin, rename, reveal, copyHTML, share, export, print, fullScreen, trash, command(String) }
+    enum Action: Equatable { case pin, rename, reveal, copyHTML, share, export, print, fullScreen, help, trash, command(String) }
 
     static let height: CGFloat = 38
 
@@ -159,9 +159,11 @@ final class EditorHeader: NSView {
     ]
 
     private let trashItem = NSMenuItem(title: "Move to Trash", action: nil, keyEquivalent: "")
+    private let helpItem = NSMenuItem(title: "Margin Help", action: nil, keyEquivalent: "")
 
     /// The ⋯ menu's items in Settings' order (M24.602). Enter Full Screen sits behind a separator
     /// when an item comes before it, and Move to Trash stays last behind one, as M8's menu had them.
+    /// Margin Help (M39.3) is not a note action, so Settings does not list it and it has a group of its own.
     func show(menu entries: [NoteMenuEntry]) {
         guard let menu = noteMenu.menu else { return }
         while menu.items.count > 1 { menu.removeItem(at: menu.items.count - 1) }
@@ -174,6 +176,8 @@ final class EditorHeader: NSView {
             default: add(NSMenuItem(title: entry.title, action: nil, keyEquivalent: ""), action)
             }
         }
+        menu.addItem(.separator())
+        add(helpItem, .help)
         menu.addItem(.separator())
         add(trashItem, .trash)
     }

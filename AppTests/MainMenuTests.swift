@@ -67,6 +67,14 @@ final class MainMenuTests: XCTestCase {
         XCTAssertTrue(NSTextView().responds(to: action), "the search field's editor answers \(action)")
     }
 
+    /// M39.3: Margin Help sits in a Help menu, so the palette lists it as a native command.
+    func testMarginHelpIsAMenuItemThePaletteLists() throws {
+        let help = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Help" }?.submenu)
+        let item = try XCTUnwrap(help.items.first { $0.title == "Margin Help" })
+        XCTAssertEqual(item.action, #selector(AppDelegate.showHelp(_:)))
+        XCTAssertEqual(NativeCommands.all().filter { $0.title == "Margin Help" }.map(\.id), ["native.showHelp"])
+    }
+
     /// ⌘, opens Settings from the app menu.
     func testCommandCommaOpensSettings() throws {
         let app = try XCTUnwrap(MainMenu.make().items.first?.submenu)
