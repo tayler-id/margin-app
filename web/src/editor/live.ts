@@ -1,11 +1,12 @@
 import { isolateHistory } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
-import { type EditorSelection, type EditorState, type Extension, type Range, StateEffect } from "@codemirror/state";
-import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
+import { type EditorSelection, type EditorState, type Extension, type Range, RangeSet, RangeValue, StateEffect } from "@codemirror/state";
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
 import { edgeClicks } from "./edges";
 import { findMatchLines, findMatches } from "./find";
 import { remoteImagesOn } from "./inline-images";
 import { hiddenMarks, type Mark, marksIn } from "./marks";
+import { atomsOf, marksEverywhere } from "./without-marks";
 
 /** A plain element drawn in place of a mark. A click on it places the caret as on text. */
 class Drawn extends WidgetType {
@@ -95,8 +96,12 @@ const release = StateEffect.define<null>();
 
 const collect = (view: EditorView) => marksIn(syntaxTree(view.state), view.state.doc, view.visibleRanges, view.state.facet(remoteImagesOn));
 
+const atom = new (class extends RangeValue {})();
+
 class HiddenSyntax {
   decorations: DecorationSet;
+  /** The ranges the caret steps over in one press, with Edit Without Marks on (M33.1). */
+  atoms: RangeSet<RangeValue> = RangeSet.empty;
   private marks: readonly Mark[];
   /**
    * The selection whose lines stay shown while a click finishes. Showing the clicked line at once
@@ -132,7 +137,8 @@ class HiddenSyntax {
     }
     const remark = update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state);
     if (remark) this.marks = collect(update.view);
-    if (remark || held !== this.held || update.selectionSet || findMatches(update.startState) !== findMatches(update.state)) {
+    const reconfigured = update.startState.facet(marksEverywhere) !== update.state.facet(marksEverywhere);
+    if (remark || reconfigured || held !== this.held || update.selectionSet || findMatches(update.startState) !== findMatches(update.state)) {
       this.decorations = this.build(update.state);
     }
   }
@@ -143,7 +149,9 @@ class HiddenSyntax {
   }
 
   private build(state: EditorState): DecorationSet {
-    const marks = hiddenMarks(this.marks, this.held ?? state.selection, state.doc, findMatchLines(state));
+    const everywhere = state.facet(marksEverywhere);
+    const marks = hiddenMarks(this.marks, this.held ?? state.selection, state.doc, findMatchLines(state), everywhere);
+    this.atoms = everywhere ? RangeSet.of(atomsOf(marks, state.doc).map(({ from, to }) => atom.range(from, to))) : RangeSet.empty;
     return Decoration.set(
       marks.flatMap((mark) => drawn(mark, state)),
       true,
@@ -163,4 +171,4 @@ const hiding = ViewPlugin.fromClass(HiddenSyntax, {
 });
 
 /** The hidden marks, and a click at the edge of one landing outside it (M24.5), which only hidden marks need. */
-export const hiddenSyntax: Extension = [hiding, edgeClicks];
+export const hiddenSyntax: Extension = [hiding, edgeClicks, EditorView.atomicRanges.of((view) => view.plugin(hiding)?.atoms ?? RangeSet.empty)];

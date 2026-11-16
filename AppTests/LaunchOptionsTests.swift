@@ -57,6 +57,8 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginSearch"]).search)
         XCTAssertTrue(LaunchOptions(arguments: ["Margin", "-MarginShowMarks"]).showMarks)
         XCTAssertFalse(LaunchOptions(arguments: ["Margin"]).showMarks)
+        // M33.1: make shot WITHOUTMARKS=1 turns Edit Without Marks on for the shot's own instance.
+        XCTAssertEqual([LaunchOptions(arguments: ["Margin", "-MarginWithoutMarks"]).withoutMarks, LaunchOptions(arguments: ["Margin"]).withoutMarks], [true, false])
     }
 
     func testFirstRunFlag() {

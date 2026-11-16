@@ -18,6 +18,32 @@ final class AppAndSettingsTests: XCTestCase {
         XCTAssertEqual(equals.action, #selector(AppDelegate.biggerText(_:)))
     }
 
+    /// M33.1: Edit Without Marks shows its checkmark, and waits on hidden syntax, which it takes a step further.
+    func testEditWithoutMarksShowsItsStateAndIsDimmedWhileHiddenSyntaxIsOff() async throws {
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        let items = NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
+        let item = try XCTUnwrap(items.first { $0.action == #selector(AppDelegate.toggleEditWithoutMarks(_:)) })
+        let hide = try XCTUnwrap(items.first { $0.action == #selector(AppDelegate.toggleHideSyntax(_:)) })
+        let settle = { try await Task.sleep(for: .milliseconds(300)) }
+        _ = delegate.validateMenuItem(hide)
+        if hide.state == .off { delegate.toggleHideSyntax(nil); try await settle() }
+        XCTAssertTrue(delegate.validateMenuItem(item), "on while hidden syntax is on")
+        let before = item.state
+        delegate.toggleEditWithoutMarks(nil)
+        try await settle()
+        _ = delegate.validateMenuItem(item)
+        XCTAssertNotEqual(item.state, before)
+        delegate.toggleEditWithoutMarks(nil)
+        try await settle()
+        _ = delegate.validateMenuItem(item)
+        XCTAssertEqual(item.state, before)
+        delegate.toggleHideSyntax(nil)
+        try await settle()
+        XCTAssertFalse(delegate.validateMenuItem(item), "dimmed while hidden syntax is off")
+        delegate.toggleHideSyntax(nil)
+        try await settle()
+    }
+
     /// M12b-P2-6: the checkmark beside Hide Markdown Syntax was never read by a test.
     func testHideMarkdownSyntaxShowsItsStateInTheViewMenu() async throws {
         let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)

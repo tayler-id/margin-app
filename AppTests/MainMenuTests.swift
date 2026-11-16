@@ -91,6 +91,15 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(item.action, #selector(AppDelegate.toggleHideSyntax(_:)))
     }
 
+    /// M33.1: Edit Without Marks sits under Hide Markdown Syntax, with no key of its own.
+    func testEditWithoutMarksFollowsHideMarkdownSyntaxInTheViewMenu() throws {
+        let view = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "View" }?.submenu)
+        let hide = try XCTUnwrap(view.items.firstIndex { $0.action == #selector(AppDelegate.toggleHideSyntax(_:)) })
+        let item = view.items[hide + 1]
+        XCTAssertEqual([item.title, item.keyEquivalent], ["Edit Without Marks", ""])
+        XCTAssertEqual(item.action, #selector(AppDelegate.toggleEditWithoutMarks(_:)))
+    }
+
     /// ⌘W closes the panel and ⌃⌘P pins it.
     func testCloseAndPinKeysAreInTheWindowMenu() throws {
         let window = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Window" }?.submenu)

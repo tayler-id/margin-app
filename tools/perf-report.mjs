@@ -40,6 +40,8 @@ export const required = [
   "Long tasks while typing for 60 s",
   "Keystroke handling in the editor, 1 MB note, hidden syntax on",
   "Long tasks while typing for 60 s, hidden syntax on",
+  "Keystroke handling in the editor, 1 MB note, Edit Without Marks on",
+  "Long tasks while typing for 60 s, Edit Without Marks on",
   "Keystroke handling in the editor, 1 MB note, AI reply streaming",
   "Long tasks while typing for 60 s, AI reply streaming",
   "Keystroke handling in the editor, 1 MB note, 1,000-row result open",

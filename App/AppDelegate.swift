@@ -160,6 +160,7 @@ import OSLog
                 await self?.editor.waitUntilReady()
                 if let mode = self?.launchOptions.mode { await self?.model.setMode(mode) }
                 if self?.launchOptions.showMarks == true { await self?.model.toggleHideSyntax() }
+                if self?.launchOptions.withoutMarks == true { await self?.model.toggleEditWithoutMarks() }
                 self?.panel.open(below: self?.statusItem?.anchor)
                 if let text = self?.launchOptions.search {
                     self?.panel.searchField.stringValue = text
@@ -1104,6 +1105,13 @@ import OSLog
     }
 
     /// ⌘⇧M, which Settings shows too.
+    @objc func toggleEditWithoutMarks(_ sender: Any?) {
+        Task { [model, settings, settingsWindow] in
+            await model.toggleEditWithoutMarks()
+            settingsWindow.model.show(editor: settings.editor)
+        }
+    }
+
     @objc func toggleHideSyntax(_ sender: Any?) {
         Task { [model, settings, settingsWindow] in
             await model.toggleHideSyntax()
@@ -1203,6 +1211,11 @@ extension AppDelegate: NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(toggleLaunchAtLogin(_:)) { menuItem.state = loginItem.isEnabled ? .on : .off }
         if menuItem.action == #selector(toggleHideSyntax(_:)) { menuItem.state = settings.hideSyntax ? .on : .off }
+        if menuItem.action == #selector(toggleEditWithoutMarks(_:)) {
+            menuItem.state = settings.editWithoutMarks ? .on : .off
+            // It takes hidden syntax a step further, so it waits on it.
+            return settings.hideSyntax
+        }
         if menuItem.action == #selector(toggleFocusMode(_:)) { menuItem.state = settings.focusMode ? .on : .off }
         if menuItem.action == #selector(toggleTypewriter(_:)) { menuItem.state = settings.typewriter ? .on : .off }
         if menuItem.action == #selector(toggleAuthorship(_:)) { menuItem.state = showsAuthorship ? .on : .off }

@@ -5,7 +5,8 @@
 # behind another Margin. Fails unless the PNG is exactly the panel's size, so a full-screen
 # capture cannot pass. APPEARANCE=dark captures the dark appearance. EMPTY=1 runs against an empty
 # folder, FOLDER=<name> against a copy of tools/shot-folders/<name>/ instead of tools/shot-notes/,
-# SEARCH=<text> types into the search field, and MARKS=1 turns hidden syntax off. DATABASE=<file.sql>
+# SEARCH=<text> types into the search field, MARKS=1 turns hidden syntax off, and WITHOUTMARKS=1 turns
+# Edit Without Marks on. DATABASE=<file.sql>
 # builds a SQLite file from that seed in the shot's folder and adds it as the connection "probe",
 # and QUERY=<text> runs the SQL block that holds the text against it. WRITES=1 lets that connection
 # write, so a write shows its sheet where it would otherwise be refused. CARET=<text> puts the caret
@@ -76,6 +77,7 @@ find=()
 [[ -n "${CARET:-}" ]] && find+=(-MarginCaret "$CARET")
 [[ -n "${SEARCH:-}" ]] && find+=(-MarginSearch "$SEARCH")
 [[ -n "${MARKS:-}" ]] && find+=(-MarginShowMarks)
+[[ -n "${WITHOUTMARKS:-}" ]] && find+=(-MarginWithoutMarks)
 if [[ -n "${DATABASE:-}" ]]; then
   [[ -f "$notes/$DATABASE" ]] || { echo "shot: no seed $DATABASE in the shot's folder" >&2; exit 2; }
   /usr/bin/sqlite3 "$notes/.probe.sqlite" < "$notes/$DATABASE"

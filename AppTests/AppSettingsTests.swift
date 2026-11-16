@@ -101,6 +101,14 @@ final class AppSettingsTests: XCTestCase {
         XCTAssertEqual([read.lineHeight, read.paragraphSpacing], [2.0, 0])
     }
 
+    /// M33.1: Edit Without Marks is off until the user turns it on, and is kept with the other settings.
+    func testEditWithoutMarksIsOffUntilTurnedOnAndIsKept() {
+        let storage = MemorySettings()
+        XCTAssertEqual([AppSettings(defaults: storage).editWithoutMarks, AppSettings(defaults: storage).editor.editWithoutMarks], [false, false])
+        AppSettings(defaults: storage).apply(.editWithoutMarks(true))
+        XCTAssertEqual([AppSettings(defaults: storage).editWithoutMarks, AppSettings(defaults: storage).editor.editWithoutMarks], [true, true])
+    }
+
     func testEachEditorSettingIsKeptAndALineWidthTurnedOffStaysOff() {
         let storage = MemorySettings()
         for setting: AppSettings.EditorSetting in [.profile(.obsidian), .fontFamily(.serif), .fontSize(17), .maxLineWidth(nil), .lineNumbers(true), .spellCheck(false), .remoteImages(false), .hideSyntax(false), .focusMode(true), .typewriter(true), .lineHeight(1.8), .paragraphSpacing(0.5)] {

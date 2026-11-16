@@ -54,7 +54,7 @@ final class BridgeFixtureTests: XCTestCase {
             "noteMoved": .noteMoved(NoteMoved(from: cafe, to: NoteID(relativePath: "Archive/Café.md"))),
             "setMode": .setMode(SetMode(mode: .split)),
             "setSettings": .setSettings(SetSettings(settings: EditorSettings(
-                profile: .github, fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true, focusMode: true, typewriter: true, lineHeight: 1.8, paragraphSpacing: 0.5, sqlDialect: .postgresql16,
+                profile: .github, fontFamily: .monospaced, fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: true, remoteImages: true, hideSyntax: true, editWithoutMarks: true, focusMode: true, typewriter: true, lineHeight: 1.8, paragraphSpacing: 0.5, sqlDialect: .postgresql16,
                 region: CalcRegion(locale: "de-DE", timeZone: "Europe/Berlin", decimal: ",", group: "."), calcNotation: false, calcPlaces: 2, textDirection: .rtl, theme: .sepia))),
             "renderHTML": .renderHTML,
             "renderDiagram": .renderDiagram,

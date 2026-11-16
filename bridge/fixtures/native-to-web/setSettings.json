@@ -9,6 +9,7 @@
     "spellCheck": true,
     "remoteImages": true,
     "hideSyntax": true,
+    "editWithoutMarks": true,
     "focusMode": true,
     "typewriter": true,
     "lineHeight": 1.8,

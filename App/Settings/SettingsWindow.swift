@@ -280,6 +280,7 @@ import SwiftUI
         case .spellCheck(let on): editor.spellCheck = on
         case .remoteImages(let on): editor.remoteImages = on
         case .hideSyntax(let on): editor.hideSyntax = on
+        case .editWithoutMarks(let on): editor.editWithoutMarks = on
         case .focusMode(let on): editor.focusMode = on
         case .typewriter(let on): editor.typewriter = on
         // The window shows the value native will keep, inside its limits, and tells native that one.
@@ -606,6 +607,9 @@ struct SettingsView: View {
                     .accessibilityIdentifier("SpellCheck")
                 Toggle("Hide Markdown syntax away from the caret", isOn: setting(\.hideSyntax, { .hideSyntax($0) }))
                     .accessibilityIdentifier("HideSyntax")
+                Toggle("Hide it on the caret's line too", isOn: setting(\.editWithoutMarks, { .editWithoutMarks($0) }))
+                    .disabled(!model.editor.hideSyntax)
+                    .accessibilityIdentifier("EditWithoutMarks")
                 Toggle("Focus Mode dims all but the caret's paragraph", isOn: setting(\.focusMode, { .focusMode($0) }))
                     .accessibilityIdentifier("FocusMode")
                 Toggle("Typewriter scrolling keeps the caret's line mid-screen", isOn: setting(\.typewriter, { .typewriter($0) }))

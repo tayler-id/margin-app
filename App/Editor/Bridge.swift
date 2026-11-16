@@ -57,6 +57,8 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var remoteImages: Bool
     /// Hides Markdown marks away from the caret.
     var hideSyntax: Bool
+    /// Edit Without Marks: with hidden syntax on, the caret's line hides its marks too (M33.1).
+    var editWithoutMarks = false
     /// Focus Mode: the editor dims every block but the caret's and hides its footer (M17.1).
     var focusMode = false
     /// Typewriter scrolling: the caret's line stays at the middle of the editor (M17.2).

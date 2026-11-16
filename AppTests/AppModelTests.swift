@@ -2118,6 +2118,19 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(editor.reloads, [], "the page keeps its place")
     }
 
+    /// M33.1: Edit Without Marks flips, is kept, and reaches the page without a reload.
+    func testEditWithoutMarksFlipsAndReachesThePage() async {
+        let flips = { [editor] in
+            editor.sent.compactMap { message -> Bool? in
+                if case .setSettings(let settings) = message { settings.settings.editWithoutMarks } else { nil }
+            }
+        }
+        await model.toggleEditWithoutMarks()
+        await model.toggleEditWithoutMarks()
+        XCTAssertEqual(flips(), [true, false])
+        XCTAssertEqual(editor.reloads, [], "the page keeps its place")
+    }
+
     /// M14.22: each math default changed in Settings reaches the page at once.
     func testEachMathDefaultReachesThePage() async {
         let sent = { [editor] in editor!.sent.compactMap { message -> EditorSettings? in if case .setSettings(let set) = message { set.settings } else { nil } } }

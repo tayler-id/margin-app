@@ -36,14 +36,14 @@ final class MemorySettings: SettingsStorage {
 
     /// One editor setting the user changed in Settings.
     enum EditorSetting: Equatable, Sendable {
-        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), focusMode(Bool), typewriter(Bool), lineHeight(Double), paragraphSpacing(Double), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?), textDirection(TextDirection), theme(Theme)
+        case profile(Profile), fontFamily(FontFamily), fontSize(Double), maxLineWidth(Int?), lineNumbers(Bool), spellCheck(Bool), remoteImages(Bool), hideSyntax(Bool), editWithoutMarks(Bool), focusMode(Bool), typewriter(Bool), lineHeight(Double), paragraphSpacing(Double), sqlDialect(SQLDialect), calcNotation(Bool), calcPlaces(Int?), textDirection(TextDirection), theme(Theme)
     }
 
     /// Every editor setting, as the page receives them.
     var editor: EditorSettings {
         EditorSettings(
             profile: defaultProfile, fontFamily: fontFamily, fontSize: fontSize, maxLineWidth: maxLineWidth, lineNumbers: lineNumbers, spellCheck: spellCheck,
-            remoteImages: remoteImages, hideSyntax: hideSyntax, focusMode: focusMode, typewriter: typewriter, lineHeight: lineHeight, paragraphSpacing: paragraphSpacing, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces, textDirection: textDirection, theme: theme
+            remoteImages: remoteImages, hideSyntax: hideSyntax, editWithoutMarks: editWithoutMarks, focusMode: focusMode, typewriter: typewriter, lineHeight: lineHeight, paragraphSpacing: paragraphSpacing, sqlDialect: sqlDialect, calcNotation: calcNotation, calcPlaces: calcPlaces, textDirection: textDirection, theme: theme
         )
     }
 
@@ -59,6 +59,7 @@ final class MemorySettings: SettingsStorage {
         case .spellCheck(let on): spellCheck = on
         case .remoteImages(let on): remoteImages = on
         case .hideSyntax(let on): hideSyntax = on
+        case .editWithoutMarks(let on): editWithoutMarks = on
         case .focusMode(let on): focusMode = on
         case .typewriter(let on): typewriter = on
         case .lineHeight(let height): lineHeight = height
@@ -188,6 +189,12 @@ final class MemorySettings: SettingsStorage {
     var hideSyntax: Bool {
         get { defaults.object(forKey: "hideSyntax") as? Bool ?? true }
         set { defaults.set(newValue, forKey: "hideSyntax") }
+    }
+
+    /// Edit Without Marks, off until the user turns it on (M33.1).
+    var editWithoutMarks: Bool {
+        get { defaults.object(forKey: "editWithoutMarks") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "editWithoutMarks") }
     }
 
     /// Whether a large answer shows in notation, as 1.5M (M14.22).

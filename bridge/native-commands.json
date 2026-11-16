@@ -546,6 +546,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "View",
+    "id" : "native.toggleEditWithoutMarks",
+    "place" : "panel",
+    "title" : "Edit Without Marks"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "d",
         "mods" : [

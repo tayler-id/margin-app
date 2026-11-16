@@ -84,10 +84,10 @@ export function marksIn(tree: Tree, doc: Text, ranges: readonly { from: number; 
   return marks.sort((a, b) => a.from - b.from);
 }
 
-/** The marks to hide: all but those on a line with a caret or a selection end, or on `alsoShown`'s lines. */
-export function hiddenMarks(marks: readonly Mark[], selection: EditorSelection, doc: Text, alsoShown: ReadonlySet<number> = new Set()): Mark[] {
+/** The marks to hide: all but those on a line with a caret or a selection end, or on `alsoShown`'s lines. `everywhere` hides the caret's lines' too (M33.1). */
+export function hiddenMarks(marks: readonly Mark[], selection: EditorSelection, doc: Text, alsoShown: ReadonlySet<number> = new Set(), everywhere = false): Mark[] {
   const shown = new Set(alsoShown);
-  for (const { anchor, head } of selection.ranges) {
+  for (const { anchor, head } of everywhere ? [] : selection.ranges) {
     shown.add(doc.lineAt(anchor).number);
     shown.add(doc.lineAt(head).number);
   }

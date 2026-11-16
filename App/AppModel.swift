@@ -684,6 +684,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await change(.hideSyntax(!settings.hideSyntax))
     }
 
+    /// View, Edit Without Marks: the caret's line hides its marks too, and the choice is kept (M33.1).
+    func toggleEditWithoutMarks() async {
+        await change(.editWithoutMarks(!settings.editWithoutMarks))
+    }
+
     /// ⌥⌘T: typewriter scrolling on or off, and the choice is kept (M17.2).
     func toggleTypewriter() async {
         await change(.typewriter(!settings.typewriter))

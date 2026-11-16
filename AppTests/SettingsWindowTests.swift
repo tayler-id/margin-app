@@ -83,6 +83,17 @@ final class SettingsWindowTests: XCTestCase {
         }
     }
 
+    /// M33.1: the switch under hidden syntax changes Edit Without Marks in the window and tells native once.
+    func testTheEditWithoutMarksSwitchChangesTheSettingAndTellsNative() {
+        let model = SettingsModel()
+        var told: [AppSettings.EditorSetting] = []
+        model.onEditorChange = { told.append($0) }
+        model.show(editor: EditorSettings(profile: .github, fontFamily: .serif, fontSize: 16, maxLineWidth: nil, lineNumbers: true, spellCheck: false, remoteImages: false, hideSyntax: true))
+        model.change(.editWithoutMarks(true))
+        XCTAssertEqual([model.editor.editWithoutMarks], [true])
+        XCTAssertEqual(told, [.editWithoutMarks(true)])
+    }
+
     /// Settings shows the stored editor settings, and each change reaches native once.
     func testEachEditorChangeReachesNativeOnce() {
         let model = SettingsModel()

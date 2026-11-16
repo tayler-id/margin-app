@@ -127,6 +127,7 @@ import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { insertImageLink } from "./editor/insert-image";
 import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
+import { withoutMarks } from "./editor/without-marks";
 import { selectionPopover, setFormatBar } from "./editor/popover";
 import { sourceMarks } from "./editor/source-marks";
 import { typewriter } from "./editor/typewriter";
@@ -593,7 +594,7 @@ function languageFor(profile: Profile): ReturnType<typeof editorLanguage> {
 }
 
 /** Line numbers and spell check live in every note's state, so a cached state takes them again on open. */
-let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "focusMode" | "typewriter" | "remoteImages" | "sqlDialect" | "textDirection"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, focusMode: false, typewriter: false, remoteImages: false, sqlDialect: "postgresql 17" };
+let prefs: Pick<EditorSettings, "lineNumbers" | "spellCheck" | "hideSyntax" | "editWithoutMarks" | "focusMode" | "typewriter" | "remoteImages" | "sqlDialect" | "textDirection"> = { lineNumbers: false, spellCheck: true, hideSyntax: false, focusMode: false, typewriter: false, remoteImages: false, sqlDialect: "postgresql 17" };
 const keySlot = new Compartment();
 const gutterSlot = new Compartment();
 const spellSlot = new Compartment();
@@ -604,7 +605,8 @@ const imageSlot = new Compartment();
 const sqlSlot = new Compartment();
 const gutterFor = () => (prefs.lineNumbers ? lineNumbers() : []);
 const spellFor = () => EditorView.contentAttributes.of({ spellcheck: prefs.spellCheck ? "true" : "false" });
-const hideFor = () => (prefs.hideSyntax ? hiddenSyntax : []);
+// M33.1: Edit Without Marks takes hidden syntax a step further, so it does nothing while hidden syntax is off.
+const hideFor = () => (prefs.hideSyntax ? (prefs.editWithoutMarks ? [hiddenSyntax, withoutMarks] : hiddenSyntax) : []);
 const focusFor = () => (prefs.focusMode ? focusMode : []);
 const typewriterFor = () => (prefs.typewriter ? typewriter : []);
 const imagesFor = () => remoteImagesOn.of(prefs.remoteImages);
@@ -1408,7 +1410,7 @@ connect((message: NativeToWeb) => {
       root.style.setProperty("--line-height", String(settings.lineHeight));
       root.style.setProperty("--paragraph-space", String(settings.paragraphSpacing));
       const centre = settings.typewriter && !prefs.typewriter;
-      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, focusMode: settings.focusMode, typewriter: settings.typewriter, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect, textDirection: settings.textDirection ?? "auto" };
+      prefs = { lineNumbers: settings.lineNumbers, spellCheck: settings.spellCheck, hideSyntax: settings.hideSyntax, editWithoutMarks: settings.editWithoutMarks ?? false, focusMode: settings.focusMode, typewriter: settings.typewriter, remoteImages: settings.remoteImages, sqlDialect: settings.sqlDialect, textDirection: settings.textDirection ?? "auto" };
       applyTheme(settings.theme ?? "standard");
       // Typewriter scrolling needs half the editor's height above the first line and below the last, by a rule in editor.css (M17.2).
       if (settings.typewriter) root.dataset.typewriter = "";
