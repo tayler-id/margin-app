@@ -373,6 +373,7 @@ import OSLog
         list.onEmptyFolder = { [weak self] empty in self?.showEmptyFolder(empty) }
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
+        editor.pluginsOn = { [pluginSwitches, model] in model.folder.map { pluginSwitches.on(in: $0) } ?? [] }
         model.onFolderReady = { [weak self, panel, editor, model, settingsWindow] in
             editor.notesRoot = model.folder
             settingsWindow.model.folder = model.folder

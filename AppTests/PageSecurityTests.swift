@@ -47,11 +47,11 @@ final class PageSecurityTests: XCTestCase {
     func testTheContentSecurityPolicyDropsRemoteImagesWhenTheyAreOff() {
         XCTAssertEqual(
             ContentSecurityPolicy.header(remoteImages: true),
-            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; font-src 'self'; connect-src 'none'"
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
         )
         XCTAssertEqual(
             ContentSecurityPolicy.header(remoteImages: false),
-            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:; font-src 'self'; connect-src 'none'"
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
         )
     }
 

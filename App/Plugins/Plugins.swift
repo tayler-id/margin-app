@@ -87,6 +87,7 @@ enum PluginFolder {
     private static func problem(of manifest: PluginManifest, in folder: URL) -> String? {
         let name = folder.lastPathComponent
         if manifest.name != name { return "Its manifest names it \(manifest.name), and its folder is \(name)." }
+        if name.wholeMatch(of: /[a-z0-9][a-z0-9-]*/) == nil { return "Its name \(name) is not lower-case letters, digits and hyphens, which a frame's address needs." }
         if manifest.version.wholeMatch(of: /[0-9]+\.[0-9]+\.[0-9]+/) == nil { return "Its version is \(manifest.version), not three numbers such as 1.2.3." }
         let outside = "Its main file \(manifest.main) is outside its folder."
         if manifest.main.hasPrefix("/") || manifest.main.split(separator: "/").contains("..") { return outside }

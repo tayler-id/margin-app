@@ -198,6 +198,8 @@ final class EditorContainerView: NSView {
     var onRenameSchemaName: ((RenameSchemaName) async -> SchemaNameRenamed)?
     /// The notes folder, which margin-file:// serves from.
     var notesRoot: URL?
+    /// The plugins turned on for the notes folder, which margin-plugin:// serves and frames may load (M32.3).
+    var pluginsOn: () -> Set<String> = { [] }
     private var reloading = false
     private let page: URL = {
         var page = URLComponents()
@@ -217,7 +219,7 @@ final class EditorContainerView: NSView {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
-        switch NavigationDecision.decide(action.request.url, isMainFrame: action.targetFrame?.isMainFrame ?? false, page: page, noteExtensions: noteExtensions()) {
+        switch NavigationDecision.decide(action.request.url, isMainFrame: action.targetFrame?.isMainFrame ?? false, page: page, noteExtensions: noteExtensions(), plugins: pluginsOn()) {
         case .allow:
             decisionHandler(.allow)
         case .cancel:
@@ -238,9 +240,12 @@ final class EditorContainerView: NSView {
         configuration.setURLSchemeHandler(scheme, forURLScheme: WebResource.scheme)
         var notes: (() -> URL?)?
         configuration.setURLSchemeHandler(NoteFileSchemeHandler(root: { notes?() }), forURLScheme: NoteFileResource.scheme)
+        var plugins: (() -> Set<String>)?
+        configuration.setURLSchemeHandler(PluginSchemeHandler(web: webRoot, root: { notes?() }, on: { plugins?() ?? [] }), forURLScheme: PluginResource.scheme)
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         notes = { [weak self] in self?.notesRoot }
+        plugins = { [weak self] in self?.pluginsOn() ?? [] }
         webView.navigationDelegate = self
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "margin")
         webView.setValue(false, forKey: "drawsBackground")

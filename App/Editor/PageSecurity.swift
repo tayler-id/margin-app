@@ -23,7 +23,7 @@ enum NoteFileResource {
 /// the header narrows it, and `https:` leaves img-src when remote images are off.
 enum ContentSecurityPolicy {
     static func header(remoteImages: Bool) -> String {
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); font-src 'self'; connect-src 'none'"
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
     }
 }
 
@@ -43,8 +43,13 @@ enum NavigationDecision: Equatable, Sendable {
     case openExternally(URL)
     case openNote(String)
 
-    static func decide(_ url: URL?, isMainFrame: Bool, page: URL, noteExtensions: Set<String> = ["md", "markdown"]) -> NavigationDecision {
-        guard let url, isMainFrame else { return .cancel }
+    static func decide(_ url: URL?, isMainFrame: Bool, page: URL, noteExtensions: Set<String> = ["md", "markdown"], plugins: Set<String> = []) -> NavigationDecision {
+        guard let url else { return .cancel }
+        // A frame inside the page may load a plugin's page alone, for a plugin that is on (M32.3).
+        guard isMainFrame else {
+            let path = url.path(percentEncoded: false)
+            return url.scheme == PluginResource.scheme && plugins.contains(url.host() ?? "") && (path.isEmpty || path == "/") ? .allow : .cancel
+        }
         var withoutFragment = URLComponents(url: url, resolvingAgainstBaseURL: false)
         withoutFragment?.fragment = nil
         if withoutFragment?.url == page { return .allow }
