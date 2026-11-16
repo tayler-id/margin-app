@@ -134,6 +134,8 @@ test("a declaration that reads the edited line through prev or a total passes it
   }
 });
 
+// 2,000 edits take about 0.6 s on a quiet Mac and took 5.3 s with the load near 90, past Vitest's
+// default 5 s, so the test has room. It checks what each edit answers, not how fast.
 test("over 2,000 seeded single-line edits, starting again at the edit answers what a whole new evaluation answers", () => {
   const pool = ["5", "x = prev * 2", "x + 1", "20%", "$5", "3 m", "total", "+ 1", "prev * 3", "y = x + 2", "y * 2", "EUR = 1.2 USD", "10 EUR in USD", "", "---", "# Head", "1 sprint = 2 weeks", "2 sprints in days", "average", "words only", "fee = $4", "fee * 3", "- 2", "x = 7", "sum"];
   let seed = 7;
@@ -152,7 +154,7 @@ test("over 2,000 seeded single-line edits, starting again at the edit answers wh
     lines = edited;
     before = after;
   }
-});
+}, 30_000);
 
 test("a note that never said calc gains its scope when an edit writes the word, even across the edit's edges", () => {
   let state = EditorState.create({ doc: "Prose 2 + 2\n\n```cal\n5 + 5\n```", extensions: answerColumn });
