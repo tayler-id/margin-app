@@ -179,3 +179,17 @@ test("an open hook that would change the text is refused, and the note stays as 
     "The open hook left the note as it was. Tidy stopped at Do nothing, which did nothing here.",
   ]);
 });
+
+test("a save hook waits out a composition, so typing in an input method is never undone under the user", () => {
+  const { hooks, said } = runner();
+  hooks.set({ save: "editor.a" });
+  const editor = view("xy", 1);
+  editor.contentDOM.dispatchEvent(new CompositionEvent("compositionstart"));
+  expect(editor.compositionStarted).toBe(true);
+  expect(hooks.beforeSave(editor, true)).toBeUndefined();
+  expect([editor.state.doc.toString(), said]).toEqual(["xy", []]);
+  editor.contentDOM.dispatchEvent(new CompositionEvent("compositionend"));
+  expect(editor.compositionStarted).toBe(false);
+  hooks.beforeSave(editor, true);
+  expect(editor.state.doc.toString()).toBe("xay");
+});

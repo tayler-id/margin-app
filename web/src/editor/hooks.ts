@@ -15,7 +15,7 @@ export interface Hooks {
   open?: string;
 }
 
-/** What a hook names: steps the editor runs at once, a palette command's one or a macro's, or a plugin's command, which answers later. */
+/** What a hook names. Steps run at once, a palette command's one or a macro's, and a plugin's command answers later. */
 export type HookCommand = { steps: readonly string[] } | { plugin: { name: string; id: string } };
 
 export interface HookHost {
@@ -79,7 +79,8 @@ export class HookRunner {
    */
   beforeSave(view: EditorView, plugins: boolean): Promise<void> | undefined {
     const id = this.hooks.save;
-    if (id === undefined) return undefined;
+    // A hook's steps put back the editor's state, which would end an input method's composition, so a save during one goes without the hook.
+    if (id === undefined || view.compositionStarted) return undefined;
     const found = this.host.find(id);
     if ("problem" in found) return this.failed("save", found.problem);
     if ("steps" in found) {

@@ -100,3 +100,12 @@ test("a macro can be the save hook, and its commands run on the text being saved
   await page.keyboard.type("!");
   await expect.poll(() => saves(page)).toEqual(["alpha\n\nbeta!\n"]);
 });
+
+test("a macro that holds a plugin's command is refused as a hook, so opening a note never waits on a plugin", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "macros", list: [{ name: "Tidy", commands: ["plugin.probe.shout"] }] });
+  await receive(page, { type: "hooks", text: '{"open": "macro.run.Tidy"}\n' });
+  await receive(page, { type: "openDocument", id: "Draft.md", epoch: 1, text: "alpha", profile: "all", selection: { anchor: 0, head: 0 } });
+  await expect(page.locator(".toast")).toHaveText("The open hook left the note as it was. Tidy holds plugin.probe.shout, which answers later, so it cannot run as a hook.");
+  expect(await receive(page, { type: "flush" })).toBeNull();
+});

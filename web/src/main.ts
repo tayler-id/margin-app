@@ -51,6 +51,7 @@ import { connectRichPaste, richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
 import { connectMacros, hasEditorCommand, hookCommand, hookStep, keymapFor, runEditorCommand } from "./editor/shortcuts";
 import { HookRunner, hooksFrom } from "./editor/hooks";
+import { leftOutNote } from "./editor/macros";
 import { connectTables } from "./editor/table-convert";
 import { connectTemplates } from "./editor/template-commands";
 import { parseSnippet } from "./snippets/parse";
@@ -434,11 +435,11 @@ const plugins = new PluginHost(domFrame(document), window);
 connectPluginRunner({ call: (name, kind, id, text) => plugins.call(name, kind, id, text), toast: (text) => showToast(text) });
 const commandTitle = (id: string): string => allCommands().find((command) => command.id === id)?.title ?? id;
 connectMacros({
-  save: (commands) => {
+  save: (commands, leftOut) => {
     post({ type: "saveMacro", commands })
       .then(decodeMacroSaved)
       .then((saved) => {
-        if ("name" in saved) showToast(`Saved the macro ${saved.name}.`);
+        if ("name" in saved) showToast(`Saved the macro ${saved.name}.${leftOutNote(leftOut)}`);
         else if ("problem" in saved) showToast(saved.problem);
       })
       .catch(() => showToast("Margin could not keep this macro."));

@@ -29,6 +29,8 @@ enum MacroFolder {
     /// Why a name cannot be a macro's file, or nil when it can.
     static func problem(name: String, in root: URL) -> String? {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "A macro needs a name." }
+        if name != name.trimmingCharacters(in: .whitespaces) { return "A macro's name cannot start or end with a space." }
+        if name.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) { return "A macro's name cannot hold a control character." }
         if name.contains("/") || name.contains(":") { return "A macro's name cannot hold / or :." }
         if name.hasPrefix(".") { return "A macro's name cannot start with a dot." }
         if name.count > 64 { return "A macro's name is at most 64 characters." }

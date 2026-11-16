@@ -57,7 +57,7 @@ import { startPresentation } from "./slides";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 import { pluginCommandOf, runPluginCommand } from "../plugins/commands";
-import { macroOf, recordRun, runMacro, startRecording, stopRecording } from "./macros";
+import { answersLater, leftOutNote, leftOutOfRecording, macroOf, recordRun, runMacro, startRecording, stopRecording } from "./macros";
 import type { HookCommand } from "./hooks";
 
 export interface Shortcut {
@@ -184,7 +184,8 @@ export const editorShortcuts: readonly Shortcut[] = editorCommands.map(({ id, ti
 
 /** What Record Macro, Stop Recording and a macro need from the page: native to keep the macro, a toast, and a command's title (M32.6). */
 export interface MacroHost {
-  save(commands: string[]): void;
+  /** Hands native the commands kept, with the titles of those left out because they answer later. */
+  save(commands: string[], leftOut: readonly string[]): void;
   toast(text: string): void;
   titleOf(id: string): string;
 }
@@ -209,9 +210,10 @@ function macroRun(id: string): Pick<Shortcut, "run"> | undefined {
     return {
       run: () => {
         const kept = stopRecording();
+        const leftOut = leftOutOfRecording().map((step) => macroHost?.titleOf(step) ?? step);
         if (kept === undefined) macroHost?.toast("No macro is being recorded.");
-        else if (kept.length === 0) macroHost?.toast("Nothing was recorded.");
-        else macroHost?.save(kept);
+        else if (kept.length === 0) macroHost?.toast(`Nothing was recorded.${leftOutNote(leftOut)}`);
+        else macroHost?.save(kept, leftOut);
         return true;
       },
     };
@@ -220,9 +222,11 @@ function macroRun(id: string): Pick<Shortcut, "run"> | undefined {
   if (!macro) return undefined;
   return {
     run: (view) => {
-      // A step through runOf is kept when recording. A step naming a macro stops it, so no macro runs itself.
-      const stopped = runMacro(view, macro.commands, (step, target) => !step.startsWith("macro.") && (runOf(step)?.run?.(target) ?? false));
-      if (stopped !== undefined) macroHost?.toast(`${macro.name} stopped at ${macroHost.titleOf(stopped)}, which did nothing here.`);
+      // A step through runOf is kept when recording. A step naming a macro stops it, so no macro runs itself,
+      // and so does one that answers later, since the macro would end before its answer came.
+      const stopped = runMacro(view, macro.commands, (step, target) => !step.startsWith("macro.") && !answersLater(step) && (runOf(step)?.run?.(target) ?? false));
+      if (stopped !== undefined && answersLater(stopped)) macroHost?.toast(`${macro.name} stopped at ${macroHost.titleOf(stopped)}, which answers later, so no macro runs it.`);
+      else if (stopped !== undefined) macroHost?.toast(`${macro.name} stopped at ${macroHost.titleOf(stopped)}, which did nothing here.`);
       return true;
     },
   };
@@ -281,6 +285,8 @@ export function hookCommand(id: string, titleOf: (id: string) => string): HookCo
   if (plugin) return { plugin };
   if (id === aiMenuId || id.startsWith("ai.") || id === "macro.record" || id === "macro.stop") return { problem: `${titleOf(id)} cannot run as a hook.` };
   const macro = macroOf(id, macroList());
+  const later = macro?.commands.find(answersLater);
+  if (later !== undefined) return { problem: `${titleOf(id)} holds ${titleOf(later)}, which answers later, so it cannot run as a hook.` };
   if (macro) return { steps: macro.commands };
   return findRun(id)?.run ? { steps: [id] } : { problem: `Margin has no command ${id}.` };
 }

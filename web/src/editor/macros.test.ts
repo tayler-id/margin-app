@@ -3,7 +3,7 @@ import { history, undo } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, expect, test } from "vitest";
-import { isRecording, macroCommandSpecs, macroOf, recordRun, runMacro, startRecording, stopRecording } from "./macros";
+import { answersLater, isRecording, leftOutNote, leftOutOfRecording, macroCommandSpecs, macroOf, recordRun, runMacro, startRecording, stopRecording } from "./macros";
 
 // M32.6: Record Macro keeps the commands run until Stop Recording, and a macro runs them again in
 // order as one undo step, stopping at the first that does nothing.
@@ -64,4 +64,14 @@ test("a macro that changes nothing leaves no undo step", () => {
   expect(runMacro(editor, ["editor.nothing"], run)).toBe("editor.nothing");
   undo(editor);
   expect(editor.state.doc.toString()).toBe("xy");
+});
+
+test("a command that answers later is left out of a recording, each once, and the toast names them", () => {
+  expect([answersLater("plugin.probe.shout"), answersLater("ai.summarize"), answersLater("editor.taskItem")]).toEqual([true, true, false]);
+  startRecording();
+  for (const id of ["editor.taskItem", "plugin.probe.shout", "ai.summarize", "plugin.probe.shout"]) recordRun(id);
+  expect([stopRecording(), leftOutOfRecording()]).toEqual([["editor.taskItem"], ["plugin.probe.shout", "ai.summarize"]]);
+  expect([leftOutNote([]), leftOutNote(["Shout (probe)"]), leftOutNote(["A", "B", "C"])]).toEqual(["", " It leaves out Shout (probe), which answers later.", " It leaves out A, B and C, which answer later."]);
+  startRecording();
+  expect(leftOutOfRecording()).toEqual([]);
 });

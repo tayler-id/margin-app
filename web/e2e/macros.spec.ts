@@ -56,3 +56,23 @@ test("Stop Recording with nothing recorded, or with no recording, keeps nothing 
   await expect(page.locator(".toast")).toHaveText("Nothing was recorded.");
   expect((await sent(page)).filter((message) => (message as { type: string }).type === "saveMacro")).toEqual([]);
 });
+
+test("a plugin's command run while recording is left out of the macro, and the saved toast says so", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Only.md", epoch: 1, text: "alone", profile: "all", selection: { anchor: 0, head: 0 } });
+  await palette(page, "Record Macro");
+  await palette(page, "Task item");
+  await receive(page, { type: "runCommand", name: "plugin.probe.shout" });
+  await palette(page, "Stop Recording");
+  await expect(page.locator(".toast")).toHaveText("Saved the macro Tidy. It leaves out plugin.probe.shout, which answers later.");
+  expect((await sent(page)).filter((message) => (message as { type: string }).type === "saveMacro")).toEqual([{ type: "saveMacro", commands: ["editor.taskItem"] }]);
+});
+
+test("a macro that holds a plugin's command stops there and says why", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "macros", list: [{ name: "Tidy", commands: ["editor.taskItem", "plugin.probe.shout", "editor.toggleCheckbox"] }] });
+  await receive(page, { type: "openDocument", id: "Only.md", epoch: 1, text: "alone", profile: "all", selection: { anchor: 0, head: 0 } });
+  await palette(page, "Tidy");
+  await expect(page.locator(".toast")).toHaveText("Tidy stopped at plugin.probe.shout, which answers later, so no macro runs it.");
+  expect(await noteText(page)).toBe("- [ ] alone");
+});

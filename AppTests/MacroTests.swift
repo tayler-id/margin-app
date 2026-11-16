@@ -56,6 +56,21 @@ final class MacroFolderTests: XCTestCase {
         }
         XCTAssertNil(MacroFolder.problem(name: "Tidy again", in: root))
     }
+
+    /// M32.F1: a space at either end, or a control character, gives a file and a palette row that look like another's.
+    func testANameWithASpaceAtAnEndOrAControlCharacterSaysWhy() throws {
+        try write("Tidy.json", #"{"commands": []}"#)
+        let cases: [(String, String)] = [
+            (" Tidy", "A macro's name cannot start or end with a space."),
+            ("Tidy ", "A macro's name cannot start or end with a space."),
+            ("Ti\tdy", "A macro's name cannot hold a control character."),
+            ("Ti\u{7}dy", "A macro's name cannot hold a control character."),
+        ]
+        for (name, problem) in cases {
+            XCTAssertEqual(MacroFolder.problem(name: name, in: root), problem, name)
+        }
+        XCTAssertNil(MacroFolder.problem(name: "Ti dy", in: root))
+    }
 }
 
 @MainActor
