@@ -1305,6 +1305,29 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return PasteImageResult(relativePath: try await store.writeAttachment(data, mime: image.mime, at: now()))
     }
 
+    /// The image kinds Insert Image… takes, by file extension, as the attachments folder takes them.
+    static let imageKinds = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "heic": "image/heic", "tif": "image/tiff", "tiff": "image/tiff"]
+
+    enum InsertImageError: LocalizedError, Equatable {
+        case notAnImage, unreadable
+        var errorDescription: String? {
+            switch self {
+            case .notAnImage: "Margin takes PNG, JPEG, GIF, WebP, HEIC and TIFF images."
+            case .unreadable: "Margin could not read that image."
+            }
+        }
+    }
+
+    /// Insert Image… (M24.58): writes the chosen image into the attachments folder as a pasted one
+    /// is written, and has the page put its link in at the caret.
+    func insertImage(from url: URL) async throws {
+        guard let store else { throw PasteError.noFolder }
+        guard let mime = Self.imageKinds[url.pathExtension.lowercased()] else { throw InsertImageError.notAnImage }
+        guard let data = try? Data(contentsOf: url), !data.isEmpty else { throw InsertImageError.unreadable }
+        let path = try await store.writeAttachment(data, mime: mime, at: now())
+        _ = try await editor.send(.runCommand(RunCommand(name: "insertImage", text: path)))
+    }
+
     struct ImportFailed: LocalizedError {
         var errorDescription: String? { "The editor did not answer, so nothing was imported." }
     }

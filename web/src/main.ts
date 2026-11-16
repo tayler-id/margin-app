@@ -120,6 +120,7 @@ import { agentFilesList, connectAgentFiles } from "./editor/agent-check";
 import { agentContextList, connectAgentContext } from "./editor/agent-context";
 import { comparisonPanels, connectCompare } from "./editor/compare-snapshot";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
+import { insertImageLink } from "./editor/insert-image";
 import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
 import { selectionPopover } from "./editor/popover";
@@ -1153,6 +1154,12 @@ connect((message: NativeToWeb) => {
       }
       if (message.name === "insertTemplate") {
         insertTemplate(message.text ?? "");
+        return null;
+      }
+      if (message.name === "insertImage") {
+        if (view.state.readOnly) throw new Error("runCommand insertImage: the note is read-only");
+        view.dispatch(insertImageLink(view.state, current.id, message.text ?? ""));
+        view.focus();
         return null;
       }
       if (message.name === "caret") {

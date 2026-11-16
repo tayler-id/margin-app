@@ -523,6 +523,18 @@ import OSLog
         }
     }
 
+    /// Insert Image…: an open panel for one image, saved into the attachments folder and linked at the caret (M24.58).
+    @objc func insertImage(_ sender: Any?) {
+        Task {
+            guard let url = await ImagePanel.ask(over: panel.panel) else { return }
+            do {
+                try await model.insertImage(from: url)
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
+            }
+        }
+    }
+
     /// Import…: an open panel for documents. Each one chosen becomes a note, and the last is left open (M24.10).
     @objc func importDocument(_ sender: Any?) {
         Task {
