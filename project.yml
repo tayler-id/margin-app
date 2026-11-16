@@ -17,7 +17,7 @@ settings:
       ENABLE_TESTABILITY: YES
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.6"
+    MARKETING_VERSION: "0.1.7"
     # Sparkle compares build numbers, so the build number is the version, rising with each release (M39.8).
     CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
     MARGIN_GIT_SHA: unknown
