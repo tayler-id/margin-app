@@ -79,6 +79,7 @@ import { connectSlides } from "./editor/slides";
 import { applyOwnTheme, applyTheme } from "./themes";
 import { lineDirections, noteDirection } from "./editor/direction";
 import { wideTables } from "./editor/wide-tables";
+import { tableColumns } from "./editor/table-columns";
 import { markDirections } from "./preview/direction";
 import { markLongCells } from "./preview/wide-tables";
 import { calcNameSource } from "./editor/calc-names";
@@ -672,6 +673,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       followFlavor,
       EditorView.lineWrapping,
       wideTables,
+      tableColumns,
       lineDirections,
       directionSlot.of(noteDirection.of(activeDirection)),
       EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences", "aria-label": "Note" }),
