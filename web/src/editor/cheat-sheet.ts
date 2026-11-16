@@ -4,6 +4,7 @@ import { chordCaps } from "../commands/keys";
 import { editorCommands } from "../commands/table";
 import { abbrevFixtures } from "../schema/abbrev-fixtures";
 import { markdownSections } from "./markdown-cheat";
+import { slashItems } from "./slash";
 
 /** One line of a cheat sheet: what is typed, what Margin gives, and a word about it. */
 export interface CheatRow {
@@ -27,7 +28,7 @@ function varies(example: CalcExample): string | undefined {
   return undefined;
 }
 
-export type CheatKind = "schema" | "math" | "emmet" | "markdown";
+export type CheatKind = "schema" | "math" | "emmet" | "markdown" | "slash";
 
 const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "HTML", jsx: "JSX and TSX", css: "CSS" };
 
@@ -39,6 +40,17 @@ const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "
 export function cheatSections(kind: CheatKind): CheatSection[] {
   if (kind === "schema") {
     return [{ title: "Abbreviations", rows: abbrevFixtures.map(({ rule, abbreviation, sql }) => ({ said: abbreviation, gives: sql, note: plainText(rule) })) }];
+  }
+  if (kind === "slash") {
+    const reads: Readonly<Record<string, string>> = { mermaid: "Mermaid", callouts: "callouts", githubAlerts: "callouts" };
+    const rows = slashItems
+      .filter(({ ai }) => !ai)
+      .map(({ title, body, before, after, needs, keys }): CheatRow => {
+        const gives = body !== undefined ? body.replaceAll("$0", "…") : `${before ?? ""}${after === undefined ? "" : `…${after}`}`;
+        const notes = [needs ? `In flavors that read ${reads[needs[0] ?? ""] ?? needs[0]}` : undefined, keys ? `Also ${keys}` : undefined].filter((note) => note !== undefined);
+        return notes.length > 0 ? { said: `/${title.toLowerCase()}`, gives, note: notes.join(". ") } : { said: `/${title.toLowerCase()}`, gives };
+      });
+    return [{ title: "Type / at the start of a line, then", rows }];
   }
   if (kind === "markdown") {
     const keys = new Map(editorCommands.map(({ id, defaultKeys: [chord] }) => [id as string, chord]));
@@ -91,12 +103,13 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
-const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations", markdown: "Markdown" } as const;
+const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations", markdown: "Markdown", slash: "Slash Menu" } as const;
 const hints = {
   schema: "Nothing needs setting up. Type one on a line of a ```sql block and press Tab, and ⌘Z brings the abbreviation back.",
   math: "Type one line at a time in a ```calc block or a note with calc: true. The answer shows at the right.",
   emmet: "Type one in a ```html or ```css block and press Tab. Tab then steps through the empty places, and ⌘Z brings the abbreviation back.",
   markdown: "Type these anywhere in a note. The preview, ⌘2 or ⌘3, shows what they make.",
+  slash: "Type / and part of a name, then press Return. Your own snippets show in the menu too, under Snippets.",
 } as const;
 
 /**

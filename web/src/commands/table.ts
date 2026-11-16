@@ -119,6 +119,7 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.cheatSheetMath" as CommandId, title: "Math Cheat Sheet", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.cheatSheetEmmet" as CommandId, title: "HTML and CSS Abbreviations Cheat Sheet", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.cheatSheetMarkdown" as CommandId, title: "Markdown Cheat Sheet", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.cheatSheetSlash" as CommandId, title: "Slash Menu Cheat Sheet", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.addFrontMatter" as CommandId, title: "Add Front Matter", place: "editor", owner: "web", group: "Note", defaultKeys: [] },
   { id: "editor.mathOn" as CommandId, title: "Turn On Math for This Note", place: "editor", owner: "web", group: "Note", defaultKeys: [] },
   { id: "editor.mathOff" as CommandId, title: "Turn Off Math for This Note", place: "editor", owner: "web", group: "Note", defaultKeys: [] },

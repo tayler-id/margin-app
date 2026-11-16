@@ -57,3 +57,14 @@ test("the Markdown sheet opens from the palette, lists what to type with each co
   await expect(row.locator(".cheat-said")).toHaveText("# Title");
   await expect(row.locator(".cheat-gives")).toHaveText("Heading 1, also ⌥⌘1");
 });
+
+test("the Slash Menu sheet opens from the palette and shows what a row puts in", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Sheet.md", epoch: 1, text: "Words\n", profile: "all", selection: { anchor: 0, head: 0 } });
+  await receive(page, { type: "runCommand", name: "editor.cheatSheetSlash" });
+  const sheet = page.getByRole("dialog", { name: "Slash Menu Cheat Sheet" });
+  await sheet.getByRole("searchbox", { name: "Filter" }).fill("calc");
+  const row = sheet.locator(".cheat-row").first();
+  await expect(row.locator(".cheat-said")).toHaveText("/calc block");
+  await expect(row.locator(".cheat-gives")).toHaveText("```calc\n…\n```");
+});

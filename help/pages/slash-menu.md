@@ -9,6 +9,8 @@ summary: Insert blocks from the slash menu, expand your own snippets with Tab, a
 
 Type `/` to put in a block without remembering its Markdown. Snippets put in text you type often, with fields you fill in by pressing Tab. Templates give a new note its starting text.
 
+In Margin 0.1.6 and later, press ⇧⌘P and choose Slash Menu Cheat Sheet for every row and what it puts in.
+
 ## Insert a block from the slash menu
 
 1. Type `/` at the start of a line, or after a space, in ordinary text.
