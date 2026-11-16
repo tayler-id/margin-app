@@ -113,6 +113,9 @@ final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "⌃⌥N opened the panel again")
         app.typeKey(.escape, modifierFlags: [])
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "Esc cleared the search, then closed the panel")
+        sleep(1)
+        XCTAssertTrue(app.panel.exists, "Esc cleared the search and left the window open (M40.1)")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "⌘W closed the window")
     }
 }

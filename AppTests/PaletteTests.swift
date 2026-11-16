@@ -27,7 +27,7 @@ final class PaletteTests: XCTestCase {
         panel.orderOut = { _ in }
         panel.activate = {}
         panel.yieldFocus = {}
-        panel.open(below: nil)
+        panel.open()
         addTeardownBlock { await panel.close().value }
         return panel
     }
@@ -125,7 +125,7 @@ final class PaletteTests: XCTestCase {
         panel.giveKeysToPalette(page)
         await panel.close().value
         XCTAssertEqual(told, 1)
-        panel.open(below: nil)
+        panel.open()
         await panel.close().value
         XCTAssertEqual(told, 1, "a close with no palette open says nothing")
     }

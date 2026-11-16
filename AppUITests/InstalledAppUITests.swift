@@ -19,6 +19,9 @@ final class InstalledAppUITests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
         item.click()
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "and closed again")
+        sleep(1)
+        XCTAssertTrue(app.panel.exists, "a second click leaves the window open (M40.1)")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "and ⌘W closed it")
     }
 }

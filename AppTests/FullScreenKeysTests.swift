@@ -21,7 +21,7 @@ final class FullScreenKeysTests: XCTestCase {
         panel.orderOut = { _ in }
         panel.activate = {}
         panel.yieldFocus = {}
-        panel.open(below: nil)
+        panel.open()
         panel.panel.setFrame(resting, display: false)
         addTeardownBlock { await panel.close().value }
         return panel
@@ -63,7 +63,7 @@ final class FullScreenKeysTests: XCTestCase {
         panel.toggleExpanded()
         await panel.close().value
         XCTAssertEqual(told, [true, false, true, false])
-        panel.open(below: nil)
+        panel.open()
         await panel.close().value
         XCTAssertEqual(told.count, 4, "closing a panel that was not full says nothing")
     }
@@ -74,7 +74,7 @@ final class FullScreenKeysTests: XCTestCase {
         let panel = openPanel()
         panel.toggleExpanded()
         await panel.close().value
-        panel.open(below: nil)
+        panel.open()
         XCTAssertEqual(panel.panel.frame.size, resting.size)
         XCTAssertFalse(panel.isExpanded)
     }
@@ -88,7 +88,7 @@ final class FullScreenKeysTests: XCTestCase {
         panel.panel.delegate?.windowDidEndLiveResize?(Notification(name: NSWindow.didEndLiveResizeNotification, object: panel.panel))
         XCTAssertEqual(kept, [])
         await panel.close().value
-        panel.open(below: nil)
+        panel.open()
         XCTAssertEqual(panel.panel.frame.size, resting.size)
     }
 

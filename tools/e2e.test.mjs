@@ -15,9 +15,9 @@ function resolve(only, testsDir) {
 }
 
 test("ONLY resolves to the one class that defines the test", () => {
-  const result = resolve("testStatusItemTogglesPanel");
+  const result = resolve("testStatusItemOpensTheWindowAndLeavesItOpen");
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout, "-only-testing:AppUITests/PanelUITests/testStatusItemTogglesPanel\n");
+  assert.equal(result.stdout, "-only-testing:AppUITests/PanelUITests/testStatusItemOpensTheWindowAndLeavesItOpen\n");
 });
 
 test("ONLY that names a test class runs every test in it", () => {
@@ -51,7 +51,7 @@ test("a run refuses to start under a security prompt, before it builds or quits 
   const dir = mkdtempSync(join(tmpdir(), "margin-prompt-"));
   const check = join(dir, "check");
   writeFileSync(check, "#!/bin/sh\necho 'Automic Vault'\nexit 0\n", { mode: 0o755 });
-  const env = { ...process.env, ONLY: "testStatusItemTogglesPanel", MARGIN_GIT_SHA: "test", E2E_PROMPT_CHECK: check };
+  const env = { ...process.env, ONLY: "testStatusItemOpensTheWindowAndLeavesItOpen", MARGIN_GIT_SHA: "test", E2E_PROMPT_CHECK: check };
   const result = spawnSync(script, [], { env, encoding: "utf8" });
   assert.equal(result.status, 3);
   assert.equal(result.stderr, "e2e: Automic Vault is on screen, so nothing that drives the keyboard runs\n");

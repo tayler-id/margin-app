@@ -1,6 +1,6 @@
 # Margin spec
 
-Margin is a Markdown notebook that lives in the macOS menu bar. Click its icon or press a hotkey, and a panel drops down from the menu bar. Type to find a note or create one, write in any Markdown flavor, see it rendered, and close the panel. Every note is a plain `.md` file in a folder you choose, so Obsidian, git, iCloud Drive and any other editor keep working on the same files.
+Margin is a Markdown notebook that lives in the macOS menu bar. Click its icon or press a hotkey, and its window opens in the middle of the screen. Type to find a note or create one, write in any Markdown flavor, see it rendered, and close the panel. Every note is a plain `.md` file in a folder you choose, so Obsidian, git, iCloud Drive and any other editor keep working on the same files.
 
 This document is the source of truth for what Margin does and how it is built. `docs/PLAN.md` turns it into ordered, checkable work. When the two disagree, fix the plan to match this spec, or change this spec on purpose and log the decision in `docs/trail.tsv`.
 
@@ -12,14 +12,14 @@ The model is Notational Velocity and nvALT. One field both searches and creates.
 
 ## What the user can do
 
-### Open and close the panel
+### Open and close the window
 
-- Left-click the status item to toggle the panel. It drops down directly under the icon, on the display whose menu bar was clicked.
-- Press the global hotkey to toggle the panel from any app. The default is ⌃⌥N. Settings can change it.
-- The panel opens with the search field focused and the last open note visible. The first frame appears within the budget in "Performance budgets".
-- Esc closes the panel, with six exceptions. If the search field has text, Esc clears it first. If the in-note find bar or the outline is open, Esc closes it first. If the `[[` completion list is open, Esc closes the list first. If the shortcut sheet is open, Esc closes the sheet first. If a snippet's fields are live, Esc ends the snippet first (M18.2). If Find References has marked a name's uses, Esc takes the marks away first (M21.2).
-- Clicking outside the panel closes it, unless the panel is pinned. ⌃⌘P or the pin glyph toggles pinning. A pinned panel stays open until Esc, ⌘W, the hotkey or the icon closes it.
-- The panel appears over full-screen apps and on every Space.
+Margin's main window was a panel that dropped down from the menu bar until 2026-11-16, when the owner asked for it to open as Automic Vault does, in the middle of the screen, closing "only when you hit the x" (M40). The code still calls it the panel.
+
+- Left-click the status item, press the global hotkey from any app, click Margin's Dock icon, or open Margin from Applications, and the window opens in the middle of the screen that holds the pointer. When it is open, each of these brings it to the front instead, out of the Dock if it was minimized. None of them closes it. The hotkey's default is ⌃⌥N, and Settings can change it.
+- The window opens with the search field focused and the last open note visible. The first frame appears within the budget in "Performance budgets".
+- The window closes only with its close button or ⌘W. Esc never closes it. It clears a search field that has text, closes the in-note find bar, the outline, the `[[` completion list or the shortcut sheet, ends a snippet's live fields (M18.2) and takes away Find References' marks (M21.2), and otherwise does nothing. A click outside the window leaves it open.
+- The window is titled Margin, with the close, minimize and zoom buttons, and the user can drag it by its title bar. It sits among other apps' windows at the normal level, and comes to the Space the user is on, including over a full-screen app.
 - Drag the panel's bottom corners to resize it. Margin remembers the size. Minimum 480 by 360 points. Default 760 by 540.
 - Right-click the status item for a menu with New Note, Open Notes Folder in Finder, Browse Snapshots…, Browse Backups…, Back Up Now, Settings…, Launch at Login, Margin Help, Check for Updates…, and Quit Margin. While an update waits, Update to x.y.z… leads the menu and opens Sparkle's window, which installs it (M39.8). Margin also starts as an ordinary app with a Dock icon, since the menu bar can hide the status item behind the notch, and a click on the icon opens the panel when it is closed and leaves an open one. Settings, General, Show Margin in the Dock turns the icon off and leaves Margin in the menu bar alone (M39.6). The first launch from /Applications turns launch at login on, once, and tries again at the next launch when macOS refused. A registration that waits for approval says to allow Margin in System Settings, under General and then Login Items. Turned off in Settings or the menu, it stays off.
 
@@ -845,15 +845,14 @@ Margin ships outside the App Store as a zip and a Homebrew cask. `make release` 
 
 ### Panel behavior
 
-- `NSPanel` subclass with `canBecomeKey` true, style `.nonactivatingPanel` plus resizable borders, `collectionBehavior` `[.canJoinAllSpaces, .fullScreenAuxiliary]`, level above normal windows.
-- Position is a pure function of the status item button's screen frame, the pointer, the screens' visible frames and the panel size (`PanelPosition.frame`). The panel's top edge sits 4 points under the menu bar, centered on the icon, clamped 8 points inside the visible frame, which leaves out the notch and the Dock, and the panel shrinks to fit a screen too small for it. With no icon on screen, as after the hotkey or when the menu bar hides the icon, it centers on the screen with the pointer. Table tests cover a notched MacBook display, an external display, a display arranged above the main one, an icon near either edge, a Dock on the left and a small screen.
-- The hotkey opens the panel on the screen that holds the mouse pointer.
+- `NSPanel` subclass with `canBecomeKey` true, style `.titled`, `.closable`, `.miniaturizable` and `.resizable` and no longer `.nonactivatingPanel`, level `.normal`, `collectionBehavior` `[.moveToActiveSpace, .fullScreenAuxiliary]` (M40.1). Its delegate answers `windowShouldClose` with false and runs the controller's close, so the close button flushes the open note as ⌘W does.
+- Position is a pure function of the pointer, the screens' visible frames and the window size (`PanelPosition.frame` with no anchor): the window centers on the screen that holds the pointer, clamped 8 points inside the visible frame, which leaves out the notch and the Dock, and shrinks to fit a screen too small for it. Each opening from closed centers it again. Table tests cover a notched MacBook display, an external display, a display arranged above the main one, a Dock on the left and a small screen. The status item's anchor is no longer read.
 - Opening the panel makes Margin the active app, so dictation, the emoji picker and Writing Tools reach it. Closing it hides Margin, so the app the user was in comes back to the front, unless another Margin window such as Settings is open.
 - Globe-F, ⌃⌘F and ⌘⇧F set the panel to its screen's visible frame and remember the frame it left, and the same keys put it back. While the panel fills the screen its text fills the width, with no line width limit, and the limit kept in Settings comes back with the panel. While the panel is open, a local key monitor takes all three keys ahead of the page and the menus, and a held key toggles once. The Window menu holds Enter Full Screen on ⌃⌘F and a hidden item on Globe-F, since macOS does not turn Globe-F into ⌃⌘F for this panel. The menu bar never shows for a menu bar app, so the note menu holds Enter Full Screen too. Each item reads Exit Full Screen meanwhile. Closing the panel forgets the expanded state, and it opens next at the size it left. A drag while full keeps nothing. The `panel` log category records which key or menu fired and the frame that resulted.
-- `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this.
+- `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this. With Show Margin in the Dock on, which is the default (M39.6), Margin runs as a regular app, so these menus, Margin, Edit, Note, View, Window and Help, show at the left of the menu bar while its window is in front, as they do for Margin Help (M40.1). With it off, Margin is an accessory app, and macOS shows no menu bar for it.
 - Open and close animate with a short fade and 4-point slide (`PanelMotion`), 0.15 s in and 0.12 s out, skipped when Reduce Motion is on. The panel's content is an `NSVisualEffectView` behind the window, and the window itself is clear.
-- Closing the panel flushes the open note before it orders out, waiting at most 200 ms. A page that has not answered by then keeps flushing after the panel is gone, up to 2 s a step, so a stuck web view never keeps the panel on screen.
-- A click in another app closes the panel unless it is pinned. ⌃⌘P or the pin glyph beside the search field pins it; the glyph is filled and in the label color while pinned. ⌘W closes the panel, and Esc that neither the search field nor the page takes closes it.
+- Closing the window flushes the open note before it orders out, waiting at most 200 ms. A page that has not answered by then keeps flushing after the panel is gone, up to 2 s a step, so a stuck web view never keeps the panel on screen.
+- No click outside the window closes it, so Margin watches no clicks in other apps. ⌃⌘P or the pin glyph beside the search field pins it; the glyph is filled and in the label color while pinned. ⌘W and the close button close it, and Esc that neither the search field nor the page takes does nothing.
 - The panel opens at the size the user last resized it to, never under its minimum. Debug runs with `-MarginNotesRoot`, as tests and `make shot` use, remember a resize only while they run.
 
 ### Panel anatomy

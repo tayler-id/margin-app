@@ -9,7 +9,7 @@ final class PanelFocusUITests: XCTestCase {
     }
 
     @MainActor
-    func testMarginIsInFrontWhileThePanelIsOpenAndFinderIsAfterEsc() throws {
+    func testMarginIsInFrontWhileTheWindowIsOpenAndFinderIsAfterCommandW() throws {
         let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())])
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         finder.activate()
@@ -17,8 +17,8 @@ final class PanelFocusUITests: XCTestCase {
         finder.typeKey("n", modifierFlags: [.control, .option])
         XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "⌃⌥N opened the panel over Finder")
         XCTAssertTrue(front("com.tayler.margin"), "Margin is the active app while the panel is open")
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "Esc closed the panel")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "⌘W closed the window, which Esc no longer does (M40.1)")
         XCTAssertTrue(front("com.apple.finder"), "Finder is in front again")
     }
 
@@ -57,8 +57,8 @@ final class PanelFocusUITests: XCTestCase {
         app.typeKey("f", modifierFlags: flags)
         XCTAssertEqual(wait(panel, toBe: resting.size), resting.size, "\(name) again put the panel back")
         XCTAssertEqual(panel.frame, resting, "where it was")
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "Esc closed the panel")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "⌘W closed the window")
     }
 
     /// The panel's size once it reaches `size`, or its last size after two seconds.

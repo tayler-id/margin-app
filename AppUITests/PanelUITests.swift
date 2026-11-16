@@ -13,7 +13,7 @@ final class PanelUITests: XCTestCase {
     }
 
     @MainActor
-    func testStatusItemTogglesPanel() throws {
+    func testStatusItemOpensTheWindowAndLeavesItOpen() throws {
         let app = try launchMargin()
         let statusItem = app.statusItems["MarginStatusItem"]
         let panel = app.panel
@@ -22,9 +22,12 @@ final class PanelUITests: XCTestCase {
         app.typeText("focus")
         XCTAssertEqual(app.searchFields["SearchField"].value as? String, "focus", "search field has focus when the panel opens")
         statusItem.click()
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 2), "second click closes the panel")
+        sleep(1)
+        XCTAssertTrue(panel.exists, "a second click leaves the window open (M40.1)")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 2), "⌘W closes it")
         statusItem.click()
-        XCTAssertTrue(panel.waitForExistence(timeout: 2), "third click opens it again")
+        XCTAssertTrue(panel.waitForExistence(timeout: 2), "the next click opens it again")
     }
 
     @MainActor

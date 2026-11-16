@@ -18,7 +18,7 @@ import OSLog
     private let databases: DatabaseController
     /// The panel probe's hook, so Debug and Release share one status item click handler.
     private var willToggleFromStatusItem: (() -> Void)?
-    private lazy var hotkey = Hotkey { [weak self] in self?.panel.toggle(below: nil) }
+    private lazy var hotkey = Hotkey { [weak self] in self?.panel.show() }
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
     private var statusMenu: NSMenu?
@@ -123,9 +123,9 @@ import OSLog
         model.closeAgents()
     }
 
-    /// A click on Margin's Dock icon opens the panel (M39.6).
+    /// A click on Margin's Dock icon opens its window, or brings an open one to the front (M39.6, M40.1).
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        panel.showFromDock(below: statusItem?.anchor)
+        panel.show()
         return false
     }
 
@@ -146,9 +146,9 @@ import OSLog
         }
         editor.onInstallUpdate = { [weak self] in self?.updates.checkForUpdates(nil) }
         if checksForUpdates { updates.start() }
-        statusItem = StatusItemController(menu: statusMenu) { [weak self] anchor in
+        statusItem = StatusItemController(menu: statusMenu) { [weak self] _ in
             self?.willToggleFromStatusItem?()
-            self?.panel.toggle(below: anchor)
+            self?.panel.show()
         }
         LoginItemDefault.applyOnce(to: loginItem, settings: settings, bundle: Bundle.main.bundleURL)
         if let system = loginItem as? SystemLoginItem {
@@ -184,7 +184,7 @@ import OSLog
                 if let mode = self?.launchOptions.mode { await self?.model.setMode(mode) }
                 if self?.launchOptions.showMarks == true { await self?.model.toggleHideSyntax() }
                 if self?.launchOptions.withoutMarks == true { await self?.model.toggleEditWithoutMarks() }
-                self?.panel.open(below: self?.statusItem?.anchor)
+                self?.panel.open()
                 if let text = self?.launchOptions.search {
                     self?.panel.searchField.stringValue = text
                     await self?.model.search(text)
@@ -258,7 +258,7 @@ import OSLog
         for command in urls.compactMap(DebugCommand.init(url:)) {
             switch command {
             case .toggle:
-                panel.toggle(below: statusItem?.anchor)
+                panel.toggle()
             case .open(let path):
                 Task { [model] in await model.open(NoteID(relativePath: path.precomposedStringWithCanonicalMapping)) }
             case .help(let slug):
@@ -382,7 +382,7 @@ import OSLog
         connectSearch(model: model, field: panel.searchField, list: list, folders: folderColumn, focusEditor: { [panel, editor] in
             panel.panel.makeFirstResponder(editor.webView)
             _ = try? await editor.send(.runCommand(RunCommand(name: "focus")))
-        }, closePanel: { [panel] in panel.close() }, askToUpdateLinks: { [panel] renamed in
+        }, askToUpdateLinks: { [panel] renamed in
             await LinkUpdateAlert.ask(renamed, over: panel.panel)
         }, noteChanged: { [model, panel] in showOpenNote(model, in: panel) })
         connectHeader(model: model, panel: panel, list: list, field: panel.searchField) { [weak self] action in
@@ -506,7 +506,7 @@ import OSLog
             }
         )
         firstRunView = view
-        panel.askOnFirstRun(view, below: statusItem?.anchor)
+        panel.askOnFirstRun(view)
     }
 
     private func pickFolder() -> URL? {
@@ -752,7 +752,7 @@ import OSLog
 
     /// Replaces text across the folder, after a sheet that previews each changed line (M24.20).
     @objc func replaceInNotes(_ sender: Any?) {
-        if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+        if !panel.isOpen { panel.open() }
         Task {
             guard let change = await ReplaceSheet.ask(over: panel.panel, preview: { [model] find, replacement, pattern in await model.replacePreview(find, with: replacement, pattern: pattern) }) else { return }
             await applyAcrossNotes(change, named: ReplaceSheet.text.title)
@@ -760,7 +760,7 @@ import OSLog
     }
 
     private func changeAcrossNotes(_ kind: BulkEditSheet.Kind) {
-        if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+        if !panel.isOpen { panel.open() }
         Task {
             guard let change = await BulkEditSheet.ask(kind, listed: model.results.map(\.id), over: panel.panel, count: { [model] change in await model.notes(for: change).count }) else { return }
             await applyAcrossNotes(change, named: BulkEditSheet.text(kind).title)
@@ -848,7 +848,7 @@ import OSLog
     /// The search field asks for the new note's title. With a template, which the palette's New
     /// Note from Template chose, the note starts from it.
     private func beginNewNote(template: String?) {
-        if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+        if !panel.isOpen { panel.open() }
         list.beginNewNote(in: panel.searchField, template: template)
         panel.focusSearch()
     }
@@ -1203,7 +1203,7 @@ import OSLog
         Task { @MainActor [model, panel, editor] in
             do {
                 let text = try await model.schemaSettings()
-                if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+                if !panel.isOpen { panel.open() }
                 guard let edited = await SchemaSettingsSheet.ask(text, over: panel.panel) else { return }
                 try await model.saveSchemaSettings(edited)
             } catch {
@@ -1234,7 +1234,7 @@ import OSLog
 
     /// Browse Backups… in the status item's menu (M24.271): the panel opens on the page's list.
     @objc func browseBackups(_ sender: Any?) {
-        if !panel.isOpen { panel.open(below: statusItem?.anchor) }
+        if !panel.isOpen { panel.open() }
         Task { _ = try? await editor.send(.runCommand(RunCommand(name: "editor.browseBackups"))) }
     }
 

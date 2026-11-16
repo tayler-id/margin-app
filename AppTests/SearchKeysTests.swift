@@ -74,17 +74,16 @@ final class SearchKeysTests: XCTestCase {
         XCTAssertNil(list.createTitle, "blank search text offers nothing to create")
     }
 
-    func testEscClearsTheSearchFirstThenClosesThePanel() {
+    /// M40.1: Esc clears the search, and Esc on an empty field leaves the window open, which
+    /// closes only with its X or ⌘W.
+    func testEscClearsTheSearchAndLeavesTheWindowOpen() {
         var searched: [String] = []
-        var closed = 0
         list.onSearch = { searched.append($0) }
-        list.onClose = { closed += 1 }
         XCTAssertTrue(press(#selector(NSResponder.cancelOperation(_:))))
         XCTAssertEqual(field.stringValue, "")
         XCTAssertEqual(searched, [""])
-        XCTAssertEqual(closed, 0, "the first Esc only clears")
-        press(#selector(NSResponder.cancelOperation(_:)))
-        XCTAssertEqual(closed, 1)
+        XCTAssertTrue(press(#selector(NSResponder.cancelOperation(_:))), "an Esc on the empty field stops there and reaches no window")
+        XCTAssertEqual(searched, [""])
     }
 
     func testOtherCommandsStayWithTheFieldEditor() {
@@ -176,20 +175,17 @@ final class SearchKeysTests: XCTestCase {
     }
 
     func testEscOrLeavingTheFieldAfterCommandNGoesBackToSearching() {
-        var closed = 0
-        list.onClose = { closed += 1 }
         field.placeholderString = "Search or create"
         list.beginNewNote(in: field)
         XCTAssertEqual(field.placeholderString, "Title for new note")
         press(#selector(NSResponder.cancelOperation(_:)))
         XCTAssertEqual(field.placeholderString, "Search or create")
-        XCTAssertEqual(closed, 0, "Esc on the empty field ends the new note and leaves the panel open")
         list.beginNewNote(in: field)
         list.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification, object: field))
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
         XCTAssertEqual(field.placeholderString, "Search or create")
-        press(#selector(NSResponder.cancelOperation(_:)))
-        XCTAssertEqual(closed, 1, "and the next Esc closes as usual")
+        XCTAssertTrue(press(#selector(NSResponder.cancelOperation(_:))), "and the next Esc stops at the search field, which leaves the window open")
+        XCTAssertEqual(field.placeholderString, "Search or create")
     }
 
     func testCommandNIsAMenuKey() throws {
@@ -220,15 +216,13 @@ final class SearchKeysTests: XCTestCase {
 
     func testEscCancelsARenameAndBringsTheSearchBack() {
         var renamed: [String] = []
-        var closed = 0
         list.onRename = { renamed.append("\($0.relativePath) \($1)") }
-        list.onClose = { closed += 1 }
         list.select(groceries.id)
         list.beginRename(in: field)
         field.stringValue = "Shopping"
         press(#selector(NSResponder.cancelOperation(_:)))
         XCTAssertEqual(renamed, [])
-        XCTAssertEqual([field.stringValue, String(closed)], ["gro", "0"])
+        XCTAssertEqual(field.stringValue, "gro")
     }
 
     func testDoubleClickingARowRenamesThatNote() {

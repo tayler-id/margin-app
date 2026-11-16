@@ -6,7 +6,7 @@ import AppKit
 /// rename that leaves links to the old title asks `askToUpdateLinks` before it changes them.
 @MainActor func connectSearch(
     model: AppModel, field: NSSearchField, list: NoteListController, folders: FolderColumn? = nil,
-    focusEditor: @escaping @MainActor () async -> Void = {}, closePanel: @escaping @MainActor () -> Void = {},
+    focusEditor: @escaping @MainActor () async -> Void = {},
     askToUpdateLinks: @escaping @MainActor (AppModel.Renamed) async -> Bool = { _ in false },
     noteChanged: @escaping @MainActor () -> Void = {}
 ) {
@@ -32,7 +32,6 @@ import AppKit
             await focusEditor()
         }
     }
-    list.onClose = closePanel
     list.searchField = field
     list.onRename = { [weak model] id, title in
         Task {

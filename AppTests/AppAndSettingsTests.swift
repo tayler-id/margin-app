@@ -128,7 +128,7 @@ final class AppAndSettingsTests: XCTestCase {
         panel.visible = { true }
         panel.beforeClose = { try? await Task.sleep(for: .milliseconds(100)) }
         panel.close()
-        panel.toggle(below: nil)
+        panel.show()
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertEqual([presented, orderedOut], [1, 0])
     }
@@ -162,7 +162,7 @@ final class AppAndSettingsTests: XCTestCase {
         let panel = panelOffScreen()
         panel.present = { _ in }
         panel.orderOut = { _ in }
-        panel.open(below: nil)
+        panel.open()
         let page = NSTextView()
         panel.panel.contentView?.addSubview(page)
         panel.focusSearch()

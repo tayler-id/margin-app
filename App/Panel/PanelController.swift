@@ -16,12 +16,9 @@ final class MarginPanel: NSPanel {
         return super.makeFirstResponder(responder)
     }
 
-    /// Esc that nothing inside the panel took: the search field and the page each handle their own first.
-    var onCancel: (() -> Void)?
-
-    override func cancelOperation(_ sender: Any?) {
-        onCancel?()
-    }
+    /// Esc that nothing inside the window took does nothing. The owner asked on 2026-11-16 for a
+    /// window that closes only with its X or ⌘W (M40.1).
+    override func cancelOperation(_ sender: Any?) {}
 
     /// Enter Full Screen from the Window menu. The panel grows to fill the screen instead of taking
     /// a full screen Space of its own.
@@ -40,12 +37,21 @@ final class MarginPanel: NSPanel {
     }
 }
 
-/// Ends a panel resize by keeping the new size.
-private final class ResizeWatcher: NSObject, NSWindowDelegate {
+/// Keeps a resize's new size, and sends the close button through the controller's close, which
+/// flushes the open note first. AppKit closing the window itself would skip the flush (M40.1).
+private final class WindowWatcher: NSObject, NSWindowDelegate {
     let ended: @MainActor () -> Void
-    init(ended: @escaping @MainActor () -> Void) { self.ended = ended }
+    let closeRequested: @MainActor () -> Void
+    init(ended: @escaping @MainActor () -> Void, closeRequested: @escaping @MainActor () -> Void) {
+        self.ended = ended
+        self.closeRequested = closeRequested
+    }
     func windowDidEndLiveResize(_ notification: Notification) {
         MainActor.assumeIsolated { ended() }
+    }
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        MainActor.assumeIsolated { closeRequested() }
+        return false
     }
 }
 
@@ -141,24 +147,22 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         foldersWidth = folders.widthAnchor.constraint(equalToConstant: 0)
         panel = MarginPanel(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
-            styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        panel.isMovable = false
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        // A window in the middle of the screen, as Automic Vault opens, among the user's other
+        // windows and on the Space they are on (M40.1).
+        panel.title = "Margin"
+        panel.isMovable = true
+        panel.level = .normal
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .none
         panel.isReleasedWhenClosed = false
         panel.contentMinSize = Self.minimumSize
         panel.setAccessibilityIdentifier("MarginPanel")
         panel.setAccessibilityLabel("Margin")
-        panel.standardWindowButton(.closeButton)?.isHidden = true
-        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
-        panel.standardWindowButton(.zoomButton)?.isHidden = true
 
         pinButton.isBordered = false
         pinButton.setButtonType(.toggle)
@@ -241,47 +245,19 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         togglePin()
         pinButton.target = self
         pinButton.action = #selector(pinClicked)
-        panel.onCancel = { [weak self] in self?.close() }
         panel.onToggleFullScreen = { [weak self] in self?.toggleExpanded() }
         panel.isExpanded = { [weak self] in self?.isExpanded ?? false }
-        let watcher = ResizeWatcher { [weak self] in
+        let watcher = WindowWatcher(ended: { [weak self] in
             guard let self, !isExpanded else { return }
             rememberedSize = panel.frame.size
             endedResize()
-        }
+        }, closeRequested: { [weak self] in self?.close() })
         resizeWatcher = watcher
         panel.delegate = watcher
     }
 
     @objc private func pinClicked() {
         togglePin()
-    }
-
-    /// A click in another app closes the panel unless it is pinned. Clicks in Margin, such as on
-    /// the status item, are not seen here.
-    private func watchOutsideClicks() {
-        guard outsideClicks == nil else { return }
-        outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] event in
-            let window = event.windowNumber
-            Task { @MainActor in
-                guard let self, self.isOpen, self.closesOnOutsideClick else { return }
-                guard Self.closes(onClickInWindow: window, ownWindows: NSApp.windows.map(\.windowNumber)) else { return }
-                log.notice("a click outside Margin closed the panel")
-                self.close()
-            }
-        }
-    }
-
-    /// Whether a click the global monitor reports in window `number` closes the panel. The system
-    /// can report a click in a window of Margin's own, such as a sheet on the panel, and that one
-    /// is not outside.
-    static func closes(onClickInWindow number: Int, ownWindows: [Int]) -> Bool {
-        !ownWindows.contains(number)
-    }
-
-    private func stopWatchingOutsideClicks() {
-        if let outsideClicks { NSEvent.removeMonitor(outsideClicks) }
-        outsideClicks = nil
     }
 
     /// A panel that is closing counts as closed, so the hotkey pressed during the flush and the
@@ -335,9 +311,6 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     let pinButton = NSButton()
     private(set) var isPinned = false
 
-    /// A pinned panel stays open when the user clicks outside it.
-    var closesOnOutsideClick: Bool { !isPinned }
-
     func togglePin() {
         isPinned.toggle()
         pinButton.state = isPinned ? .on : .off
@@ -349,7 +322,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
 
     /// Keeps the size the user resized the panel to.
     var rememberSize: ((CGSize) -> Void)?
-    private var resizeWatcher: ResizeWatcher?
+    private var resizeWatcher: WindowWatcher?
 
     func endedResize() {
         rememberSize?(panel.frame.size)
@@ -363,7 +336,6 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
 
     /// Set from the kept size at launch, and on each resize.
     var rememberedSize: CGSize?
-    private var outsideClicks: Any?
 
     /// The editor header shows `note`, and goes away with no note open, which gives the editor its height.
     func showHeader(_ note: NoteMeta?, pinned: Bool) {
@@ -379,15 +351,10 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
 
     /// Shows `view` where the editor sits until showEditor() is called.
-    /// A click on the Dock icon opens the panel when it is closed (M39.6).
-    func showFromDock(below anchor: NSRect?) {
-        if !isOpen { open(below: anchor) }
-    }
-
-    /// Puts the folder question in the panel and opens the panel to ask it, when it is not open.
-    func askOnFirstRun(_ view: NSView, below anchor: NSRect?) {
+    /// Puts the folder question in the window and opens the window to ask it, when it is not open.
+    func askOnFirstRun(_ view: NSView) {
         showFirstRun(view)
-        if !isOpen { open(below: anchor) }
+        if !isOpen { open() }
     }
 
     func showFirstRun(_ view: NSView) {
@@ -568,17 +535,28 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         searchField.currentEditor()?.selectAll(nil)
     }
 
-    func toggle(below anchor: NSRect?) {
-        if isOpen { close() } else { open(below: anchor) }
+    /// ⌃⌥N, the status item and the Dock: a closed window opens, and an open one comes to the
+    /// front, out of the Dock when it was minimized. None of them closes it (M40.1).
+    func show() {
+        guard isOpen else { return open() }
+        if panel.isMiniaturized { panel.deminiaturize(nil) }
+        activate()
+        present(panel)
     }
 
-    func open(below anchor: NSRect?) {
+    /// Opens a closed window and closes an open one, for the debug `margin://toggle` the e2e tests send.
+    func toggle() {
+        if isOpen { close() } else { open() }
+    }
+
+    /// Opens the window in the middle of the screen the pointer is on, at the size it was left.
+    func open() {
         // A close under way leaves the panel where it is.
         closing?.done = true
         closing = nil
         panel.openings += 1
         let screens = NSScreen.screens.map { ScreenGeometry(frame: $0.frame, visibleFrame: $0.visibleFrame) }
-        let frame = PanelPosition.frame(size: Self.openingSize(remembered: rememberedSize ?? panel.frame.size), anchor: anchor, pointer: NSEvent.mouseLocation, screens: screens)
+        let frame = PanelPosition.frame(size: Self.openingSize(remembered: rememberedSize ?? panel.frame.size), anchor: nil, pointer: NSEvent.mouseLocation, screens: screens)
         if frame == nil { panel.center() }
         let resting = frame ?? panel.frame
         let step = PanelMotion.opening(to: resting, reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
@@ -595,7 +573,6 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             }
         }
         panel.makeFirstResponder(searchField)
-        watchOutsideClicks()
         watchFullScreenKeys()
         onOpened?(panel, searchField.currentEditor() != nil)
     }
@@ -718,7 +695,6 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         let leave = { @MainActor [weak self] in
             guard let self, !gone.done else { return }
             gone.done = true
-            stopWatchingOutsideClicks()
             stopWatchingFullScreenKeys()
             expandedFrom = nil
             if beforePalette != nil {

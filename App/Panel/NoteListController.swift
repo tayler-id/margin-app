@@ -64,8 +64,6 @@ import AppKit
     var onRename: ((NoteID, String) -> Void)?
     /// The search field, which a double-click on a row fills with that note's title to rename.
     weak var searchField: NSSearchField?
-    /// Called when Esc arrives with an empty search field.
-    var onClose: (() -> Void)?
     /// The search text the Create row offers, nil when the list has no Create row.
     private(set) var createTitle: String?
     /// What the search field is for: searching, a title for ⌘N, or a new title for ⌘R. ⌘N and ⌘R
@@ -542,9 +540,8 @@ extension NoteListController: NSSearchFieldDelegate {
             case .rename:
                 endFieldMode(in: field)
             case .search:
-                if field.stringValue.isEmpty {
-                    onClose?()
-                } else {
+                // Esc on an empty field does nothing more, since the window closes only with its X or ⌘W (M40.1).
+                if !field.stringValue.isEmpty {
                     field.stringValue = ""
                     onSearch?("")
                 }

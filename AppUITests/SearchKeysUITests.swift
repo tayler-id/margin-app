@@ -160,7 +160,7 @@ final class SearchKeysUITests: XCTestCase {
     }
 
     @MainActor
-    func testEscClearsTheSearchThenClosesThePanel() throws {
+    func testEscClearsTheSearchAndLeavesTheWindowOpen() throws {
         let app = try launchMargin(notes: notes)
         _ = openPanel(app)
         let search = app.searchFields["SearchField"]
@@ -170,7 +170,8 @@ final class SearchKeysUITests: XCTestCase {
         XCTAssertNotEqual(search.value as? String, "ap", "the first Esc clears the search")
         XCTAssertTrue(app.panel.exists, "and leaves the panel open")
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 5), "the second Esc closes the panel")
+        sleep(1)
+        XCTAssertTrue(app.panel.exists, "the second Esc leaves the window open (M40.1)")
     }
 
     @MainActor

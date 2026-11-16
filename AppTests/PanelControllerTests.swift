@@ -160,31 +160,72 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(order, ["flush", "order out"])
     }
 
-    func testPinningKeepsThePanelOpenOnAnOutsideClickAndShowsInTheGlyph() {
+    func testPinningShowsInTheGlyph() {
         let panel = PanelController(editor: NSView())
-        XCTAssertTrue(panel.closesOnOutsideClick)
         panel.togglePin()
-        XCTAssertFalse(panel.closesOnOutsideClick)
         XCTAssertEqual(panel.pinButton.state, .on)
         XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Unpin panel")
         panel.togglePin()
-        XCTAssertTrue(panel.closesOnOutsideClick)
+        XCTAssertEqual(panel.pinButton.state, .off)
         XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Pin panel")
     }
 
-    /// A click in the Rename Tag sheet's field reached the outside-click monitor as a click in the
-    /// sheet's own window, and closed the panel and the sheet with it (M28.9's e2e test).
-    func testAClickInAWindowOfMarginsOwnIsNotOutside() {
-        XCTAssertEqual([7, 9].map { PanelController.closes(onClickInWindow: $0, ownWindows: [3, 7]) }, [false, true])
+    /// M40.1: the owner asked on 2026-11-16 for Margin to open like Automic Vault, a window in the
+    /// middle of the screen with its own X. It sits among other windows, so it is no floating panel.
+    func testTheWindowIsTitledWithItsOwnButtonsAndSitsAmongOtherWindows() {
+        let window = PanelController(editor: NSView()).panel
+        XCTAssertEqual(window.styleMask.intersection([.titled, .closable, .miniaturizable, .resizable, .nonactivatingPanel]), [.titled, .closable, .miniaturizable, .resizable])
+        XCTAssertEqual(window.level, .normal)
+        XCTAssertTrue(window.isMovable)
+        XCTAssertEqual(window.title, "Margin")
+        XCTAssertEqual([NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].map { window.standardWindowButton($0)?.isHidden }, [false, false, false])
     }
 
-    func testEscThatReachesThePanelClosesIt() async throws {
+    /// M40.1: the window comes to the Space the user is on, and over a full-screen app.
+    func testTheWindowJoinsTheActiveSpaceAndFullScreenApps() {
+        let behavior = PanelController(editor: NSView()).panel.collectionBehavior
+        XCTAssertEqual(behavior.intersection([.moveToActiveSpace, .canJoinAllSpaces, .fullScreenAuxiliary]), [.moveToActiveSpace, .fullScreenAuxiliary])
+    }
+
+    /// M40.1: the owner said the window "only closes when you hit the x", so Esc leaves it open.
+    func testEscThatReachesTheWindowLeavesItOpen() async throws {
         let panel = PanelController(editor: NSView())
         var closed = 0
         panel.orderOut = { _ in closed += 1 }
         panel.panel.cancelOperation(nil)
         try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(closed, 1)
+        XCTAssertEqual(closed, 0)
+    }
+
+    /// M40.1: ⌃⌥N, the status item and the Dock open a closed window and bring an open one to the
+    /// front. None of them closes it.
+    func testShowOpensAClosedWindowAndBringsAnOpenOneForward() async throws {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var shown = false
+        var calls: [String] = []
+        panel.present = { _ in
+            shown = true
+            calls.append("present")
+        }
+        panel.activate = { calls.append("activate") }
+        panel.orderOut = { _ in calls.append("order out") }
+        panel.visible = { shown }
+        panel.show()
+        panel.show()
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(calls, ["activate", "present", "activate", "present"])
+    }
+
+    /// M40.1: the close button and ⌘W close the window through the same flush as before, and AppKit
+    /// never closes it on its own, which would skip the flush.
+    func testTheCloseButtonClosesTheWindowThroughTheFlush() async throws {
+        let panel = PanelController(editor: NSView())
+        var calls: [String] = []
+        panel.beforeClose = { calls.append("flush") }
+        panel.orderOut = { _ in calls.append("order out") }
+        panel.panel.performClose(nil)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(calls, ["flush", "order out"])
     }
 
     func testTheSizeAUserResizesToIsKeptAndOpensNextTimeNoSmallerThanTheMinimum() throws {
@@ -204,12 +245,6 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(AppSettings(defaults: defaults).panelSize, CGSize(width: 820, height: 610))
     }
 
-    func testThePanelJoinsEverySpaceAndFullScreenApps() {
-        let panel = PanelController(editor: NSView())
-        XCTAssertTrue(panel.panel.collectionBehavior.contains(.canJoinAllSpaces))
-        XCTAssertTrue(panel.panel.collectionBehavior.contains(.fullScreenAuxiliary))
-    }
-
     /// The panel makes Margin the active app as it opens, so dictation reaches it, and gives focus
     /// back as it closes (M11.6).
     func testOpeningActivatesMarginAndClosingGivesFocusBack() async {
@@ -219,7 +254,7 @@ final class PanelControllerTests: XCTestCase {
         panel.activate = { calls.append("activate") }
         panel.yieldFocus = { calls.append("yield") }
         panel.orderOut = { _ in calls.append("order out") }
-        panel.open(below: nil)
+        panel.open()
         await panel.close().value
         XCTAssertEqual(calls, ["activate", "present", "order out", "yield"])
     }
@@ -231,7 +266,7 @@ final class PanelControllerTests: XCTestCase {
         var calls: [String] = []
         panel.present = { _ in calls.append("present") }
         panel.activate = { calls.append("activate") }
-        panel.askOnFirstRun(NSView(), below: nil)
+        panel.askOnFirstRun(NSView())
         XCTAssertEqual(calls, ["activate", "present"])
     }
 
@@ -245,24 +280,8 @@ final class PanelControllerTests: XCTestCase {
         }
         panel.activate = { calls.append("activate") }
         panel.visible = { shown }
-        panel.open(below: nil)
-        panel.askOnFirstRun(NSView(), below: nil)
-        XCTAssertEqual(calls, ["activate", "present"])
-    }
-
-    /// M39.6: a click on Margin's Dock icon opens the panel, and leaves an open one as it is.
-    func testTheDockIconOpensAClosedPanelAndLeavesAnOpenOne() {
-        let panel = PanelController(editor: NSView(), list: NSView())
-        var shown = false
-        var calls: [String] = []
-        panel.present = { _ in
-            shown = true
-            calls.append("present")
-        }
-        panel.activate = { calls.append("activate") }
-        panel.visible = { shown }
-        panel.showFromDock(below: nil)
-        panel.showFromDock(below: nil)
+        panel.open()
+        panel.askOnFirstRun(NSView())
         XCTAssertEqual(calls, ["activate", "present"])
     }
 

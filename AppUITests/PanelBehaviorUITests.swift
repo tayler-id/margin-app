@@ -1,6 +1,6 @@
 import XCTest
 
-/// The panel in the real menu bar: outside clicks, the pin, ⌘W, Esc from the editor, and the size it reopens at.
+/// Margin's window on the real screen: an outside click, ⌘W, the close button, Esc from the editor, and the size it reopens at (M40.1).
 final class PanelBehaviorUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -19,36 +19,32 @@ final class PanelBehaviorUITests: XCTestCase {
     }
 
     @MainActor
-    func testAnOutsideClickClosesTheUnpinnedPanelButNotAPinnedOne() throws {
+    func testAnOutsideClickLeavesTheWindowOpen() throws {
         let app = try launchMargin(notes: [(path: "A.md", text: "alpha\n", modified: Date())])
         openPanel(app)
         clickOutside(app)
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "an outside click closed the panel")
-
-        openPanel(app)
-        // A toggle button can read as a checkbox to accessibility, so the glyph is found by its identifier alone.
-        app.panel.descendants(matching: .any)["PinButton"].firstMatch.click()
-        clickOutside(app)
         sleep(1)
-        XCTAssertTrue(app.panel.exists, "a pinned panel stays open")
-        app.typeKey("p", modifierFlags: [.command, .control])
-        clickOutside(app)
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "⌃⌘P unpinned it")
+        XCTAssertTrue(app.panel.exists, "an outside click leaves the window open")
     }
 
     @MainActor
-    func testCommandWAndEscFromTheEditorCloseThePanel() throws {
+    func testCommandWAndTheCloseButtonCloseTheWindowAndEscLeavesItOpen() throws {
         let app = try launchMargin(notes: [(path: "A.md", text: "alpha\n", modified: Date())])
         openPanel(app)
         app.typeKey("w", modifierFlags: .command)
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "⌘W closed the panel")
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "⌘W closed the window")
+
+        openPanel(app)
+        app.panel.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "the close button closed the window")
 
         openPanel(app)
         let editor = app.webViews.firstMatch.textViews.firstMatch
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         editor.click()
         editor.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "Esc in the editor, with nothing open in the page, closed the panel")
+        sleep(1)
+        XCTAssertTrue(app.panel.exists, "Esc in the editor leaves the window open")
     }
 
     @MainActor
