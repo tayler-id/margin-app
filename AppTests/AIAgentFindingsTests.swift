@@ -125,6 +125,10 @@ final class AIAgentModelTests: XCTestCase {
 
     /// M26-P3-3: a folder opened again while its index still built started a second index on the same file.
     func testASecondBuildWaitsForTheOneBeforeIt() async throws {
+        // The gate holds an embedding until release(). A folder delivery that needed the held index
+        // kept the second choose waiting on it, so the test hung under load. No watcher runs here.
+        await model.stopWatching()
+        model.makeWatcher = { _ in nil }
         let embedder = GateEmbedder()
         model.semanticEmbedder = embedder
         model.semanticFile = root.appendingPathExtension("semantic.plist")
