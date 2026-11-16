@@ -21,12 +21,12 @@ import OSLog
     private lazy var hotkey = Hotkey { [weak self] in self?.panel.show() }
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
-    private var statusMenu: NSMenu?
+    private(set) var statusMenu: NSMenu?
     /// Off in a test or an isolated run, so neither reaches Sparkle's feed (M39.8).
     private let checksForUpdates: Bool
     private let settingsWindow = SettingsWindow(model: SettingsModel())
     private lazy var dock = DockPresence(settings: settings)
-    private let updates = Updates()
+    let updates = Updates()
     private lazy var help = HelpWindow(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
     private let pluginSwitches: PluginSwitches
     private var firstRunView: FirstRunView?
@@ -142,9 +142,9 @@ import OSLog
         updates.onChange = { [weak self] offer in
             guard let self, let menu = self.statusMenu else { return }
             StatusMenu.show(offer, in: menu, target: self)
-            Task { [editor] in _ = try? await editor.send(.updateOffer(UpdateOfferMessage(version: offer?.version))) }
+            panel.titleBar.show(offer)
         }
-        editor.onInstallUpdate = { [weak self] in self?.updates.checkForUpdates(nil) }
+        panel.titleBar.onUpdate = { [weak self] in self?.updates.checkForUpdates(nil) }
         if checksForUpdates { updates.start() }
         statusItem = StatusItemController(menu: statusMenu) { [weak self] _ in
             self?.willToggleFromStatusItem?()
@@ -184,6 +184,7 @@ import OSLog
                 if let mode = self?.launchOptions.mode { await self?.model.setMode(mode) }
                 if self?.launchOptions.showMarks == true { await self?.model.toggleHideSyntax() }
                 if self?.launchOptions.withoutMarks == true { await self?.model.toggleEditWithoutMarks() }
+                if let version = self?.launchOptions.updateOffer { self?.panel.titleBar.show(UpdateOffer(version: version)) }
                 self?.panel.open()
                 if let text = self?.launchOptions.search {
                     self?.panel.searchField.stringValue = text

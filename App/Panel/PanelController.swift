@@ -254,6 +254,7 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
         }, closeRequested: { [weak self] in self?.close() })
         resizeWatcher = watcher
         panel.delegate = watcher
+        _ = titleBar
     }
 
     @objc private func pinClicked() {
@@ -306,6 +307,10 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
     /// How long a close waits for the flush before the panel leaves the screen anyway. A page that
     /// has not answered by then keeps flushing after the panel is gone, up to 2 s a step.
     static let flushWait: Duration = .milliseconds(200)
+
+    /// The version and the update button at the title bar's trailing end (M40.3).
+    lazy var titleBar = TitleBar(window: panel, version: Self.runningVersion)
+    static var runningVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     /// The pin glyph beside the search field. ⌃⌘P toggles it too.
     let pinButton = NSButton()

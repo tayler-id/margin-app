@@ -114,6 +114,8 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginFind"]).find)
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginAIReply", "A reply"]).aiReply, "A reply")
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginAIReply"]).aiReply)
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginUpdateOffer", "0.1.8"]).updateOffer, "0.1.8")
+        XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginUpdateOffer"]).updateOffer)
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginCommand", "outline"]).command, "outline")
         XCTAssertNil(LaunchOptions(arguments: ["Margin"]).command)
         let probes = LaunchOptions(arguments: ["Margin", "-MarginLaunchProbe", "/tmp/launch.json", "-MarginOpenProbe", "/tmp/open.json", "-MarginOpen", "Big.md"])
