@@ -117,9 +117,11 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
   const text = shape?.lands === "title" ? firstWords(masked, titleWords) : masked;
   // New text changes nothing, so only what it adds to its source needs a second look. A title is one line the user reads whole.
   const doc = view.state.doc.toString();
+  const under = below(doc, to);
+  const heading = shape?.heading;
   const landings = {
     over: shape?.check ? { flagsOf: reshapedChanges } : shape?.fills ? { flagsOf: (base: string, insert: string) => filledChanges(base, insert, `${text}\n${detail ?? ""}`) } : {},
-    below: { ...below(doc, to), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
+    below: { ...under, ...(heading === undefined ? {} : { frame: (reply: string) => under.frame(`## ${heading}\n\n${reply}`) }), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
     title: { ...titleLanding(doc), flagsOf: () => [] },
     popover: { ...below(doc, to), flagsOf: () => [], popover: true },
     list: { from: span?.to ?? view.state.selection.main.head, to: span?.to ?? view.state.selection.main.head, frame: () => "", popover: true, onDone: done ?? (command === "ai.checkAgainst" ? showChecks : showFindings), ...(shape?.waiting === undefined ? {} : { waiting: shape.waiting }) },
@@ -139,7 +141,7 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
   const named = new Intl.ListFormat("en-US").format([`this ${scope.name ?? kind}`, ...context.map(({ title }) => title)]);
   const total = context.reduce((sum, row) => sum + row.words, words);
   const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, context, claude)}.` : undefined;
-  view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(check ? { check: (reply: string) => parses(check, reply) } : {}), ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
+  view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(check ? { check: (reply: string) => (shape?.empty !== undefined && reply.trim() === "" ? Promise.resolve(shape.empty) : parses(check, reply)) } : {}), ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
 }
 
@@ -217,8 +219,9 @@ export async function endRun(view: EditorView, end: { run: number; finish: AIFin
     closeProposalIn(view);
     return;
   }
-  const good = !ours || (open.onDone === undefined && (!open.check || (await open.check(open.reply))));
-  view.dispatch({ effects: endProposal.of(good ? end : { ...end, finish: { kind: "failed", reason: "Did not parse" } }) });
+  const verdict = ours && open.onDone === undefined && open.check ? await open.check(open.reply) : true;
+  const good = !ours || (open.onDone === undefined && verdict === true);
+  view.dispatch({ effects: endProposal.of(good ? end : { ...end, finish: { kind: "failed", reason: typeof verdict === "string" ? verdict : "Did not parse" } }) });
 }
 
 /**

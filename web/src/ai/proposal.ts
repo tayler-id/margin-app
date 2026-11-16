@@ -34,8 +34,8 @@ export interface Proposal {
   frame?: (reply: string) => string;
   /** What a hunk must show the user, when it does not rewrite `base`. */
   flagsOf?: (base: string, insert: string) => readonly ProtectedChange[];
-  /** Whether a finished reply has the shape its command promised. */
-  check?: (reply: string) => Promise<boolean>;
+  /** Whether a finished reply has the shape its command promised, or why not when the command has its own words for it. */
+  check?: (reply: string) => Promise<boolean | string>;
   /** Shows the reply beside the text, to read and maybe insert, instead of as a change to review. */
   popover?: boolean;
   /** Takes a finished reply somewhere else, and says whether it could. The raw reply never shows. */
@@ -60,7 +60,7 @@ export interface Proposal {
   editing?: number;
 }
 
-export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean>; popover?: boolean; onDone?: (view: EditorView, reply: string) => boolean; waiting?: string; claude?: AIClaudeState; asking?: string; send?: () => void; fromConnection?: string }>();
+export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean | string>; popover?: boolean; onDone?: (view: EditorView, reply: string) => boolean; waiting?: string; claude?: AIClaudeState; asking?: string; send?: () => void; fromConnection?: string }>();
 export const growProposal = StateEffect.define<{ run: number; text: string }>();
 export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow; usage?: AIUsageRow }>();
 const sendProposal = StateEffect.define<null>();

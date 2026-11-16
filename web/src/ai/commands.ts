@@ -22,6 +22,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("suggestTitle", "Suggest Title"),
   row("proseToTable", "Prose to Table"),
   row("proseToChecklist", "Prose to Checklist"),
+  row("actionItems", "Pull Action Items"),
   row("proseToDiagram", "Prose to Diagram"),
   row("explain", "Explain"),
   row("reviewDraft", "Review Draft"),
@@ -51,6 +52,10 @@ export interface AIShape {
   picked?: true;
   /** What the run's box says while a reply that lands in a list is on its way, when the run reads less than the note. */
   waiting?: string;
+  /** The heading a reply that lands below goes under (M24.49). */
+  heading?: string;
+  /** What the run says when the reply is empty, in place of "Did not parse" (M24.49). */
+  empty?: string;
 }
 
 export const aiShapes: Readonly<Record<string, AIShape>> = {
@@ -61,6 +66,7 @@ export const aiShapes: Readonly<Record<string, AIShape>> = {
   "ai.suggestTitle": { reads: "note", lands: "title" },
   "ai.proseToTable": { lands: "over", check: "table" },
   "ai.proseToChecklist": { lands: "over", check: "checklist" },
+  "ai.actionItems": { reads: "note", lands: "below", check: "checklist", heading: "Action items", empty: "The note holds no action items." },
   "ai.proseToDiagram": { lands: "below", check: "mermaid" },
   "ai.explain": { reads: "block", lands: "popover" },
   "ai.reviewDraft": { reads: "note", lands: "list" },
