@@ -120,3 +120,24 @@ test("without the checksum it asks for make package", () => {
   assert.equal(run.stderr, `cask: there is no ${made.out}/Margin-1.2.3.zip.sha256, so run make package first\n`);
   assert.equal(existsSync(join(made.out, "margin.rb")), false);
 });
+
+// M30.R P1.2: a refused run left the cask an earlier run wrote, which looks current.
+test("a refused run takes away the cask an earlier run left", () => {
+  for (const releases of [undefined, "http://downloads.example.com"]) {
+    const made = setUp();
+    writeFileSync(join(made.out, "Margin-1.2.3.zip"), "another zip\n");
+    writeFileSync(join(made.out, "margin.rb"), "an earlier cask\n");
+    const run = cask(made, releases);
+    assert.equal(run.status, 1);
+    assert.equal(existsSync(join(made.out, "margin.rb")), false, String(releases));
+  }
+});
+
+// M30.R P2.3: PlistBuddy's words for a missing file became the version.
+test("an app with no version is refused by name", () => {
+  const made = setUp();
+  spawnSync("rm", [join(made.app, "Contents/Info.plist")]);
+  const run = cask(made);
+  assert.equal(run.status, 1);
+  assert.equal(run.stderr, "cask: the app's version is missing, not three numbers such as 1.2.3\n");
+});

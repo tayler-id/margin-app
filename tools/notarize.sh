@@ -10,7 +10,7 @@ app="${1:-build/DerivedData/Build/Products/Release/Margin.app}"
 out="${OUT:-build/release}"
 profile=margin-notary
 
-version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2> /dev/null)"
+version="$(tools/app-version.sh "$app" notarize)" || exit 1
 name="Margin-$version.zip"
 if [[ ! -f "$out/$name" ]]; then
   echo "notarize: there is no $out/$name, so run make package first" >&2
@@ -39,11 +39,23 @@ state="$(plutil -extract status raw -o - "$answer" 2> /dev/null)"
 if [[ -n "$id" ]] && ! xcrun notarytool log "$id" --keychain-profile "$profile" "$log" > /dev/null 2>> "$said"; then
   echo "notarize: notarytool could not fetch the log of $id" >&2
 fi
+# No answer means Apple refused nothing, so the zip stays for another try.
+if [[ -z "$state" ]]; then
+  cat "$said" >&2
+  echo "notarize: notarytool gave no answer and exited $submitted, so the zip is kept for another try" >&2
+  exit 1
+fi
 if [[ "$state" != "Accepted" ]]; then
-  fail "Apple answered ${state:-nothing} for $name, notarytool exited $submitted, its log is $log"
+  fail "Apple answered $state for $name, notarytool exited $submitted, its log is $log"
 fi
 
-xcrun stapler staple "$app" || fail "stapler staple exited $? on $app"
+# The submission is notarized whether or not the ticket can be fetched to staple, so the zip stays.
+xcrun stapler staple "$app"
+stapled=$?
+if (( stapled != 0 )); then
+  echo "notarize: stapler staple exited $stapled, so the zip is kept unstapled for another try" >&2
+  exit 1
+fi
 tools/package.sh "$app" > /dev/null || fail "tools/package.sh could not pack the stapled app"
 place="$(mktemp -d -t margin-notarized)"
 trap 'rm -rf "$place"' EXIT

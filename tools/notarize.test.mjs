@@ -48,9 +48,9 @@ function setUp(scenario = {}) {
   mkdirSync(bin);
   const answer = scenario.answer ?? `{"id":"${ID}","status":"Accepted","message":"Processing complete"}`;
   stub(bin, "xcrun", `case "$1 $2" in
-  "notarytool submit") ${scenario.noProfile ? NO_PROFILE : `printf '%s\\n' '${answer}'; exit ${scenario.submitExit ?? 0}`} ;;
+  "notarytool submit") ${scenario.noProfile ? NO_PROFILE : scenario.noAnswer ? `echo "Error: The network connection was lost." >&2; exit 1` : `printf '%s\\n' '${answer}'; exit ${scenario.submitExit ?? 0}`} ;;
   "notarytool log") echo "the log of $3" > "$6" ;;
-  "stapler staple") echo "ticket" > "$3/Contents/CodeResources" ;;
+  "stapler staple") ${scenario.stapleExit ? `exit ${scenario.stapleExit}` : scenario.stapleBreaks ? `echo "ticket" >> "$3/Contents/Info.plist"` : `echo "ticket" > "$3/Contents/CodeResources"`} ;;
   "stapler validate") exit ${scenario.validateExit ?? 0} ;;
 esac`);
   stub(bin, "spctl", `printf '%s: ${scenario.spctlExit ? "rejected\\nsource=Unnotarized Developer ID" : "accepted\\nsource=Notarized Developer ID"}\\n' "$5" >&2; exit ${scenario.spctlExit ?? 0}`);
@@ -113,6 +113,7 @@ test("with no profile it stops at the submission and names the one command the o
     "notarize: this Mac holds no notary profile named margin-notary. The owner stores one once, with an app-specific password:\n" +
       "  xcrun notarytool store-credentials margin-notary --apple-id <Apple ID> --team-id 2F5R44A29W\n",
   );
+  assert.equal(existsSync(join(made.out, "Margin-1.2.3.zip")), true, "the zip is kept");
 });
 
 test("a stapled copy that stapler or spctl refuses is not left to publish", () => {
@@ -137,4 +138,38 @@ test("without M30.1's zip it asks for make package and calls nothing", () => {
   assert.equal(run.status, 1);
   assert.deepEqual(run.calls, []);
   assert.equal(run.stderr, `notarize: there is no ${made.out}/Margin-1.2.3.zip, so run make package first\n`);
+});
+
+// M30.R P2.2: a submission nobody answered took away a zip Apple had refused nothing about.
+test("a submission with no answer, or a staple that cannot reach Apple, keeps the zip for another try", () => {
+  for (const [scenario, words] of [
+    [{ noAnswer: true }, "notarize: notarytool gave no answer and exited 1, so the zip is kept for another try"],
+    [{ stapleExit: 65 }, "notarize: stapler staple exited 65, so the zip is kept unstapled for another try"],
+  ]) {
+    const made = setUp(scenario);
+    const before = readFileSync(join(made.out, "Margin-1.2.3.zip"));
+    const run = notarize(made);
+    assert.equal(run.status, 1);
+    assert.equal(run.stderr.split("\n").at(-2), words);
+    assert.deepEqual(readFileSync(join(made.out, "Margin-1.2.3.zip")), before);
+    assert.equal(existsSync(join(made.out, "Margin-1.2.3.zip.sha256")), true);
+  }
+});
+
+test("a staple that breaks the signature stops before anything is left to publish", () => {
+  const made = setUp({ stapleBreaks: true });
+  const run = notarize(made);
+  assert.equal(run.status, 1);
+  assert.equal(run.stderr.split("\n").at(-2), "notarize: tools/package.sh could not pack the stapled app");
+  assert.deepEqual(readdirSync(made.out).filter((name) => name.startsWith("Margin-")), []);
+});
+
+// M30.R P2.3: PlistBuddy's words for a missing file became the version.
+test("an app with no version is refused by name", () => {
+  const made = setUp();
+  spawnSync("rm", [join(made.app, "Contents/Info.plist")]);
+  const run = notarize(made);
+  assert.equal(run.status, 1);
+  assert.deepEqual(run.calls, []);
+  assert.equal(run.stderr, "notarize: the app's version is missing, not three numbers such as 1.2.3\n");
 });

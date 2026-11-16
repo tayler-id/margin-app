@@ -91,3 +91,15 @@ test("a version that is not three numbers is refused before anything is written"
   assert.equal(made.stderr, "package: the app's version is 1.2, not three numbers such as 1.2.3\n");
   assert.deepEqual(readdirSync(made.out), []);
 });
+
+// M30.R P1.1: an earlier run's zip outlived a refused one, and make cask then took it as current.
+test("a refused run takes away the zip and checksum an earlier run left", () => {
+  const broken = app();
+  appendFileSync(join(broken, "Contents/Resources/data/words.txt"), "changed after signing\n");
+  const out = mkdtempSync(join(tmpdir(), "margin-package-out-"));
+  writeFileSync(join(out, "Margin-1.2.3.zip"), "an earlier zip\n");
+  writeFileSync(join(out, "Margin-1.2.3.zip.sha256"), "an earlier checksum\n");
+  const made = spawnSync(script, [broken], { env: { ...process.env, OUT: out, PACKAGE_CHECK: check() }, encoding: "utf8" });
+  assert.equal(made.status, 1);
+  assert.deepEqual(readdirSync(out), []);
+});

@@ -10,19 +10,16 @@ app="${1:-build/DerivedData/Build/Products/Release/Margin.app}"
 out="${OUT:-build/release}"
 check="${PACKAGE_CHECK:-tools/release-check.sh}"
 
-version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist" 2> /dev/null)"
-if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "package: the app's version is ${version:-missing}, not three numbers such as 1.2.3" >&2
-  exit 1
-fi
+version="$(tools/app-version.sh "$app" package)" || exit 1
+name="Margin-$version.zip"
+# An earlier run's zip goes first, so a refused run leaves none that looks current.
+mkdir -p "$out"
+rm -f "$out/$name" "$out/$name.sha256"
 if ! "$check" "$app"; then
   echo "package: the check refused $app" >&2
   exit 1
 fi
 
-name="Margin-$version.zip"
-mkdir -p "$out"
-rm -f "$out/$name" "$out/$name.sha256"
 fail() {
   rm -f "$out/$name" "$out/$name.sha256"
   echo "package: $1" >&2
