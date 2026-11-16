@@ -89,7 +89,7 @@ import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
 import { connectAI, endRun, openProposals, runFor, setClaude, setProposals } from "./ai/run";
-import { aiEnabled, resolved, resolvedKeys, setAIEnabled, setNativeCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
+import { aiEnabled, resolved, resolvedKeys, setAIEnabled, setNativeCommands, setPluginCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -130,6 +130,7 @@ import { sourceMarks } from "./editor/source-marks";
 import { typewriter } from "./editor/typewriter";
 import { highlighting, theme } from "./editor/theme";
 import { domFrame, PluginHost } from "./plugins/host";
+import { connectPluginRunner } from "./plugins/commands";
 
 /**
  * An opening of a note. Versions count edits since it opened; native refuses a version it already
@@ -419,6 +420,7 @@ function saveNow(): void {
 const scheduler = new SaveScheduler(saveNow);
 /** The plugins that are on, each in a sandboxed frame of its own (M32.31). */
 const plugins = new PluginHost(domFrame(document), window);
+connectPluginRunner({ call: (name, kind, id, text) => plugins.call(name, kind, id, text), toast: (text) => showToast(text) });
 
 let authorshipShown = false;
 
@@ -614,7 +616,7 @@ let userTemplates: readonly Template[] = [];
 let userSnippets: readonly Snippet[] = [];
 
 const completion = autocompletion({
-  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates), () => userSnippets), calcNameSource(), choiceSource, schemaSource()],
+  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates), () => userSnippets, () => plugins.list()), calcNameSource(), choiceSource, schemaSource()],
   icons: false,
   interactionDelay: 0,
   // A list whose source filters its own rows goes stale on each key until the source runs again, so
@@ -1248,6 +1250,7 @@ connect((message: NativeToWeb) => {
       return null;
     case "setPlugins":
       plugins.set(message.plugins);
+      setPluginCommands(message.plugins);
       return null;
     case "commands":
       setNativeCommands(message.list);

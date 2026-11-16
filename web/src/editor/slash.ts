@@ -10,6 +10,8 @@ import type { Snippet } from "../snippets/builtin";
 import type { Template } from "../templates/builtin";
 import { putSnippet } from "./snippets";
 import { inside, notProse } from "./wikilinks";
+import type { PluginSpec } from "../bridge/protocol";
+import { pluginSlashRows, runPluginSlash } from "../plugins/commands";
 
 export interface SlashItem {
   title: string;
@@ -114,7 +116,7 @@ export function slashInsert(item: SlashItem, lineBefore: string): { insert: stri
 }
 
 /** The kickers, in the order their groups come after the block rows. */
-const sections: readonly string[] = ["Diagrams", "Snippets", "Templates"];
+const sections: readonly string[] = ["Diagrams", "Snippets", "Templates", "Plugins"];
 
 const typed = /\/[\w -]*$/;
 export { notProse };
@@ -153,7 +155,7 @@ function apply(item: SlashItem) {
  * templates under their kicker. The list filters for itself, since autocomplete's own filter sorts
  * by name and the rows have an order.
  */
-export function slashSource(has: (name: ExtensionName) => boolean, templates: () => readonly Template[] = () => [], snippets: () => readonly Snippet[] = () => []) {
+export function slashSource(has: (name: ExtensionName) => boolean, templates: () => readonly Template[] = () => [], snippets: () => readonly Snippet[] = () => [], plugins: () => readonly PluginSpec[] = () => []) {
   return (context: CompletionContext): CompletionResult | null => {
     const match = context.matchBefore(typed);
     if (!match) return null;
@@ -166,9 +168,15 @@ export function slashSource(has: (name: ExtensionName) => boolean, templates: ()
     return {
       from: match.from,
       filter: false,
-      options: rows.map(
-        (item): SlashCompletion => ({ label: item.title, apply: apply(item), ...(item.keys ? { keys: item.keys } : {}), ...(item.section ? { section: { name: item.section, rank: sections.indexOf(item.section) } } : {}) }),
-      ),
+      options: [
+        ...rows.map(
+          (item): SlashCompletion => ({ label: item.title, apply: apply(item), ...(item.keys ? { keys: item.keys } : {}), ...(item.section ? { section: { name: item.section, rank: sections.indexOf(item.section) } } : {}) }),
+        ),
+        // A plugin's row waits for the plugin's answer, which takes the typed slash's place (M32.4).
+        ...pluginSlashRows(query, plugins()).map(
+          ({ name, id, title }): SlashCompletion => ({ label: title, apply: (view, _completion, from, to) => void runPluginSlash(view, name, id, from, to), section: { name: "Plugins", rank: sections.indexOf("Plugins") } }),
+        ),
+      ],
     };
   };
 }

@@ -56,6 +56,7 @@ import { exportSection } from "./export-section";
 import { startPresentation } from "./slides";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
+import { pluginCommandOf, runPluginCommand } from "../plugins/commands";
 
 export interface Shortcut {
   /** The CodeMirror key name the keymap binds. Rows without one describe a mouse action or a typed trigger. */
@@ -185,6 +186,15 @@ function runOf(id: string): Pick<Shortcut, "run" | "preventDefault"> | undefined
     return {
       run: (view) => {
         openAIMenu(view);
+        return true;
+      },
+    };
+  }
+  const plugin = pluginCommandOf(id);
+  if (plugin) {
+    return {
+      run: (view) => {
+        void runPluginCommand(view, plugin.name, plugin.id);
         return true;
       },
     };

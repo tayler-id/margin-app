@@ -1,12 +1,14 @@
-import type { KeyChordRow, NativeCommand, ResolvedKeys, SavedCommandRow } from "../bridge/protocol";
+import type { KeyChordRow, NativeCommand, PluginSpec, ResolvedKeys, SavedCommandRow } from "../bridge/protocol";
 import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resolution, resolveKeys, type UserBindings } from "./keys";
 import { aiCommands } from "../ai/commands";
 import { builtinTemplates } from "../templates/builtin";
+import { pluginCommandSpecs } from "../plugins/commands";
 import { calcCommands, databaseCommands, editorCommands, groupOrder, noteCommands, schemaCommands, structureCommands, tableCommandSpecs } from "./table";
 
 let native: readonly CommandSpec[] = [];
 let aiOn = false;
 let saved: readonly SavedCommandRow[] = [];
+let plugins: readonly PluginSpec[] = [];
 let templates: readonly string[] = builtinTemplates.map(({ name }) => name);
 let user: UserBindings = { version: 1, bindings: {} };
 let current: Resolution | undefined;
@@ -15,12 +17,18 @@ let current: Resolution | undefined;
 export function allCommands(): readonly CommandSpec[] {
   const yours = saved.map(({ id, title }): CommandSpec => ({ id: id as CommandId, title, place: "editor", owner: "web", group: "AI", defaultKeys: [] }));
   const fromTemplates = templates.map((name): CommandSpec => ({ id: (templatePrefix + name) as CommandId, title: `New ${name}`, place: "editor", owner: "web", group: "Templates", defaultKeys: [] }));
-  return [...native, ...editorCommands, ...noteCommands, ...fromTemplates, ...databaseCommands, ...schemaCommands, ...calcCommands, ...structureCommands, ...tableCommandSpecs, ...(aiOn ? [...aiCommands, ...yours] : [])];
+  return [...native, ...editorCommands, ...noteCommands, ...fromTemplates, ...databaseCommands, ...schemaCommands, ...calcCommands, ...structureCommands, ...tableCommandSpecs, ...pluginCommandSpecs(plugins), ...(aiOn ? [...aiCommands, ...yours] : [])];
 }
 
 export function resolved(): Resolution {
   current ??= resolveKeys(allCommands(), user);
   return current;
+}
+
+/** The plugins that are on, whose commands join the table under Plugins (M32.4). */
+export function setPluginCommands(list: readonly PluginSpec[]): void {
+  plugins = list;
+  current = undefined;
 }
 
 /** Native's rows, which arrive when the page says ready and again after a reload. */
