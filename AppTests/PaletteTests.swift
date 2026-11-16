@@ -38,10 +38,11 @@ final class PaletteTests: XCTestCase {
         XCTAssertEqual(command.defaultKeys, [KeyChord(key: "p", mods: [.shift, .cmd])])
     }
 
-    /// The owner chose ⇧⌘P for the palette, which was Pin Panel's key, so Pin Panel sits beside Pin Note.
-    func testPinPanelMovedToControlCommandP() throws {
+    /// The owner chose ⇧⌘P for the palette, which was Pin Panel's key, so the pin moved to ⌃⌘P.
+    /// It is Keep on Top since M40.2.
+    func testKeepOnTopIsOnControlCommandP() throws {
         let command = try XCTUnwrap(NativeCommands.all().first { $0.id == "native.togglePin" })
-        XCTAssertEqual(command.title, "Pin Panel")
+        XCTAssertEqual(command.title, "Keep on Top")
         XCTAssertEqual(command.defaultKeys, [KeyChord(key: "p", mods: [.ctrl, .cmd])])
     }
 

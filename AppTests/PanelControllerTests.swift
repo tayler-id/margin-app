@@ -160,14 +160,18 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(order, ["flush", "order out"])
     }
 
-    func testPinningShowsInTheGlyph() {
+    /// M40.2: with no outside click to close the window, the pin keeps it above other apps' windows.
+    func testPinningKeepsTheWindowOnTopAndShowsInTheGlyph() {
         let panel = PanelController(editor: NSView())
+        XCTAssertEqual(panel.panel.level, .normal)
         panel.togglePin()
+        XCTAssertEqual(panel.panel.level, .floating)
         XCTAssertEqual(panel.pinButton.state, .on)
-        XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Unpin panel")
+        XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Stop keeping on top")
         panel.togglePin()
+        XCTAssertEqual(panel.panel.level, .normal)
         XCTAssertEqual(panel.pinButton.state, .off)
-        XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Pin panel")
+        XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Keep on top")
     }
 
     /// M40.1: the owner asked on 2026-11-16 for Margin to open like Automic Vault, a window in the

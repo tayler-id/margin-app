@@ -12,9 +12,9 @@ final class AccessibilityLabelTests: XCTestCase {
         XCTAssertEqual(panel.searchField.accessibilityLabel(), "Search or create")
         XCTAssertEqual(list.tableView.accessibilityLabel(), "Notes")
         XCTAssertEqual(list.scopeButton.accessibilityLabel(), "Folder")
-        XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Pin panel")
+        XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Keep on top")
         panel.togglePin()
-        XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Unpin panel")
+        XCTAssertEqual(panel.pinButton.accessibilityLabel(), "Stop keeping on top")
         XCTAssertEqual(EditorHost(webRoot: FileManager.default.temporaryDirectory).container.accessibilityLabel(), "Note editor")
     }
 }

@@ -271,7 +271,7 @@ Every shortcut below gets an automated test. A shortcut that collides with a mac
 | ⌘⇧M | Hide or show Markdown syntax away from the caret | Panel |
 | ⌘D | Focus Mode on or off | Panel |
 | ⌥⌘T | Typewriter scrolling on or off | Panel |
-| ⌃⌘P | Pin or unpin the panel | Panel |
+| ⌃⌘P | Keep the window above other apps' windows, or stop (M40.2) | Window |
 | ⌥⌘P | Pin or unpin the selected note | Panel |
 | ⌘⇧F, ⌃⌘F, Globe-F | Fill the screen with the panel, or put it back | Panel |
 | ⌘W, Esc | Close the panel (Esc rules above) | Panel |
@@ -852,7 +852,7 @@ Margin ships outside the App Store as a zip and a Homebrew cask. `make release` 
 - `AppDelegate` installs a hidden main menu with App, Edit, View and Note menus. Without it, ⌘A, ⌘C, ⌘V, ⌘X and ⌘Z do nothing in an `LSUIElement` app; the spike proved this. With Show Margin in the Dock on, which is the default (M39.6), Margin runs as a regular app, so these menus, Margin, Edit, Note, View, Window and Help, show at the left of the menu bar while its window is in front, as they do for Margin Help (M40.1). With it off, Margin is an accessory app, and macOS shows no menu bar for it.
 - Open and close animate with a short fade and 4-point slide (`PanelMotion`), 0.15 s in and 0.12 s out, skipped when Reduce Motion is on. The panel's content is an `NSVisualEffectView` behind the window, and the window itself is clear.
 - Closing the window flushes the open note before it orders out, waiting at most 200 ms. A page that has not answered by then keeps flushing after the panel is gone, up to 2 s a step, so a stuck web view never keeps the panel on screen.
-- No click outside the window closes it, so Margin watches no clicks in other apps. ⌃⌘P or the pin glyph beside the search field pins it; the glyph is filled and in the label color while pinned. ⌘W and the close button close it, and Esc that neither the search field nor the page takes does nothing.
+- No click outside the window closes it, so Margin watches no clicks in other apps. ⌃⌘P, Keep on Top in the Window menu, or the pin glyph beside the search field keeps the window above other apps' windows at the floating level, and again puts it back at the normal level (M40.2); the glyph is filled and in the label color while it is on top. ⌘W and the close button close it, and Esc that neither the search field nor the page takes does nothing.
 - The panel opens at the size the user last resized it to, never under its minimum. Debug runs with `-MarginNotesRoot`, as tests and `make shot` use, remember a resize only while they run.
 
 ### Panel anatomy

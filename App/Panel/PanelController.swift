@@ -311,10 +311,12 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
     let pinButton = NSButton()
     private(set) var isPinned = false
 
+    /// Keeps the window above other apps' windows, or puts it back among them (M40.2).
     func togglePin() {
         isPinned.toggle()
+        panel.level = isPinned ? .floating : .normal
         pinButton.state = isPinned ? .on : .off
-        let label = isPinned ? "Unpin panel" : "Pin panel"
+        let label = isPinned ? "Stop keeping on top" : "Keep on top"
         pinButton.image = NSImage(systemSymbolName: isPinned ? "pin.fill" : "pin", accessibilityDescription: label)
         pinButton.setAccessibilityLabel(label)
         pinButton.contentTintColor = isPinned ? .labelColor : .secondaryLabelColor

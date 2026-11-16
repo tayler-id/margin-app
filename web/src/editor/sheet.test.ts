@@ -62,7 +62,7 @@ for (const [group, action, keys] of [
   ["View", "Bigger", "⌘+ ⌘="],
   ["View", "Keyboard Shortcuts", "⌘/"],
   ["View", "Command Palette…", "⇧⌘P"],
-  ["Window", "Pin Panel", "⌃⌘P"],
+  ["Window", "Keep on Top", "⌃⌘P"],
   ["Window", "Enter Full Screen", "⌃⌘F fn F ⇧⌘F"],
   ["Search field", "Select the next note", "↓"],
   ["Search field", "Open the note, or create one", "↩"],

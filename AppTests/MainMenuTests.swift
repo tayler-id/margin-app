@@ -13,6 +13,14 @@ final class MainMenuTests: XCTestCase {
         XCTAssertEqual(app.items.first?.action, #selector(AppDelegate.showAbout(_:)))
     }
 
+    /// M40.2: the Window menu names a window, and the pin's item says what it does now.
+    func testTheWindowMenuClosesTheWindowAndKeepsItOnTop() throws {
+        let window = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Window" }?.submenu)
+        XCTAssertEqual(window.items.prefix(2).map(\.title), ["Close Window", "Keep on Top"])
+        XCTAssertEqual(window.items[1].action, #selector(AppDelegate.togglePin(_:)))
+        XCTAssertEqual(NativeCommands.all().first { $0.id == "native.togglePin" }?.title, "Keep on Top")
+    }
+
     func testAboutShowsTheVersionWithTheCommitInParentheses() {
         let built = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.7", "CFBundleVersion": "0.1.7", "MarginGitSHA": "796ac49"])
         XCTAssertEqual(built[.applicationVersion] as? String, "0.1.7")
