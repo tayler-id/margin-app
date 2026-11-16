@@ -1,4 +1,5 @@
 import { history, redo, undo } from "@codemirror/commands";
+import { plainTypingInCode } from "./editor/code-typing";
 import { builtinKeys } from "./editor/builtin-keys";
 import { Compartment, EditorSelection, EditorState, StateEffect, type Text, Transaction } from "@codemirror/state";
 import { autocompletion } from "@codemirror/autocomplete";
@@ -774,6 +775,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       lineDirections,
       directionSlot.of(noteDirection.of(activeDirection)),
       EditorView.contentAttributes.of({ autocorrect: "on", autocapitalize: "sentences", "aria-label": "Note" }),
+      plainTypingInCode,
       gutterSlot.of(gutterFor()),
       spellSlot.of(spellFor()),
       imageSlot.of(imagesFor()),

@@ -33,11 +33,15 @@ test("a pick puts in the shortcode in a flavor that draws it, and the emoji itse
   expect(ask(":tad")?.from).toBe(0);
 });
 
-test("no list after a digit or inside a word, with one letter, or in code, front matter or a link's address", () => {
+test("no list after a digit or inside a word, with one letter, or in code, front matter, math or a link's address", () => {
   expect(ask("Meet at 10:30")).toBeNull();
   expect(ask("word:tad")).toBeNull();
   expect(ask("Party :t")).toBeNull();
   expect(ask("Some `:tad")).toBeNull();
   expect(ask("---\ntitle: :tad\n---\nbody", true, 15)).toBeNull();
   expect(ask("Go to https://example.com/:tad")).toBeNull();
+  const inline = "Sum $x :tad$ more";
+  expect(ask(inline, true, inline.indexOf("tad") + 3)).toBeNull();
+  const block = "$$\nx :tad\n$$\n";
+  expect(ask(block, true, block.indexOf("tad") + 3)).toBeNull();
 });

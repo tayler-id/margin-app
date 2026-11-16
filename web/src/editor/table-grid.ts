@@ -32,7 +32,13 @@ export function pipeTyped(state: EditorState, from: number, to: number, text: st
   if (text !== "|") return null;
   const table = tableRowsAt(state, from);
   if (!table?.rows.some((row) => row.from <= from && to <= row.to)) return null;
-  return { changes: { from, to, insert: "\\|" }, selection: { anchor: from + 2 }, userEvent: "input.type" };
+  // An odd run of backslashes before the caret ends in one that would escape the pipe's own
+  // backslash, so it is escaped too and the cell keeps what was typed.
+  const line = state.doc.lineAt(from);
+  let slashes = 0;
+  while (from - slashes > line.from && state.doc.sliceString(from - slashes - 1, from - slashes) === "\\") slashes += 1;
+  const insert = slashes % 2 === 1 ? "\\\\|" : "\\|";
+  return { changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.type" };
 }
 
 /** The tables on screen, each once. */

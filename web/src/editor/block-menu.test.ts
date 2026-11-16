@@ -41,6 +41,18 @@ test("only the lines the selection touches change", () => {
   expect(apply("first\nsecond\nthird", "bullet", 7, 9)).toBe("first\n- second\nthird");
 });
 
+test("a selection that ends at a line's start leaves that line alone, as Shift and Down and a triple-click make one", () => {
+  expect(apply("First words\n- item one", "heading2", 0, 12)).toBe("## First words\n- item one");
+  expect(apply("First words\n- item one", "heading2", 12, 12)).toBe("First words\n## item one");
+});
+
+test("table rows and a thematic break keep their text, and a Setext heading becomes the kind chosen without its underline", () => {
+  expect(apply("words\n\n| a | b |\n| - | - |\n| 1 | 2 |", "quote")).toBe("> words\n\n| a | b |\n| - | - |\n| 1 | 2 |");
+  expect(apply("para\n\n* * *\n\nmore", "bullet")).toBe("- para\n\n* * *\n\n- more");
+  expect(apply("Title\n=====", "heading2")).toBe("## Title");
+  expect(apply("Title\n-----\n\nafter", "text", 0, 3)).toBe("Title\n\nafter");
+});
+
 test("a blank line in the selection stays blank, and the numbers count the lines that change", () => {
   expect(apply("a\n\nb", "bullet")).toBe("- a\n\n- b");
   expect(apply("a\n\nb", "numbered")).toBe("1. a\n\n2. b");

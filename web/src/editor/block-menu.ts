@@ -63,13 +63,41 @@ const prefixes: Readonly<Record<Exclude<BlockKind, "code" | "numbered">, string>
   quote: "> ",
 };
 
-/** The changes that make each non-blank line from `from` to `to` a block of `kind`. */
+/**
+ * The changes that make each non-blank line from `from` to `to` a block of `kind`. A selection
+ * that ends at a line's start holds none of that line. A table's rows and a thematic break keep
+ * their text, since a prefix would undo them, and a Setext heading loses its underline.
+ */
 export function blockChanges(state: EditorState, from: number, to: number, kind: Exclude<BlockKind, "code">): ChangeSpec[] {
   const changes: ChangeSpec[] = [];
+  const { doc } = state;
+  const first = doc.lineAt(from).number;
+  const last = to > from && doc.lineAt(to).from === to ? doc.lineAt(to).number - 1 : doc.lineAt(to).number;
+  const kept = new Set<number>();
+  const underlines = new Set<number>();
+  syntaxTree(state).iterate({
+    from: doc.line(first).from,
+    to: doc.line(last).to,
+    enter: (node) => {
+      if (node.name === "Table" || node.name === "HorizontalRule") {
+        for (let at = doc.lineAt(node.from).number; at <= doc.lineAt(node.to).number; at += 1) kept.add(at);
+        return false;
+      }
+      if (node.name === "SetextHeading1" || node.name === "SetextHeading2") underlines.add(doc.lineAt(node.to).number);
+      return undefined;
+    },
+  });
+  for (const at of underlines) {
+    if (at > last) changes.push({ from: doc.line(at - 1).to, to: doc.line(at).to });
+  }
   let number = 1;
-  for (let at = state.doc.lineAt(from).number; at <= state.doc.lineAt(to).number; at += 1) {
-    const line = state.doc.line(at);
-    if (line.text.trim() === "") continue;
+  for (let at = first; at <= last; at += 1) {
+    const line = doc.line(at);
+    if (line.text.trim() === "" || kept.has(at)) continue;
+    if (underlines.has(at)) {
+      changes.push({ from: doc.line(at - 1).to, to: line.to });
+      continue;
+    }
     const [old = "", indent = ""] = prefix.exec(line.text) ?? [];
     const insert = kind === "numbered" ? `${number++}. ` : prefixes[kind];
     changes.push({ from: line.from + indent.length, to: line.from + old.length, insert });

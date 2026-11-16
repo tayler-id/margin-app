@@ -95,6 +95,12 @@ test("the fixtures cover every modifier, a group and a sized type, and no two sh
   expect(new Set(abbrevFaults.map(({ abbreviation }) => abbreviation)).size).toBe(abbrevFaults.length);
 });
 
+test("Table: and TABLE: work as table: does, since macOS capitalizes a line's first letter (issue #6)", () => {
+  expect(abbrevIn("Table:users>id:uuid", 8)).toEqual({ from: 0, to: 19 });
+  expect(expanded("Table:users>id:uuid.pk")).toEqual(expanded("table:users>id:uuid.pk"));
+  expect(expanded("TABLE:users>id:uuid")).toEqual(expanded("table:users>id:uuid"));
+});
+
 test("the abbreviation at a caret is the run with no blank in it that starts with table:", () => {
   const line = "table:users>id:uuid.pk";
   expect(abbrevIn(line, line.length)).toEqual({ from: 0, to: 22 });

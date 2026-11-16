@@ -83,6 +83,18 @@ test("Backspace at the start of a heading or a list item takes its mark away, so
   expect(editor.state.doc.toString()).toBe("one\nTwo\nitem");
 });
 
+test("Backspace on the last character inside its marks takes the marks too, so no empty pair stays in the file (issue #3)", () => {
+  const editor = view("A **a** word", 7);
+  expect(deleteBackward(editor)).toBe(true);
+  expect([editor.state.doc.toString(), editor.state.selection.main.head]).toEqual(["A  word", 2]);
+  const nested = view("x ***b*** y", 9);
+  expect(deleteBackward(nested)).toBe(true);
+  expect(nested.state.doc.toString()).toBe("x  y");
+  const longer = view("A **ab** word", 8);
+  expect(deleteBackward(longer)).toBe(true);
+  expect(longer.state.doc.toString()).toBe("A **a** word");
+});
+
 test("away from any hidden mark, Backspace and Delete are left to the editor", () => {
   const editor = view("plain words", 5);
   expect([deleteBackward(editor), deleteForward(editor)]).toEqual([false, false]);

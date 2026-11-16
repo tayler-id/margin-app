@@ -31,6 +31,9 @@ const needsTable = "A reference names a table, as in ref(teams) or ref(teams.id)
  * settings' groups, which is what tells a group from a column with its type left off. The
  * grammar, rule by rule, is `abbrev-fixtures.ts`.
  */
+/** Whether `text` holds `table:` at `at`, in any case, since macOS capitalizes a line's first letter (issue #6). */
+const startsTable = (text: string, at = 0): boolean => text.slice(at, at + "table:".length).toLowerCase() === "table:";
+
 export function parseAbbrev(text: string, groups: readonly string[]): AbbrevNode | AbbrevError {
   let at = 0;
   const fail = (error: string, where = at): AbbrevError => ({ error, at: where });
@@ -41,7 +44,7 @@ export function parseAbbrev(text: string, groups: readonly string[]): AbbrevNode
   };
   const stray = (): AbbrevError => fail("This character does not belong in an abbreviation.");
 
-  if (!text.startsWith("table:")) return fail("An abbreviation starts with table: and the table's name.", 0);
+  if (!startsTable(text)) return fail("An abbreviation starts with table: and the table's name.", 0);
   at = "table:".length;
   const name = word();
   if (name === "") return fail("The table needs a name.");
@@ -159,7 +162,7 @@ export function abbrevIn(line: string, column: number): { readonly from: number;
     if (to - from === longestAbbrev) return null;
     to += 1;
   }
-  return line.startsWith("table:", from) ? { from, to } : null;
+  return startsTable(line, from) ? { from, to } : null;
 }
 
 /** What an abbreviation would expand to, for its preview: the SQL line by line, or the fault. */

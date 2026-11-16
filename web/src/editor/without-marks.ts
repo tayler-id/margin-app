@@ -103,7 +103,12 @@ export function deleteBackward(view: EditorView): boolean {
     return true;
   }
   const from = line.from + findClusterBreak(line.text, at - line.from, false);
-  view.dispatch({ changes: { from, to: at }, userEvent: "delete.backward", scrollIntoView: true });
+  // The last character between a run of opening marks and a run of closing marks takes both runs
+  // with it, so no empty pair such as **** stays in the file unseen (issue #3).
+  let open = from;
+  for (let mark = marks.find((one) => one.to === open); mark && (!run || mark.from >= run.to); mark = marks.find((one) => one.to === open)) open = mark.from;
+  const span = open < from ? { from: open, to: main.head } : { from, to: at };
+  view.dispatch({ changes: span, userEvent: "delete.backward", scrollIntoView: true });
   return true;
 }
 

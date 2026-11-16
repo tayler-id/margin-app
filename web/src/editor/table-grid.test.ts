@@ -50,6 +50,16 @@ test("a pipe typed in a cell is written as \\| and the caret goes after it, and 
   expect(pipeTyped(state, 15, 15, "|")).toBeNull();
 });
 
+test("a pipe typed after a lone backslash escapes the backslash too, so the cell keeps both and the row its columns (issue #4)", () => {
+  const text = "| a\\ | b |\n| --- | --- |\nafter";
+  const state = parsed(text);
+  const at = text.indexOf("\\") + 1;
+  expect(pipeTyped(state, at, at, "|")).toEqual({ changes: { from: at, to: at, insert: "\\\\|" }, selection: { anchor: at + 3 }, userEvent: "input.type" });
+  const escaped = "| a\\\\ | b |\n| --- | --- |\nafter";
+  const after = escaped.indexOf("\\\\") + 2;
+  expect(pipeTyped(parsed(escaped), after, after, "|")).toEqual({ changes: { from: after, to: after, insert: "\\|" }, selection: { anchor: after + 2 }, userEvent: "input.type" });
+});
+
 test("one press goes from the end of a cell to the start of the next, over the line of dashes too", () => {
   const editor = view(note, 3);
   cursorCharRight(editor);
