@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { formats } from "../editor/popover";
+import { barFormats, defaultBar } from "../editor/popover";
 import { editorShortcuts, hasEditorCommand } from "../editor/shortcuts";
 import { slashItems } from "../editor/slash";
 import { builtinTemplates } from "../templates/builtin";
@@ -171,7 +171,7 @@ test("the slash menu's keycaps follow a rebind and an unbind", () => {
 });
 
 test("the popover's tooltips follow a rebind", () => {
-  const bold = formats.find(({ name }) => name === "Bold");
+  const bold = barFormats(defaultBar).find(({ name }) => name === "Bold");
   expect(bold?.keys).toBe("⌘B");
   setUserBindings({ version: 1, bindings: { "editor.bold": [{ key: "j", mods: ["cmd"] }] } });
   expect(bold?.keys).toBe("⌘J");

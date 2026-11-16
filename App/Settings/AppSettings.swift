@@ -264,6 +264,15 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "foldersShown") }
     }
 
+    /// Settings' Format Bar (M24.601) as JSON, or the first bar when there is none or it does not read.
+    var formatBar: [FormatBarButton] {
+        get {
+            guard let data = defaults.object(forKey: "formatBar") as? Data, let kept = try? JSONDecoder().decode([FormatBarButton].self, from: data) else { return FormatBar.defaults }
+            return FormatBar.normalized(kept)
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "formatBar") }
+    }
+
     /// The folder theme Settings names, which takes the built-in one's place (M24.371).
     var ownTheme: String? {
         get { defaults.string(forKey: "ownTheme") }

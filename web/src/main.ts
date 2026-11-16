@@ -125,7 +125,7 @@ import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { insertImageLink } from "./editor/insert-image";
 import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
-import { selectionPopover } from "./editor/popover";
+import { selectionPopover, setFormatBar } from "./editor/popover";
 import { sourceMarks } from "./editor/source-marks";
 import { typewriter } from "./editor/typewriter";
 import { highlighting, theme } from "./editor/theme";
@@ -1226,6 +1226,9 @@ connect((message: NativeToWeb) => {
       return savedFilter(message.text);
     case "calcDefinitions":
       configureAnswers({ definitions: message.text }, view);
+      return null;
+    case "formatBar":
+      setFormatBar(view, message.ids);
       return null;
     case "commands":
       setNativeCommands(message.list);

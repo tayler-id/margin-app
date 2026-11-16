@@ -82,6 +82,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   calcDefinitions: { type: "calcDefinitions", text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n" },
   readBaseFilter: { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' },
   renderNote: { type: "renderNote", id: "Projects/Plan.md", text: "# Plan\n\nSee [[Draft]].\n" },
+  formatBar: { type: "formatBar", ids: ["editor.heading2", "editor.bold"] },
   commands: {
     type: "commands",
     list: [

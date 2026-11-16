@@ -253,6 +253,8 @@ export type NativeToWeb =
   | { type: "renderNote"; id: NoteId; text: string }
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
+  /** The selection popover's buttons by command id, in their order (M24.601). */
+  | { type: "formatBar"; ids: string[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
   /** `.margin/snippets.json`: its text, or why native could not read it. Neither means the folder has no such file. */
   | { type: "snippets"; text?: string; problem?: string }
@@ -704,6 +706,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, text: r.string("text") });
     case "commands":
       return r.done({ type, list: r.objects("list", nativeCommand) });
+    case "formatBar":
+      return r.done({ type, ids: r.strings("ids") });
     case "savedCommands":
       return r.done({ type, list: r.objects("list", savedCommand) });
     case "templates":

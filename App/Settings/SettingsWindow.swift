@@ -24,6 +24,33 @@ import SwiftUI
     @ObservationIgnored var onRemoveConnection: (UUID) -> Void = { _ in }
     @ObservationIgnored var onTestConnection: (ConnectionDraft) async -> String = { _ in "" }
     @ObservationIgnored var onChooseDatabaseFile: () -> String? = { nil }
+    /// Settings' Format Bar (M24.601): every button the selection popover can hold, in its order.
+    private(set) var formatBar = FormatBar.defaults
+    @ObservationIgnored var onFormatBarChange: ([FormatBarButton]) -> Void = { _ in }
+
+    func show(formatBar bar: [FormatBarButton]) {
+        formatBar = bar
+    }
+
+    func moveFormatButton(at index: Int, by step: Int) {
+        changeFormatBar(FormatBar.moved(formatBar, at: index, by: step))
+    }
+
+    func setFormatButton(at index: Int, shown: Bool) {
+        guard formatBar.indices.contains(index) else { return }
+        var bar = formatBar
+        bar[index].shown = shown
+        changeFormatBar(bar)
+    }
+
+    func restoreFormatBar() {
+        changeFormatBar(FormatBar.defaults)
+    }
+
+    private func changeFormatBar(_ bar: [FormatBarButton]) {
+        formatBar = bar
+        onFormatBarChange(bar)
+    }
 
     func show(connections list: [Connection], problem: String?) {
         connections = list
@@ -396,7 +423,7 @@ struct SettingsView: View {
         Binding(get: { model.editor[keyPath: path] }, set: { model.change(make($0)) })
     }
 
-    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", ai = "AI", agents = "Agents", databases = "Databases" }
+    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", menus = "Menus", ai = "AI", agents = "Agents", databases = "Databases" }
     @State private var pane = Pane.general
 
     var body: some View {
@@ -412,6 +439,7 @@ struct SettingsView: View {
             switch pane {
             case .general: general
             case .shortcuts: ShortcutsPane(model: model)
+            case .menus: MenusPane(model: model)
             case .ai: AIPane(model: model)
             case .agents: AgentsPane(model: model)
             case .databases: DatabasesPane(model: model)

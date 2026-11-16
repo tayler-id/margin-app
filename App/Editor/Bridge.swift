@@ -169,6 +169,9 @@ struct NativeCommand: Codable, Equatable, Sendable {
 
 struct Commands: Codable, Equatable, Sendable { var list: [NativeCommand] }
 
+/// The selection popover's buttons by command id, in their order (M24.601).
+struct FormatBarIDs: Codable, Equatable, Sendable { var ids: [String] }
+
 /// A file in `.margin/commands/`. `problem` says why it cannot run.
 struct SavedCommandRow: Codable, Equatable, Sendable {
     var id: String
@@ -693,6 +696,7 @@ enum NativeToWeb: Equatable, Sendable {
     case setSettings(SetSettings)
     case runCommand(RunCommand)
     case commands(Commands)
+    case formatBar(FormatBarIDs)
     case savedCommands(SavedCommands)
     case templates(Templates)
     case snippets(SnippetsFile)
@@ -1147,6 +1151,7 @@ extension NativeToWeb: Codable {
         case "setSettings": self = .setSettings(try SetSettings(from: decoder))
         case "runCommand": self = .runCommand(try RunCommand(from: decoder))
         case "commands": self = .commands(try Commands(from: decoder))
+        case "formatBar": self = .formatBar(try FormatBarIDs(from: decoder))
         case "savedCommands": self = .savedCommands(try SavedCommands(from: decoder))
         case "templates": self = .templates(try Templates(from: decoder))
         case "snippets": self = .snippets(try SnippetsFile(from: decoder))
@@ -1216,6 +1221,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .commands(let payload):
             try container.encode("commands", forKey: .type)
+            try payload.encode(to: encoder)
+        case .formatBar(let payload):
+            try container.encode("formatBar", forKey: .type)
             try payload.encode(to: encoder)
         case .savedCommands(let payload):
             try container.encode("savedCommands", forKey: .type)

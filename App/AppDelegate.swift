@@ -254,6 +254,7 @@ import OSLog
                 await model.sendSettings()
                 await model.sendDefinitions()
                 await model.sendCommands()
+                await model.sendFormatBar()
                 await model.sendTemplates(reloaded: true)
                 await model.sendSnippets(reloaded: true)
                 await model.sendSchemaConfig(reloaded: true)
@@ -267,10 +268,16 @@ import OSLog
         connectAI()
         settingsWindow.model.onShortcutChange = { [model] id, change in Task { await model.changeShortcut(id, change) } }
         settingsWindow.model.onResetShortcuts = { [model] in Task { await model.resetShortcuts() } }
+        settingsWindow.model.show(formatBar: settings.formatBar)
+        settingsWindow.model.onFormatBarChange = { [settings, model] bar in
+            settings.formatBar = bar
+            Task { await model.sendFormatBar() }
+        }
         Task { [weak self, model] in
             await model.sendSettings()
             await model.sendDefinitions()
             await model.sendCommands()
+            await model.sendFormatBar()
             await model.sendTemplates()
             await model.sendSnippets()
             await model.sendSchemaConfig()

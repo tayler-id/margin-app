@@ -1,7 +1,7 @@
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { expect, test } from "vitest";
-import { chosenFormats, popoverPlace } from "./popover";
+import { barFormats, chosenFormats, defaultBar, popoverPlace } from "./popover";
 import { editorLanguage } from "./syntax";
 
 function formats(text: string, from: number, to: number): string[] {
@@ -48,4 +48,15 @@ test("a selection over two rows centers on the first and drops below the last wh
 test("it stays 8 px inside the editor's edges", () => {
   expect(popoverPlace(box(100, 0, 20), box(100, 0, 20), size, frame).left).toBe(8);
   expect(popoverPlace(box(100, 480, 500), box(100, 480, 500), size, frame).left).toBe(352);
+});
+
+// M24.601: Settings' Format Bar names the buttons and their order, and native sends their ids.
+test("the bar holds the buttons native names, in its order, with each one's glyph, leaving out an id it does not know", () => {
+  expect(barFormats(["editor.heading2", "editor.nope", "editor.bold", "editor.fence", "editor.taskItem"]).map((format) => [format.name, format.glyph])).toEqual([
+    ["Heading 2", "H2"],
+    ["Bold", "B"],
+    ["Fenced code block", "{ }"],
+    ["Task item", "☐"],
+  ]);
+  expect(barFormats(defaultBar).map((format) => format.name)).toEqual(["Bold", "Italic", "Strikethrough", "Code", "Link"]);
 });

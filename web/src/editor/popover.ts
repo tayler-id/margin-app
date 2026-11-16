@@ -3,7 +3,7 @@ import type { EditorState } from "@codemirror/state";
 import { type Command, type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { openAIMenu } from "../ai/run";
 import { aiEnabled, keyLabel } from "../commands/registry";
-import { toggleInline, toggleLink } from "./format";
+import { setHeading, toggleFence, toggleInline, toggleLink, toggleList } from "./format";
 import { notProse } from "./slash";
 import { inside } from "./wikilinks";
 
@@ -14,9 +14,11 @@ export interface Box {
   right: number;
 }
 
-interface Format {
+export interface Format {
   node: string;
   name: string;
+  /** The button's class, cm-popover- and this. */
+  className: string;
   readonly keys: string;
   glyph: string;
   run: Command;
@@ -32,13 +34,34 @@ const format = (command: string, row: Omit<Format, "keys">): Format => ({
   },
 });
 
-export const formats: readonly Format[] = [
-  format("editor.bold", { node: "StrongEmphasis", name: "Bold", glyph: "B", run: toggleInline("**") }),
-  format("editor.italic", { node: "Emphasis", name: "Italic", glyph: "I", run: toggleInline("*") }),
-  format("editor.strikethrough", { node: "Strikethrough", name: "Strikethrough", glyph: "S", run: toggleInline("~~") }),
-  format("editor.inlineCode", { node: "InlineCode", name: "Code", glyph: "&lt;/&gt;", run: toggleInline("`") }),
-  format("editor.link", { node: "Link", name: "Link", glyph: linkGlyph, run: toggleLink }),
-];
+const headingButtons = Object.fromEntries(
+  [1, 2, 3, 4, 5, 6].map((level) => [`editor.heading${level}`, format(`editor.heading${level}`, { node: `ATXHeading${level}`, name: `Heading ${level}`, className: `heading${level}`, glyph: `H${level}`, run: setHeading(level) })]),
+);
+
+/** Every button Settings' Format Bar can show (M24.601), by command id. A button's node is the syntax that shows it pressed. */
+const buttons: Readonly<Record<string, Format>> = {
+  "editor.bold": format("editor.bold", { node: "StrongEmphasis", name: "Bold", className: "bold", glyph: "B", run: toggleInline("**") }),
+  "editor.italic": format("editor.italic", { node: "Emphasis", name: "Italic", className: "italic", glyph: "I", run: toggleInline("*") }),
+  "editor.strikethrough": format("editor.strikethrough", { node: "Strikethrough", name: "Strikethrough", className: "strikethrough", glyph: "S", run: toggleInline("~~") }),
+  "editor.inlineCode": format("editor.inlineCode", { node: "InlineCode", name: "Code", className: "code", glyph: "&lt;/&gt;", run: toggleInline("`") }),
+  "editor.link": format("editor.link", { node: "Link", name: "Link", className: "link", glyph: linkGlyph, run: toggleLink }),
+  ...headingButtons,
+  "editor.paragraph": format("editor.paragraph", { node: "Paragraph", name: "Paragraph", className: "paragraph", glyph: "¶", run: setHeading(0) }),
+  "editor.bulletList": format("editor.bulletList", { node: "BulletList", name: "Bullet list", className: "bullets", glyph: "•", run: toggleList("bullet") }),
+  "editor.numberedList": format("editor.numberedList", { node: "OrderedList", name: "Numbered list", className: "numbers", glyph: "1.", run: toggleList("ordered") }),
+  "editor.taskItem": format("editor.taskItem", { node: "Task", name: "Task item", className: "task", glyph: "☐", run: toggleList("task") }),
+  "editor.fence": format("editor.fence", { node: "FencedCode", name: "Fenced code block", className: "fence", glyph: "{ }", run: toggleFence }),
+};
+
+/** The bar before native says otherwise, as it was before M24.601. */
+export const defaultBar: readonly string[] = ["editor.bold", "editor.italic", "editor.strikethrough", "editor.inlineCode", "editor.link"];
+
+/** The buttons for the ids native sends, in their order, leaving out an id the page does not have. */
+export function barFormats(ids: readonly string[]): readonly Format[] {
+  return ids.flatMap((id) => buttons[id] ?? []);
+}
+
+let bar = barFormats(defaultBar);
 
 const gap = 8;
 const tipDelay = 400;
@@ -66,7 +89,7 @@ export function popoverPlace(first: Box, last: Box, size: { width: number; heigh
 class Popover {
   private readonly dom = document.createElement("div");
   private readonly tip = document.createElement("div");
-  private readonly buttons: { format: Format; button: HTMLButtonElement }[];
+  private buttons: { format: Format; button: HTMLButtonElement }[] = [];
   private open = false;
   private shownAt = 0;
   private readonly ai = document.createElement("button");
@@ -93,23 +116,29 @@ class Popover {
     this.dom.setAttribute("aria-label", "Format");
     this.tip.className = "cm-popover-tip";
     this.tip.hidden = true;
-    this.buttons = formats.map((format) => ({ format, button: this.button(format) }));
     this.ai.type = "button";
     this.ai.className = "cm-popover-ai";
     this.ai.textContent = "AI";
     this.ai.setAttribute("aria-label", "AI");
     this.ai.addEventListener("mousedown", (event) => event.preventDefault());
     this.ai.addEventListener("click", () => openAIMenu(view));
-    this.dom.append(...this.buttons.map(({ button }) => button), this.ai, this.tip);
+    this.draw();
     view.dom.append(this.dom);
     view.dom.ownerDocument.addEventListener("mouseup", this.mouseUp);
     view.scrollDOM.addEventListener("scroll", this.scrolled);
   }
 
+  /** Puts the bar's buttons in, before the AI button. */
+  draw() {
+    this.hideTip();
+    this.buttons = bar.map((format) => ({ format, button: this.button(format) }));
+    this.dom.replaceChildren(...this.buttons.map(({ button }) => button), this.ai, this.tip);
+  }
+
   private button(format: Format): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = `cm-popover-${format.name.toLowerCase()}`;
+    button.className = `cm-popover-${format.className}`;
     button.innerHTML = format.glyph;
     button.setAttribute("aria-label", format.name);
     // Keeps the selection and the editor's focus through the click.
@@ -220,3 +249,9 @@ export const selectionPopover = ViewPlugin.fromClass(Popover, {
 });
 
 export const closePopover = (view: EditorView) => view.plugin(selectionPopover)?.hide() ?? false;
+
+/** Settings' Format Bar, as native sends it (M24.601). */
+export function setFormatBar(view: EditorView, ids: readonly string[]): void {
+  bar = barFormats(ids);
+  view.plugin(selectionPopover)?.draw();
+}
