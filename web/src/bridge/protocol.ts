@@ -1,5 +1,6 @@
 import type { FoundConfig } from "../editor/editorconfig";
 import type { ProjectFile } from "../editor/frontmatter-check";
+import type { ValeFiles } from "../editor/style-check";
 import type { PropertyValue } from "../bases/properties";
 import type { QueryTarget } from "../schema/run-plan";
 
@@ -300,6 +301,7 @@ export type WebToNative =
   | { type: "listSnapshots"; id: NoteId }
   | { type: "readEditorConfigs"; id: NoteId }
   | { type: "readProjectFile"; id: NoteId; path: string }
+  | { type: "readValeFiles"; id: NoteId }
   /** The backups, a backup's notes, a restore, and Show in Finder (M24.271). */
   | { type: "listBackups" }
   | { type: "listBackupNotes"; name: string }
@@ -792,6 +794,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, name: r.string("name"), path: r.string("path") });
     case "readProjectFile":
       return r.done({ type, id: r.string("id"), path: r.string("path") });
+    case "readValeFiles":
+      return r.done({ type, id: r.string("id") });
     case "readSnapshot":
       return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
@@ -1043,6 +1047,19 @@ export function decodeEditorConfigs(json: unknown): FoundConfig[] {
   if (!isFields(json)) throw new BridgeError("readEditorConfigs reply must be an object");
   const r = new Reader(json, "readEditorConfigs reply");
   return r.done({ files: r.objects("files", (file) => ({ text: file.string("text"), folder: file.string("folder") })) }).files;
+}
+
+/** The reply to readValeFiles: the nearest .vale.ini with the note's path from it and its files, that there is none, or why native did not read it (M24.531). */
+export function decodeValeFiles(json: unknown): ValeFiles {
+  if (!isFields(json)) throw new BridgeError("readValeFiles reply must be an object");
+  const r = new Reader(json, "readValeFiles reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  if (r.has("missing")) {
+    if (!r.boolean("missing")) throw new BridgeError("readValeFiles reply: missing must be true");
+    return r.done({ missing: true });
+  }
+  const ini = r.object("ini");
+  return r.done({ ini: ini.done({ text: ini.string("text"), path: ini.string("path") }), files: r.objects("files", (file) => ({ path: file.string("path"), text: file.string("text") })) });
 }
 
 /** The reply to readProjectFile: the file's text, that there is none, or why native did not read it (M24.53). */

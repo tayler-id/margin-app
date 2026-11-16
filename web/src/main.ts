@@ -9,7 +9,7 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
@@ -115,6 +115,7 @@ import "./preview/preview.css";
 import { headingLines } from "./editor/headings";
 import { connectCodeFormat } from "./editor/format-code";
 import { connectFrontMatter, frontMatterProblems } from "./editor/frontmatter-check";
+import { connectStyleCheck, styleAlerts } from "./editor/style-check";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
@@ -681,6 +682,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       snapshotList,
       backupLists,
       frontMatterProblems,
+      styleAlerts,
       codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
@@ -773,6 +775,10 @@ connectMerge({
 connectTasks({
   tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
   open: (id, line, text) => void post({ type: "openTask", id, line, text }),
+});
+connectStyleCheck({
+  files: async () => decodeValeFiles(await post({ type: "readValeFiles", id: current.id })),
+  notice: (text) => showToast(text),
 });
 connectFrontMatter({
   readFile: async (path) => decodeProjectFile(await post({ type: "readProjectFile", id: current.id, path })),

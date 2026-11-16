@@ -131,6 +131,7 @@ final class EditorContainerView: NSView {
     var onListSnapshots: ((NoteID) async -> SnapshotList)?
     var onReadEditorConfigs: ((NoteID) async -> EditorConfigs)?
     var onReadProjectFile: ((ReadProjectFile) async -> ProjectFile)?
+    var onReadValeFiles: ((NoteID) async -> ValeFiles)?
     var onReadSnapshot: ((ReadSnapshot) async -> NotePeek)?
     /// The backups, a backup's notes, a restore, and Show in Finder (M24.271).
     var onListBackups: (() async -> BackupList)?
@@ -283,6 +284,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .readProjectFile(let request):
                 let reply = await onReadProjectFile?(request) ?? ProjectFile(problem: "Margin could not read that file.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .readValeFiles(let request):
+                let reply = await onReadValeFiles?(request.id) ?? ValeFiles(problem: "Margin could not read the Vale files.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .readSnapshot(let request):
                 let reply = await onReadSnapshot?(request) ?? NotePeek(problem: "Margin could not read that snapshot.")

@@ -1,0 +1,1 @@
+{ "ini": { "text": "StylesPath = styles\n[*.md]\nBasedOnStyles = House\n", "path": "Trip/Pier.md" }, "files": [{ "path": "House/Hedges.yml", "text": "extends: existence\n" }] }

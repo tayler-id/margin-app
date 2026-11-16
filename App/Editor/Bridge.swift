@@ -381,6 +381,26 @@ struct EditorConfigs: Codable, Equatable, Sendable {
     var files: [FoundEditorConfig]
 }
 
+/// The nearest .vale.ini (M24.531): its text, and the note's path from its folder.
+struct ValeIniFile: Codable, Equatable, Sendable {
+    var text: String
+    var path: String
+}
+
+/// A rule or vocabulary file under the StylesPath, by its path there.
+struct ValeFile: Codable, Equatable, Sendable {
+    var path: String
+    var text: String
+}
+
+/// The reply to readValeFiles: the ini and its files, that there is no ini, or why it was not read.
+struct ValeFiles: Codable, Equatable, Sendable {
+    var ini: ValeIniFile?
+    var files: [ValeFile]?
+    var missing: Bool?
+    var problem: String?
+}
+
 /// The reply to readProjectFile: the file's text, that there is no such file, or why it was not read.
 struct ProjectFile: Codable, Equatable, Sendable {
     var text: String?
@@ -735,6 +755,11 @@ struct ReadEditorConfigs: Codable, Equatable, Sendable {
     var id: NoteID
 }
 
+/// Asks native for the project's Vale files for a note (M24.531).
+struct ReadValeFiles: Codable, Equatable, Sendable {
+    var id: NoteID
+}
+
 /// Asks native for a file inside the notes folder (M24.53): a path from the notes folder, or from
 /// the note's folder when it starts with ./ or ../.
 struct ReadProjectFile: Codable, Equatable, Sendable {
@@ -782,6 +807,7 @@ enum WebToNative: Equatable, Sendable {
     case listSnapshots(ListSnapshots)
     case readEditorConfigs(ReadEditorConfigs)
     case readProjectFile(ReadProjectFile)
+    case readValeFiles(ReadValeFiles)
     case readSnapshot(ReadSnapshot)
     case listBackups
     case listBackupNotes(ListBackupNotes)
@@ -1208,6 +1234,7 @@ extension WebToNative: Codable {
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
         case "readProjectFile": self = .readProjectFile(try decodeStrict(ReadProjectFile.self, from: decoder, envelope: ["type"]))
+        case "readValeFiles": self = .readValeFiles(try decodeStrict(ReadValeFiles.self, from: decoder, envelope: ["type"]))
         case "readSnapshot": self = .readSnapshot(try decodeStrict(ReadSnapshot.self, from: decoder, envelope: ["type"]))
         case "listBackups":
             _ = try decodeStrict(ListBackups.self, from: decoder, envelope: ["type"])
@@ -1274,6 +1301,7 @@ extension WebToNative: Codable {
         case .listSnapshots: "listSnapshots"
         case .readEditorConfigs: "readEditorConfigs"
         case .readProjectFile: "readProjectFile"
+        case .readValeFiles: "readValeFiles"
         case .readSnapshot: "readSnapshot"
         case .listBackups: "listBackups"
         case .listBackupNotes: "listBackupNotes"
@@ -1328,6 +1356,7 @@ extension WebToNative: Codable {
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readProjectFile(let payload): try payload.encode(to: encoder)
+        case .readValeFiles(let payload): try payload.encode(to: encoder)
         case .readSnapshot(let payload): try payload.encode(to: encoder)
         case .listBackupNotes(let payload): try payload.encode(to: encoder)
         case .restoreFromBackup(let payload): try payload.encode(to: encoder)

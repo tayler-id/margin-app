@@ -26,6 +26,7 @@ import { foldSection } from "./folding";
 import { renameHeading } from "./heading-rename";
 import { formatCodeBlocks } from "./format-code";
 import { checkFrontMatterCommand } from "./frontmatter-check";
+import { checkStyle } from "./style-check";
 import { formatDocument } from "./format-document";
 import { expandSelection, shrinkSelection } from "./grow";
 import { showInPreview } from "./preview-jump";
@@ -130,6 +131,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.formatDocument": { run: formatDocument },
   "editor.formatCodeBlocks": { run: editing(formatCodeBlocks) },
   "editor.checkFrontMatter": { run: checkFrontMatterCommand },
+  "editor.checkStyle": { run: checkStyle },
   "editor.lineBreaks": { run: showLineBreaks },
   "editor.compareFlavors": { run: showFlavors },
   "editor.imageText": { run: editImageText },

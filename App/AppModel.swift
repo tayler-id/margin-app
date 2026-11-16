@@ -2461,6 +2461,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return EditorConfigs(files: EditorConfigLookup.find(from: store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent()))
     }
 
+    /// The project's Vale files for a listed note (M24.531).
+    func valeFiles(for id: NoteID) -> ValeFiles {
+        guard let store, notes.contains(where: { $0.id == id }) else { return ValeFiles(problem: "Margin has no such note.") }
+        return ValeLookup.find(note: store.root.appendingPathComponent(id.relativePath))
+    }
+
     /// A file inside the notes folder that a check on a listed note reads (M24.53).
     func projectFile(_ request: ReadProjectFile) -> ProjectFile {
         guard let store, notes.contains(where: { $0.id == request.id }) else { return ProjectFile(problem: "Margin has no such note.") }

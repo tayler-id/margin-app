@@ -152,6 +152,15 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(opened, [OpenTask(id: NoteID(relativePath: "Plan.md"), line: 3, text: "Call")])
     }
 
+    /// M24.531: the page asks for a note's Vale files, and they come back.
+    func testValeFilesComeBack() async {
+        let host = host()
+        host.onReadValeFiles = { id in ValeFiles(ini: ValeIniFile(text: "StylesPath = s\n", path: id.relativePath), files: []) }
+        let (reply, error) = await host.receive(["type": "readValeFiles", "id": "Trip/Pier.md"])
+        XCTAssertNil(error)
+        XCTAssertEqual(reply as? NSDictionary, ["ini": ["text": "StylesPath = s\n", "path": "Trip/Pier.md"], "files": []])
+    }
+
     /// M24.53: the page asks for a file inside the notes folder, and its answer comes back.
     func testAProjectFileComesBack() async {
         let host = host()

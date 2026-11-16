@@ -1993,3 +1993,11 @@ pre.base-source.base-drawn {
 .slide-close:hover {
   background: var(--field-surface);
 }
+
+
+/* M24.531: a style alert's match, marked in the secondary label color while the list is open. */
+.cm-style-alert {
+  text-decoration: underline dotted var(--secondary-label);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}

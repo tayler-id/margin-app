@@ -308,6 +308,7 @@ import OSLog
         editor.onListSnapshots = { [model] id in model.listSnapshots(id) }
         editor.onReadEditorConfigs = { [model] id in model.editorConfigs(for: id) }
         editor.onReadProjectFile = { [model] request in model.projectFile(request) }
+        editor.onReadValeFiles = { [model] id in model.valeFiles(for: id) }
         editor.onReadSnapshot = { [model] request in model.readSnapshot(request) }
         editor.onListBackups = { [model] in await model.listBackups() }
         editor.onListBackupNotes = { [model] name in await model.listBackupNotes(name) }
