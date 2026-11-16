@@ -44,6 +44,7 @@ import { pinReference, unpinReference } from "./reference-list";
 import { mergeNote } from "./merge-note";
 import { openTasks } from "./task-list";
 import { restoreSection } from "./restore-section";
+import { compareWithSnapshot } from "./compare-snapshot";
 import { browseBackups } from "./backup-list";
 import { setCodeLanguage } from "./code-language";
 import { moveSection } from "./move-section";
@@ -106,6 +107,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.pinReference": { run: pinReference },
   "editor.openTasks": { run: openTasks },
   "editor.restoreSection": { run: restoreSection },
+  "editor.compareWithSnapshot": { run: compareWithSnapshot },
   "editor.browseBackups": { run: browseBackups },
   "editor.setCodeLanguage": { run: setCodeLanguage },
   "editor.moveSection": { run: moveSection },

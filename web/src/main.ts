@@ -116,6 +116,7 @@ import { headingLines } from "./editor/headings";
 import { connectCodeFormat } from "./editor/format-code";
 import { connectFrontMatter, frontMatterProblems } from "./editor/frontmatter-check";
 import { connectStyleCheck, styleAlerts } from "./editor/style-check";
+import { comparisonPanels, connectCompare } from "./editor/compare-snapshot";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
@@ -683,6 +684,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       backupLists,
       frontMatterProblems,
       styleAlerts,
+      comparisonPanels,
       codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
@@ -798,6 +800,12 @@ connectBackups({
   notes: async (name) => decodeBackupNotes(await post({ type: "listBackupNotes", name })),
   restore: async (name, path) => decodeBackupRestored(await post({ type: "restoreFromBackup", name, path })),
   show: (name) => void post({ type: "showBackup", name }),
+  notice: (text) => showToast(text),
+});
+connectCompare({
+  list: async (id) => decodeSnapshotList(await post({ type: "listSnapshots", id })),
+  read: async (id, name) => decodeNotePeek(await post({ type: "readSnapshot", id, name })),
+  currentId: () => current.id,
   notice: (text) => showToast(text),
 });
 connectSnapshots({
