@@ -44,7 +44,7 @@ export const schemaCommands: readonly CommandSpec[] = [
   { id: "schema.copyAsDBML" as CommandId, title: "Copy as DBML", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "schema.copyAsDictionary" as CommandId, title: "Copy as Data Dictionary", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "schema.rename" as CommandId, title: "Rename Table or Column…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
-  { id: "schema.review" as CommandId, title: "Review", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "schema.review" as CommandId, title: "Review SQL", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
 ];
 
 /** The answer column's other copies (M14.14). They have no default key, so they live in the palette. */

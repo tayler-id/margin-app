@@ -170,14 +170,14 @@ test("a note with nothing to raise says so, and the folder's naming is judged fo
   await expect(page.locator(".cm-outline-empty")).toHaveText("Review found nothing to raise in this note.");
 });
 
-test("a note's sizes raise a finding from the list too, and the palette lists Review", async ({ page }) => {
+test("a note's sizes raise a finding from the list too, and the palette lists Review SQL", async ({ page }) => {
   const sized = "---\nworkload:\n  logs: 5000000\n---\n" + fence("CREATE TABLE users (id bigint PRIMARY KEY);\nCREATE TABLE logs (id bigint PRIMARY KEY, user_id bigint REFERENCES users (id));");
   await review(page, sized);
   expect(await shown(page)).toEqual([["Indexes", "! Warning  logs.user_id references users and has no index, and this note expects 5,000,000 rows in logs", "Inferred · line 7"]]);
   await page.keyboard.press("Escape");
   await receive(page, { type: "showPalette" });
   await page.keyboard.type("review");
-  await expect(page.getByRole("dialog", { name: "Commands" }).locator(".palette-title").filter({ hasText: /^Review$/ })).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "Commands" }).locator(".palette-title").filter({ hasText: /^Review SQL$/ })).toHaveCount(1);
 });
 
 // M23.6: Apply Fix and Dismiss, on the chosen row.

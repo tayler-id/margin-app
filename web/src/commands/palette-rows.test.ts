@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { type CommandId, type CommandSpec, chordCaps, type KeyChord, type Mod, type Place, resolveKeys } from "./keys";
 import { paletteRows } from "./palette-rows";
+import { allCommands } from "./registry";
 
 const chord = (key: string, ...mods: Mod[]): KeyChord => ({ key, mods });
 const spec = (id: string, title: string, place: Place, keys: KeyChord[] = [], extra: Partial<CommandSpec> = {}): CommandSpec => ({ id: id as CommandId, title, place, owner: place === "editor" ? "web" : "native", group: "Test", defaultKeys: keys, ...extra });
@@ -91,4 +92,11 @@ test("a title that matches what was typed comes first, then titles that start wi
   expect(rows("convert table to csv")).toEqual(["Convert Table to CSV", "Convert CSV or TSV to Table"]);
   expect(rows("csv")).toEqual(["CSV Export", "Convert CSV or TSV to Table", "Convert Table to CSV", "Note from CSV"]);
   expect(rows("note from")).toEqual(["Note from CSV"]);
+});
+
+// The owner looked for Review SQL, the guide's name for it, and the palette's row said only Review.
+test("Review SQL is found by the words the guide calls it", () => {
+  const every = allCommands();
+  const real = paletteRows("review sql", every, resolveKeys(every, { version: 1, bindings: {} }), new Set<Place>(["editor"]));
+  expect(real.map(({ title }) => title)).toEqual(["Review SQL"]);
 });

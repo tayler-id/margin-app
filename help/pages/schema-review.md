@@ -11,7 +11,7 @@ Review reads the [SQL in a note](schema-blocks.md) the way a careful reviewer wo
 
 ## Open the Review list
 
-Press ⇧⌘P and choose Review. A list opens above the editor, grouped as Keys, Indexes, Deletes, Types, Names, Queries and Plans.
+Press ⇧⌘P, type `review sql` and choose Review SQL. A list opens above the editor, grouped as Keys, Indexes, Deletes, Types, Names, Queries and Plans.
 
 Each row starts with its severity, as a glyph and a word: × Error, ! Warning or i Note. Under the title is the kind of evidence behind it:
 
