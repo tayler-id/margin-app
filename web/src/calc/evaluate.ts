@@ -535,6 +535,13 @@ const sentences: readonly (readonly [readonly string[], (slots: Value[]) => Valu
   [["$", "as", "a", "%", "on", "$"], ([a, b]) => changeOf(b, a)],
   [["$", "is", "what", "%", "of", "$"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
   [["$", "as", "a", "%", "of", "$"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
+  // The same sentences without "a", and asked the other way round, `what % of 200 is 50` (issues #8, #9).
+  [["$", "as", "%", "of", "$"], ([a, b]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
+  [["$", "as", "%", "on", "$"], ([a, b]) => changeOf(b, a)],
+  [["$", "as", "%", "off", "$"], ([a, b]) => percent(exact(d.div(d.sub(ratioOf(b), ratioOf(a)), ratioOf(b))))],
+  [["what", "%", "of", "$", "is", "$"], ([b, a]) => percent(exact(d.div(ratioOf(a), ratioOf(b))))],
+  [["what", "%", "on", "$", "is", "$"], ([b, a]) => changeOf(b, a)],
+  [["what", "%", "off", "$", "is", "$"], ([b, a]) => percent(exact(d.div(d.sub(ratioOf(b), ratioOf(a)), ratioOf(b))))],
   // Soulver's multipliers mirror the percent sentences: `50 as x of 5` is 10x, `2 as x on 1` 1x, `1 as x off 2` 0.5x.
   ...["x", "multiplier", "multiple"].flatMap((w): (readonly [readonly string[], (slots: Value[]) => Value])[] => [
     [["$", "as", w, "of", "$"], ([a, b]) => multiplier(exact(d.div(ratioOf(a), ratioOf(b))))],

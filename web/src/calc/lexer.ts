@@ -48,6 +48,30 @@ const escaped = (mark: string) => mark.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const patterns = new Map<string, RegExp>();
 
+/** Unicode's fraction characters, as numerator and denominator (issue #7). */
+const vulgar: Readonly<Record<string, readonly [number, number]>> = {
+  "½": [1, 2], "⅓": [1, 3], "⅔": [2, 3], "¼": [1, 4], "¾": [3, 4], "⅕": [1, 5], "⅖": [2, 5], "⅗": [3, 5], "⅘": [4, 5],
+  "⅙": [1, 6], "⅚": [5, 6], "⅐": [1, 7], "⅛": [1, 8], "⅜": [3, 8], "⅝": [5, 8], "⅞": [7, 8], "⅑": [1, 9], "⅒": [1, 10],
+};
+
+/**
+ * A whole number and a fraction are one number when the decimal ends, as 1 1/2 is 1.5, so a unit
+ * after it binds as it does to 1.5. Otherwise, and for a fraction alone, the tokens of
+ * `(whole + n/d)` or `(n/d)`, so a third stays exact.
+ */
+function fractionTokens(whole: string | undefined, n: number, d: number): Token[] {
+  const num = (digits: string): Token => ({ t: "num", digits, scale: 0, notation: false });
+  const top = BigInt(whole ?? "0") * BigInt(d) + BigInt(n);
+  // A lone fraction stays a fraction, since `of` takes a fraction and not a plain number.
+  for (let places = 0, scale = 1n; whole !== undefined && places <= 6; places += 1, scale *= 10n) {
+    if (scale % BigInt(d) !== 0n) continue;
+    const digits = (top * (scale / BigInt(d))).toString().padStart(places + 1, "0");
+    return [num(places === 0 ? digits : `${digits.slice(0, -places)}.${digits.slice(-places)}`)];
+  }
+  const op = (o: string): Token => ({ t: "op", o, spaced: false });
+  return [op("("), ...(whole === undefined ? [] : [num(whole), op("+")]), num(String(n)), op("/"), num(String(d)), op(")")];
+}
+
 /** A number in the region's marks, built once per pair of marks. */
 function numberPattern(marks: Marks): RegExp {
   const key = `${marks.group}|${marks.decimal}`;
@@ -69,6 +93,12 @@ export function lex(line: string, marks: Marks = { group: ",", decimal: "." }): 
     const space = /^\s+/.exec(rest);
     if (space) {
       at += space[0].length;
+      continue;
+    }
+    const alone = vulgar[rest[0] ?? ""];
+    if (alone) {
+      out.push(...fractionTokens(undefined, alone[0], alone[1]));
+      at += 1;
       continue;
     }
     const sign = signs.find(([text]) => rest.startsWith(text));
@@ -142,6 +172,22 @@ export function lex(line: string, marks: Marks = { group: ",", decimal: "." }): 
       if (exponent) {
         at += exponent[0].length;
         out.push({ t: "num", digits, scale: Number(exponent[1]), notation: false });
+        continue;
+      }
+      // A mixed number, `1 1/2`, or a fraction character after a whole number, `1½`, is the whole
+      // number plus the fraction, as Soulver reads `1 1/2 pounds` (issues #7, #9). Only a proper
+      // fraction of up to three digits each, so a date such as 1 12/2026 is never one.
+      const whole = /^\d+$/.test(digits);
+      const mixed = whole ? /^ (\d{1,3})\/(\d{1,3})(?![\d/.:])/.exec(line.slice(at)) : null;
+      if (mixed && Number(mixed[1]) < Number(mixed[2])) {
+        out.push(...fractionTokens(digits, Number(mixed[1]), Number(mixed[2])));
+        at += mixed[0].length;
+        continue;
+      }
+      const glyph = whole ? vulgar[line[at] ?? ""] : undefined;
+      if (glyph) {
+        out.push(...fractionTokens(digits, glyph[0], glyph[1]));
+        at += 1;
         continue;
       }
       const table = out.at(-1)?.t === "cur" ? moneyScales : scales;

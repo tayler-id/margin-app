@@ -25,3 +25,11 @@ test("rounding to an ordinal writes the count of that part, with whole units fir
 test("odds keep the count asked for", () => {
   expect(run(["5% is 2 in what", "25% is 1 in what"])).toEqual(["2/40", "1/4"]);
 });
+
+test("a fraction character reads as its value, alone and after a whole number, never dropped (issue #7)", () => {
+  expect(run(["1½ * 2", "½ + ¼", "¾ of 200", "2⅓ * 3"])).toEqual(["3", "0.75", "150", "7"]);
+});
+
+test("a mixed number is a whole number and a fraction, as Soulver reads 1 1/2 pounds (issue #9)", () => {
+  expect(run(["1 1/2 + 1", "2 3/4 * 4", "1 1/2 pounds in kg"])).toEqual(["2.5", "11", "0.68 kg"]);
+});

@@ -26,3 +26,7 @@ test("a percent takes a share or a change, and a plain number with a percent cou
 test("two percents multiply to a percent, and a name changes by a percent", () => {
   expect(answers(["10% * 50%", "price = $100", "price -= 10%", "price += 5%"])).toEqual(["5%", "$100", "$90", "$94.5"]);
 });
+
+test("as % of reads with a or without it, and what % of x is y asks the same (issues #8, #9)", () => {
+  expect(answers(["50 as % of 200", "50 as a % of 200", "what % of 200 is 50"])).toEqual(["25%", "25%", "25%"]);
+});
