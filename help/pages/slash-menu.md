@@ -2,12 +2,12 @@
 title: Slash menu, snippets and templates
 section: Writing
 order: 9
-summary: Insert blocks from the slash menu, expand your own snippets with Tab, and start notes from templates.
+summary: Insert blocks from the slash menu, type short forms such as ;table3x4, expand your own snippets with Tab, and start notes from templates.
 ---
 
 # Slash menu, snippets and templates
 
-Type `/` to put in a block without remembering its Markdown. Snippets put in text you type often, with fields you fill in by pressing Tab. Templates give a new note its starting text.
+Type `/` to put in a block without remembering its Markdown. Short forms such as `;table3x4` put in a table, a list or a block from a few letters and Tab. Snippets put in text you type often, with fields you fill in by pressing Tab. Templates give a new note its starting text.
 
 In Margin 0.1.6 and later, press ⇧⌘P and choose Slash Menu Cheat Sheet for every row and what it puts in.
 
@@ -42,6 +42,27 @@ Snippets and templates can hold fields, places you fill in.
 - A field with choices opens a list. Press Return to pick one.
 
 The snippet ends at its last stop, or when you press Esc or move the caret out of a field. Press ⌘Z right after Tab to take the whole snippet out and get back the word you typed.
+
+## Type a short form
+
+In Margin 0.1.7 and later, a word that starts with `;` puts in a table, a list or a block. Type the short form in ordinary text and press Tab.
+
+| Type | Margin puts in |
+| --- | --- |
+| `;table` | A table of two columns and two rows |
+| `;table3x4` | A table of 3 columns and 4 rows, up to 12 by 50. `;table3` has 3 columns and two rows |
+| `;task` or `;task3` | One open task, or 3, up to 50 |
+| `;ul3` or `;ol3` | A bullet list or a numbered list of 3 items, up to 50 |
+| `;link` or `;img` | A link or an image, with the text selected first and the address next |
+| `;code` | A code block, with a list of languages |
+| `;callout` | A [callout](preview.md#use-alerts-and-callouts), with a list of kinds |
+| `;math` | A math block |
+| `;fm` | [Front matter](properties-and-bases.md#write-front-matter), on the first line of a note only |
+| `;date` or `;time` | Today's date or the time now |
+
+Tab then steps through the places to fill, as in a snippet. In a table, Tab goes from heading to heading and ends in the first cell, and from there Tab moves from cell to cell. In a list, Tab goes down the items. A short form does nothing after a letter or a digit, or in code, front matter or math. A snippet of yours with the same trigger takes its place.
+
+Press ⇧⌘P and choose Short Forms Cheat Sheet for each short form with the text it puts in.
 
 ## Write your own snippets
 

@@ -73,3 +73,4 @@ To see every unchecked task in your notes in one list, with due dates and owners
 - [Open tasks across notes](tasks.md), to list every open task with its due date and owner
 - [Write and edit](editor.md), to move a list item with ⌃⇧⌘↑ and ⌃⇧⌘↓
 - [Slash menu, snippets and templates](slash-menu.md), to insert a list or a task by name
+- [Short forms](slash-menu.md#type-a-short-form), to put in three tasks with `;task3` and Tab

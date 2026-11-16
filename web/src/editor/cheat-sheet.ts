@@ -7,6 +7,9 @@ import { abbrevFixtures } from "../schema/abbrev-fixtures";
 import searchFilters from "../../../bridge/search-filters.json";
 import { markdownSections } from "./markdown-cheat";
 import { slashItems } from "./slash";
+import { expandSnippet } from "../snippets/expand";
+import { shortFormAt, shortFormSections } from "../snippets/prose";
+import { snippetValues } from "../snippets/values";
 
 /** One line of a cheat sheet: what is typed, what Margin gives, and a word about it. */
 export interface CheatRow {
@@ -30,7 +33,7 @@ function varies(example: CalcExample): string | undefined {
   return undefined;
 }
 
-export type CheatKind = "schema" | "math" | "emmet" | "markdown" | "slash" | "bases" | "search";
+export type CheatKind = "schema" | "math" | "emmet" | "markdown" | "slash" | "bases" | "search" | "shortforms";
 
 const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "HTML", jsx: "JSX and TSX", css: "CSS" };
 
@@ -39,7 +42,18 @@ const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "
  * abbreviation rule with its SQL, every Emmet example with the text Tab gives, and every math
  * line the reference apps publish with Margin's answer, so a sheet shows only what Margin does.
  */
-export function cheatSections(kind: CheatKind): CheatSection[] {
+export function cheatSections(kind: CheatKind, now = new Date()): CheatSection[] {
+  if (kind === "shortforms") {
+    const values = snippetValues("", now);
+    return shortFormSections.map(({ title, rows }) => ({
+      title,
+      rows: rows.map(({ said, note }) => {
+        const form = shortFormAt(said, true);
+        if (!form) throw new Error(`${said} is not a short form`);
+        return { said, gives: expandSnippet(form.parts, values).text, note };
+      }),
+    }));
+  }
   if (kind === "schema") {
     return [{ title: "Abbreviations", rows: abbrevFixtures.map(({ rule, abbreviation, sql }) => ({ said: abbreviation, gives: sql, note: plainText(rule) })) }];
   }
@@ -121,7 +135,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
-const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations", markdown: "Markdown", slash: "Slash Menu", bases: "Bases", search: "Search Filters" } as const;
+const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations", markdown: "Markdown", slash: "Slash Menu", bases: "Bases", search: "Search Filters", shortforms: "Short Forms" } as const;
 const hints = {
   schema: "Nothing needs setting up. Type one on a line of a ```sql block and press Tab, and ⌘Z brings the abbreviation back.",
   math: "Type one line at a time in a ```calc block or a note with calc: true. The answer shows at the right.",
@@ -130,6 +144,7 @@ const hints = {
   slash: "Type / and part of a name, then press Return. Your own snippets show in the menu too, under Snippets.",
   bases: "Write a base in a ```base block or a .base file. Its views read the front matter of your notes.",
   search: "Type these in the search field above the note list. Put several together to narrow the list.",
+  shortforms: "Type one in a note and press Tab. Tab then steps through the places to fill, Esc leaves them, and ⌘Z brings the short form back. A snippet of yours with the same name takes its place.",
 } as const;
 
 /**

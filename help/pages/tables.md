@@ -98,6 +98,7 @@ With Edit Without Marks on, a table draws as a grid of cells and the caret moves
 
 ## See also
 
+- [Slash menu, snippets and templates](slash-menu.md#type-a-short-form), to put in a table of any size by typing `;table3x4` and Tab
 - [Tags, properties and bases](properties-and-bases.md), to see notes as a table and edit its cells in place
 - [Database connections](databases.md), to put a query's results in a note as a table
 - [Edit Without Marks](edit-without-marks.md), to edit a table as a grid of cells

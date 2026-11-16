@@ -4,6 +4,7 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type ChangeDesc, EditorSelection, EditorState, type Extension, Facet, type SelectionRange, StateEffect, StateField } from "@codemirror/state";
 import { type Command, Decoration, type DecorationSet, EditorView } from "@codemirror/view";
 import { builtinSnippets, type Snippet, type SnippetScope, triggered } from "../snippets/builtin";
+import { shortFormAt } from "../snippets/prose";
 import { continuationPrefix, expandSnippet, type Stop, type StopRange } from "../snippets/expand";
 import type { SnippetPart, VariableName } from "../snippets/parse";
 import { inside, notProse } from "./wikilinks";
@@ -185,8 +186,11 @@ export function scopeAt(state: EditorState, pos: number): SnippetScope | null {
 export function triggerAt(state: EditorState): { snippet: Snippet; from: number } | null {
   const { main } = state.selection;
   if (state.field(session, false) === undefined || !main.empty) return null;
-  const before = state.sliceDoc(state.doc.lineAt(main.head).from, main.head);
-  const candidates = state.facet(host).list().filter(({ trigger }) => trigger !== "" && before.endsWith(trigger));
+  const line = state.doc.lineAt(main.head);
+  const before = state.sliceDoc(line.from, main.head);
+  // Margin's own short forms come first, so a snippet of the user's with the same trigger wins.
+  const own = shortFormAt(before, line.number === 1);
+  const candidates = [...(own ? [own] : []), ...state.facet(host).list().filter(({ trigger }) => trigger !== "" && before.endsWith(trigger))];
   if (candidates.length === 0) return null;
   const scope = scopeAt(state, main.head);
   const snippet = scope && triggered(candidates, before, scope);
