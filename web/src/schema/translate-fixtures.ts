@@ -6,6 +6,17 @@ export interface TranslateFixture {
   readonly source: string;
   readonly sqlite: { readonly sql: string; readonly losses: readonly Loss[] };
   readonly mysql: { readonly sql: string; readonly losses: readonly Loss[] };
+  /**
+   * What each database must hold once it has run its file, read back with a query. `make sql-live`
+   * runs the query in the same database and compares its rows, tab-separated, so a file that runs
+   * and means something else fails (M24.398).
+   */
+  readonly checks?: { readonly source?: Check; readonly sqlite?: Check; readonly mysql?: Check };
+}
+
+export interface Check {
+  readonly query: string;
+  readonly rows: string;
 }
 
 const lines = (...text: string[]): string => text.join("\n");
@@ -660,6 +671,83 @@ export const translateFixtures: readonly TranslateFixture[] = [
       losses: [
         { what: "text in a key becomes VARCHAR(255), since MySQL needs a length there", lines: [2] },
       ],
+    },
+  },
+  {
+    name: "escapes",
+    about: "A backslash in a string, which PostgreSQL and SQLite take as written and MySQL takes as the start of an escape (M22-P2.3).",
+    source: lines("CREATE TABLE paths (", "  id integer PRIMARY KEY,", "  dir text DEFAULT 'C:\\temp',", "  CHECK (dir <> 'a\\b')", ");"),
+    sqlite: {
+      sql: lines("CREATE TABLE \"paths\" (", "  \"id\" INTEGER NOT NULL,", "  \"dir\" TEXT DEFAULT 'C:\\temp',", "  PRIMARY KEY (\"id\"),", "  CHECK (dir <> 'a\\b')", ");"),
+      losses: [],
+    },
+    mysql: {
+      sql: lines("CREATE TABLE `paths` (", "  `id` INT NOT NULL,", "  `dir` TEXT DEFAULT ('C:\\\\temp'),", "  PRIMARY KEY (`id`),", "  CHECK (dir <> 'a\\\\b')", ");"),
+      losses: [],
+    },
+    checks: {
+      source: { query: "SELECT column_default FROM information_schema.columns WHERE table_name = 'paths' AND column_name = 'dir';", rows: "'C:\\temp'::text" },
+      // The row a CHECK refuses is skipped, so what is left says what each literal meant.
+      sqlite: { query: "INSERT INTO paths (id) VALUES (1);\nINSERT OR IGNORE INTO paths (id, dir) VALUES (2, 'a' || char(92) || 'b');\nSELECT dir FROM paths ORDER BY id;", rows: "C:\\temp" },
+      mysql: { query: "INSERT INTO paths (id) VALUES (1);\nINSERT IGNORE INTO paths (id, dir) VALUES (2, CONCAT('a', CHAR(92), 'b'));\nSELECT dir FROM paths ORDER BY id;", rows: "C:\\temp" },
+    },
+  },
+  {
+    name: "pgonly",
+    about: "Forms only PostgreSQL reads, in checks and a generated column, which the copies leave out and say so (M22-P2.4).",
+    source: lines(
+      "CREATE TABLE people (",
+      "  id integer PRIMARY KEY,",
+      "  first text,",
+      "  last text,",
+      "  code text CHECK (code ~ '^[a-z]+$'),",
+      "  mail text CHECK (mail ILIKE '%@%'),",
+      "  tag text CHECK (tag SIMILAR TO '[a-z]+'),",
+      "  amount numeric CHECK (amount::integer >= 0),",
+      "  full_name text GENERATED ALWAYS AS (first || ' ' || last) STORED,",
+      "  note text CHECK (note <> E'a\\tb')",
+      ");",
+    ),
+    sqlite: {
+      sql: lines(
+        "CREATE TABLE \"people\" (",
+        "  \"id\" INTEGER NOT NULL,",
+        "  \"first\" TEXT,",
+        "  \"last\" TEXT,",
+        "  \"code\" TEXT,",
+        "  \"mail\" TEXT,",
+        "  \"tag\" TEXT,",
+        "  \"amount\" NUMERIC,",
+        "  \"full_name\" TEXT GENERATED ALWAYS AS (first || ' ' || last) STORED,",
+        "  \"note\" TEXT,",
+        "  PRIMARY KEY (\"id\")",
+        ");",
+      ),
+      losses: [
+        { what: "CHECK (code ~ '^[a-z]+$') is left out, since it holds PostgreSQL's ~ pattern match", lines: [6] },
+        { what: "CHECK (mail ILIKE '%@%') is left out, since it holds ILIKE", lines: [7] },
+        { what: "CHECK (tag SIMILAR TO '[a-z]+') is left out, since it holds SIMILAR TO", lines: [8] },
+        { what: "CHECK (amount::integer >= 0) is left out, since it holds a PostgreSQL cast", lines: [9] },
+        { what: "CHECK (note <> E'a\\tb') is left out, since it holds PostgreSQL's E'...' string", lines: [11] },
+      ],
+    },
+    mysql: {
+      sql: lines("CREATE TABLE `people` (", "  `id` INT NOT NULL,", "  `first` TEXT,", "  `last` TEXT,", "  `code` TEXT,", "  `mail` TEXT,", "  `tag` TEXT,", "  `amount` DECIMAL(65, 30),", "  `full_name` TEXT,", "  `note` TEXT,", "  PRIMARY KEY (`id`)", ");"),
+      losses: [
+        { what: "CHECK (code ~ '^[a-z]+$') is left out, since it holds PostgreSQL's ~ pattern match", lines: [6] },
+        { what: "CHECK (mail ILIKE '%@%') is left out, since it holds ILIKE", lines: [7] },
+        { what: "CHECK (tag SIMILAR TO '[a-z]+') is left out, since it holds SIMILAR TO", lines: [8] },
+        { what: "numeric with no size becomes DECIMAL(65, 30), the widest MySQL has", lines: [9] },
+        { what: "CHECK (amount::integer >= 0) is left out, since it holds a PostgreSQL cast", lines: [9] },
+        { what: "GENERATED ALWAYS AS (first || ' ' || last) STORED is left out, since it holds ||, which MySQL reads as OR", lines: [10] },
+        { what: "CHECK (note <> E'a\\tb') is left out, since it holds PostgreSQL's E'...' string", lines: [11] },
+      ],
+    },
+    checks: {
+      source: { query: "INSERT INTO people (id, first, last) VALUES (1, 'Ada', 'Lovelace');\nSELECT full_name FROM people;", rows: "Ada Lovelace" },
+      sqlite: { query: "INSERT INTO people (id, first, last) VALUES (1, 'Ada', 'Lovelace');\nSELECT full_name FROM people;", rows: "Ada Lovelace" },
+      // MySQL would have read || as OR and held 0, so the column is a plain one that holds nothing.
+      mysql: { query: "INSERT INTO people (id, first, last) VALUES (1, 'Ada', 'Lovelace');\nSELECT IFNULL(full_name, 'none') FROM people;", rows: "none" },
     },
   },
 ];

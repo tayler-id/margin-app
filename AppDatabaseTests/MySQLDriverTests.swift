@@ -78,6 +78,42 @@ final class MySQLDriverTests: XCTestCase {
         await failure { try await driver.run("SELECT SLEEP(30)", limit: 10, timeout: timeout) }
     }
 
+    private static func answer(_ driver: MySQLDriver, _ sql: String) async -> Result<[[String?]], DatabaseFailure> {
+        do {
+            return .success(try await driver.run(sql, limit: 10, timeout: .seconds(10)).rows)
+        } catch {
+            return .failure(error as? DatabaseFailure ?? .refused("\(error)"))
+        }
+    }
+
+    /// M27-P3-1's MySQL side: a KILL QUERY that reached the server after its run ended cut the next
+    /// run's SLEEP short, which then answered 1 as though it were whole.
+    func testAStopThatArrivesLateStopsNoLaterRun() async throws {
+        var late = transport
+        late.cancelPause = 0.8
+        let driver = MySQLDriver(transport: late)
+        try await driver.open(connection(), password: server.password)
+        async let first = Self.answer(driver, "SELECT SLEEP(0.3)")
+        try await Task.sleep(for: .milliseconds(100))
+        await driver.cancel()
+        let ended = await first
+        XCTAssertEqual(ended, .failure(.cancelled))
+        let next = await Self.answer(driver, "SELECT SLEEP(1)")
+        XCTAssertEqual(next, .success([["0"]]))
+    }
+
+    /// M27-P3-9: a host typed as an IPv6 address in brackets, as a URL writes one, reached the
+    /// network with its brackets on.
+    func testAnIPv6HostConnectsWithOrWithoutBrackets() async throws {
+        for host in ["[::1]", "::1"] {
+            let driver = MySQLDriver(transport: transport)
+            let found = await Self.openFailure(driver, connection(host: host), server.password)
+            XCTAssertNil(found, host)
+            let from = await Self.answer(driver, "SELECT SUBSTRING_INDEX(USER(), '@', -1)")
+            XCTAssertEqual(from, .success([["::1"]]), host)
+        }
+    }
+
     override func setUp() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let port = env["MARGIN_MY_PORT"].flatMap({ Int($0) }), let password = env["MARGIN_MY_PASSWORD"], let ca = env["MARGIN_MY_CA"], let bin = env["MARGIN_MY_BIN"], let socket = env["MARGIN_MY_SOCKET"] else { throw NoServer() }

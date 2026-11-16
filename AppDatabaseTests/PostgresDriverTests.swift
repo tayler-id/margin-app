@@ -317,6 +317,58 @@ final class PostgresDriverTests: XCTestCase {
         XCTAssertEqual(result.rows, [["1"]])
     }
 
+    private static func answer(_ driver: PostgresDriver, _ sql: String) async -> Result<[[String?]], DatabaseFailure> {
+        do {
+            return .success(try await driver.run(sql, limit: 10, timeout: .seconds(10)).rows)
+        } catch {
+            return .failure(error as? DatabaseFailure ?? .refused("\(error)"))
+        }
+    }
+
+    /// M27-P3-1: a cancel that reached the server after its run ended stopped the next run instead.
+    func testACancelThatArrivesLateStopsNoLaterRun() async throws {
+        var late = transport
+        late.cancelPause = 0.8
+        let driver = PostgresDriver(transport: late)
+        try await driver.open(connection(), password: server.password)
+        async let first = Self.answer(driver, "SELECT 1 FROM pg_sleep(0.3)")
+        try await Task.sleep(for: .milliseconds(100))
+        await driver.cancel()
+        let ended = await first
+        XCTAssertEqual(ended, .success([["1"]]))
+        let next = await Self.answer(driver, "SELECT 2 FROM pg_sleep(1)")
+        XCTAssertEqual(next, .success([["2"]]))
+    }
+
+    /// M27-P2-2: a hold check that failed after BEGIN left the kept session in an aborted
+    /// transaction, so every later run failed. A role without current_setting fails the check.
+    func testAFailedHoldCheckLeavesTheSessionUsable() async throws {
+        try psql("DROP ROLE IF EXISTS watcher; CREATE ROLE watcher LOGIN PASSWORD 'pencil'")
+        try psql("REVOKE EXECUTE ON FUNCTION pg_catalog.current_setting(text) FROM PUBLIC")
+        var granted = false
+        defer { if !granted { _ = try? psql("GRANT EXECUTE ON FUNCTION pg_catalog.current_setting(text) TO PUBLIC") } }
+        let driver = PostgresDriver(transport: transport)
+        try await driver.open(connection(user: "watcher"), password: "pencil")
+        let refused = await Self.answer(driver, "SELECT 1")
+        XCTAssertEqual(refused, .failure(.refused("permission denied for function current_setting")))
+        try psql("GRANT EXECUTE ON FUNCTION pg_catalog.current_setting(text) TO PUBLIC")
+        granted = true
+        let next = await Self.answer(driver, "SELECT 1")
+        XCTAssertEqual(next, .success([["1"]]))
+    }
+
+    /// M27-P3-9: a host typed as an IPv6 address in brackets, as a URL writes one, reached the
+    /// network with its brackets on.
+    func testAnIPv6HostConnectsWithOrWithoutBrackets() async throws {
+        for host in ["[::1]", "::1"] {
+            let driver = PostgresDriver(transport: transport)
+            let found = await Self.openFailure(driver, connection(host: host), server.password)
+            XCTAssertNil(found, host)
+            let from = await Self.answer(driver, "SELECT host(inet_client_addr())")
+            XCTAssertEqual(from, .success([["::1"]]), host)
+        }
+    }
+
     /// PostgreSQL runs SASLprep on the password it stores, so a client that skips it cannot sign in with this one.
     func testAPasswordOutsideASCIISignsIn() async throws {
         try psql("DROP ROLE IF EXISTS ligature; CREATE ROLE ligature LOGIN PASSWORD 'pa\u{FB01}'")

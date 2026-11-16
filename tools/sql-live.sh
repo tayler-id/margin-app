@@ -66,6 +66,22 @@ for file in "$dir"/*.sql; do
       continue ;;
   esac
   status=$?
+  # A check reads back what the file left, in the same database, so a file that runs and means
+  # something else fails (M24.398). SQLite's database is in memory, so its check runs with the file.
+  if [[ $status -eq 0 && -f "$dir/$name.check" ]]; then
+    case "$name" in
+      *.source) held="$(pg -d "$database" -At -f "$dir/$name.check" 2>&1)" ;;
+      *.sqlite) held="$(cat "$file" "$dir/$name.check" | /usr/bin/sqlite3 -bail :memory: 2>&1)" ;;
+      *.mysql) held="$(my -N -r "$database" < "$dir/$name.check" 2>&1)" ;;
+    esac
+    status=$?
+    [[ $status -eq 0 ]] || out="its check: $held"
+    wanted="$(cat "$dir/$name.expect")"
+    if [[ $status -eq 0 && "$held" != "$wanted" ]]; then
+      out="it holds $(printf '%q' "$held") where $(printf '%q' "$wanted") was wanted"
+      status=1
+    fi
+  fi
   if [[ $status -eq 0 ]]; then
     echo "sql-live: pass $name"
   else

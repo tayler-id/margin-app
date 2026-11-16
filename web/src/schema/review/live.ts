@@ -16,6 +16,20 @@ export interface Rows {
 }
 
 const text = (value: string): string => `'${value.replace(/'/g, "''")}'`;
+/** A MySQL string, which reads a backslash as the start of an escape. */
+const mysqlText = (value: string): string => `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`;
+
+/** A table's name split at its last dot outside quotes, with the quotes taken off each part. */
+function parts(name: string): { space?: string; own: string } {
+  let quoted = false;
+  let at = -1;
+  for (let index = 0; index < name.length; index += 1) {
+    if (name[index] === '"') quoted = !quoted;
+    else if (name[index] === "." && !quoted) at = index;
+  }
+  const bare = (part: string) => (part.length > 1 && part.startsWith('"') && part.endsWith('"') ? part.slice(1, -1).replaceAll('""', '"') : part);
+  return at < 0 ? { own: bare(name) } : { space: bare(name.slice(0, at)), own: bare(name.slice(at + 1)) };
+}
 /** A table's name as the note writes it, with its schema and its quotes. */
 const written = (note: string, table: Table): string => note.slice(table.nameSpan.from, table.nameSpan.to);
 
@@ -33,6 +47,15 @@ export function sizesQuery(engine: string, note: string, tables: readonly Table[
   if (engine === "postgresql") {
     const asked = tables.map((table, at) => `(${at}, to_regclass(${text(written(note, table))}))`).join(", ");
     return `SELECT t.at, c.reltuples::bigint FROM (VALUES ${asked}) AS t (at, id) JOIN pg_class c ON c.oid = t.id WHERE c.relkind IN ('r', 'p') ORDER BY t.at`;
+  }
+  if (engine === "mysql") {
+    // InnoDB's TABLE_ROWS is an estimate, by the schema the note names or else the connection's own (M23.8).
+    const asked = tables.map((table, at) => {
+      const { space, own } = parts(table.name);
+      const fields = [String(at), space === undefined ? "NULL" : mysqlText(space), mysqlText(own)];
+      return at === 0 ? `SELECT ${fields[0]} AS at, ${fields[1]} AS space, ${fields[2]} AS name` : `SELECT ${fields.join(", ")}`;
+    });
+    return `SELECT t.at, s.TABLE_ROWS FROM (${asked.join(" UNION ALL ")}) AS t JOIN information_schema.TABLES s ON s.TABLE_SCHEMA = COALESCE(t.space, DATABASE()) AND s.TABLE_NAME = t.name AND s.TABLE_TYPE = 'BASE TABLE' ORDER BY t.at`;
   }
   if (engine !== "sqlite") return undefined;
   if (held === undefined) return "SELECT name FROM sqlite_master WHERE type = 'table'";
@@ -55,7 +78,7 @@ export function sizesFrom(engine: string, tables: readonly Table[], reply: Rows,
 
 /** Asks a connection for the rows of the note's tables, through `ask`, which runs one statement read-only. */
 export async function readSizes(engine: string, note: string, tables: readonly Table[], source: string, ask: (sql: string) => Promise<Rows & { failure?: string }>): Promise<ObservedSizes | { problem: string }> {
-  if (engine !== "postgresql" && engine !== "sqlite") return { problem: `Margin reads table sizes from PostgreSQL and SQLite, and ${source} is neither.` };
+  if (engine !== "postgresql" && engine !== "sqlite" && engine !== "mysql") return { problem: `Margin reads table sizes from PostgreSQL, SQLite and MySQL, and ${source} is none of them.` };
   const first = sizesQuery(engine, note, tables);
   if (first === undefined) return { problem: "This note defines no table to size." };
   let reply = await ask(first);

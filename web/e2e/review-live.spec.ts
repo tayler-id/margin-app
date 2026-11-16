@@ -156,16 +156,22 @@ test("SQLite is asked which tables it holds and then for their counts, and a cou
   await expect(lastLine(page)).toHaveText("Table sizes are from probe. It gave none for logs.");
 });
 
-test("a connection that is not on this Mac, one Margin reads no sizes from, and one that fails each say so and change nothing", async ({ page }) => {
+// M23.8's MySQL half: Read Table Sizes said MySQL was not read.
+test("MySQL is asked for its estimate of each table, read-only, and Review goes by it", async ({ page }) => {
+  const estimate: Reply = { columns: ["at", "TABLE_ROWS"], rows: [["1", "2400000"]], truncated: false };
+  await open(page, note("shop"), { "SELECT t.at, s.TABLE_ROWS": estimate });
+  await command(page, "database.readSizes");
+  await expect(lastLine(page)).toHaveText("Table sizes are from shop. It gave none for users and logs.");
+  expect((await runs(page)).map(({ sql, confirmed }) => [sql, confirmed])).toEqual([
+    ["SELECT t.at, s.TABLE_ROWS FROM (SELECT 0 AS at, NULL AS space, 'users' AS name UNION ALL SELECT 1, NULL, 'orders' UNION ALL SELECT 2, NULL, 'logs') AS t JOIN information_schema.TABLES s ON s.TABLE_SCHEMA = COALESCE(t.space, DATABASE()) AND s.TABLE_NAME = t.name AND s.TABLE_TYPE = 'BASE TABLE' ORDER BY t.at", false],
+  ]);
+});
+
+test("a connection that is not on this Mac, and one that fails, each say so and change nothing", async ({ page }) => {
   await open(page, note("nowhere"));
   await command(page, "database.readSizes");
   await expect(toast(page)).toHaveText("No connection named nowhere on this Mac.");
   await expect(list(page)).toHaveCount(0);
-
-  await open(page, note("shop"));
-  await command(page, "database.readSizes");
-  await expect(toast(page)).toHaveText("Margin reads table sizes from PostgreSQL and SQLite, and shop is neither.");
-  expect(await runs(page)).toEqual([]);
 
   await open(page, note("staging"), { SELECT: { columns: [], rows: [], truncated: false, failure: "The server closed the connection." } });
   await command(page, "schema.review");

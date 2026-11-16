@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 import { defaultDialect, sqliteDialect } from "../dialects";
 import type { NameKey, Table } from "../model";
@@ -23,7 +25,32 @@ test("PostgreSQL is asked for its estimate of each of the note's tables by the n
   );
   // A note with no table has nothing to ask, and nor has an engine Margin reads no sizes from.
   expect(sizesQuery("postgresql", "# Empty\n", [])).toBeUndefined();
-  expect(sizesQuery("mysql", shop, tablesOf(shop))).toBeUndefined();
+  expect(sizesQuery("oracle", shop, tablesOf(shop))).toBeUndefined();
+});
+
+// M23.8's MySQL half: Read Table Sizes said MySQL was not read.
+test("MySQL is asked for its estimate of each table, in the schema the note names or else the connection's own", async () => {
+  expect(sizesQuery("mysql", shop, tablesOf(shop))).toBe(
+    "SELECT t.at, s.TABLE_ROWS FROM (SELECT 0 AS at, NULL AS space, 'users' AS name UNION ALL SELECT 1, 'app', 'Sign Ups' UNION ALL SELECT 2, NULL, 'it''s' UNION ALL SELECT 3, NULL, 'orders') AS t JOIN information_schema.TABLES s ON s.TABLE_SCHEMA = COALESCE(t.space, DATABASE()) AND s.TABLE_NAME = t.name AND s.TABLE_TYPE = 'BASE TABLE' ORDER BY t.at",
+  );
+  const sizes = sizesFrom("mysql", tablesOf(shop), reply([["0", "12"], ["3", "2400000"]]), "shop");
+  expect(sizes).toMatchObject({ source: "shop", exact: false, without: ["app.Sign Ups", "it's"] });
+  const read = await readSizes("mysql", shop, tablesOf(shop), "shop", async () => reply([["0", "12"]]));
+  expect("problem" in read ? read.problem : [...read.rows]).toEqual([["users", 12]]);
+  const other = await readSizes("oracle", shop, tablesOf(shop), "legacy", async () => reply([]));
+  expect(other).toEqual({ problem: "Margin reads table sizes from PostgreSQL, SQLite and MySQL, and legacy is none of them." });
+});
+
+// `make sql-live` runs this file with MARGIN_WRITE_SQL_LIVE set, so a real MySQL answers the query the page writes.
+test("the MySQL sizes query can be written out for a real MySQL to answer", () => {
+  const dir = process.env.MARGIN_WRITE_SQL_LIVE;
+  if (dir === undefined || dir === "") return;
+  mkdirSync(dir, { recursive: true });
+  const note = fence("CREATE TABLE users (id integer PRIMARY KEY);\nCREATE TABLE orders (id integer PRIMARY KEY);\nCREATE TABLE logs (id integer PRIMARY KEY);");
+  writeFileSync(join(dir, "sizes.mysql.sql"), "CREATE TABLE users (id INT PRIMARY KEY);\nCREATE TABLE orders (id INT PRIMARY KEY);\nINSERT INTO users VALUES (1), (2), (3);\nINSERT INTO orders VALUES (1), (2);\nANALYZE TABLE users, orders;\n");
+  // MySQL keeps its statistics a day by default, so the check asks for them fresh.
+  writeFileSync(join(dir, "sizes.mysql.check"), `SET SESSION information_schema_stats_expiry = 0;\n${sizesQuery("mysql", note, tablesOf(note))};\n`);
+  writeFileSync(join(dir, "sizes.mysql.expect"), "0\t3\n1\t2\n");
 });
 
 test("PostgreSQL's reply gives each table its rows as an estimate, and a table it lacks or has not analyzed has none", () => {
@@ -74,7 +101,7 @@ test("reading sizes asks in turn and stops at the first answer that failed", asy
   expect(asked).toHaveLength(1);
   expect("problem" in none ? none.problem : none.without).toEqual(["users", "logs"]);
   expect(await readSizes("postgresql", note, tables, "staging", async () => ({ columns: [], rows: [], failure: "The server did not answer." }))).toEqual({ problem: "The server did not answer." });
-  expect(await readSizes("mysql", note, tables, "shop", async () => reply([]))).toEqual({ problem: "Margin reads table sizes from PostgreSQL and SQLite, and shop is neither." });
+  expect(await readSizes("oracle", note, tables, "legacy", async () => reply([]))).toEqual({ problem: "Margin reads table sizes from PostgreSQL, SQLite and MySQL, and legacy is none of them." });
   expect(await readSizes("postgresql", "# Empty\n", [], "staging", async () => reply([]))).toEqual({ problem: "This note defines no table to size." });
 });
 

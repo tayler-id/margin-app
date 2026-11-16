@@ -42,8 +42,16 @@ struct DatabaseTransport: Sendable {
     var anchors: [Data] = []
     /// Checked TLS on this Mac too, so `make db-test` reaches the TLS path on loopback.
     var tlsOnLoopback = false
+    /// Seconds a cancel waits before it leaves, so `make db-test` can land one after its run ended.
+    var cancelPause: TimeInterval = 0
     #endif
     static let standard = DatabaseTransport()
+
+    func pauseBeforeCancel() {
+        #if DEBUG
+        if cancelPause > 0 { Thread.sleep(forTimeInterval: cancelPause) }
+        #endif
+    }
 
     var trusted: [Data] {
         #if DEBUG
@@ -120,12 +128,17 @@ final class DatabaseSocket: @unchecked Sendable {
             for (key, value) in framerValues { options[key] = value }
             parameters.defaultProtocolStack.applicationProtocols.append(options)
         }
-        connection = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: UInt16(clamping: port)) ?? 1, using: parameters)
+        connection = NWConnection(host: NWEndpoint.Host(Self.address(host)), port: NWEndpoint.Port(rawValue: UInt16(clamping: port)) ?? 1, using: parameters)
     }
 
     var tls: Bool {
         if case .none = security { return false }
         return true
+    }
+
+    /// An IPv6 address as a URL writes it, `[::1]`, which NWEndpoint takes only without its brackets.
+    static func address(_ host: String) -> String {
+        host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
     }
 
     /// Trusts these authorities alone, still checking the name. Only `make db-test` passes any, as its

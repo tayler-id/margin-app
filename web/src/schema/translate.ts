@@ -102,6 +102,15 @@ function mysqlType(type: string, params: readonly string[], keyed: boolean): Map
   }
 }
 
+/**
+ * MySQL reads a backslash in a string as the start of an escape, where PostgreSQL and SQLite read
+ * it as written, so MySQL's copy doubles each one (M22-P2.3). An E'...' string never gets here,
+ * since `pgOnly` leaves out what holds one.
+ */
+function written(text: string, target: Target): string {
+  return target === "mysql" ? text.replace(/'(?:[^']|'')*'/g, (literal) => literal.replaceAll("\\", "\\\\")) : text;
+}
+
 /** A default as the target can run it, or null when Margin cannot tell that it can. */
 function defaultFor(text: string, target: Target, wrapped: boolean): string | null {
   // A cast on a literal says nothing the column's own type does not.
@@ -113,7 +122,7 @@ function defaultFor(text: string, target: Target, wrapped: boolean): string | nu
   else if (/^gen_random_uuid\(\)$/i.test(bare) && target === "mysql") return "(UUID())";
   if (value === null) return null;
   // MySQL takes a default for TEXT, JSON and BLOB only as an expression in parentheses.
-  return wrapped && value !== "NULL" ? `(${value})` : value;
+  return wrapped && value !== "NULL" ? `(${written(value, target)})` : written(value, target);
 }
 
 class Writer {
@@ -189,7 +198,7 @@ function columnsOf(writer: Writer, table: Table, enums: ReadonlyMap<string, read
 
     let mapped: Mapped;
     if (values) {
-      if (target === "mysql") mapped = { type: `ENUM(${values.map((value) => `'${value.replace(/'/g, "''")}'`).join(", ")})` };
+      if (target === "mysql") mapped = { type: `ENUM(${values.map((value) => written(`'${value.replace(/'/g, "''")}'`, target)).join(", ")})` };
       else {
         mapped = { type: "TEXT", why: `The enum ${column.type} becomes TEXT with a CHECK` };
         checks.push(`CHECK (${name} IN (${values.map((value) => `'${value.replace(/'/g, "''")}'`).join(", ")}))`);
@@ -213,7 +222,7 @@ function columnsOf(writer: Writer, table: Table, enums: ReadonlyMap<string, read
     if (column.generated && !/\bas identity\b/i.test(column.generated)) {
       const why = pgOnly(column.generated, target);
       if (why) writer.lose(`${column.generated} is left out, since it holds ${why}`, column.span);
-      else parts.push(column.generated);
+      else parts.push(written(column.generated, target));
     }
     // M20's reader takes a column's COLLATE and keeps nothing of it, so the note's own words are asked.
     if (/\bcollate\b/i.test(writer.text(column.typeSpan.to, column.span.to))) writer.lose("COLLATE is left out", column.span);
@@ -242,7 +251,7 @@ function constraintsOf(writer: Writer, table: Table, inlineKey: NameKey | null):
           writer.lose(`CHECK (${one.expression}) is left out, since it holds ${why}`, one.span);
           return [];
         }
-        return [`${named(one)}CHECK (${one.expression})`];
+        return [`${named(one)}CHECK (${written(one.expression, target)})`];
       case "exclude":
         writer.lose("An EXCLUDE constraint is left out", one.span);
         return [];
@@ -269,6 +278,8 @@ function pgOnly(expression: string, target: Target): string | null {
   if (/\bilike\b/i.test(expression)) return "ILIKE";
   if (/\bsimilar\s+to\b/i.test(expression)) return "SIMILAR TO";
   if (target === "mysql" && expression.includes("||")) return "||, which MySQL reads as OR";
+  // Each string with the word before it, left to right, so a quote inside a string is never a start.
+  if ([...expression.matchAll(/([\w$]*)'(?:[^']|'')*'/g)].some(([, before]) => before === "E" || before === "e")) return "PostgreSQL's E'...' string";
   return null;
 }
 

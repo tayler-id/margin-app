@@ -20,7 +20,7 @@ printf '%s\n' "$password" > "$place/password"
 "$bin/initdb" -D "$place/data" -U margin --auth=scram-sha-256 --pwfile="$place/password" -E UTF8 > "$place/initdb.log"
 
 # The server's certificate comes from an authority made here, so the driver checks a real chain.
-# It names 127.0.0.1 alone, so a connection to localhost must fail the name check.
+# It names 127.0.0.1 and ::1 alone, so a connection to localhost must fail the name check.
 cat > "$place/ca.cnf" <<CNF
 [req]
 distinguished_name = name
@@ -32,7 +32,7 @@ keyUsage = critical, keyCertSign, cRLSign
 basicConstraints = CA:FALSE
 keyUsage = critical, digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
-subjectAltName = IP:127.0.0.1
+subjectAltName = IP:127.0.0.1, IP:::1
 CNF
 openssl req -new -x509 -days 2 -nodes -newkey rsa:2048 -keyout "$place/ca.key" -out "$place/ca.crt" -subj "/CN=Margin db-test authority" -config "$place/ca.cnf" -extensions ca > /dev/null 2>&1
 openssl req -new -nodes -newkey rsa:2048 -keyout "$place/data/server.key" -out "$place/server.csr" -subj "/CN=127.0.0.1" -config "$place/ca.cnf" > /dev/null 2>&1
@@ -41,7 +41,7 @@ openssl x509 -in "$place/ca.crt" -outform der -out "$place/ca.der"
 chmod 600 "$place/data/server.key"
 cat >> "$place/data/postgresql.conf" <<CONF
 port = $port
-listen_addresses = '127.0.0.1'
+listen_addresses = '127.0.0.1,::1'
 unix_socket_directories = ''
 ssl = on
 CONF
@@ -70,7 +70,7 @@ trap 'stop_mysql; cleanup' EXIT
 openssl req -new -nodes -newkey rsa:2048 -keyout "$myplace/server.key" -out "$myplace/server.csr" -subj "/CN=127.0.0.1" -config "$place/ca.cnf" > /dev/null 2>&1
 openssl x509 -req -days 2 -in "$myplace/server.csr" -CA "$place/ca.crt" -CAkey "$place/ca.key" -CAcreateserial -out "$myplace/server.crt" -extfile "$place/ca.cnf" -extensions server > /dev/null 2>&1
 "$mybin/mysqld" --no-defaults --initialize-insecure --datadir="$myplace/data" > "$myplace/init.log" 2>&1
-"$mybin/mysqld" --no-defaults --datadir="$myplace/data" --port="$myport" --bind-address=127.0.0.1 --socket="$myplace/s" --mysqlx=OFF \
+"$mybin/mysqld" --no-defaults --datadir="$myplace/data" --port="$myport" --bind-address=127.0.0.1,::1 --socket="$myplace/s" --mysqlx=OFF \
   --skip-name-resolve --ssl-ca="$place/ca.crt" --ssl-cert="$myplace/server.crt" --ssl-key="$myplace/server.key" \
   --pid-file="$myplace/pid" --log-error="$myplace/server.log" > /dev/null 2>&1 &
 mystarted=1

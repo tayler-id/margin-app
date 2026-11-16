@@ -149,7 +149,7 @@ schema-doc: ## Regenerates docs/schema-abbreviations.md from the abbreviation fi
 
 sql-live: ## Runs the SQL Margin writes for SQLite and MySQL through a real one of each, on sockets in a temp folder and no port
 	rm -rf build/sql-live
-	cd web && MARGIN_WRITE_SQL_LIVE=$(abspath build/sql-live) npx vitest run src/schema/translate.test.ts
+	cd web && MARGIN_WRITE_SQL_LIVE=$(abspath build/sql-live) npx vitest run src/schema/translate.test.ts src/schema/review/live.test.ts
 	tools/sql-live.sh
 
 pg-keywords: ## Writes the words PostgreSQL reserves, from a throwaway server's pg_get_keywords(), into web/src/schema/reserved.json, on a socket in a temp folder and no port

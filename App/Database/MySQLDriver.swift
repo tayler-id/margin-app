@@ -52,6 +52,9 @@ final class MySQLDriver: DatabaseDriver, @unchecked Sendable {
     private var running = 0
     private var runs = 0
     private var stopped: DatabaseFailure?
+    /// The last KILL QUERY, which the next run waits for, since one that lands after its run ended
+    /// would stop the next run's statement.
+    private var cancelling: DispatchGroup?
     /// Read and written on the queue alone.
     private var target: Target?
 
@@ -308,6 +311,8 @@ final class MySQLDriver: DatabaseDriver, @unchecked Sendable {
     func run(_ sql: String, limit: Int, timeout: Duration) async throws -> QueryResult {
         try await onQueue { [self] in
             guard let target else { throw DatabaseFailure.notOpen }
+            // The second session's sign-in gives up within ten seconds.
+            _ = lock.withLock { cancelling }?.wait(timeout: .now() + 10)
             let held = lock.withLock { session }
             let current = try held.flatMap { $0.wire.isOpen ? $0 : nil } ?? connect()
             let run = lock.withLock { () -> Int in
@@ -339,13 +344,18 @@ final class MySQLDriver: DatabaseDriver, @unchecked Sendable {
     /// Stops the run in progress with KILL QUERY from a second session, as MySQL has no cancel message.
     /// A server that never answers loses the session five seconds later instead.
     private func stop(_ reason: DatabaseFailure, run: Int? = nil) {
+        let sent = DispatchGroup()
         guard let (held, current) = lock.withLock({ () -> (Session, Int)? in
             guard running != 0, run == nil || run == running, stopped == nil, let session else { return nil }
             stopped = reason
+            sent.enter()
+            cancelling = sent
             return (session, running)
         }) else { return }
         let transport = transport
         DispatchQueue.global().async {
+            defer { sent.leave() }
+            transport.pauseBeforeCancel()
             guard let killer = try? Self.openSession(held.target, transport: transport) else { return }
             _ = try? Self.query(killer, "KILL QUERY \(held.id)", limit: 0)
             killer.wire.close()

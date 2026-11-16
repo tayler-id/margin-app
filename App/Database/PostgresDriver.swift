@@ -46,6 +46,9 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
     private var running = 0
     private var runs = 0
     private var stopped: DatabaseFailure?
+    /// The last cancel request, which the next run waits for, since one that lands after its run
+    /// ended would stop the next run's statement.
+    private var cancelling: DispatchGroup?
     /// Read and written on the queue alone.
     private var target: Target?
 
@@ -218,15 +221,15 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
         // The server's limit sits a second past Margin's, so Margin's clock speaks first, and the
         // server still stops a statement Margin lost hold of.
         try expect(wire, "SET statement_timeout = \(Int(Self.seconds(timeout) * 1000) + 1000)")
-        if readOnly {
-            try wire.send(PostgresFrontend.extended("BEGIN TRANSACTION READ ONLY", maxRows: 0) + PostgresFrontend.extended(Self.holdCheck, maxRows: 1))
-            let begun = try read(wire, limit: 0)
-            let check = try read(wire, limit: 1)
-            if let failure = begun.failure ?? check.failure { throw failure }
-            guard holds(check) else { throw Self.ended }
-        }
         var result = QueryResult()
         do {
+            if readOnly {
+                try wire.send(PostgresFrontend.extended("BEGIN TRANSACTION READ ONLY", maxRows: 0) + PostgresFrontend.extended(Self.holdCheck, maxRows: 1))
+                let begun = try read(wire, limit: 0)
+                let check = try read(wire, limit: 1)
+                if let failure = begun.failure ?? check.failure { throw failure }
+                guard holds(check) else { throw Self.ended }
+            }
             for statement in statements {
                 // Each statement goes alone, so nothing can follow a SET in the same Parse, and the
                 // check goes with it, so the next statement waits for its answer.
@@ -251,6 +254,8 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
     func run(_ sql: String, limit: Int, timeout: Duration) async throws -> QueryResult {
         try await onQueue { [self] in
             guard let target else { throw DatabaseFailure.notOpen }
+            // A request gives up within seven seconds, five to connect and two to be read.
+            _ = lock.withLock { cancelling }?.wait(timeout: .now() + 10)
             let held = lock.withLock { session }
             let current = try held.flatMap { $0.wire.isOpen ? $0 : nil } ?? connect()
             let run = lock.withLock { () -> Int in
@@ -279,13 +284,19 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
     /// Asks the server to stop the run in progress, over a second connection as PostgreSQL requires.
     /// A server that never answers loses the session five seconds later instead.
     private func stop(_ reason: DatabaseFailure, run: Int? = nil) {
+        let sent = DispatchGroup()
         guard let (held, current) = lock.withLock({ () -> (Session, Int)? in
             guard running != 0, run == nil || run == running, stopped == nil, let session else { return nil }
             stopped = reason
+            sent.enter()
+            cancelling = sent
             return (session, running)
         }) else { return }
         let anchors = transport.trusted
+        let transport = transport
         DispatchQueue.global().async {
+            defer { sent.leave() }
+            transport.pauseBeforeCancel()
             let line = PostgresWire(host: held.wire.host, port: held.wire.port, tls: held.wire.tls, anchors: anchors)
             if (try? line.open(within: 5)) != nil, (try? line.send(PostgresFrontend.cancel(process: held.process, secret: held.secret))) != nil {
                 line.drain(within: 2)

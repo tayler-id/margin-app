@@ -15,8 +15,8 @@ for (const fixture of translateFixtures) {
   }
 }
 
-test("the fixtures name nine schemas, each with a result for both targets", () => {
-  expect(translateFixtures.map(({ name }) => name)).toEqual(["shop", "types", "counting", "defaults", "constraints", "indexes", "rest", "keyed", "names"]);
+test("the fixtures name eleven schemas, each with a result for both targets", () => {
+  expect(translateFixtures.map(({ name }) => name)).toEqual(["shop", "types", "counting", "defaults", "constraints", "indexes", "rest", "keyed", "names", "escapes", "pgonly"]);
   for (const { name, sqlite, mysql } of translateFixtures) {
     expect(sqlite.sql.length, name).toBeGreaterThan(0);
     expect(mysql.sql.length, name).toBeGreaterThan(0);
@@ -92,10 +92,14 @@ test("the fixtures can be written out for the real databases to read", () => {
   const dir = process.env.MARGIN_WRITE_SQL_LIVE;
   if (dir === undefined || dir === "") return;
   mkdirSync(dir, { recursive: true });
-  for (const { name, source, sqlite, mysql } of translateFixtures) {
+  for (const { name, source, sqlite, mysql, checks } of translateFixtures) {
     writeFileSync(join(dir, `${name}.source.sql`), `${source}\n`);
     writeFileSync(join(dir, `${name}.sqlite.sql`), `${sqlite.sql}\n`);
     writeFileSync(join(dir, `${name}.mysql.sql`), `${mysql.sql}\n`);
+    for (const [kind, check] of Object.entries(checks ?? {})) {
+      writeFileSync(join(dir, `${name}.${kind}.check`), `${check.query}\n`);
+      writeFileSync(join(dir, `${name}.${kind}.expect`), `${check.rows}\n`);
+    }
   }
 });
 
@@ -118,6 +122,18 @@ test("a CHECK, a generated column or an index's WHERE that holds a PostgreSQL-on
     "CHECK (n ~ '^a') is left out, since it holds PostgreSQL's ~ pattern match",
     "An index with a WHERE is left out as a comment, since its WHERE holds PostgreSQL's ~ pattern match",
   ]);
+});
+
+// SQLite and MySQL read E'a\tb' as a name and then a string, so neither could run the CHECK.
+test("a CHECK that holds an E'...' string is left out and said so, and an E inside a string is only a letter", () => {
+  const source = "CREATE TABLE t (\n  a text CHECK (a <> E'x\\ty'),\n  b text CHECK (b IN ('A', 'E')),\n  c text CHECK (c <> 'it''s E''s')\n);";
+  for (const target of targets) {
+    const made = translateSchema(fence(source), target);
+    expect(made?.losses, target).toEqual([{ what: "CHECK (a <> E'x\\ty') is left out, since it holds PostgreSQL's E'...' string", lines: [3] }]);
+    expect(made?.sql.includes("E'x"), target).toBe(false);
+    expect(made?.sql, target).toContain("CHECK (b IN ('A', 'E'))");
+    expect(made?.sql, target).toContain("CHECK (c <> 'it''s E''s')");
+  }
 });
 
 // M22-P3.6: an operator class is PostgreSQL's alone, and its name is not a keyword to upper-case.
