@@ -24,7 +24,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: {
       // A plugin's frame loads the shim by a fixed name, as a classic script (M32.31).
-      input: { index: "index.html", "plugin-api": "src/plugins/api.ts" },
+      input: { index: "index.html", help: "help.html", "plugin-api": "src/plugins/api.ts" },
       output: { entryFileNames: (chunk) => (chunk.name === "plugin-api" ? "plugin-api.js" : "assets/[name]-[hash].js") },
     },
   },

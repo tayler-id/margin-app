@@ -1,0 +1,143 @@
+---
+title: AI in a note
+section: AI
+order: 1
+summary: Turn on AI on this Mac or with Claude, rewrite and reshape text as proposals you review, and see what leaves your Mac.
+---
+
+# AI in a note
+
+AI is off until you turn it on. When it is on, AI commands rewrite, shorten, translate and reshape your text, but never change a note by themselves. Every reply arrives as a proposal under the text it would change, and you accept or reject each part.
+
+## Turn on AI
+
+1. Press ⌘, and open the [AI settings](settings.md#ai).
+2. Choose one:
+   - Off. No AI command shows and no AI code runs.
+   - On this Mac. Margin uses Apple's on-device model. You need no account, and [nothing leaves your Mac](privacy.md#when-margin-goes-online).
+   - Claude. Margin sends text to Anthropic's Claude with your own API key. Enter the key when you choose Claude.
+
+Margin keeps your Claude key in the macOS Keychain and nowhere else.
+
+The on-device model reads about 4,096 tokens at a time, reply included, so it works on passages. Margin splits a long section at its headings, then at its paragraphs. Claude reads whole notes.
+
+## Run an AI command
+
+1. Select text, or put the caret in a section.
+2. Press ⌘J, click the AI button in the [format bar](formatting.md#use-the-format-bar), or choose the AI row in the slash menu.
+3. Choose a command. If it needs a detail, such as a tone or a language, it asks first.
+
+A command reads the selection if there is one, otherwise the caret's section, otherwise the whole note. A read-only note offers no AI commands.
+
+| Command | What it does |
+| --- | --- |
+| Rewrite | Rewrites the text |
+| Shorten | Makes it shorter |
+| Expand | Makes it longer |
+| Fix Grammar | Fixes the grammar |
+| Change Tone… | Rewrites it in a tone you name |
+| Change Reading Level… | Rewrites it for a reading level you name |
+| Translate… | Translates it and keeps the formatting |
+| Write Outline | Writes an outline below the text |
+| Summarize | Writes a summary below the text |
+| Notes to Draft | Turns rough notes into prose |
+| Suggest Headings | Proposes headings for the text |
+| Suggest Title | Proposes a title for the note |
+| Prose to Table | Turns the text into a table |
+| Prose to Checklist | Turns the text into a task list |
+| Prose to Diagram | Writes a Mermaid diagram below the text |
+| Pull Action Items | Lists a meeting's action items |
+| Draft from Template… | Pours the text into a template |
+| Explain | Explains the code block or equation at the caret |
+
+For commands that work across several notes, such as Ask About Notes and Review Draft, see [AI across notes](ai-across-notes.md).
+
+## Review a proposal
+
+The reply streams into a proposal drawn under the text it would change. The note stays as it was until you accept.
+
+- Accept or reject each part, called a hunk, or edit it first.
+- Press ⌘↩ to accept every hunk.
+- Press Esc to discard the proposal.
+
+Accepting is one step of undo. If you stop a reply, what arrived so far stays as a proposal marked Stopped. If you edit the note over a hunk while the AI works, Margin keeps your edit, and that hunk can no longer be accepted.
+
+## Watch for changed details
+
+Margin checks each hunk, in code and not with the model, for changes to numbers, dates, web addresses, inline code, names, and the words must, shall and required. A hunk that changes one shows a glyph and a word such as "Number changed". Accept All skips it until you accept it on its own.
+
+## Keep a passage away from AI
+
+Wrap a passage in these two comments:
+
+```markdown
+<!-- margin:protect -->
+The contract value is $48,000.
+<!-- /margin:protect -->
+```
+
+The passage goes to the model as a placeholder and comes back unchanged. A run that would send only protected text sends nothing and says so. A protect mark with no end runs to the end of the note.
+
+## Reshape text
+
+- Write Outline and Summarize read the selection, or else the whole note, and put their reply a blank line below it.
+- Notes to Draft and Suggest Headings replace what they read.
+- Suggest Title reads the first 1,000 words and replaces the first heading, or adds one at the top.
+- Prose to Table and Prose to Checklist replace what they read. Prose to Diagram puts a [Mermaid block](preview.md#draw-diagrams) below it.
+
+Margin checks that a table, a checklist or a diagram reply has the right shape. A reply that does not says "Did not parse" and stays for you to read.
+
+## Pull action items
+
+Open a meeting note, press ⌘J and choose Pull Action Items. Margin reads the whole note and proposes a [task list](lists-and-tasks.md) under `## Action items` at its end, one task a line, with the owner and due date when the note names them, such as `- [ ] Send the budget (Ada, Friday)`. It leaves out what the note already has as a task. If there is nothing to pull, it says "The note holds no action items."
+
+## Explain code or an equation
+
+Put the caret in a [code block](code-blocks.md) or an equation, press ⌘J and choose Explain. The explanation appears in a popover. Click Insert to put it below the block.
+
+## Draft from a template
+
+1. Select your rough notes, or select nothing to use the whole note.
+2. Press ⌘J and choose Draft from Template….
+3. Choose a template from the list above the note.
+
+The reply replaces what it read, as a proposal, in the template's shape. Margin flags any detail from your notes that the draft lost, and any number, date, link or requirement that is in neither your notes nor the template. See [Slash menu, snippets and templates](slash-menu.md#insert-a-template) for templates.
+
+## See what a run will send
+
+A run on this Mac says "Stays on this Mac".
+
+With Claude, Margin asks before it sends more than a selection, or a selection over 1,000 words or of the whole note. One line shows the scope, the word count and an estimated cost, with Send and Cancel. Press ⌘↩ to send. After the run, the proposal shows the tokens used and the estimated cost, with the date of the price table it used.
+
+Replies have no tools. A note that tells the model to ignore its instructions can only change a proposal, which you still review.
+
+## Set rules for a folder
+
+Put these files in your [notes folder's](notes-folder.md#files-margin-keeps-in-the-margin-folder) `.margin` folder:
+
+- `.margin/ai.md` holds the audience, terms and style every run should follow. With Claude, the Send line names it and counts its words.
+- `.margin/ai.json` lists folders and notes to keep out of AI, such as `{"exclude": ["Private"]}`.
+
+To keep one note out, add `ai: false` to its front matter. A note kept out refuses an AI command with the reason, before anything is sent. If Margin cannot read `.margin/ai.json`, or it holds a field Margin does not know, AI pauses for the folder and says why.
+
+## Save your own AI commands
+
+1. In your notes folder, add a Markdown file to `.margin/commands/`.
+2. Write a `# Title` line, then the prompt on the lines after it.
+
+The command appears in ⌘J and the palette while AI is on, under its title. It rewrites what it reads, like Rewrite, and Margin reads the file fresh for each run. A file Margin cannot use shows as `Name.md (broken)` and says why when you run it.
+
+## See which text came from AI
+
+Press ⇧⌘P and choose Show Authorship. Margin records the AI text you accept in `.margin/authorship/`, with its source and date, and adds nothing to the note's file.
+
+## Check the AI log
+
+Margin logs each run in `ai-log.jsonl` in its Application Support folder: the time, the provider, the model, the scope, the tokens and the cost. The log never holds note text.
+
+## See also
+
+- [AI across notes](ai-across-notes.md), to ask questions of every note and change many at once
+- [Privacy and network use](privacy.md), for exactly what Claude receives and what stays on your Mac
+- [Connect a coding agent](agents.md), to let Claude Code or Codex read your notes and propose edits
+- [Review SQL](schema-review.md), where AI can explain a finding and propose a fix

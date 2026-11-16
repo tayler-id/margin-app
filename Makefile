@@ -56,6 +56,15 @@ look: ## Renders a note on the editor page headless into build/look/, no window 
 	mkdir -p build/look
 	cd web && LOOK_MODE=$(MODE) LOOK_CARET='$(CARET)' LOOK_COMMAND=$(COMMAND) LOOK_TYPE='$(TYPE)' LOOK_WAIT='$(WAIT)' LOOK_ROWS=$(if $(ROWS),$(abspath $(ROWS))) LOOK_HIDE=$(HIDE) LOOK_WITHOUT=$(WITHOUTMARKS) LOOK_NAME=$(or $(NAME),look) LOOK_NOTE=$(abspath $(or $(NOTE),tools/shot-notes/Showcase.md)) LOOK_APPEARANCE=$(or $(APPEARANCE),light) LOOK_WIDTH=$(or $(WIDTH),512) LOOK_HEIGHT=$(or $(HEIGHT),900) LOOK_OUT=$(abspath build/look) npx playwright test --config=playwright.look.config.ts
 
+help-site: ## Writes Margin Help as a static site into build/help-site/ for GitHub Pages, help.html as index.html with only the assets it loads
+	$(MAKE) --no-print-directory web
+	python3 tools/help-site.py App/Resources/Web build/help-site
+
+help-look: ## Renders Margin Help headless into build/help-look/, no window on screen, NAME=<name> PAGE=<slug> APPEARANCE=light,dark WIDTHS=<px,px> SEARCH=<words>
+	$(MAKE) --no-print-directory web
+	mkdir -p build/help-look
+	cd web && HELP_LOOK_NAME=$(or $(NAME),help) HELP_LOOK_PAGE=$(or $(PAGE),install) HELP_LOOK_APPEARANCE='$(APPEARANCE)' HELP_LOOK_WIDTHS='$(WIDTHS)' HELP_LOOK_SEARCH='$(SEARCH)' HELP_LOOK_OUT=$(abspath build/help-look) npx playwright test --config=playwright.look.config.ts e2e/help.look.ts
+
 unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them and REPEAT=<n> to run them n times
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))$(if $(REPEAT), -test-iterations $(REPEAT)) $(TEST_LIMITS)
