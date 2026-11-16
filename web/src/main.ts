@@ -9,7 +9,7 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
@@ -114,6 +114,7 @@ import "./editor/editor.css";
 import "./preview/preview.css";
 import { headingLines } from "./editor/headings";
 import { connectCodeFormat } from "./editor/format-code";
+import { connectFrontMatter, frontMatterProblems } from "./editor/frontmatter-check";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
@@ -679,6 +680,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       taskList,
       snapshotList,
       backupLists,
+      frontMatterProblems,
       codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
@@ -771,6 +773,11 @@ connectMerge({
 connectTasks({
   tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
   open: (id, line, text) => void post({ type: "openTask", id, line, text }),
+});
+connectFrontMatter({
+  readFile: async (path) => decodeProjectFile(await post({ type: "readProjectFile", id: current.id, path })),
+  noteId: () => current.id,
+  notice: (text) => showToast(text),
 });
 connectCodeFormat({
   configs: async () => decodeEditorConfigs(await post({ type: "readEditorConfigs", id: current.id })),

@@ -2461,6 +2461,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return EditorConfigs(files: EditorConfigLookup.find(from: store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent()))
     }
 
+    /// A file inside the notes folder that a check on a listed note reads (M24.53).
+    func projectFile(_ request: ReadProjectFile) -> ProjectFile {
+        guard let store, notes.contains(where: { $0.id == request.id }) else { return ProjectFile(problem: "Margin has no such note.") }
+        return ProjectFiles.read(request.path, root: store.root, note: request.id)
+    }
+
     /// A listed note's snapshots, newest first, each with its time in ISO 8601 UTC (M24.26).
     func listSnapshots(_ id: NoteID) -> SnapshotList {
         guard notes.contains(where: { $0.id == id }), let found = try? SnapshotStore(root: snapshotsRoot).dated(of: id) else { return SnapshotList(snapshots: []) }

@@ -115,6 +115,7 @@ final class BridgeFixtureTests: XCTestCase {
             "exportSection": .exportSection(ExportSection(id: NoteID(relativePath: "Plan.md"), text: "# Light\n\nBright ![](img/p.png).\n", bundle: MarkdownBundle(title: "Light", text: "# Light\n\nBright ![](attachments/p.png).\n", images: [BundleImage(path: "img/p.png", name: "p.png")]))),
             "listSnapshots": .listSnapshots(ListSnapshots(id: NoteID(relativePath: "Projects/Plan.md"))),
             "readEditorConfigs": .readEditorConfigs(ReadEditorConfigs(id: NoteID(relativePath: "Trip/Code.md"))),
+            "readProjectFile": .readProjectFile(ReadProjectFile(id: NoteID(relativePath: "Trip/Pier.md"), path: "./post.schema.yaml")),
             "listBackups": .listBackups,
             "listBackupNotes": .listBackupNotes(ListBackupNotes(name: "2026-11-14 10.30.00")),
             "restoreFromBackup": .restoreFromBackup(RestoreFromBackup(name: "2026-11-14 10.30.00", path: "Projects/Plan.md")),
@@ -154,7 +155,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -184,6 +185,9 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/restoreFromBackup.json", decodesTo: BackupRestored(said: "Restored Gone.md.", failed: false))
         try assertFixture("replies/restoreFromBackup-failed.json", decodesTo: BackupRestored(said: "Margin has no such backup.", failed: true))
         try assertFixture("replies/readEditorConfigs.json", decodesTo: EditorConfigs(files: [FoundEditorConfig(text: "[*.go]\nindent_style = tab\n", folder: ""), FoundEditorConfig(text: "root = true\n[*]\nindent_size = 2\n", folder: "Notes/Trip")]))
+        try assertFixture("replies/readProjectFile.json", decodesTo: ProjectFile(text: "type: object\nrequired: [title]\n"))
+        try assertFixture("replies/readProjectFile-missing.json", decodesTo: ProjectFile(missing: true))
+        try assertFixture("replies/readProjectFile-refused.json", decodesTo: ProjectFile(problem: "Margin reads only files inside the notes folder."))
         try assertFixture("replies/listSnapshots.json", decodesTo: SnapshotList(snapshots: [SnapshotItem(name: "2026-11-13 10.42.00.md", at: "2026-11-13T10:42:00Z"), SnapshotItem(name: "2026-11-12 18.03.00.md", at: "2026-11-12T18:03:00Z")]))
         try assertFixture("replies/listTasks.json", decodesTo: TaskList(notes: [TaskNote(id: NoteID(relativePath: "Projects/Plan.md"), title: "Plan", folder: "Projects", tasks: [TaskItem(line: 5, text: "Call the pier office", heading: "This week"), TaskItem(line: 9, text: "Book the hall")])], more: 2))
         try assertFixture("replies/readNote-refused.json", decodesTo: NoteRead(problem: "Margin could not read Projects/Plan.md."))

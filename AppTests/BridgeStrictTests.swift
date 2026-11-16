@@ -152,6 +152,17 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(opened, [OpenTask(id: NoteID(relativePath: "Plan.md"), line: 3, text: "Call")])
     }
 
+    /// M24.53: the page asks for a file inside the notes folder, and its answer comes back.
+    func testAProjectFileComesBack() async {
+        let host = host()
+        host.onReadProjectFile = { request in request.path == "gone.yaml" ? ProjectFile(missing: true) : ProjectFile(text: "from \(request.id.relativePath)\n") }
+        let (found, error) = await host.receive(["type": "readProjectFile", "id": "Trip/Pier.md", "path": "./post.yaml"])
+        XCTAssertNil(error)
+        XCTAssertEqual(found as? NSDictionary, ["text": "from Trip/Pier.md\n"])
+        let (gone, _) = await host.receive(["type": "readProjectFile", "id": "Trip/Pier.md", "path": "gone.yaml"])
+        XCTAssertEqual(gone as? NSDictionary, ["missing": true])
+    }
+
     /// M24.52: the page asks for the .editorconfig files of a note's folder, and they come back.
     func testEditorConfigsComeBack() async {
         let host = host()

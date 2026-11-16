@@ -307,6 +307,7 @@ import OSLog
         editor.onExportSection = { [weak self] request in await self?.exportSection(request) }
         editor.onListSnapshots = { [model] id in model.listSnapshots(id) }
         editor.onReadEditorConfigs = { [model] id in model.editorConfigs(for: id) }
+        editor.onReadProjectFile = { [model] request in model.projectFile(request) }
         editor.onReadSnapshot = { [model] request in model.readSnapshot(request) }
         editor.onListBackups = { [model] in await model.listBackups() }
         editor.onListBackupNotes = { [model] name in await model.listBackupNotes(name) }
