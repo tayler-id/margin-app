@@ -1240,6 +1240,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await savedCommands().first { $0.id == id }
     }
 
+    /// A palette command the page runs, from the ⋯ menu that Settings added it to (M24.602).
+    func runPageCommand(_ id: String) async {
+        _ = try? await editor.send(.runCommand(RunCommand(name: id)))
+    }
+
     /// The selection popover's shown buttons in their order, as Settings' Format Bar keeps them (M24.601).
     func sendFormatBar() async {
         _ = try? await editor.send(.formatBar(FormatBarIDs(ids: settings.formatBar.filter(\.shown).map(\.id))))

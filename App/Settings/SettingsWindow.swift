@@ -52,6 +52,51 @@ import SwiftUI
         onFormatBarChange(bar)
     }
 
+    /// Settings' Note menu (M24.602): the editor header's ⋯ menu in its order, with added commands.
+    private(set) var noteMenu = NoteMenu.defaults
+    @ObservationIgnored var onNoteMenuChange: ([NoteMenuItem]) -> Void = { _ in }
+
+    func show(noteMenu menu: [NoteMenuItem]) {
+        noteMenu = menu
+    }
+
+    func moveNoteMenuItem(at index: Int, by step: Int) {
+        changeNoteMenu(NoteMenu.moved(noteMenu, at: index, by: step))
+    }
+
+    func setNoteMenuItem(at index: Int, shown: Bool) {
+        guard noteMenu.indices.contains(index) else { return }
+        var menu = noteMenu
+        menu[index].shown = shown
+        changeNoteMenu(menu)
+    }
+
+    func addNoteMenuCommand(_ id: String) {
+        changeNoteMenu(NoteMenu.added(noteMenu, id))
+    }
+
+    func removeNoteMenuItem(at index: Int) {
+        changeNoteMenu(NoteMenu.removed(noteMenu, at: index))
+    }
+
+    func restoreNoteMenu() {
+        changeNoteMenu(NoteMenu.defaults)
+    }
+
+    /// What Add Command… offers: each palette command the menu lacks whose title holds `filter`, by
+    /// title. A key of the search field's own and a fixed key, such as Return in a list, run nothing alone.
+    func commandsToAdd(matching filter: String) -> [ResolvedCommand] {
+        shortcuts.commands
+            .filter { command in command.place != .search && command.fixed != true && !noteMenu.contains { $0.id == command.id } }
+            .filter { filter.isEmpty || $0.title.localizedCaseInsensitiveContains(filter) }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    private func changeNoteMenu(_ menu: [NoteMenuItem]) {
+        noteMenu = menu
+        onNoteMenuChange(menu)
+    }
+
     func show(connections list: [Connection], problem: String?) {
         connections = list
         databaseProblem = problem

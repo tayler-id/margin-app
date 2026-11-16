@@ -58,7 +58,7 @@ final class ModeButton: NSButton {
 /// The 38-point bar over the editor column (SPEC "Panel anatomy", U11): the open note's folder and
 /// title, the mode buttons and the note menu, with a hairline along the bottom.
 final class EditorHeader: NSView {
-    enum Action: Equatable { case pin, rename, reveal, copyHTML, share, export, print, fullScreen, trash }
+    enum Action: Equatable { case pin, rename, reveal, copyHTML, share, export, print, fullScreen, trash, command(String) }
 
     static let height: CGFloat = 38
 
@@ -140,20 +140,32 @@ final class EditorHeader: NSView {
         noteMenu.addItem(withTitle: "")
         let face = noteMenu.itemArray.first
         face?.image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "Note actions")
-        let items: [(NSMenuItem, Action)] = [
-            (pinItem, .pin),
-            (NSMenuItem(title: "Rename…", action: nil, keyEquivalent: ""), .rename),
-            (NSMenuItem(title: "Reveal in Finder", action: nil, keyEquivalent: ""), .reveal),
-            (NSMenuItem(title: "Copy as HTML", action: nil, keyEquivalent: ""), .copyHTML),
-            (NSMenuItem(title: "Share…", action: nil, keyEquivalent: ""), .share),
-            (NSMenuItem(title: "Export…", action: nil, keyEquivalent: ""), .export),
-            (NSMenuItem(title: "Print…", action: nil, keyEquivalent: ""), .print),
-        ]
-        for (item, action) in items { add(item, action) }
-        noteMenu.menu?.addItem(.separator())
-        add(fullScreenItem, .fullScreen)
-        noteMenu.menu?.addItem(.separator())
-        add(NSMenuItem(title: "Move to Trash", action: nil, keyEquivalent: ""), .trash)
+        show(menu: NoteMenu.entries(NoteMenu.defaults, commands: []))
+    }
+
+    private static let builtInActions: [String: Action] = [
+        "note.pin": .pin, "note.rename": .rename, "note.reveal": .reveal, "note.copyHTML": .copyHTML,
+        "note.share": .share, "note.export": .export, "note.print": .print, "note.fullScreen": .fullScreen,
+    ]
+
+    private let trashItem = NSMenuItem(title: "Move to Trash", action: nil, keyEquivalent: "")
+
+    /// The ⋯ menu's items in Settings' order (M24.602). Enter Full Screen sits behind a separator
+    /// when an item comes before it, and Move to Trash stays last behind one, as M8's menu had them.
+    func show(menu entries: [NoteMenuEntry]) {
+        guard let menu = noteMenu.menu else { return }
+        while menu.items.count > 1 { menu.removeItem(at: menu.items.count - 1) }
+        for entry in entries {
+            let action = Self.builtInActions[entry.id] ?? .command(entry.id)
+            if action == .fullScreen, menu.items.count > 1 { menu.addItem(.separator()) }
+            switch action {
+            case .pin: add(pinItem, action)
+            case .fullScreen: add(fullScreenItem, action)
+            default: add(NSMenuItem(title: entry.title, action: nil, keyEquivalent: ""), action)
+            }
+        }
+        menu.addItem(.separator())
+        add(trashItem, .trash)
     }
 
     private func add(_ item: NSMenuItem, _ action: Action) {

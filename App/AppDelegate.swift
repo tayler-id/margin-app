@@ -269,6 +269,12 @@ import OSLog
         settingsWindow.model.onShortcutChange = { [model] id, change in Task { await model.changeShortcut(id, change) } }
         settingsWindow.model.onResetShortcuts = { [model] in Task { await model.resetShortcuts() } }
         settingsWindow.model.show(formatBar: settings.formatBar)
+        settingsWindow.model.show(noteMenu: settings.noteMenu)
+        settingsWindow.model.onNoteMenuChange = { [weak self] menu in
+            self?.settings.noteMenu = menu
+            self?.showNoteMenu()
+        }
+        showNoteMenu()
         settingsWindow.model.onFormatBarChange = { [settings, model] bar in
             settings.formatBar = bar
             Task { await model.sendFormatBar() }
@@ -348,6 +354,9 @@ import OSLog
             case .export: self?.exportNote(nil)
             case .print: self?.printNote(nil)
             case .trash: if let id = self?.model.openNote { self?.trash(id) }
+            case .command(let id):
+                // A native command runs as its menu item does, and a page command in the page.
+                if id.hasPrefix("native."), let menu = NSApp.mainMenu { _ = NativeCommands.run(id, in: menu) } else { Task { await self?.model.runPageCommand(id) } }
             case .pin, .rename, .reveal, .fullScreen: break
             }
         }
@@ -984,6 +993,12 @@ import OSLog
         if let menu = NSApp.mainMenu { NativeCommands.apply(keys, to: menu) }
         if let fullScreen = keys.commands.first(where: { $0.id == "native.toggleFullScreen" }) { panel.fullScreenChords = fullScreen.keys }
         settingsWindow.model.show(shortcuts: keys, problem: problem)
+        showNoteMenu()
+    }
+
+    /// The header's ⋯ menu as Settings' Note menu keeps it, with each added command's palette title.
+    private func showNoteMenu() {
+        panel.editorHeader.show(menu: NoteMenu.entries(settings.noteMenu, commands: settingsWindow.model.shortcuts.commands))
     }
 
     /// ⇧⌘P: the page's field needs the keyboard, so the web view takes it first.

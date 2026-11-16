@@ -264,6 +264,15 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "foldersShown") }
     }
 
+    /// Settings' Note menu (M24.602) as JSON, or the first menu when there is none or it does not read.
+    var noteMenu: [NoteMenuItem] {
+        get {
+            guard let data = defaults.object(forKey: "noteMenu") as? Data, let kept = try? JSONDecoder().decode([NoteMenuItem].self, from: data) else { return NoteMenu.defaults }
+            return NoteMenu.normalized(kept)
+        }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "noteMenu") }
+    }
+
     /// Settings' Format Bar (M24.601) as JSON, or the first bar when there is none or it does not read.
     var formatBar: [FormatBarButton] {
         get {
