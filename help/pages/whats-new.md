@@ -1,0 +1,78 @@
+---
+title: What's new in Margin
+section: Reference
+order: 5
+summary: Each version of Margin, what it added and what it fixed, newest first.
+---
+
+# What's new in Margin
+
+Each version Margin has published, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
+
+## 0.1.7, 2026-11-16
+
+### New
+
+- **Short forms in your writing.** Type `;table3x4` and press Tab for a table of 3 columns and 4 rows, or `;task3` for three tasks. `;ul3`, `;ol3`, `;link`, `;img`, `;code`, `;callout`, `;math`, `;fm`, `;date` and `;time` work too. Press ⇧⌘P and choose Short Forms Cheat Sheet for the list.
+- **Merge Note Into…** Press ⇧⌘P and choose it to add the open note's text to the end of another note. Margin moves the open note to the Trash and points every link at the note that remains.
+- **Three more cheat sheets.** Slash Menu, Bases and Search Filters, each in the palette (⇧⌘P).
+- **About Margin.** In Margin's menu and the status item's menu, it shows the version you have.
+
+## 0.1.6, 2026-11-16
+
+### New
+
+- **Updates from inside Margin.** Margin checks once a day for a new version. When one is ready, an Update to button shows in the editor's footer and at the top of Margin's menu. Click it to see what changed and install. Check for Updates… looks now, and Settings, General turns the daily check off.
+- **Margin in the Dock.** Margin has a Dock icon, which opens the panel, so you can reach it even when macOS hides the menu bar icon. Turn off Show Margin in the Dock in Settings, General to keep it in the menu bar alone.
+- **Emmet in HTML and CSS blocks.** Type `ul>li*3` in an html block, or `m10` in a css block, and press Tab. Press ⇧⌘P and type `cheat` for the HTML and CSS Abbreviations Cheat Sheet.
+- **Markdown Cheat Sheet.** Press ⇧⌘P and choose Markdown Cheat Sheet for every mark Margin reads, with the key that writes it.
+- **Add Front Matter.** Press ⇧⌘P and choose Add Front Matter to write the block at the top of a note with the cursor inside it. Turn On Math for This Note writes `calc: true` for you.
+- **Roots and recipe fractions in math.** `√50000` and `∛27` work. `1/3 cup` is a third of a cup, and `1 1/3 cups in ml` is 315.45 ml.
+
+### Fixed
+
+- The palette's Review is now Review SQL, the name the guide uses, so typing `review sql` finds it.
+- Code comments, punctuation and strings in the preview were too light to read easily. They now meet WCAG AA contrast in every theme.
+- The Schema Settings sheet says what `naming` and `groups` hold, with an example group.
+
+## 0.1.5, 2026-11-15
+
+### New
+
+- **Margin Help.** The whole guide inside Margin, offline. Choose Margin Help in the menu bar icon's menu, the panel's ⋯ menu or the command palette (⇧⌘P). Open in Browser shows the same page on the docs site.
+- **Open Schema Settings.** Press ⇧⌘P and type `schema settings` to edit your notes folder's `.margin/schema.json` in a sheet. Margin writes the file with its defaults when you have none, and uses a saved change right away.
+- **The panel opens on first launch.** A new install drops the panel down to ask for your notes folder, so you see Margin even when macOS hides its menu bar icon.
+
+### Fixed
+
+- In the Sepia theme, code punctuation and strings in the preview were too light to read easily. They now meet WCAG AA contrast.
+
+## 0.1.4, 2026-11-15
+
+### New
+
+- **Cheat sheets.** Press ⇧⌘P and type `cheat`. The Schema Abbreviations sheet lists every abbreviation with the SQL Tab writes, and the Math sheet lists every kind of calculation with its answer. Each has a filter.
+- **Fractions in math.** Fraction characters such as ½ and ¾, and mixed numbers such as `1 1/2 pounds`, work as Soulver reads them.
+- **More percent phrases.** `50 as % of 200` and `what % of 200 is 50` both answer 25%.
+
+### Fixed
+
+- The block menu changed the line after a selection that ended at that line's start.
+- The block menu put a prefix on table rows, `* * *` and a heading's underline.
+- Backspace on the last letter of bold text left `****` in the file.
+- Typing `|` after a `\` in a table cell split the cell.
+- macOS capitalized `table:` in a SQL block, so the abbreviation did not expand. `Table:` works too.
+- `1½ * 2` answered 2.
+
+## 0.1.1, 2026-11-15
+
+- Notarized by Apple, so Margin opens on its first launch with no extra step.
+
+## 0.1.0, 2026-11-15
+
+- The first version published, installed with Homebrew from the tap `tayler-id/margin`. It was signed with Developer ID but not notarized, so macOS stopped its first launch until you clicked Open Anyway in System Settings, Privacy & Security.
+
+## See also
+
+- [Install Margin](install.md#update-margin), for how Margin offers each new version and how to update from Homebrew
+- [Privacy and network use](privacy.md#when-margin-goes-online), for what the daily update check sends
