@@ -735,6 +735,19 @@ import OSLog
     }
 
     /// ⌃⌘S: the folder column beside the note list (M24.47), which Margin remembers.
+    /// Larger Panel, Smaller Panel and Default Panel Size (M24.581), the way with no drag to resize the panel.
+    @objc func largerPanel(_ sender: Any?) {
+        panel.largerPanel(within: panel.visibleFrame)
+    }
+
+    @objc func smallerPanel(_ sender: Any?) {
+        panel.smallerPanel(within: panel.visibleFrame)
+    }
+
+    @objc func defaultPanelSize(_ sender: Any?) {
+        panel.defaultPanelSize(within: panel.visibleFrame)
+    }
+
     @objc func toggleFolders(_ sender: Any?) {
         guard panel.isOpen else { return }
         panel.toggleFolders()

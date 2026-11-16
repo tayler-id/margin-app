@@ -73,6 +73,10 @@ import AppKit
         view.addItem(withTitle: "Smaller", action: #selector(AppDelegate.smallerText(_:)), keyEquivalent: "-")
         view.addItem(withTitle: "Actual Size", action: #selector(AppDelegate.actualSizeText(_:)), keyEquivalent: "0")
         view.addItem(.separator())
+        view.addItem(withTitle: "Larger Panel", action: #selector(AppDelegate.largerPanel(_:)), keyEquivalent: "")
+        view.addItem(withTitle: "Smaller Panel", action: #selector(AppDelegate.smallerPanel(_:)), keyEquivalent: "")
+        view.addItem(withTitle: "Default Panel Size", action: #selector(AppDelegate.defaultPanelSize(_:)), keyEquivalent: "")
+        view.addItem(.separator())
         let hideSyntax = view.addItem(withTitle: "Hide Markdown Syntax", action: #selector(AppDelegate.toggleHideSyntax(_:)), keyEquivalent: "m")
         hideSyntax.keyEquivalentModifierMask = [.command, .shift]
         view.addItem(withTitle: "Focus Mode", action: #selector(AppDelegate.toggleFocusMode(_:)), keyEquivalent: "d")

@@ -504,6 +504,33 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "View",
+    "id" : "native.largerPanel",
+    "place" : "panel",
+    "title" : "Larger Panel"
+  },
+  {
+    "defaultKeys" : [
+
+    ],
+    "group" : "View",
+    "id" : "native.smallerPanel",
+    "place" : "panel",
+    "title" : "Smaller Panel"
+  },
+  {
+    "defaultKeys" : [
+
+    ],
+    "group" : "View",
+    "id" : "native.defaultPanelSize",
+    "place" : "panel",
+    "title" : "Default Panel Size"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "m",
         "mods" : [

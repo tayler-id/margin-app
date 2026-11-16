@@ -50,6 +50,45 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
 @MainActor final class PanelController {
     static let defaultSize = NSSize(width: 760, height: 540)
     static let minimumSize = NSSize(width: 480, height: 360)
+    /// How far Larger Panel and Smaller Panel change each side (M24.581).
+    static let sizeStep: CGFloat = 80
+
+    /// The size after a step from the menu (M24.581): `step` points wider and taller, never under
+    /// the minimum nor past `visible`.
+    static func stepped(_ size: CGSize, by step: CGFloat, within visible: CGSize) -> CGSize {
+        CGSize(width: min(max(size.width + step, minimumSize.width), visible.width), height: min(max(size.height + step, minimumSize.height), visible.height))
+    }
+
+    /// Larger Panel, Smaller Panel and Default Panel Size in the View menu, the way with no drag to
+    /// resize the panel, which its corners do with one.
+    func largerPanel(within visible: CGRect) {
+        resize(to: Self.stepped(panel.frame.size, by: Self.sizeStep, within: visible.size), within: visible)
+    }
+
+    func smallerPanel(within visible: CGRect) {
+        resize(to: Self.stepped(panel.frame.size, by: -Self.sizeStep, within: visible.size), within: visible)
+    }
+
+    func defaultPanelSize(within visible: CGRect) {
+        resize(to: Self.stepped(Self.defaultSize, by: 0, within: visible.size), within: visible)
+    }
+
+    /// The visible frame of the panel's screen, or of the main screen when it is on none.
+    var visibleFrame: CGRect {
+        panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? CGRect(origin: .zero, size: Self.defaultSize)
+    }
+
+    /// The panel at `size` with its top edge and its center where they were, pulled inside
+    /// `visible`, and the size remembered as a resize by its corners is.
+    private func resize(to size: CGSize, within visible: CGRect) {
+        let frame = panel.frame
+        var next = CGRect(x: frame.midX - size.width / 2, y: frame.maxY - size.height, width: size.width, height: size.height)
+        next.origin.x = min(max(next.minX, visible.minX), visible.maxX - next.width)
+        next.origin.y = min(max(next.minY, visible.minY), visible.maxY - next.height)
+        panel.setFrame(next, display: true)
+        rememberedSize = size
+        rememberSize?(size)
+    }
     static let listWidth: CGFloat = 248
 
     let panel: MarginPanel
