@@ -273,6 +273,35 @@ body {
   display: inline-block;
 }
 
+/* M33.2: with Edit Without Marks on, a pipe table draws as a grid. Each pipe keeps its width, so the
+   columns stay lined up, and draws as a hairline. The line of dashes folds to a hairline's height. */
+/* The highlighter's own span inside the mark gives the glyph its color, so it is cleared too. */
+.cm-grid-pipe,
+.cm-grid-pipe * {
+  color: transparent;
+}
+
+.cm-grid-pipe {
+  border-left: 1px solid var(--hairline);
+}
+
+/* A row is as wide as its cells, so its hairline ends where the table does. */
+.cm-line.cm-grid-head,
+.cm-line.cm-grid-row {
+  width: fit-content;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.cm-line.cm-grid-head {
+  font-weight: 600;
+}
+
+.cm-line.cm-grid-dashes {
+  font-size: 1px;
+  line-height: 1px;
+  color: transparent;
+}
+
 .panes > .cm-editor,
 .panes > .preview {
   flex: 1;

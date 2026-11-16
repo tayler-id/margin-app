@@ -5,6 +5,7 @@ import { type EditorView, keymap } from "@codemirror/view";
 import { findMatchLines } from "./find";
 import { remoteImagesOn } from "./inline-images";
 import { hiddenMarks, type Mark, type MarkKind, marksIn } from "./marks";
+import { tableGrid } from "./table-grid";
 
 /**
  * M33.1: Edit Without Marks keeps the marks hidden syntax hides away from the caret hidden on the
@@ -113,4 +114,5 @@ const toText = State.transactionFilter.of((transaction) => {
   return [transaction, { selection: EditorSelection.cursor(run.to), sequential: true }];
 });
 
-export const withoutMarks: Extension = [marksEverywhere.of(true), toText, Prec.high(keymap.of([{ key: "Backspace", run: deleteBackward }, { key: "Delete", run: deleteForward }]))];
+// M33.2: tables draw as a grid with it on.
+export const withoutMarks: Extension = [marksEverywhere.of(true), toText, Prec.high(keymap.of([{ key: "Backspace", run: deleteBackward }, { key: "Delete", run: deleteForward }])), tableGrid];

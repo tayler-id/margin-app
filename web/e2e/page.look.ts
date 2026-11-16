@@ -51,7 +51,8 @@ test("renders a note on the editor page", async ({ page }) => {
     }, rows);
   }
   if (process.env.LOOK_HIDE) {
-    await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true } });
+    // LOOK_WITHOUT turns Edit Without Marks on as well (M33.2).
+    await receive(page, { type: "setSettings", settings: { profile: "all", fontFamily: "system", fontSize: 15, maxLineWidth: 72, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax: true, editWithoutMarks: Boolean(process.env.LOOK_WITHOUT) } });
   }
   const text = readFileSync(required("LOOK_NOTE"), "utf8");
   // CARET=end puts the caret at the note's end, where a calc note's footer total shows. Any other
