@@ -24,6 +24,8 @@ import OSLog
     private(set) var statusMenu: NSMenu?
     /// Off in a test or an isolated run, so neither reaches Sparkle's feed (M39.8).
     private let checksForUpdates: Bool
+    /// A test or an isolated run, which opens no window at launch (M40.5).
+    private let isolated: Bool
     private let settingsWindow = SettingsWindow(model: SettingsModel())
     private lazy var dock = DockPresence(settings: settings)
     let updates = Updates()
@@ -46,6 +48,7 @@ import OSLog
         let settings = AppSettings.forRun(isolated: isolated)
         self.settings = settings
         checksForUpdates = !isolated
+        self.isolated = isolated
         // Isolated runs keep a key in memory, so a test never touches the user's Keychain.
         #if DEBUG || PERF_PROBES
         if let reply = LaunchOptions(arguments: CommandLine.arguments).aiReply, isolated {
@@ -150,6 +153,7 @@ import OSLog
             self?.willToggleFromStatusItem?()
             self?.panel.show()
         }
+        if LaunchEvent.opensWindow(isolated: isolated, event: NSAppleEventManager.shared().currentAppleEvent) { panel.show() }
         LoginItemDefault.applyOnce(to: loginItem, settings: settings, bundle: Bundle.main.bundleURL)
         if let system = loginItem as? SystemLoginItem {
             Logger(subsystem: "com.tayler.margin", category: "login").notice("launch at login: \(system.status, privacy: .public)")
