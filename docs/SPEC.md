@@ -531,6 +531,10 @@ Hooks in `.margin/hooks.json`, written as `{"save": "editor.formatDocument", "op
 
 Edit Without Marks, in the View menu and in Settings, takes M12b's hidden syntax one step further. The marks that hide away from the caret stay hidden on the caret's line too, the caret steps over each hidden mark in one press, and the file keeps every mark, since CodeMirror still holds the text. Bear 2's Hide Markdown, the closest reference, brings a heading's marks back on the focused line, as Margin's hidden syntax does with this off. With it on, a GFM table draws as a grid of cells the user types in, as Obsidian draws every table in Live Preview from 1.5.3, a line that holds only an image is the image, and the selection popover opens for keyboard selections too and gains a block menu, so a heading's level or a list's kind can change without typing marks. Typing `:` and two letters in prose opens a list of emoji shortcodes from markdown-it-emoji's table whether or not Edit Without Marks is on. A pick puts in the shortcode in the flavors that draw it, GitHub and All, as GitHub's own list does, and the emoji itself in the others.
 
+### Help and cheat sheets (M39)
+
+Margin explains itself in two places, and neither reads the network. Two cheat sheets in the palette list what the schema abbreviations and the math read, built from the fixtures the tests assert. Margin Help, a guide with a page for each part of the app, opens in a window of its own from the page Margin bundles, and the same page is the public docs site.
+
 ### Out of scope for v1
 
 Accounts, a sync service, collaboration, an iPhone app, encryption, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
