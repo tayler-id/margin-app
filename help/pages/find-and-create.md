@@ -11,7 +11,7 @@ One field both searches and creates. Type a few letters to find a note. If no no
 
 ## Search your notes
 
-In Margin 0.1.6 and later, press ⇧⌘P and choose Search Filters Cheat Sheet for every filter with what it finds.
+In Margin 0.1.7 and later, press ⇧⌘P and choose Search Filters Cheat Sheet for every filter with what it finds.
 
 1. Press ⌃⌥N to open the [panel](panel.md#open-the-panel). The search field has the keys. If you are in the editor, press ⌘L to go back to the field.
 2. Type. The list filters with every key you press.

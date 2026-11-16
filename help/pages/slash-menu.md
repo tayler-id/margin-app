@@ -9,7 +9,7 @@ summary: Insert blocks from the slash menu, type short forms such as ;table3x4, 
 
 Type `/` to put in a block without remembering its Markdown. Short forms such as `;table3x4` put in a table, a list or a block from a few letters and Tab. Snippets put in text you type often, with fields you fill in by pressing Tab. Templates give a new note its starting text.
 
-In Margin 0.1.6 and later, press ⇧⌘P and choose Slash Menu Cheat Sheet for every row and what it puts in.
+In Margin 0.1.7 and later, press ⇧⌘P and choose Slash Menu Cheat Sheet for every row and what it puts in.
 
 ## Insert a block from the slash menu
 

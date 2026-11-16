@@ -72,7 +72,7 @@ A property filter ignores case and accents, and matches any item of a list. It f
 
 ## Show notes as a table with a base
 
-In Margin 0.1.6 and later, press ⇧⌘P and choose Bases Cheat Sheet for every piece of base syntax Margin reads, by where it goes.
+In Margin 0.1.7 and later, press ⇧⌘P and choose Bases Cheat Sheet for every piece of base syntax Margin reads, by where it goes.
 
 A base is a set of filters, columns and views written in YAML, in a subset of Obsidian's Bases syntax. Put it in a ` ```base ` block in any note, or in a `.base` file of its own. Margin draws it as a `table` or a `board` view over the notes its filters match. A `.base` file appears in the [note list](notes-folder.md#which-files-margin-lists) like a note.
 
