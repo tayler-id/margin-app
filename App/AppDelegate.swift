@@ -22,6 +22,7 @@ import OSLog
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
     private let settingsWindow = SettingsWindow(model: SettingsModel())
+    private lazy var dock = DockPresence(settings: settings)
     private lazy var help = HelpWindow(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
     private let pluginSwitches: PluginSwitches
     private var firstRunView: FirstRunView?
@@ -117,8 +118,15 @@ import OSLog
         model.closeAgents()
     }
 
+    /// A click on Margin's Dock icon opens the panel (M39.6).
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        panel.showFromDock(below: statusItem?.anchor)
+        return false
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make(delegate: self)
+        dock.apply()
         panel.setFocusMode(settings.focusMode)
         startModel()
         startAgents()
@@ -458,6 +466,7 @@ import OSLog
             Task { await model.sendOwnTheme() }
         }
         settingsWindow.model.onLaunchAtLoginChange = { [weak self] on in self?.setLaunchAtLogin(on) }
+        settingsWindow.model.onShowInDockChange = { [weak self] on in self?.dock.set(on) }
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
             self?.settings.hotkey = shortcut
@@ -837,6 +846,7 @@ import OSLog
         settingsWindow.model.show(attachmentsFolder: settings.attachmentsFolder, extraExtensions: settings.extraExtensions)
         settingsWindow.model.show(pdfHeader: settings.pdfHeader, footer: settings.pdfFooter)
         settingsWindow.model.show(pdfCover: settings.pdfCover)
+        settingsWindow.model.show(showInDock: settings.showInDock)
         settingsWindow.model.show(templates: ExportTemplates.names(in: model.folder), chosen: settings.pdfTemplate)
         settingsWindow.model.show(ownThemes: OwnThemes.names(in: model.folder), chosen: settings.ownTheme)
         settingsWindow.model.show(calcDefinitions: model.definitionsNote, problem: nil)

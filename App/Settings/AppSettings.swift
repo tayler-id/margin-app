@@ -180,6 +180,12 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "typewriter") }
     }
 
+    /// Margin in the Dock as well as the menu bar, on until the user turns it off (M39.6).
+    var showInDock: Bool {
+        get { defaults.object(forKey: "showInDock") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "showInDock") }
+    }
+
     /// Focus Mode, off until the user turns it on, and kept through a relaunch (M17.1).
     var focusMode: Bool {
         get { defaults.object(forKey: "focusMode") as? Bool ?? false }

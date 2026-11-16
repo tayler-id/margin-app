@@ -250,6 +250,22 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(calls, ["activate", "present"])
     }
 
+    /// M39.6: a click on Margin's Dock icon opens the panel, and leaves an open one as it is.
+    func testTheDockIconOpensAClosedPanelAndLeavesAnOpenOne() {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var shown = false
+        var calls: [String] = []
+        panel.present = { _ in
+            shown = true
+            calls.append("present")
+        }
+        panel.activate = { calls.append("activate") }
+        panel.visible = { shown }
+        panel.showFromDock(below: nil)
+        panel.showFromDock(below: nil)
+        XCTAssertEqual(calls, ["activate", "present"])
+    }
+
     func testClosingAPanelThatNeverOpenedLeavesFocusAlone() async {
         let panel = PanelController(editor: NSView(), list: NSView())
         var yielded = 0

@@ -25,6 +25,7 @@ Settings that belong to one notes folder, such as which plugins are on and which
 | --- | --- | --- |
 | Global hotkey | Opens and closes the panel from any app. Click the recorder and press a chord. | ⌃⌥N |
 | Launch at login | Starts Margin when you log in | Turned on at first launch from the Applications folder |
+| Show Margin in the Dock | Gives Margin a Dock icon, which opens the panel, and its menus in the menu bar while it is in front. Off, Margin lives in the menu bar alone. Margin 0.1.6 and later | On |
 
 ## Editor
 

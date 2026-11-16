@@ -21,7 +21,7 @@ The model is Notational Velocity and nvALT. One field both searches and creates.
 - Clicking outside the panel closes it, unless the panel is pinned. ⌃⌘P or the pin glyph toggles pinning. A pinned panel stays open until Esc, ⌘W, the hotkey or the icon closes it.
 - The panel appears over full-screen apps and on every Space.
 - Drag the panel's bottom corners to resize it. Margin remembers the size. Minimum 480 by 360 points. Default 760 by 540.
-- Right-click the status item for a menu with New Note, Open Notes Folder in Finder, Browse Snapshots…, Browse Backups…, Back Up Now, Settings…, Launch at Login, Margin Help, and Quit Margin. The first launch from /Applications turns launch at login on, once, and tries again at the next launch when macOS refused. A registration that waits for approval says to allow Margin in System Settings, under General and then Login Items. Turned off in Settings or the menu, it stays off.
+- Right-click the status item for a menu with New Note, Open Notes Folder in Finder, Browse Snapshots…, Browse Backups…, Back Up Now, Settings…, Launch at Login, Margin Help, and Quit Margin. Margin also starts as an ordinary app with a Dock icon, since the menu bar can hide the status item behind the notch, and a click on the icon opens the panel when it is closed and leaves an open one. Settings, General, Show Margin in the Dock turns the icon off and leaves Margin in the menu bar alone (M39.6). The first launch from /Applications turns launch at login on, once, and tries again at the next launch when macOS refused. A registration that waits for approval says to allow Margin in System Settings, under General and then Login Items. Turned off in Settings or the menu, it stays off.
 
 ### Find or create a note
 

@@ -13,6 +13,7 @@ Margin's window is a panel that drops down from the menu bar. It opens over what
 
 - Click the Margin icon in the menu bar. The panel opens under the icon, on the display whose menu bar you clicked.
 - Press ⌃⌥N in any app. The panel opens on the screen that holds the pointer.
+- Click Margin's icon in the Dock, in Margin 0.1.6 and later. To keep Margin in the menu bar alone, turn off Show Margin in the Dock in [Settings](settings.md#startup-and-the-panel).
 
 The panel opens with the [search field](find-and-create.md#search-your-notes) ready for typing and the last note you had open on show. Margin also comes to the front, so [dictation, the emoji picker and Writing Tools](editor.md#type-in-any-language) work in the panel.
 

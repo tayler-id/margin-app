@@ -41,7 +41,7 @@ Homebrew puts Margin in your Applications folder and the `margin` command on you
 
 ## Open Margin for the first time
 
-Homebrew installs Margin but does not open it, and Margin has no Dock icon or window of its own, so nothing shows until you open it once.
+Homebrew installs Margin but does not open it, so nothing shows until you open it once. From Margin 0.1.6 it has a Dock icon too, which opens the panel.
 
 1. Press ⌘Space, type Margin and press Return, or open Margin from the Applications folder. If macOS says Margin was downloaded from the internet, click Open.
 2. Margin 0.1.5 and later drop the [panel](panel.md#open-the-panel) down by themselves. In 0.1.4, click Margin's icon in the menu bar, or press ⌃⌥N.

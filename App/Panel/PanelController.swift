@@ -379,6 +379,11 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
 
     /// Shows `view` where the editor sits until showEditor() is called.
+    /// A click on the Dock icon opens the panel when it is closed (M39.6).
+    func showFromDock(below anchor: NSRect?) {
+        if !isOpen { open(below: anchor) }
+    }
+
     /// Puts the folder question in the panel and opens the panel to ask it, when it is not open.
     func askOnFirstRun(_ view: NSView, below anchor: NSRect?) {
         showFirstRun(view)

@@ -460,6 +460,19 @@ import SwiftUI
         launchAtLogin = on
     }
 
+    /// Whether Margin shows in the Dock as well as the menu bar (M39.6). Change it through `setShowInDock`.
+    private(set) var showInDock = true
+    @ObservationIgnored var onShowInDockChange: (Bool) -> Void = { _ in }
+
+    func setShowInDock(_ on: Bool) {
+        showInDock = on
+        onShowInDockChange(on)
+    }
+
+    func show(showInDock on: Bool) {
+        showInDock = on
+    }
+
     /// Fills the shortcut from settings without telling native.
     func show(hotkey shortcut: KeyboardShortcuts.Shortcut?) {
         hotkey = shortcut
@@ -687,6 +700,8 @@ struct SettingsView: View {
                 }
                 Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                     .accessibilityIdentifier("LaunchAtLogin")
+                Toggle("Show Margin in the Dock", isOn: Binding(get: { model.showInDock }, set: { model.setShowInDock($0) }))
+                    .accessibilityIdentifier("ShowInDock")
                 if let problem = model.launchAtLoginProblem {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.primary)
