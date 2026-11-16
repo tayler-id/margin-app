@@ -11,7 +11,7 @@ The panel has a search field across the top, the note list on the left, and the 
 
 ## The search field
 
-The search field runs across the top of the panel and reads "Search or create a note". Type in it to filter the list. When the field holds text, its right end shows what Return will do, Open or Create. The pin glyph at the far right [keeps the panel open](panel.md#keep-the-panel-open). See [Find and create notes](find-and-create.md).
+The search field runs across the top of the panel and reads "Search or create a note". Type in it to filter the list. When the field holds text, its right end shows what Return will do, Open or Create. The pin glyph at the far right [keeps the window on top](panel.md#keep-the-window-on-top). See [Find and create notes](find-and-create.md).
 
 Press ⌘L from anywhere in the panel to go back to the search field.
 

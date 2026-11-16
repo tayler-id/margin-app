@@ -22,7 +22,7 @@ New Tab opens a second tab on the current note. The next note you open fills it.
 
 Opening a note from the list, a [search](find-and-create.md#search-your-notes), a [link](links.md#open-a-link), [Back or Forward](manage-notes.md#go-back-and-forward) puts it in the current tab, or goes to the tab that already holds it. Close Tab opens the tab before it, and the last tab always stays.
 
-Tabs last until Margin quits. A note you rename keeps its tab under its new name. ⌘W still [closes the panel](panel.md#close-the-panel), not a tab.
+Tabs last until Margin quits. A note you rename keeps its tab under its new name. ⌘W still [closes the window](panel.md#close-the-window), not a tab.
 
 ## Pin a reference note
 

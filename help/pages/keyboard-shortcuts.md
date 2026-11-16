@@ -15,7 +15,7 @@ A key that macOS's text system already uses inside a text view keeps its macOS m
 
 | Keys | Command |
 | --- | --- |
-| ⌃⌥N | Open or close the panel from any app. [Change it in Settings](panel.md#change-the-global-shortcut). |
+| ⌃⌥N | Open Margin's window, or bring it to the front, from any app. [Change it in Settings](panel.md#change-the-global-shortcut). |
 
 ## Note
 

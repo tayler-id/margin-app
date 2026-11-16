@@ -7,7 +7,7 @@ summary: Find every Margin setting, what it does and what it starts as.
 
 # Settings
 
-Press ⌘, while the panel is open, or choose Settings… from the [status item's menu](panel.md#use-the-status-items-menu), to open Settings. Switches and checkboxes show their state in neutral colors, and the control with the keys shows a brighter surface instead of a blue ring.
+Press ⌘, while Margin's window is in front, or choose Settings… from the [status item's menu](panel.md#use-the-status-items-menu), to open Settings. Switches and checkboxes show their state in neutral colors, and the control with the keys shows a brighter surface instead of a blue ring.
 
 Settings that belong to one notes folder, such as which plugins are on and which note holds your math definitions, stay with that folder. Settings in your notes folder's `.margin` folder are listed in [Set up your notes folder](notes-folder.md#files-margin-keeps-in-the-margin-folder).
 
@@ -23,7 +23,7 @@ Settings that belong to one notes folder, such as which plugins are on and which
 
 | Setting | What it does | At first |
 | --- | --- | --- |
-| Global hotkey | Opens and closes the panel from any app. Click the recorder and press a chord. | ⌃⌥N |
+| Global hotkey | Opens Margin's window, or brings it to the front, from any app. Click the recorder and press a chord. | ⌃⌥N |
 | Launch at login | Starts Margin when you log in | Turned on at first launch from the Applications folder |
 | Check for updates once a day | Looks for a new version once a day and shows an Update to button when one is ready. Margin 0.1.6 and later | On |
 | Show Margin in the Dock | Gives Margin a Dock icon, which opens the panel, and its menus in the menu bar while it is in front. Off, Margin lives in the menu bar alone. Margin 0.1.6 and later | On |

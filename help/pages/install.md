@@ -44,7 +44,7 @@ Homebrew puts Margin in your Applications folder and the `margin` command on you
 Homebrew installs Margin but does not open it, so nothing shows until you open it once. From Margin 0.1.6 it has a Dock icon too, which opens the panel.
 
 1. Press ⌘Space, type Margin and press Return, or open Margin from the Applications folder. If macOS says Margin was downloaded from the internet, click Open.
-2. Margin 0.1.5 and later drop the [panel](panel.md#open-the-panel) down by themselves. In 0.1.4, click Margin's icon in the menu bar, or press ⌃⌥N.
+2. Margin 0.1.8 and later open [their window](panel.md#open-the-window) in the middle of the screen by themselves, and 0.1.5 to 0.1.7 drop their panel down from the menu bar. In 0.1.4, click Margin's icon in the menu bar, or press ⌃⌥N.
 3. Margin asks for a notes folder inside the panel and suggests `~/Documents/Margin`. Confirm it, or choose another folder. See [Set up your notes folder](notes-folder.md).
 
 To read this guide inside Margin, choose Margin Help in the status item's menu, the panel's ⋯ menu or the [command palette](window-tour.md#the-command-palette), in Margin 0.1.5 and later. Its Open in Browser button shows the same page on this site.

@@ -39,7 +39,7 @@ Another app changed the note while you had unsaved changes. Margin saved the oth
 
 ## Margin's icon is not in the menu bar
 
-Press ⌃⌥N, or click Margin's icon in the Dock in Margin 0.1.6 and later. If the panel drops down, Margin is running and macOS is hiding its menu bar icon.
+Press ⌃⌥N, or click Margin's icon in the Dock in Margin 0.1.6 and later. If Margin's window opens, Margin is running and macOS is hiding its menu bar icon.
 
 1. Open System Settings, choose Menu Bar, and find Margin under Allow in the Menu Bar. Turn it on.
 2. If Margin is not in that list, quit it and open it again. In Activity Monitor, select Margin and click the stop button, then press ⌘Space, type Margin and press Return. Look at the list again.
@@ -56,9 +56,9 @@ If ⌃⌥N does nothing, Margin is not running. Open it with ⌘Space as in step
 
 See [Keyboard shortcuts](keyboard-shortcuts.md).
 
-## The panel does not close when I click elsewhere
+## The window stays above other apps
 
-The panel is [pinned](panel.md#keep-the-panel-open). Press ⌃⌘P or click the pin glyph to unpin it.
+In Margin 0.1.8 and later, a click elsewhere never closes the window, and only its close button or ⌘W does. When it also stays above other apps' windows, it is [kept on top](panel.md#keep-the-window-on-top). Press ⌃⌘P or click the pin glyph to let other windows cover it.
 
 ## Launch at Login did not turn on
 
