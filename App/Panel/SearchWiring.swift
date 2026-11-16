@@ -5,7 +5,7 @@ import AppKit
 /// the editor, the Create row and ⌘Enter create a note, and Esc on an empty field closes. A
 /// rename that leaves links to the old title asks `askToUpdateLinks` before it changes them.
 @MainActor func connectSearch(
-    model: AppModel, field: NSSearchField, list: NoteListController,
+    model: AppModel, field: NSSearchField, list: NoteListController, folders: FolderColumn? = nil,
     focusEditor: @escaping @MainActor () async -> Void = {}, closePanel: @escaping @MainActor () -> Void = {},
     askToUpdateLinks: @escaping @MainActor (AppModel.Renamed) async -> Bool = { _ in false },
     noteChanged: @escaping @MainActor () -> Void = {}
@@ -43,6 +43,9 @@ import AppKit
     list.onScope = { [weak model] folder in
         Task { await model?.setScope(folder) }
     }
+    folders?.onChoose = { [weak model] folder in
+        Task { await model?.setScope(folder) }
+    }
     list.onSavedSearch = { [weak model] id in
         Task { await model?.setSavedSearch(id) }
     }
@@ -64,6 +67,7 @@ import AppKit
             return await store?.snippet(meta.id, query: query)
         }
         list.showFolders(model.folders, scope: model.scope, root: model.folder, searches: model.savedSearches, search: model.savedSearch)
+        folders?.show(model.folders, scope: model.scope)
         list.pinned = Set(model.pinned)
         list.show(model.results, query: model.query, total: model.notesListed ? model.scopedTotal : nil, problem: model.searchProblem?.words)
         list.follow(model.openNote)

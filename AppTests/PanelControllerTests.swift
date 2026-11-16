@@ -91,6 +91,35 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertTrue(list.isHidden, "a list hidden with ⌘\\ during first run stays hidden after it")
     }
 
+    /// M24.47: ⌃⌘S shows the folder column left of the note list and hides it again. Focus Mode
+    /// hides it with the list and puts it back, and the first-run view keeps it hidden.
+    func testControlCommandSShowsTheFoldersLeftOfTheList() throws {
+        let items = MainMenu.make().items.flatMap { $0.submenu?.items ?? [] }
+        let toggle = try XCTUnwrap(items.first { $0.keyEquivalent == "s" && $0.keyEquivalentModifierMask == [.control, .command] })
+        XCTAssertEqual([toggle.title, toggle.action.map(NSStringFromSelector)], ["Show or Hide Folders", "toggleFolders:"])
+        let list = NSView(), folders = NSView()
+        let panel = PanelController(editor: NSView(), list: list, folders: folders)
+        let state = { () -> [String] in
+            panel.panel.contentView?.layoutSubtreeIfNeeded()
+            return [String(panel.foldersShown), String(folders.isHidden), "\(folders.frame.width)", "\(list.frame.minX)", "\(list.frame.width)"]
+        }
+        let hidden = ["false", "true", "0.0", "0.0", "\(PanelController.listWidth)"]
+        let shown = ["true", "false", "\(FolderColumn.width)", "\(FolderColumn.width + 1)", "\(PanelController.listWidth)"]
+        XCTAssertEqual(state(), hidden)
+        panel.toggleFolders()
+        XCTAssertEqual(state(), shown)
+        panel.setFocusMode(true)
+        XCTAssertEqual(state().prefix(3), hidden.prefix(3), "Focus Mode hides the folders with the list")
+        panel.setFocusMode(false)
+        XCTAssertEqual(state(), shown, "and puts them back")
+        panel.showFirstRun(NSView())
+        XCTAssertTrue(folders.isHidden, "the first-run view hides the folders")
+        panel.showEditor()
+        XCTAssertFalse(folders.isHidden)
+        panel.toggleFolders()
+        XCTAssertEqual(state(), hidden)
+    }
+
     func testAToastShowsItsTextAndUndoAndLeavesAfterItsTime() async throws {
         let panel = PanelController(editor: NSView())
         var undone = 0

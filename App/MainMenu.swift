@@ -60,6 +60,8 @@ import AppKit
 
         let view = NSMenu(title: "View")
         view.addItem(withTitle: "Show or Hide Note List", action: #selector(AppDelegate.toggleList(_:)), keyEquivalent: "\\")
+        let folders = view.addItem(withTitle: "Show or Hide Folders", action: #selector(AppDelegate.toggleFolders(_:)), keyEquivalent: "s")
+        folders.keyEquivalentModifierMask = [.control, .command]
         view.addItem(withTitle: "Editor", action: #selector(AppDelegate.showEditor(_:)), keyEquivalent: "1")
         view.addItem(withTitle: "Editor and Preview", action: #selector(AppDelegate.showEditorAndPreview(_:)), keyEquivalent: "2")
         view.addItem(withTitle: "Preview", action: #selector(AppDelegate.showPreview(_:)), keyEquivalent: "3")

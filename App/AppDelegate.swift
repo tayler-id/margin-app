@@ -6,6 +6,7 @@ import OSLog
     private let editor: EditorHost
     let panel: PanelController
     let list = NoteListController()
+    let folderColumn = FolderColumn()
     private let model: AppModel
     private let settings: AppSettings
     private let ai: AIController
@@ -58,7 +59,7 @@ import OSLog
         loginItem = SystemLoginItem()
         #endif
         editor = EditorHost(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL, remoteImages: settings.remoteImages)
-        panel = PanelController(editor: editor.container, list: list.view)
+        panel = PanelController(editor: editor.container, list: list.view, folders: folderColumn.view)
         model = AppModel(editor: editor, settings: settings)
         // Isolated runs, tests among them, keep pins in memory and never touch the user's pins.json.
         model.pins = PinStore(file: isolated ? nil : PinStore.standardFile)
@@ -311,7 +312,8 @@ import OSLog
         editor.onRestoreFromBackup = { [model] request in await model.restoreFromBackup(request) }
         editor.onShowBackup = { [model] name in await model.showBackup(name) }
         flushBeforeCloseAndSleep(model: model, panel: panel, sleep: sleepGate)
-        connectSearch(model: model, field: panel.searchField, list: list, focusEditor: { [panel, editor] in
+        if settings.foldersShown { panel.toggleFolders() }
+        connectSearch(model: model, field: panel.searchField, list: list, folders: folderColumn, focusEditor: { [panel, editor] in
             panel.panel.makeFirstResponder(editor.webView)
             _ = try? await editor.send(.runCommand(RunCommand(name: "focus")))
         }, closePanel: { [panel] in panel.close() }, askToUpdateLinks: { [panel] renamed in
@@ -713,6 +715,13 @@ import OSLog
     /// ⌘\.
     @objc func toggleList(_ sender: Any?) {
         if panel.isOpen { panel.toggleList() }
+    }
+
+    /// ⌃⌘S: the folder column beside the note list (M24.47), which Margin remembers.
+    @objc func toggleFolders(_ sender: Any?) {
+        guard panel.isOpen else { return }
+        panel.toggleFolders()
+        settings.foldersShown = panel.foldersShown
     }
 
     /// ⌘R: the selected note's title goes into the search field to edit.

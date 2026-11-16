@@ -258,6 +258,12 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "pdfFooter") }
     }
 
+    /// Whether the folder column shows beside the note list (M24.47).
+    var foldersShown: Bool {
+        get { defaults.object(forKey: "foldersShown") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "foldersShown") }
+    }
+
     /// The folder theme Settings names, which takes the built-in one's place (M24.371).
     var ownTheme: String? {
         get { defaults.string(forKey: "ownTheme") }

@@ -391,6 +391,21 @@
   {
     "defaultKeys" : [
       {
+        "key" : "s",
+        "mods" : [
+          "ctrl",
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "View",
+    "id" : "native.toggleFolders",
+    "place" : "panel",
+    "title" : "Show or Hide Folders"
+  },
+  {
+    "defaultKeys" : [
+      {
         "key" : "1",
         "mods" : [
           "cmd"

@@ -61,6 +61,11 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     private let list: NSView
     private let listWidth: NSLayoutConstraint
     let divider = NSBox()
+    /// The folder column left of the list (M24.47), and the hairline between them. Both take no width while hidden.
+    private let folders: NSView
+    private let foldersWidth: NSLayoutConstraint
+    private let folderDivider = NSBox()
+    private lazy var folderDividerWidth = folderDivider.widthAnchor.constraint(equalToConstant: 0)
     /// The solid surface behind the editor column, so its text never sits on whatever the desktop
     /// shows through the glass (SPEC "Panel anatomy", U10).
     let editorSurface = SolidSurface(.textBackgroundColor)
@@ -73,10 +78,12 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
 
     /// The search field spans the top. Below it the note list takes a fixed column on the left,
     /// a hairline divides it from the editor, and the editor takes the rest.
-    init(editor: NSView, list: NSView = NSView()) {
+    init(editor: NSView, list: NSView = NSView(), folders: NSView = NSView()) {
         self.editor = editor
         self.list = list
+        self.folders = folders
         listWidth = list.widthAnchor.constraint(equalToConstant: Self.listWidth)
+        foldersWidth = folders.widthAnchor.constraint(equalToConstant: 0)
         panel = MarginPanel(
             contentRect: NSRect(origin: .zero, size: Self.defaultSize),
             styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView, .resizable],
@@ -109,6 +116,12 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         searchField.translatesAutoresizingMaskIntoConstraints = false
         editor.translatesAutoresizingMaskIntoConstraints = false
         list.translatesAutoresizingMaskIntoConstraints = false
+        folders.translatesAutoresizingMaskIntoConstraints = false
+        folders.isHidden = true
+        folderDivider.boxType = .separator
+        folderDivider.translatesAutoresizingMaskIntoConstraints = false
+        folderDivider.setContentHuggingPriority(.init(1), for: .vertical)
+        folderDivider.isHidden = true
         divider.boxType = .separator
         divider.translatesAutoresizingMaskIntoConstraints = false
         // A separator box hugs its small intrinsic height harder than the window holds its size,
@@ -125,14 +138,22 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         editorSurface.translatesAutoresizingMaskIntoConstraints = false
         editorHeader.translatesAutoresizingMaskIntoConstraints = false
         editorHeader.isHidden = true
-        for view in [band, list, divider, editorSurface, editorHeader, editor] { content.addSubview(view) }
+        for view in [band, folders, folderDivider, list, divider, editorSurface, editorHeader, editor] { content.addSubview(view) }
         NSLayoutConstraint.activate([
             band.topAnchor.constraint(equalTo: content.topAnchor),
             band.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             band.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             band.heightAnchor.constraint(equalToConstant: SearchBand.height),
+            folders.topAnchor.constraint(equalTo: band.bottomAnchor),
+            folders.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            foldersWidth,
+            folders.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            folderDivider.topAnchor.constraint(equalTo: folders.topAnchor),
+            folderDivider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            folderDivider.leadingAnchor.constraint(equalTo: folders.trailingAnchor),
+            folderDividerWidth,
             list.topAnchor.constraint(equalTo: band.bottomAnchor),
-            list.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            list.leadingAnchor.constraint(equalTo: folderDivider.trailingAnchor),
             listWidth,
             list.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             divider.topAnchor.constraint(equalTo: list.topAnchor),
@@ -352,11 +373,27 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     func setFocusMode(_ on: Bool) {
         if on, listBeforeFocus == nil {
             listBeforeFocus = listShown
+            foldersBeforeFocus = foldersShown
             if listShown { toggleList() }
+            if foldersShown { toggleFolders() }
         } else if !on, let before = listBeforeFocus {
             listBeforeFocus = nil
             if before, !listShown { toggleList() }
+            if foldersBeforeFocus == true, !foldersShown { toggleFolders() }
+            foldersBeforeFocus = nil
         }
+    }
+
+    /// Whether ⌃⌘S has the folder column showing (M24.47).
+    private(set) var foldersShown = false
+
+    /// Whether the folders were showing when Focus Mode began, and nil outside Focus Mode.
+    private var foldersBeforeFocus: Bool?
+
+    /// ⌃⌘S: shows the folder column and its hairline left of the list, or hides them.
+    func toggleFolders() {
+        foldersShown.toggle()
+        placeList()
     }
 
     /// ⌘\: hides the note list and its divider, or shows them again.
@@ -372,6 +409,11 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         let hidden = !listShown || firstRun != nil
         list.isHidden = hidden
         divider.isHidden = hidden
+        let noFolders = !foldersShown || firstRun != nil
+        folders.isHidden = noFolders
+        folderDivider.isHidden = noFolders
+        foldersWidth.constant = noFolders ? 0 : FolderColumn.width
+        folderDividerWidth.constant = noFolders ? 0 : 1
     }
 
     /// The message at the bottom of the panel, such as Undo after a note goes to the Trash.
