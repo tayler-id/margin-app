@@ -68,3 +68,14 @@ test("the Slash Menu sheet opens from the palette and shows what a row puts in",
   await expect(row.locator(".cheat-said")).toHaveText("/calc block");
   await expect(row.locator(".cheat-gives")).toHaveText("```calc\n…\n```");
 });
+
+test("the Bases sheet opens from the palette and says what a filter test does", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Sheet.md", epoch: 1, text: "Words\n", profile: "all", selection: { anchor: 0, head: 0 } });
+  await receive(page, { type: "runCommand", name: "editor.cheatSheetBases" });
+  const sheet = page.getByRole("dialog", { name: "Bases Cheat Sheet" });
+  await sheet.getByRole("searchbox", { name: "Filter" }).fill("inFolder");
+  const row = sheet.locator(".cheat-row").first();
+  await expect(row.locator(".cheat-said")).toHaveText('file.inFolder("Projects")');
+  await expect(row.locator("span.cheat-gives")).toHaveText("A note sits in that folder or one inside it.");
+});

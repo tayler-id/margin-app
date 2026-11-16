@@ -123,6 +123,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.cheatSheetEmmet": { run: (view) => (showCheatSheet("emmet", () => view.focus()), true) },
   "editor.cheatSheetMarkdown": { run: (view) => (showCheatSheet("markdown", () => view.focus()), true) },
   "editor.cheatSheetSlash": { run: (view) => (showCheatSheet("slash", () => view.focus()), true) },
+  "editor.cheatSheetBases": { run: (view) => (showCheatSheet("bases", () => view.focus()), true) },
   "editor.addFrontMatter": {
     run: (view) => {
       const place = frontMatterPlace(view.state.doc.toString());
