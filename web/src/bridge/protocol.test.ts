@@ -6,6 +6,7 @@ import {
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
   decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, TargetProblem, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
+  decodeMacroSaved,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
   decodeRenderedHTML,
@@ -83,6 +84,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   readBaseFilter: { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' },
   renderNote: { type: "renderNote", id: "Projects/Plan.md", text: "# Plan\n\nSee [[Draft]].\n" },
   formatBar: { type: "formatBar", ids: ["editor.heading2", "editor.bold"] },
+  macros: { type: "macros", list: [{ name: "Tidy", commands: ["editor.taskItem", "editor.toggleCheckbox"] }] },
   setPlugins: {
     type: "setPlugins",
     plugins: [
@@ -174,6 +176,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   peekNote: { type: "peekNote", id: "Projects/Plan.md" },
   peekLink: { type: "peekLink", wikilink: true, target: "Plan#Light" },
   writeNote: { type: "writeNote", id: "Projects/Plan.md", digest: "abc123", text: "---\nstatus: done\n---\n" },
+  saveMacro: { type: "saveMacro", commands: ["editor.taskItem", "editor.toggleCheckbox", "editor.moveBlockDown"] },
   undoNoteWrite: { type: "undoNoteWrite", edit: 7, redo: false },
   runQuery: { type: "runQuery", connection: "staging", sql: "SELECT 1", confirmed: false },
   cancelQuery: { type: "cancelQuery", connection: "staging" },
@@ -262,6 +265,9 @@ describe("bridge fixtures", () => {
     expect(decodeLinkPeek(fixture("replies/peekLink-missing.json"))).toEqual({ problem: "No note is named Gone." });
     expect(() => decodeNotePeek({ text: "x", digest: "y" })).toThrow();
     expect(decodeNoteWritten(fixture("replies/writeNote.json"))).toEqual({ edit: 7 });
+    expect(decodeMacroSaved(fixture("replies/saveMacro.json"))).toEqual({ name: "Tidy" });
+    expect(decodeMacroSaved(fixture("replies/saveMacro-refused.json"))).toEqual({ problem: "A macro named Tidy is already in this notes folder." });
+    expect(decodeMacroSaved(fixture("replies/saveMacro-cancelled.json"))).toEqual({ cancelled: true });
     expect(decodeNoteWritten(fixture("replies/writeNote-refused.json"))).toEqual({ problem: "Projects/Plan.md changed on disk, so Margin left it alone." });
     expect(decodeDependsRows(fixture("replies/aiDependsRead.json"))).toEqual([{ id: "Plan.md", target: "Spec", dependency: "Spec.md", state: "changed" }, { id: "Old.md", target: "Gone", state: "missing" }]);
     expect(decodeAskNotes(fixture("replies/aiAskRead.json"))).toEqual({ passages: [{ id: "Plan.md", heading: "Pricing", text: "## Pricing\n\nTiers start at 9." }, { id: "Team.md", text: "Ada writes." }], context: [{ title: "Project instructions", words: 3, bytes: 21 }] });
@@ -285,7 +291,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"]);
   });
 });
 

@@ -170,6 +170,8 @@ final class EditorContainerView: NSView {
     var onRestoreFromBackup: ((RestoreFromBackup) async -> BackupRestored)?
     var onShowBackup: ((String) async -> Void)?
     var onWriteNote: ((WriteNote) async -> NoteWritten)?
+    /// Names and keeps a recorded macro (M32.6).
+    var onSaveMacro: ((SaveMacro) async -> MacroSaved)?
     var onUndoNoteWrite: ((UndoNoteWrite) async -> NoteWritten)?
     var onCancelQuery: ((String) -> Void)?
     /// The page asked for the editor, the preview or both.
@@ -425,6 +427,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .writeNote(let write):
                 let reply = await onWriteNote?(write) ?? NoteWritten(problem: "Margin could not write \(write.id.relativePath).")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .saveMacro(let macro):
+                let reply = await onSaveMacro?(macro) ?? MacroSaved(problem: "Margin could not keep this macro.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .undoNoteWrite(let undo):
                 let reply = await onUndoNoteWrite?(undo) ?? NoteWritten(problem: "Margin no longer holds this edit, so it left the note alone.")

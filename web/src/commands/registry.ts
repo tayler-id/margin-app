@@ -3,12 +3,14 @@ import { chordLabel, type CommandId, type CommandSpec, type KeyChord, type Resol
 import { aiCommands } from "../ai/commands";
 import { builtinTemplates } from "../templates/builtin";
 import { pluginCommandSpecs } from "../plugins/commands";
-import { calcCommands, databaseCommands, editorCommands, groupOrder, noteCommands, schemaCommands, structureCommands, tableCommandSpecs } from "./table";
+import { calcCommands, databaseCommands, editorCommands, groupOrder, macroCommands, noteCommands, schemaCommands, structureCommands, tableCommandSpecs } from "./table";
+import { macroCommandSpecs, type Macro } from "../editor/macros";
 
 let native: readonly CommandSpec[] = [];
 let aiOn = false;
 let saved: readonly SavedCommandRow[] = [];
 let plugins: readonly PluginSpec[] = [];
+let macros: readonly Macro[] = [];
 let templates: readonly string[] = builtinTemplates.map(({ name }) => name);
 let user: UserBindings = { version: 1, bindings: {} };
 let current: Resolution | undefined;
@@ -17,12 +19,22 @@ let current: Resolution | undefined;
 export function allCommands(): readonly CommandSpec[] {
   const yours = saved.map(({ id, title }): CommandSpec => ({ id: id as CommandId, title, place: "editor", owner: "web", group: "AI", defaultKeys: [] }));
   const fromTemplates = templates.map((name): CommandSpec => ({ id: (templatePrefix + name) as CommandId, title: `New ${name}`, place: "editor", owner: "web", group: "Templates", defaultKeys: [] }));
-  return [...native, ...editorCommands, ...noteCommands, ...fromTemplates, ...databaseCommands, ...schemaCommands, ...calcCommands, ...structureCommands, ...tableCommandSpecs, ...pluginCommandSpecs(plugins), ...(aiOn ? [...aiCommands, ...yours] : [])];
+  return [...native, ...editorCommands, ...noteCommands, ...fromTemplates, ...databaseCommands, ...schemaCommands, ...calcCommands, ...structureCommands, ...tableCommandSpecs, ...pluginCommandSpecs(plugins), ...macroCommands, ...macroCommandSpecs(macros), ...(aiOn ? [...aiCommands, ...yours] : [])];
 }
 
 export function resolved(): Resolution {
   current ??= resolveKeys(allCommands(), user);
   return current;
+}
+
+/** The folder's macros, each a palette row under Macros (M32.6). */
+export function setMacros(list: readonly Macro[]): void {
+  macros = list;
+  current = undefined;
+}
+
+export function macroList(): readonly Macro[] {
+  return macros;
 }
 
 /** The plugins that are on, whose commands join the table under Plugins (M32.4). */

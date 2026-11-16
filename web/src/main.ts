@@ -4,7 +4,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, type Text, Tran
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, type RenderedDiagram, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
+import { type AuthorshipSpan, type RenderedDiagram, decodeMacroSaved, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -49,7 +49,7 @@ import { urlPaste } from "./editor/paste";
 import { pasteMenu } from "./editor/paste-menu";
 import { connectRichPaste, richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
-import { hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { connectMacros, hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
 import { connectTables } from "./editor/table-convert";
 import { connectTemplates } from "./editor/template-commands";
 import { parseSnippet } from "./snippets/parse";
@@ -89,7 +89,7 @@ import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
 import { connectAI, endRun, openProposals, runFor, setClaude, setProposals } from "./ai/run";
-import { aiEnabled, resolved, resolvedKeys, setAIEnabled, setNativeCommands, setPluginCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
+import { aiEnabled, allCommands, resolved, resolvedKeys, setAIEnabled, setMacros, setNativeCommands, setPluginCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
 import { findTerms, searchTerms, setSearchTerms } from "./editor/highlight";
@@ -422,6 +422,19 @@ const scheduler = new SaveScheduler(saveNow);
 /** The plugins that are on, each in a sandboxed frame of its own (M32.31). */
 const plugins = new PluginHost(domFrame(document), window);
 connectPluginRunner({ call: (name, kind, id, text) => plugins.call(name, kind, id, text), toast: (text) => showToast(text) });
+connectMacros({
+  save: (commands) => {
+    post({ type: "saveMacro", commands })
+      .then(decodeMacroSaved)
+      .then((saved) => {
+        if ("name" in saved) showToast(`Saved the macro ${saved.name}.`);
+        else if ("problem" in saved) showToast(saved.problem);
+      })
+      .catch(() => showToast("Margin could not keep this macro."));
+  },
+  toast: (text) => showToast(text),
+  titleOf: (id) => allCommands().find((command) => command.id === id)?.title ?? id,
+});
 /** The plugin that draws a language in the preview, when one that is on does (M32.5). */
 const blockDrawers = { drawer: (language: string) => plugins.list().find(({ blocks }) => blocks.includes(language))?.name, call: (name: string, kind: "block", id: string, text: string) => plugins.call(name, kind, id, text) };
 const claimedLanguage = (language: string): boolean => blockDrawers.drawer(language) !== undefined;
@@ -1254,6 +1267,9 @@ connect((message: NativeToWeb) => {
       return null;
     case "formatBar":
       setFormatBar(view, message.ids);
+      return null;
+    case "macros":
+      setMacros(message.list);
       return null;
     case "setPlugins": {
       const drawnBefore = drawnLanguages();

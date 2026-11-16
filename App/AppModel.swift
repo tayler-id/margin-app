@@ -1306,6 +1306,28 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         _ = try? await editor.send(.runCommand(RunCommand(name: id)))
     }
 
+    /// Asks a name for the commands Record Macro kept, writes the macro, and sends the folder's
+    /// macros to the page (M32.6). `ask` gets the number of commands and gives nil for Cancel.
+    func saveMacro(_ request: SaveMacro, ask: (Int) async -> String?) async -> MacroSaved {
+        guard let folder else { return MacroSaved(problem: "Choose a notes folder first.") }
+        guard let name = await ask(request.commands.count) else { return MacroSaved() }
+        do {
+            try MacroFolder.save(request.commands, named: name, in: folder)
+        } catch let refusal as MacroFolder.Refusal {
+            return MacroSaved(problem: refusal.reason)
+        } catch {
+            return MacroSaved(problem: "Margin could not write the macro. \(error.localizedDescription)")
+        }
+        await sendMacros()
+        return MacroSaved(name: name)
+    }
+
+    /// The folder's macros, which join the page's palette.
+    func sendMacros() async {
+        let list = folder.map { MacroFolder.list(in: $0) } ?? []
+        _ = try? await editor.send(.macros(Macros(list: list)))
+    }
+
     /// The selection popover's shown buttons in their order, as Settings' Format Bar keeps them (M24.601).
     func sendFormatBar() async {
         _ = try? await editor.send(.formatBar(FormatBarIDs(ids: settings.formatBar.filter(\.shown).map(\.id))))

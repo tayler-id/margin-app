@@ -65,6 +65,7 @@ final class BridgeFixtureTests: XCTestCase {
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
             "renderNote": .renderNote(RenderNote(id: NoteID(relativePath: "Projects/Plan.md"), text: "# Plan\n\nSee [[Draft]].\n")),
             "formatBar": .formatBar(FormatBarIDs(ids: ["editor.heading2", "editor.bold"])),
+            "macros": .macros(Macros(list: [MacroRow(name: "Tidy", commands: ["editor.taskItem", "editor.toggleCheckbox"])])),
             "setPlugins": .setPlugins(PluginsMessage(plugins: [
                 PluginSpec(name: "wordcount", commands: [.init(id: "count", title: "Count Words")], slash: [.init(id: "stamp", title: "Word Stamp")], blocks: ["chart"]),
                 PluginSpec(name: "quiet", commands: [], slash: [], blocks: []),
@@ -148,6 +149,7 @@ final class BridgeFixtureTests: XCTestCase {
             "peekNote": .peekNote(ReadNote(id: NoteID(relativePath: "Projects/Plan.md"))),
             "peekLink": .peekLink(PeekLink(wikilink: true, target: "Plan#Light")),
             "writeNote": .writeNote(WriteNote(id: NoteID(relativePath: "Projects/Plan.md"), digest: "abc123", text: "---\nstatus: done\n---\n")),
+            "saveMacro": .saveMacro(SaveMacro(commands: ["editor.taskItem", "editor.toggleCheckbox", "editor.moveBlockDown"])),
             "undoNoteWrite": .undoNoteWrite(UndoNoteWrite(edit: 7, redo: false)),
             "runQuery": .runQuery(RunQuery(connection: "staging", sql: "SELECT 1", confirmed: false)),
             "cancelQuery": .cancelQuery(CancelQuery(connection: "staging")),
@@ -167,7 +169,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -212,6 +214,9 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/listTasks.json", decodesTo: TaskList(notes: [TaskNote(id: NoteID(relativePath: "Projects/Plan.md"), title: "Plan", folder: "Projects", tasks: [TaskItem(line: 5, text: "Call the pier office", heading: "This week"), TaskItem(line: 9, text: "Book the hall")])], more: 2))
         try assertFixture("replies/readNote-refused.json", decodesTo: NoteRead(problem: "Margin could not read Projects/Plan.md."))
         try assertFixture("replies/writeNote.json", decodesTo: NoteWritten(edit: 7))
+        try assertFixture("replies/saveMacro.json", decodesTo: MacroSaved(name: "Tidy"))
+        try assertFixture("replies/saveMacro-refused.json", decodesTo: MacroSaved(problem: "A macro named Tidy is already in this notes folder."))
+        try assertFixture("replies/saveMacro-cancelled.json", decodesTo: MacroSaved())
         try assertFixture("replies/writeNote-refused.json", decodesTo: NoteWritten(problem: "Projects/Plan.md changed on disk, so Margin left it alone."))
         try assertFixture("replies/aiDependsRead.json", decodesTo: DependsRows(rows: [DependsRow(id: NoteID(relativePath: "Plan.md"), target: "Spec", dependency: NoteID(relativePath: "Spec.md"), state: .changed), DependsRow(id: NoteID(relativePath: "Old.md"), target: "Gone", state: .missing)]))
         try assertFixture("replies/aiAskRead.json", decodesTo: AskNotes(passages: [AskPassage(id: NoteID(relativePath: "Plan.md"), heading: "Pricing", text: "## Pricing\n\nTiers start at 9."), AskPassage(id: NoteID(relativePath: "Team.md"), text: "Ada writes.")], context: [AIPreparedContext(title: "Project instructions", words: 3, bytes: 21)]))

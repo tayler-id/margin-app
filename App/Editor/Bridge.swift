@@ -182,6 +182,19 @@ struct PluginSpec: Codable, Equatable, Sendable {
 
 struct PluginsMessage: Codable, Equatable, Sendable { var plugins: [PluginSpec] }
 
+/// The commands Record Macro kept, which native names and writes into `.margin/macros/` (M32.6).
+struct SaveMacro: Codable, Equatable, Sendable { var commands: [String] }
+/// The name the macro was kept under, why it was not, or neither when the user cancelled.
+struct MacroSaved: Codable, Equatable, Sendable {
+    var name: String?
+    var problem: String?
+}
+struct MacroRow: Codable, Equatable, Sendable {
+    var name: String
+    var commands: [String]
+}
+struct Macros: Codable, Equatable, Sendable { var list: [MacroRow] }
+
 /// A file in `.margin/commands/`. `problem` says why it cannot run.
 struct SavedCommandRow: Codable, Equatable, Sendable {
     var id: String
@@ -710,6 +723,7 @@ enum NativeToWeb: Equatable, Sendable {
     case commands(Commands)
     case formatBar(FormatBarIDs)
     case setPlugins(PluginsMessage)
+    case macros(Macros)
     case savedCommands(SavedCommands)
     case templates(Templates)
     case snippets(SnippetsFile)
@@ -925,6 +939,7 @@ enum WebToNative: Equatable, Sendable {
     case peekNote(ReadNote)
     case peekLink(PeekLink)
     case writeNote(WriteNote)
+    case saveMacro(SaveMacro)
     case undoNoteWrite(UndoNoteWrite)
     case runQuery(RunQuery)
     case cancelQuery(CancelQuery)
@@ -1168,6 +1183,7 @@ extension NativeToWeb: Codable {
         case "commands": self = .commands(try Commands(from: decoder))
         case "formatBar": self = .formatBar(try FormatBarIDs(from: decoder))
         case "setPlugins": self = .setPlugins(try PluginsMessage(from: decoder))
+        case "macros": self = .macros(try Macros(from: decoder))
         case "savedCommands": self = .savedCommands(try SavedCommands(from: decoder))
         case "templates": self = .templates(try Templates(from: decoder))
         case "snippets": self = .snippets(try SnippetsFile(from: decoder))
@@ -1243,6 +1259,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .setPlugins(let payload):
             try container.encode("setPlugins", forKey: .type)
+            try payload.encode(to: encoder)
+        case .macros(let payload):
+            try container.encode("macros", forKey: .type)
             try payload.encode(to: encoder)
         case .savedCommands(let payload):
             try container.encode("savedCommands", forKey: .type)
@@ -1383,6 +1402,7 @@ extension WebToNative: Codable {
         case "peekNote": self = .peekNote(try decodeStrict(ReadNote.self, from: decoder, envelope: ["type"]))
         case "peekLink": self = .peekLink(try decodeStrict(PeekLink.self, from: decoder, envelope: ["type"]))
         case "writeNote": self = .writeNote(try decodeStrict(WriteNote.self, from: decoder, envelope: ["type"]))
+        case "saveMacro": self = .saveMacro(try decodeStrict(SaveMacro.self, from: decoder, envelope: ["type"]))
         case "undoNoteWrite": self = .undoNoteWrite(try decodeStrict(UndoNoteWrite.self, from: decoder, envelope: ["type"]))
         case "runQuery": self = .runQuery(try decodeStrict(RunQuery.self, from: decoder, envelope: ["type"]))
         case "cancelQuery": self = .cancelQuery(try decodeStrict(CancelQuery.self, from: decoder, envelope: ["type"]))
@@ -1444,6 +1464,7 @@ extension WebToNative: Codable {
         case .peekNote: "peekNote"
         case .peekLink: "peekLink"
         case .writeNote: "writeNote"
+        case .saveMacro: "saveMacro"
         case .undoNoteWrite: "undoNoteWrite"
         case .runQuery: "runQuery"
         case .cancelQuery: "cancelQuery"
@@ -1498,6 +1519,7 @@ extension WebToNative: Codable {
         case .peekNote(let payload): try payload.encode(to: encoder)
         case .peekLink(let payload): try payload.encode(to: encoder)
         case .writeNote(let payload): try payload.encode(to: encoder)
+        case .saveMacro(let payload): try payload.encode(to: encoder)
         case .undoNoteWrite(let payload): try payload.encode(to: encoder)
         case .runQuery(let payload): try payload.encode(to: encoder)
         case .cancelQuery(let payload): try payload.encode(to: encoder)

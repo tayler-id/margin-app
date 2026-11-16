@@ -5,7 +5,7 @@ import { type Command, type EditorView, keymap } from "@codemirror/view";
 import { aiMenuId } from "../ai/commands";
 import { openAIMenu, runAI } from "../ai/run";
 import { chordLabel, cmKey, freedChords, type Resolution } from "../commands/keys";
-import { allCommands, resolved } from "../commands/registry";
+import { allCommands, macroList, resolved } from "../commands/registry";
 import { editorCommands } from "../commands/table";
 import { copyAnswer, copyUnformattedAnswer, copyWithAnswers, insertAnswer } from "./answers";
 import { closeFind, findNext, findPrevious, openFind, togglePattern, useSelection } from "./find";
@@ -57,6 +57,7 @@ import { startPresentation } from "./slides";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 import { pluginCommandOf, runPluginCommand } from "../plugins/commands";
+import { macroOf, recordRun, runMacro, startRecording, stopRecording } from "./macros";
 
 export interface Shortcut {
   /** The CodeMirror key name the keymap binds. Rows without one describe a mouse action or a typed trigger. */
@@ -180,8 +181,71 @@ export const editorShortcuts: readonly Shortcut[] = editorCommands.map(({ id, ti
   ...runs[id],
 }));
 
-/** An AI row runs on the note, and the menu row opens the list. */
+/** What Record Macro, Stop Recording and a macro need from the page: native to keep the macro, a toast, and a command's title (M32.6). */
+export interface MacroHost {
+  save(commands: string[]): void;
+  toast(text: string): void;
+  titleOf(id: string): string;
+}
+
+let macroHost: MacroHost | undefined;
+
+export function connectMacros(next: MacroHost): void {
+  macroHost = next;
+}
+
+function macroRun(id: string): Pick<Shortcut, "run"> | undefined {
+  if (id === "macro.record") {
+    return {
+      run: () => {
+        startRecording();
+        macroHost?.toast("Recording a macro. Run Stop Recording to keep it.");
+        return true;
+      },
+    };
+  }
+  if (id === "macro.stop") {
+    return {
+      run: () => {
+        const kept = stopRecording();
+        if (kept === undefined) macroHost?.toast("No macro is being recorded.");
+        else if (kept.length === 0) macroHost?.toast("Nothing was recorded.");
+        else macroHost?.save(kept);
+        return true;
+      },
+    };
+  }
+  const macro = macroOf(id, macroList());
+  if (!macro) return undefined;
+  return {
+    run: (view) => {
+      // A step through runOf is kept when recording. A step naming a macro stops it, so no macro runs itself.
+      const stopped = runMacro(view, macro.commands, (step, target) => !step.startsWith("macro.") && (runOf(step)?.run?.(target) ?? false));
+      if (stopped !== undefined) macroHost?.toast(`${macro.name} stopped at ${macroHost.titleOf(stopped)}, which did nothing here.`);
+      return true;
+    },
+  };
+}
+
+/** A command of the table, kept when Record Macro is on and it ran (M32.6). */
 function runOf(id: string): Pick<Shortcut, "run" | "preventDefault"> | undefined {
+  const found = findRun(id);
+  const inner = found?.run;
+  if (!inner) return found;
+  return {
+    ...found,
+    run: (view) => {
+      const done = inner(view);
+      if (done) recordRun(id);
+      return done;
+    },
+  };
+}
+
+/** An AI row runs on the note, and the menu row opens the list. */
+function findRun(id: string): Pick<Shortcut, "run" | "preventDefault"> | undefined {
+  const macro = macroRun(id);
+  if (macro) return macro;
   if (id === aiMenuId) {
     return {
       run: (view) => {

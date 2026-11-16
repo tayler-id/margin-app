@@ -19,6 +19,12 @@ export const noteCommands: readonly CommandSpec[] = [
   { id: "note.merge" as CommandId, title: "Merge Note Into…", place: "editor", owner: "web", group: "Note", defaultKeys: [] },
 ];
 
+/** Record Macro and Stop Recording (M32.6). They have no default key, so they live in the palette. */
+export const macroCommands: readonly CommandSpec[] = [
+  { id: "macro.record" as CommandId, title: "Record Macro", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
+  { id: "macro.stop" as CommandId, title: "Stop Recording", place: "editor", owner: "web", group: "Edit", defaultKeys: [] },
+];
+
 /** Commands over a note's connection. They have no default key, so they live in the palette. */
 export const databaseCommands: readonly CommandSpec[] = [
   { id: "database.importSchema" as CommandId, title: "Import Schema", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },

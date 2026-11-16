@@ -35,6 +35,8 @@ export async function openEditorPage(
       const postMessage = (message: { type: string }) => {
         sent.push(message);
         if (message.type === "listNotes") return Promise.resolve({ ids: noteIds });
+        // Native names a recorded macro in a sheet (M32.6). Here every macro is kept as Tidy.
+        if (message.type === "saveMacro") return Promise.resolve({ name: "Tidy" });
         if (message.type === "readClipboard") return new Promise((resolve) => setTimeout(() => resolve({ text: clipboard }), clipboardDelayMs));
         if (message.type === "aiPrepare") return Promise.resolve(aiPrepared);
         if (message.type === "renameHeading") {

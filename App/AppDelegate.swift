@@ -267,6 +267,7 @@ import OSLog
                 await model.sendOwnTheme(reloaded: true)
                 await self?.sendAIState()
                 await self?.sendPlugins()
+                await model.sendMacros()
                 await model.loadBindings()
                 await model.reopen()
             }
@@ -380,7 +381,10 @@ import OSLog
             settingsWindow.model.folder = model.folder
             settingsWindow.model.folderProblem = nil
             self?.showPlugins()
-            Task { await self?.sendPlugins() }
+            Task {
+                await self?.sendPlugins()
+                await model.sendMacros()
+            }
             panel.showEditor()
         }
         settingsWindow.model.chooseFolder = { [weak self] in
@@ -915,6 +919,7 @@ import OSLog
         editor.onPeekNote = { [model] in await model.peekNote($0) }
         editor.onPeekLink = { [model] in await model.peekLink($0) }
         editor.onWriteNote = { [model] in await model.writeNote($0) }
+        editor.onSaveMacro = { [model, panel] request in await model.saveMacro(request) { count in await MacroNameSheet.ask(count, over: panel.panel) } }
         editor.onUndoNoteWrite = { [model] in await model.undoNoteWrite($0) }
         editor.onCancelQuery = { name in Task { await runner.cancel(name) } }
         // A double-click in the preview and Show in Preview ask for the other pane, as the View menu's commands do.

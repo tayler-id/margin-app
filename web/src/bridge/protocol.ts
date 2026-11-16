@@ -266,6 +266,7 @@ export type NativeToWeb =
   /** The selection popover's buttons by command id, in their order (M24.601). */
   | { type: "formatBar"; ids: string[] }
   | { type: "setPlugins"; plugins: PluginSpec[] }
+  | { type: "macros"; list: { name: string; commands: string[] }[] }
   | { type: "savedCommands"; list: SavedCommandRow[] }
   /** `.margin/snippets.json`: its text, or why native could not read it. Neither means the folder has no such file. */
   | { type: "snippets"; text?: string; problem?: string }
@@ -358,6 +359,7 @@ export type WebToNative =
   | { type: "peekNote"; id: NoteId }
   | { type: "peekLink"; wikilink: boolean; target: string }
   | { type: "writeNote"; id: NoteId; digest: string; text: string }
+  | { type: "saveMacro"; commands: string[] }
   | { type: "undoNoteWrite"; edit: number; redo: boolean }
   /** Runs SQL. Without `confirmed` native opens the connection read-only, whatever it allows. */
   | { type: "runQuery"; connection: string; sql: string; confirmed: boolean }
@@ -726,6 +728,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, ids: r.strings("ids") });
     case "setPlugins":
       return r.done({ type, plugins: r.objects("plugins", pluginSpec) });
+    case "macros":
+      return r.done({ type, list: r.objects("list", (row) => ({ name: row.string("name"), commands: row.strings("commands") })) });
     case "savedCommands":
       return r.done({ type, list: r.objects("list", savedCommand) });
     case "templates":
@@ -874,6 +878,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, wikilink: r.boolean("wikilink"), target: r.string("target") });
     case "writeNote":
       return r.done({ type, id: r.string("id"), digest: r.string("digest"), text: r.string("text") });
+    case "saveMacro":
+      return r.done({ type, commands: r.strings("commands") });
     case "undoNoteWrite":
       return r.done({ type, edit: r.wholeNumber("edit"), redo: r.boolean("redo") });
     case "queryTarget":
@@ -1280,6 +1286,17 @@ export function decodeNotePeek(json: unknown): NotePeek {
 
 /** The reply to readNote: the note's text and the digest of its bytes, or why the page cannot edit it. */
 export type NoteRead = { text: string; digest: string } | { problem: string };
+
+/** The reply to saveMacro (M32.6): the name the macro was kept under, why it was not, or that the user cancelled. */
+export type MacroSaved = { name: string } | { problem: string } | { cancelled: true };
+
+export function decodeMacroSaved(json: unknown): MacroSaved {
+  if (!isFields(json)) throw new BridgeError("saveMacro reply must be an object");
+  const r = new Reader(json, "saveMacro reply");
+  if (r.has("name")) return r.done({ name: r.string("name") });
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  return r.done({ cancelled: true });
+}
 
 /** The reply to writeNote and undoNoteWrite: the edit's number, which Undo and Redo name, or why nothing changed. */
 export type NoteWritten = { edit: number } | { problem: string };

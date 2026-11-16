@@ -1,0 +1,8 @@
+{
+  "type": "saveMacro",
+  "commands": [
+    "editor.taskItem",
+    "editor.toggleCheckbox",
+    "editor.moveBlockDown"
+  ]
+}
