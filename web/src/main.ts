@@ -28,6 +28,7 @@ import { HeadingPathBar, headingPath } from "./editor/breadcrumbs";
 import { TabRow, connectTabs } from "./editor/tabs";
 import { ReferencePane } from "./editor/reference";
 import { connectSectionMove } from "./editor/move-section";
+import { connectSectionLevels } from "./editor/section-levels";
 import { connectSectionExport } from "./editor/export-section";
 import { connectReference, referencePicker } from "./editor/reference-list";
 import { connectMerge, mergePicker } from "./editor/merge-note";
@@ -230,6 +231,7 @@ connectSlides({
 });
 connectImageText({ notice: (text) => showToast(text) });
 connectRichPaste({ notice: (text) => showToast(text) });
+connectSectionLevels({ notice: (text) => showToast(text) });
 connectSchemaNames({ notice: (text) => showToast(text) });
 connectAbbreviations({ notice: (text) => showToast(text) });
 connectSchemaCopy({

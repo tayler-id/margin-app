@@ -11,6 +11,7 @@ import { copyAnswer, copyUnformattedAnswer, copyWithAnswers, insertAnswer } from
 import { closeFind, findNext, findPrevious, openFind, togglePattern, useSelection } from "./find";
 import { setHeading, toggleFence, toggleInline, toggleLink, toggleList, toggleTaskBox } from "./format";
 import { removeHeadingMark } from "./heading-mark";
+import { demoteSection, promoteSection } from "./section-levels";
 import { continueList } from "./lists";
 import { showFlavors } from "./flavor-list";
 import { editImageText } from "./image-text";
@@ -118,6 +119,8 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.moveBlockUp": { run: moveBlockUp },
   "editor.moveBlockDown": { run: moveBlockDown },
   "editor.moveSectionDown": { run: moveSectionDown },
+  "editor.promoteSection": { run: editing(promoteSection) },
+  "editor.demoteSection": { run: editing(demoteSection) },
   "editor.renameHeading": { run: renameHeading },
   "editor.unfoldSection": { run: unfoldCode },
   "editor.unfoldAll": { run: unfoldAll },

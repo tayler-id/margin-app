@@ -24,5 +24,5 @@ function theme(name: string, type: "light" | "dark", shade: Shades): ThemeRegist
   };
 }
 
-export const marginLight = theme("margin-light", "light", { text: "#1c1c1c", quiet: "#6e6e6e", faint: "#8e8e8e", strong: "#484848", surface: "#f2f2f2" });
+export const marginLight = theme("margin-light", "light", { text: "#1c1c1c", quiet: "#666666", faint: "#8e8e8e", strong: "#484848", surface: "#f2f2f2" });
 export const marginDark = theme("margin-dark", "dark", { text: "#f5f5f5", quiet: "#aeaeae", faint: "#8e8e8e", strong: "#d0d0d0", surface: "#2a2a2a" });
