@@ -5,6 +5,24 @@ import XCTest
 
 @MainActor
 final class MainMenuTests: XCTestCase {
+    /// M39.F3: the owner could not find Margin's version. About Margin leads the Margin menu, as in
+    /// every Mac app, and shows the version with the commit the build came from.
+    func testAboutMarginLeadsTheMarginMenu() throws {
+        let app = try XCTUnwrap(MainMenu.make().items.first?.submenu)
+        XCTAssertEqual(app.items.prefix(3).map(\.title), ["About Margin", "", "Settings…"])
+        XCTAssertEqual(app.items.first?.action, #selector(AppDelegate.showAbout(_:)))
+    }
+
+    func testAboutShowsTheVersionWithTheCommitInParentheses() {
+        let built = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.7", "CFBundleVersion": "0.1.7", "MarginGitSHA": "796ac49"])
+        XCTAssertEqual(built[.applicationVersion] as? String, "0.1.7")
+        XCTAssertEqual(built[.version] as? String, "796ac49")
+        // Without a commit the parentheses would repeat the version, which is also the build number.
+        let unknown = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.7", "CFBundleVersion": "0.1.7", "MarginGitSHA": "unknown"])
+        XCTAssertEqual(unknown[.applicationVersion] as? String, "0.1.7")
+        XCTAssertEqual(unknown[.version] as? String, "")
+    }
+
     /// ⌘+ and ⌘= make text bigger, ⌘- smaller and ⌘0 resets it, from anywhere in the panel.
     func testTextSizeKeysAreInTheViewMenu() throws {
         let view = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "View" }?.submenu)
@@ -78,9 +96,9 @@ final class MainMenuTests: XCTestCase {
     /// M39.4: Open Schema Settings sits in the app menu under Settings…, so the palette lists it.
     func testOpenSchemaSettingsIsAMenuItemThePaletteLists() throws {
         let app = try XCTUnwrap(MainMenu.make().items.first?.submenu)
-        XCTAssertEqual(app.items.map(\.title), ["Settings…", "Check for Updates…", "Open Schema Settings", "", "Quit Margin"])
-        XCTAssertEqual(app.items[1].action, #selector(AppDelegate.checkForUpdates(_:)))
-        XCTAssertEqual(app.items[2].action, #selector(AppDelegate.openSchemaSettings(_:)))
+        XCTAssertEqual(app.items.map(\.title), ["About Margin", "", "Settings…", "Check for Updates…", "Open Schema Settings", "", "Quit Margin"])
+        XCTAssertEqual(app.items[3].action, #selector(AppDelegate.checkForUpdates(_:)))
+        XCTAssertEqual(app.items[4].action, #selector(AppDelegate.openSchemaSettings(_:)))
         XCTAssertEqual(NativeCommands.all().filter { $0.title == "Open Schema Settings" }.map(\.id), ["native.openSchemaSettings"])
     }
 

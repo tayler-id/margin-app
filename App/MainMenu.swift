@@ -7,6 +7,8 @@ import AppKit
         let main = NSMenu()
 
         let app = NSMenu(title: "Margin")
+        app.addItem(withTitle: "About Margin", action: #selector(AppDelegate.showAbout(_:)), keyEquivalent: "")
+        app.addItem(.separator())
         app.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")
         app.addItem(withTitle: "Check for Updates…", action: #selector(AppDelegate.checkForUpdates(_:)), keyEquivalent: "")
         app.addItem(withTitle: "Open Schema Settings", action: #selector(AppDelegate.openSchemaSettings(_:)), keyEquivalent: "")
@@ -139,6 +141,7 @@ import AppKit
             ("Settings…", #selector(AppDelegate.showSettings(_:))),
             ("Launch at Login", #selector(AppDelegate.toggleLaunchAtLogin(_:))),
             ("Margin Help", #selector(AppDelegate.showHelp(_:))),
+            ("About Margin", #selector(AppDelegate.showAbout(_:))),
             ("Check for Updates…", #selector(AppDelegate.checkForUpdates(_:))),
             nil,
         ]

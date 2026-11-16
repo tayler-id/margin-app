@@ -1,6 +1,15 @@
 [
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Margin",
+    "id" : "native.showAbout",
+    "place" : "panel",
+    "title" : "About Margin"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : ",",
         "mods" : [

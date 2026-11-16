@@ -1175,6 +1175,14 @@ import OSLog
         if panel.isOpen { list.createFromSearch(panel.searchField.stringValue) }
     }
 
+    /// About Margin, with the version and the commit it was built from (M39.F3).
+    /// The panel floats above other windows, so an unpinned one closes, as for Settings.
+    @objc func showAbout(_ sender: Any?) {
+        if panel.isOpen, !panel.isPinned { panel.close() }
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(options: AboutPanel.options(info: Bundle.main.infoDictionary ?? [:]))
+    }
+
     /// Check for Updates… and the Update button open Sparkle's window (M39.8).
     @objc func checkForUpdates(_ sender: Any?) {
         updates.checkForUpdates(sender)

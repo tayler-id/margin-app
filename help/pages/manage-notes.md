@@ -80,7 +80,7 @@ Press ⌘[ to go back to the note you had open before, and ⌘] to go forward ag
 
 ## Merge a note into another
 
-Merge Note Into… adds the open note's text to the end of another note, moves the open note to the Trash, and points every link at the note that remains.
+In Margin 0.1.7 and later, Merge Note Into… adds the open note's text to the end of another note, moves the open note to the Trash, and points every link at the note that remains.
 
 1. Open the note you want to merge away.
 2. Press ⇧⌘P and choose Merge Note Into….

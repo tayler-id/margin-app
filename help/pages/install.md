@@ -57,6 +57,8 @@ The first time you open Margin from the Applications folder, it turns on Launch 
 
 From Margin 0.1.6, Margin checks once a day for a new version. When one is ready, an Update to button shows in the editor's footer and at the top of Margin's menu in the menu bar. Click it, and Margin shows what changed and installs the new version, after it checks that Apple notarized the download and that you signed it. Choose Check for Updates… in the same menu to look now. To stop the daily check, turn off Check for updates once a day in [Settings](settings.md#startup-and-the-panel). See [Privacy and network use](privacy.md#when-margin-goes-online).
 
+The button shows only while a newer version waits, so the newest version has none. To see which version you have, choose About Margin in Margin's menu, in the menu bar or the status item's menu, in Margin 0.1.7 and later. In 0.1.6, select Margin in the Applications folder and press ⌘I.
+
 Margin 0.1.5 and earlier have no update button. Run `brew upgrade --cask margin` in Terminal, and Homebrew installs the new version.
 
 ## Uninstall Margin
