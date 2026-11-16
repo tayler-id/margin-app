@@ -63,6 +63,7 @@ import OSLog
         model = AppModel(editor: editor, settings: settings)
         // Isolated runs, tests among them, keep pins in memory and never touch the user's pins.json.
         model.pins = PinStore(file: isolated ? nil : PinStore.standardFile)
+        model.layouts = LayoutStore(file: isolated ? nil : LayoutStore.standardFile)
         // An isolated run gets a file of its own, so the Shortcuts pane works in the e2e suite.
         model.bindingsFile = isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/keybindings.json") : KeyBindingsFile.standardFile
         #if DEBUG || PERF_PROBES
@@ -76,6 +77,11 @@ import OSLog
         if !isolated {
             panel.rememberedSize = settings.panelSize
             panel.rememberSize = { settings.panelSize = $0 }
+        }
+        model.panelLayout = { [panel] in panel.layout }
+        model.applyPanelLayout = { [panel, settings] layout in
+            panel.apply(layout, within: panel.visibleFrame)
+            settings.foldersShown = panel.foldersShown
         }
         #if DEBUG
         // make shot WIDTH=<pt> opens a test run's panel at that width, as a user's resize would.
@@ -305,6 +311,10 @@ import OSLog
         editor.onListTasks = { [model] in await model.listTasks() }
         editor.onReadAgentFiles = { [model] in model.agentFiles() }
         editor.onShowAgentFile = { [model] path in await model.showAgentFile(path) }
+        editor.onListLayouts = { [model] in model.layoutList() }
+        editor.onSaveLayout = { [model] request in LayoutSaved(replaced: model.saveLayout(request)) }
+        editor.onLoadLayout = { [model] name in await model.loadLayout(named: name) }
+        editor.onDeleteLayout = { [model] name in model.deleteLayout(named: name) }
         editor.onOpenTask = { [model] request in await model.openTask(request) }
         editor.onExportSection = { [weak self] request in await self?.exportSection(request) }
         editor.onListSnapshots = { [model] id in model.listSnapshots(id) }

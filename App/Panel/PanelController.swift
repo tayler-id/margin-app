@@ -73,6 +73,20 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         resize(to: Self.stepped(Self.defaultSize, by: 0, within: visible.size), within: visible)
     }
 
+    /// The panel's part of a saved layout (M24.60): its columns, and its size at rest, which full
+    /// screen leaves alone.
+    var layout: PanelLayout {
+        let size = rememberedSize ?? panel.frame.size
+        return PanelLayout(listShown: listShown, foldersShown: foldersShown, width: size.width, height: size.height)
+    }
+
+    /// Puts a saved layout's columns back, and its size as Default Panel Size sets one, within `visible`.
+    func apply(_ layout: PanelLayout, within visible: CGRect) {
+        if layout.listShown != listShown { toggleList() }
+        if layout.foldersShown != foldersShown { toggleFolders() }
+        resize(to: Self.stepped(CGSize(width: layout.width, height: layout.height), by: 0, within: visible.size), within: visible)
+    }
+
     /// The visible frame of the panel's screen, or of the main screen when it is on none.
     var visibleFrame: CGRect {
         panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? CGRect(origin: .zero, size: Self.defaultSize)

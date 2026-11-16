@@ -114,6 +114,10 @@ final class BridgeFixtureTests: XCTestCase {
             "listTasks": .listTasks,
             "readAgentFiles": .readAgentFiles,
             "showAgentFile": .showAgentFile(ShowAgentFile(path: ".claude/agents/reviewer.md")),
+            "listLayouts": .listLayouts,
+            "saveLayout": .saveLayout(SaveLayout(name: "Writing", tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md")),
+            "loadLayout": .loadLayout(LoadLayout(name: "Writing")),
+            "deleteLayout": .deleteLayout(DeleteLayout(name: "Writing")),
             "exportSection": .exportSection(ExportSection(id: NoteID(relativePath: "Plan.md"), text: "# Light\n\nBright ![](img/p.png).\n", bundle: MarkdownBundle(title: "Light", text: "# Light\n\nBright ![](attachments/p.png).\n", images: [BundleImage(path: "img/p.png", name: "p.png")]))),
             "listSnapshots": .listSnapshots(ListSnapshots(id: NoteID(relativePath: "Projects/Plan.md"))),
             "readEditorConfigs": .readEditorConfigs(ReadEditorConfigs(id: NoteID(relativePath: "Trip/Code.md"))),
@@ -158,7 +162,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -193,6 +197,10 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/readProjectFile-refused.json", decodesTo: ProjectFile(problem: "Margin reads only files inside the notes folder."))
         try assertFixture("replies/readValeFiles.json", decodesTo: ValeFiles(ini: ValeIniFile(text: "StylesPath = styles\n[*.md]\nBasedOnStyles = House\n", path: "Trip/Pier.md"), files: [ValeFile(path: "House/Hedges.yml", text: "extends: existence\n")]))
         try assertFixture("replies/readValeFiles-missing.json", decodesTo: ValeFiles(missing: true))
+        try assertFixture("replies/listLayouts.json", decodesTo: LayoutList(layouts: [LayoutEntry(name: "Reading", tabs: 1, mode: .preview), LayoutEntry(name: "Writing", tabs: 2, mode: .split)]))
+        try assertFixture("replies/saveLayout.json", decodesTo: LayoutSaved(replaced: true))
+        try assertFixture("replies/loadLayout.json", decodesTo: PageLayout(tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md"))
+        try assertFixture("replies/loadLayout-problem.json", decodesTo: PageLayout(problem: "No layout is saved as Writing."))
         try assertFixture("replies/readAgentFiles.json", decodesTo: AgentFileList(files: [AgentFile(path: ".claude/rules/api.md", text: "---\npaths: src/**\n---\n")], tooBig: ["big/AGENTS.md"]))
         try assertFixture("replies/listSnapshots.json", decodesTo: SnapshotList(snapshots: [SnapshotItem(name: "2026-11-13 10.42.00.md", at: "2026-11-13T10:42:00Z"), SnapshotItem(name: "2026-11-12 18.03.00.md", at: "2026-11-12T18:03:00Z")]))
         try assertFixture("replies/listTasks.json", decodesTo: TaskList(notes: [TaskNote(id: NoteID(relativePath: "Projects/Plan.md"), title: "Plan", folder: "Projects", tasks: [TaskItem(line: 5, text: "Call the pier office", heading: "This week"), TaskItem(line: 9, text: "Book the hall")])], more: 2))

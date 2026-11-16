@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chosen, closed, kept, moved, newTab, noTabs, opened, stepped, type Tabs } from "./tabs";
+import { chosen, closed, kept, moved, newTab, noTabs, opened, restored, stepped, type Tabs } from "./tabs";
 
 const tabs = (current: number, ...ids: string[]): Tabs => ({ ids, current });
 
@@ -63,4 +63,13 @@ test("a tab whose note has left the folder closes, and the current tab stays whe
   expect(kept(tabs(0, "A.md", "Gone.md", "C.md"), new Set(["A.md", "C.md"]))).toEqual(tabs(0, "A.md", "C.md"));
   // The note on screen is native's to replace, so its tab stays until native opens another.
   expect(kept(tabs(1, "A.md", "Gone.md"), new Set(["A.md"]))).toEqual(tabs(1, "A.md", "Gone.md"));
+});
+
+// M24.60: a saved layout's tabs come back in their order with the same tab current.
+test("restoring tabs makes them the row and asks native for the current tab's note when the screen shows another", () => {
+  expect(restored(tabs(0, "Pier.md"), tabs(1, "Pier.md", "Draft.md"))).toEqual({ tabs: tabs(1, "Pier.md", "Draft.md"), open: "Draft.md" });
+  expect(restored(tabs(0, "Pier.md"), tabs(1, "Draft.md", "Pier.md"))).toEqual({ tabs: tabs(1, "Draft.md", "Pier.md") });
+  expect(restored(noTabs, tabs(0, "Pier.md"))).toEqual({ tabs: tabs(0, "Pier.md"), open: "Pier.md" });
+  // A layout whose notes are all gone leaves the row as it is.
+  expect(restored(tabs(0, "Pier.md"), noTabs)).toEqual({ tabs: tabs(0, "Pier.md") });
 });

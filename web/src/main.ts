@@ -9,7 +9,7 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
@@ -119,6 +119,7 @@ import { connectStyleCheck, styleAlerts } from "./editor/style-check";
 import { agentFilesList, connectAgentFiles } from "./editor/agent-check";
 import { agentContextList, connectAgentContext } from "./editor/agent-context";
 import { accessibilityList, connectAccessibility } from "./editor/a11y-check";
+import { connectLayouts, layoutPanels } from "./editor/layouts";
 import { comparisonPanels, connectCompare } from "./editor/compare-snapshot";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { insertImageLink } from "./editor/insert-image";
@@ -692,6 +693,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       agentFilesList,
       agentContextList,
       accessibilityList,
+      layoutPanels,
       codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
@@ -789,6 +791,28 @@ connectAgentContext({
   read: async (path) => decodeProjectFile(await post({ type: "readProjectFile", id: current.id, path })),
   show: (path) => void post({ type: "showAgentFile", path }),
   noteId: () => current.id,
+  notice: (text) => showToast(text),
+});
+connectLayouts({
+  list: async () => decodeLayoutList(await post({ type: "listLayouts" })),
+  save: async (name, part) => decodeLayoutSaved(await post({ type: "saveLayout", name, tabs: part.tabs, current: part.current, ...(part.reference === null ? {} : { reference: part.reference }) })),
+  load: async (name) => decodePageLayout(await post({ type: "loadLayout", name })),
+  remove: async (name) => void (await post({ type: "deleteLayout", name })),
+  page: () => ({ tabs: [...tabRow.state.ids], current: tabRow.state.current, reference: referencePane.pinnedId() }),
+  restore: (part) => {
+    tabRow.restore({ ids: part.tabs, current: part.current });
+    if (part.reference === null) referencePane.unpin();
+    else referencePane.pin(part.reference);
+  },
+  ask: (question, answer) =>
+    askInPalette(
+      question,
+      (text) => {
+        view.focus();
+        answer(text);
+      },
+      () => view.focus(),
+    ),
   notice: (text) => showToast(text),
 });
 connectAccessibility({

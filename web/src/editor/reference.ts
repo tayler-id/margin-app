@@ -91,6 +91,11 @@ export class ReferencePane {
       .sort((a, b) => a.text.localeCompare(b.text));
   }
 
+  /** The note pinned beside the draft, which a saved layout keeps. */
+  pinnedId(): string | null {
+    return this.id;
+  }
+
   pin(id: string): void {
     this.id = id;
     this.drawn = undefined;

@@ -46,6 +46,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     let index = NoteIndex()
     /// Where pins are kept. In memory unless the app points it at pins.json.
     var pins = PinStore(file: nil)
+    /// Saved layouts (M24.60), in memory until AppDelegate gives the file.
+    var layouts = LayoutStore(file: nil)
+    /// The panel's part of a layout, and the way to put one back, which AppDelegate gives.
+    var panelLayout: () -> PanelLayout = { PanelLayout(listShown: true, foldersShown: false, width: 760, height: 540) }
+    var applyPanelLayout: (PanelLayout) -> Void = { _ in }
     /// The open folder's pinned notes, which an empty search lists first.
     private(set) var pinned: [NoteID] = []
     /// Each pinned note's inode, so a move outside Margin keeps its pin. A save replaces the file,
@@ -2482,6 +2487,40 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func editorConfigs(for id: NoteID) -> EditorConfigs {
         guard let store, notes.contains(where: { $0.id == id }) else { return EditorConfigs(files: []) }
         return EditorConfigs(files: EditorConfigLookup.find(from: store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent()))
+    }
+
+    /// Layouts… (M24.60): the folder's saved layouts by name, each with its count of tabs and its mode.
+    func layoutList() -> LayoutList {
+        guard let folder else { return LayoutList(layouts: []) }
+        return LayoutList(layouts: layouts.layouts(in: folder).map { LayoutEntry(name: $0.name, tabs: $0.tabs.count, mode: $0.mode) })
+    }
+
+    /// Save Layout… (M24.60): the page's part with the panel's and the mode, under the request's
+    /// name. True when it replaced a layout of that name.
+    @discardableResult func saveLayout(_ request: SaveLayout) -> Bool {
+        guard let folder else { return false }
+        return layouts.save(SavedLayout(name: request.name, tabs: request.tabs, current: request.current, reference: request.reference, mode: mode, panel: panelLayout()), in: folder)
+    }
+
+    /// Puts a saved layout's panel and mode back, and answers with its tabs and reference note,
+    /// leaving out each note that is gone. A current tab that is gone passes to the tab before it,
+    /// or after it when it was first, as closing a tab does.
+    func loadLayout(named name: String) async -> PageLayout {
+        guard let folder, let layout = layouts.layouts(in: folder).first(where: { $0.name == name }) else {
+            return PageLayout(problem: "No layout is saved as \(name).")
+        }
+        applyPanelLayout(layout.panel)
+        await setMode(layout.mode)
+        let listed = Set(notes.map(\.id.relativePath))
+        let tabs = layout.tabs.filter(listed.contains)
+        let before = layout.tabs.prefix(layout.current).filter(listed.contains).count
+        let stays = layout.tabs.indices.contains(layout.current) && listed.contains(layout.tabs[layout.current])
+        return PageLayout(tabs: tabs, current: stays ? before : max(before - 1, 0), reference: layout.reference.flatMap { listed.contains($0) ? $0 : nil })
+    }
+
+    func deleteLayout(named name: String) {
+        guard let folder else { return }
+        layouts.delete(named: name, in: folder)
     }
 
     /// The notes folder's agent instruction files, hidden ones among them (M24.57).

@@ -126,6 +126,11 @@ final class EditorContainerView: NSView {
     var onListTasks: (() async -> TaskList)?
     var onReadAgentFiles: (() async -> AgentFileList)?
     var onShowAgentFile: ((String) async -> Void)?
+    /// Saved layouts (M24.60).
+    var onListLayouts: (() async -> LayoutList)?
+    var onSaveLayout: ((SaveLayout) async -> LayoutSaved)?
+    var onLoadLayout: ((String) async -> PageLayout)?
+    var onDeleteLayout: ((String) async -> Void)?
     var onOpenTask: ((OpenTask) async -> Void)?
     /// Export Section… (M24.321).
     var onExportSection: ((ExportSection) async -> Void)?
@@ -279,6 +284,17 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .showAgentFile(let request):
                 await onShowAgentFile?(request.path)
+            case .listLayouts:
+                let reply = await onListLayouts?() ?? LayoutList(layouts: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .saveLayout(let request):
+                let reply = await onSaveLayout?(request) ?? LayoutSaved(replaced: false)
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .loadLayout(let request):
+                let reply = await onLoadLayout?(request.name) ?? PageLayout(problem: "Margin could not load that layout.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .deleteLayout(let request):
+                await onDeleteLayout?(request.name)
             case .openTask(let request):
                 await onOpenTask?(request)
             case .exportSection(let request):

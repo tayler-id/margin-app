@@ -5,7 +5,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
+  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
   decodeRenderedHTML,
@@ -134,6 +134,10 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   listTasks: { type: "listTasks" },
   readAgentFiles: { type: "readAgentFiles" },
   showAgentFile: { type: "showAgentFile", path: ".claude/agents/reviewer.md" },
+  listLayouts: { type: "listLayouts" },
+  saveLayout: { type: "saveLayout", name: "Writing", tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md" },
+  loadLayout: { type: "loadLayout", name: "Writing" },
+  deleteLayout: { type: "deleteLayout", name: "Writing" },
   listSnapshots: { type: "listSnapshots", id: "Projects/Plan.md" },
   readEditorConfigs: { type: "readEditorConfigs", id: "Trip/Code.md" },
   readProjectFile: { type: "readProjectFile", id: "Trip/Pier.md", path: "./post.schema.yaml" },
@@ -210,6 +214,10 @@ describe("bridge fixtures", () => {
     expect(decodeBackupNotes(fixture("replies/listBackupNotes-unknown.json"))).toEqual({ problem: "Margin has no such backup." });
     expect(decodeBackupRestored(fixture("replies/restoreFromBackup.json"))).toEqual({ said: "Restored Gone.md.", failed: false });
     expect(decodeBackupRestored(fixture("replies/restoreFromBackup-failed.json"))).toEqual({ said: "Margin has no such backup.", failed: true });
+    expect(decodeLayoutList(fixture("replies/listLayouts.json"))).toEqual([{ name: "Reading", tabs: 1, mode: "preview" }, { name: "Writing", tabs: 2, mode: "split" }]);
+    expect(decodeLayoutSaved(fixture("replies/saveLayout.json"))).toEqual({ replaced: true });
+    expect(decodePageLayout(fixture("replies/loadLayout.json"))).toEqual({ tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md" });
+    expect(decodePageLayout(fixture("replies/loadLayout-problem.json"))).toEqual({ problem: "No layout is saved as Writing." });
     expect(decodeAgentFiles(fixture("replies/readAgentFiles.json"))).toEqual({ files: [{ path: ".claude/rules/api.md", text: "---\npaths: src/**\n---\n" }], tooBig: ["big/AGENTS.md"] });
     expect(decodeValeFiles(fixture("replies/readValeFiles.json"))).toEqual({ ini: { text: "StylesPath = styles\n[*.md]\nBasedOnStyles = House\n", path: "Trip/Pier.md" }, files: [{ path: "House/Hedges.yml", text: "extends: existence\n" }] });
     expect(decodeValeFiles(fixture("replies/readValeFiles-missing.json"))).toEqual({ missing: true });
@@ -268,7 +276,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "writeNote", "writeNote-refused"]);
   });
 });
 

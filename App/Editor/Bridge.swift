@@ -405,6 +405,31 @@ struct AgentFileList: Codable, Equatable, Sendable {
     var tooBig: [String]
 }
 
+/// One saved layout as Layouts… lists it: its name, how many tabs it opens and its mode.
+struct LayoutEntry: Codable, Equatable, Sendable {
+    var name: String
+    var tabs: Int
+    var mode: EditorMode
+}
+
+/// The reply to listLayouts, by name.
+struct LayoutList: Codable, Equatable, Sendable {
+    var layouts: [LayoutEntry]
+}
+
+/// The reply to saveLayout: whether a layout of that name was there before.
+struct LayoutSaved: Codable, Equatable, Sendable {
+    var replaced: Bool
+}
+
+/// The reply to loadLayout: the tabs and reference note whose notes are still there, or why there are none.
+struct PageLayout: Codable, Equatable, Sendable {
+    var tabs: [String]?
+    var current: Int?
+    var reference: String?
+    var problem: String?
+}
+
 /// The reply to readValeFiles: the ini and its files, that there is no ini, or why it was not read.
 struct ValeFiles: Codable, Equatable, Sendable {
     var ini: ValeIniFile?
@@ -738,6 +763,27 @@ struct ShowAgentFile: Codable, Equatable, Sendable {
     var path: String
 }
 
+/// Asks native for the layouts saved for this notes folder (M24.60).
+struct ListLayouts: Codable, Equatable, Sendable {}
+
+/// Save Layout… (M24.60): the page's tabs, which is current, and the reference note, to which
+/// native adds the panel's columns and size and the mode.
+struct SaveLayout: Codable, Equatable, Sendable {
+    var name: String
+    var tabs: [String]
+    var current: Int
+    var reference: String?
+}
+
+/// Asks native to put a saved layout back and answer with the page's part of it.
+struct LoadLayout: Codable, Equatable, Sendable {
+    var name: String
+}
+
+struct DeleteLayout: Codable, Equatable, Sendable {
+    var name: String
+}
+
 /// Export Section… (M24.321): the caret's section as Move Section reads it, and its Markdown
 /// bundle named for its heading, for native to save in a format the save panel picks.
 struct ExportSection: Codable, Equatable, Sendable {
@@ -824,6 +870,10 @@ enum WebToNative: Equatable, Sendable {
     case listTasks
     case readAgentFiles
     case showAgentFile(ShowAgentFile)
+    case listLayouts
+    case saveLayout(SaveLayout)
+    case loadLayout(LoadLayout)
+    case deleteLayout(DeleteLayout)
     case openTask(OpenTask)
     case exportSection(ExportSection)
     case listSnapshots(ListSnapshots)
@@ -1255,6 +1305,12 @@ extension WebToNative: Codable {
             _ = try decodeStrict(ReadAgentFiles.self, from: decoder, envelope: ["type"])
             self = .readAgentFiles
         case "showAgentFile": self = .showAgentFile(try decodeStrict(ShowAgentFile.self, from: decoder, envelope: ["type"]))
+        case "listLayouts":
+            _ = try decodeStrict(ListLayouts.self, from: decoder, envelope: ["type"])
+            self = .listLayouts
+        case "saveLayout": self = .saveLayout(try decodeStrict(SaveLayout.self, from: decoder, envelope: ["type"]))
+        case "loadLayout": self = .loadLayout(try decodeStrict(LoadLayout.self, from: decoder, envelope: ["type"]))
+        case "deleteLayout": self = .deleteLayout(try decodeStrict(DeleteLayout.self, from: decoder, envelope: ["type"]))
         case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
         case "exportSection": self = .exportSection(try decodeStrict(ExportSection.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
@@ -1324,6 +1380,10 @@ extension WebToNative: Codable {
         case .listTasks: "listTasks"
         case .readAgentFiles: "readAgentFiles"
         case .showAgentFile: "showAgentFile"
+        case .listLayouts: "listLayouts"
+        case .saveLayout: "saveLayout"
+        case .loadLayout: "loadLayout"
+        case .deleteLayout: "deleteLayout"
         case .openTask: "openTask"
         case .exportSection: "exportSection"
         case .listSnapshots: "listSnapshots"
@@ -1395,8 +1455,11 @@ extension WebToNative: Codable {
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .readAgentFiles, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
         case .showAgentFile(let payload): try payload.encode(to: encoder)
+        case .saveLayout(let payload): try payload.encode(to: encoder)
+        case .loadLayout(let payload): try payload.encode(to: encoder)
+        case .deleteLayout(let payload): try payload.encode(to: encoder)
         case .agentDone(let payload): try payload.encode(to: encoder)
         case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .queryTarget(let payload): try payload.encode(to: encoder)

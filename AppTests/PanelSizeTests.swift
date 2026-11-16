@@ -30,6 +30,21 @@ final class PanelSizeTests: XCTestCase {
         XCTAssertEqual(panel.rememberedSize, PanelController.defaultSize)
     }
 
+    /// M24.60: a saved layout's columns and size.
+    func testThePanelsPartOfALayoutIsReadAndPutBackWithinTheScreen() {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var remembered: [CGSize] = []
+        panel.rememberSize = { remembered.append($0) }
+        panel.panel.setFrame(CGRect(x: 100, y: 200, width: 760, height: 540), display: false)
+        XCTAssertEqual(panel.layout, PanelLayout(listShown: true, foldersShown: false, width: 760, height: 540))
+        panel.apply(PanelLayout(listShown: false, foldersShown: true, width: 900, height: 2000), within: CGRect(x: 0, y: 0, width: 1440, height: 900))
+        XCTAssertEqual(panel.layout, PanelLayout(listShown: false, foldersShown: true, width: 900, height: 900), "no taller than the screen")
+        XCTAssertEqual(panel.panel.frame, CGRect(x: 30, y: 0, width: 900, height: 900))
+        XCTAssertEqual(remembered, [CGSize(width: 900, height: 900)])
+        panel.apply(PanelLayout(listShown: true, foldersShown: false, width: 760, height: 540), within: CGRect(x: 0, y: 0, width: 1440, height: 900))
+        XCTAssertEqual(panel.layout, PanelLayout(listShown: true, foldersShown: false, width: 760, height: 540))
+    }
+
     func testAStepKeepsThePanelInsideTheScreen() {
         let panel = PanelController(editor: NSView(), list: NSView())
         panel.panel.setFrame(CGRect(x: 1000, y: 300, width: 760, height: 540), display: false)

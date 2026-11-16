@@ -46,6 +46,13 @@ export function closed(tabs: Tabs, index: number): Step {
   return id === undefined || id === tabs.ids[index] ? { tabs: { ids, current } } : { tabs: { ids, current }, open: id };
 }
 
+/** A saved layout's tabs (M24.60), with the current tab's note opened when the screen shows another. A layout with none leaves the row as it is. */
+export function restored(tabs: Tabs, next: Tabs): Step {
+  const id = next.ids[next.current];
+  if (id === undefined) return { tabs };
+  return id === tabs.ids[tabs.current] ? { tabs: next } : { tabs: next, open: id };
+}
+
 export function chosen(tabs: Tabs, index: number): Step {
   return choose(tabs, index);
 }
@@ -104,6 +111,15 @@ export class TabRow {
 
   newTab(): void {
     this.set({ tabs: newTab(this.tabs) });
+  }
+
+  /** The tabs as a saved layout keeps them. */
+  get state(): Tabs {
+    return this.tabs;
+  }
+
+  restore(tabs: Tabs): void {
+    this.set(restored(this.tabs, tabs));
   }
 
   close(index = this.tabs.current): void {

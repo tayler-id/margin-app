@@ -296,6 +296,11 @@ export type WebToNative =
   | { type: "listTasks" }
   | { type: "readAgentFiles" }
   | { type: "showAgentFile"; path: string }
+  /** Saved layouts (M24.60): the list, saving the page's part under a name, putting one back, and deleting one. */
+  | { type: "listLayouts" }
+  | { type: "saveLayout"; name: string; tabs: string[]; current: number; reference?: string }
+  | { type: "loadLayout"; name: string }
+  | { type: "deleteLayout"; name: string }
   | { type: "openTask"; id: NoteId; line: number; text: string }
   /** Export Section… (M24.321): the caret's section and its Markdown bundle, named for its heading. */
   | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
@@ -800,6 +805,11 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id") });
     case "showAgentFile":
       return r.done({ type, path: r.string("path") });
+    case "saveLayout":
+      return r.done({ type, name: r.string("name"), tabs: r.strings("tabs"), current: r.wholeNumber("current"), ...(r.has("reference") ? { reference: r.string("reference") } : {}) });
+    case "loadLayout":
+    case "deleteLayout":
+      return r.done({ type, name: r.string("name") });
     case "readSnapshot":
       return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
@@ -817,6 +827,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "listNotes":
     case "listTasks":
     case "readAgentFiles":
+    case "listLayouts":
     case "listBackups":
     case "readClipboard":
     case "aiPrepare":
@@ -1052,6 +1063,36 @@ export function decodeEditorConfigs(json: unknown): FoundConfig[] {
   if (!isFields(json)) throw new BridgeError("readEditorConfigs reply must be an object");
   const r = new Reader(json, "readEditorConfigs reply");
   return r.done({ files: r.objects("files", (file) => ({ text: file.string("text"), folder: file.string("folder") })) }).files;
+}
+
+export interface LayoutEntry {
+  name: string;
+  tabs: number;
+  mode: EditorMode;
+}
+
+export type PageLayout = { tabs: string[]; current: number; reference: string | null } | { problem: string };
+
+/** The reply to listLayouts: the layouts saved for this notes folder, by name (M24.60). */
+export function decodeLayoutList(json: unknown): LayoutEntry[] {
+  if (!isFields(json)) throw new BridgeError("listLayouts reply must be an object");
+  const r = new Reader(json, "listLayouts reply");
+  return r.done({ layouts: r.objects("layouts", (entry) => ({ name: entry.string("name"), tabs: entry.wholeNumber("tabs"), mode: entry.oneOf("mode", editorModes) })) }).layouts;
+}
+
+/** The reply to saveLayout: whether a layout of that name was there before. */
+export function decodeLayoutSaved(json: unknown): { replaced: boolean } {
+  if (!isFields(json)) throw new BridgeError("saveLayout reply must be an object");
+  const r = new Reader(json, "saveLayout reply");
+  return r.done({ replaced: r.boolean("replaced") });
+}
+
+/** The reply to loadLayout: the tabs and reference note whose notes are still there, or why there are none. */
+export function decodePageLayout(json: unknown): PageLayout {
+  if (!isFields(json)) throw new BridgeError("loadLayout reply must be an object");
+  const r = new Reader(json, "loadLayout reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  return r.done({ tabs: r.strings("tabs"), current: r.wholeNumber("current"), reference: r.has("reference") ? r.string("reference") : null });
 }
 
 /** The reply to readAgentFiles: the notes folder's agent instruction files by path, and those too big to read (M24.57). */
