@@ -9,12 +9,14 @@ final class ModeButton: NSButton {
     }
 
     let mode: EditorMode
+    let name: String
     var isActive = false {
         didSet { refresh() }
     }
 
     init(_ mode: EditorMode, name: String, symbol: String, key: String) {
         self.mode = mode
+        self.name = name
         super.init(frame: .zero)
         wantsLayer = true
         layer?.cornerRadius = 6
@@ -70,6 +72,14 @@ final class EditorHeader: NSView {
         ModeButton(.preview, name: "Preview", symbol: "eye", key: "⌘3"),
     ]
     let noteMenu = NSPopUpButton(frame: .zero, pullsDown: true)
+
+    /// The mode buttons' tooltips name the keys the table holds now.
+    func showKeys(_ labels: KeyLabels) {
+        let ids: [EditorMode: String] = [.edit: "native.showEditor", .split: "native.showEditorAndPreview", .preview: "native.showPreview"]
+        for button in modes {
+            button.toolTip = [button.name, ids[button.mode].flatMap(labels.label)].compactMap(\.self).joined(separator: " ")
+        }
+    }
     let fullScreenItem = NSMenuItem(title: "Enter Full Screen", action: nil, keyEquivalent: "")
     let hairline = SolidSurface(.separatorColor)
     /// Called with the mode a button asks for.

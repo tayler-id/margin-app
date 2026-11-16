@@ -420,9 +420,6 @@ actor NoteStore {
         throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: directory.appendingPathComponent(name + "." + ext).path])
     }
 
-    /// Renames `id` inside its folder to the name `NoteName.clean` makes of `title`, numbered when
-    /// another note has it, and returns the new id. What Margin knows about the note moves with
-    /// it, so the next save neither conflicts nor loses its version.
     /// Moves a file to the user's Trash and returns where it went.
     static let systemTrash: @Sendable (URL) throws -> URL = { url in
         var location: NSURL?
@@ -462,6 +459,9 @@ actor NoteStore {
         return restored
     }
 
+    /// Renames `id` inside its folder to the name `NoteName.clean` makes of `title`, numbered when
+    /// another note has it, and returns the new id. What Margin knows about the note moves with
+    /// it, so the next save neither conflicts nor loses its version.
     func rename(_ id: NoteID, to title: String) throws -> NoteID {
         let source = try url(for: id)
         let path = id.relativePath as NSString

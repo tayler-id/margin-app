@@ -17,7 +17,7 @@ final class EmptyFolderView: NSView {
 
     var instructionText: String { "\(before.stringValue) \(key.keys.joined())\(after.stringValue)" }
 
-    init(hotkey: String?) {
+    init(hotkey: String?, keys: KeyLabels = .defaults) {
         super.init(frame: .zero)
         title.font = .systemFont(ofSize: 15, weight: .semibold)
         title.textColor = .labelColor
@@ -29,7 +29,9 @@ final class EmptyFolderView: NSView {
         instruction.spacing = 3
         instruction.alignment = .centerY
         instruction.setCustomSpacing(1, after: key)
-        let rows = (hotkey.map { [($0, "Open Margin from any app")] } ?? []) + [("⌘/", "Every shortcut"), ("⌘,", "Settings")]
+        // The keys the table holds now, so a rebind moves them (M13-P2-6).
+        let held = [("native.showShortcuts", "Every shortcut"), ("native.showSettings", "Settings")].compactMap { id, text in keys.label(id).map { ($0, text) } }
+        let rows = (hotkey.map { [($0, "Open Margin from any app")] } ?? []) + held
         hints = rows.map { chord, text in
             let label = NSTextField(labelWithString: text)
             label.font = .systemFont(ofSize: 12)

@@ -1,5 +1,5 @@
 import type { Command, EditorView } from "@codemirror/view";
-import type { QueryReply } from "../bridge/protocol";
+import { TargetProblem, type QueryReply } from "../bridge/protocol";
 import { sqlBlocks } from "../schema/blocks";
 import { connectionOf } from "../flavors/front-matter";
 import { classify } from "../schema/classify";
@@ -25,8 +25,12 @@ const couldNot = "Margin could not run this.";
 async function runSql(view: EditorView, note: string, sql: string, caret: number, on: QueryHost): Promise<void> {
   const connection = connectionOf(note);
   if (!connection) return on.notice("Name a connection with connection: in this note's front matter.");
-  const target = await on.target(connection).catch(() => undefined);
-  if (target === undefined) return on.notice(couldNot);
+  let target: QueryTarget | null;
+  try {
+    target = await on.target(connection);
+  } catch (error) {
+    return on.notice(error instanceof TargetProblem ? error.message : couldNot);
+  }
   if (!target) return on.notice(`No connection named ${connection} on this Mac.`);
   const plan = planRun(classify(sql), target);
   if (plan.kind === "refused") return on.notice(plan.reason);

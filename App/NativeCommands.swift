@@ -32,6 +32,16 @@ import AppKit
 
     /// Runs the item `id` names as a click on it would, unless it is disabled now.
     @discardableResult
+    /// What the page says when a command the palette chose cannot run now.
+    static func unavailable(_ id: String, in menu: NSMenu) -> String? {
+        for top in menu.items {
+            guard let submenu = top.submenu else { continue }
+            submenu.update()
+            if let item = submenu.items.first(where: { $0.action.map(commandID) == id }) { return item.isEnabled ? nil : "\(item.title) can't be used right now." }
+        }
+        return nil
+    }
+
     static func run(_ id: String, in menu: NSMenu) -> Bool {
         for top in menu.items {
             guard let submenu = top.submenu else { continue }
@@ -52,13 +62,13 @@ import AppKit
         for command in resolved.commands where command.place == .panel {
             let own = items.filter { $0.item.action.map(commandID) == command.id }
             guard let first = own.first, Set(own.compactMap { chord($0.item) }) != Set(command.keys) else { continue }
-            for (at, entry) in own.enumerated() { set(at < command.keys.count ? command.keys[at] : nil, on: entry.item) }
+            for (at, entry) in own.enumerated() { put(at < command.keys.count ? command.keys[at] : nil, on: entry.item) }
             for extra in command.keys.dropFirst(own.count) {
                 let item = NSMenuItem(title: first.item.title, action: first.item.action, keyEquivalent: "")
                 item.target = first.item.target
                 item.isHidden = true
                 item.allowsKeyEquivalentWhenHidden = true
-                set(extra, on: item)
+                put(extra, on: item)
                 first.menu?.addItem(item)
             }
         }
@@ -67,7 +77,8 @@ import AppKit
     private static let keyNames = ["\r": "Enter", "\u{8}": "Backspace", "\u{7F}": "Backspace", "\u{1B}": "Escape", "\t": "Tab"]
     private static let mods: [(NSEvent.ModifierFlags, KeyMod)] = [(.control, .ctrl), (.option, .alt), (.shift, .shift), (.command, .cmd), (.function, .fn)]
 
-    private static func set(_ chord: KeyChord?, on item: NSMenuItem) {
+    /// Puts a chord on a menu item as its key, or clears it.
+    static func put(_ chord: KeyChord?, on item: NSMenuItem) {
         guard let chord else {
             item.keyEquivalent = ""
             item.keyEquivalentModifierMask = []

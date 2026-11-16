@@ -10,7 +10,7 @@ final class FullScreenKeysTests: XCTestCase {
     private let resting = NSRect(x: 300, y: 300, width: 760, height: 540)
 
     private func key(_ flags: NSEvent.ModifierFlags, _ letter: String = "f", in window: NSWindow, repeating: Bool = false) throws -> NSEvent {
-        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: repeating, keyCode: 3))
+        try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: repeating, keyCode: letter.lowercased() == "g" ? 5 : 3))
     }
 
     private func openPanel() -> PanelController {

@@ -6,6 +6,8 @@ import ServiceManagement
 /// folder use a stand-in, so a build outside /Applications never registers itself.
 @MainActor protocol LoginItem: AnyObject {
     var isEnabled: Bool { get }
+    /// Registered, and waiting for the user to allow it in System Settings.
+    var awaitsApproval: Bool { get }
     func setEnabled(_ on: Bool) throws
 }
 
@@ -14,6 +16,7 @@ import ServiceManagement
     struct Service {
         var register: @MainActor () throws -> Void
         var unregister: @MainActor () throws -> Void
+        var status: @MainActor () -> SMAppService.Status = { SMAppService.mainApp.status }
         static let mainApp = Service(register: { try SMAppService.mainApp.register() }, unregister: { try SMAppService.mainApp.unregister() })
     }
 
@@ -30,7 +33,8 @@ import ServiceManagement
         self.service = service
     }
 
-    var isEnabled: Bool { SMAppService.mainApp.status == .enabled }
+    var isEnabled: Bool { service.status() == .enabled }
+    var awaitsApproval: Bool { service.status() == .requiresApproval }
 
     /// SMAppService's own word for the state, for the log.
     var status: String {
@@ -54,10 +58,17 @@ import ServiceManagement
 
 @MainActor final class MemoryLoginItem: LoginItem {
     private(set) var isEnabled = false
+    var awaitsApproval = false
     func setEnabled(_ on: Bool) throws { isEnabled = on }
 }
 
 enum LoginItemDefault {
+    /// What Settings says under the switch once it is on.
+    /// A registration that waits for approval reads as off, so the words say where to allow it (M8-P3-2).
+    @MainActor static func sentence(for item: any LoginItem) -> String? {
+        item.awaitsApproval ? "Allow Margin in System Settings, under General and then Login Items." : nil
+    }
+
     static func isInstalled(_ bundle: URL) -> Bool {
         bundle.standardizedFileURL.path.hasPrefix("/Applications/")
     }
@@ -66,9 +77,10 @@ enum LoginItemDefault {
     /// item menu turn it off, and it stays off.
     @MainActor static func applyOnce(to item: any LoginItem, settings: AppSettings, bundle: URL) {
         guard !settings.loginItemDefaulted, isInstalled(bundle) else { return }
-        settings.loginItemDefaulted = true
+        // One that fails is tried again at the next launch (M8-P3-2).
         do {
             try item.setEnabled(true)
+            settings.loginItemDefaulted = true
         } catch {
             Logger(subsystem: "com.tayler.margin", category: "login").error("could not turn on launch at login: \(String(describing: error), privacy: .public)")
         }

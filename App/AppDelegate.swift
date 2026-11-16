@@ -9,6 +9,8 @@ import OSLog
     let folderColumn = FolderColumn()
     private let model: AppModel
     private let settings: AppSettings
+    /// Whether this run's settings are its own, in memory, so a test host never reads the user's (M8-P2-4).
+    var settingsInMemory: Bool { settings.inMemory }
     private let ai: AIController
     /// Nil in an isolated run, whose runs go in no log.
     private let aiLogFile: URL?
@@ -240,12 +242,14 @@ import OSLog
 
     private func startModel() {
         panel.onClosedOverPalette = { [editor] in Task { _ = try? await editor.send(.closePalette) } }
-        editor.onPaletteClosed = { [panel] closed in
+        editor.onPaletteClosed = { [panel, weak editor] closed in
             panel.paletteClosed(restore: closed.ran != .page)
             guard closed.ran == .native, let id = closed.id else { return }
             // After this message's reply, since Export… and Print… hold the main thread in a sheet.
-            Task { @MainActor in
-                if let menu = NSApp.mainMenu { NativeCommands.run(id, in: menu) }
+            Task { @MainActor [editor] in
+                guard let menu = NSApp.mainMenu, !NativeCommands.run(id, in: menu), let said = NativeCommands.unavailable(id, in: menu) else { return }
+                // A command that cannot run now says so, where the palette closed on nothing (M13-P3-4).
+                _ = try? await editor?.send(.notice(Notice(text: said)))
             }
         }
         editor.onSave = { [model] save in await model.save(save) }
@@ -663,8 +667,6 @@ import OSLog
         }
     }
 
-    /// ⌘N, and New Note in the status item menu: the panel opens with an empty search field that
-    /// asks for the new note's title.
     /// ⌘⌫ from the list or the search field: the selected note goes to the Trash, with an Undo
     /// toast for 8 seconds and ⌘Z in the panel. With no row selected nothing goes, since the open
     /// note may be one a search left out of the list (M3-P2-5).
@@ -675,13 +677,15 @@ import OSLog
 
     private func showEmptyFolder(_ empty: Bool) {
         if empty {
-            panel.showEmptyFolder(EmptyFolderView(hotkey: settings.hotkey?.description))
+            panel.showEmptyFolder(EmptyFolderView(hotkey: settings.hotkey?.description, keys: keyLabels))
         } else {
             panel.hideEmptyFolder()
         }
     }
 
     private let trashUndo = TrashUndo()
+    /// The keys the menus hold now, for labels outside the menus.
+    private var keyLabels = KeyLabels.defaults
 
     /// Moves `id` to the Trash with the Undo toast and ⌘Z, for ⌘⌫ and a row's Move to Trash.
     private func trash(_ id: NoteID) {
@@ -789,6 +793,8 @@ import OSLog
         panel.focusSearch()
     }
 
+    /// ⌘N, and New Note in the status item menu: the panel opens with an empty search field that
+    /// asks for the new note's title.
     @objc func newNote(_ sender: Any?) {
         beginNewNote(template: nil)
     }
@@ -888,11 +894,23 @@ import OSLog
         }
         window.onSaveConnection = { [databases] draft in
             let problem = databases.save(draft)
+            runner.prune()
             showAll()
             return problem
         }
+        window.onConfirmRemove = { [settingsWindow] name in
+            let alert = NSAlert()
+            alert.messageText = "Remove \(name)?"
+            alert.informativeText = "Its password goes from the Keychain too, and a note that names it can't run until a connection of that name is added again."
+            alert.addButton(withTitle: "Remove")
+            alert.addButton(withTitle: "Cancel")
+            return await withCheckedContinuation { answer in
+                alert.beginSheetModal(for: settingsWindow.window) { answer.resume(returning: $0 == .alertFirstButtonReturn) }
+            }
+        }
         window.onRemoveConnection = { [databases] id in
             let problem = databases.remove(id)
+            runner.prune()
             showAll()
             if let problem { window.show(connections: window.connections, problem: problem) }
         }
@@ -993,6 +1011,10 @@ import OSLog
 
     private func show(_ keys: ResolvedKeys, problem: String?) {
         if let menu = NSApp.mainMenu { NativeCommands.apply(keys, to: menu) }
+        keyLabels = KeyLabels(keys)
+        panel.editorHeader.showKeys(keyLabels)
+        list.footer.showKeys(keyLabels)
+        list.rowKeys = keyLabels
         if let fullScreen = keys.commands.first(where: { $0.id == "native.toggleFullScreen" }) { panel.fullScreenChords = fullScreen.keys }
         settingsWindow.model.show(shortcuts: keys, problem: problem)
         showNoteMenu()
@@ -1006,8 +1028,7 @@ import OSLog
     /// ⇧⌘P: the page's field needs the keyboard, so the web view takes it first.
     @objc func showPalette(_ sender: Any?) {
         guard panel.isOpen else { return }
-        panel.giveKeysToPalette(editor.webView)
-        Task { _ = try? await editor.send(.showPalette) }
+        Task { [panel, editor] in await panel.showPalette(editor.webView) { _ = try await editor.send(.showPalette) } }
     }
 
     @objc func biggerText(_ sender: Any?) {
@@ -1087,11 +1108,12 @@ import OSLog
         settingsWindow.model.launchAtLoginProblem = nil
         do {
             try loginItem.setEnabled(on)
+            settingsWindow.model.launchAtLoginProblem = LoginItemDefault.sentence(for: loginItem)
         } catch {
             settingsWindow.model.launchAtLoginProblem = error.localizedDescription
             Logger(subsystem: "com.tayler.margin", category: "login").error("could not turn launch at login \(on ? "on" : "off", privacy: .public): \(String(describing: error), privacy: .public)")
         }
-        settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
+        settingsWindow.model.show(launchAtLogin: loginItem.isEnabled || loginItem.awaitsApproval)
     }
 
     /// Browse Backups… in the status item's menu (M24.271): the panel opens on the page's list.

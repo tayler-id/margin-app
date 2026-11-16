@@ -8,7 +8,11 @@ struct QueryTargetInfo: Codable, Equatable, Sendable {
 }
 
 /// The reply to queryTarget. No target means no connection of that name on this Mac.
-struct QueryTargetReply: Codable, Equatable, Sendable { var target: QueryTargetInfo? }
+struct QueryTargetReply: Codable, Equatable, Sendable {
+    var target: QueryTargetInfo?
+    /// Why native could not look the connection up, as when connections.json is damaged.
+    var problem: String?
+}
 
 /// The reply to runQuery.
 struct QueryReply: Codable, Equatable, Sendable {
@@ -40,8 +44,28 @@ struct SchemaReply: Codable, Equatable, Sendable {
         self.store = store
     }
 
+    /// The connection a note names, or what to say when there is none. A damaged file says so,
+    /// where it read as no such connection (M27-P3-5).
+    private func lookup(_ name: String) -> Result<Connection, Missing> {
+        do {
+            guard let found = try store.named(name) else { return .failure(Missing(sentence: "No connection named \(name) on this Mac.", damaged: false)) }
+            return .success(found)
+        } catch {
+            return .failure(Missing(sentence: "Margin cannot read connections.json, so it does not know \(name). Settings, under Databases, says why.", damaged: true))
+        }
+    }
+
+    private struct Missing: Error {
+        let sentence: String
+        let damaged: Bool
+    }
+
     func target(named name: String) -> QueryTargetReply {
-        guard let found = try? store.named(name) else { return QueryTargetReply() }
+        let found: Connection
+        switch lookup(name) {
+        case .success(let connection): found = connection
+        case .failure(let missing): return QueryTargetReply(problem: missing.damaged ? missing.sentence : nil)
+        }
         return QueryTargetReply(target: QueryTargetInfo(name: found.name, engine: found.engine, environment: found.environment, allowWrites: found.allowWrites))
     }
 
@@ -55,7 +79,11 @@ struct SchemaReply: Codable, Equatable, Sendable {
     }
 
     func run(_ query: RunQuery) async -> QueryReply {
-        guard var connection = try? store.named(query.connection) else { return QueryReply(failure: "No connection named \(query.connection) on this Mac.") }
+        var connection: Connection
+        switch lookup(query.connection) {
+        case .success(let found): connection = found
+        case .failure(let missing): return QueryReply(failure: missing.sentence)
+        }
         // The classifier decides when to ask, so a run nobody confirmed cannot write, whatever it said.
         connection.allowWrites = connection.allowWrites && query.confirmed
         do {
@@ -74,7 +102,11 @@ struct SchemaReply: Codable, Equatable, Sendable {
 
     /// Reads a connection's schema for Import Schema, always read-only, as reading changes nothing.
     func schema(named name: String) async -> SchemaReply {
-        guard var connection = try? store.named(name) else { return SchemaReply(failure: "No connection named \(name) on this Mac.") }
+        var connection: Connection
+        switch lookup(name) {
+        case .success(let found): connection = found
+        case .failure(let missing): return SchemaReply(failure: missing.sentence)
+        }
         connection.allowWrites = false
         do {
             return SchemaReply(sql: try await driver(for: connection).schema(), engine: connection.engine)
@@ -84,6 +116,19 @@ struct SchemaReply: Codable, Equatable, Sendable {
             return SchemaReply(failure: "Reading the schema ran past 30 seconds, so Margin stopped it.")
         } catch {
             return SchemaReply(failure: "Margin could not read this schema.")
+        }
+    }
+
+    /// Lets go of the sessions of connections the store no longer holds as they were, so a removed
+    /// connection, or one whose writes went off, keeps no session on its server (M27-P3-6). A driver
+    /// closes its session as it goes. A read-only session stays through a change to writes alone.
+    func prune() {
+        let held = (try? store.load()) ?? []
+        open = open.filter { _, entry in
+            guard var stored = held.first(where: { $0.id == entry.connection.id }) else { return false }
+            let writes = stored.allowWrites
+            stored.allowWrites = entry.connection.allowWrites
+            return stored == entry.connection && (writes || !entry.connection.allowWrites)
         }
     }
 

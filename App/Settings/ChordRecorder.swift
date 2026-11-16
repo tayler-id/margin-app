@@ -22,6 +22,12 @@ enum ChordCapture: Equatable {
 enum ChordRecorder {
     private static let named: [UInt16: String] = [36: "Enter", 51: "Backspace", 53: "Escape", 48: "Tab", 49: " ", 123: "ArrowLeft", 124: "ArrowRight", 125: "ArrowDown", 126: "ArrowUp"]
 
+    /// The key under the Shift, or a named key such as Enter, as a chord writes it.
+    static func key(of event: NSEvent) -> String? {
+        guard let key = named[event.keyCode] ?? event.characters(byApplyingModifiers: [])?.lowercased(), !key.isEmpty else { return nil }
+        return key
+    }
+
     /// Esc cancels and Delete alone clears. Anything else needs ⌘, ⌃ or ⌥ to be a shortcut, since a
     /// plain key types. The key is the one under the Shift, which is what the keymap and the menu match.
     static func capture(_ event: NSEvent) -> ChordCapture {
@@ -29,7 +35,7 @@ enum ChordRecorder {
         if flags.isEmpty, event.keyCode == 53 { return .cancel }
         if flags.isEmpty, event.keyCode == 51 { return .clear }
         guard !flags.isDisjoint(with: [.command, .control, .option]) else { return .ignore }
-        guard let key = named[event.keyCode] ?? event.characters(byApplyingModifiers: [])?.lowercased(), !key.isEmpty else { return .ignore }
+        guard let key = key(of: event) else { return .ignore }
         let mods: [(NSEvent.ModifierFlags, KeyMod)] = [(.control, .ctrl), (.option, .alt), (.shift, .shift), (.command, .cmd)]
         return .chord(KeyChord(key: key, mods: mods.filter { flags.contains($0.0) }.map(\.1)))
     }

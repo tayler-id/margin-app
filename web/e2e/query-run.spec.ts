@@ -20,6 +20,7 @@ async function open(page: Page, text: string): Promise<void> {
     const original = margin.postMessage;
     margin.postMessage = (message) => {
       const sent = original(message);
+      if (message.type === "queryTarget" && message.connection === "broken") return Promise.resolve({ problem: "Margin cannot read connections.json, so it does not know broken. Settings, under Databases, says why." });
       if (message.type === "queryTarget") return Promise.resolve(known[message.connection ?? ""] ? { target: known[message.connection ?? ""] } : {});
       if (message.type === "runQuery") return Promise.resolve({ columns: ["n"], rows: [["1"]], truncated: false });
       return sent;
@@ -252,5 +253,14 @@ test("a connection lookup that fails says so", async ({ page }) => {
   await caretIn(page, "SELECT 1;");
   await press(page);
   await expect(toast(page)).toHaveText("Margin could not run this.");
+  expect(await runs(page)).toEqual([]);
+});
+
+// M27-P3-5: a damaged connections.json read as "No connection named broken on this Mac."
+test("a connection native cannot look up says why in native's words", async ({ page }) => {
+  await open(page, note("broken", "SELECT 1;"));
+  await caretIn(page, "SELECT 1;");
+  await press(page);
+  await expect(toast(page)).toHaveText("Margin cannot read connections.json, so it does not know broken. Settings, under Databases, says why.");
   expect(await runs(page)).toEqual([]);
 });

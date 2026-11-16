@@ -68,8 +68,10 @@ import AppKit
         view.addItem(withTitle: "Preview", action: #selector(AppDelegate.showPreview(_:)), keyEquivalent: "3")
         view.addItem(.separator())
         view.addItem(withTitle: "Bigger", action: #selector(AppDelegate.biggerText(_:)), keyEquivalent: "+")
-        // ⌘= is ⌘+ without Shift on most keyboards.
-        view.addItem(withTitle: "Bigger", action: #selector(AppDelegate.biggerText(_:)), keyEquivalent: "=")
+        // ⌘= is ⌘+ without Shift on most keyboards. It keeps its key while hidden, so the menu shows Bigger once (M7-P3-1).
+        let equals = view.addItem(withTitle: "Bigger", action: #selector(AppDelegate.biggerText(_:)), keyEquivalent: "=")
+        equals.isHidden = true
+        equals.allowsKeyEquivalentWhenHidden = true
         view.addItem(withTitle: "Smaller", action: #selector(AppDelegate.smallerText(_:)), keyEquivalent: "-")
         view.addItem(withTitle: "Actual Size", action: #selector(AppDelegate.actualSizeText(_:)), keyEquivalent: "0")
         view.addItem(.separator())

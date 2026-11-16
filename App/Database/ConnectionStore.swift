@@ -37,6 +37,15 @@ struct KeychainPasswords: ConnectionPasswords {
         let status: OSStatus
     }
 
+    /// Security's calls, so a test can stand in for the Keychain and never touch the user's.
+    struct Calls: @unchecked Sendable {
+        var add: (CFDictionary) -> OSStatus = { SecItemAdd($0, nil) }
+        var update: (CFDictionary, CFDictionary) -> OSStatus = { SecItemUpdate($0, $1) }
+        var delete: (CFDictionary) -> OSStatus = { SecItemDelete($0) }
+    }
+
+    var calls = Calls()
+
     static let service = "com.tayler.margin.database"
 
     /// One item a connection, by its id, so a rename leaves the password where it is.
@@ -54,16 +63,21 @@ struct KeychainPasswords: ConnectionPasswords {
     }
 
     func write(_ password: String, for id: UUID) throws {
-        try delete(id)
+        // The saved password changes in place, so a write that fails leaves it (M27-P3-4).
+        let changed = calls.update(Self.query(for: id) as CFDictionary, [kSecValueData as String: Data(password.utf8)] as CFDictionary)
+        guard changed == errSecItemNotFound else {
+            guard changed == errSecSuccess else { throw Failure(status: changed) }
+            return
+        }
         var item = Self.query(for: id)
         item[kSecValueData as String] = Data(password.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
-        let status = SecItemAdd(item as CFDictionary, nil)
+        let status = calls.add(item as CFDictionary)
         guard status == errSecSuccess else { throw Failure(status: status) }
     }
 
     func delete(_ id: UUID) throws {
-        let status = SecItemDelete(Self.query(for: id) as CFDictionary)
+        let status = calls.delete(Self.query(for: id) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
     }
 }
@@ -73,6 +87,8 @@ struct KeychainPasswords: ConnectionPasswords {
     enum Failure: Error, Equatable {
         /// The file exists and cannot be read, so nothing may write over it.
         case damaged
+        /// The connection is gone, and its password is still in the Keychain.
+        case passwordLeft
         case nameTaken(String)
     }
 
@@ -138,7 +154,8 @@ struct KeychainPasswords: ConnectionPasswords {
 
     func remove(_ id: UUID) throws {
         try save(try load().filter { $0.id != id })
-        try passwords.delete(id)
+        // The connection is gone by now, so a Keychain that keeps its password says that and not that nothing was saved.
+        do { try passwords.delete(id) } catch { throw Failure.passwordLeft }
     }
 
     /// The name a note gives in `connection:`, which means nothing off this Mac.

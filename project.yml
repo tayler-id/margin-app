@@ -61,6 +61,15 @@ targets:
         basedOnDependencyAnalysis: false
         outputFiles:
           - $(SRCROOT)/App/Resources/Web/bundle-hash.txt
+    postBuildScripts:
+      - name: Register the margin URL scheme in Debug
+        script: |
+          # Release acts on no margin:// URL (M0-P2-3), so only Debug registers the scheme (M10-P3-4).
+          [ "$CONFIGURATION" = Debug ] || exit 0
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.tayler.margin" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string margin" "$plist"
+        basedOnDependencyAnalysis: false
     info:
       path: App/Info.plist
       properties:
@@ -68,9 +77,6 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
-        CFBundleURLTypes:
-          - CFBundleURLName: com.tayler.margin
-            CFBundleURLSchemes: [margin]
         MarginGitSHA: $(MARGIN_GIT_SHA)
         NSLocalNetworkUsageDescription: Margin connects to the database servers you add in Settings.
     settings:

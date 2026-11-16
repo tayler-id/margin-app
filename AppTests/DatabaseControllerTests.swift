@@ -203,7 +203,7 @@ final class DatabaseControllerTests: XCTestCase {
         XCTAssertEqual(window.databaseProblem, "Trouble.")
     }
 
-    func testSettingsHandsSavesAndRemovesToTheApp() {
+    func testSettingsHandsSavesAndRemovesToTheApp() async {
         let window = SettingsModel()
         var saved: [String] = []
         var removed: [UUID] = []
@@ -213,9 +213,11 @@ final class DatabaseControllerTests: XCTestCase {
         }
         window.onRemoveConnection = { removed.append($0) }
         XCTAssertEqual(window.saveConnection(draft("local")), "Refused.")
-        let id = UUID()
-        window.removeConnection(id)
+        // Remove asks about a connection the pane lists, by its name.
+        let gone = draft("gone").connection
+        window.show(connections: [gone], problem: nil)
+        await window.removeConnection(gone.id)
         XCTAssertEqual(saved, ["local"])
-        XCTAssertEqual(removed, [id])
+        XCTAssertEqual(removed, [gone.id])
     }
 }

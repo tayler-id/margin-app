@@ -108,6 +108,8 @@ import AppKit
     var onTrash: ((NoteID) -> Void)?
     /// The context menu a right-click on a row shows, filled for the clicked row as it opens.
     let rowMenu = NSMenu()
+    /// The keys the row menu's items show, as the main menu holds them.
+    var rowKeys = KeyLabels.defaults
     /// The row the open context menu acts on, which shows a faint neutral fill until it closes.
     private var menuRow: Int?
 
@@ -116,19 +118,20 @@ import AppKit
     func fillRowMenu(_ menu: NSMenu, row: Int) {
         menu.removeAllItems()
         guard let id = note(atRow: row) else { return }
-        let item = { (title: String, action: Selector, key: String, modifiers: NSEvent.ModifierFlags) in
-            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
-            item.keyEquivalentModifierMask = modifiers
+        // Each item shows the key its command holds in the main menu now (M13-P2-6).
+        let item = { (title: String, action: Selector, command: String?) in
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            NativeCommands.put(command.flatMap { self.rowKeys.chords[$0] }, on: item)
             item.target = self
             item.representedObject = id
             menu.addItem(item)
         }
-        item(pinned.contains(id) ? "Unpin Note" : "Pin Note", #selector(pinFromMenu(_:)), "p", [.option, .command])
-        item("Rename…", #selector(renameFromMenu(_:)), "r", .command)
-        item("Reveal in Finder", #selector(revealFromMenu(_:)), "r", [.shift, .command])
-        item("Copy Wikilink", #selector(copyWikilinkFromMenu(_:)), "", [])
+        item(pinned.contains(id) ? "Unpin Note" : "Pin Note", #selector(pinFromMenu(_:)), "native.togglePinNote")
+        item("Rename…", #selector(renameFromMenu(_:)), "native.renameNote")
+        item("Reveal in Finder", #selector(revealFromMenu(_:)), "native.revealNote")
+        item("Copy Wikilink", #selector(copyWikilinkFromMenu(_:)), nil)
         menu.addItem(.separator())
-        item("Move to Trash", #selector(trashFromMenu(_:)), "\u{8}", .command)
+        item("Move to Trash", #selector(trashFromMenu(_:)), "native.trashNote")
     }
 
     /// A right-click on a row: the menu for that row, without the accent outline NSTableView draws

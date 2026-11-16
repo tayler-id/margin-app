@@ -21,6 +21,8 @@ final class MemorySettings: SettingsStorage {
 /// Settings, each key spelled once, here.
 @MainActor final class AppSettings {
     private let defaults: any SettingsStorage
+    /// Kept in memory alone, as a test run's and a run with its own notes folder's are.
+    var inMemory: Bool { defaults is MemorySettings }
 
     init(defaults: any SettingsStorage = UserDefaults.standard) {
         self.defaults = defaults

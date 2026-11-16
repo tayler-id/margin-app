@@ -153,6 +153,20 @@ final class SettingsUITests: XCTestCase {
         XCTAssertNotEqual(before.pngRepresentation, after.pngRepresentation, "the panel looks different")
     }
 
+    /// M8-P3-7: VoiceOver read "Line width 72 characters" as the stepper's name, with no value it
+    /// could change.
+    @MainActor
+    func testTheLineWidthStepperHasItsNumberAsItsValue() throws {
+        let app = try launchMargin(notes: [(path: "Plan.md", text: "plan\n", modified: Date())])
+        let settings = openSettings(app)
+        let limit = settings.descendants(matching: .any)["LimitLineWidth"].firstMatch
+        XCTAssertTrue(limit.waitForExistence(timeout: 5), "the Limit line width switch")
+        if (limit.value as? Int) != 1 { limit.click() }
+        let width = settings.descendants(matching: .any)["LineWidth"].firstMatch
+        XCTAssertTrue(width.waitForExistence(timeout: 5), "the line width stepper")
+        XCTAssertEqual(width.value as? String, "72 characters")
+    }
+
     /// SPEC "Commands": the Shortcuts tab rebinds Bold, and the new key formats in the editor.
     @MainActor
     func testRebindingBoldInSettingsChangesTheKeyInTheEditor() throws {

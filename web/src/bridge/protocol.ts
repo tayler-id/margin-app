@@ -1219,9 +1219,17 @@ export function decodeDependsRows(json: unknown): DependsRow[] {
 const environments = ["development", "test", "production"] as const;
 
 /** The reply to queryTarget. Null means no connection of that name on this Mac. */
+/** Why native could not look a connection up, in its own words, as when connections.json is damaged (M27-P3-5). */
+export class TargetProblem extends Error {}
+
 export function decodeQueryTarget(json: unknown): QueryTarget | null {
   if (!isFields(json)) throw new BridgeError("queryTarget reply must be an object");
   const r = new Reader(json, "queryTarget reply");
+  if (r.has("problem")) {
+    const problem = r.string("problem");
+    r.done(null);
+    throw new TargetProblem(problem);
+  }
   if (!r.has("target")) return r.done(null);
   const row = r.object("target");
   return r.done(row.done({ name: row.string("name"), engine: row.string("engine"), environment: row.oneOf("environment", environments), allowWrites: row.boolean("allowWrites") }));

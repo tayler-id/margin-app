@@ -4,6 +4,8 @@ import os
 private let log = Logger(subsystem: "com.tayler.margin", category: "panel")
 
 final class MarginPanel: NSPanel {
+    /// How many times the panel has opened.
+    var openings = 0
     override var canBecomeKey: Bool { true }
 
     /// The list, the buttons and the folder menu draw no focus ring as they take focus. The search
@@ -282,7 +284,21 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
         outsideClicks = nil
     }
 
-    var isOpen: Bool { panel.isVisible }
+    /// A panel that is closing counts as closed, so the hotkey pressed during the flush and the
+    /// fade opens it again (M8-P3-5).
+    var isOpen: Bool { (visible?() ?? panel.isVisible) && closing == nil }
+    /// Stands in for the panel's own visibility in a test, which puts nothing on the screen.
+    var visible: (() -> Bool)?
+    /// The close under way, until the panel opens again.
+    private var closing: Once?
+
+    /// Ends a fade-out, unless the panel opened again since it began.
+    static func finishFadeOut(_ panel: MarginPanel, resting: NSRect, since: Int) {
+        guard panel.openings == since else { return }
+        panel.orderOut(nil)
+        panel.setFrame(resting, display: false)
+        panel.alphaValue = 1
+    }
 
     /// Takes the panel off the screen, fading and sliding it unless Reduce Motion is on. Tests
     /// replace it to see when that happens.
@@ -293,15 +309,20 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
             panel.orderOut(nil)
             return
         }
+        let since = (panel as? MarginPanel)?.openings
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = step.duration
             panel.animator().setFrame(step.frame, display: true)
             panel.animator().alphaValue = step.alpha
         }, completionHandler: {
             MainActor.assumeIsolated {
-                panel.orderOut(nil)
-                panel.setFrame(resting, display: false)
-                panel.alphaValue = 1
+                if let margin = panel as? MarginPanel, let since {
+                    PanelController.finishFadeOut(margin, resting: resting, since: since)
+                } else {
+                    panel.orderOut(nil)
+                    panel.setFrame(resting, display: false)
+                    panel.alphaValue = 1
+                }
             }
         })
     }
@@ -505,6 +526,17 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
 
     /// ⇧⌘P: `page` takes the keyboard for the palette's field, and the panel remembers who had it.
+    /// ⇧⌘P: the page's field needs the keyboard, so the web view takes it first.
+    /// A page that cannot show the palette, as while it reloads, gives the keyboard back (M13-P3-5).
+    func showPalette(_ page: NSView, send: () async throws -> Void) async {
+        giveKeysToPalette(page)
+        do {
+            try await send()
+        } catch {
+            paletteClosed(restore: true)
+        }
+    }
+
     func giveKeysToPalette(_ page: NSView) {
         if beforePalette == nil { beforePalette = searchField.currentEditor() != nil ? searchField : panel.firstResponder }
         palettePage = page
@@ -530,6 +562,10 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
 
     func open(below anchor: NSRect?) {
+        // A close under way leaves the panel where it is.
+        closing?.done = true
+        closing = nil
+        panel.openings += 1
         let screens = NSScreen.screens.map { ScreenGeometry(frame: $0.frame, visibleFrame: $0.visibleFrame) }
         let frame = PanelPosition.frame(size: Self.openingSize(remembered: rememberedSize ?? panel.frame.size), anchor: anchor, pointer: NSEvent.mouseLocation, screens: screens)
         if frame == nil { panel.center() }
@@ -595,8 +631,9 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     func isFullScreenKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
         let mods = [(NSEvent.ModifierFlags.control, KeyMod.ctrl), (.option, .alt), (.shift, .shift), (.command, .cmd), (.function, .fn)].filter { flags.contains($0.0) }.map(\.1)
-        let letter = event.charactersIgnoringModifiers?.lowercased()
-        return fullScreenChords.contains { $0.key == letter && Set($0.mods) == Set(mods) }
+        // The key under the Shift, as the recorder stores it, so ⇧⌘8 is 8 and not * (M13-P3-3).
+        let key = ChordRecorder.key(of: event)
+        return fullScreenChords.contains { $0.key == key && Set($0.mods) == Set(mods) }
     }
 
     /// Takes Globe-F and ⌃⌘F ahead of the page and the menus, and returns any other key. A held key
@@ -666,6 +703,7 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     @discardableResult
     func close() -> Task<Void, Never> {
         let gone = Once()
+        closing = gone
         let leave = { @MainActor [weak self] in
             guard let self, !gone.done else { return }
             gone.done = true

@@ -103,3 +103,13 @@ test("no line Release compiles names LaunchOptions, DebugCommand or a -Margin fl
   );
   assert.deepEqual(offenders, []);
 });
+
+// M10-P3-4: Release registered the margin scheme and answered none of its URLs, so it owned a scheme it ignored.
+test("only a Debug build registers the margin URL scheme", () => {
+  const app = load(readFileSync(join(root, "project.yml"), "utf8")).targets.Margin;
+  assert.equal(app.info.properties.CFBundleURLTypes, undefined, "the generated Info.plist, which Release ships, holds no URL type");
+  const adds = (app.postBuildScripts ?? []).filter((step) => /CFBundleURLSchemes/.test(step.script));
+  assert.equal(adds.length, 1, "one step adds the scheme");
+  assert.match(adds[0].script, /\[ "\$CONFIGURATION" = Debug \] \|\| exit 0/);
+  assert.match(adds[0].script, /CFBundleURLSchemes:0 string margin/);
+});

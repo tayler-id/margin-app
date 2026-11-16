@@ -103,7 +103,7 @@ final class KeyBindingsTests: XCTestCase {
         let panel = PanelController(editor: NSView(), list: NSView())
         panel.fullScreenChords = [cmdJ]
         let event = { (flags: NSEvent.ModifierFlags, letter: String) in
-            try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: 3))
+            try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: letter, charactersIgnoringModifiers: letter, isARepeat: false, keyCode: letter == "j" ? 38 : 3))
         }
         XCTAssertTrue(panel.isFullScreenKey(try event(.command, "j")))
         XCTAssertFalse(panel.isFullScreenKey(try event([.control, .command], "f")))

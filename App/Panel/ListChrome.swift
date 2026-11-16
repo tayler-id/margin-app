@@ -7,6 +7,10 @@ final class ListFooter: NSView {
 
     let count = NSTextField(labelWithString: "")
     let newNote = NSButton()
+
+    func showKeys(_ labels: KeyLabels) {
+        newNote.toolTip = ["New Note", labels.label("native.newNote")].compactMap(\.self).joined(separator: " ")
+    }
     /// Fills exactly its frame, unlike a separator NSBox, whose frame runs past the line it draws.
     let hairline = SolidSurface(.separatorColor)
 

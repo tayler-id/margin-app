@@ -101,6 +101,7 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
         switch error as? ConnectionStore.Failure {
         case .damaged: return "Margin cannot read connections.json, so it left the file alone."
         case .nameTaken(let name): return "A connection is already named \(name)."
+        case .passwordLeft: return "Margin removed the connection, and could not delete its password from the Keychain."
         case nil: return "Margin could not save this connection."
         }
     }

@@ -23,7 +23,7 @@ struct DatabasesPane: View {
                         }
                         Spacer()
                         Button("Edit") { draft = ConnectionDraft(connection) }
-                        Button("Remove") { model.removeConnection(connection.id) }
+                        Button("Remove") { Task { await model.removeConnection(connection.id) } }
                     }
                     .accessibilityIdentifier("Connection-\(connection.name)")
                 }

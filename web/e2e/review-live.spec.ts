@@ -41,6 +41,7 @@ async function open(page: Page, text: string, replies: Record<string, Reply> = {
       });
       margin.postMessage = (message) => {
         const sent = original(message);
+        if (message.type === "queryTarget" && message.connection === "broken") return Promise.resolve({ problem: "Margin cannot read connections.json, so it does not know broken. Settings, under Databases, says why." });
         if (message.type === "queryTarget") return Promise.resolve(known[message.connection ?? ""] ? { target: known[message.connection ?? ""] } : {});
         if (message.type !== "runQuery") return sent;
         const key = Object.keys(scripted).find((start) => (message.sql ?? "").startsWith(start));
@@ -464,4 +465,12 @@ test("sizes that come after the note named another connection are left out, and 
   await command(page, "schema.review");
   await expect(list(page)).toBeVisible();
   await expect(lastLine(page)).not.toContainText("staging");
+});
+
+// M27-P3-5: a damaged connections.json read as "No connection named broken on this Mac."
+test("Read Table Sizes says why native cannot look the connection up", async ({ page }) => {
+  await open(page, note("broken"), { [sizesAsked]: sizes });
+  await command(page, "database.readSizes");
+  await expect(toast(page)).toHaveText("Margin cannot read connections.json, so it does not know broken. Settings, under Databases, says why.");
+  expect(await runs(page)).toEqual([]);
 });

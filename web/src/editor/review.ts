@@ -1,6 +1,7 @@
 import { EditorSelection, type EditorState, Prec, StateEffect, StateField } from "@codemirror/state";
 import { type Command, EditorView, getPanel, keymap, type Panel, showPanel } from "@codemirror/view";
 import { protectedRanges } from "../ai/protect";
+import { TargetProblem } from "../bridge/protocol";
 import { connectionOf, frontMatterEnd } from "../flavors/front-matter";
 import { classify } from "../schema/classify";
 import type { NamingConvention } from "../schema/config";
@@ -404,9 +405,15 @@ async function reach(note: string, on: ReviewHost): Promise<{ connection: string
     on.notice("Name a connection with connection: in this note's front matter.");
     return undefined;
   }
-  const target = await on.target(connection).catch(() => undefined);
+  let target: QueryTarget | null;
+  try {
+    target = await on.target(connection);
+  } catch (error) {
+    on.notice(error instanceof TargetProblem ? error.message : unread.failure);
+    return undefined;
+  }
   if (!target) {
-    on.notice(target === null ? `No connection named ${connection} on this Mac.` : unread.failure);
+    on.notice(`No connection named ${connection} on this Mac.`);
     return undefined;
   }
   return { connection, target };

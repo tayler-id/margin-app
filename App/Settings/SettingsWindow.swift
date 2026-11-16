@@ -106,7 +106,12 @@ import SwiftUI
         onSaveConnection(draft)
     }
 
-    func removeConnection(_ id: UUID) {
+    /// Asks before a connection and its password go.
+    @ObservationIgnored var onConfirmRemove: (String) async -> Bool = { _ in true }
+
+    /// A connection takes its password with it, so Remove asks first (M27-P3-9).
+    func removeConnection(_ id: UUID) async {
+        guard let name = connections.first(where: { $0.id == id })?.name, await onConfirmRemove(name) else { return }
         onRemoveConnection(id)
     }
 
@@ -281,13 +286,17 @@ import SwiftUI
     private(set) var extraExtensions: Set<String> = []
     /// Why the attachments folder name just typed cannot be used.
     var attachmentsProblem: String?
+    /// What the attachments field holds while it is typed in.
+    var attachmentsDraft = ""
     @ObservationIgnored var onFileChange: (AppSettings.FileSetting) -> Void = { _ in }
     /// Whether the notes folder has a folder of this name at its top that holds notes.
     @ObservationIgnored var holdsNotes: (String) -> Bool = { _ in false }
 
     func change(_ setting: AppSettings.FileSetting) {
         switch setting {
-        case .attachmentsFolder(let name): attachmentsFolder = name
+        case .attachmentsFolder(let name):
+            attachmentsFolder = name
+            attachmentsDraft = name
         case .extraExtension(let ext, let on):
             if on { extraExtensions.insert(ext) } else { extraExtensions.remove(ext) }
         }
@@ -402,9 +411,12 @@ import SwiftUI
     }
 
     /// Fills the file settings without telling native.
+    /// Settings opens on the saved name, so a refused name and its sentence go with the window (M8-P3-1).
     func show(attachmentsFolder: String, extraExtensions: Set<String>) {
         self.attachmentsFolder = attachmentsFolder
         self.extraExtensions = extraExtensions
+        attachmentsDraft = attachmentsFolder
+        attachmentsProblem = nil
     }
 
     /// Fills the editor settings without telling native.
@@ -559,6 +571,9 @@ struct SettingsView: View {
                     Stepper(value: Binding(get: { width }, set: { model.change(.maxLineWidth($0)) }), in: 40...200, step: 4) {
                         LabeledContent("Line width", value: "\(width) characters")
                     }
+                    // VoiceOver reads the name and then the number it changes (M8-P3-7).
+                    .accessibilityLabel("Line width")
+                    .accessibilityValue("\(width) characters")
                     .accessibilityIdentifier("LineWidth")
                 }
                 Stepper(value: Binding(get: { model.editor.lineHeight }, set: { model.change(.lineHeight($0)) }), in: AppSettings.lineHeights, step: 0.1) {
@@ -686,17 +701,14 @@ private struct PageMarkField: View {
 
 /// The attachments folder name, taken when the user presses Return or leaves the field.
 private struct AttachmentsField: View {
-    let model: SettingsModel
-    @State private var draft = ""
+    @Bindable var model: SettingsModel
     @FocusState private var editing: Bool
 
     var body: some View {
-        TextField("Attachments folder", text: $draft)
+        TextField("Attachments folder", text: $model.attachmentsDraft)
             .focused($editing)
-            .onSubmit { model.submit(attachmentsFolder: draft) }
-            .onChange(of: editing) { _, now in if !now { model.submit(attachmentsFolder: draft) } }
-            .onAppear { draft = model.attachmentsFolder }
-            .onChange(of: model.attachmentsFolder) { _, name in draft = name }
+            .onSubmit { model.submit(attachmentsFolder: model.attachmentsDraft) }
+            .onChange(of: editing) { _, now in if !now { model.submit(attachmentsFolder: model.attachmentsDraft) } }
             .accessibilityIdentifier("AttachmentsFolder")
     }
 }
