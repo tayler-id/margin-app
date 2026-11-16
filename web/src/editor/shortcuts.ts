@@ -28,6 +28,7 @@ import { formatCodeBlocks } from "./format-code";
 import { checkFrontMatterCommand } from "./frontmatter-check";
 import { checkStyle } from "./style-check";
 import { checkAgentFiles } from "./agent-check";
+import { agentContext } from "./agent-context";
 import { formatDocument } from "./format-document";
 import { expandSelection, shrinkSelection } from "./grow";
 import { showInPreview } from "./preview-jump";
@@ -136,6 +137,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.checkFrontMatter": { run: checkFrontMatterCommand },
   "editor.checkStyle": { run: checkStyle },
   "editor.checkAgentFiles": { run: checkAgentFiles },
+  "editor.agentContext": { run: agentContext },
   "editor.lineBreaks": { run: showLineBreaks },
   "editor.compareFlavors": { run: showFlavors },
   "editor.imageText": { run: editImageText },

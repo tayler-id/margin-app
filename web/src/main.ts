@@ -117,6 +117,7 @@ import { connectCodeFormat } from "./editor/format-code";
 import { connectFrontMatter, frontMatterProblems } from "./editor/frontmatter-check";
 import { connectStyleCheck, styleAlerts } from "./editor/style-check";
 import { agentFilesList, connectAgentFiles } from "./editor/agent-check";
+import { agentContextList, connectAgentContext } from "./editor/agent-context";
 import { comparisonPanels, connectCompare } from "./editor/compare-snapshot";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { focusMode } from "./editor/focus";
@@ -687,6 +688,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       styleAlerts,
       comparisonPanels,
       agentFilesList,
+      agentContextList,
       codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
@@ -779,6 +781,12 @@ connectMerge({
 connectTasks({
   tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
   open: (id, line, text) => void post({ type: "openTask", id, line, text }),
+});
+connectAgentContext({
+  read: async (path) => decodeProjectFile(await post({ type: "readProjectFile", id: current.id, path })),
+  show: (path) => void post({ type: "showAgentFile", path }),
+  noteId: () => current.id,
+  notice: (text) => showToast(text),
 });
 connectAgentFiles({
   files: async () => decodeAgentFiles(await post({ type: "readAgentFiles" })),
