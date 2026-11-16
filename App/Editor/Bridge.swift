@@ -355,6 +355,8 @@ struct BackupNotes: Codable, Equatable, Sendable {
 /// The reply to restoreFromBackup: what Margin did, in words for a notice.
 struct BackupRestored: Codable, Equatable, Sendable {
     var said: String
+    /// Whether native refused or could not write, so the file is not at its path (M24.51).
+    var failed: Bool
 }
 
 /// One snapshot of a note (M24.26): its file's name, and when Margin took it in ISO 8601 UTC.

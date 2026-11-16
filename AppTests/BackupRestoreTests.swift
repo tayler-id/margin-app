@@ -64,6 +64,26 @@ final class BackupRestoreTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: source.appendingPathComponent("../elsewhere.md").standardizedFileURL.path) && FileManager.default.fileExists(atPath: base.appendingPathComponent("Notes/elsewhere.md").path))
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: source.path).sorted(), ["Plan.md", "Same.md"])
     }
+
+    /// M24.51: the newest backup with a file at a path, past newer ones without it.
+    func testTheNewestBackupThatHoldsAFileIsFound() async throws {
+        for (path, text) in ["2026-11-14 11.30.00/Plan.md": "# Plan\n", "2026-11-13 09.00.00/pier.png": "OLD", "2026-11-13 09.00.00/attachments/map.png": "MAP"] {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        let pier = try await store.newest(holding: "pier.png")
+        XCTAssertEqual(pier?.name, "2026-11-14 10.30.00", "the newest backup holds no pier.png, so the one before it")
+        XCTAssertEqual(pier?.at, BackupStore.time(of: "2026-11-14 10.30.00"))
+        let map = try await store.newest(holding: "attachments/map.png")
+        XCTAssertEqual(map?.name, "2026-11-13 09.00.00")
+        let none = try await store.newest(holding: "attachments/none.png")
+        XCTAssertNil(none?.name)
+        let folder = try await store.newest(holding: "Work")
+        XCTAssertNil(folder?.name, "a folder is no file")
+        let outside = try await store.newest(holding: "../elsewhere.md")
+        XCTAssertNil(outside?.name, "a path that climbs out of every backup")
+    }
 }
 
 /// M24.271: browsing and restoring through the model.
@@ -108,15 +128,15 @@ final class BackupBrowseModelTests: XCTestCase {
     func testARestoreSaysWhatItDidAndTheNoteJoinsTheList() async throws {
         let name = (await model.listBackups()).backups.first?.name ?? ""
         let restored = await model.restoreFromBackup(RestoreFromBackup(name: name, path: "Draft.md"))
-        XCTAssertEqual(restored, BackupRestored(said: "Restored Draft.md."))
+        XCTAssertEqual(restored, BackupRestored(said: "Restored Draft.md.", failed: false))
         XCTAssertTrue(model.notes.contains { $0.id == NoteID(relativePath: "Draft.md") })
         let beside = await model.restoreFromBackup(RestoreFromBackup(name: name, path: "Plan.md"))
-        XCTAssertEqual(beside, BackupRestored(said: "Put Plan (backup \(name.prefix(16))).md beside Plan.md, which changed since."))
+        XCTAssertEqual(beside, BackupRestored(said: "Put Plan (backup \(name.prefix(16))).md beside Plan.md, which changed since.", failed: false))
         XCTAssertTrue(model.notes.contains { $0.id == NoteID(relativePath: "Plan (backup \(name.prefix(16))).md") })
         let same = await model.restoreFromBackup(RestoreFromBackup(name: name, path: "Draft.md"))
-        XCTAssertEqual(same, BackupRestored(said: "Draft.md is the same as in that backup."))
+        XCTAssertEqual(same, BackupRestored(said: "Draft.md is the same as in that backup.", failed: false))
         let outside = await model.restoreFromBackup(RestoreFromBackup(name: name, path: "../Notes/Plan.md"))
-        XCTAssertEqual(outside, BackupRestored(said: "That backup holds no such note."))
+        XCTAssertEqual(outside, BackupRestored(said: "That backup holds no such file.", failed: true))
     }
 
     func testShowInFinderOpensOnlyABackupItLists() async throws {

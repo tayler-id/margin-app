@@ -1,6 +1,6 @@
 import { StateEffect, StateField } from "@codemirror/state";
 import { type Command, type EditorView, getPanel, type Panel, showPanel } from "@codemirror/view";
-import type { BackupItem, BackupNote, BackupNotes } from "../bridge/protocol";
+import type { BackupItem, BackupNote, BackupNotes, BackupRestored } from "../bridge/protocol";
 import { jumpListPanel, type JumpRow } from "./list-panel";
 import { snapshotLabel } from "./restore-section";
 
@@ -10,7 +10,7 @@ import { snapshotLabel } from "./restore-section";
 export interface BackupSource {
   list(): Promise<BackupItem[]>;
   notes(name: string): Promise<BackupNotes>;
-  restore(name: string, path: string): Promise<string>;
+  restore(name: string, path: string): Promise<BackupRestored>;
   show(name: string): void;
   notice(text: string): void;
 }
@@ -118,7 +118,10 @@ function createNotes(view: EditorView): Panel {
       closeAll(view);
       if (!shown || !source) return;
       const notice = source.notice;
-      void source.restore(shown.backup.name, row.path).then(notice, () => notice("Margin could not restore that note."));
+      void source.restore(shown.backup.name, row.path).then(
+        (reply) => notice(reply.said),
+        () => notice("Margin could not restore that note."),
+      );
     },
     close: () => closeAll(view),
   });

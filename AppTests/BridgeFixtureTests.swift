@@ -59,7 +59,7 @@ final class BridgeFixtureTests: XCTestCase {
             "renderHTML": .renderHTML,
             "renderDiagram": .renderDiagram,
             "markdownBundle": .markdownBundle,
-            "noteHealth": .noteHealth(NoteHealthReport(id: cafe, issues: [HealthIssue(kind: .missingNote, line: 3, target: "Ghost"), HealthIssue(kind: .missingFile, line: 5, target: "attachments/gone.png"), HealthIssue(kind: .missingHeading, line: 8, target: "Plan#Pricing")])),
+            "noteHealth": .noteHealth(NoteHealthReport(id: cafe, issues: [HealthIssue(kind: .missingNote, line: 3, target: "Ghost"), HealthIssue(kind: .missingFile, line: 5, target: "attachments/gone.png", backup: HealthBackup(name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", path: "attachments/gone.png")), HealthIssue(kind: .missingHeading, line: 8, target: "Plan#Pricing")])),
             "backlinks": .backlinks(Backlinks(id: cafe, notes: [BacklinkNote(id: NoteID(relativePath: "Plan.md"), title: "Plan", folder: ""), BacklinkNote(id: NoteID(relativePath: "Projects/Trip.md"), title: "Trip", folder: "Projects")], mentions: [MentionNote(id: NoteID(relativePath: "Notes/Draft.md"), title: "Draft", folder: "Notes", count: 2)])),
             "calcDefinitions": .calcDefinitions(CalcDefinitions(text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n")),
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
@@ -153,7 +153,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -180,7 +180,8 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/listBackups.json", decodesTo: BackupList(backups: [BackupItem(name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", files: 412)]))
         try assertFixture("replies/listBackupNotes.json", decodesTo: BackupNotes(notes: [BackupNote(path: "Projects/Plan.md", state: .changed), BackupNote(path: "Gone.md", state: .gone)]))
         try assertFixture("replies/listBackupNotes-unknown.json", decodesTo: BackupNotes(problem: "Margin has no such backup."))
-        try assertFixture("replies/restoreFromBackup.json", decodesTo: BackupRestored(said: "Restored Gone.md."))
+        try assertFixture("replies/restoreFromBackup.json", decodesTo: BackupRestored(said: "Restored Gone.md.", failed: false))
+        try assertFixture("replies/restoreFromBackup-failed.json", decodesTo: BackupRestored(said: "Margin has no such backup.", failed: true))
         try assertFixture("replies/listSnapshots.json", decodesTo: SnapshotList(snapshots: [SnapshotItem(name: "2026-11-13 10.42.00.md", at: "2026-11-13T10:42:00Z"), SnapshotItem(name: "2026-11-12 18.03.00.md", at: "2026-11-12T18:03:00Z")]))
         try assertFixture("replies/listTasks.json", decodesTo: TaskList(notes: [TaskNote(id: NoteID(relativePath: "Projects/Plan.md"), title: "Plan", folder: "Projects", tasks: [TaskItem(line: 5, text: "Call the pier office", heading: "This week"), TaskItem(line: 9, text: "Book the hall")])], more: 2))
         try assertFixture("replies/readNote-refused.json", decodesTo: NoteRead(problem: "Margin could not read Projects/Plan.md."))

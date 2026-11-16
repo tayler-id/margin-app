@@ -1,6 +1,8 @@
 import { type ChangeDesc, type EditorState, StateEffect, StateField, type Text } from "@codemirror/state";
 import { type EditorView, keymap, type Panel, showPanel } from "@codemirror/view";
-import type { HealthIssue, NoteId } from "../bridge/protocol";
+import type { HealthBackup, HealthIssue, NoteId } from "../bridge/protocol";
+import { retryImages } from "./inline-images";
+import { snapshotLabel } from "./restore-section";
 
 const wikilink = /(!?)\[\[([^\]|\n]*)(?:\|([^\]\n]*))?\]\]/g;
 const markdown = /(!?)\[([^\]\n]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(?:\s+"[^"\n]*")?\s*\)/g;
@@ -80,6 +82,9 @@ interface Report {
 /** Shows a Note Health report, or closes the panel with null. */
 export const setHealth = StateEffect.define<{ readonly id: NoteId; readonly issues: readonly HealthIssue[] } | null>();
 
+/** A file Restore put back, by its path from the notes folder, whose rows go (M24.51). */
+const fileBack = StateEffect.define<string>();
+
 /**
  * The note a missing note's link names, as Create Note makes it. A Markdown path loses its `.md`,
  * and its encoding when its escapes are sound, so `100%.md` names "100%".
@@ -99,12 +104,13 @@ export function noteName(target: string): string {
  * heading with its line, which a click goes to, and actions to create the note or remove the link.
  * The rows keep to their links while the note is edited.
  */
-export function noteHealthPanel(open: (target: string) => void) {
+export function noteHealthPanel(open: (target: string) => void, restore: (backup: HealthBackup) => Promise<boolean>) {
   const report = StateField.define<Report | null>({
     create: () => null,
     update(value, tr) {
       for (const effect of tr.effects) {
         if (effect.is(setHealth)) return effect.value === null ? null : { id: effect.value.id, rows: placed(effect.value.issues, tr.newDoc) };
+        if (effect.is(fileBack) && value !== null) value = { id: value.id, rows: value.rows.filter((row) => row.issue.backup?.path !== effect.value) };
       }
       if (value === null || !tr.docChanged) return value;
       return { id: value.id, rows: followed(value.rows, tr.changes, tr.newDoc) };
@@ -154,6 +160,18 @@ export function noteHealthPanel(open: (target: string) => void) {
       });
       row.append(go);
       if (issue.kind === "missingNote") row.append(action("Create Note", () => open(noteName(issue.target))));
+      const held = issue.backup;
+      if (held !== undefined) {
+        const button = action("Restore", () => {
+          button.disabled = true;
+          void restore(held).then((back) => {
+            if (back) view.dispatch({ effects: [fileBack.of(held.path), retryImages.of(null)] });
+            else button.disabled = false;
+          });
+        });
+        button.title = `From the backup of ${snapshotLabel(new Date(held.at), new Date())}`;
+        row.append(button);
+      }
       row.append(
         action("Remove Link", () => {
           const at = rowOf(issue);

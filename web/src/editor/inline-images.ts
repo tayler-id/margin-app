@@ -81,6 +81,9 @@ function missing(path: string): HTMLElement {
 
 const settled = StateEffect.define<null>();
 
+/** Tries each picture that would not load again, as when Restore puts a file back (M24.51). */
+export const retryImages = StateEffect.define<null>();
+
 /**
  * An image under its line. It is an inline widget set to block, since a plugin cannot add a block.
  * It arrives once its file has loaded, because CodeMirror measures a line when it redraws one, and
@@ -141,7 +144,9 @@ class ImagesUnderLines {
 
   update(update: ViewUpdate) {
     const answered = update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(settled)));
-    if (answered || update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
+    const retry = update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(retryImages)));
+    if (retry) for (const [url, found] of this.loaded) if (found === false) this.loaded.delete(url);
+    if (answered || retry || update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
       this.decorations = this.build();
     }
   }

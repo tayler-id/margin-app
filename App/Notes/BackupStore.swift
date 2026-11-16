@@ -88,7 +88,7 @@ actor BackupStore {
         var errorDescription: String? {
             switch self {
             case .noSuchBackup: "Margin has no such backup."
-            case .noSuchNote: "That backup holds no such note."
+            case .noSuchNote: "That backup holds no such file."
             }
         }
     }
@@ -133,6 +133,17 @@ actor BackupStore {
         }
         try FileManager.default.copyItem(at: copy, to: source.appendingPathComponent(beside))
         return beside
+    }
+
+    /// The newest backup that holds a file at `path`, or nil when none does (M24.51).
+    func newest(holding path: String) throws -> (name: String, at: Date)? {
+        for backup in try list() {
+            let folder = root.appendingPathComponent(backup.name, isDirectory: true)
+            let copy = folder.appendingPathComponent(path)
+            guard copy.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/") else { return nil }
+            if (try? copy.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { return backup }
+        }
+        return nil
     }
 
     /// A backup's folder, by a name `list` gives, so a name can never reach outside the backups.

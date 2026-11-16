@@ -681,7 +681,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({
         type,
         id: r.string("id"),
-        issues: r.objects("issues", (issue) => ({ kind: issue.oneOf("kind", ["missingNote", "missingFile", "missingHeading"] as const), line: issue.number("line"), target: issue.string("target") })),
+        issues: r.objects("issues", healthIssue),
       });
     case "readBaseFilter":
       return r.done({ type, text: r.string("text") });
@@ -920,6 +920,15 @@ export interface HealthIssue {
   readonly kind: "missingNote" | "missingFile" | "missingHeading";
   readonly line: number;
   readonly target: string;
+  /** For a missing file, the newest backup that holds a file at its path (M24.51). */
+  readonly backup?: HealthBackup;
+}
+
+/** A backup that holds a missing file: its name, its time in ISO 8601 UTC, and the file's path from the notes folder (M24.51). */
+export interface HealthBackup {
+  readonly name: string;
+  readonly at: string;
+  readonly path: string;
 }
 
 /** A note that links to the open one, for the footer's list (M16.2). */
@@ -996,11 +1005,24 @@ export function decodeBackupNotes(json: unknown): BackupNotes {
   return r.done({ notes: r.objects("notes", (note) => ({ path: note.string("path"), state: note.oneOf("state", backupNoteStates) })) });
 }
 
-/** The reply to restoreFromBackup: what native did, in words for a notice. */
-export function decodeBackupRestored(json: unknown): string {
+function healthIssue(issue: Reader): HealthIssue {
+  const read = { kind: issue.oneOf("kind", ["missingNote", "missingFile", "missingHeading"] as const), line: issue.number("line"), target: issue.string("target") };
+  if (!issue.has("backup")) return read;
+  const held = issue.object("backup");
+  return { ...read, backup: held.done({ name: held.string("name"), at: held.string("at"), path: held.string("path") }) };
+}
+
+/** What native did with a restore, in words for a notice, and whether it failed (M24.51). */
+export interface BackupRestored {
+  readonly said: string;
+  readonly failed: boolean;
+}
+
+/** The reply to restoreFromBackup. */
+export function decodeBackupRestored(json: unknown): BackupRestored {
   if (!isFields(json)) throw new BridgeError("restoreFromBackup reply must be an object");
   const r = new Reader(json, "restoreFromBackup reply");
-  return r.done({ said: r.string("said") }).said;
+  return r.done({ said: r.string("said"), failed: r.boolean("failed") });
 }
 
 /** One snapshot of a note (M24.26): its file's name, and when Margin took it in ISO 8601 UTC. */

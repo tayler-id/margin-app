@@ -101,6 +101,8 @@ describe("BlockRenderer", () => {
   const snippets = ["a", " ", "\n", "\n\n", "# ", "## Same\n", "- ", "1. ", "> ", "> [!NOTE]\n> ", "```", "```js\n", "~~~", "$$", "$", "|", "| a | b |\n|---|---|\n", "---", "***", "===", "    ", "<div>", "</div>", "<details>\n\n", "<!-- c -->", "[x]: /u\n", "[x]", "[^1]", "[^1]: n\n", "^[f]", "*[A]: b\n", "A", "[TOC]\n", "{.c}", "*", "_", "`", "\\", "~~", "==", "++", "[[w]]", "#tag", ":tada:", "{++a++}", "::: note\n", "!!! note\n", "%%", "Term\n: def\n", "+++\n", "[cap]\n"];
   const bases = [mixedNote(160), [fixtures.join("\n\n"), mixedNote(40)].join("\n\n")];
 
+  // 3,600 renders take about 3 s on a quiet Mac. Other work on the machine pushed them past Vitest's
+  // default 5 s, so the test has room. It checks what each render makes, not how fast.
   test("an edit anywhere renders exactly as a full parse does, over 3,600 random edits of which a thousand take the window path", () => {
     const failures: string[] = [];
     let windows = 0;
@@ -127,7 +129,7 @@ describe("BlockRenderer", () => {
     expect(failures).toEqual([]);
     expect(steps).toBe(3600);
     expect(windows).toBeGreaterThan(1000);
-  });
+  }, 30_000);
 
   test("typing into a paragraph re-parses a window, also below an edit that added a line, and an edit to a heading parses it all", () => {
     const md = createMarkdown("all");

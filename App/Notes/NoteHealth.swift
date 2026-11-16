@@ -8,6 +8,16 @@ struct HealthIssue: Codable, Equatable, Sendable {
     var line: Int
     /// The link's target as the note writes it.
     var target: String
+    /// For a missing file, the newest backup that holds a file at its path (M24.51).
+    var backup: HealthBackup? = nil
+}
+
+/// The newest backup that holds a missing file: its name, its time in ISO 8601 UTC, and the
+/// file's path from the notes folder, which Restore sends back (M24.51).
+struct HealthBackup: Codable, Equatable, Sendable {
+    var name: String
+    var at: String
+    var path: String
 }
 
 /// The open note's broken links, missing files and headings that no longer exist (M16.3).
@@ -15,7 +25,7 @@ enum NoteHealth {
     /// `fileExists` answers for a path in the notes folder, and `headings` gives a note's headings
     /// folded as the index keeps them, or nil for a note the index does not hold. External links are
     /// not checked, since Margin does not reach the network for them.
-    static func issues(in links: [(link: RawLink, target: LinkTarget)], fileExists: (String) -> Bool, headings: (NoteID) -> [String]?) -> [HealthIssue] {
+    static func issues(in links: [(link: RawLink, target: LinkTarget)], fileExists: (String) -> Bool, headings: (NoteID) -> [String]?, backup: (String) -> HealthBackup? = { _ in nil }) -> [HealthIssue] {
         links.compactMap { link, target in
             switch target {
             case .note, .external:
@@ -23,7 +33,7 @@ enum NoteHealth {
             case .missing:
                 return HealthIssue(kind: link.kind == .image ? .missingFile : .missingNote, line: link.line, target: link.target)
             case .file(let path):
-                return fileExists(path) ? nil : HealthIssue(kind: .missingFile, line: link.line, target: link.target)
+                return fileExists(path) ? nil : HealthIssue(kind: .missingFile, line: link.line, target: link.target, backup: backup(path))
             case .heading(let id, let heading):
                 guard let known = headings(id), !names(heading, among: known) else { return nil }
                 return HealthIssue(kind: .missingHeading, line: link.line, target: link.target)

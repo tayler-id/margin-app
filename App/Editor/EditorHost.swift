@@ -286,7 +286,7 @@ final class EditorContainerView: NSView {
                 let reply = await onListBackupNotes?(request.name) ?? BackupNotes(problem: "Margin has no such backup.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .restoreFromBackup(let request):
-                let reply = await onRestoreFromBackup?(request) ?? BackupRestored(said: "Margin could not restore that note.")
+                let reply = await onRestoreFromBackup?(request) ?? BackupRestored(said: "Margin could not restore that note.", failed: true)
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .showBackup(let request):
                 await onShowBackup?(request.name)

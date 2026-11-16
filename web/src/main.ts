@@ -657,7 +657,20 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       richPaste,
       pasteMenu,
       headingFolds,
-      noteHealthPanel((target) => void post({ type: "openWikiLink", target, create: true })),
+      noteHealthPanel(
+        (target) => void post({ type: "openWikiLink", target, create: true }),
+        async (backup) => {
+          try {
+            const reply = decodeBackupRestored(await post({ type: "restoreFromBackup", name: backup.name, path: backup.path }));
+            showToast(reply.said);
+            if (!reply.failed) retryPreviewImages();
+            return !reply.failed;
+          } catch {
+            showToast("Margin could not restore that file.");
+            return false;
+          }
+        },
+      ),
       findInNote,
       outlineInNote,
       referencePicker,
@@ -859,6 +872,13 @@ routePreviewClicks(preview, {
   openLink: (href) => void post({ type: "openLink", href }).catch((error: unknown) => console.error("openLink failed", error)),
   openWikiLink: (target, create) => void post({ type: "openWikiLink", target, create }).catch((error: unknown) => console.error("openWikiLink failed", error)),
 });
+
+/** Loads each picture in the preview that would not load again, as when Restore puts its file back (M24.51). */
+function retryPreviewImages(): void {
+  for (const image of preview.querySelectorAll("img")) {
+    if (image.complete && image.naturalWidth === 0) image.src = image.src;
+  }
+}
 
 /**
  * Renders the note into the preview on the next animation frame, once a frame however many edits

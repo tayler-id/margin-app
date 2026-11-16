@@ -69,7 +69,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   renderHTML: { type: "renderHTML" },
   renderDiagram: { type: "renderDiagram" },
   markdownBundle: { type: "markdownBundle" },
-  noteHealth: { type: "noteHealth", id: "Journal/Café.md", issues: [{ kind: "missingNote", line: 3, target: "Ghost" }, { kind: "missingFile", line: 5, target: "attachments/gone.png" }, { kind: "missingHeading", line: 8, target: "Plan#Pricing" }] },
+  noteHealth: { type: "noteHealth", id: "Journal/Café.md", issues: [{ kind: "missingNote", line: 3, target: "Ghost" }, { kind: "missingFile", line: 5, target: "attachments/gone.png", backup: { name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", path: "attachments/gone.png" } }, { kind: "missingHeading", line: 8, target: "Plan#Pricing" }] },
   backlinks: {
     type: "backlinks",
     id: "Journal/Café.md",
@@ -203,7 +203,8 @@ describe("bridge fixtures", () => {
     expect(decodeBackupList(fixture("replies/listBackups.json"))).toEqual([{ name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", files: 412 }]);
     expect(decodeBackupNotes(fixture("replies/listBackupNotes.json"))).toEqual({ notes: [{ path: "Projects/Plan.md", state: "changed" }, { path: "Gone.md", state: "gone" }] });
     expect(decodeBackupNotes(fixture("replies/listBackupNotes-unknown.json"))).toEqual({ problem: "Margin has no such backup." });
-    expect(decodeBackupRestored(fixture("replies/restoreFromBackup.json"))).toBe("Restored Gone.md.");
+    expect(decodeBackupRestored(fixture("replies/restoreFromBackup.json"))).toEqual({ said: "Restored Gone.md.", failed: false });
+    expect(decodeBackupRestored(fixture("replies/restoreFromBackup-failed.json"))).toEqual({ said: "Margin has no such backup.", failed: true });
     expect(decodeSnapshotList(fixture("replies/listSnapshots.json"))).toEqual([
       { name: "2026-11-13 10.42.00.md", at: "2026-11-13T10:42:00Z" },
       { name: "2026-11-12 18.03.00.md", at: "2026-11-12T18:03:00Z" },
@@ -252,7 +253,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readNote", "readNote-refused", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

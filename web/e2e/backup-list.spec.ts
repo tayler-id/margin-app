@@ -24,7 +24,7 @@ async function open(page: Page, given: unknown[] = backups): Promise<void> {
         if (message.name === "older") return Promise.resolve({ problem: "Margin has no such backup." });
         return Promise.resolve({ notes: [{ path: "Projects/Plan.md", state: "changed" }, { path: "Gone.md", state: "gone" }, { path: "Same.md", state: "same" }] });
       }
-      if (message.type === "restoreFromBackup") return Promise.resolve({ said: `Restored ${message.path}.` });
+      if (message.type === "restoreFromBackup") return Promise.resolve({ said: `Restored ${message.path}.`, failed: false });
       return Promise.resolve(null);
     };
   }, given);

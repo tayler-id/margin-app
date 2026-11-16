@@ -2262,7 +2262,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             headings[target] = await index.headings(of: target)
         }
         let root = store.root
-        let issues = NoteHealth.issues(in: links, fileExists: { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }, headings: { headings[$0] })
+        let exists = { (path: String) in FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path) }
+        var held: [String: HealthBackup] = [:]
+        if let backups {
+            for case .file(let path) in links.map(\.target) where !exists(path) && held[path] == nil {
+                if let found = try? await backups.newest(holding: path) { held[path] = HealthBackup(name: found.name, at: found.at.ISO8601Format(), path: path) }
+            }
+        }
+        let issues = NoteHealth.issues(in: links, fileExists: exists, headings: { headings[$0] }, backup: { held[$0] })
         return NoteHealthReport(id: id, issues: issues)
     }
 
@@ -2380,19 +2387,19 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Puts one note back from a backup without overwriting anything, and says what it did. The
     /// note it wrote joins the list at once.
     func restoreFromBackup(_ request: RestoreFromBackup) async -> BackupRestored {
-        guard let backups, let store, let made = BackupStore.time(of: request.name) else { return BackupRestored(said: BackupStore.BackupError.noSuchBackup.localizedDescription) }
+        guard let backups, let store, let made = BackupStore.time(of: request.name) else { return BackupRestored(said: BackupStore.BackupError.noSuchBackup.localizedDescription, failed: true) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = backupTimeZone
         let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: made)
         let label = String(format: "%04d-%02d-%02d %02d.%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
         do {
             guard let written = try await backups.restore(request.path, from: request.name, label: label) else {
-                return BackupRestored(said: "\(request.path) is the same as in that backup.")
+                return BackupRestored(said: "\(request.path) is the same as in that backup.", failed: false)
             }
             await apply(FolderEvents(paths: [store.root.appendingPathComponent(written).path], rescan: false), from: store)
-            return BackupRestored(said: written == request.path ? "Restored \(written)." : "Put \(written) beside \(request.path), which changed since.")
+            return BackupRestored(said: written == request.path ? "Restored \(written)." : "Put \(written) beside \(request.path), which changed since.", failed: false)
         } catch {
-            return BackupRestored(said: error.localizedDescription)
+            return BackupRestored(said: error.localizedDescription, failed: true)
         }
     }
 

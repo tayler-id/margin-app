@@ -33,6 +33,26 @@ final class NoteHealthTests: XCTestCase {
         ])
     }
 
+    /// M24.51: a missing file that a backup holds names the backup, and nothing else does.
+    func testAMissingFileThatABackupHoldsNamesTheBackup() {
+        let open = meta("Journal/Day.md")
+        let text = "![p](../attachments/pier.png) ![q](../attachments/never.png) [[Ghost]] ![[attachments/pier.png]]\n"
+        let graph = LinkGraph(notes: [(open, LinkScan.links(in: text))])
+        let held = HealthBackup(name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", path: "attachments/pier.png")
+        var asked: [String] = []
+        let issues = NoteHealth.issues(in: graph.resolved(of: open.id), fileExists: { _ in false }, headings: { _ in nil }, backup: { path in
+            asked.append(path)
+            return path == "attachments/pier.png" ? held : nil
+        })
+        XCTAssertEqual(issues, [
+            HealthIssue(kind: .missingFile, line: 0, target: "../attachments/pier.png", backup: held),
+            HealthIssue(kind: .missingFile, line: 0, target: "../attachments/never.png"),
+            HealthIssue(kind: .missingNote, line: 0, target: "Ghost"),
+            HealthIssue(kind: .missingFile, line: 0, target: "attachments/pier.png", backup: held),
+        ])
+        XCTAssertEqual(asked, ["attachments/pier.png", "attachments/never.png", "attachments/pier.png"])
+    }
+
     private struct IDCase: Decodable {
         let name: String
         let headings: [String]
