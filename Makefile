@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live calc rates install
+.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live pg-keywords calc rates install
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -151,6 +151,9 @@ sql-live: ## Runs the SQL Margin writes for SQLite and MySQL through a real one 
 	rm -rf build/sql-live
 	cd web && MARGIN_WRITE_SQL_LIVE=$(abspath build/sql-live) npx vitest run src/schema/translate.test.ts
 	tools/sql-live.sh
+
+pg-keywords: ## Writes the words PostgreSQL reserves, from a throwaway server's pg_get_keywords(), into web/src/schema/reserved.json, on a socket in a temp folder and no port
+	tools/pg-keywords.sh
 
 review-live: ## Runs each review rule's check query in a throwaway PostgreSQL, on a socket in a temp folder and no port
 	rm -rf build/review-live

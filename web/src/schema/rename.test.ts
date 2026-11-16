@@ -108,3 +108,28 @@ test("a rename reaches DROP TABLE and COMMENT ON, which name a table and a colum
   expect(column.map(({ count }) => count)).toEqual([2]);
   expect(applied(text, column[0])).toBe(text.replace("email text", "address text").replace("users.email IS", "users.address IS"));
 });
+
+// M22.5: a new name SQL reserves goes in quotes, by the list PostgreSQL's own pg_get_keywords() gives.
+test("a new name that PostgreSQL reserves is written in quotes, and one it does not is written bare", () => {
+  expect(after(plan("column", "users", "email", "order"), "Schema.md")).toContain('  "order" text UNIQUE');
+  expect(after(plan("column", "users", "email", "order"), "Schema.md")).toContain('ON users ("order");');
+  expect(after(plan("column", "users", "email", "ordered"), "Schema.md")).toContain("  ordered text UNIQUE");
+  expect(after(plan("column", "users", "email", "Select"), "Schema.md")).toContain('  "Select" text UNIQUE');
+});
+
+// M22's review: a name in backticks, as MySQL writes one, is a name, and keeps its backticks.
+test("a name in backticks is renamed, and its new name keeps the backticks", () => {
+  const mysql = fence("CREATE TABLE `people` (`id` int PRIMARY KEY);\nCREATE TABLE pets (owner_id int REFERENCES `people` (`id`));");
+  const edits = planSchemaRename({ kind: "table", table: "people", from: "people", to: "persons", notes: [{ id: "My.md", text: mysql }] });
+  expect(applied(mysql, edits[0])).toBe(fence("CREATE TABLE `persons` (`id` int PRIMARY KEY);\nCREATE TABLE pets (owner_id int REFERENCES `persons` (`id`));"));
+});
+
+// M22.5: M20's reader keeps a CHECK, a default and an index's expression as text, so a column named in one was missed.
+test("a column's new name reaches a CHECK, a default, a generated column and an index's expression, and not a type of the same name", () => {
+  const note = fence("CREATE TABLE events (\n  starts date,\n  ends date DEFAULT (starts + 1),\n  length int GENERATED ALWAYS AS (ends - starts) STORED,\n  date date,\n  CHECK (ends >= starts)\n);\nCREATE INDEX events_span ON events ((ends - starts));");
+  const edits = planSchemaRename({ kind: "column", table: "events", from: "starts", to: "begins", notes: [{ id: "E.md", text: note }] });
+  expect(applied(note, edits[0])).toBe(fence("CREATE TABLE events (\n  begins date,\n  ends date DEFAULT (begins + 1),\n  length int GENERATED ALWAYS AS (ends - begins) STORED,\n  date date,\n  CHECK (ends >= begins)\n);\nCREATE INDEX events_span ON events ((ends - begins));"));
+  const dated = planSchemaRename({ kind: "column", table: "events", from: "date", to: "day", notes: [{ id: "E.md", text: note }] });
+  expect(applied(note, dated[0])).toContain("  day date,\n");
+  expect(applied(note, dated[0])).toContain("  starts date,\n");
+});

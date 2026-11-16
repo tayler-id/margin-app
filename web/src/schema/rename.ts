@@ -1,8 +1,13 @@
+import { readable } from "./blocks";
 import { defaultDialect } from "./dialects";
 import { lex, type Token } from "./lexer";
-import { usesNamed } from "./names";
-import type { NameKey } from "./model";
+import { useSpans, usesNamed } from "./names";
+import type { NameKey, SchemaModel, Span } from "./model";
 import { keyOf, parseSchema } from "./parse";
+import reserved from "./reserved.json";
+
+/** The words PostgreSQL reserves, as `make pg-keywords` read them from its own pg_get_keywords(). */
+const reservedWords: ReadonlySet<string> = new Set(reserved.words);
 
 /** One note's share of a rename: the edits to make, in note offsets, and how many there are. */
 export interface RenameEdits {
@@ -27,8 +32,32 @@ export interface RenameRequest {
 
 const nameTokens = (text: string): Token[] => lex(text).filter((token) => token.kind === "word" || token.kind === "quoted");
 
-/** A new name as SQL takes it: one plain word bare, a name already in quotes as it is, and anything else in quotes. */
-const written = (name: string): string => (/^[A-Za-z_][A-Za-z0-9_$]*$/.test(name) || /^"(?:[^"]|"")+"$/.test(name) ? name : `"${name.replace(/"/g, '""')}"`);
+/** A new name as SQL takes it: one plain word bare unless PostgreSQL reserves it, a name already in quotes as it is, and anything else in quotes. */
+const written = (name: string): string =>
+  (/^[A-Za-z_][A-Za-z0-9_$]*$/.test(name) && !reservedWords.has(name.toLowerCase())) || /^"(?:[^"]|"")+"$/.test(name) ? name : `"${name.replace(/"/g, '""')}"`;
+
+/**
+ * Where a column's name stands in a CHECK, a default, a generated column or an index's expression,
+ * which M20's reader keeps as text: a word of the column's name in the table's own statements and
+ * its index expressions, past every name the reader took and every type (M24.393).
+ */
+function expressionUses(text: string, model: SchemaModel, table: NameKey, column: NameKey): Span[] {
+  const taken = useSpans(model);
+  const found: Span[] = [];
+  for (const one of model.statements) {
+    const spans = one.kind === "table" && one.table.key === table ? [one.span] : one.kind === "alter" && one.table.key === table ? [one.span] : one.kind === "index" && one.index.table.key === table ? one.index.parts.filter((part) => !part.column).map((part) => part.span) : [];
+    const types = one.kind === "table" ? one.table.columns.map((each) => each.typeSpan) : one.kind === "alter" ? one.columns.map((each) => each.typeSpan) : [];
+    for (const span of spans) {
+      for (const token of lex(text, span.from, span.to)) {
+        if (token.kind !== "word" && token.kind !== "quoted") continue;
+        if (keyOf([token]) !== column) continue;
+        if (taken.some((use) => use.from < token.to && token.from < use.to) || types.some((type) => type.from <= token.from && token.to <= type.to)) continue;
+        found.push({ from: token.from, to: token.to });
+      }
+    }
+  }
+  return found;
+}
 
 /** A name alone, as SQL writes it, without the schema its definition may write before it. */
 export function ownName(name: string): string {
@@ -51,13 +80,18 @@ export function planSchemaRename({ kind, table, from, to, notes }: RenameRequest
   // Names are matched as SQL folds them, so USERS and public.users are users, and "Users" is not.
   const tableKey = keyOf(nameTokens(table));
   const columnKey = kind === "column" ? keyOf(nameTokens(from)) : undefined;
-  const insert = written(to);
   return notes.flatMap(({ id, text }): RenameEdits[] => {
-    const changes = usesNamed(parseSchema(text, defaultDialect), tableKey, columnKey).map((span) => {
+    const model = parseSchema(text, defaultDialect);
+    // A name in backticks keeps its backticks, as MySQL wrote it.
+    const insertAt = (from: number) => (text[from] === "`" ? `\`${to.replaceAll("`", "``")}\`` : written(to));
+    const named = usesNamed(model, tableKey, columnKey).map((span) => {
       // A reference may write a schema before the name. Only the name itself changes.
       const last = nameTokens(text.slice(span.from, span.to)).at(-1);
-      return { from: span.from + (last?.from ?? 0), to: span.to, insert };
+      const from = span.from + (last?.from ?? 0);
+      return { from, to: span.to, insert: insertAt(from) };
     });
+    const inExpressions = columnKey === undefined ? [] : expressionUses(readable(text), model, tableKey, columnKey).map(({ from, to }) => ({ from, to, insert: insertAt(from) }));
+    const changes = [...named, ...inExpressions].sort((one, other) => one.from - other.from);
     return changes.length === 0 ? [] : [{ id, changes, count: changes.length }];
   });
 }

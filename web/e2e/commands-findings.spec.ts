@@ -12,7 +12,13 @@ test("an abbreviation's preview goes when the editor loses focus and comes back 
   await receive(page, { type: "openDocument", id: "Schema.md", epoch: 1, text, profile: "all", selection: { anchor: text.length, head: text.length } });
   await page.locator(".cm-content").focus();
   await expect(page.locator(".cm-abbrev-tip")).toBeVisible();
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  // Focus goes to a field of the page's own, so the editor loses it whatever held focus before.
+  await page.evaluate(() => {
+    const field = document.createElement("input");
+    field.setAttribute("aria-label", "Elsewhere");
+    document.body.append(field);
+    field.focus();
+  });
   await expect(page.locator(".cm-abbrev-tip")).toHaveCount(0);
   await page.locator(".cm-content").focus();
   await expect(page.locator(".cm-abbrev-tip")).toBeVisible();

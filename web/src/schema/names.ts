@@ -69,6 +69,11 @@ function usesOf(model: SchemaModel): Use[] {
   return ordered.filter((use, at) => ordered[at - 1]?.span.from !== use.span.from);
 }
 
+/** Every place the reader took for a name, of any table or column. */
+export function useSpans(model: SchemaModel): Span[] {
+  return usesOf(model).map(({ span }) => span);
+}
+
 /** Every place the note writes a table's name, or the name of one of its columns, whether or not the note defines the table (M22.5). */
 export function usesNamed(model: SchemaModel, table: NameKey, column?: NameKey): Span[] {
   return usesOf(model)

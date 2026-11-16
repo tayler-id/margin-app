@@ -79,6 +79,11 @@ export function lex(source: string, start = 0, end = source.length, ended?: { co
       const found = quoted(source, at, end, '"', false);
       tokens.push({ kind: "quoted", text: source.slice(at + 1, found.closed ? found.end - 1 : found.end).replaceAll('""', '"'), from: at, to: found.end, open: !found.closed });
       at = found.end;
+    } else if (character === "`") {
+      // MySQL writes a name in backticks, and PostgreSQL has no other use for one (M24.393).
+      const found = quoted(source, at, end, "`", false);
+      tokens.push({ kind: "quoted", text: source.slice(at + 1, found.closed ? found.end - 1 : found.end).replaceAll("``", "`"), from: at, to: found.end, open: !found.closed });
+      at = found.end;
     } else if (character === "$" && dollarTag.test(source.slice(at, Math.min(at + 66, end)))) {
       const tag = dollarTag.exec(source.slice(at, Math.min(at + 66, end)))?.[0] ?? "$$";
       const close = source.indexOf(tag, at + tag.length);
