@@ -508,9 +508,15 @@ The notes themselves are a database, as D30 sets out. A ` ```base ` block in a n
 
 **Saved searches.** A base is a saved search. `tag:work` and `status:draft` filter the search field the same way: `tag:` matches a tag and the tags under it, with or without `#`, and `name:value` matches a property whose value, or any item of a list, equals the value with case and accents folded. A quoted value keeps its spaces. `name:` filters only when some note has that property, so `http://x` stays text, and words beside a filter rank what it lets through. Each `.base` file lists by its title under Saved Searches in the folder menu, and choosing one scopes the list to the notes its first view's filter matches, read again on every search so the list follows the notes. The page reads the base, as it holds Margin's one base parser, and a base it cannot read shows no notes. Choosing a folder or All Notes ends it.
 
+### Plugins, macros and hooks (M32)
+
+A plugin is JavaScript in `.margin/plugins/<name>/` with a `manifest.json` that names its version, its main file, and the commands, slash rows and fenced-block languages it adds. Settings lists the folder's plugins under Plugins, and each is off until the user turns it on. Which are on is kept in Margin's Application Support folder for each notes folder, never in the notes folder, so a folder copied from someone else runs nothing by itself. Obsidian keeps its community plugins off by default too, per its plugin security page read on 2026-11-15, but runs them with the app's own access. Margin gives a plugin less. It runs in a hidden frame with `sandbox="allow-scripts"`, served by native from `margin-plugin://<name>/` under a policy with no network, no images and no storage, and it reaches the page by `postMessage` alone. It hears the open note's text or selection when the user runs one of its commands, and the page applies the text it gives back as one undo step. What a plugin draws for a fenced block goes through the preview's sanitizer like any note's HTML. Native takes bridge messages from the editor page's main frame alone.
+
+A macro is a list of palette commands, recorded with Record Macro and kept in `.margin/macros/<name>.json`. It joins the palette and replays its commands in order as one undo step. Hooks in `.margin/hooks.json` run a command on save, whose change goes into that save, and on open only a command that changes no text, so opening a note never writes it.
+
 ### Out of scope for v1
 
-Accounts, a sync service, collaboration, an iPhone app, plugins, encryption, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
+Accounts, a sync service, collaboration, an iPhone app, encryption, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
 
 ## Markdown flavors
 
@@ -798,6 +804,7 @@ Rendering runs on the next animation frame after a change, never on every keystr
 - `margin-file://` serves images and attachments from the notes root only. The handler resolves symlinks and `..`, and refuses any path outside the root. Tests cover traversal, symlinks pointing out of the root, and percent-encoded paths.
 - `WKNavigationDelegate` cancels every navigation except the initial page load and hands links to `NSWorkspace` or to Margin's note opener.
 - Note content never runs script, because DOMPurify strips it before it reaches the DOM and the CSP blocks inline script.
+- A plugin (M32) runs in a sandboxed frame from `margin-plugin://` with no network, images or storage, and native takes bridge messages from the editor page's main frame alone.
 
 ### Release (M30)
 
