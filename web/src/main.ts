@@ -128,6 +128,7 @@ import { insertImageLink } from "./editor/insert-image";
 import { focusMode } from "./editor/focus";
 import { hiddenSyntax } from "./editor/live";
 import { withoutMarks } from "./editor/without-marks";
+import { emojiSource, emojiTab } from "./editor/emoji";
 import { selectionPopover, setFormatBar } from "./editor/popover";
 import { sourceMarks } from "./editor/source-marks";
 import { typewriter } from "./editor/typewriter";
@@ -667,7 +668,7 @@ let userTemplates: readonly Template[] = [];
 let userSnippets: readonly Snippet[] = [];
 
 const completion = autocompletion({
-  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates), () => userSnippets, () => plugins.list()), calcNameSource(), choiceSource, schemaSource()],
+  override: [wikilinkSource(listNotes, () => profiles[activeProfile].includes("wikilinks")), slashSource((name) => profiles[activeProfile].includes(name), () => allTemplates(userTemplates), () => userSnippets, () => plugins.list()), calcNameSource(), choiceSource, schemaSource(), emojiSource(() => profiles[activeProfile].includes("emoji"))],
   icons: false,
   interactionDelay: 0,
   // A list whose source filters its own rows goes stale on each key until the source runs again, so
@@ -724,6 +725,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       images,
       urlPaste,
       completion,
+      emojiTab,
       snippetEngine,
       following,
       hovering,
