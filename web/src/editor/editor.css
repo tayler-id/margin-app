@@ -273,6 +273,13 @@ body {
   display: inline-block;
 }
 
+/* M33.3: the image the caret is on, with Edit Without Marks on, sits on the chosen surface. */
+.cm-line.cm-image-chosen .cm-image {
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--chosen);
+}
+
 /* M33.2: with Edit Without Marks on, a pipe table draws as a grid. Each pipe keeps its width, so the
    columns stay lined up, and draws as a hairline. The line of dashes folds to a hairline's height. */
 /* The highlighter's own span inside the mark gives the glyph its color, so it is cleared too. */

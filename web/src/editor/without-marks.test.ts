@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cursorCharLeft, cursorCharRight, history } from "@codemirror/commands";
+import { cursorCharLeft, cursorCharRight, history, undo } from "@codemirror/commands";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -86,4 +86,38 @@ test("Backspace at the start of a heading or a list item takes its mark away, so
 test("away from any hidden mark, Backspace and Delete are left to the editor", () => {
   const editor = view("plain words", 5);
   expect([deleteBackward(editor), deleteForward(editor)]).toEqual([false, false]);
+});
+
+// M33.3: a line that holds only an image is one place for the caret, on the chosen surface, and
+// Backspace or Delete takes the whole line.
+
+const pictured = "before\n![Cat](cat.png)\nafter";
+
+test("a line that holds only an image is one atom with the line break before it, and one with words is not", () => {
+  const { state, marks } = parsed(pictured);
+  expect(atomsOf(marks, state.doc).map(({ from, to }) => pictured.slice(from, to))).toEqual(["\n![Cat](cat.png)"]);
+  const worded = parsed("![Cat](cat.png) a cat");
+  expect(atomsOf(worded.marks, worded.state.doc).map(({ from, to }) => "![Cat](cat.png) a cat".slice(from, to))).toEqual(["![Cat](cat.png)"]);
+});
+
+test("a caret put at an image line's start goes to its one place, and the image sits on the chosen surface there", () => {
+  const editor = view(pictured, 3);
+  expect(document.querySelectorAll(".cm-line.cm-image-chosen").length).toBe(0);
+  editor.dispatch({ selection: { anchor: 7 } });
+  expect(editor.state.selection.main.head).toBe(22);
+  expect(document.querySelectorAll(".cm-line.cm-image-chosen").length).toBe(1);
+});
+
+test("Backspace or Delete on an image's line takes the line and its line break, as one undo step", () => {
+  const editor = view(pictured, 22);
+  expect(deleteBackward(editor)).toBe(true);
+  expect([editor.state.doc.toString(), editor.state.selection.main.head]).toEqual(["before\nafter", 6]);
+  undo(editor);
+  expect(editor.state.doc.toString()).toBe(pictured);
+  editor.dispatch({ selection: { anchor: 22 } });
+  expect(deleteForward(editor)).toBe(true);
+  expect(editor.state.doc.toString()).toBe("before\nafter");
+  const first = view("![Cat](cat.png)\nafter", 15);
+  expect(deleteBackward(first)).toBe(true);
+  expect(first.state.doc.toString()).toBe("after");
 });
