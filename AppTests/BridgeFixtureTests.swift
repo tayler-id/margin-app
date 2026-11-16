@@ -82,6 +82,7 @@ final class BridgeFixtureTests: XCTestCase {
             "ownTheme": .ownTheme(OwnTheme(css: ":root { --surface: rgb(1, 2, 3); }\n")),
             "snippets": .snippets(SnippetsFile(text: "{\"version\": 1, \"snippets\": [{\"name\": \"Signature\", \"trigger\": \"sig\", \"body\": \"Best\"}]}\n")),
             "schemaConfig": .schemaConfig(SnippetsFile(text: "{\"version\": 1, \"naming\": {\"pk\": \"{table}_pkey\"}}\n")),
+            "hooks": .hooks(SnippetsFile(text: "{\"save\": \"editor.formatDocument\", \"open\": \"editor.unfoldAll\"}\n")),
             "convertDocument": .convertDocument(ConvertDocument(html: "<h1>Trip</h1>\n<p><u>Bring</u> the map.</p>\n")),
             "planSchemaRename": .planSchemaRename(PlanSchemaRename(kind: .column, table: "users", from: "id", to: "user_key", notes: [
                 RenameNote(id: cafe, text: "```sql\nCREATE TABLE users (id uuid);\n```\n"),

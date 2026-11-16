@@ -111,6 +111,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   ownTheme: { type: "ownTheme", css: ":root { --surface: rgb(1, 2, 3); }\n" },
   snippets: { type: "snippets", text: '{"version": 1, "snippets": [{"name": "Signature", "trigger": "sig", "body": "Best"}]}\n' },
   schemaConfig: { type: "schemaConfig", text: '{"version": 1, "naming": {"pk": "{table}_pkey"}}\n' },
+  hooks: { type: "hooks", text: '{"save": "editor.formatDocument", "open": "editor.unfoldAll"}\n' },
   convertDocument: { type: "convertDocument", html: "<h1>Trip</h1>\n<p><u>Bring</u> the map.</p>\n" },
   planSchemaRename: {
     type: "planSchemaRename",
@@ -296,6 +297,13 @@ describe("bridge fixtures", () => {
 });
 
 const row = { id: "native.focusSearch", title: "Find Notes", place: "panel", group: "Note", defaultKeys: [{ key: "l", mods: ["cmd"] }] };
+
+test("a hooks message holds the file's text, why native could not read it, or neither when there is no file", () => {
+  expect(decodeNativeToWeb({ type: "hooks" })).toEqual({ type: "hooks" });
+  expect(decodeNativeToWeb({ type: "hooks", problem: "It is larger than 1 MB." })).toEqual({ type: "hooks", problem: "It is larger than 1 MB." });
+  expect(() => decodeNativeToWeb({ type: "hooks", text: 5 })).toThrow("text must be a string");
+  expect(() => decodeNativeToWeb({ type: "hooks", extra: 1 })).toThrow();
+});
 
 test("a schemaConfig message holds the file's text, why native could not read it, or neither when there is no file", () => {
   expect(decodeNativeToWeb({ type: "schemaConfig" })).toEqual({ type: "schemaConfig" });

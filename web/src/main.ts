@@ -49,7 +49,8 @@ import { urlPaste } from "./editor/paste";
 import { pasteMenu } from "./editor/paste-menu";
 import { connectRichPaste, richPaste } from "./editor/rich-paste";
 import { askInPalette, closePalette, togglePalette } from "./editor/palette";
-import { connectMacros, hasEditorCommand, keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { connectMacros, hasEditorCommand, hookCommand, hookStep, keymapFor, runEditorCommand } from "./editor/shortcuts";
+import { HookRunner, hooksFrom } from "./editor/hooks";
 import { connectTables } from "./editor/table-convert";
 import { connectTemplates } from "./editor/template-commands";
 import { parseSnippet } from "./snippets/parse";
@@ -406,6 +407,15 @@ connectAI({
 function saveNow(): void {
   if (current.id === "" || current.version === current.savedVersion) return;
   const note = current;
+  // M32.7: a plugin's save hook answers later, and the save waits for it. Text typed meanwhile is saved on its own timer.
+  const waiting = hooks.beforeSave(view, true);
+  if (!waiting) return sendSave(note);
+  void waiting.then(() => {
+    if (note === current && note.version !== note.savedVersion) sendSave(note);
+  });
+}
+
+function sendSave(note: Opening): void {
   const { version, savedVersion: before } = note;
   note.savedVersion = version;
   note.inFlight += 1;
@@ -422,6 +432,7 @@ const scheduler = new SaveScheduler(saveNow);
 /** The plugins that are on, each in a sandboxed frame of its own (M32.31). */
 const plugins = new PluginHost(domFrame(document), window);
 connectPluginRunner({ call: (name, kind, id, text) => plugins.call(name, kind, id, text), toast: (text) => showToast(text) });
+const commandTitle = (id: string): string => allCommands().find((command) => command.id === id)?.title ?? id;
 connectMacros({
   save: (commands) => {
     post({ type: "saveMacro", commands })
@@ -433,8 +444,25 @@ connectMacros({
       .catch(() => showToast("Margin could not keep this macro."));
   },
   toast: (text) => showToast(text),
-  titleOf: (id) => allCommands().find((command) => command.id === id)?.title ?? id,
+  titleOf: commandTitle,
 });
+const hooks = new HookRunner({
+  find: (id) => hookCommand(id, commandTitle),
+  step: hookStep,
+  call: (name, id, text) => plugins.call(name, "command", id, text),
+  titleOf: commandTitle,
+  say: (text) => showToast(text),
+});
+
+/** The open hook runs on the note just opened (M32.7). Text it changed went back, so its edits leave nothing to save. */
+function runOpenHook(): void {
+  const { doc } = view.state;
+  const version = current.version;
+  hooks.afterOpen(view);
+  if (!view.state.doc.eq(doc)) return;
+  current.version = version;
+  scheduler.cancel();
+}
 /** The plugin that draws a language in the preview, when one that is on does (M32.5). */
 const blockDrawers = { drawer: (language: string) => plugins.list().find(({ blocks }) => blocks.includes(language))?.name, call: (name: string, kind: "block", id: string, text: string) => plugins.call(name, kind, id, text) };
 const claimedLanguage = (language: string): boolean => blockDrawers.drawer(language) !== undefined;
@@ -1085,7 +1113,9 @@ connect((message: NativeToWeb) => {
       stopRun(view);
       scheduler.cancel();
       // Text typed since native's last flush is still the note before's, so it goes back for native to write (M10-P2-2).
-      const left = current.id !== "" && current.id !== message.id && current.version !== current.savedVersion ? { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString(), ...record() } : null;
+      const leaving = current.id !== "" && current.id !== message.id && current.version !== current.savedVersion;
+      if (leaving) hooks.beforeSave(view, false);
+      const left = leaving ? { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString(), ...record() } : null;
       if (current.id !== "") states.set(current.id, view.state);
       current = { id: message.id, epoch: message.epoch, version: 0, savedVersion: 0, inFlight: 0 };
       tabRow.opened(message.id);
@@ -1118,6 +1148,7 @@ connect((message: NativeToWeb) => {
         effects: [setSearchTerms.of(terms), EditorView.scrollIntoView(head, { y: "center" })],
         ...(first && !message.selection ? { selection: EditorSelection.cursor(head) } : {}),
       });
+      runOpenHook();
       scrollSync.alignAfterRender();
       schedulePreview();
       return left;
@@ -1125,6 +1156,7 @@ connect((message: NativeToWeb) => {
     case "flush": {
       scheduler.cancel();
       if (current.id === "" || current.version === current.savedVersion) return null;
+      hooks.beforeSave(view, false);
       // A report for the flush this one replaces would be ignored, so it no longer counts.
       if (flushed) flushed.note.inFlight -= 1;
       flushed = { note: current, version: current.version, before: current.savedVersion };
@@ -1145,6 +1177,7 @@ connect((message: NativeToWeb) => {
       if (message.id !== current.id) return null;
       scheduler.cancel();
       // Text typed since the last save goes back with the reply, so native can write it before the note leaves.
+      if (current.version !== current.savedVersion) hooks.beforeSave(view, false);
       const unsaved = current.version === current.savedVersion ? null : { id: current.id, epoch: current.epoch, version: current.version, text: view.state.doc.toString(), ...record() };
       // Undo brings the note back from the Trash with the same text, so its undo history waits here.
       states.set(current.id, view.state);
@@ -1270,6 +1303,9 @@ connect((message: NativeToWeb) => {
       return null;
     case "macros":
       setMacros(message.list);
+      return null;
+    case "hooks":
+      hooks.set(hooksFrom(message));
       return null;
     case "setPlugins": {
       const drawnBefore = drawnLanguages();

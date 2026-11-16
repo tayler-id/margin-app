@@ -58,6 +58,7 @@ import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 import { pluginCommandOf, runPluginCommand } from "../plugins/commands";
 import { macroOf, recordRun, runMacro, startRecording, stopRecording } from "./macros";
+import type { HookCommand } from "./hooks";
 
 export interface Shortcut {
   /** The CodeMirror key name the keymap binds. Rows without one describe a mouse action or a typed trigger. */
@@ -272,6 +273,21 @@ function findRun(id: string): Pick<Shortcut, "run" | "preventDefault"> | undefin
       return true;
     },
   };
+}
+
+/** What a hook names (M32.7): a plugin's command, a macro's commands, or a row of the table as one step. AI rows answer later and the recorder keeps no text, so neither is a hook. */
+export function hookCommand(id: string, titleOf: (id: string) => string): HookCommand | { problem: string } {
+  const plugin = pluginCommandOf(id);
+  if (plugin) return { plugin };
+  if (id === aiMenuId || id.startsWith("ai.") || id === "macro.record" || id === "macro.stop") return { problem: `${titleOf(id)} cannot run as a hook.` };
+  const macro = macroOf(id, macroList());
+  if (macro) return { steps: macro.commands };
+  return findRun(id)?.run ? { steps: [id] } : { problem: `Margin has no command ${id}.` };
+}
+
+/** One step of a hook, run as the palette runs it but never kept by Record Macro. A step naming a macro does nothing, so no macro runs itself. */
+export function hookStep(id: string, view: EditorView): boolean {
+  return !id.startsWith("macro.") && (findRun(id)?.run?.(view) ?? false);
 }
 
 /** Runs a row of the table from the palette. */

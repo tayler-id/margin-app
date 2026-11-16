@@ -264,6 +264,7 @@ import OSLog
                 await model.sendTemplates(reloaded: true)
                 await model.sendSnippets(reloaded: true)
                 await model.sendSchemaConfig(reloaded: true)
+                await model.sendHooks(reloaded: true)
                 await model.sendOwnTheme(reloaded: true)
                 await self?.sendAIState()
                 await self?.sendPlugins()
@@ -296,6 +297,7 @@ import OSLog
             await model.sendTemplates()
             await model.sendSnippets()
             await model.sendSchemaConfig()
+            await model.sendHooks()
             await self?.sendAIState()
             await model.loadBindings()
             if let file = model.bindingsFile {

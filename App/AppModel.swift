@@ -1226,6 +1226,25 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var readSchemaFile: @Sendable (URL) -> SnippetsFile = NoteSchemaFile.read
     private var schemaReads = 0
 
+    /// The hooks file the page holds. The same one is not sent twice, as with the snippets file.
+    private var hooksSent = SnippetsFile()
+    var readHooksFile: @Sendable (URL) -> SnippetsFile = NoteHooks.read
+    private var hookReads = 0
+
+    /// The folder's `.margin/hooks.json`, for the page to read and run (M32.7). A page that just reloaded holds none.
+    func sendHooks(reloaded: Bool = false) async {
+        if reloaded { hooksSent = SnippetsFile() }
+        hookReads += 1
+        let mine = hookReads
+        var file = SnippetsFile()
+        let read = readHooksFile
+        if let folder { file = await Task.detached { read(folder) }.value }
+        // A read that began before a later one holds older text, whichever finishes first.
+        guard mine == hookReads, file != hooksSent else { return }
+        hooksSent = file
+        _ = try? await editor.send(.hooks(file))
+    }
+
     /// The folder's `.margin/schema.json`, for the page to read. A page that just reloaded holds none.
     func sendSchemaConfig(reloaded: Bool = false) async {
         if reloaded { schemaSent = SnippetsFile() }
@@ -2271,6 +2290,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 if events.rescan || marginMoved || templatesTouched { await self?.sendTemplates() }
                 if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSnippets.file)") }) { await self?.sendSnippets() }
                 if events.rescan || marginMoved || events.paths.contains(where: { $0.hasSuffix("/\(NoteSchemaFile.file)") }) { await self?.sendSchemaConfig() }
+                if events.rescan || marginMoved || NoteHooks.touched(events.paths) { await self?.sendHooks() }
                 if events.rescan || marginMoved || OwnThemes.touched(events.paths) { await self?.sendOwnTheme() }
                 if events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") }) { self?.startSemanticIndex() }
             }
@@ -2870,6 +2890,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         await sendTemplates()
         await sendSnippets()
         await sendSchemaConfig()
+        await sendHooks()
         await sendOwnTheme()
         do {
             let scanned = try await store.scan()

@@ -729,6 +729,7 @@ enum NativeToWeb: Equatable, Sendable {
     case snippets(SnippetsFile)
     case ownTheme(OwnTheme)
     case schemaConfig(SnippetsFile)
+    case hooks(SnippetsFile)
     case showAuthorship(ShowAuthorship)
     case agentProposals(AgentProposals)
     case bindings(Bindings)
@@ -1189,6 +1190,7 @@ extension NativeToWeb: Codable {
         case "snippets": self = .snippets(try SnippetsFile(from: decoder))
         case "ownTheme": self = .ownTheme(try OwnTheme(from: decoder))
         case "schemaConfig": self = .schemaConfig(try SnippetsFile(from: decoder))
+        case "hooks": self = .hooks(try SnippetsFile(from: decoder))
         case "planSchemaRename": self = .planSchemaRename(try PlanSchemaRename(from: decoder))
         case "convertDocument": self = .convertDocument(try ConvertDocument(from: decoder))
         case "showAuthorship": self = .showAuthorship(try ShowAuthorship(from: decoder))
@@ -1277,6 +1279,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .schemaConfig(let payload):
             try container.encode("schemaConfig", forKey: .type)
+            try payload.encode(to: encoder)
+        case .hooks(let payload):
+            try container.encode("hooks", forKey: .type)
             try payload.encode(to: encoder)
         case .planSchemaRename(let payload):
             try container.encode("planSchemaRename", forKey: .type)

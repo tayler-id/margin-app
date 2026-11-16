@@ -274,6 +274,8 @@ export type NativeToWeb =
   | { type: "ownTheme"; css: string }
   /** `.margin/schema.json`, the same way: its text, or why native could not read it, or neither (M21.3). */
   | { type: "schemaConfig"; text?: string; problem?: string }
+  /** `.margin/hooks.json`, the same way, for the commands that run on save and on open (M32.7). */
+  | { type: "hooks"; text?: string; problem?: string }
   // M22.5: native asks for the edits that rename a table or a column in the notes it read. The reply is { edits: RenameEdits[] }.
   | { type: "planSchemaRename"; kind: "table" | "column"; table: string; from: string; to: string; notes: { id: NoteId; text: string }[] }
   /** A document native read for import, as HTML. The page answers with its Markdown and what that could not hold (M24.10). */
@@ -741,8 +743,9 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "ownTheme":
       return r.done({ type, css: r.string("css") });
     case "snippets":
-    case "schemaConfig": {
-      const decoded: Extract<NativeToWeb, { type: "snippets" | "schemaConfig" }> = { type };
+    case "schemaConfig":
+    case "hooks": {
+      const decoded: Extract<NativeToWeb, { type: "snippets" | "schemaConfig" | "hooks" }> = { type };
       if (r.has("text")) decoded.text = r.string("text");
       if (r.has("problem")) decoded.problem = r.string("problem");
       return r.done(decoded);
