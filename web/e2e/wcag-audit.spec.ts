@@ -81,6 +81,31 @@ for (const scheme of ["light", "dark"] as const) {
   }
 }
 
+// Issue #11: the showcase has no code comment, so their grey was never read. A comment is text too.
+const commented = ["# Code", "", "```js", "// The total, before tax", "const total = sum(1, 2); /* in dollars */", "```", ""].join("\n");
+for (const theme of ["standard", "sepia"]) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const mode of ["edit", "preview"] as const) {
+      test(`code comments, ${theme}, ${mode}, ${scheme}: every run of text meets WCAG 2.2 AA`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme, contrast: "no-preference" });
+        await page.setViewportSize({ width: 760, height: 900 });
+        await openEditorPage(page);
+        await receive(page, { type: "setSettings", settings: { ...settings, theme } });
+        await receive(page, { type: "openDocument", id: "Code.md", epoch: 1, text: commented, profile: "all", selection: { anchor: 0, head: 0 } });
+        if (mode === "preview") {
+          await receive(page, { type: "setMode", mode: "preview" });
+          await expect(page.locator(".panes > .preview pre.shiki span", { hasText: "The total" }).first()).toBeVisible();
+        } else {
+          await expect(page.locator(".cm-content span", { hasText: "The total" }).first()).toBeVisible();
+        }
+        const runs = await textRuns(page);
+        expect(runs.some((run) => run.label.includes("The total")), "the audit reads the comment").toBe(true);
+        expect(shortRuns(runs, scheme), "text under its contrast").toEqual([]);
+      });
+    }
+  }
+}
+
 for (const scheme of ["light", "dark"] as const) {
   for (const [state, enter] of Object.entries(states)) {
     test(`${state}, ${scheme}: every run of text and every target meets WCAG 2.2 AA`, async ({ page }) => {
