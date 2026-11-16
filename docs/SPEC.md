@@ -799,6 +799,10 @@ Rendering runs on the next animation frame after a change, never on every keystr
 - `WKNavigationDelegate` cancels every navigation except the initial page load and hands links to `NSWorkspace` or to Margin's note opener.
 - Note content never runs script, because DOMPurify strips it before it reaches the DOM and the CSP blocks inline script.
 
+### Release (M30)
+
+Margin ships outside the App Store as a zip and a Homebrew cask. `make release` signs the Release build with Developer ID and the hardened runtime, and `tools/release-check.sh` checks the signature by codesign's own exit status. `make package` writes `build/release/Margin-<version>.zip` with `ditto`, which keeps the bundle's symlinks and signature, beside its SHA-256, and checks a copy unpacked from it with the same release check. `make notarize` sends the zip to Apple's notary service with the `margin-notary` keychain profile the owner stores once, staples the ticket to the app, writes the zip again and checks it with `spctl`. `make cask` writes the cask for the owner's tap, `taylerramsay/homebrew-margin`: the version, the release's URL and checksum, macOS 26 or later, the app, the `margin` helper on `PATH`, and a `zap` of Margin's Application Support folder. People install it with `brew install --cask taylerramsay/margin/margin`, and `brew upgrade` brings a new version, so Margin itself never asks the network for one. The loop never pushes, so the owner publishes each release and the tap.
+
 ### Panel behavior
 
 - `NSPanel` subclass with `canBecomeKey` true, style `.nonactivatingPanel` plus resizable borders, `collectionBehavior` `[.canJoinAllSpaces, .fullScreenAuxiliary]`, level above normal windows.
