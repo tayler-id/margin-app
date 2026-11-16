@@ -2,6 +2,14 @@
 
 Each version Margin has published, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
 
+## 0.1.8, 2026-11-16
+
+### New
+
+- **Margin opens as a window.** ⌃⌥N, the menu bar icon, the Dock, Applications and Finder open Margin's window in the middle of the screen, and it stays open until you click its close button or press ⌘W. A click elsewhere or Esc leaves it open. While it is in front, Margin's menus show in the menu bar. A launch at login opens no window.
+- **The version and a purple Update button in the title bar.** The right end of the title bar shows the version you have. When a new version is ready, a purple Update to button beside it shows what changed and installs it.
+- **Keep on Top.** Press ⌃⌘P, click the pin glyph or choose Keep on Top in the Window menu to keep the window above other apps' windows.
+
 ## 0.1.7, 2026-11-16
 
 ### New
