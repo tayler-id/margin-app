@@ -97,6 +97,21 @@ import SwiftUI
         onNoteMenuChange(menu)
     }
 
+    private(set) var plugins: [PluginListing] = []
+    private(set) var pluginsOn: Set<String> = []
+    private(set) var pluginProblem: String?
+    @ObservationIgnored var onSetPlugin: (String, Bool) -> Void = { _, _ in }
+
+    func show(plugins list: [PluginListing], on: Set<String>, problem: String?) {
+        plugins = list
+        pluginsOn = on
+        pluginProblem = problem
+    }
+
+    func setPlugin(_ name: String, on: Bool) {
+        onSetPlugin(name, on)
+    }
+
     func show(connections list: [Connection], problem: String?) {
         connections = list
         databaseProblem = problem
@@ -487,7 +502,7 @@ struct SettingsView: View {
         Binding(get: { model.editor[keyPath: path] }, set: { model.change(make($0)) })
     }
 
-    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", menus = "Menus", ai = "AI", agents = "Agents", databases = "Databases" }
+    private enum Pane: String, CaseIterable { case general = "General", shortcuts = "Shortcuts", menus = "Menus", ai = "AI", agents = "Agents", databases = "Databases", plugins = "Plugins" }
     @State private var pane = Pane.general
 
     var body: some View {
@@ -507,6 +522,7 @@ struct SettingsView: View {
             case .ai: AIPane(model: model)
             case .agents: AgentsPane(model: model)
             case .databases: DatabasesPane(model: model)
+            case .plugins: PluginsPane(model: model)
             }
         }
         .tint(Color(nsColor: .labelColor))

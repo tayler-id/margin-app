@@ -232,6 +232,30 @@ final class SettingsUITests: XCTestCase {
         keep(settings, "settings-agents")
     }
 
+    /// M32.2: the Plugins tab lists the folder's plugins, each off, turns a sound one on, and cannot
+    /// turn on one whose manifest does not read.
+    @MainActor
+    func testThePluginsPaneListsAndTurnsOnAPlugin() throws {
+        let manifest = #"{"name": "wordcount", "version": "1.2.0", "main": "main.js", "commands": [{"id": "count", "title": "Count Words"}]}"#
+        let app = try launchMargin(notes: [
+            (path: "Plan.md", text: "word\n", modified: Date()),
+            (path: ".margin/plugins/wordcount/manifest.json", text: manifest, modified: Date()),
+            (path: ".margin/plugins/wordcount/main.js", text: "export {};\n", modified: Date()),
+            (path: ".margin/plugins/broken/manifest.json", text: "{", modified: Date()),
+        ])
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+        let settings = openSettings(app)
+        settings.radioButtons["Plugins"].click()
+        let toggle = settings.descendants(matching: .any)["Plugin-wordcount"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "the Plugins tab lists wordcount")
+        XCTAssertEqual(toggle.value as? Int, 0, "a plugin starts off")
+        toggle.click()
+        XCTAssertEqual(toggle.value as? Int, 1, "the switch turned on")
+        XCTAssertFalse(settings.descendants(matching: .any)["Plugin-broken"].firstMatch.isEnabled, "a plugin whose manifest does not read cannot be turned on")
+        keep(settings, "settings-plugins")
+    }
+
     /// SPEC "Databases": a SQLite connection is added from the Databases tab, and Test reaches the file.
     @MainActor
     func testADatabaseConnectionIsAddedAndTested() throws {

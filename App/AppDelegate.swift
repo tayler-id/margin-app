@@ -22,6 +22,7 @@ import OSLog
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
     private let settingsWindow = SettingsWindow(model: SettingsModel())
+    private let pluginSwitches: PluginSwitches
     private var firstRunView: FirstRunView?
     #if DEBUG || PERF_PROBES
     private let launchOptions = LaunchOptions(arguments: CommandLine.arguments)
@@ -65,6 +66,7 @@ import OSLog
         model = AppModel(editor: editor, settings: settings)
         // Isolated runs, tests among them, keep pins in memory and never touch the user's pins.json.
         model.pins = PinStore(file: isolated ? nil : PinStore.standardFile)
+        pluginSwitches = PluginSwitches.forRun(isolated: isolated)
         model.layouts = LayoutStore(file: isolated ? nil : LayoutStore.standardFile)
         // An isolated run gets a file of its own, so the Shortcuts pane works in the e2e suite.
         model.bindingsFile = isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/keybindings.json") : KeyBindingsFile.standardFile
@@ -272,6 +274,7 @@ import OSLog
         connectAI()
         settingsWindow.model.onShortcutChange = { [model] id, change in Task { await model.changeShortcut(id, change) } }
         settingsWindow.model.onResetShortcuts = { [model] in Task { await model.resetShortcuts() } }
+        settingsWindow.model.onSetPlugin = { [weak self] name, on in self?.setPlugin(name, on: on) }
         settingsWindow.model.show(formatBar: settings.formatBar)
         settingsWindow.model.show(noteMenu: settings.noteMenu)
         settingsWindow.model.onNoteMenuChange = { [weak self] menu in
@@ -370,10 +373,11 @@ import OSLog
         list.onEmptyFolder = { [weak self] empty in self?.showEmptyFolder(empty) }
         if !sleepGate.register() { Logger(subsystem: "com.tayler.margin", category: "model").error("could not register for sleep notifications") }
         model.onNeedsFolder = { [weak self] suggested in self?.askForFolder(suggesting: suggested) }
-        model.onFolderReady = { [panel, editor, model, settingsWindow] in
+        model.onFolderReady = { [weak self, panel, editor, model, settingsWindow] in
             editor.notesRoot = model.folder
             settingsWindow.model.folder = model.folder
             settingsWindow.model.folderProblem = nil
+            self?.showPlugins()
             panel.showEditor()
         }
         settingsWindow.model.chooseFolder = { [weak self] in
@@ -821,7 +825,26 @@ import OSLog
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
         settingsWindow.model.show(semanticSearch: settings.semanticSearch)
+        showPlugins()
         settingsWindow.show()
+    }
+
+    /// Lists the notes folder's plugins in Settings, with which are on (M32.2).
+    private func showPlugins(problem: String? = nil) {
+        guard let root = model.folder else { return settingsWindow.model.show(plugins: [], on: [], problem: problem) }
+        settingsWindow.model.show(plugins: PluginFolder.list(in: root), on: pluginSwitches.on(in: root), problem: problem)
+    }
+
+    private func setPlugin(_ name: String, on: Bool) {
+        guard let root = model.folder else { return showPlugins(problem: "Choose a notes folder first.") }
+        do {
+            try pluginSwitches.set(name, on: on, in: root)
+            showPlugins()
+        } catch let refusal as PluginSwitches.Refusal {
+            showPlugins(problem: refusal.reason)
+        } catch {
+            showPlugins(problem: "Margin could not save the change. \(error.localizedDescription)")
+        }
     }
 
     /// ⌘W closes the window in front: Settings when it is, or else the panel.
