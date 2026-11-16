@@ -1,4 +1,5 @@
 import { calcTopics, type CalcExample, expected } from "../calc/fixtures";
+import { emmetFixtures, type EmmetFixture } from "../emmet/fixtures";
 import { abbrevFixtures } from "../schema/abbrev-fixtures";
 
 /** One line of a cheat sheet: what is typed, what Margin gives, and a word about it. */
@@ -23,14 +24,24 @@ function varies(example: CalcExample): string | undefined {
   return undefined;
 }
 
+export type CheatKind = "schema" | "math" | "emmet";
+
+const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "HTML", jsx: "JSX and TSX", css: "CSS" };
+
 /**
  * The owner's cheat sheets (2026-11-15), built from the fixtures the tests assert: every
- * abbreviation rule with its SQL, and every math line the reference apps publish with Margin's
- * answer, so a sheet shows only what Margin does.
+ * abbreviation rule with its SQL, every Emmet example with the text Tab gives, and every math
+ * line the reference apps publish with Margin's answer, so a sheet shows only what Margin does.
  */
-export function cheatSections(kind: "schema" | "math"): CheatSection[] {
+export function cheatSections(kind: CheatKind): CheatSection[] {
   if (kind === "schema") {
     return [{ title: "Abbreviations", rows: abbrevFixtures.map(({ rule, abbreviation, sql }) => ({ said: abbreviation, gives: sql, note: plainText(rule) })) }];
+  }
+  if (kind === "emmet") {
+    return Object.entries(emmetSections).map(([fence, title]) => ({
+      title,
+      rows: emmetFixtures.filter((fixture) => fixture.fence === fence).map(({ abbreviation, gives, note }) => ({ said: abbreviation, gives, note })),
+    }));
   }
   return calcTopics
     .map(({ topic, examples }) => ({
@@ -67,17 +78,18 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
-const titles = { schema: "Schema Abbreviations", math: "Math" } as const;
+const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations" } as const;
 const hints = {
   schema: "Nothing needs setting up. Type one on a line of a ```sql block and press Tab, and ⌘Z brings the abbreviation back.",
   math: "Type one line at a time in a ```calc block or a note with calc: true. The answer shows at the right.",
+  emmet: "Type one in a ```html or ```css block and press Tab. Tab then steps through the empty places, and ⌘Z brings the abbreviation back.",
 } as const;
 
 /**
  * Shows a cheat sheet over the panel, as ⌘/ shows Keyboard Shortcuts, with a filter. Esc, Done
  * and a click outside close it, and `restore` puts focus back.
  */
-export function showCheatSheet(kind: "schema" | "math", restore: () => void): void {
+export function showCheatSheet(kind: CheatKind, restore: () => void): void {
   open?.close();
   const sections = cheatSections(kind);
   const backdrop = element("div", "sheet-backdrop");
@@ -105,9 +117,9 @@ export function showCheatSheet(kind: "schema" | "math", restore: () => void): vo
       const part = element("section", "");
       part.append(element("h3", "", section.title));
       for (const row of section.rows) {
-        const line = element("div", kind === "schema" ? "cheat-row cheat-block" : "cheat-row");
+        const line = element("div", kind === "math" ? "cheat-row" : "cheat-row cheat-block");
         line.append(element("code", "cheat-said", row.said));
-        if (row.gives) line.append(element(kind === "schema" ? "pre" : "span", "cheat-gives", row.gives));
+        if (row.gives) line.append(element(kind === "math" ? "span" : "pre", "cheat-gives", row.gives));
         if (row.note) line.append(element("span", "cheat-note", row.note));
         part.append(line);
       }

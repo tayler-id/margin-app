@@ -35,3 +35,15 @@ test("the filter keeps the rows that hold every word, in any part, and drops emp
   expect(filterCheat(cheatSections("math"), "zzzz qqqq")).toEqual([]);
   expect(filterCheat(cheatSections("math"), "  ").length).toBe(cheatSections("math").length);
 });
+
+test("the HTML and CSS sheet lists each Emmet example by language with the text Tab gives", () => {
+  const sections = cheatSections("emmet");
+  expect(sections.map((section) => section.title)).toEqual(["HTML", "JSX and TSX", "CSS"]);
+  expect(sections[0]?.rows[0]).toEqual({ said: "ul>li*3", gives: "<ul>\n  <li></li>\n  <li></li>\n  <li></li>\n</ul>", note: "A > puts the next element inside, and * repeats it." });
+  expect(sections[1]?.rows).toEqual([{ said: "<div.card", gives: '<div className="card"></div>', note: "In a jsx or tsx block, start with <, so Tab after a word of JavaScript still types a tab." }]);
+  expect(sections[2]?.rows.slice(0, 2)).toEqual([
+    { said: "m10", gives: "margin: 10px;", note: "Letters name the property, and a number is its value in pixels." },
+    { said: "p10-20", gives: "padding: 10px 20px;", note: "A hyphen starts the next value." },
+  ]);
+  expect(filterCheat(sections, "flex").flatMap((section) => section.rows.map((row) => row.said))).toEqual(["df"]);
+});

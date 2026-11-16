@@ -2198,8 +2198,10 @@ pre.cheat-gives {
   color: var(--secondary-label);
 }
 
-/* The schema sheet's one section takes the sheet's whole width, and its SQL reads at full length. */
-.cheat-sheet.cheat-schema .sheet-body {
+/* The schema sheet's one section takes the sheet's whole width, and its SQL reads at full length,
+   as do the Emmet sheet's HTML and CSS. */
+.cheat-sheet.cheat-schema .sheet-body,
+.cheat-sheet.cheat-emmet .sheet-body {
   columns: auto;
 }
 

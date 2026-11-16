@@ -28,6 +28,27 @@ To take the fences off a block, put the caret inside it and press ⇧⌘K.
 
 Margin writes the name on the opening fence and keeps anything after it, such as a title. If the caret is not in a block, Margin says "Put the caret in a fenced code block to set its language."
 
+## Expand HTML and CSS abbreviations
+
+In Margin 0.1.6 and later, Tab expands an Emmet abbreviation, the shorthand many code editors take, in a block whose language is html, htm, xml, svg or vue, or css, scss, less or sass.
+
+1. Type the abbreviation inside the block, such as `ul>li*3`.
+2. Press Tab. Margin puts the HTML or CSS in its place, with the caret in the first empty spot.
+3. Type there, then press Tab to go to the next empty spot. After the last one, Tab types a tab again. Esc stops sooner.
+
+One ⌘Z brings the abbreviation back as you typed it. Tab with no abbreviation before the caret types a tab, as before, and Tab in prose, a sql block or a calc block never expands one. In a jsx or tsx block, start the abbreviation with `<`, as in `<div.card`, so Tab after a word of JavaScript still types a tab.
+
+| You type | Tab gives |
+| --- | --- |
+| `ul>li*3` | A `ul` holding three empty `li` items, one to a line |
+| `div.card>h2+p` | `<div class="card">` holding an `h2` and a `p` |
+| `a[href=#]` | `<a href="#"></a>`, with the caret inside the link |
+| `m10` | `margin: 10px;` |
+| `p10-20` | `padding: 10px 20px;` |
+| `df` | `display: flex;` |
+
+To see every form with what Tab gives, press ⇧⌘P and choose HTML and CSS Abbreviations Cheat Sheet.
+
 ## Copy code from the preview
 
 In the preview, each code block has a row above it with its language and a Copy button. Click Copy to put the block's text on the clipboard, as written. The button reads Copied for a moment. [Exports and print](export.md) leave this row out.

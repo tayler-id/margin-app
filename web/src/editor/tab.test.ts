@@ -43,9 +43,9 @@ function press(command: Command, state: EditorState): { took: boolean; text: str
 /** The rows that would take the key in this state if each were asked alone. */
 const applying = (rows: readonly TabRow[], state: EditorState): string[] => rows.filter((row) => row.applies(state)).map((row) => row.name);
 
-const order = ["snippetField", "schemaAbbreviation", "tableCell", "listItem", "selectedLines", "typeTab"];
+const order = ["snippetField", "schemaAbbreviation", "emmetAbbreviation", "tableCell", "listItem", "selectedLines", "typeTab"];
 
-test("Tab and Shift-Tab ask the same six rows in one order", () => {
+test("Tab and Shift-Tab ask the same seven rows in one order", () => {
   expect(tabRows.map((row) => row.name)).toEqual(order);
   expect(shiftTabRows.map((row) => row.name)).toEqual(order);
 });
@@ -193,4 +193,39 @@ test("a read-only note has no row for either key, and its text stays", () => {
     expect(press(tab, state)).toEqual({ took: false, text: before });
     expect(press(shiftTab, state)).toEqual({ took: false, text: before });
   }
+});
+
+const html = (inside: string): string => "```html\n" + inside + "\n```";
+const css = (inside: string): string => "```css\n" + inside + "\n```";
+
+test("in an html block an Emmet abbreviation takes Tab, and Tab then steps its empty places", () => {
+  const state = note(html("ul>li*3§"), false, withBuiltins());
+  expect(applying(tabRows, state)).toEqual(["emmetAbbreviation", "typeTab"]);
+  expect(press(tab, state)).toEqual({ took: true, text: html("<ul>\n  <li>§</li>\n  <li></li>\n  <li></li>\n</ul>") });
+  const expanded = after(tab, state);
+  expect(applying(tabRows, expanded)).toEqual(["snippetField", "typeTab"]);
+  expect(press(tab, expanded).text).toBe(html("<ul>\n  <li></li>\n  <li>§</li>\n  <li></li>\n</ul>"));
+  expect(press(tab, note(html('<p class="lead">div.card>h2+p§'), false, withBuiltins())).text).toBe(html('<p class="lead"><div class="card">\n  <h2>§</h2>\n  <p></p>\n</div>'));
+});
+
+test("in a css block Tab expands m10 and df, and an indented abbreviation keeps its line's indent", () => {
+  expect(press(tab, note(css("a {\n  m10§\n}"), false, withBuiltins()))).toEqual({ took: true, text: css("a {\n  margin: 10px;§\n}") });
+  expect(press(tab, note(css("  df§"), false, withBuiltins()))).toEqual({ took: true, text: css("  display: flex;§") });
+  expect(press(tab, note(html("<div>\n  ul>li*2§\n</div>"), false, withBuiltins())).text).toBe(html("<div>\n  <ul>\n    <li>§</li>\n    <li></li>\n  </ul>\n</div>"));
+});
+
+test("Tab expands no Emmet in prose, front matter, inline code, a sql, calc or js block, or on a fence's own line", () => {
+  const places = ["ul>li*3§", "---\ntitle: ul>li*3§\n---\n", "Some `ul>li*3§` code", "```sql\nul>li*3§\n```", "```calc\ndf§\n```", "```js\nul>li*3§\n```", "```html ul>li*3§\n\n```", "```\nul>li*3§\n```"];
+  for (const text of places) expect(applying(tabRows, note(text, false, withBuiltins())), text).toEqual(["typeTab"]);
+  expect(press(tab, note("```sql\nul>li*3§\n```", false, withBuiltins()))).toEqual({ took: true, text: "```sql\nul>li*3\t§\n```" });
+  expect(press(tab, note("- a\n- ul>li*3§", false, withBuiltins()))).toEqual({ took: true, text: "- a\n  - ul>li*3§" });
+});
+
+test("in an html block Tab with no abbreviation before the caret types a tab, and Shift-Tab expands nothing", () => {
+  for (const before of ["<div>§", "  §", "§", "</ul>§"]) expect(press(tab, note(html(before), false, withBuiltins())), before).toEqual({ took: true, text: html(before.replace("§", "\t§")) });
+  const state = note(html("ul>li*3§"), false, withBuiltins());
+  expect(applying(shiftTabRows, state)).toEqual(["typeTab"]);
+  expect(press(shiftTab, state)).toEqual({ took: true, text: html("ul>li*3§") });
+  const picked = state.update({ selection: EditorSelection.range(state.selection.main.head - 2, state.selection.main.head) }).state;
+  expect(applying(tabRows, picked)).toEqual(["typeTab"]);
 });

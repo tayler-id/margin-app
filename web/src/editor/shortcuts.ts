@@ -120,6 +120,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.outline": { run: openOutline },
   "editor.cheatSheetSchema": { run: (view) => (showCheatSheet("schema", () => view.focus()), true) },
   "editor.cheatSheetMath": { run: (view) => (showCheatSheet("math", () => view.focus()), true) },
+  "editor.cheatSheetEmmet": { run: (view) => (showCheatSheet("emmet", () => view.focus()), true) },
   "editor.addFrontMatter": {
     run: (view) => {
       const place = frontMatterPlace(view.state.doc.toString());

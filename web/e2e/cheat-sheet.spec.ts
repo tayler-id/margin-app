@@ -28,3 +28,21 @@ test("the math sheet lists lines by topic with their answers", async ({ page }) 
   await expect(row.locator(".cheat-said")).toHaveText("10% of 200");
   await expect(row.locator(".cheat-gives")).toHaveText("20");
 });
+
+test("the HTML and CSS sheet lists Emmet examples by language, and the filter finds display: flex", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Sheet.md", epoch: 1, text: "Words\n", profile: "all", selection: { anchor: 0, head: 0 } });
+  await receive(page, { type: "runCommand", name: "editor.cheatSheetEmmet" });
+  const sheet = page.getByRole("dialog", { name: "HTML and CSS Abbreviations Cheat Sheet" });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator("h3")).toHaveText(["HTML", "JSX and TSX", "CSS"]);
+  await expect(sheet.locator(".cheat-said").first()).toHaveText("ul>li*3");
+  await sheet.getByRole("searchbox", { name: "Filter" }).fill("flex");
+  const row = sheet.locator(".cheat-row");
+  await expect(row).toHaveCount(1);
+  await expect(row.locator(".cheat-said")).toHaveText("df");
+  await expect(row.locator(".cheat-gives")).toHaveText("display: flex;");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page.locator(".cm-content")).toBeFocused();
+});
