@@ -1,6 +1,9 @@
 import { calcTopics, type CalcExample, expected } from "../calc/fixtures";
 import { emmetFixtures, type EmmetFixture } from "../emmet/fixtures";
+import { chordCaps } from "../commands/keys";
+import { editorCommands } from "../commands/table";
 import { abbrevFixtures } from "../schema/abbrev-fixtures";
+import { markdownSections } from "./markdown-cheat";
 
 /** One line of a cheat sheet: what is typed, what Margin gives, and a word about it. */
 export interface CheatRow {
@@ -24,7 +27,7 @@ function varies(example: CalcExample): string | undefined {
   return undefined;
 }
 
-export type CheatKind = "schema" | "math" | "emmet";
+export type CheatKind = "schema" | "math" | "emmet" | "markdown";
 
 const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "HTML", jsx: "JSX and TSX", css: "CSS" };
 
@@ -36,6 +39,16 @@ const emmetSections: Readonly<Record<EmmetFixture["fence"], string>> = { html: "
 export function cheatSections(kind: CheatKind): CheatSection[] {
   if (kind === "schema") {
     return [{ title: "Abbreviations", rows: abbrevFixtures.map(({ rule, abbreviation, sql }) => ({ said: abbreviation, gives: sql, note: plainText(rule) })) }];
+  }
+  if (kind === "markdown") {
+    const keys = new Map(editorCommands.map(({ id, defaultKeys: [chord] }) => [id as string, chord]));
+    return markdownSections.map(({ title, rows }) => ({
+      title,
+      rows: rows.map(({ said, gives, command }) => {
+        const chord = command === undefined ? undefined : keys.get(command);
+        return { said, gives: chord ? `${gives}, also ${chordCaps(chord).join("")}` : gives };
+      }),
+    }));
   }
   if (kind === "emmet") {
     return Object.entries(emmetSections).map(([fence, title]) => ({
@@ -78,11 +91,12 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
-const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations" } as const;
+const titles = { schema: "Schema Abbreviations", math: "Math", emmet: "HTML and CSS Abbreviations", markdown: "Markdown" } as const;
 const hints = {
   schema: "Nothing needs setting up. Type one on a line of a ```sql block and press Tab, and ⌘Z brings the abbreviation back.",
   math: "Type one line at a time in a ```calc block or a note with calc: true. The answer shows at the right.",
   emmet: "Type one in a ```html or ```css block and press Tab. Tab then steps through the empty places, and ⌘Z brings the abbreviation back.",
+  markdown: "Type these anywhere in a note. The preview, ⌘2 or ⌘3, shows what they make.",
 } as const;
 
 /**
@@ -117,9 +131,9 @@ export function showCheatSheet(kind: CheatKind, restore: () => void): void {
       const part = element("section", "");
       part.append(element("h3", "", section.title));
       for (const row of section.rows) {
-        const line = element("div", kind === "math" ? "cheat-row" : "cheat-row cheat-block");
+        const line = element("div", kind === "math" || kind === "markdown" ? "cheat-row" : "cheat-row cheat-block");
         line.append(element("code", "cheat-said", row.said));
-        if (row.gives) line.append(element(kind === "math" ? "span" : "pre", "cheat-gives", row.gives));
+        if (row.gives) line.append(element(kind === "math" || kind === "markdown" ? "span" : "pre", "cheat-gives", row.gives));
         if (row.note) line.append(element("span", "cheat-note", row.note));
         part.append(line);
       }

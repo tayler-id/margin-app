@@ -9,6 +9,8 @@ summary: Apply bold, headings, lists and links with keys or the format bar, and 
 
 Margin writes formatting as [Markdown marks](editor.md#hide-markdown-marks), so `**bold**` is what lands in the file. Use the keys or the format bar to add marks, and the same keys again to take them off.
 
+In Margin 0.1.6 and later, press ⇧⌘P and choose Markdown Cheat Sheet for every mark Margin reads, with the key that writes each one and a filter.
+
 ## Use the formatting keys
 
 | Keys | Command |

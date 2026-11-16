@@ -46,3 +46,14 @@ test("the HTML and CSS sheet lists Emmet examples by language, and the filter fi
   await expect(sheet).toBeHidden();
   await expect(page.locator(".cm-content")).toBeFocused();
 });
+
+test("the Markdown sheet opens from the palette, lists what to type with each command's key, and filters", async ({ page }) => {
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Sheet.md", epoch: 1, text: "Words\n", profile: "all", selection: { anchor: 0, head: 0 } });
+  await receive(page, { type: "runCommand", name: "editor.cheatSheetMarkdown" });
+  const sheet = page.getByRole("dialog", { name: "Markdown Cheat Sheet" });
+  await sheet.getByRole("searchbox", { name: "Filter" }).fill("heading 1");
+  const row = sheet.locator(".cheat-row").first();
+  await expect(row.locator(".cheat-said")).toHaveText("# Title");
+  await expect(row.locator(".cheat-gives")).toHaveText("Heading 1, also ⌥⌘1");
+});
