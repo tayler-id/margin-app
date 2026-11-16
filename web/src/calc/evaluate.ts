@@ -655,7 +655,7 @@ function expression(tokens: readonly Read[], start?: Value): Value {
       if (token.o === "(") {
         const inner = parse(0);
         expect(")");
-        return inner;
+        return token.fraction && inner.kind === "number" ? quantity(inner) : inner;
       }
       throw new Unreadable(`operator ${token.o}`);
     }

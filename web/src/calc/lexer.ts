@@ -5,7 +5,8 @@ export type Token =
   | { readonly t: "num"; readonly digits: string; readonly scale: number; readonly notation: boolean; readonly ordinal?: true }
   | { readonly t: "word"; readonly w: string; readonly raw: string }
   | { readonly t: "cur"; readonly code: string }
-  | { readonly t: "op"; readonly o: string; readonly spaced: boolean }
+  /** `fraction` marks the bracket the lexer puts around a written fraction, which a unit may follow. */
+  | { readonly t: "op"; readonly o: string; readonly spaced: boolean; readonly fraction?: true }
   /** A clock time written with am or pm, as 7:45am or 6pm, in 24-hour terms. */
   | { readonly t: "clock"; readonly h: number; readonly m: number }
   /** A numeric date with a four-digit year: `a` and `b` in the order written, or month and day for ISO. */
@@ -72,7 +73,7 @@ function fractionTokens(whole: string | undefined, n: number, d: number): Token[
     return [num(places === 0 ? digits : `${digits.slice(0, -places)}.${digits.slice(-places)}`)];
   }
   const op = (o: string): Token => ({ t: "op", o, spaced: false });
-  return [op("("), ...(whole === undefined ? [] : [num(whole), op("+")]), num(String(n)), op("/"), num(String(d)), op(")")];
+  return [{ t: "op", o: "(", spaced: false, fraction: true }, ...(whole === undefined ? [] : [num(whole), op("+")]), num(String(n)), op("/"), num(String(d)), op(")")];
 }
 
 /** A number in the region's marks, built once per pair of marks. */
@@ -191,6 +192,14 @@ export function lex(line: string, marks: Marks = { group: ",", decimal: "." }): 
       if (mixed && Number(mixed[1]) < Number(mixed[2])) {
         out.push(...fractionTokens(digits, Number(mixed[1]), Number(mixed[2])));
         at += mixed[0].length;
+        continue;
+      }
+      // A proper fraction written alone before a word, `1/3 cup`, is that much of what follows, as
+      // `1 1/3 cups` is, and not 1 divided by 3 cups. After a currency it stays a price, `$10/2 kg`.
+      const lone = whole && digits.length <= 3 && out.at(-1)?.t !== "cur" ? /^\/(\d{1,3})(?![\d/.:])(?= ?[A-Za-z])/.exec(line.slice(at)) : null;
+      if (lone && Number(digits) < Number(lone[1])) {
+        out.push(...fractionTokens(undefined, Number(digits), Number(lone[1])));
+        at += lone[0].length;
         continue;
       }
       const glyph = whole ? vulgar[line[at] ?? ""] : undefined;

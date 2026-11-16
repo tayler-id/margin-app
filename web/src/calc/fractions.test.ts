@@ -26,6 +26,22 @@ test("odds keep the count asked for", () => {
   expect(run(["5% is 2 in what", "25% is 1 in what"])).toEqual(["2/40", "1/4"]);
 });
 
+// Soulver 3's changelog: "Added support for unit expressions with a fractional value, like 1 1/2
+// pounds". A third has no exact decimal, so it reached the unit as a bracket and read as nothing, and
+// a lone 1/3 cup divided 1 by 3 cups (issue #9).
+test("a fraction before a unit is that much of the unit, thirds too, and a price per unit or of stays as it was (issue #9)", () => {
+  expect(run(["1 1/3 cups", "1/3 cup", "1 1/3 cups in ml", "1/2 hour in minutes", "$10/2 kg", "2/3 of 600", "10/4 hours", "1/3"])).toEqual([
+    "1.33 cup",
+    "0.33 cup",
+    "315.45 ml",
+    "30 minutes",
+    "$5.00/kg",
+    "400",
+    "2.5/hour",
+    "0.3333333333",
+  ]);
+});
+
 test("a fraction character reads as its value, alone and after a whole number, never dropped (issue #7)", () => {
   expect(run(["1½ * 2", "½ + ¼", "¾ of 200", "2⅓ * 3"])).toEqual(["3", "0.75", "150", "7"]);
 });
