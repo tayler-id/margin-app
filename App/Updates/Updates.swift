@@ -1,5 +1,8 @@
 import AppKit
+import os
 import Sparkle
+
+private let log = Logger(subsystem: "com.tayler.margin", category: "updates")
 
 /// The update Margin offers, which the footer and the status item's menu show as a button (M39.8).
 struct UpdateOffer: Equatable, Sendable {
@@ -13,6 +16,9 @@ struct UpdateOffer: Equatable, Sendable {
 @MainActor final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
     private(set) var offer: UpdateOffer?
     var onChange: (UpdateOffer?) -> Void = { _ in }
+    /// Says in the `updates` log what each check found, so a button that never showed can be
+    /// traced (M40.4). Tests replace it.
+    var record: (String) -> Void = { line in log.notice("\(line, privacy: .public)") }
     /// Made on first use, so a test that never starts it makes no updater.
     private lazy var controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: self)
 
@@ -34,6 +40,7 @@ struct UpdateOffer: Equatable, Sendable {
     func found(version: String) {
         let next = UpdateOffer(version: version)
         guard offer != next else { return }
+        record("update offered \(version) in the title bar and the menu")
         offer = next
         onChange(next)
     }
@@ -52,6 +59,22 @@ struct UpdateOffer: Equatable, Sendable {
         guard !handleShowingUpdate else { return }
         let version = update.displayVersionString
         MainActor.assumeIsolated { found(version: version) }
+    }
+
+    func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+        record("update check found \(item.displayVersionString)")
+    }
+
+    /// Sparkle's own words say why, such as the newest version being the one running.
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) {
+        record("update check found no update: \(error.localizedDescription)")
+    }
+
+    /// Sparkle also aborts with its no-update error, which the line above has said already.
+    func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
+        let error = error as NSError
+        guard !(error.domain == SUSparkleErrorDomain && error.code == Int(SUError.noUpdateError.rawValue)) else { return }
+        record("update check failed: \(error.localizedDescription)")
     }
 
     func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
