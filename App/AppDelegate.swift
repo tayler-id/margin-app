@@ -303,6 +303,8 @@ import OSLog
         editor.onOpenWikiLink = { [model] target, create in Task { await model.openWikiLink(target, create: create) } }
         editor.onLinkMentions = { [model] request in await model.linkMentions(request) }
         editor.onListTasks = { [model] in await model.listTasks() }
+        editor.onReadAgentFiles = { [model] in model.agentFiles() }
+        editor.onShowAgentFile = { [model] path in await model.showAgentFile(path) }
         editor.onOpenTask = { [model] request in await model.openTask(request) }
         editor.onExportSection = { [weak self] request in await self?.exportSection(request) }
         editor.onListSnapshots = { [model] id in model.listSnapshots(id) }

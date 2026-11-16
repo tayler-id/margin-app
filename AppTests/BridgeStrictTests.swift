@@ -152,6 +152,21 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(opened, [OpenTask(id: NoteID(relativePath: "Plan.md"), line: 3, text: "Call")])
     }
 
+    /// M24.57: the page asks for the folder's agent files and asks to show one, and both reach the model.
+    func testAgentFilesComeBackAndAShowReachesTheModel() async {
+        let host = host()
+        var shown: [String] = []
+        host.onReadAgentFiles = { AgentFileList(files: [AgentFile(path: "CLAUDE.md", text: "# x\n")], tooBig: []) }
+        host.onShowAgentFile = { shown.append($0) }
+        let (reply, error) = await host.receive(["type": "readAgentFiles"])
+        XCTAssertNil(error)
+        XCTAssertEqual(reply as? NSDictionary, ["files": [["path": "CLAUDE.md", "text": "# x\n"]], "tooBig": []])
+        let (none, showError) = await host.receive(["type": "showAgentFile", "path": ".claude/agents/r.md"])
+        XCTAssertNil(showError)
+        XCTAssertNil(none)
+        XCTAssertEqual(shown, [".claude/agents/r.md"])
+    }
+
     /// M24.531: the page asks for a note's Vale files, and they come back.
     func testValeFilesComeBack() async {
         let host = host()

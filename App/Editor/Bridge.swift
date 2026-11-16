@@ -393,6 +393,18 @@ struct ValeFile: Codable, Equatable, Sendable {
     var text: String
 }
 
+/// An agent instruction file (M24.57): its path from the notes folder and its text.
+struct AgentFile: Codable, Equatable, Sendable {
+    var path: String
+    var text: String
+}
+
+/// The reply to readAgentFiles, by path, and the files too big to read.
+struct AgentFileList: Codable, Equatable, Sendable {
+    var files: [AgentFile]
+    var tooBig: [String]
+}
+
 /// The reply to readValeFiles: the ini and its files, that there is no ini, or why it was not read.
 struct ValeFiles: Codable, Equatable, Sendable {
     var ini: ValeIniFile?
@@ -718,6 +730,14 @@ struct LinkMentions: Codable, Equatable, Sendable {
 /// Asks native for every open task across notes (M24.24).
 struct ListTasks: Codable, Equatable, Sendable {}
 
+/// Asks native for the notes folder's agent instruction files (M24.57).
+struct ReadAgentFiles: Codable, Equatable, Sendable {}
+
+/// Asks native to open an agent instruction file Margin lists, or show a hidden one in Finder.
+struct ShowAgentFile: Codable, Equatable, Sendable {
+    var path: String
+}
+
 /// Export Section… (M24.321): the caret's section as Move Section reads it, and its Markdown
 /// bundle named for its heading, for native to save in a format the save panel picks.
 struct ExportSection: Codable, Equatable, Sendable {
@@ -802,6 +822,8 @@ enum WebToNative: Equatable, Sendable {
     case openWikiLink(OpenWikiLink)
     case linkMentions(LinkMentions)
     case listTasks
+    case readAgentFiles
+    case showAgentFile(ShowAgentFile)
     case openTask(OpenTask)
     case exportSection(ExportSection)
     case listSnapshots(ListSnapshots)
@@ -1229,6 +1251,10 @@ extension WebToNative: Codable {
         case "listTasks":
             _ = try decodeStrict(ListTasks.self, from: decoder, envelope: ["type"])
             self = .listTasks
+        case "readAgentFiles":
+            _ = try decodeStrict(ReadAgentFiles.self, from: decoder, envelope: ["type"])
+            self = .readAgentFiles
+        case "showAgentFile": self = .showAgentFile(try decodeStrict(ShowAgentFile.self, from: decoder, envelope: ["type"]))
         case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
         case "exportSection": self = .exportSection(try decodeStrict(ExportSection.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
@@ -1296,6 +1322,8 @@ extension WebToNative: Codable {
         case .openWikiLink: "openWikiLink"
         case .linkMentions: "linkMentions"
         case .listTasks: "listTasks"
+        case .readAgentFiles: "readAgentFiles"
+        case .showAgentFile: "showAgentFile"
         case .openTask: "openTask"
         case .exportSection: "exportSection"
         case .listSnapshots: "listSnapshots"
@@ -1367,7 +1395,8 @@ extension WebToNative: Codable {
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .listNotes, .listTasks, .readAgentFiles, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .showAgentFile(let payload): try payload.encode(to: encoder)
         case .agentDone(let payload): try payload.encode(to: encoder)
         case .aiAskRead(let payload): try payload.encode(to: encoder)
         case .queryTarget(let payload): try payload.encode(to: encoder)

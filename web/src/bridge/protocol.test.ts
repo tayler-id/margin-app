@@ -5,7 +5,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
+  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
   decodeRenderedHTML,
@@ -132,6 +132,8 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   perf: { type: "perf", name: "keystroke", ms: 3.25 },
   listNotes: { type: "listNotes" },
   listTasks: { type: "listTasks" },
+  readAgentFiles: { type: "readAgentFiles" },
+  showAgentFile: { type: "showAgentFile", path: ".claude/agents/reviewer.md" },
   listSnapshots: { type: "listSnapshots", id: "Projects/Plan.md" },
   readEditorConfigs: { type: "readEditorConfigs", id: "Trip/Code.md" },
   readProjectFile: { type: "readProjectFile", id: "Trip/Pier.md", path: "./post.schema.yaml" },
@@ -208,6 +210,7 @@ describe("bridge fixtures", () => {
     expect(decodeBackupNotes(fixture("replies/listBackupNotes-unknown.json"))).toEqual({ problem: "Margin has no such backup." });
     expect(decodeBackupRestored(fixture("replies/restoreFromBackup.json"))).toEqual({ said: "Restored Gone.md.", failed: false });
     expect(decodeBackupRestored(fixture("replies/restoreFromBackup-failed.json"))).toEqual({ said: "Margin has no such backup.", failed: true });
+    expect(decodeAgentFiles(fixture("replies/readAgentFiles.json"))).toEqual({ files: [{ path: ".claude/rules/api.md", text: "---\npaths: src/**\n---\n" }], tooBig: ["big/AGENTS.md"] });
     expect(decodeValeFiles(fixture("replies/readValeFiles.json"))).toEqual({ ini: { text: "StylesPath = styles\n[*.md]\nBasedOnStyles = House\n", path: "Trip/Pier.md" }, files: [{ path: "House/Hedges.yml", text: "extends: existence\n" }] });
     expect(decodeValeFiles(fixture("replies/readValeFiles-missing.json"))).toEqual({ missing: true });
     expect(decodeProjectFile(fixture("replies/readProjectFile.json"))).toEqual({ text: "type: object\nrequired: [title]\n" });
@@ -265,7 +268,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listNotes", "listSnapshots", "listTasks", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "writeNote", "writeNote-refused"]);
   });
 });
 

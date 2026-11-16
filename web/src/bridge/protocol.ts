@@ -294,6 +294,8 @@ export type WebToNative =
   | { type: "linkMentions"; id: NoteId; epoch: number; note: NoteId }
   /** Every open task across notes, and opening a note at one of them (M24.24). */
   | { type: "listTasks" }
+  | { type: "readAgentFiles" }
+  | { type: "showAgentFile"; path: string }
   | { type: "openTask"; id: NoteId; line: number; text: string }
   /** Export Section… (M24.321): the caret's section and its Markdown bundle, named for its heading. */
   | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
@@ -796,6 +798,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id"), path: r.string("path") });
     case "readValeFiles":
       return r.done({ type, id: r.string("id") });
+    case "showAgentFile":
+      return r.done({ type, path: r.string("path") });
     case "readSnapshot":
       return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
@@ -812,6 +816,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, name: r.string("name"), ms: r.number("ms") });
     case "listNotes":
     case "listTasks":
+    case "readAgentFiles":
     case "listBackups":
     case "readClipboard":
     case "aiPrepare":
@@ -1047,6 +1052,13 @@ export function decodeEditorConfigs(json: unknown): FoundConfig[] {
   if (!isFields(json)) throw new BridgeError("readEditorConfigs reply must be an object");
   const r = new Reader(json, "readEditorConfigs reply");
   return r.done({ files: r.objects("files", (file) => ({ text: file.string("text"), folder: file.string("folder") })) }).files;
+}
+
+/** The reply to readAgentFiles: the notes folder's agent instruction files by path, and those too big to read (M24.57). */
+export function decodeAgentFiles(json: unknown): { files: { path: string; text: string }[]; tooBig: string[] } {
+  if (!isFields(json)) throw new BridgeError("readAgentFiles reply must be an object");
+  const r = new Reader(json, "readAgentFiles reply");
+  return r.done({ files: r.objects("files", (file) => ({ path: file.string("path"), text: file.string("text") })), tooBig: r.strings("tooBig") });
 }
 
 /** The reply to readValeFiles: the nearest .vale.ini with the note's path from it and its files, that there is none, or why native did not read it (M24.531). */

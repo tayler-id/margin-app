@@ -2461,6 +2461,22 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return EditorConfigs(files: EditorConfigLookup.find(from: store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent()))
     }
 
+    /// The notes folder's agent instruction files, hidden ones among them (M24.57).
+    func agentFiles() -> AgentFileList {
+        guard let store else { return AgentFileList(files: [], tooBig: []) }
+        return AgentFiles.find(root: store.root)
+    }
+
+    /// Opens an agent instruction file Margin lists, or shows any other inside the notes folder in Finder.
+    func showAgentFile(_ path: String) async {
+        guard let store else { return }
+        let id = NoteID(relativePath: path)
+        if notes.contains(where: { $0.id == id }) { return await open(id) }
+        let url = store.root.appendingPathComponent(path).standardizedFileURL
+        guard url.path.hasPrefix(store.root.standardizedFileURL.path + "/"), FileManager.default.fileExists(atPath: url.path) else { return }
+        reveal(url)
+    }
+
     /// The project's Vale files for a listed note (M24.531).
     func valeFiles(for id: NoteID) -> ValeFiles {
         guard let store, notes.contains(where: { $0.id == id }) else { return ValeFiles(problem: "Margin has no such note.") }

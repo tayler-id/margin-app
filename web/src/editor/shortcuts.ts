@@ -27,6 +27,7 @@ import { renameHeading } from "./heading-rename";
 import { formatCodeBlocks } from "./format-code";
 import { checkFrontMatterCommand } from "./frontmatter-check";
 import { checkStyle } from "./style-check";
+import { checkAgentFiles } from "./agent-check";
 import { formatDocument } from "./format-document";
 import { expandSelection, shrinkSelection } from "./grow";
 import { showInPreview } from "./preview-jump";
@@ -134,6 +135,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.formatCodeBlocks": { run: editing(formatCodeBlocks) },
   "editor.checkFrontMatter": { run: checkFrontMatterCommand },
   "editor.checkStyle": { run: checkStyle },
+  "editor.checkAgentFiles": { run: checkAgentFiles },
   "editor.lineBreaks": { run: showLineBreaks },
   "editor.compareFlavors": { run: showFlavors },
   "editor.imageText": { run: editImageText },

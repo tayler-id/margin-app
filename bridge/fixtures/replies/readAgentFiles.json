@@ -1,0 +1,1 @@
+{ "files": [{ "path": ".claude/rules/api.md", "text": "---\npaths: src/**\n---\n" }], "tooBig": ["big/AGENTS.md"] }

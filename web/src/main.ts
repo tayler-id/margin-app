@@ -9,7 +9,7 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeSnapshotList, decodeTaskList } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
@@ -116,6 +116,7 @@ import { headingLines } from "./editor/headings";
 import { connectCodeFormat } from "./editor/format-code";
 import { connectFrontMatter, frontMatterProblems } from "./editor/frontmatter-check";
 import { connectStyleCheck, styleAlerts } from "./editor/style-check";
+import { agentFilesList, connectAgentFiles } from "./editor/agent-check";
 import { comparisonPanels, connectCompare } from "./editor/compare-snapshot";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { focusMode } from "./editor/focus";
@@ -685,6 +686,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       frontMatterProblems,
       styleAlerts,
       comparisonPanels,
+      agentFilesList,
       codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
@@ -777,6 +779,11 @@ connectMerge({
 connectTasks({
   tasks: async () => decodeTaskList(await post({ type: "listTasks" })),
   open: (id, line, text) => void post({ type: "openTask", id, line, text }),
+});
+connectAgentFiles({
+  files: async () => decodeAgentFiles(await post({ type: "readAgentFiles" })),
+  show: (path) => void post({ type: "showAgentFile", path }),
+  notice: (text) => showToast(text),
 });
 connectStyleCheck({
   files: async () => decodeValeFiles(await post({ type: "readValeFiles", id: current.id })),

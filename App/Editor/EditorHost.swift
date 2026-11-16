@@ -124,6 +124,8 @@ final class EditorContainerView: NSView {
     var onPeekLink: ((PeekLink) async -> LinkPeek)?
     /// Every open task across notes, and opening one at its line (M24.24).
     var onListTasks: (() async -> TaskList)?
+    var onReadAgentFiles: (() async -> AgentFileList)?
+    var onShowAgentFile: ((String) async -> Void)?
     var onOpenTask: ((OpenTask) async -> Void)?
     /// Export Section… (M24.321).
     var onExportSection: ((ExportSection) async -> Void)?
@@ -272,6 +274,11 @@ final class EditorContainerView: NSView {
             case .listTasks:
                 let reply = await onListTasks?() ?? TaskList(notes: [], more: 0)
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .readAgentFiles:
+                let reply = await onReadAgentFiles?() ?? AgentFileList(files: [], tooBig: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .showAgentFile(let request):
+                await onShowAgentFile?(request.path)
             case .openTask(let request):
                 await onOpenTask?(request)
             case .exportSection(let request):
