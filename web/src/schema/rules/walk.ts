@@ -52,11 +52,13 @@ export function primaryKeyOf(table: Table): readonly NameRef[] | undefined {
   return undefined;
 }
 
-const relation = /^CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:GLOBAL|LOCAL)\s+)?(?:TEMP(?:ORARY)?\s+|UNLOGGED\s+)?(?:RECURSIVE\s+)?(?:MATERIALIZED\s+|FOREIGN\s+)?(?:TABLE|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s(]+)/i;
-const type = /^CREATE\s+(?:DOMAIN|TYPE)\s+([^\s(]+)/i;
-const altered = /^ALTER\s+(?:FOREIGN\s+)?TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?([^\s(]+)/i;
-const renamedTo = /\bRENAME\s+TO\s+([^\s;]+)/i;
-const schema = /^CREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s;]+)/i;
+/** A name as written, quoted parts whole, so `"my table"` is that name and not `my` (M20-P3-4). */
+const name = String.raw`((?:"(?:[^"]|"")*"|[^\s(.";]+)(?:\s*\.\s*(?:"(?:[^"]|"")*"|[^\s(.";]+))*)`;
+const relation = new RegExp(String.raw`^CREATE\s+(?:OR\s+REPLACE\s+)?(?:(?:GLOBAL|LOCAL)\s+)?(?:TEMP(?:ORARY)?\s+|UNLOGGED\s+)?(?:RECURSIVE\s+)?(?:MATERIALIZED\s+|FOREIGN\s+)?(?:TABLE|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?` + name, "i");
+const type = new RegExp(String.raw`^CREATE\s+(?:DOMAIN|TYPE)\s+` + name, "i");
+const altered = new RegExp(String.raw`^ALTER\s+(?:FOREIGN\s+)?TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?` + name, "i");
+const renamedTo = new RegExp(String.raw`\bRENAME\s+TO\s+` + name, "i");
+const schema = new RegExp(String.raw`^CREATE\s+SCHEMA\s+(?:IF\s+NOT\s+EXISTS\s+)?` + name, "i");
 
 const keyOfText = (name: string): NameKey => keyOf(lex(name).filter(({ kind }) => kind !== "punct"));
 

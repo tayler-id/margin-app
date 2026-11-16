@@ -1,4 +1,4 @@
-import { sqlBlocks } from "./blocks";
+import { readable, sqlBlocks } from "./blocks";
 import type { Dialect } from "./dialects";
 import { lex, type Token } from "./lexer";
 import type { Column, Constraint, Index, IndexPart, NameKey, NameRef, SchemaModel, Span, Statement, Table } from "./model";
@@ -8,9 +8,11 @@ class Unread extends Error {}
 
 /** Unquoted names fold to lower case and quoted ones stay as written. `public` is the default schema. */
 export function keyOf(parts: readonly Token[]): NameKey {
+  // A quoted name with a dot in it keeps its quotes, so it never meets the qualified name it spells (M20-P3-2).
+  const part = ({ kind, text }: Token): string => (kind !== "quoted" ? text.toLowerCase() : text.includes(".") ? `"${text.replaceAll('"', '""')}"` : text);
   const only = parts.length === 1 ? parts[0] : undefined;
-  if (only) return (only.kind === "quoted" ? only.text : only.text.toLowerCase()) as NameKey;
-  const folded = parts.map(({ kind, text }) => (kind === "quoted" ? text : text.toLowerCase()));
+  if (only) return part(only) as NameKey;
+  const folded = parts.map(part);
   return (folded[0] === "public" && folded.length > 1 ? folded.slice(1) : folded).join(".") as NameKey;
 }
 
@@ -527,6 +529,7 @@ function tablesOf(statements: readonly Statement[]): ReadonlyMap<NameKey, Table>
 
 /** All of a note's ` ```sql ` blocks, as one schema in note order (SPEC "Schema blocks"). */
 export function parseSchema(note: string, dialect: Dialect): SchemaModel {
-  const statements = sqlBlocks(note).flatMap(({ from, to }) => parseStatements(note, from, to));
+  const text = readable(note);
+  const statements = sqlBlocks(note).flatMap(({ from, to }) => parseStatements(text, from, to));
   return { dialect, statements, tables: tablesOf(statements) };
 }

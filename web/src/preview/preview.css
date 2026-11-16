@@ -367,6 +367,12 @@
   height: auto;
 }
 
+/* Mermaid puts an edge's words on a half-clear box, and in dark the line shows through it, so the
+   box takes the page's own colour, as an exported file's does (M22's review). */
+.preview .mermaid-diagram .edgeLabel .labelBkg {
+  background-color: Canvas !important;
+}
+
 /* An entity in a schema's diagram goes to its table when clicked (M22.2). */
 .preview .schema-diagram [data-entity] {
   cursor: pointer;

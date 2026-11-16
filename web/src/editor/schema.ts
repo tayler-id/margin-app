@@ -37,8 +37,17 @@ export function schemaMarks(note: string, fallback: Dialect): SchemaMark[] {
   const model = parseSchema(note, dialect);
   if (!hasSchema(model)) return [];
   const marks: SchemaMark[] = checkSchema(model).map(({ span, severity, title, explanation }) => ({ ...span, severity, title, explanation }));
+  // A pg_dump holds hundreds of statements kept as written, so each kind is marked once, with its count (M20-P3-4).
+  const unread = new Map<string, { first: Statement; reason: string; count: number }>();
   for (const one of model.statements) {
-    if (one.kind === "unknown") marks.push({ ...firstLine(note, one), severity: "info", title: "Not checked", explanation: one.reason });
+    if (one.kind !== "unknown") continue;
+    const kind = `${(/^\s*(\S+\s+\S+)/.exec(one.text)?.[1] ?? one.text).toUpperCase()} ${one.reason}`;
+    const seen = unread.get(kind);
+    if (seen) seen.count += 1;
+    else unread.set(kind, { first: one, reason: one.reason, count: 1 });
+  }
+  for (const { first, reason, count } of unread.values()) {
+    marks.push({ ...firstLine(note, first), severity: "info", title: "Not checked", explanation: count > 1 ? `${reason} The note holds ${count} like it, marked here once.` : reason });
   }
   const first = model.statements.find(({ kind }) => kind !== "remark");
   if (problem && first) marks.push({ ...firstLine(note, first), severity: "info", title: problem, explanation: "Set `sql:` in the front matter to a version Margin holds." });

@@ -56,3 +56,16 @@ describe("schemaMarks", () => {
     expect(schemaMarks(sql("CREATE TABLE a (b_id int REFERENCES b (id));"), defaultDialect)[0]?.explanation).toBe("This note has no table named b, so Margin cannot check this reference.");
   });
 });
+
+// M20-P3-4: a pg_dump has hundreds of statements Margin keeps as written, and each was marked.
+test("statements kept as written are marked once for each kind and reason, with how many there are", () => {
+  const note = sql("CREATE TABLE t (id int);\nCREATE SEQUENCE t_id_seq;\nCREATE SEQUENCE u_id_seq;\nCREATE SEQUENCE v_id_seq;");
+  const notes = schemaMarks(note, defaultDialect).filter(({ title }) => title === "Not checked");
+  expect(notes.map(({ from, to, explanation }) => [note.slice(from, to), explanation])).toEqual([["CREATE SEQUENCE t_id_seq;", "Margin does not read this statement yet. The note holds 3 like it, marked here once."]]);
+});
+
+// M20-P3-4: a quoted name with a space in a statement kept as written is that whole name.
+test("a reference to a view with a space in its quoted name is no finding", () => {
+  const note = sql('CREATE MATERIALIZED VIEW "big orders" AS SELECT 1 AS x;\nCREATE TABLE t (id int);\nCREATE INDEX big_x ON "big orders" (x);');
+  expect(read(note).filter(([, , title]) => String(title).startsWith("No table"))).toEqual([]);
+});

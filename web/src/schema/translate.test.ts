@@ -98,3 +98,31 @@ test("the fixtures can be written out for the real databases to read", () => {
     writeFileSync(join(dir, `${name}.mysql.sql`), `${mysql.sql}\n`);
   }
 });
+
+// M22-P2.4: a PostgreSQL pattern match or a || that MySQL reads as OR would run differently or not at all.
+test("a CHECK, a generated column or an index's WHERE that holds a PostgreSQL-only form is left out and said so", () => {
+  const source = "CREATE TABLE t (\n  n text CHECK (n ~ '^a'),\n  full_name text GENERATED ALWAYS AS (a || ' ' || b) STORED,\n  a text,\n  b text,\n  m int\n);\nCREATE INDEX t_m ON t (m) WHERE n ~ 'x';";
+  const mysql = translateSchema(fence(source), "mysql");
+  const running = (sql = "") => sql.split("\n").filter((line) => !line.startsWith("--")).join("\n");
+  expect(running(mysql?.sql).includes("~")).toBe(false);
+  expect(running(mysql?.sql).includes("||")).toBe(false);
+  expect(mysql?.losses.map(({ what }) => what)).toEqual([
+    "CHECK (n ~ '^a') is left out, since it holds PostgreSQL's ~ pattern match",
+    "GENERATED ALWAYS AS (a || ' ' || b) STORED is left out, since it holds ||, which MySQL reads as OR",
+    "An index with a WHERE is left out as a comment, since MySQL has no partial index",
+  ]);
+  const sqlite = translateSchema(fence(source), "sqlite");
+  expect(sqlite?.sql).toContain("GENERATED ALWAYS AS (a || ' ' || b) STORED");
+  expect(sqlite?.sql).toContain("-- CREATE INDEX");
+  expect(sqlite?.losses.map(({ what }) => what)).toEqual([
+    "CHECK (n ~ '^a') is left out, since it holds PostgreSQL's ~ pattern match",
+    "An index with a WHERE is left out as a comment, since its WHERE holds PostgreSQL's ~ pattern match",
+  ]);
+});
+
+// M22-P3.6: an operator class is PostgreSQL's alone, and its name is not a keyword to upper-case.
+test("an index column's operator class is left out and said so, and DESC keeps its place", () => {
+  const out = translateSchema(fence("CREATE TABLE t (n text, m int);\nCREATE INDEX t_n ON t (n text_pattern_ops, m desc);"), "sqlite");
+  expect(out?.sql).toContain('ON "t" ("n", "m" DESC);');
+  expect(out?.losses.map(({ what }) => what)).toEqual(["The operator class text_pattern_ops is left out"]);
+});

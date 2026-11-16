@@ -176,6 +176,9 @@ export function math(md: MarkdownIt): void {
 /** Mermaid's own default for `maxTextSize`. Given more, it draws a box that says so in place of the diagram. */
 const diagramTextLimit = 50000;
 
+/** Past this many tables a schema's diagram held the page for longer than a second and a half in headless WebKit on 2026-11-14 (M22's review). */
+const diagramTableLimit = 150;
+
 /**
  * Puts a sql block's entity-relationship diagram under it (M22.1), as a `pre.mermaid` the
  * post-render pass draws like any other. `diagram` reads the block's SQL alone and gives null
@@ -190,7 +193,8 @@ export function schemaDiagrams(md: MarkdownIt, diagram: (sql: string) => string 
     if (!token || token.info.trim().split(/\s+/)[0]?.toLowerCase() !== "sql") return html;
     const text = diagram(token.content);
     if (text === null) return html;
-    if (text.length > diagramTextLimit) return `${html}<p class="schema-diagram-note">This schema is too large to draw as a diagram.</p>\n`;
+    const tables = text.match(/^ {2}\S.* \{$/gm)?.length ?? 0;
+    if (text.length > diagramTextLimit || tables > diagramTableLimit) return `${html}<p class="schema-diagram-note">This schema is too large to draw as a diagram.</p>\n`;
     return `${html}<pre class="mermaid schema-diagram">${md.utils.escapeHtml(text)}</pre>\n`;
   };
 }

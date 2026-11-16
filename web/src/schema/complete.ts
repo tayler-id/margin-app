@@ -1,5 +1,5 @@
 import { sqlOf } from "../flavors/front-matter";
-import { sqlBlocks } from "./blocks";
+import { readable, sqlBlocks } from "./blocks";
 import { hasFeature, type Dialect } from "./dialects";
 import { lex, type Token } from "./lexer";
 import type { SchemaModel, Table } from "./model";
@@ -55,7 +55,7 @@ export function schemaCompletion(note: string, pos: number, fallback: Dialect): 
   if (!block) return null;
   // The lexer says whether the caret is in a comment. Two hyphens in a string are not one.
   const ended = { comment: false };
-  const all = lex(note, block.from, pos, ended);
+  const all = lex(readable(note), block.from, pos, ended);
   if (ended.comment) return null;
   const statement = all.slice(all.findLastIndex((token) => token.kind === "punct" && token.text === ";") + 1);
   const last = statement.at(-1);

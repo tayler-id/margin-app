@@ -235,7 +235,15 @@ export function dbmlOf(note: string): Described | null {
 
 /** Text in a Markdown table's cell: one line, with a pipe escaped. */
 const cell = (text: string): string => text.replace(/\s+/g, " ").trim().replace(/\|/g, "\\|");
-const code = (text: string): string => (text.trim() === "" ? "" : `\`${cell(text)}\``);
+/** A code span with a run of backticks longer than any inside, so a backtick in a default does not end it (M22-P3.5). */
+const code = (text: string): string => {
+  if (text.trim() === "") return "";
+  const inside = cell(text);
+  const run = "`".repeat(Math.max(0, ...(inside.match(/`+/g) ?? []).map((one) => one.length)) + 1);
+  return run.length === 1 ? `\`${inside}\`` : `${run} ${inside} ${run}`;
+};
+/** A table's comment as a paragraph: a pipe stays a pipe, and what would start a heading, a list or a quote is escaped (M22-P3.5). */
+const paragraph = (text: string): string => text.replace(/\s+/g, " ").trim().replace(/^([#>+*=-]|\d+[.)])/, "\\$1");
 
 /** The note's schema as a data dictionary, one Markdown table for each table (M22.4), or null when the note holds no table. */
 export function dictionaryOf(note: string): Described | null {
@@ -268,7 +276,7 @@ export function dictionaryOf(note: string): Described | null {
       return `| ${cells.join(" | ")} |`;
     });
     const tableNote = found.tableNotes.get(table.key);
-    return [`## ${cell(table.name)}`, "", ...(tableNote === undefined ? [] : [cell(tableNote), ""]), "| Column | Type | Null | Default | Keys | Comment |", "| --- | --- | --- | --- | --- | --- |", ...rows].join("\n");
+    return [`## ${cell(table.name)}`, "", ...(tableNote === undefined ? [] : [paragraph(tableNote), ""]), "| Column | Type | Null | Default | Keys | Comment |", "| --- | --- | --- | --- | --- | --- |", ...rows].join("\n");
   });
   return { text: sections.join("\n\n"), left: left.list() };
 }

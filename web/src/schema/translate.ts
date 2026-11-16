@@ -210,7 +210,11 @@ function columnsOf(writer: Writer, table: Table, enums: ReadonlyMap<string, read
       if (value === null) writer.lose(`DEFAULT ${column.default} is left out, since Margin cannot tell that ${here(target)} can run it`, column.span);
       else parts.push(`DEFAULT ${value}`);
     }
-    if (column.generated && !/\bas identity\b/i.test(column.generated)) parts.push(column.generated);
+    if (column.generated && !/\bas identity\b/i.test(column.generated)) {
+      const why = pgOnly(column.generated, target);
+      if (why) writer.lose(`${column.generated} is left out, since it holds ${why}`, column.span);
+      else parts.push(column.generated);
+    }
     // M20's reader takes a column's COLLATE and keeps nothing of it, so the note's own words are asked.
     if (/\bcollate\b/i.test(writer.text(column.typeSpan.to, column.span.to))) writer.lose("COLLATE is left out", column.span);
     if (column.extra) writer.lose(`${column.extra} is left out`, column.span);
@@ -232,9 +236,10 @@ function constraintsOf(writer: Writer, table: Table, inlineKey: NameKey | null):
         if (one.nullsNotDistinct) writer.lose("NULLS NOT DISTINCT is left out", one.nullsNotDistinctSpan ?? one.span);
         return [`${named(one)}UNIQUE (${names(one.columns)})`];
       case "check":
-        // Both targets refuse the whole table over a cast written PostgreSQL's way.
-        if (one.expression.includes("::")) {
-          writer.lose(`CHECK (${one.expression}) is left out, since it holds a PostgreSQL cast`, one.span);
+        // Both targets refuse the whole table over a cast written PostgreSQL's way, or run a pattern or a || another way.
+        const why = pgOnly(one.expression, target);
+        if (why) {
+          writer.lose(`CHECK (${one.expression}) is left out, since it holds ${why}`, one.span);
           return [];
         }
         return [`${named(one)}CHECK (${one.expression})`];
@@ -257,12 +262,49 @@ function constraintsOf(writer: Writer, table: Table, inlineKey: NameKey | null):
   });
 }
 
+/** What makes an expression PostgreSQL's alone for `target`, which would refuse it or run it another way (M22-P2.4), or null. */
+function pgOnly(expression: string, target: Target): string | null {
+  if (expression.includes("::")) return "a PostgreSQL cast";
+  if (/~/.test(expression)) return "PostgreSQL's ~ pattern match";
+  if (/\bilike\b/i.test(expression)) return "ILIKE";
+  if (/\bsimilar\s+to\b/i.test(expression)) return "SIMILAR TO";
+  if (target === "mysql" && expression.includes("||")) return "||, which MySQL reads as OR";
+  return null;
+}
+
+/** An index column's words after its name: ASC, DESC and NULLS FIRST or LAST kept, an operator class or a COLLATE left out and said so (M22-P3.6). */
+function orderOf(writer: Writer, tail: string, span: Span): string {
+  const words = tail.trim().split(/\s+/).filter(Boolean);
+  const kept: string[] = [];
+  for (let at = 0; at < words.length; at += 1) {
+    const word = words[at] ?? "";
+    const upper = word.toUpperCase();
+    const following = words[at + 1] ?? "";
+    if (upper === "ASC" || upper === "DESC") kept.push(upper);
+    else if (upper === "NULLS" && /^(?:FIRST|LAST)$/i.test(following)) {
+      kept.push(`NULLS ${following.toUpperCase()}`);
+      at += 1;
+    } else if (upper === "COLLATE") {
+      writer.lose(`COLLATE ${following} is left out`, span);
+      at += 1;
+    } else writer.lose(`The operator class ${word} is left out`, span);
+  }
+  return kept.length === 0 ? "" : ` ${kept.join(" ")}`;
+}
+
 function indexOf(writer: Writer, index: Index, at: number): string {
   const { target } = writer;
   const table = writer.table(index.table.name, index.table.span);
   const columns = index.parts.map(({ text, column, span }) => {
     // A plain column keeps what follows its name, such as DESC. MySQL wants an expression in parentheses of its own.
-    if (column) return writer.name(column.name) + writer.text(column.span.to, span.to).toUpperCase();
+    if (column) return writer.name(column.name) + orderOf(writer, writer.text(column.span.to, span.to), span);
+    // M20's reader takes a column with an operator class for an expression. The class is PostgreSQL's alone.
+    const classed = /^("(?:[^"]|"")+"|[A-Za-z_]\w*)\s+([A-Za-z_]\w*_ops)\b(.*)$/is.exec(text.trim());
+    if (classed) {
+      const named = classed[1] ?? "";
+      writer.lose(`The operator class ${classed[2] ?? ""} is left out`, span);
+      return writer.name(named.startsWith('"') ? named.slice(1, -1).replaceAll('""', '"') : named.toLowerCase()) + orderOf(writer, classed[3] ?? "", span);
+    }
     writer.lose(`An index on an expression is copied as written, and ${here(target)} may not have what it calls`, span);
     return target === "mysql" ? `(${text})` : text;
   });
@@ -273,7 +315,12 @@ function indexOf(writer: Writer, index: Index, at: number): string {
   if (index.nullsNotDistinct) writer.lose("NULLS NOT DISTINCT is left out", index.nullsNotDistinctSpan ?? index.span);
   const statement = `CREATE ${index.unique ? "UNIQUE " : ""}INDEX ${writer.name(name)} ON ${table} (${columns.join(", ")})`;
   if (index.where === undefined) return `${statement};`;
-  if (target === "sqlite") return `${statement} WHERE ${index.where};`;
+  if (target === "sqlite") {
+    const why = pgOnly(index.where, target);
+    if (why === null) return `${statement} WHERE ${index.where};`;
+    writer.lose(`An index with a WHERE is left out as a comment, since its WHERE holds ${why}`, index.span);
+    return `-- ${statement} WHERE ${index.where.replace(/\s+/g, " ")};`;
+  }
   // Without its WHERE a unique index would refuse rows the original takes, so it is kept as a comment.
   writer.lose("An index with a WHERE is left out as a comment, since MySQL has no partial index", index.span);
   return `-- ${statement} WHERE ${index.where.replace(/\s+/g, " ")};`;

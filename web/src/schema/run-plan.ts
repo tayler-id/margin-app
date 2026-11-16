@@ -1,4 +1,4 @@
-import { sqlBlocks } from "./blocks";
+import { readable, sqlBlocks } from "./blocks";
 import { strongest, type Classified } from "./classify";
 
 export interface QueryTarget {
@@ -31,5 +31,6 @@ export function planRun(statements: readonly Classified[], target: QueryTarget):
 export function sqlToRun(note: string, from: number, to: number): string | undefined {
   const block = sqlBlocks(note).find((one) => one.from <= from && to <= one.to);
   if (!block) return undefined;
-  return from === to ? note.slice(block.from, block.to) : note.slice(from, to);
+  const text = readable(note);
+  return from === to ? text.slice(block.from, block.to) : text.slice(from, to);
 }

@@ -264,3 +264,12 @@ test("text from the note that spans lines stays inside the comment that lists it
   expect(page.slice(0, page.indexOf("-->"))).toContain('  compression "-- >" is left out (line 2).');
   expect(page.slice(page.indexOf("-->"))).toContain("## t");
 });
+
+// M22-P3.5: a table's comment is a paragraph, so what Markdown starts a line with is escaped, and a pipe is not.
+test("a table's comment that starts like a heading or a list item stays a paragraph, a pipe in it stays a pipe, and a default with a backtick keeps its code span whole", () => {
+  const note = fence(lines("CREATE TABLE t (n text DEFAULT 'a`b');", "COMMENT ON TABLE t IS '# not a heading | still the comment';", "CREATE TABLE u (id int);", "COMMENT ON TABLE u IS '- not a list';"));
+  const text = dictionaryOf(note)?.text ?? "";
+  expect(text).toContain("\\# not a heading | still the comment");
+  expect(text).toContain("\\- not a list");
+  expect(text).toContain("`` 'a`b' ``");
+});
