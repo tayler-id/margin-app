@@ -77,7 +77,7 @@ native-commands: ## Rewrites bridge/native-commands.json from the menu and the s
 spec: ## Runs the vendored CommonMark and cmark-gfm spec examples through the profiles and prints pass counts
 	cd web && npx vitest run src/flavors/spec.test.ts --silent=false
 
-e2e: ## XCUITests, with ONLY=<testName> to run one
+e2e: ## XCUITests, with ONLY=<testName> to run one test or ONLY=<Class> to run one class
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) ONLY=$(ONLY) tools/e2e.sh
 
 e2e-shots: ## Exports the screenshots the last make e2e run kept into build/e2e-shots/NAME/, each under its test's name for it

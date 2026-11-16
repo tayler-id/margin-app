@@ -164,7 +164,9 @@ final class SettingsUITests: XCTestCase {
         if (limit.value as? Int) != 1 { limit.click() }
         let width = settings.descendants(matching: .any)["LineWidth"].firstMatch
         XCTAssertTrue(width.waitForExistence(timeout: 5), "the line width stepper")
-        XCTAssertEqual(width.value as? String, "72 characters")
+        // SwiftUI keeps an NSStepper's number as its value, so the unit is in the name.
+        XCTAssertEqual(width.label, "Line width in characters", "the element is \(width.debugDescription)")
+        XCTAssertEqual(width.value as? Int, 72, "the element is \(width.debugDescription)")
     }
 
     /// SPEC "Commands": the Shortcuts tab rebinds Bold, and the new key formats in the editor.

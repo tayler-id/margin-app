@@ -110,9 +110,7 @@ import AppKit
         pattern.target = watcher
         pattern.action = #selector(FieldWatcher.toggled(_:))
         alert.window.initialFirstResponder = find
-        let answer = await withCheckedContinuation { done in
-            alert.beginSheetModal(for: window) { done.resume(returning: $0) }
-        }
+        let answer = await alert.answer(over: window)
         reading?.cancel()
         withExtendedLifetime(watcher) {}
         guard answer == .alertFirstButtonReturn else { return nil }

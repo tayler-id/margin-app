@@ -26,10 +26,7 @@ import AppKit
         alert.messageText = text.message
         alert.informativeText = text.detail
         text.buttons.forEach { alert.addButton(withTitle: $0) }
-        let response = await withCheckedContinuation { answer in
-            alert.beginSheetModal(for: window) { answer.resume(returning: $0) }
-        }
-        return answer(response, to: question)
+        return answer(await alert.answer(over: window), to: question)
     }
 
     /// What the button the user clicked means. With no link, Move is the first button and Cancel the second.

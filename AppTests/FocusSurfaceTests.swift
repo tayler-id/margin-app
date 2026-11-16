@@ -61,4 +61,26 @@ final class FocusSurfaceTests: XCTestCase {
             XCTAssertEqual(view.focusRingType, .none, "\(type(of: view)) draws a focus ring")
         }
     }
+
+    /// A sheet that asks a name or a find, built as Save Macro and Replace build theirs, draws no
+    /// ring on its fields, its checkbox or its buttons.
+    func testNoViewInASheetDrawsAFocusRing() throws {
+        let alert = NSAlert()
+        alert.messageText = "Save Macro"
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        let name = NSTextField(string: "")
+        let pattern = NSButton(checkboxWithTitle: "Pattern", target: nil, action: nil)
+        let stack = NSStackView(views: [name, pattern])
+        stack.orientation = .vertical
+        stack.frame = NSRect(x: 0, y: 0, width: 300, height: 50)
+        alert.accessoryView = stack
+        alert.turnOffFocusRings()
+        let content = try XCTUnwrap(alert.window.contentView)
+        let focusable = content.descendants.filter(\.acceptsFirstResponder)
+        XCTAssertEqual([focusable.contains(name), focusable.contains(pattern), focusable.contains(alert.buttons[1])], [true, true, true], "the field, the checkbox and Cancel are among the views checked")
+        for view in focusable {
+            XCTAssertEqual(view.focusRingType, .none, "\(type(of: view)) draws a focus ring")
+        }
+    }
 }

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Runs the XCUITests, or one test when ONLY names it. Each test class lives in a file of the same name.
+# Runs the XCUITests, or one test or one class when ONLY names it. Each test class lives in a file of
+# the same name.
 # --resolve prints the -only-testing filter and exits without building or running anything.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -8,7 +9,9 @@ tests_dir="${E2E_TESTS_DIR:-AppUITests}"
 # The full suite leaves out the 30 minute soak, which `make soak` runs on its own. The filter is
 # an array, since xcodebuild must get the two flags as two arguments.
 filter=(-only-testing:AppUITests -skip-testing:AppUITests/SoakUITests)
-if [[ -n "${ONLY:-}" ]]; then
+if [[ -n "${ONLY:-}" && -f "$tests_dir/${ONLY}.swift" ]]; then
+  filter=("-only-testing:AppUITests/${ONLY}")
+elif [[ -n "${ONLY:-}" ]]; then
   files=()
   while IFS= read -r file; do files+=("$file"); done < <(grep -lF "func ${ONLY}(" "$tests_dir"/*.swift || true)
   if (( ${#files[@]} == 0 )); then

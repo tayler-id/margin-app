@@ -19,9 +19,7 @@ import AppKit
         field.setAccessibilityIdentifier("MacroName")
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
-        let response = await withCheckedContinuation { answer in
-            alert.beginSheetModal(for: window) { answer.resume(returning: $0) }
-        }
+        let response = await alert.answer(over: window)
         return response == .alertFirstButtonReturn ? field.stringValue : nil
     }
 }

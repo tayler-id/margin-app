@@ -231,7 +231,7 @@ Sizes are CSS pixels in the page. `docs/next/ui-research.md` U12 to U18 gives ea
 
 ### Settings
 
-A small native Settings window, opened with ⌘, or from the status item menu.
+A small native Settings window, opened with ⌘, or from the status item menu. It is 640 points wide, so its row of seven pane names fits, and General, Shortcuts and Menus each scroll in 560 points, so the window fits a 13 inch MacBook's screen (M32.F4).
 
 - Notes folder, chosen with an open panel. First run asks for it inside the panel and suggests `~/Documents/Margin`, created on confirm.
 - Global hotkey, with a recorder.
@@ -879,7 +879,7 @@ These come from the owner's standing rules and override any framework default.
 - No per-item color cycling. No accent-to-accent gradients.
 - Code highlighting uses Margin's own grey themes: keywords bold, strings and punctuation a lighter grey, comments italic and lighter still. Links are text-colored with a neutral underline, and highlights and code sit on a neutral surface.
 - Saturated color only marks live state, such as the pin glyph while pinned or a save failure.
-- Keyboard focus follows the same rule. The search field and the Settings controls show focus as a brighter neutral surface, never the system's blue ring. The owner ruled this on 2026-11-03.
+- Keyboard focus follows the same rule. The search field and the Settings controls show focus as a brighter neutral surface, never the system's blue ring. The owner ruled this on 2026-11-03. A sheet's fields, checkboxes and buttons draw no ring either, so a field shows focus by its caret (M32.F4).
 - No em dashes in any user-facing string.
 
 `tools/lint-design.mjs` fails the build on CSS that sets `border`, `outline`, `box-shadow` or `stroke` from an accent token, and on any em dash in Swift string literals or web UI strings.

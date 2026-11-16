@@ -49,17 +49,19 @@ final class TrashUITests: XCTestCase {
     }
 
     /// M3-P2-5: with the open note left out of the list by a search and no row selected, ⌘⌫
-    /// moved the open note to the Trash, which was nowhere on screen.
+    /// moved the open note to the Trash, which was nowhere on screen. A search that finds a note
+    /// chooses its row, so the search here finds none.
     @MainActor
     func testCommandDeleteWithTheOpenNoteSearchedOutOfTheListLeavesItAlone() throws {
         let app = try launchMargin(notes: notes)
         _ = openPanel(app)
-        app.typeText("apricot")
+        app.typeText("zebra")
         let rows = app.tables["NoteList"].noteRows
-        let narrowed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
-        XCTAssertEqual(XCTWaiter().wait(for: [narrowed], timeout: 5), .completed, "the search leaves Apple out of the list")
+        let emptied = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: rows)
+        XCTAssertEqual(XCTWaiter().wait(for: [emptied], timeout: 5), .completed, "the search leaves no note in the list")
         app.typeKey(.delete, modifierFlags: .command)
         XCTAssertFalse(try file(app, "Apple.md", holds: nil, timeout: 2), "the open note stayed in the folder")
+        XCTAssertTrue(try file(app, "Apricot.md", holds: "apricot jam\n"), "and so did the other note")
     }
 
     @MainActor

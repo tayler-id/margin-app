@@ -60,8 +60,6 @@ import AppKit
         alert.addButton(withTitle: text.update)
         alert.addButton(withTitle: text.keep)
         if let cancel = text.cancel { alert.addButton(withTitle: cancel) }
-        return await withCheckedContinuation { answer in
-            alert.beginSheetModal(for: window) { answer.resume(returning: $0) }
-        }
+        return await alert.answer(over: window)
     }
 }

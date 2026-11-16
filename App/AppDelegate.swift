@@ -948,9 +948,7 @@ import OSLog
             alert.informativeText = "Its password goes from the Keychain too, and a note that names it can't run until a connection of that name is added again."
             alert.addButton(withTitle: "Remove")
             alert.addButton(withTitle: "Cancel")
-            return await withCheckedContinuation { answer in
-                alert.beginSheetModal(for: settingsWindow.window) { answer.resume(returning: $0 == .alertFirstButtonReturn) }
-            }
+            return await alert.answer(over: settingsWindow.window) == .alertFirstButtonReturn
         }
         window.onRemoveConnection = { [databases] id in
             let problem = databases.remove(id)

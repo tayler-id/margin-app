@@ -251,6 +251,32 @@ final class SettingsWindowTests: XCTestCase {
         XCTAssertFalse(settings.window.isVisible)
         XCTAssertFalse(settings.window.isReleasedWhenClosed, "closing keeps the window for the next ⌘,")
     }
+
+    /// The row of pane names fits inside the window, so no pane's name is cut off at an edge.
+    func testThePaneRowFitsInsideTheWindow() throws {
+        let settings = SettingsWindow(model: SettingsModel())
+        let content = try XCTUnwrap(settings.window.contentView)
+        settings.window.setContentSize(content.fittingSize)
+        content.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThanOrEqual(content.bounds.width, 480, "the window has its own width before the row is measured")
+        let row = try XCTUnwrap(content.descendants.compactMap { $0 as? NSSegmentedControl }.first, "Settings has its pane row")
+        XCTAssertEqual(row.segmentCount, 7)
+        let frame = row.convert(row.bounds, to: content)
+        XCTAssertEqual([frame.minX >= 0, frame.maxX <= content.bounds.width], [true, true], "the row spans \(frame.minX) to \(frame.maxX) in a window \(content.bounds.width) wide")
+    }
+
+    /// General, the longest pane, fits a 13 inch MacBook's screen, and scrolls to its last section,
+    /// as Shortcuts and Menus do.
+    func testTheGeneralPaneFitsASmallScreenAndScrolls() throws {
+        let settings = SettingsWindow(model: SettingsModel())
+        let content = try XCTUnwrap(settings.window.contentView)
+        settings.window.setContentSize(content.fittingSize)
+        content.layoutSubtreeIfNeeded()
+        XCTAssertLessThanOrEqual(content.bounds.height, 640, "the window is \(content.bounds.height) points tall")
+        let scrolls = content.descendants.compactMap { $0 as? NSScrollView }
+        let longest = try XCTUnwrap(scrolls.max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }, "General's form scrolls")
+        XCTAssertGreaterThan(longest.documentView?.frame.height ?? 0, longest.contentView.bounds.height, "the form holds more than it shows")
+    }
 }
 
 /// A window AppKit draws as key, which is never ordered on screen.

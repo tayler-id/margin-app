@@ -20,6 +20,12 @@ test("ONLY resolves to the one class that defines the test", () => {
   assert.equal(result.stdout, "-only-testing:AppUITests/PanelUITests/testStatusItemTogglesPanel\n");
 });
 
+test("ONLY that names a test class runs every test in it", () => {
+  const result = resolve("SettingsUITests");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "-only-testing:AppUITests/SettingsUITests\n");
+});
+
 test("ONLY that names no test is refused", () => {
   const result = resolve("testThatDoesNotExist");
   assert.equal(result.status, 2);

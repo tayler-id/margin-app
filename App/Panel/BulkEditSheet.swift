@@ -117,9 +117,7 @@ import AppKit
         first.delegate = recount
         second.delegate = recount
         alert.window.initialFirstResponder = first
-        let answer = await withCheckedContinuation { done in
-            alert.beginSheetModal(for: window) { done.resume(returning: $0) }
-        }
+        let answer = await alert.answer(over: window)
         withExtendedLifetime(recount) {}
         guard answer == .alertFirstButtonReturn else { return nil }
         return change(kind, first: first.stringValue, second: second.stringValue, listed: listed)

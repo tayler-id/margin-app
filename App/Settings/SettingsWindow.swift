@@ -517,7 +517,7 @@ struct SettingsView: View {
             .padding(.top, 12)
             .accessibilityIdentifier("SettingsPane")
             switch pane {
-            case .general: general
+            case .general: general.frame(height: 560)
             case .shortcuts: ShortcutsPane(model: model)
             case .menus: MenusPane(model: model)
             case .ai: AIPane(model: model)
@@ -528,7 +528,7 @@ struct SettingsView: View {
         }
         .tint(Color(nsColor: .labelColor))
         .focusEffectDisabled()
-        .frame(width: 480)
+        .frame(width: 640)
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -588,9 +588,9 @@ struct SettingsView: View {
                     Stepper(value: Binding(get: { width }, set: { model.change(.maxLineWidth($0)) }), in: 40...200, step: 4) {
                         LabeledContent("Line width", value: "\(width) characters")
                     }
-                    // VoiceOver reads the name and then the number it changes (M8-P3-7).
-                    .accessibilityLabel("Line width")
-                    .accessibilityValue("\(width) characters")
+                    // VoiceOver reads the name and then the number it changes (M8-P3-7). SwiftUI keeps
+                    // the stepper's own number as its value, so the unit goes in the name.
+                    .accessibilityLabel("Line width in characters")
                     .accessibilityIdentifier("LineWidth")
                 }
                 Stepper(value: Binding(get: { model.editor.lineHeight }, set: { model.change(.lineHeight($0)) }), in: AppSettings.lineHeights, step: 0.1) {

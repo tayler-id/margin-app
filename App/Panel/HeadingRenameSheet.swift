@@ -33,9 +33,7 @@ import AppKit
         field.setAccessibilityIdentifier("HeadingName")
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
-        let response = await withCheckedContinuation { answer in
-            alert.beginSheetModal(for: window) { answer.resume(returning: $0) }
-        }
+        let response = await alert.answer(over: window)
         switch response {
         case .alertFirstButtonReturn: return AppModel.HeadingAnswer(name: field.stringValue, updateLinks: question.links > 0)
         case .alertSecondButtonReturn where question.links > 0: return AppModel.HeadingAnswer(name: field.stringValue, updateLinks: false)
