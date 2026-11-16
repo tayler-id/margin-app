@@ -478,7 +478,7 @@ import OSLog
             }
         )
         firstRunView = view
-        panel.showFirstRun(view)
+        panel.askOnFirstRun(view, below: statusItem?.anchor)
     }
 
     private func pickFolder() -> URL? {

@@ -224,6 +224,32 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(calls, ["activate", "present", "order out", "yield"])
     }
 
+    /// A new install asks for its notes folder in the panel and opens the panel to ask, since the
+    /// menu bar can hide the status item behind the notch and leave nothing on screen (2026-11-15).
+    func testFirstRunOpensThePanelToAskForTheFolder() {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var calls: [String] = []
+        panel.present = { _ in calls.append("present") }
+        panel.activate = { calls.append("activate") }
+        panel.askOnFirstRun(NSView(), below: nil)
+        XCTAssertEqual(calls, ["activate", "present"])
+    }
+
+    func testFirstRunLeavesAPanelThatIsAlreadyOpenAsItIs() {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var shown = false
+        var calls: [String] = []
+        panel.present = { _ in
+            shown = true
+            calls.append("present")
+        }
+        panel.activate = { calls.append("activate") }
+        panel.visible = { shown }
+        panel.open(below: nil)
+        panel.askOnFirstRun(NSView(), below: nil)
+        XCTAssertEqual(calls, ["activate", "present"])
+    }
+
     func testClosingAPanelThatNeverOpenedLeavesFocusAlone() async {
         let panel = PanelController(editor: NSView(), list: NSView())
         var yielded = 0

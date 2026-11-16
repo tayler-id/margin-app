@@ -233,7 +233,7 @@ Sizes are CSS pixels in the page. `docs/next/ui-research.md` U12 to U18 gives ea
 
 A small native Settings window, opened with ⌘, or from the status item menu. It is 640 points wide, so its row of seven pane names fits, and General, Shortcuts and Menus each scroll in 560 points, so the window fits a 13 inch MacBook's screen (M32.F4).
 
-- Notes folder, chosen with an open panel. First run asks for it inside the panel and suggests `~/Documents/Margin`, created on confirm.
+- Notes folder, chosen with an open panel. First run asks for it inside the panel and suggests `~/Documents/Margin`, created on confirm. When the panel is closed, first run opens it to ask, since macOS 26 can hide the status item and Margin shows no other window (M39.F1).
 - Global hotkey, with a recorder.
 - Default Markdown flavor profile.
 - Editor font family (System, Monospaced, Serif) and size (default 15).

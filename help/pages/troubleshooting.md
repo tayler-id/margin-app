@@ -37,6 +37,17 @@ Another app changed the note while you had unsaved changes. Margin saved the oth
 - Check the file's extension. Margin lists `.md`, `.markdown` and `.base` files, and the [extras you turn on in Settings](notes-folder.md#which-files-margin-lists).
 - Check the file's folder. Margin skips hidden folders, `node_modules` and the attachments folder.
 
+## Margin's icon is not in the menu bar
+
+Press ⌃⌥N. If the panel drops down, Margin is running and macOS is hiding its icon.
+
+1. Open System Settings, choose Menu Bar, and find Margin under Allow in the Menu Bar. Turn it on.
+2. If Margin is not in that list, quit it and open it again. In Activity Monitor, select Margin and click the stop button, then press ⌘Space, type Margin and press Return. Look at the list again.
+3. If Margin is on and the icon still does not show, it is behind the notch. On a Mac with a notch, icons that do not fit to the right of the notch go under it. Quit a few other menu bar apps, or choose More Space in System Settings under Displays.
+4. If you use Bartender, Ice or another menu bar manager, look in its hidden section.
+
+If ⌃⌥N does nothing, Margin is not running. Open it with ⌘Space as in step 2.
+
 ## A shortcut does nothing
 
 - In the editor, macOS's text system keeps some keys for itself, and they keep their macOS meaning. The [Shortcuts pane](settings.md#shortcuts) in Settings says when a key is taken.

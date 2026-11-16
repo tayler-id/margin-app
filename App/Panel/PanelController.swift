@@ -379,6 +379,12 @@ private final class ResizeWatcher: NSObject, NSWindowDelegate {
     }
 
     /// Shows `view` where the editor sits until showEditor() is called.
+    /// Puts the folder question in the panel and opens the panel to ask it, when it is not open.
+    func askOnFirstRun(_ view: NSView, below anchor: NSRect?) {
+        showFirstRun(view)
+        if !isOpen { open(below: anchor) }
+    }
+
     func showFirstRun(_ view: NSView) {
         guard let content = panel.contentView else { return }
         firstRun?.removeFromSuperview()

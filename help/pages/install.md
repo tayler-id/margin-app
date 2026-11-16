@@ -41,9 +41,13 @@ Homebrew puts Margin in your Applications folder and the `margin` command on you
 
 ## Open Margin for the first time
 
-1. Open Margin from the Applications folder. Its icon appears in the menu bar.
-2. Click the icon, or press ⌃⌥N. The [panel](panel.md#open-the-panel) drops down from the menu bar.
+Homebrew installs Margin but does not open it, and Margin has no Dock icon or window of its own, so nothing shows until you open it once.
+
+1. Press ⌘Space, type Margin and press Return, or open Margin from the Applications folder. If macOS says Margin was downloaded from the internet, click Open.
+2. Margin 0.1.5 and later drop the [panel](panel.md#open-the-panel) down by themselves. In 0.1.4, click Margin's icon in the menu bar, or press ⌃⌥N.
 3. Margin asks for a notes folder inside the panel and suggests `~/Documents/Margin`. Confirm it, or choose another folder. See [Set up your notes folder](notes-folder.md).
+
+If you cannot see Margin's icon in the menu bar, press ⌃⌥N, which opens Margin from any app, and see [Margin's icon is not in the menu bar](troubleshooting.md#margins-icon-is-not-in-the-menu-bar).
 
 The first time you open Margin from the Applications folder, it turns on Launch at Login. If macOS holds the request for approval, Margin tells you to allow it in System Settings, under General and then Login Items. If you turn Launch at Login off later, in [Settings](settings.md#startup-and-the-panel) or in the status item's menu, it stays off.
 
