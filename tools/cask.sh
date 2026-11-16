@@ -7,7 +7,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 app="${1:-build/DerivedData/Build/Products/Release/Margin.app}"
 out="${OUT:-build/release}"
-releases="${RELEASES:-https://github.com/taylerramsay/margin/releases/download}"
+releases="${RELEASES:-https://github.com/tayler-id/margin-releases/releases/download}"
 # CASK_TEMPLATE is for tools/cask.test.mjs, which hands it a broken one.
 template="${CASK_TEMPLATE:-packaging/margin.rb.in}"
 # An earlier run's cask goes first, so a refused run leaves none that looks current.

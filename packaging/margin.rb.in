@@ -5,7 +5,7 @@ cask "margin" do
   url "@RELEASES@/v#{version}/Margin-#{version}.zip"
   name "Margin"
   desc "Menu bar Markdown notebook"
-  homepage "https://github.com/taylerramsay/margin"
+  homepage "https://github.com/tayler-id/margin-releases"
 
   depends_on macos: :tahoe
 
