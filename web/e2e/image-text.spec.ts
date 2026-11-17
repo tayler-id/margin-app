@@ -125,7 +125,7 @@ test("Esc and Cancel change nothing, and neither does Save with nothing changed"
   const text = await open(page, source, source.indexOf("dot"));
   await runCommand(page);
   await alt(page).fill("Something else");
-  // Esc that the page does not take goes on to native, which closes the panel.
+  // Esc that the page does not take goes on to native.
   await page.evaluate(() =>
     window.addEventListener("keydown", (event) => {
       if (event.key === "Escape") Object.assign(window, { __escTaken: event.defaultPrevented });

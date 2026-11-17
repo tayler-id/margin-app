@@ -66,6 +66,11 @@ final class ShortcutSheetTests: XCTestCase {
         XCTAssertEqual(editor.sent, [.commands(Commands(list: NativeCommands.all()))])
     }
 
+    /// The sheet and Margin Help read these titles, and Esc has closed nothing since M40.1.
+    func testTheSearchFieldsKeysSayWhatTheyDo() {
+        XCTAssertEqual(NoteListController.fieldShortcuts.map(\.command.title), ["Select the next note", "Select the previous note", "Open the note, or create one", "Clear the search"])
+    }
+
     func testEverySearchFieldKeyTheSheetListsIsOneTheFieldHandles() {
         let list = NoteListController()
         let field = NSSearchField()

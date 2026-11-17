@@ -89,7 +89,7 @@ These keys work while the [search field](find-and-create.md#search-your-notes) h
 | ↓ | Select the next note |
 | ↑ | Select the previous note |
 | ↩ | Open the note, or create one |
-| Esc | Clear the search, then close the panel |
+| Esc | Clear the search |
 
 ## Format
 

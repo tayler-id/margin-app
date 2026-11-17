@@ -799,6 +799,6 @@
     "group" : "Search field",
     "id" : "search.clear",
     "place" : "search",
-    "title" : "Clear the search, then close the panel"
+    "title" : "Clear the search"
   }
 ]

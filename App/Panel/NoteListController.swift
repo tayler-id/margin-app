@@ -498,14 +498,14 @@ import AppKit
 }
 
 /// The search field's keys: ↑ and ↓ move the list selection, Enter acts on the selected row,
-/// and Esc clears the search, or closes the panel when there is nothing to clear.
+/// and Esc clears the search, and never closes the window (M40.1).
 extension NoteListController: NSSearchFieldDelegate {
     /// The keys the search field handles, as the command table lists them. The switch below handles each.
     static let fieldShortcuts: [(selector: Selector, command: NativeCommand)] = [
         (#selector(NSResponder.moveDown(_:)), fieldCommand("next", "Select the next note", "ArrowDown")),
         (#selector(NSResponder.moveUp(_:)), fieldCommand("previous", "Select the previous note", "ArrowUp")),
         (#selector(NSResponder.insertNewline(_:)), fieldCommand("open", "Open the note, or create one", "Enter")),
-        (#selector(NSResponder.cancelOperation(_:)), fieldCommand("clear", "Clear the search, then close the panel", "Escape")),
+        (#selector(NSResponder.cancelOperation(_:)), fieldCommand("clear", "Clear the search", "Escape")),
     ]
 
     private static func fieldCommand(_ name: String, _ title: String, _ key: String) -> NativeCommand {

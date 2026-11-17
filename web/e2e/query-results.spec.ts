@@ -225,7 +225,7 @@ test("Esc with nothing running stops nothing", async ({ page }) => {
   await page.keyboard.press("Escape");
   expect(await sent(page, "cancelQuery")).toEqual([]);
   await expect(result(page)).toHaveCount(1);
-  // Native closes the panel on Esc, so the page must leave the key alone.
+  // Native takes Esc that the page leaves, so the page must leave the key alone.
   expect(await page.evaluate(() => (window as unknown as { __escTaken: boolean }).__escTaken)).toBe(false);
 });
 

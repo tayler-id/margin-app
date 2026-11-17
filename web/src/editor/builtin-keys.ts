@@ -2,7 +2,7 @@ import { defaultKeymap, historyKeymap } from "@codemirror/commands";
 import type { KeyBinding } from "@codemirror/view";
 
 /**
- * CodeMirror's keys that belong to native instead. Esc closes the panel, ⌘/ opens the View menu's
+ * CodeMirror's keys that belong to native instead. Esc closes native's sheets, ⌘/ opens the View menu's
  * shortcut sheet, not comment toggling, and ⌘[ and ⌘] go back and forward, not indent, since Tab
  * and ⇧Tab indent a list (M16.5).
  */
