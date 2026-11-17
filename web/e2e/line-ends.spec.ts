@@ -186,8 +186,9 @@ test("in a long note a break far down is marked once it is scrolled to, and the 
       const box = node.getBoundingClientRect();
       return view ? (box.top + box.height / 2 - view.top) / view.height : -1;
     });
-  await expect.poll(place).toBeGreaterThan(0.35);
-  expect(await place()).toBeLessThan(0.65);
+  // Before the scroll lands the line sits many views below, so wait for it to come up into view.
+  await expect.poll(place).toBeLessThan(0.65);
+  expect(await place()).toBeGreaterThan(0.35);
   await page.keyboard.type("!");
   expect(await text()).toBe(long.replace("middle one  \n", "middle one!\n"));
 });
