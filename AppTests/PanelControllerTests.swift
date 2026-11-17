@@ -220,6 +220,22 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(calls, ["activate", "present", "activate", "present"])
     }
 
+    /// M40.F4: the green button fills the screen through the same toggle as Enter Full Screen, and a
+    /// second click puts the window back.
+    func testTheGreenButtonFillsTheScreenAsEnterFullScreenDoes() {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        let screen = NSRect(x: 0, y: 77, width: 1728, height: 1007)
+        panel.screenFrame = { _ in screen }
+        let start = NSRect(x: 484, y: 403, width: 760, height: 572)
+        panel.panel.setFrame(start, display: false)
+        panel.panel.zoom(nil)
+        XCTAssertTrue(panel.isExpanded, "expanded after one click")
+        XCTAssertEqual(panel.panel.frame, screen)
+        panel.panel.zoom(nil)
+        XCTAssertFalse(panel.isExpanded)
+        XCTAssertEqual(panel.panel.frame, start)
+    }
+
     /// M40.F2: showing a window that is open already leaves it where the user dragged it.
     func testShowLeavesAnOpenWindowWhereTheUserPutIt() async throws {
         let panel = PanelController(editor: NSView(), list: NSView())

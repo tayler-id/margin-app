@@ -19,7 +19,9 @@ final class TitleBarTests: XCTestCase {
     }
 
     func testTheUpdateButtonShowsInPurpleOnlyWhileAnUpdateWaits() {
-        let bar = TitleBar(window: window(), version: "0.1.7")
+        let window = window()
+        let bar = TitleBar(window: window, version: "0.1.7")
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
         XCTAssertTrue(bar.updateButton.isHidden)
         bar.show(UpdateOffer(version: "0.1.8"))
         XCTAssertFalse(bar.updateButton.isHidden)
@@ -28,6 +30,24 @@ final class TitleBarTests: XCTestCase {
         XCTAssertEqual(bar.updateButton.attributedTitle.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor, .white)
         bar.show(nil)
         XCTAssertTrue(bar.updateButton.isHidden)
+    }
+
+    /// M40.F4: AppKit drops a push button's bezel color while its window is not key, and white text
+    /// on the gray it draws instead cannot be read. The title takes the label color there and turns
+    /// white on the purple again when the window is key.
+    func testTheUpdateButtonsTextStaysReadableWhileTheWindowIsNotKey() {
+        let window = window()
+        let bar = TitleBar(window: window, version: "0.1.7")
+        bar.show(UpdateOffer(version: "0.1.8"))
+        func text() -> NSColor? { bar.updateButton.attributedTitle.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor }
+        XCTAssertEqual(text(), .labelColor, "a window that was never key")
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        XCTAssertEqual(text(), .white, "the window became key")
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        XCTAssertEqual(text(), .labelColor, "another window became key")
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: self.window())
+        XCTAssertEqual(text(), .labelColor, "a different window became key")
+        XCTAssertEqual(bar.updateButton.title, "Update to 0.1.8")
     }
 
     func testTheUpdateButtonOpensSparklesWindow() {

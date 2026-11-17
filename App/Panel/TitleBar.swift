@@ -14,6 +14,10 @@ import AppKit
     let updateButton = NSButton()
     /// A click on the button, which opens Sparkle's window.
     var onUpdate: () -> Void = {}
+    private var offer: UpdateOffer?
+    /// AppKit draws the button's bezel color only while the window is key, and a gray bezel
+    /// otherwise, where white text cannot be read (M40.F4).
+    private var key = false
 
     init(window: NSWindow, version: String) {
         versionLabel.stringValue = version.isEmpty ? "" : "Version \(version)"
@@ -37,21 +41,39 @@ import AppKit
         updateButton.target = self
         updateButton.action = #selector(updateClicked)
         window.addTitlebarAccessoryViewController(accessory)
+        key = window.isKeyWindow
+        NotificationCenter.default.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
+        NotificationCenter.default.addObserver(self, selector: #selector(resignedKey), name: NSWindow.didResignKeyNotification, object: window)
     }
 
     /// Shows the button for `offer`, or hides it when no update waits.
     func show(_ offer: UpdateOffer?) {
-        if let offer {
-            updateButton.attributedTitle = NSAttributedString(string: offer.title, attributes: [
-                .foregroundColor: NSColor.white,
-                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold),
-            ])
-            updateButton.setAccessibilityLabel(offer.title)
-        }
+        self.offer = offer
+        paint()
+        if let offer { updateButton.setAccessibilityLabel(offer.title) }
         updateButton.isHidden = offer == nil
         if let row = accessory.view as? NSStackView {
             row.frame.size.width = row.fittingSize.width
         }
+    }
+
+    /// White on the purple while the window is key, and the label color on AppKit's gray otherwise.
+    private func paint() {
+        guard let offer else { return }
+        updateButton.attributedTitle = NSAttributedString(string: offer.title, attributes: [
+            .foregroundColor: key ? NSColor.white : NSColor.labelColor,
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold),
+        ])
+    }
+
+    @objc private func becameKey() {
+        key = true
+        paint()
+    }
+
+    @objc private func resignedKey() {
+        key = false
+        paint()
     }
 
     @objc private func updateClicked() {

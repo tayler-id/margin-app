@@ -39,12 +39,19 @@ final class MarginPanel: NSPanel {
 
 /// Keeps a resize's new size, and sends the close button through the controller's close, which
 /// flushes the open note first. AppKit closing the window itself would skip the flush (M40.1).
+/// The green button goes through Enter Full Screen's toggle instead of AppKit's zoom (M40.F4).
 private final class WindowWatcher: NSObject, NSWindowDelegate {
     let ended: @MainActor () -> Void
     let closeRequested: @MainActor () -> Void
-    init(ended: @escaping @MainActor () -> Void, closeRequested: @escaping @MainActor () -> Void) {
+    let zoomRequested: @MainActor () -> Void
+    init(ended: @escaping @MainActor () -> Void, closeRequested: @escaping @MainActor () -> Void, zoomRequested: @escaping @MainActor () -> Void) {
         self.ended = ended
         self.closeRequested = closeRequested
+        self.zoomRequested = zoomRequested
+    }
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool {
+        MainActor.assumeIsolated { zoomRequested() }
+        return false
     }
     func windowDidEndLiveResize(_ notification: Notification) {
         MainActor.assumeIsolated { ended() }
@@ -251,7 +258,10 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
             guard let self, !isExpanded else { return }
             rememberedSize = panel.frame.size
             endedResize()
-        }, closeRequested: { [weak self] in self?.close() })
+        }, closeRequested: { [weak self] in self?.close() }, zoomRequested: { [weak self] in
+            log.notice("full screen from the green button")
+            self?.toggleExpanded()
+        })
         resizeWatcher = watcher
         panel.delegate = watcher
         _ = titleBar
