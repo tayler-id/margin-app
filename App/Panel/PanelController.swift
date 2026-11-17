@@ -266,6 +266,11 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
     var isOpen: Bool { (visible?() ?? panel.isVisible) && closing == nil }
     /// Stands in for the panel's own visibility in a test, which puts nothing on the screen.
     var visible: (() -> Bool)?
+    /// Whether the window sits in the Dock. A minimized window is not visible, so `isOpen` is false
+    /// for it. Tests replace it.
+    var minimized: @MainActor (NSPanel) -> Bool = { $0.isMiniaturized }
+    /// Brings a minimized window back out of the Dock. Tests replace it.
+    var deminiaturize: @MainActor (NSPanel) -> Void = { $0.deminiaturize(nil) }
     /// The close under way, until the panel opens again.
     private var closing: Once?
 
@@ -545,8 +550,11 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
     /// ⌃⌥N, the status item and the Dock: a closed window opens, and an open one comes to the
     /// front, out of the Dock when it was minimized. None of them closes it (M40.1).
     func show() {
-        guard isOpen else { return open() }
-        if panel.isMiniaturized { panel.deminiaturize(nil) }
+        if closing == nil, minimized(panel) {
+            deminiaturize(panel)
+        } else if !isOpen {
+            return open()
+        }
         activate()
         present(panel)
     }

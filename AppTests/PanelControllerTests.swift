@@ -220,6 +220,54 @@ final class PanelControllerTests: XCTestCase {
         XCTAssertEqual(calls, ["activate", "present", "activate", "present"])
     }
 
+    /// M40.F2: showing a window that is open already leaves it where the user dragged it.
+    func testShowLeavesAnOpenWindowWhereTheUserPutIt() async throws {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var shown = false
+        panel.present = { _ in shown = true }
+        panel.activate = {}
+        panel.visible = { shown }
+        panel.show()
+        try await Task.sleep(for: .milliseconds(400))
+        let dragged = CGRect(x: 40, y: 60, width: 700, height: 500)
+        panel.panel.setFrame(dragged, display: false)
+        panel.show()
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(panel.panel.frame, dragged)
+        XCTAssertEqual(panel.panel.openings, 1)
+    }
+
+    /// M40.F2: ⌃⌥N, the status item and the Dock bring a minimized window back out of the Dock at
+    /// the frame it had, as the spec's "out of the Dock if it was minimized" says.
+    func testShowBringsAMinimizedWindowBackWhereItWas() async throws {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        var shown = false
+        var docked = false
+        var calls: [String] = []
+        panel.present = { _ in
+            shown = true
+            calls.append("present")
+        }
+        panel.activate = { calls.append("activate") }
+        panel.visible = { shown && !docked }
+        panel.minimized = { _ in docked }
+        panel.deminiaturize = { _ in
+            docked = false
+            calls.append("deminiaturize")
+        }
+        panel.show()
+        try await Task.sleep(for: .milliseconds(400))
+        let dragged = CGRect(x: 40, y: 60, width: 700, height: 500)
+        panel.panel.setFrame(dragged, display: false)
+        docked = true
+        calls = []
+        panel.show()
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(calls, ["deminiaturize", "activate", "present"])
+        XCTAssertEqual(panel.panel.frame, dragged)
+        XCTAssertEqual(panel.panel.openings, 1)
+    }
+
     /// M40.1: the close button and ⌘W close the window through the same flush as before, and AppKit
     /// never closes it on its own, which would skip the flush.
     func testTheCloseButtonClosesTheWindowThroughTheFlush() async throws {
