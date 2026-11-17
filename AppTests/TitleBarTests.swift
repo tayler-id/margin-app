@@ -51,6 +51,22 @@ final class TitleBarTests: XCTestCase {
         XCTAssertEqual(try contrast(NSColor(srgbRed: 0x9C / 255.0, green: 0x62 / 255.0, blue: 0xF9 / 255.0, alpha: 1)), 3.8)
     }
 
+    /// M40.F3: a click on the running app's Update button reaches Sparkle's check, which opens
+    /// Sparkle's window. Here the check is replaced, so no window shows.
+    func testTheRunningAppSendsTheUpdateButtonsClickToSparkle() throws {
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        let sparkle = delegate.updates.openSparkle
+        var checks = 0
+        delegate.updates.openSparkle = { _ in checks += 1 }
+        defer {
+            delegate.updates.openSparkle = sparkle
+            delegate.updates.skipped()
+        }
+        delegate.updates.found(version: "0.1.9")
+        delegate.panel.titleBar.updateButton.performClick(nil)
+        XCTAssertEqual(checks, 1)
+    }
+
     /// The running app hands an update Sparkle found to the title bar and the status item's menu,
     /// and takes it away from both when the user skips it.
     func testAnUpdateFoundReachesTheTitleBarAndTheMenu() throws {

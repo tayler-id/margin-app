@@ -25,4 +25,18 @@ final class LaunchEventTests: XCTestCase {
     func testAnIsolatedRunOpensNoWindowAtLaunch() {
         XCTAssertFalse(LaunchEvent.opensWindow(isolated: true, event: launch(atLogin: false)))
     }
+
+    /// Each kind of launch, with the words the `login` log records for it.
+    func testEachLaunchSaysWhatItWas() {
+        XCTAssertEqual(LaunchEvent.launch(isolated: false, event: launch(atLogin: false)).rawValue, "opened, so the window opens")
+        XCTAssertEqual(LaunchEvent.launch(isolated: false, event: launch(atLogin: true)).rawValue, "at login, so no window opens")
+        XCTAssertEqual(LaunchEvent.launch(isolated: true, event: launch(atLogin: false)).rawValue, "isolated, so no window opens")
+    }
+
+    /// M40.F3: the running app asked LaunchEvent about its own launch. The test host runs isolated.
+    @MainActor
+    func testTheRunningAppReadsItsLaunch() throws {
+        let delegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        XCTAssertEqual(delegate.launch, .isolated)
+    }
 }

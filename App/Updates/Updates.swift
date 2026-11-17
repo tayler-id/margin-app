@@ -34,8 +34,10 @@ struct UpdateOffer: Equatable, Sendable {
 
     /// Check for Updates… and the Update button both open Sparkle's window, which installs.
     @objc func checkForUpdates(_ sender: Any?) {
-        controller.checkForUpdates(sender)
+        openSparkle(sender)
     }
+    /// Sparkle's own check, with its window. Tests replace it, so no window shows (M40.F3).
+    lazy var openSparkle: (Any?) -> Void = { [unowned self] sender in controller.checkForUpdates(sender) }
 
     func found(version: String) {
         let next = UpdateOffer(version: version)

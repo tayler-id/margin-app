@@ -10,8 +10,19 @@ enum LaunchEvent {
         return event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
     }
 
+    /// What a launch was, which decides whether it opens the window.
+    enum Launch: String, Equatable {
+        case opened = "opened, so the window opens"
+        case atLogin = "at login, so no window opens"
+        case isolated = "isolated, so no window opens"
+    }
+
     /// Tests and make shot run isolated, and each opens the window itself when it means to.
+    static func launch(isolated: Bool, event: NSAppleEventDescriptor?) -> Launch {
+        isolated ? .isolated : launchedAtLogin(event) ? .atLogin : .opened
+    }
+
     static func opensWindow(isolated: Bool, event: NSAppleEventDescriptor?) -> Bool {
-        !isolated && !launchedAtLogin(event)
+        launch(isolated: isolated, event: event) == .opened
     }
 }

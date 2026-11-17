@@ -26,6 +26,8 @@ import OSLog
     private let checksForUpdates: Bool
     /// A test or an isolated run, which opens no window at launch (M40.5).
     private let isolated: Bool
+    /// What this launch was, read from its Apple event, which the `login` log records too (M40.F3).
+    private(set) var launch: LaunchEvent.Launch?
     private let settingsWindow = SettingsWindow(model: SettingsModel())
     private lazy var dock = DockPresence(settings: settings)
     let updates = Updates()
@@ -153,7 +155,10 @@ import OSLog
             self?.willToggleFromStatusItem?()
             self?.panel.show()
         }
-        if LaunchEvent.opensWindow(isolated: isolated, event: NSAppleEventManager.shared().currentAppleEvent) { panel.show() }
+        let launch = LaunchEvent.launch(isolated: isolated, event: NSAppleEventManager.shared().currentAppleEvent)
+        self.launch = launch
+        Logger(subsystem: "com.tayler.margin", category: "login").notice("launch \(launch.rawValue, privacy: .public)")
+        if launch == .opened { panel.show() }
         LoginItemDefault.applyOnce(to: loginItem, settings: settings, bundle: Bundle.main.bundleURL)
         if let system = loginItem as? SystemLoginItem {
             Logger(subsystem: "com.tayler.margin", category: "login").notice("launch at login: \(system.status, privacy: .public)")
