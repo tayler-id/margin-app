@@ -563,7 +563,7 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
         closing = nil
         panel.openings += 1
         let screens = NSScreen.screens.map { ScreenGeometry(frame: $0.frame, visibleFrame: $0.visibleFrame) }
-        let frame = PanelPosition.frame(size: Self.openingSize(remembered: rememberedSize ?? panel.frame.size), anchor: nil, pointer: NSEvent.mouseLocation, screens: screens)
+        let frame = PanelPosition.frame(size: Self.openingSize(remembered: rememberedSize ?? panel.frame.size), pointer: NSEvent.mouseLocation, screens: screens)
         if frame == nil { panel.center() }
         let resting = frame ?? panel.frame
         let step = PanelMotion.opening(to: resting, reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
