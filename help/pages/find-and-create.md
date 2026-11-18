@@ -32,7 +32,7 @@ Search answers within 10 ms a keystroke on a folder of 5,000 notes.
 1. Press ↓ and ↑ to move through the list. The editor shows each note as you reach it.
 2. Press Return to put the caret in the note.
 
-A note you open from a search highlights the words you searched for and scrolls to the first one. Press Esc once to clear the search, and again to close the panel.
+A note you open from a search highlights the words you searched for and scrolls to the first one. Press Esc to clear the search. Esc never closes the window.
 
 ## Create a note
 

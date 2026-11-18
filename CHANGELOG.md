@@ -2,6 +2,21 @@
 
 Each version Margin has published, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
 
+## 0.1.9, 2026-11-18
+
+### New
+
+- **Related notes.** With Find by meaning on, a Related list under the note list shows the five notes closest in meaning to the section you are writing in, each with its closest passage. Click one to open it, or click Link to put a link to it after the caret. It runs on your Mac and works with AI off. See [AI across notes](ai-across-notes.md#related-notes).
+
+### Fixed
+
+- The window opens where macOS opens a new window, centered across the screen with the pointer and a little above the middle.
+- ⌘M and Minimize in the Window menu minimize the window.
+- ⌃⌥N, the menu bar icon and the Dock bring a minimized window back where it was, and bring an open window forward where you left it.
+- The green button at the window's top left fills the screen, as it does in Apple's apps, so the text fills the width.
+- The Update to button stays readable while another window is in front.
+- The shortcut sheet and the guide say Esc clears the search, since Esc no longer closes the window.
+
 ## 0.1.8, 2026-11-16
 
 ### New

@@ -88,4 +88,4 @@ With a fixed direction, every line takes it, so a line that starts with a number
 
 - [Write and edit](editor.md), for text size, spell check and input methods
 - [Export, print and share](export.md), to set the look of PDFs and HTML with an export template
-- [Open and close the panel](panel.md), to fill the screen with the panel
+- [Open and close Margin's window](panel.md), to fill the screen with the window

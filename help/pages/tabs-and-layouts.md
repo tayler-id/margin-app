@@ -52,6 +52,6 @@ Margin keeps layouts for each notes folder in its own [Application Support folde
 
 ## See also
 
-- [Open and close the panel](panel.md), to resize the panel and fill the screen
+- [Open and close Margin's window](panel.md), to resize the window and fill the screen
 - [Read the preview](preview.md), for the editor, split and preview modes a layout saves
 - [Rename, delete and organize notes](manage-notes.md), to show the folder column and go back and forward

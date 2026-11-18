@@ -71,5 +71,5 @@ Your notes folder stays where it is either way. Margin keeps its [snapshots and 
 ## See also
 
 - [Set up your notes folder](notes-folder.md), to choose the folder Margin reads and which files it lists
-- [Open and close the panel](panel.md), to open, pin, resize and quit the panel
+- [Open and close Margin's window](panel.md), to open, keep on top, resize and close the window
 - [A tour of the window](window-tour.md), for the search field, the note list, the editor and the command palette

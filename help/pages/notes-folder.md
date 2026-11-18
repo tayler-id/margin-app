@@ -73,4 +73,4 @@ Margin keeps everything else, such as pins, layouts, snapshots and backups, in `
 
 - [How Margin keeps your notes safe](safety.md), for how Margin saves the folder's files and backs them up
 - [Find and create notes](find-and-create.md), to search the folder and add notes to it
-- [Open and close the panel](panel.md), to open the panel from any app with its hotkey
+- [Open and close Margin's window](panel.md), to open the window from any app with its hotkey

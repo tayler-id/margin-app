@@ -11,7 +11,7 @@ Margin saves as you type and never writes a file you did not change. It keeps tw
 
 ## How Margin saves
 
-There is no save button. Margin saves the open note 400 ms after you stop typing, and at least every 3 seconds while you keep typing. It also saves before the panel closes, before you switch notes, before the Mac sleeps and before Margin quits.
+There is no save button. Margin saves the open note 400 ms after you stop typing, and at least every 3 seconds while you keep typing. It also saves before the window closes, before you switch notes, before the Mac sleeps and before Margin quits.
 
 Opening, reading, scrolling and switching notes never write a file. A note you open and close without an edit stays byte for byte as it was.
 

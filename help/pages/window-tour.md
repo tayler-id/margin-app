@@ -61,7 +61,7 @@ Each row shows the command's keys, if it has any. Press Esc to close the palette
 
 ## The shortcut sheet
 
-Press ⌘/ to see every key Margin binds, grouped as Note, View, Window, Edit, Search field, Format, Blocks, Lists, Links, Find and Margin. On a full-screen panel the groups spread into three columns. Press Esc or ⌘/ again, click Done, or click outside the sheet to close it. See [Keyboard shortcuts](keyboard-shortcuts.md).
+Press ⌘/ to see every key Margin binds, grouped as Note, View, Window, Edit, Search field, Format, Blocks, Lists, Links, Find and Margin. In a full-screen window the groups spread into three columns. Press Esc or ⌘/ again, click Done, or click outside the sheet to close it. See [Keyboard shortcuts](keyboard-shortcuts.md).
 
 ## Notices
 
@@ -80,6 +80,6 @@ To move a block without dragging, see [Write and edit](editor.md#drag-a-block).
 
 ## See also
 
-- [Open and close the panel](panel.md), to open, pin, resize and fill the screen with the panel
+- [Open and close Margin's window](panel.md), to open, keep on top, resize and fill the screen with the window
 - [Write and edit](editor.md), for typing, selecting and moving text in the editor
 - [Keyboard shortcuts](keyboard-shortcuts.md), for every key the shortcut sheet lists, and how to change one
