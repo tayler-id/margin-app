@@ -103,6 +103,7 @@ import AppKit
         main.addItem(submenu: view)
 
         let window = NSMenu(title: "Window")
+        window.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         window.addItem(withTitle: "Close Window", action: #selector(AppDelegate.closePanel(_:)), keyEquivalent: "w")
         let pin = window.addItem(withTitle: "Keep on Top", action: #selector(AppDelegate.togglePin(_:)), keyEquivalent: "p")
         pin.keyEquivalentModifierMask = [.control, .command]

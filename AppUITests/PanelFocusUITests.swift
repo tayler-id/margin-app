@@ -51,9 +51,18 @@ final class PanelFocusUITests: XCTestCase {
         let panel = app.panel
         XCTAssertTrue(panel.waitForExistence(timeout: 5), "the status item opened the panel")
         let resting = panel.frame
-        let screen = try XCTUnwrap(NSScreen.main?.visibleFrame, "a screen to fill")
+        let screen = try XCTUnwrap(NSScreen.main, "a screen to fill")
+        // XCUITest's frames start at the main screen's top left. The runner reads the Dock's edge
+        // two points higher than Margin does, 77 against 75 on 2026-11-18, so the bottom edge is
+        // held within two points and the other three exactly.
+        let visible = screen.visibleFrame
+        let top = screen.frame.maxY - visible.maxY
+        let bottom = screen.frame.maxY - visible.minY
+        let filled = { (frame: CGRect) in frame.minX == visible.minX && frame.width == visible.width && frame.minY == top && abs(frame.maxY - bottom) <= 2 }
         app.typeKey("f", modifierFlags: flags)
-        XCTAssertEqual(wait(panel, toBe: screen.size), screen.size, "\(name) filled the screen's visible frame")
+        let reached = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in filled(panel.frame) }, object: nil)
+        _ = XCTWaiter().wait(for: [reached], timeout: 2)
+        XCTAssertTrue(filled(panel.frame), "\(name) filled the screen's visible frame, \(visible), but the panel is at \(panel.frame)")
         app.typeKey("f", modifierFlags: flags)
         XCTAssertEqual(wait(panel, toBe: resting.size), resting.size, "\(name) again put the panel back")
         XCTAssertEqual(panel.frame, resting, "where it was")

@@ -678,6 +678,20 @@
   {
     "defaultKeys" : [
       {
+        "key" : "m",
+        "mods" : [
+          "cmd"
+        ]
+      }
+    ],
+    "group" : "Window",
+    "id" : "native.performMiniaturize",
+    "place" : "panel",
+    "title" : "Minimize"
+  },
+  {
+    "defaultKeys" : [
+      {
         "key" : "w",
         "mods" : [
           "cmd"

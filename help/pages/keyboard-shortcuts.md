@@ -56,6 +56,7 @@ A key that macOS's text system already uses inside a text view keeps its macOS m
 
 | Keys | Command | Id |
 | --- | --- | --- |
+| ⌘M | Minimize | `native.performMiniaturize` |
 | ⌘W | Close Window | `native.closePanel` |
 | ⌃⌘P | Keep on Top | `native.togglePin` |
 | ⌃⌘F, Globe-F or ⇧⌘F | Enter Full Screen | `native.toggleFullScreen` |

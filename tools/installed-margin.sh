@@ -56,14 +56,15 @@ refuse_under_security_prompt() {
 run_unless_security_prompt() {
   "$@" &
   local run=$!
+  local owner
   while kill -0 "$run" 2> /dev/null; do
-    if "$prompt_check" > /dev/null; then
+    if owner="$("$prompt_check")"; then
       pkill -P "$run" 2> /dev/null || true
       kill "$run" 2> /dev/null || true
       pkill -f AppUITests-Runner 2> /dev/null || true
       wait "$run" 2> /dev/null || true
       quit_built_margin
-      echo "e2e: stopped, a security prompt appeared" >&2
+      echo "e2e: stopped, ${owner:-a security prompt} appeared at $(date +%H:%M:%S)" >&2
       exit 3
     fi
     sleep 0.5

@@ -18,7 +18,7 @@ Do any of these:
 - Click Margin's icon in the Dock. To keep Margin in the menu bar alone, turn off Show Margin in the Dock in [Settings](settings.md#startup-and-the-panel).
 - Open Margin from the Applications folder or Finder.
 
-The window opens in the middle of the screen that holds the pointer, with the [search field](find-and-create.md#search-your-notes) ready for typing and the last note you had open on show. When the window is open already, each of these brings it to the front, and back from the Dock if you minimized it. None of them closes it.
+The window opens where macOS opens a new window, centered across the screen that holds the pointer and a little above the middle, with the [search field](find-and-create.md#search-your-notes) ready for typing and the last note you had open on show. When the window is open already, each of these brings it to the front where you left it, and back from the Dock where it was if you minimized it. None of them closes it.
 
 While the window is in front, Margin is the active app. Its menus, Margin, Edit, Note, View, Window and Help, show at the left of the menu bar, and [dictation, the emoji picker and Writing Tools](editor.md#type-in-any-language) work in the window.
 
@@ -36,6 +36,10 @@ The hints in an empty notes folder show the new chord from then on.
 Click the close button at the window's top left, or press ⌘W. Margin saves the open note and returns you to the app you were in.
 
 Esc never closes the window. It clears text in the search field, closes the [find bar](find-and-replace.md#find-text-in-a-note), the [outline](outline-and-sections.md#open-the-outline), the `[[` completion list or the shortcut sheet, ends a [snippet's fields](slash-menu.md#fill-in-a-snippets-fields), and removes the marks Find References left. A click in another app leaves the window open behind it.
+
+## Minimize the window
+
+Press ⌘M, choose Minimize from the Window menu, or click the yellow button at the window's top left. The window goes into the Dock. ⌃⌥N, the menu bar icon or Margin's Dock icon brings it back where it was.
 
 ## Keep the window on top
 
@@ -57,7 +61,7 @@ The window is never smaller than 480 by 360 points or larger than its screen. It
 
 ## Fill the screen
 
-Press ⇧⌘F, ⌃⌘F or Globe-F, or choose Enter Full Screen from the note menu (⋯) in the editor header. The window fills its screen, and the text fills the width, with no line width limit. Press the same keys again, or choose Exit Full Screen, to put the window back.
+Press ⇧⌘F, ⌃⌘F or Globe-F, click the green button at the window's top left, or choose Enter Full Screen from the note menu (⋯) in the editor header. The window fills its screen, and the text fills the width, with no line width limit. Press the same keys again, or choose Exit Full Screen, to put the window back.
 
 When you close a full-screen window, it opens next time at the size it had before.
 
