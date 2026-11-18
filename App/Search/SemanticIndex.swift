@@ -86,8 +86,26 @@ actor SemanticIndex {
 
     var count: Int { entries.values.reduce(0) { $0 + $1.passages.count } }
 
+    /// Goes before each note's hash, so an entry saved by an earlier format is embedded again.
+    /// 2 is M41.F2's plain passages.
+    private static let format = "2"
+
     private static func hash(_ text: String) -> String {
-        SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        format + ":" + SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// A section with the marks each line opens with taken off: quote marks, a callout's label,
+    /// a list marker and a task box, and code fences emptied, so a passage reads as prose (M41.F2).
+    static func plain(_ section: String) -> String {
+        section.split(separator: "\n", omittingEmptySubsequences: false).map { raw -> String in
+            var line = Substring(raw.trimmingCharacters(in: .whitespaces))
+            if line.hasPrefix("```") || line.hasPrefix("~~~") { return "" }
+            while line.first == ">" { line = line.dropFirst().drop { $0 == " " } }
+            if let callout = line.prefixMatch(of: /\[![A-Za-z-]+\][+-]?\s*/) { line = line[callout.range.upperBound...] }
+            if let marker = line.prefixMatch(of: /(?:[-*+]|\d{1,9}[.)])\s+/) { line = line[marker.range.upperBound...] }
+            if let box = line.prefixMatch(of: /\[[ xX]\]\s+/) { line = line[box.range.upperBound...] }
+            return String(line)
+        }.joined(separator: "\n")
     }
 
     func add(_ note: NoteID, text: String) {
@@ -96,7 +114,7 @@ actor SemanticIndex {
         let sections = AskPassages.sections(of: AskPassages.withoutProtected(text)).filter { !$0.text.isEmpty }.prefix(Self.sectionsPerNote)
         var passages: [Passage] = []
         for section in sections {
-            guard let snippet = Snippet.make(body: section.text, query: "")?.text, !snippet.isEmpty, let vector = try? embedder.vector(for: section.text) else { continue }
+            guard let snippet = Snippet.make(body: Self.plain(section.text), query: "")?.text, !snippet.isEmpty, let vector = try? embedder.vector(for: section.text) else { continue }
             let level = section.text.prefix { $0 == "#" }.count
             passages.append(Passage(snippet: snippet, heading: level >= 2 ? section.heading ?? "" : "", vector: vector))
         }

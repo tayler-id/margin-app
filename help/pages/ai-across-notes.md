@@ -66,7 +66,7 @@ Margin reads each section of each note in the background, at low priority, and k
 
 ## Related notes
 
-With Find by meaning on, a Related list sits under the note list. It shows the five notes closest in meaning to the section your caret is in, each with its closest passage, and follows the caret half a second after it moves to another section.
+With Find by meaning on, a Related list sits under the note list. It shows up to five notes closest in meaning to the section your caret is in, each with its closest passage, and follows the caret half a second after it moves to another section. In a short window it shows fewer, so the note list keeps most of the room.
 
 - Click a note to open it.
 - Click Link to put a link to it after the caret, such as `[[Launch plan]]`, or `[[Team#Roles]]` when the closest passage sits under a heading. The note then leaves the list.

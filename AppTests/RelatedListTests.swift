@@ -34,6 +34,44 @@ final class RelatedListTests: XCTestCase {
         XCTAssertEqual(header.label.stringValue, "RELATED")
     }
 
+    /// M41.F1: the list takes at most two fifths of the column, and shows the rows that fit, closest first.
+    func testTheRowsThatFitInTwoFifthsOfTheColumn() {
+        XCTAssertEqual(RelatedList.rowsThatFit(column: 488, row: 42, chrome: 33), 3)
+        XCTAssertEqual(RelatedList.rowsThatFit(column: 900, row: 42, chrome: 33), 5)
+        XCTAssertEqual(RelatedList.rowsThatFit(column: 200, row: 42, chrome: 33), 1)
+        XCTAssertEqual(RelatedList.rowsThatFit(column: 160, row: 42, chrome: 33), 0)
+        XCTAssertEqual(RelatedList.rowsThatFit(column: .infinity, row: 42, chrome: 33), 5)
+    }
+
+    func testAShortColumnShowsTheClosestRowsThatFit() {
+        let five = (1...5).map { RelatedNote(id: NoteID(relativePath: "\($0).md"), title: "Note \($0)", folder: "", snippet: "Passage \($0).", link: "[[Note \($0)]]") }
+        let list = laidOut(five)
+        XCTAssertEqual(rowTitles(list), ["Note 1", "Note 2", "Note 3", "Note 4", "Note 5"])
+        list.columnHeight = 488
+        list.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rowTitles(list), ["Note 1", "Note 2", "Note 3"])
+        list.columnHeight = 120
+        list.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rowTitles(list), [])
+        XCTAssertEqual(list.fittingSize.height, 0)
+        list.columnHeight = 900
+        list.layoutSubtreeIfNeeded()
+        XCTAssertEqual(rowTitles(list).count, 5)
+    }
+
+    /// The window's own height, less the search band, is the column the list shares with the notes.
+    func testThePanelTellsTheListItsColumnHeight() {
+        let panel = PanelController(editor: NSView(), list: NSView())
+        panel.panel.setContentSize(NSSize(width: 760, height: 540))
+        XCTAssertEqual(panel.related.columnHeight, 488)
+        panel.panel.setContentSize(NSSize(width: 760, height: 900))
+        XCTAssertEqual(panel.related.columnHeight, 848)
+    }
+
+    private func rowTitles(_ list: RelatedList) -> [String] {
+        descendants(of: list).filter { $0.accessibilityIdentifier() == "RelatedRow" }.compactMap { $0.accessibilityLabel()?.components(separatedBy: ",").first }
+    }
+
     func testLinkAndAPressReachTheirNotes() throws {
         let list = laidOut([launch, team])
         var linked: [RelatedNote] = []

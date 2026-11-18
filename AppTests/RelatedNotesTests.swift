@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import Margin
 
@@ -51,6 +52,52 @@ final class RelatedIndexTests: XCTestCase {
         let before = embedder.calls.count
         _ = await semantic.related(to: "<!-- margin:protect -->Secret words<!-- /margin:protect --> and pricing\n", leavingOut: [])
         XCTAssertEqual(Array(embedder.calls.dropFirst(before)), ["(protected) and pricing\n"])
+    }
+
+    /// M41.F2: a passage drops the marks its line opens with, and a line left empty gives way to the next.
+    func testAPassageDropsTheMarksItsLineOpensWith() async {
+        let semantic = SemanticIndex(embedder: WordEmbedder(), file: nil)
+        let notes = [
+            "Quote.md": "> [!warning] Mind the step\n> on the pier.\n",
+            "List.md": "- The Design of Everyday Things\n- Thinking in Systems\n",
+            "Tasks.md": "- [ ] Paint the railings\n",
+            "Done.md": "* [x] Order the rope\n",
+            "Ordered.md": "1. Tide tables first\n",
+            "Nested.md": "> > Said twice over\n",
+            "Callout.md": "> [!note]+\n> The light is low in January.\n",
+            "Code.md": "```swift\nlet pier = 40\n```\n",
+            "Plain.md": "Forty metres - wall to post.\n",
+        ]
+        for (path, text) in notes { await semantic.add(NoteID(relativePath: path), text: text) }
+        let found = await semantic.related(to: "anything", leavingOut: [], limit: 20)
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: found.map { ($0.note.relativePath, $0.snippet) }), [
+            "Quote.md": "Mind the step",
+            "List.md": "The Design of Everyday Things",
+            "Tasks.md": "Paint the railings",
+            "Done.md": "Order the rope",
+            "Ordered.md": "Tide tables first",
+            "Nested.md": "Said twice over",
+            "Callout.md": "The light is low in January.",
+            "Code.md": "let pier = 40",
+            "Plain.md": "Forty metres - wall to post.",
+        ])
+    }
+
+    /// Passages saved before M41.F2 kept their marks, so an entry saved without the current format is embedded again.
+    func testAnEntrySavedBeforeThePlainPassagesIsEmbeddedAgain() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("RelatedIndexTests-\(UUID().uuidString).plist")
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        let text = "- The Design of Everyday Things\n"
+        let sha = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        let old: [String: [String: Any]] = ["List.md": ["hash": sha, "passages": [["snippet": "- The Design of Everyday Things", "heading": "", "vector": [Float(1)]]]]]
+        try PropertyListSerialization.data(fromPropertyList: old, format: .binary, options: 0).write(to: file)
+        let embedder = WordEmbedder()
+        let semantic = SemanticIndex(embedder: embedder, file: file)
+        await semantic.load()
+        await semantic.add(NoteID(relativePath: "List.md"), text: text)
+        XCTAssertEqual(embedder.calls, [text.trimmingCharacters(in: .newlines)])
+        let found = await semantic.related(to: "design", leavingOut: [])
+        XCTAssertEqual(found.first?.snippet, "The Design of Everyday Things")
     }
 
     /// An index saved before headings were kept has none to give, so it is built again rather than read.

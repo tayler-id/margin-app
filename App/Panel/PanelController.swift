@@ -130,6 +130,12 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
     private let listWidth: NSLayoutConstraint
     /// The notes closest in meaning to the section at the caret, under the list (M41.2).
     let related = RelatedList()
+    private var columnWatcher: (any NSObjectProtocol)?
+
+    private func fitRelated() {
+        guard let content = panel.contentView else { return }
+        related.columnHeight = content.frame.height - SearchBand.height
+    }
     let divider = NSBox()
     /// The folder column left of the list (M24.47), and the hairline between them. Both take no width while hidden.
     private let folders: NSView
@@ -253,6 +259,12 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
             toast.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: 16),
         ])
         panel.contentView = content
+        // The Related list learns the height of the column it shares with the notes whenever the window's size changes (M41.F1).
+        content.postsFrameChangedNotifications = true
+        columnWatcher = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: content, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.fitRelated() }
+        }
+        fitRelated()
         // Starting pinned and toggling twice sets the glyph, label and tint once, in one place.
         togglePin()
         togglePin()
