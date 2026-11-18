@@ -130,6 +130,66 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var semanticPassages: [NoteID: String] = [:]
 
     func semanticSnippet(_ id: NoteID) -> String? { semanticPassages[id] }
+    /// The Related list's rows for the open note's section at the caret (M41.2).
+    var related: [RelatedNote] = []
+    var onRelatedChanged: (() -> Void)?
+
+    /// The page sends the open note's section at the caret 500 ms after the caret moves to another
+    /// one. A section that arrives after another note opened is dropped.
+    func caretMoved(_ section: CaretSection) async {
+        guard section.id == openNote else { return }
+        caretSection = section
+        let found = await relatedNotes(for: section)
+        guard section.id == openNote else { return }
+        related = found
+        onRelatedChanged?()
+    }
+
+    /// Leaves out the open note, the notes it links, and notes kept out of AI. A note the rules
+    /// keep out since the index was built is checked by its path here, before it can show.
+    private func relatedNotes(for section: CaretSection) async -> [RelatedNote] {
+        guard let semantic, let folder, let store, let note = try? await store.peek(section.id) else { return [] }
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        guard workspace.refusal(note: section.id, text: note.text) == nil else { return [] }
+        var leavingOut: Set<NoteID> = [section.id]
+        for (_, target) in await index.resolvedLinks(in: note.text, of: section.id) {
+            switch target {
+            case .note(let id), .heading(let id, _): leavingOut.insert(id)
+            default: break
+            }
+        }
+        let found = await semantic.related(to: section.text, leavingOut: leavingOut) { workspace.refusal(note: $0, text: "") == nil }
+        let listed = notes.filter { !$0.isPlaceholder }
+        let byID = Dictionary(listed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let ids = listed.map(\.id)
+        return found.compactMap { match in
+            byID[match.note].map { RelatedNote(id: $0.id, title: $0.title, folder: $0.folder, snippet: match.snippet, link: RelatedLink.text(to: $0.id, heading: match.heading, among: ids)) }
+        }
+    }
+
+    /// Link on a Related row: the page puts the wikilink at the caret, and the row goes, since the
+    /// open note now links its note.
+    func link(_ note: RelatedNote) async {
+        guard let open = openNote else { return }
+        _ = try? await editor.send(.insertText(InsertText(id: open, text: note.link)))
+        related.removeAll { $0.id == note.id }
+        onRelatedChanged?()
+    }
+
+    /// The last section the page sent, so the list fills once the index is read or built, which
+    /// can finish after the page sent it.
+    private var caretSection: CaretSection?
+
+    private func refreshRelated() async {
+        guard let caretSection, caretSection.id == openNote else { return }
+        await caretMoved(caretSection)
+    }
+
+    private func clearRelated() {
+        guard !related.isEmpty else { return }
+        related = []
+        onRelatedChanged?()
+    }
 
     func setSemanticSearch(_ on: Bool) async {
         settings.semanticSearch = on
@@ -142,6 +202,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await semantic?.clear()
             semantic = nil
             semanticPassages = [:]
+            clearRelated()
         }
     }
 
@@ -157,18 +218,20 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         // A build stopped by a folder switch may still be saving, so the next waits for it, and one file never has two writers (M26-P3-3).
         let previous = semanticBuild
         previous?.cancel()
-        semanticBuild = Task.detached(priority: .utility) {
+        semanticBuild = Task.detached(priority: .utility) { [weak self] in
             await previous?.value
             if existing == nil { await index.load() }
             let workspace = AIWorkspace.read(root: folder)
             // The path alone settles a kept-out folder, so those go before the first note is read.
             await index.keep(only: Set(ids.filter { workspace.refusal(note: $0, text: "") == nil }))
+            await self?.refreshRelated()
             for id in ids {
                 if Task.isCancelled { return }
                 guard let note = try? await store.peek(id) else { continue }
                 if workspace.refusal(note: id, text: note.text) == nil { await index.add(id, text: note.text) } else { await index.remove(id) }
             }
             await index.save()
+            await self?.refreshRelated()
         }
     }
 
@@ -487,6 +550,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 return
             }
             openNote = id
+            if previous != id { clearRelated() }
             if !navigating { history.opened(id, from: previous) }
             openNoteDeleted = false
             movedFrom = nil
@@ -2892,6 +2956,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         agentProposals = []
         semanticBuild?.cancel()
         semantic = nil
+        clearRelated()
         notesListed = false
         openNote = nil
         pinned = []

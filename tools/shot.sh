@@ -12,7 +12,8 @@
 # write, so a write shows its sheet where it would otherwise be refused. CARET=<text> puts the caret
 # after the first place the note holds the text. AI=<reply> turns AI on with a stand-in that answers
 # every run with that text, so nothing is sent anywhere. UPDATE=<version> shows the title bar's
-# Update to button for that version, as if Sparkle had offered it, and checks nothing.
+# Update to button for that version, as if Sparkle had offered it, and checks nothing. MEANING=1
+# turns Find by meaning on, so the Related list shows under the note list.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -91,6 +92,7 @@ fi
 [[ -n "${WIDTH:-}" ]] && find+=(-MarginPanelWidth "$WIDTH")
 [[ -n "${AI:-}" ]] && find+=(-MarginAIReply "$AI")
 [[ -n "${UPDATE:-}" ]] && find+=(-MarginUpdateOffer "$UPDATE")
+[[ -n "${MEANING:-}" ]] && find+=(-MarginFindByMeaning)
 "$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" ${find[@]+"${find[@]}"} > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT

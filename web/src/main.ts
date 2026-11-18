@@ -76,6 +76,7 @@ import { connectBases, redrawBases, renderBases } from "./bases/view";
 import { type EmbedHost, redrawEmbeds, renderEmbeds } from "./preview/embeds";
 import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
 import { BacklinksFooter } from "./editor/backlinks";
+import { CaretSectionWatcher, insertAtCaret } from "./editor/related";
 import { headingFolds } from "./editor/folding";
 import { noteHealthPanel, setHealth } from "./editor/note-health";
 import { annotateAnswers, previewLineOf, renderWithLines } from "./preview/calc-answers";
@@ -574,8 +575,15 @@ function showCounts(): void {
 }
 
 const countsFollow = EditorView.updateListener.of((update) => {
-  if (update.docChanged || update.selectionSet) showCounts();
+  if (!update.docChanged && !update.selectionSet) return;
+  showCounts();
+  caretSections.moved();
 });
+
+const caretSections = new CaretSectionWatcher(
+  (id, text) => void post({ type: "caretSection", id, text }),
+  () => (current.id === "" ? null : { id: current.id, state: view.state }),
+);
 
 const countEdits = EditorView.updateListener.of((update) => {
   if (!update.docChanged) return;
@@ -1158,6 +1166,7 @@ connect((message: NativeToWeb) => {
       runOpenHook();
       scrollSync.alignAfterRender();
       schedulePreview();
+      caretSections.opened();
       return left;
     }
     case "flush": {
@@ -1296,6 +1305,9 @@ connect((message: NativeToWeb) => {
       return markdownBundle(current.id, view.state.doc.toString(), activeProfile);
     case "backlinks":
       backlinks.set(message.id, current.id, message.notes, message.mentions);
+      return null;
+    case "insertText":
+      if (message.id === current.id && !view.state.readOnly) view.dispatch(insertAtCaret(view.state, message.text));
       return null;
     case "noteHealth":
       if (message.id === current.id) view.dispatch({ effects: setHealth.of({ id: message.id, issues: message.issues }) });

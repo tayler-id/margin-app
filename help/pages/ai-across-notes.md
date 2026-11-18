@@ -64,6 +64,15 @@ The list shows each note's closest passage. Delete the `?` to go back to ordinar
 
 Margin reads each section of each note in the background, at low priority, and keeps what it learns in its [Application Support folder](privacy.md#where-margin-keeps-its-files). Notes kept out of AI are never read.
 
+## Related notes
+
+With Find by meaning on, a Related list sits under the note list. It shows the five notes closest in meaning to the section your caret is in, each with its closest passage, and follows the caret half a second after it moves to another section.
+
+- Click a note to open it.
+- Click Link to put a link to it after the caret, such as `[[Launch plan]]`, or `[[Team#Roles]]` when the closest passage sits under a heading. The note then leaves the list.
+
+The list leaves out the open note, notes it already links to, and notes kept out of AI. A note kept out of AI shows no list, since Margin never reads it.
+
 ## Review proposals from coding agents
 
 Edits from coding agents wait in the same review as Change Across Notes. See [Connect a coding agent](agents.md#review-what-an-agent-proposes).

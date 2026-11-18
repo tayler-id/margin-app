@@ -71,6 +71,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   renderDiagram: { type: "renderDiagram" },
   markdownBundle: { type: "markdownBundle" },
   noteHealth: { type: "noteHealth", id: "Journal/Café.md", issues: [{ kind: "missingNote", line: 3, target: "Ghost" }, { kind: "missingFile", line: 5, target: "attachments/gone.png", backup: { name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", path: "attachments/gone.png" } }, { kind: "missingHeading", line: 8, target: "Plan#Pricing" }] },
+  insertText: { type: "insertText", id: "Journal/Café.md", text: "[[Trip#Packing list]]" },
   backlinks: {
     type: "backlinks",
     id: "Journal/Café.md",
@@ -159,6 +160,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   showBackup: { type: "showBackup", name: "2026-11-14 10.30.00" },
   readSnapshot: { type: "readSnapshot", id: "Projects/Plan.md", name: "2026-11-13 10.42.00.md" },
   openTask: { type: "openTask", id: "Projects/Plan.md", line: 12, text: "Call the pier office" },
+  caretSection: { type: "caretSection", id: "Journal/Café.md", text: "## Packing\n\nTwo bags and the map from the café.\n" },
   exportSection: { type: "exportSection", id: "Plan.md", text: "# Light\n\nBright ![](img/p.png).\n", bundle: { title: "Light", text: "# Light\n\nBright ![](attachments/p.png).\n", images: [{ path: "img/p.png", name: "p.png" }] } },
   readClipboard: { type: "readClipboard" },
   renameSchemaName: { type: "renameSchemaName", id: "Journal/Café.md", epoch: 3, text: "```sql\nCREATE TABLE users (id uuid);\n```\n", kind: "table", table: "users", from: "users", to: "people" },

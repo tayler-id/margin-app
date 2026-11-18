@@ -194,6 +194,11 @@ import OSLog
                 if self?.launchOptions.showMarks == true { await self?.model.toggleHideSyntax() }
                 if self?.launchOptions.withoutMarks == true { await self?.model.toggleEditWithoutMarks() }
                 if let version = self?.launchOptions.updateOffer { self?.panel.titleBar.show(UpdateOffer(version: version)) }
+                if self?.launchOptions.findByMeaning == true, let model = self?.model {
+                    model.semanticFile = FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/semantic.plist")
+                    await model.setSemanticSearch(true)
+                    await model.semanticBuild?.value
+                }
                 self?.panel.open()
                 if let text = self?.launchOptions.search {
                     self?.panel.searchField.stringValue = text
@@ -369,6 +374,10 @@ import OSLog
         editor.onOpenLink = { [model] href in Task { await model.openLink(href) } }
         editor.onOpenWikiLink = { [model] target, create in Task { await model.openWikiLink(target, create: create) } }
         editor.onLinkMentions = { [model] request in await model.linkMentions(request) }
+        editor.onCaretSection = { [model] section in await model.caretMoved(section) }
+        model.onRelatedChanged = { [panel, weak model] in panel.related.show(model?.related ?? []) }
+        panel.related.onOpen = { [model] id in Task { await model.open(id) } }
+        panel.related.onLink = { [model] note in Task { await model.link(note) } }
         editor.onListTasks = { [model] in await model.listTasks() }
         editor.onReadAgentFiles = { [model] in model.agentFiles() }
         editor.onShowAgentFile = { [model] path in await model.showAgentFile(path) }

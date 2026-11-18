@@ -128,6 +128,8 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
     private let editor: NSView
     private let list: NSView
     private let listWidth: NSLayoutConstraint
+    /// The notes closest in meaning to the section at the caret, under the list (M41.2).
+    let related = RelatedList()
     let divider = NSBox()
     /// The folder column left of the list (M24.47), and the hairline between them. Both take no width while hidden.
     private let folders: NSView
@@ -204,7 +206,8 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
         editorSurface.translatesAutoresizingMaskIntoConstraints = false
         editorHeader.translatesAutoresizingMaskIntoConstraints = false
         editorHeader.isHidden = true
-        for view in [band, folders, folderDivider, list, divider, editorSurface, editorHeader, editor] { content.addSubview(view) }
+        related.translatesAutoresizingMaskIntoConstraints = false
+        for view in [band, folders, folderDivider, list, related, divider, editorSurface, editorHeader, editor] { content.addSubview(view) }
         NSLayoutConstraint.activate([
             band.topAnchor.constraint(equalTo: content.topAnchor),
             band.leadingAnchor.constraint(equalTo: content.leadingAnchor),
@@ -221,7 +224,10 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
             list.topAnchor.constraint(equalTo: band.bottomAnchor),
             list.leadingAnchor.constraint(equalTo: folderDivider.trailingAnchor),
             listWidth,
-            list.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            list.bottomAnchor.constraint(equalTo: related.topAnchor),
+            related.leadingAnchor.constraint(equalTo: list.leadingAnchor),
+            related.trailingAnchor.constraint(equalTo: list.trailingAnchor),
+            related.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             divider.topAnchor.constraint(equalTo: list.topAnchor),
             divider.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             divider.leadingAnchor.constraint(equalTo: list.trailingAnchor),

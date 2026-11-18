@@ -131,6 +131,8 @@ final class EditorContainerView: NSView {
     var onOpenWikiLink: ((String, Bool) -> Void)?
     /// Link from the footer's list of unlinked mentions (M24.221).
     var onLinkMentions: ((LinkMentions) async -> Void)?
+    /// The open note's section at the caret, for the Related list (M41.2).
+    var onCaretSection: ((CaretSection) async -> Void)?
     /// The page is about to go, or has gone, with whatever it was running.
     var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
@@ -312,6 +314,9 @@ final class EditorContainerView: NSView {
                 onOpenWikiLink?(link.target, link.create)
             case .linkMentions(let request):
                 await onLinkMentions?(request)
+            case .caretSection(let section):
+                await onCaretSection?(section)
+                return (nil, nil)
             case .listTasks:
                 let reply = await onListTasks?() ?? TaskList(notes: [], more: 0)
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

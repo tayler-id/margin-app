@@ -36,6 +36,8 @@ struct LaunchOptions: Equatable, Sendable {
     var aiReply: String?
     /// Shows the title bar's Update to button for this version, as if Sparkle offered it, for make shot UPDATE= (M40.3).
     var updateOffer: String?
+    /// Turns Find by meaning on and builds its index into a temp file before the panel opens, for make shot MEANING=1 (M41.2).
+    var findByMeaning = false
     /// The panel's width in points, for make shot WIDTH=.
     var panelWidth: Double?
     /// Turns Agents on with a socket at this path, for make agent-live.
@@ -102,6 +104,7 @@ struct LaunchOptions: Equatable, Sendable {
         if let flag = arguments.firstIndex(of: "-MarginUpdateOffer"), arguments.indices.contains(flag + 1) {
             updateOffer = arguments[flag + 1]
         }
+        findByMeaning = arguments.contains("-MarginFindByMeaning")
         if let flag = arguments.firstIndex(of: "-MarginPanelWidth"), arguments.indices.contains(flag + 1) {
             panelWidth = Double(arguments[flag + 1])
         }

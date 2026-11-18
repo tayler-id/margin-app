@@ -52,8 +52,19 @@ actor SemanticIndex {
         let snippet: String
     }
 
+    /// A note close to the section at the caret (M41.2), at its closest passage. The heading is
+    /// the passage's own when it is second level or deeper, since a first-level one titles the note.
+    struct Related: Equatable, Sendable {
+        let note: NoteID
+        let heading: String?
+        let snippet: String
+    }
+
     private struct Passage: Codable {
         let snippet: String
+        /// Empty when the passage links its note rather than a heading. A file saved before M41.2
+        /// has no headings, fails to decode, and is built again.
+        let heading: String
         let vector: [Float]
     }
 
@@ -86,7 +97,8 @@ actor SemanticIndex {
         var passages: [Passage] = []
         for section in sections {
             guard let snippet = Snippet.make(body: section.text, query: "")?.text, !snippet.isEmpty, let vector = try? embedder.vector(for: section.text) else { continue }
-            passages.append(Passage(snippet: snippet, vector: vector))
+            let level = section.text.prefix { $0 == "#" }.count
+            passages.append(Passage(snippet: snippet, heading: level >= 2 ? section.heading ?? "" : "", vector: vector))
         }
         entries[note] = passages.isEmpty ? nil : Entry(hash: hash, passages: passages)
     }
@@ -112,6 +124,22 @@ actor SemanticIndex {
             return scored.max { $0.score < $1.score }.map { (Match(note: note, snippet: $0.passage.snippet), $0.score) }
         }
         return best.sorted { ($0.score, $1.match.note.relativePath) > ($1.score, $0.match.note.relativePath) }.prefix(limit).map(\.match)
+    }
+
+    /// The notes whose passages lie closest to `section`, each at its closest passage, closest
+    /// first. `keep` runs from the closest down until `limit` notes pass it.
+    func related(to section: String, leavingOut: Set<NoteID>, limit: Int = 5, keeping keep: @Sendable (NoteID) -> Bool = { _ in true }) -> [Related] {
+        guard !entries.isEmpty, let vector = try? embedder.vector(for: AskPassages.withoutProtected(section)) else { return [] }
+        let best = entries.compactMap { note, entry -> (related: Related, score: Float)? in
+            guard !leavingOut.contains(note) else { return nil }
+            let scored = entry.passages.map { (passage: $0, score: Self.closeness(vector, $0.vector)) }
+            return scored.max { $0.score < $1.score }.map { (Related(note: note, heading: $0.passage.heading.isEmpty ? nil : $0.passage.heading, snippet: $0.passage.snippet), $0.score) }
+        }
+        var kept: [Related] = []
+        for candidate in best.sorted(by: { ($0.score, $1.related.note.relativePath) > ($1.score, $0.related.note.relativePath) }) where kept.count < limit {
+            if keep(candidate.related.note) { kept.append(candidate.related) }
+        }
+        return kept
     }
 
     func save() {

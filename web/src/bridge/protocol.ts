@@ -257,6 +257,8 @@ export type NativeToWeb =
   | { type: "markdownBundle" }
   /** The notes that link to `id`, the open note, for the footer (M16.2). */
   | { type: "backlinks"; id: NoteId; notes: BacklinkNote[]; mentions: MentionNote[] }
+  /** Text for the caret of `id`, such as the wikilink a Related row's Link button makes (M41.2). */
+  | { type: "insertText"; id: NoteId; text: string }
   /** The open note's links that lead nowhere, for the Note Health panel (M16.3). */
   | { type: "noteHealth"; id: NoteId; issues: HealthIssue[] }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
@@ -322,6 +324,8 @@ export type WebToNative =
   | { type: "openTask"; id: NoteId; line: number; text: string }
   /** Export Section… (M24.321): the caret's section and its Markdown bundle, named for its heading. */
   | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
+  /** The open note's section at the caret, 500 ms after the caret moves to another one, for the Related list (M41.2). */
+  | { type: "caretSection"; id: NoteId; text: string }
   /** A note's snapshots, and one snapshot's text by a name the list gave (M24.26). */
   | { type: "listSnapshots"; id: NoteId }
   | { type: "readEditorConfigs"; id: NoteId }
@@ -708,6 +712,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
     case "renderDiagram":
     case "markdownBundle":
       return r.done({ type });
+    case "insertText":
+      return r.done({ type, id: r.string("id"), text: r.string("text") });
     case "backlinks":
       return r.done({
         type,
@@ -819,6 +825,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id"), epoch: r.wholeNumber("epoch"), note: r.string("note") });
     case "openTask":
       return r.done({ type, id: r.string("id"), line: r.wholeNumber("line"), text: r.string("text") });
+    case "caretSection":
+      return r.done({ type, id: r.string("id"), text: r.string("text") });
     case "exportSection": {
       const bundle = r.object("bundle");
       const read = bundle.done({ title: bundle.string("title"), text: bundle.string("text"), images: bundle.objects("images", (image) => ({ path: image.string("path"), name: image.string("name") })) });

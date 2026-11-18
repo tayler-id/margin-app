@@ -751,6 +751,8 @@ enum NativeToWeb: Equatable, Sendable {
     case markdownBundle
     /// The notes that link to the open note, for the footer (M16.2).
     case backlinks(Backlinks)
+    /// Text for the caret of the open note, such as the link a Related row's Link button makes (M41.2).
+    case insertText(InsertText)
     /// The open note's links that lead nowhere, for the Note Health panel (M16.3).
     case noteHealth(NoteHealthReport)
     /// Asks the page for a base's filter, for a saved search (M28.8).
@@ -762,6 +764,17 @@ enum NativeToWeb: Equatable, Sendable {
 }
 
 struct Ready: Codable, Equatable, Sendable { var bundleHash: String }
+
+/// The open note's text from the heading above the caret to the next heading, sent 500 ms after the caret moves to another section (M41.2).
+struct CaretSection: Codable, Equatable, Sendable {
+    var id: NoteID
+    var text: String
+}
+
+struct InsertText: Codable, Equatable, Sendable {
+    var id: NoteID
+    var text: String
+}
 
 struct Save: Codable, Equatable, Sendable {
     var id: NoteID
@@ -910,6 +923,7 @@ enum WebToNative: Equatable, Sendable {
     case deleteLayout(DeleteLayout)
     case openTask(OpenTask)
     case exportSection(ExportSection)
+    case caretSection(CaretSection)
     case listSnapshots(ListSnapshots)
     case readEditorConfigs(ReadEditorConfigs)
     case readProjectFile(ReadProjectFile)
@@ -1210,6 +1224,7 @@ extension NativeToWeb: Codable {
         case "renderDiagram": self = .renderDiagram
         case "markdownBundle": self = .markdownBundle
         case "backlinks": self = .backlinks(try decodeStrict(Backlinks.self, from: decoder, envelope: ["type"]))
+        case "insertText": self = .insertText(try decodeStrict(InsertText.self, from: decoder, envelope: ["type"]))
         case "noteHealth": self = .noteHealth(try decodeStrict(NoteHealthReport.self, from: decoder, envelope: ["type"]))
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         case "renderNote": self = .renderNote(try decodeStrict(RenderNote.self, from: decoder, envelope: ["type"]))
@@ -1326,6 +1341,9 @@ extension NativeToWeb: Codable {
         case .backlinks(let payload):
             try container.encode("backlinks", forKey: .type)
             try payload.encode(to: encoder)
+        case .insertText(let payload):
+            try container.encode("insertText", forKey: .type)
+            try payload.encode(to: encoder)
         case .noteHealth(let payload):
             try container.encode("noteHealth", forKey: .type)
             try payload.encode(to: encoder)
@@ -1366,6 +1384,7 @@ extension WebToNative: Codable {
         case "deleteLayout": self = .deleteLayout(try decodeStrict(DeleteLayout.self, from: decoder, envelope: ["type"]))
         case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
         case "exportSection": self = .exportSection(try decodeStrict(ExportSection.self, from: decoder, envelope: ["type"]))
+        case "caretSection": self = .caretSection(try decodeStrict(CaretSection.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
         case "readProjectFile": self = .readProjectFile(try decodeStrict(ReadProjectFile.self, from: decoder, envelope: ["type"]))
@@ -1440,6 +1459,7 @@ extension WebToNative: Codable {
         case .deleteLayout: "deleteLayout"
         case .openTask: "openTask"
         case .exportSection: "exportSection"
+        case .caretSection: "caretSection"
         case .listSnapshots: "listSnapshots"
         case .readEditorConfigs: "readEditorConfigs"
         case .readProjectFile: "readProjectFile"
@@ -1496,6 +1516,7 @@ extension WebToNative: Codable {
         case .linkMentions(let payload): try payload.encode(to: encoder)
         case .openTask(let payload): try payload.encode(to: encoder)
         case .exportSection(let payload): try payload.encode(to: encoder)
+        case .caretSection(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readProjectFile(let payload): try payload.encode(to: encoder)
