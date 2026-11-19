@@ -57,6 +57,35 @@ final class AuthorshipStoreTests: XCTestCase {
         XCTAssertEqual(records, [])
     }
 
+    /// A record iCloud keeps only in the cloud is not read, since the read waits on the download.
+    /// The note opens without its marks, and the download starts for the next opening.
+    func testARecordStillInICloudIsNotReadAndItsDownloadStarts() async throws {
+        let asked = Asked()
+        let cloud = NoteStore(root: root, snapshots: SnapshotStore(root: root.appendingPathExtension("snapshots")), startDownload: { asked.add($0) }, isDataless: { $0.path.contains("/.margin/authorship/") })
+        _ = try await cloud.scan()
+        try await cloud.setAuthorship([span], of: note)
+        let spans = await cloud.authorship(of: note)
+        XCTAssertNil(spans)
+        XCTAssertEqual(asked.urls.map(\.lastPathComponent), ["\(AuthorshipFile.name(for: note)).json"])
+    }
+
+    func testARecordOnThisMacIsReadWithNoDownload() async throws {
+        let asked = Asked()
+        let local = NoteStore(root: root, snapshots: SnapshotStore(root: root.appendingPathExtension("snapshots")), startDownload: { asked.add($0) }, isDataless: { _ in false })
+        _ = try await local.scan()
+        try await local.setAuthorship([span], of: note)
+        let spans = await local.authorship(of: note)
+        XCTAssertEqual(spans, [span])
+        XCTAssertEqual(asked.urls, [])
+    }
+
+    /// The real check reads the file's flags. A file written here is on this Mac, and a missing one is not dataless.
+    func testAFileOnThisMacIsNotDataless() throws {
+        let file = root.appendingPathComponent("Plan.md")
+        XCTAssertFalse(NoteStore.isDataless(file))
+        XCTAssertFalse(NoteStore.isDataless(root.appendingPathComponent("Missing.md")))
+    }
+
     func testABrokenFileReadsAsNoRecord() async throws {
         try await store.setAuthorship([span], of: note)
         let file = root.appendingPathComponent(".margin/authorship/\(try XCTUnwrap(records.first))")
@@ -180,4 +209,12 @@ final class AuthorshipModelTests: XCTestCase {
         await model.flush()
         XCTAssertEqual(records.count, 1)
     }
+}
+
+/// The files a test store asked iCloud to download.
+private final class Asked: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [URL] = []
+    var urls: [URL] { lock.withLock { held } }
+    func add(_ url: URL) { lock.withLock { held.append(url) } }
 }

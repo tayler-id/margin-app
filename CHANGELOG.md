@@ -11,6 +11,7 @@ Each version Margin has published, newest first. Margin 0.1.6 and later offer ea
 
 ### Fixed
 
+- A note whose record of AI-written text is still in iCloud opens at once. Margin waited on that file's download inside its note store, so for up to two minutes no other note in the list would open.
 - The window opens where macOS opens a new window, centered across the screen with the pointer and a little above the middle.
 - ⌘M and Minimize in the Window menu minimize the window.
 - ⌃⌥N, the menu bar icon and the Dock bring a minimized window back where it was, and bring an open window forward where you left it.

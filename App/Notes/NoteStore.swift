@@ -136,25 +136,39 @@ actor NoteStore {
     private(set) var folderWalks = 0
 
     /// Asks iCloud Drive to download a file. Tests replace it, since real iCloud is not there.
-    private let startDownload: @Sendable (URL) throws -> Void
+    let startDownload: @Sendable (URL) throws -> Void
 
     /// Called with a new file's place once its name is chosen and before it is written. Tests write
     /// a file there, as another app could in that moment.
     private let named: @Sendable (URL) -> Void
 
+    /// Whether a file's contents are still in iCloud. Tests replace it, since only iCloud makes one.
+    let isDataless: @Sendable (URL) -> Bool
+
     init(
         root: URL, extensions: Set<String> = ["md", "markdown"], attachmentsFolder: String = "attachments", snapshots: SnapshotStore? = nil,
         startDownload: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) },
         trashItem: @escaping @Sendable (URL) throws -> URL = NoteStore.systemTrash,
-        named: @escaping @Sendable (URL) -> Void = { _ in }
+        named: @escaping @Sendable (URL) -> Void = { _ in },
+        isDataless: @escaping @Sendable (URL) -> Bool = NoteStore.isDataless
     ) {
         self.named = named
+        self.isDataless = isDataless
         self.startDownload = startDownload
         self.trashItem = trashItem
         self.root = root
         self.extensions = extensions
         self.attachmentsFolder = attachmentsFolder
         self.snapshots = snapshots
+    }
+
+    /// A file iCloud Drive keeps only in the cloud has SF_DATALESS set. Reading it waits on the
+    /// download, which on 2026-11-18 held the store for 106 seconds, so callers check this first.
+    /// stat reads the flag without starting the download.
+    nonisolated static func isDataless(_ url: URL) -> Bool {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return false }
+        return info.st_flags & UInt32(SF_DATALESS) != 0
     }
 
     /// Lists every note under the root. Skips hidden files and folders (which covers .git,

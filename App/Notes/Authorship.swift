@@ -19,7 +19,13 @@ extension NoteStore {
 
     /// Nil for a note with no record, or a file that cannot be read. The note itself never depends on it.
     func authorship(of id: NoteID) -> [AuthorshipSpan]? {
-        guard let data = try? Data(contentsOf: authorshipFile(of: id)) else { return nil }
+        let file = authorshipFile(of: id)
+        // Every opening reads this, inside the store, so a record still in iCloud must not hold it.
+        if isDataless(file) {
+            try? startDownload(file)
+            return nil
+        }
+        guard let data = try? Data(contentsOf: file) else { return nil }
         return (try? JSONDecoder().decode(AuthorshipFile.self, from: data))?.spans
     }
 
