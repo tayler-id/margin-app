@@ -1,6 +1,7 @@
-import type { AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, WebToNative } from "../bridge/protocol";
-import { decodeChatList, decodeChatOpened } from "../bridge/protocol";
-import { asked, chatAsking, type ChatView, finished, held, newChat, opened, outgoing, received, released, withdrawn } from "./chat";
+import type { AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, ChatAddition, WebToNative } from "../bridge/protocol";
+import { decodeChatAdded, decodeChatList, decodeChatOpened, decodeNoteListResult } from "../bridge/protocol";
+import { plural } from "./across";
+import { additionDetail, additionRows, asked, atChoices, atWord, chatAsking, type ChatView, finished, held, newChat, noteWords, opened, outgoing, received, released, withdrawn, withoutAt } from "./chat";
 
 // M41.3: the chat pane beside the editor (SPEC "Chat"). Answers are drawn as text, never as markup.
 
@@ -36,6 +37,19 @@ export class ChatPane {
   private readonly log = document.createElement("div");
   private readonly line = document.createElement("div");
   private readonly field = document.createElement("textarea");
+  /** What goes along, above the field: the open note first, then what `@` added (M41.4). */
+  private readonly going = document.createElement("div");
+  private readonly goingList = document.createElement("div");
+  private readonly choices = document.createElement("div");
+  /** The notes and folders `@` added to this chat, as native last counted them. */
+  private additions: ChatAddition[] = [];
+  /** The open note the list's Remove took off. It stays home until another note opens or a chat starts. */
+  private kept: string | null = null;
+  /** The `@` word being completed, the notes and folders it may become, and the one Return picks. */
+  private at: { start: number; query: string } | null = null;
+  private options: string[] = [];
+  private active = 0;
+  private ids: readonly string[] | null = null;
   private open = false;
   /** The turn Claude's line holds back until Send. */
   private pending: Extract<WebToNative, { type: "chatSend" }> | null = null;
@@ -59,9 +73,40 @@ export class ChatPane {
     this.line.className = "chat-line";
     this.field.className = "chat-field";
     this.field.rows = 3;
-    this.field.placeholder = "Ask about this note";
+    this.field.placeholder = "Ask, or type @ to add a note";
     this.field.setAttribute("aria-label", "Ask about this note");
+    this.going.className = "chat-going";
+    const goingKicker = document.createElement("div");
+    goingKicker.className = "chat-going-kicker";
+    goingKicker.textContent = "Goes along";
+    this.goingList.setAttribute("role", "list");
+    this.goingList.setAttribute("aria-label", "Goes along");
+    this.going.append(goingKicker, this.goingList);
+    this.choices.className = "chat-choices";
+    this.choices.setAttribute("role", "listbox");
+    this.choices.setAttribute("aria-label", "Notes and folders");
+    this.choices.hidden = true;
+    this.field.addEventListener("input", () => void this.complete());
+    this.field.addEventListener("focus", () => this.renderGoing());
     this.field.addEventListener("keydown", (event) => {
+      if (this.options.length > 0 && !event.isComposing) {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          this.active = (this.active + (event.key === "ArrowDown" ? 1 : this.options.length - 1)) % this.options.length;
+          this.renderChoices();
+          return;
+        }
+        if ((event.key === "Enter" && !event.shiftKey && !event.metaKey) || event.key === "Tab") {
+          event.preventDefault();
+          void this.pick(this.options[this.active]);
+          return;
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          this.closeChoices();
+          return;
+        }
+      }
       if (event.key === "Enter" && event.metaKey && this.pending !== null) {
         event.preventDefault();
         this.release();
@@ -73,7 +118,7 @@ export class ChatPane {
         this.host.focusEditor();
       }
     });
-    this.dom.append(grip, head, this.recent, this.log, this.line, this.field);
+    this.dom.append(grip, head, this.recent, this.log, this.line, this.going, this.choices, this.field);
     this.render();
   }
 
@@ -92,7 +137,13 @@ export class ChatPane {
       this.open = true;
       this.host.shown(true);
     }
+    this.renderGoing();
     this.field.focus();
+  }
+
+  /** Another note opened, so the list's first row is that note. */
+  noteChanged(): void {
+    this.renderGoing();
   }
 
   close(): void {
@@ -105,6 +156,9 @@ export class ChatPane {
 
   private start(): void {
     this.pending = null;
+    this.additions = [];
+    this.kept = null;
+    this.closeChoices();
     this.view = newChat(chatId());
     this.recent.hidden = true;
     this.render();
@@ -113,8 +167,9 @@ export class ChatPane {
 
   private async send(): Promise<void> {
     if (this.view.asked !== null) return;
-    const { id, text } = this.host.note();
-    const message = outgoing(this.view.id, id, text, this.field.value);
+    const open = this.host.note();
+    const id = this.kept === open.id ? "" : open.id;
+    const message = outgoing(this.view.id, id, open.text, this.field.value, this.additions.map(({ path }) => path));
     if (!message) return;
     this.field.value = "";
     const claude = this.host.claude();
@@ -122,8 +177,9 @@ export class ChatPane {
       // Before Claude gets the note, the user sees what goes and what it costs, as with every run.
       this.view = held(this.view, message.question, null);
       this.render();
-      const { context, refusal } = await this.host.prepare();
+      const { context: rules, refusal } = await this.host.prepare();
       if (this.view.id !== message.chat || this.view.asked !== message.question) return;
+      const context = [...rules, ...additionRows(this.additions)];
       const sentence = refusal === undefined ? chatAsking(this.view, id, message.text, context, this.host.estimate([message.text, ...this.view.turns.map((turn) => turn.text)].join("\n"), message.question, context, claude)) : null;
       if (sentence !== null) {
         this.pending = message;
@@ -187,6 +243,9 @@ export class ChatPane {
   private async load(id: string): Promise<void> {
     const turns = decodeChatOpened(await this.host.post({ type: "chatOpen", chat: id }));
     this.pending = null;
+    this.additions = [];
+    this.kept = null;
+    this.closeChoices();
     this.view = opened(id, turns);
     this.recent.hidden = true;
     this.render();
@@ -204,6 +263,100 @@ export class ChatPane {
     this.log.scrollTop = this.log.scrollHeight;
     this.line.textContent = this.view.line ?? "";
     this.line.hidden = this.view.line === null;
+    this.renderGoing();
+  }
+
+  /** The open note, unless Remove kept it home, then each note or folder `@` added, each with its words and a Remove button. */
+  private renderGoing(): void {
+    const { id, text } = this.host.note();
+    const rows: HTMLElement[] = [];
+    if (id !== "" && this.kept !== id) {
+      rows.push(this.goingRow(id, plural(noteWords(text), "word"), () => {
+        this.kept = id;
+        this.renderGoing();
+      }));
+    }
+    for (const addition of this.additions) {
+      rows.push(this.goingRow(addition.path, additionDetail(addition), () => {
+        this.additions = this.additions.filter((each) => each !== addition);
+        this.renderGoing();
+      }));
+    }
+    this.goingList.replaceChildren(...rows);
+    this.going.hidden = rows.length === 0;
+  }
+
+  private goingRow(title: string, detail: string, remove: () => void): HTMLElement {
+    const row = document.createElement("div");
+    row.className = "chat-going-row";
+    row.setAttribute("role", "listitem");
+    const name = document.createElement("span");
+    name.className = "chat-going-title";
+    name.textContent = title;
+    const about = document.createElement("span");
+    about.className = "chat-going-detail";
+    about.textContent = detail;
+    const button = this.button("Remove", () => {
+      remove();
+      this.field.focus();
+    });
+    button.setAttribute("aria-label", `Remove ${title}`);
+    row.append(name, about, button);
+    return row;
+  }
+
+  /** Each keystroke finds the `@` word the caret ends, and offers the notes and folders it may become. */
+  private async complete(): Promise<void> {
+    const at = atWord(this.field.value, this.field.selectionStart ?? this.field.value.length);
+    this.at = at;
+    if (at === null) return this.closeChoices();
+    this.ids ??= decodeNoteListResult(await this.host.post({ type: "listNotes" })).ids;
+    // A later keystroke started its own look, so this one's choices are stale.
+    if (this.at !== at) return;
+    this.options = atChoices(this.ids, at.query, this.additions.map(({ path }) => path));
+    this.active = 0;
+    this.renderChoices();
+  }
+
+  private renderChoices(): void {
+    this.choices.replaceChildren(
+      ...this.options.map((path, index) => {
+        const option = document.createElement("div");
+        option.className = "chat-choice";
+        option.setAttribute("role", "option");
+        option.setAttribute("aria-selected", String(index === this.active));
+        option.textContent = path;
+        // Pressing keeps the field focused, so the pick lands where the caret was.
+        option.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          void this.pick(path);
+        });
+        return option;
+      }),
+    );
+    this.choices.hidden = this.options.length === 0;
+  }
+
+  private closeChoices(): void {
+    this.at = null;
+    this.options = [];
+    this.ids = null;
+    this.choices.replaceChildren();
+    this.choices.hidden = true;
+  }
+
+  /** The `@` word leaves the field, and native counts what the note or folder would send as the folder's rules let it. */
+  private async pick(path: string | undefined): Promise<void> {
+    const at = this.at;
+    if (path === undefined || at === null) return;
+    this.field.value = withoutAt(this.field.value, at);
+    this.field.setSelectionRange(at.start, at.start);
+    this.closeChoices();
+    const chat = this.view.id;
+    const rows = decodeChatAdded(await this.host.post({ type: "chatAdd", paths: [path] }));
+    if (chat !== this.view.id) return;
+    for (const row of rows) this.additions = [...this.additions.filter((each) => each.path !== row.path), row];
+    this.renderGoing();
   }
 
   private asking(sentence: string): HTMLElement {

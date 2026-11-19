@@ -12,11 +12,12 @@ import Foundation
     private let send: (NativeToWeb) async -> Void
     private let store: ChatStore
     private let onDevice: () -> Bool
-    private let prepare: (NoteID?) async -> AIPreparation
+    /// The folder's rules for a turn: the open note, unless the list left it out, and the notes and folders the list adds.
+    private let prepare: (NoteID?, [String]) async -> AIPreparation
     private let now: () -> Date
     private var tasks: [String: Task<Void, Never>] = [:]
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?) async -> AIPreparation, now: @escaping () -> Date = Date.init) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, now: @escaping () -> Date = Date.init) {
         self.provider = provider
         self.send = send
         self.store = store
@@ -29,7 +30,7 @@ import Foundation
         guard let id = UUID(uuidString: turn.chat) else { return await done(turn.chat, .failed("Margin could not read that chat."), nil) }
         guard let provider = provider() else { return await done(turn.chat, .failed("AI is off in Settings."), nil) }
         var context: [AIContextNote]
-        switch await prepare(turn.note) {
+        switch await prepare(turn.note, turn.adds ?? []) {
         case .refused(let reason): return await done(turn.chat, .failed(reason), nil)
         case .ready(let notes): context = notes
         }

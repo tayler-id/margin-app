@@ -612,6 +612,85 @@ body {
   display: none;
 }
 
+/* M41.4: what goes along with each turn, above the field. Hairlines between rows, no cards. */
+.chat-going {
+  margin: 0 14px;
+  padding: 6px 0 2px;
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-going[hidden] {
+  display: none;
+}
+
+.chat-going-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The name and Remove on one line, and under them the words, or why nothing goes, in full. */
+.chat-going-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.chat-going-row > .chat-action {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.chat-going-row + .chat-going-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-going-title {
+  overflow: hidden;
+  color: var(--label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-going-detail {
+  grid-column: 1 / -1;
+  color: var(--secondary-label);
+  line-height: 1.4;
+}
+
+.chat-choices {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 14px 0;
+  padding: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--sheet-surface);
+}
+
+.chat-choices[hidden] {
+  display: none;
+}
+
+.chat-choice {
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--label);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-choice[aria-selected="true"] {
+  background: var(--chosen);
+}
+
 .chat-field {
   margin: 8px 14px 12px;
   padding: 8px 10px;

@@ -1059,11 +1059,12 @@ import OSLog
             send: { [editor] in _ = try? await editor.send($0) },
             store: chatStore,
             onDevice: { [settings] in settings.aiChoice == .onDevice },
-            prepare: { [model] in await model.aiPreparation(for: $0) }
+            prepare: { [model] note, adds in await model.chatPreparation(note: note, adds: adds) }
         )
         editor.onChatSend = { turn in Task { await chats.send(turn) } }
         editor.onChatList = { ChatList(chats: chatStore.recent(limit: 20).map { ChatEntry(id: $0.id.uuidString, title: $0.title) }) }
         editor.onChatOpen = { id in ChatOpened(turns: UUID(uuidString: id).flatMap { try? chatStore.load($0) }?.turns ?? []) }
+        editor.onChatAdd = { [model] add in ChatAdded(rows: await model.chatAdditions(add.paths).rows) }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in
             self?.settings.aiChoice = choice

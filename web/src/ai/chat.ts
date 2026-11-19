@@ -1,4 +1,4 @@
-import type { AIContextRow, AIFinishRow, ChatTurn, WebToNative } from "../bridge/protocol";
+import type { AIContextRow, AIFinishRow, ChatAddition, ChatTurn, WebToNative } from "../bridge/protocol";
 import { plural } from "./across";
 import { withoutProtected } from "./protect";
 
@@ -80,9 +80,61 @@ export function finished(view: ChatView, finish: AIFinishRow, leftOut?: string):
   }
 }
 
+/** The `@` word the caret ends, from its `@`, and what follows it so far. Null when the caret ends no such word. */
+export function atWord(value: string, caret: number): { start: number; query: string } | null {
+  const found = /(?:^|\s)@([^\s@]*)$/.exec(value.slice(0, caret));
+  // A caret inside a word completes nothing, so editing the middle of one leaves it alone.
+  if (!found || /^\S/.test(value.slice(caret))) return null;
+  const query = found[1] ?? "";
+  return { start: caret - query.length - 1, query };
+}
+
+/** The notes and folders an `@` word completes to, best first, at most eight, leaving out what the list holds. A folder ends in a slash. */
+export function atChoices(ids: readonly string[], query: string, taken: readonly string[]): string[] {
+  const folders = new Set<string>();
+  for (const id of ids) {
+    const parts = id.split("/");
+    for (let end = 1; end < parts.length; end += 1) folders.add(`${parts.slice(0, end).join("/")}/`);
+  }
+  const wanted = query.toLowerCase();
+  const name = (path: string) => (path.endsWith("/") ? (path.slice(0, -1).split("/").pop() ?? "") : (path.split("/").pop() ?? "").replace(/\.[^.]+$/, "")).toLowerCase();
+  const ranked = [...folders, ...ids].flatMap((path) => {
+    if (taken.includes(path)) return [];
+    if (name(path).startsWith(wanted)) return [{ path, rank: 0 }];
+    return path.toLowerCase().includes(wanted) ? [{ path, rank: 1 }] : [];
+  });
+  ranked.sort((a, b) => a.rank - b.rank || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return ranked.slice(0, 8).map(({ path }) => path);
+}
+
+/** The field once the `@` word's note or folder joined the list. */
+export function withoutAt(value: string, at: { start: number; query: string }): string {
+  const before = value.slice(0, at.start);
+  const after = value.slice(at.start + 1 + at.query.length);
+  return before.endsWith(" ") && after.startsWith(" ") ? before + after.slice(1) : before + after;
+}
+
+/** The words of the open note as they would go, its protected passages as placeholders. */
+export function noteWords(text: string): number {
+  return withoutProtected(text).split(/\s+/).filter(Boolean).length;
+}
+
+/** What a row of the list says beside its name: why nothing goes, or the words that go and from how many notes. */
+export function additionDetail(row: ChatAddition): string {
+  if (row.problem !== undefined) return row.problem;
+  const from = row.path.endsWith("/") ? ` from ${plural(row.notes, "note")}` : "";
+  return `${plural(row.words, "word")}${from}${row.keptOut > 0 ? `, ${row.keptOut.toLocaleString("en-US")} kept out of AI` : ""}`;
+}
+
+/** The list's rows as Claude's line names and counts them: each that sends a note. */
+export function additionRows(additions: readonly ChatAddition[]): AIContextRow[] {
+  return additions.filter(({ notes }) => notes > 0).map(({ path, words }) => ({ title: path, words, bytes: 0 }));
+}
+
 /** The message a turn sends, with the open note's protected passages as placeholders, or null for an empty question. */
-export function outgoing(chat: string, note: string, text: string, question: string): Extract<WebToNative, { type: "chatSend" }> | null {
+export function outgoing(chat: string, note: string, text: string, question: string, adds: readonly string[] = []): Extract<WebToNative, { type: "chatSend" }> | null {
   const trimmed = question.trim();
   if (trimmed === "") return null;
-  return note === "" ? { type: "chatSend", chat, text: "", question: trimmed } : { type: "chatSend", chat, note, text: withoutProtected(text), question: trimmed };
+  const message: Extract<WebToNative, { type: "chatSend" }> = note === "" ? { type: "chatSend", chat, text: "", question: trimmed } : { type: "chatSend", chat, note, text: withoutProtected(text), question: trimmed };
+  return adds.length === 0 ? message : { ...message, adds: [...adds] };
 }

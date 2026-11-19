@@ -340,7 +340,9 @@ export type WebToNative =
   /** The open note's section at the caret, 500 ms after the caret moves to another one, for the Related list (M41.2). */
   | { type: "caretSection"; id: NoteId; text: string }
   /** A chat turn: the open note's text, its protected passages already placeholders, and the question (M41.3). */
-  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string }
+  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[] }
+  /** The notes or folders `@` picked, a folder's path ending in a slash, answered with a row each as they would go (M41.4). */
+  | { type: "chatAdd"; paths: string[] }
   /** Answered with the newest chats, and one chat's turns. */
   | { type: "chatList" }
   | { type: "chatOpen"; chat: string }
@@ -858,8 +860,11 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "chatSend": {
       const decoded: Extract<WebToNative, { type: "chatSend" }> = { type, chat: r.string("chat"), text: r.string("text"), question: r.string("question") };
       if (r.has("note")) decoded.note = r.string("note");
+      if (r.has("adds")) decoded.adds = r.strings("adds");
       return r.done(decoded);
     }
+    case "chatAdd":
+      return r.done({ type, paths: r.strings("paths") });
     case "chatList":
       return r.done({ type });
     case "chatOpen":
@@ -1489,6 +1494,25 @@ export function decodeChatList(json: unknown): ChatEntry[] {
   if (!isFields(json)) throw new BridgeError("chatList reply must be an object");
   const r = new Reader(json, "chatList reply");
   return r.done({ chats: r.objects("chats", (entry) => entry.done({ id: entry.string("id"), title: entry.string("title") })) }).chats;
+}
+
+/** A note or folder on a chat's list as it would go: what the folder's rules let through, how many notes they kept out, and why nothing goes when nothing does (M41.4). */
+export interface ChatAddition {
+  path: string;
+  words: number;
+  notes: number;
+  keptOut: number;
+  problem?: string;
+}
+
+export function decodeChatAdded(json: unknown): ChatAddition[] {
+  if (!isFields(json)) throw new BridgeError("chatAdd reply must be an object");
+  const r = new Reader(json, "chatAdd reply");
+  return r.done({
+    rows: r.objects("rows", (row) =>
+      row.done({ path: row.string("path"), words: row.wholeNumber("words"), notes: row.wholeNumber("notes"), keptOut: row.wholeNumber("keptOut"), ...(row.has("problem") ? { problem: row.string("problem") } : {}) }),
+    ),
+  }).rows;
 }
 
 /** The reply to chatOpen: the chat's turns, none for a chat native does not have. */

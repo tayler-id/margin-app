@@ -128,7 +128,8 @@ final class BridgeFixtureTests: XCTestCase {
             "saveLayout": .saveLayout(SaveLayout(name: "Writing", tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md")),
             "loadLayout": .loadLayout(LoadLayout(name: "Writing")),
             "deleteLayout": .deleteLayout(DeleteLayout(name: "Writing")),
-            "chatSend": .chatSend(ChatSend(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: cafe, text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?")),
+            "chatSend": .chatSend(ChatSend(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: cafe, text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"])),
+            "chatAdd": .chatAdd(ChatAdd(paths: ["Harbour/", "Journal/Private.md"])),
             "chatList": .chatList,
             "chatOpen": .chatOpen(ChatOpen(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11")),
             "caretSection": .caretSection(CaretSection(id: cafe, text: "## Packing\n\nTwo bags and the map from the café.\n")),
@@ -177,7 +178,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatList", "chatOpen", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatList", "chatOpen", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -185,6 +186,10 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/renderDiagram.json", decodesTo: RenderedDiagram(name: "Café diagram", svg: "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120.5\" height=\"80\" viewBox=\"0 0 120.5 80\"><rect width=\"120.5\" height=\"80\" fill=\"#eee\"/></svg>", width: 120.5, height: 80))
         try assertFixture("replies/listNotes.json", decodesTo: NoteListResult(ids: [NoteID(relativePath: "Groceries.md"), cafe]))
         try assertFixture("replies/readClipboard.json", decodesTo: ClipboardResult(text: "copied in Safari\n"))
+        try assertFixture("replies/chatAdd.json", decodesTo: ChatAdded(rows: [
+            ChatAddition(path: "Harbour/", words: 412, notes: 3, keptOut: 1),
+            ChatAddition(path: "Journal/Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI."),
+        ]))
         try assertFixture("replies/chatList.json", decodesTo: ChatList(chats: [ChatEntry(id: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", title: "How deep is the harbour?")]))
         try assertFixture("replies/chatOpen.json", decodesTo: ChatOpened(turns: [ChatTurn(role: .user, text: "How deep is the harbour?"), ChatTurn(role: .assistant, text: "Four metres.")]))
         try assertFixture("replies/queryTarget.json", decodesTo: QueryTargetReply(target: QueryTargetInfo(name: "staging", engine: .sqlite, environment: .production, allowWrites: true)))

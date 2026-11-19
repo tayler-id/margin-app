@@ -780,12 +780,34 @@ struct InsertText: Codable, Equatable, Sendable {
 }
 
 /// A turn of the chat `chat`, a UUID, with the open note's text, its protected passages already
-/// placeholders, and the user's question (M41.3).
+/// placeholders, and the user's question (M41.3). `adds` names the notes and folders the chat's
+/// list holds besides the open note, a folder's path ending in a slash (M41.4).
 struct ChatSend: Codable, Equatable, Sendable {
     var chat: String
     var note: NoteID?
     var text: String
     var question: String
+    var adds: [String]? = nil
+}
+
+/// `@` in the chat field picked these notes or folders, a folder's path ending in a slash (M41.4).
+struct ChatAdd: Codable, Equatable, Sendable {
+    var paths: [String]
+}
+
+/// One row of a chat's list as it would go: the words and notes the folder's rules let through,
+/// how many they kept out, and why nothing goes when nothing does.
+struct ChatAddition: Codable, Equatable, Sendable {
+    var path: String
+    var words: Int
+    var notes: Int
+    var keptOut: Int
+    var problem: String?
+}
+
+/// The reply to chatAdd, a row for each path in the order asked.
+struct ChatAdded: Codable, Equatable, Sendable {
+    var rows: [ChatAddition]
 }
 
 struct ChatText: Codable, Equatable, Sendable {
@@ -971,6 +993,7 @@ enum WebToNative: Equatable, Sendable {
     /// The pane's list of recent chats, and one chat's turns (M41.3).
     case chatList
     case chatOpen(ChatOpen)
+    case chatAdd(ChatAdd)
     case listSnapshots(ListSnapshots)
     case readEditorConfigs(ReadEditorConfigs)
     case readProjectFile(ReadProjectFile)
@@ -1445,6 +1468,7 @@ extension WebToNative: Codable {
             _ = try decodeStrict(ChatListRequest.self, from: decoder, envelope: ["type"])
             self = .chatList
         case "chatOpen": self = .chatOpen(try decodeStrict(ChatOpen.self, from: decoder, envelope: ["type"]))
+        case "chatAdd": self = .chatAdd(try decodeStrict(ChatAdd.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
         case "readProjectFile": self = .readProjectFile(try decodeStrict(ReadProjectFile.self, from: decoder, envelope: ["type"]))
@@ -1523,6 +1547,7 @@ extension WebToNative: Codable {
         case .chatSend: "chatSend"
         case .chatList: "chatList"
         case .chatOpen: "chatOpen"
+        case .chatAdd: "chatAdd"
         case .listSnapshots: "listSnapshots"
         case .readEditorConfigs: "readEditorConfigs"
         case .readProjectFile: "readProjectFile"
@@ -1582,6 +1607,7 @@ extension WebToNative: Codable {
         case .caretSection(let payload): try payload.encode(to: encoder)
         case .chatSend(let payload): try payload.encode(to: encoder)
         case .chatOpen(let payload): try payload.encode(to: encoder)
+        case .chatAdd(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readProjectFile(let payload): try payload.encode(to: encoder)

@@ -1190,6 +1190,7 @@ connect((message: NativeToWeb) => {
       scrollSync.alignAfterRender();
       schedulePreview();
       caretSections.opened();
+      chatPane.noteChanged();
       return left;
     }
     case "flush": {
@@ -1227,6 +1228,7 @@ connect((message: NativeToWeb) => {
       showCounts();
       preview.replaceChildren();
       schedulePreview();
+      chatPane.noteChanged();
       return unsaved;
     }
     case "noteMoved":

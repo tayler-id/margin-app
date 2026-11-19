@@ -63,9 +63,14 @@ struct AIWorkspace: Equatable, Sendable {
         path.split(separator: "/").map { $0.lowercased() }
     }
 
+    /// Why every note stays out of AI while the folder's rules cannot be read.
+    var paused: String? {
+        problem.map { "AI is paused for this folder. \($0)" }
+    }
+
     /// Why this note stays out of AI, in words for the user. Nil when it may go.
     func refusal(note: NoteID, text: String) -> String? {
-        if let problem { return "AI is paused for this folder. \(problem)" }
+        if let paused { return paused }
         // A scan never lists a link, so a note that is one was swapped in since, and its file may be a kept-out note's (M29-P3-2).
         if let root, Self.throughLink(note.relativePath, in: root) { return "\(note.relativePath) is a link to another file, so it stays out of AI." }
         let path = Self.parts(of: note.relativePath)

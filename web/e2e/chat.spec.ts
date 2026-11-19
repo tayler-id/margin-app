@@ -147,3 +147,81 @@ test("Close takes the pane away and gives the keys back to the editor", async ({
   await expect(pane(page)).toHaveCount(0);
   await expect(page.locator(".cm-content")).toBeFocused();
 });
+
+// M41.4: the list above the field holds what goes along, the open note first, and `@` adds a note or folder.
+
+const listed = ["Pier.md", "Harbour/Tides.md", "Harbour/Wall.md", "Private.md"];
+const added = {
+  "Harbour/": { path: "Harbour/", words: 412, notes: 2, keptOut: 1 },
+  "Harbour/Tides.md": { path: "Harbour/Tides.md", words: 88, notes: 1, keptOut: 0 },
+  "Private.md": { path: "Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI." },
+};
+const going = (page: Page) => pane(page).getByRole("list", { name: "Goes along" }).getByRole("listitem");
+const choices = (page: Page) => pane(page).getByRole("listbox", { name: "Notes and folders" }).getByRole("option");
+
+test("the list shows the open note with its words, and @ adds a folder that the turn names", async ({ page }) => {
+  await open(page, { noteIds: listed, chatAdded: added });
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove"]);
+  await field(page).pressSequentially("Compare @har");
+  await expect(choices(page)).toHaveText(["Harbour/", "Harbour/Tides.md", "Harbour/Wall.md"]);
+  await expect(choices(page).first()).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toHaveValue("Compare ");
+  await expect(choices(page)).toHaveCount(0);
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove", "Harbour/412 words from 2 notes, 1 kept out of AIRemove"]);
+  expect((await sent(page)).filter((message) => (message as { type: string }).type === "chatAdd")).toEqual([{ type: "chatAdd", paths: ["Harbour/"] }]);
+  await field(page).pressSequentially("with the pier");
+  await page.keyboard.press("Enter");
+  const [turn] = await chatSends(page);
+  expect(turn?.question).toBe("Compare with the pier");
+  expect((turn as { adds?: string[] }).adds).toEqual(["Harbour/"]);
+});
+
+test("arrow keys move through the choices, Tab picks, and Esc closes them and keeps the field", async ({ page }) => {
+  await open(page, { noteIds: listed, chatAdded: added });
+  await field(page).pressSequentially("@har");
+  await page.keyboard.press("ArrowDown");
+  await expect(choices(page).nth(1)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Tab");
+  await expect(going(page).nth(1)).toHaveText("Harbour/Tides.md88 wordsRemove");
+  await expect(field(page)).toBeFocused();
+  await field(page).pressSequentially("@pri");
+  await expect(choices(page)).toHaveText(["Private.md"]);
+  await page.keyboard.press("Escape");
+  await expect(choices(page)).toHaveCount(0);
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue("@pri");
+});
+
+test("a note kept out of AI says why on the list, and Remove takes rows off, the open note too", async ({ page }) => {
+  await open(page, { noteIds: listed, chatAdded: added });
+  await field(page).pressSequentially("@Private");
+  await page.keyboard.press("Enter");
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove", "Private.mdThis note says ai: false, so it stays out of AI.Remove"]);
+  await pane(page).getByRole("button", { name: "Remove Private.md" }).click();
+  await pane(page).getByRole("button", { name: "Remove Pier.md" }).click();
+  await expect(going(page)).toHaveCount(0);
+  await field(page).fill("What is the tide today?");
+  await page.keyboard.press("Enter");
+  const [turn] = await chatSends(page);
+  expect(turn).toEqual({ type: "chatSend", chat: turn?.chat, text: "", question: "What is the tide today?" });
+});
+
+test("New starts a chat with an empty list beside the open note", async ({ page }) => {
+  await open(page, { noteIds: listed, chatAdded: added });
+  await field(page).pressSequentially("@har");
+  await page.keyboard.press("Enter");
+  await pane(page).getByRole("button", { name: "Remove Pier.md" }).click();
+  await pane(page).getByRole("button", { name: "New" }).click();
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove"]);
+});
+
+test("with Claude, the line names the folder the list adds and counts its words before anything leaves", async ({ page }) => {
+  await open(page, { noteIds: listed, chatAdded: added, aiPrepared: { context: [{ title: ".margin/ai.md", words: 12, bytes: 64 }] } }, true);
+  await field(page).pressSequentially("@Harbour/");
+  await page.keyboard.press("Enter");
+  await field(page).pressSequentially("Which is deeper?");
+  await page.keyboard.press("Enter");
+  await expect(pane(page).locator(".chat-asking-text")).toHaveText("Claude gets this note, .margin/ai.md, and Harbour/, 436 words, an estimated cost of under $0.01, before thinking.");
+  expect(await chatSends(page)).toEqual([]);
+});

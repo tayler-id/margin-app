@@ -164,7 +164,7 @@ final class ChatRunnerTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private func runner(onDevice: Bool = false, ai: Bool = true, prepare: @escaping (NoteID?) async -> AIPreparation = { _ in .ready([]) }) -> ChatRunner {
+    private func runner(onDevice: Bool = false, ai: Bool = true, prepare: @escaping (NoteID?, [String]) async -> AIPreparation = { _, _ in .ready([]) }) -> ChatRunner {
         ChatRunner(
             provider: { [provider] in ai ? provider : nil },
             send: { [weak self] in self?.sent.append($0) },
@@ -179,8 +179,20 @@ final class ChatRunnerTests: XCTestCase {
         await runner.send(ChatSend(chat: chat.uuidString, note: pier, text: "Forty metres from the wall to the last post.", question: question))
     }
 
+    /// M41.4: the rules get the list's notes and folders, and what they let through goes before the open note.
+    func testATurnSendsWhatTheListAddsAsTheRulesLetIt() async throws {
+        let asked = LockedList<String>()
+        let chats = runner(prepare: { note, adds in
+            asked.append("\(note?.relativePath ?? "no note") \(adds)")
+            return .ready(adds.map { AIContextNote(title: $0, text: "words of \($0)") })
+        })
+        await chats.send(ChatSend(chat: chat.uuidString, note: nil, text: "", question: "Which is deeper?", adds: ["Harbour/", "Tides.md"]))
+        XCTAssertEqual(asked.items, ["no note [\"Harbour/\", \"Tides.md\"]"])
+        XCTAssertEqual(provider.requests.first?.context, [AIContextNote(title: "Harbour/", text: "words of Harbour/"), AIContextNote(title: "Tides.md", text: "words of Tides.md")])
+    }
+
     func testAFirstTurnSendsTheOpenNoteAndSavesBothTurns() async throws {
-        let chats = runner(prepare: { _ in .ready([AIContextNote(title: ".margin/ai.md", text: "British English.")]) })
+        let chats = runner(prepare: { _, _ in .ready([AIContextNote(title: ".margin/ai.md", text: "British English.")]) })
         await ask(chats, "How deep is it?")
         let request = try XCTUnwrap(provider.requests.first)
         XCTAssertEqual(request.instructions, Chat.instructions)
@@ -225,7 +237,7 @@ final class ChatRunnerTests: XCTestCase {
     }
 
     func testANoteKeptOutOfAISendsNothingAndSavesNothing() async throws {
-        await ask(runner(prepare: { _ in .refused("This note says ai: false, so it stays out of AI.") }), "How deep is it?")
+        await ask(runner(prepare: { _, _ in .refused("This note says ai: false, so it stays out of AI.") }), "How deep is it?")
         XCTAssertEqual(provider.requests, [])
         XCTAssertEqual(sent, [.chatDone(ChatDone(chat: chat.uuidString, finish: AIFinishRow(kind: .failed, reason: "This note says ai: false, so it stays out of AI."), leftOut: nil))])
         XCTAssertNil(try ChatStore(folder: folder).load(chat))

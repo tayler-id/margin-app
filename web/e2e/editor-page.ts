@@ -26,10 +26,10 @@ const types: Record<string, string> = {
  */
 export async function openEditorPage(
   page: Page,
-  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number; chatList?: unknown; chatOpened?: unknown } = {},
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number; chatList?: unknown; chatOpened?: unknown; chatAdded?: Record<string, unknown> } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs, chatList, chatOpened }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs, chatList, chatOpened, chatAdded }) => {
       const sent: unknown[] = [];
       const planned: unknown[] = [];
       const postMessage = (message: { type: string }) => {
@@ -41,6 +41,11 @@ export async function openEditorPage(
         if (message.type === "aiPrepare") return Promise.resolve(aiPrepared);
         if (message.type === "chatList") return Promise.resolve(chatList);
         if (message.type === "chatOpen") return Promise.resolve(chatOpened);
+        // Native's row for each path `@` picked, from `chatAdded` by path.
+        if (message.type === "chatAdd") {
+          const { paths } = message as unknown as { paths: string[] };
+          return Promise.resolve({ rows: paths.map((path) => chatAdded[path] ?? { path, words: 0, notes: 0, keptOut: 0, problem: "Margin has no such note." }) });
+        }
         if (message.type === "renameHeading") {
           const reply = headingReplies.shift() ?? { edits: [] };
           return new Promise((resolve) => setTimeout(() => resolve(reply), headingDelayMs));
@@ -87,6 +92,7 @@ export async function openEditorPage(
       renameDelayMs: options.renameDelayMs ?? 0,
       chatList: options.chatList ?? { chats: [] },
       chatOpened: options.chatOpened ?? { turns: [] },
+      chatAdded: options.chatAdded ?? {},
     },
   );
   await page.route(`${origin}/**`, async (route) => {

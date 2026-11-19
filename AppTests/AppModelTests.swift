@@ -1292,6 +1292,45 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.results.map(\.id.relativePath), [], "its text is not read until it is here")
     }
 
+    /// M41.4: each note a chat's list names goes as the folder's rules let it. A note kept out stays,
+    /// a protected passage goes as a placeholder, and a folder is each note in it.
+    func testAChatsListSendsWhatTheRulesLetThrough() async throws {
+        await model.stopWatching()
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Harbour"), withIntermediateDirectories: true)
+        try Data("Forty metres.\n<!-- margin:protect -->Gate code 4411<!-- /margin:protect -->\n".utf8).write(to: root.appendingPathComponent("Harbour/Pier.md"))
+        try Data("---\nai: false\n---\nThe key is under the mat.\n".utf8).write(to: root.appendingPathComponent("Harbour/Keys.md"))
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Shut"), withIntermediateDirectories: true)
+        try Data("---\nai: false\n---\nDiary.\n".utf8).write(to: root.appendingPathComponent("Shut/Diary.md"))
+        try Data("---\nai: false\n---\nPIN 1234.\n".utf8).write(to: root.appendingPathComponent("Private.md"))
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        let (rows, notes) = await model.chatAdditions(["Harbour/", "Private.md", "A.md", "Shut/", "Gone.md", "Empty/"])
+        XCTAssertEqual(rows, [
+            ChatAddition(path: "Harbour/", words: 3, notes: 1, keptOut: 1),
+            ChatAddition(path: "Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI."),
+            ChatAddition(path: "A.md", words: 1, notes: 1, keptOut: 0),
+            ChatAddition(path: "Shut/", words: 0, notes: 0, keptOut: 1, problem: "Each note in Shut/ is kept out of AI."),
+            ChatAddition(path: "Gone.md", words: 0, notes: 0, keptOut: 0, problem: "Margin has no such note."),
+            ChatAddition(path: "Empty/", words: 0, notes: 0, keptOut: 0, problem: "No notes are in Empty/."),
+        ])
+        XCTAssertEqual(notes, [AIContextNote(title: "Harbour/Pier.md", text: "Forty metres.\n(protected)\n"), AIContextNote(title: "A.md", text: "alpha\n")])
+    }
+
+    /// M41.4: with the open note taken off the list, a kept-out open note does not stop the turn,
+    /// and the folder's instructions still go first.
+    func testAChatTurnWithoutTheOpenNoteSendsTheInstructionsAndTheList() async throws {
+        await model.stopWatching()
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".margin"), withIntermediateDirectories: true)
+        try Data("Use metres.\n".utf8).write(to: root.appendingPathComponent(".margin/ai.md"))
+        try Data("---\nai: false\n---\nbeta\n".utf8).write(to: root.appendingPathComponent("B.md"))
+        let open = model.openNote
+        let withNote = await model.chatPreparation(note: open, adds: ["A.md"])
+        let without = await model.chatPreparation(note: nil, adds: ["A.md"])
+        XCTAssertEqual(open, NoteID(relativePath: "B.md"))
+        XCTAssertEqual(withNote, .refused("This note says ai: false, so it stays out of AI."))
+        XCTAssertEqual(without, .ready([AIContextNote(title: "Project instructions", text: "Use metres.\n"), AIContextNote(title: "A.md", text: "alpha\n")]))
+    }
+
     /// M41.F5: a PDF template still in iCloud waits on its download, so an export reads it off the main actor.
     func testAnExportReadsItsTemplateOffTheMainActor() async throws {
         try Data("---\ntemplate: Report\n---\nbody\n".utf8).write(to: root.appendingPathComponent("Report.md"))

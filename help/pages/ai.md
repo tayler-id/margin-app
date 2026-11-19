@@ -58,6 +58,8 @@ For commands that work across several notes, such as Ask About Notes and Review 
 2. Type a question and press Return. Shift-Return starts a new line.
 3. The answer streams in under your question. Ask the next one in the same field, and the earlier turns go along with it.
 
+Above the field, Goes along lists what each question takes, the open note first, with its word count. To add another note or a folder, type @ and the start of its name, then press Return or Tab, or click it. Arrow keys move through the choices and Esc closes them. A folder sends each note in it. A note kept out of AI stays on the list with the reason and sends nothing, and a folder's row says how many of its notes stay out. Remove takes a row off, the open note too, until you open another note or start a new chat.
+
 The open note goes along with each question, as it is when you ask, with [protected passages](#keep-a-passage-away-from-ai) sent as placeholders. A note kept out of AI sends nothing, and the pane says why. On this Mac, a question takes only the newest earlier turns that fit the on-device model beside the note, and a line under the answer says how many it left out. Claude gets every earlier turn. With Claude, each question waits under a line that names what goes, counts its words and estimates the cost, as for any [AI command](#see-what-a-run-will-send). Click Send or press ⌘↩ to send it, or Cancel to keep it.
 
 - **Recent** lists your saved chats, newest first. Choose one to carry on with it.

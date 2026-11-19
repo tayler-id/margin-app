@@ -981,6 +981,69 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return AcrossNotes(notes: notes, context: AIPreparation.ready(context).reply.context)
     }
 
+    /// A chat turn's rules (M41.4): the open note's, as every run reads them, unless the list left
+    /// it out, then the notes and folders the list adds.
+    func chatPreparation(note: NoteID?, adds: [String]) async -> AIPreparation {
+        var context: [AIContextNote]
+        if let note {
+            switch await aiPreparation(for: note) {
+            case .refused(let reason): return .refused(reason)
+            case .ready(let notes): context = notes
+            }
+        } else {
+            guard let folder else { return .refused("Open a notes folder first.") }
+            let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+            if let paused = workspace.paused { return .refused(paused) }
+            context = workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? []
+        }
+        return .ready(context + (await chatAdditions(adds).notes))
+    }
+
+    /// The notes a chat's list names, as they would go, and a row for each path. A folder's path
+    /// ends in a slash and stands for each note listed under it. Each note is checked against the
+    /// folder's rules here, and its protected passages go as placeholders, so the page's list
+    /// decides nothing that leaves.
+    func chatAdditions(_ paths: [String]) async -> (rows: [ChatAddition], notes: [AIContextNote]) {
+        guard !paths.isEmpty else { return ([], []) }
+        guard let folder, let store else { return (paths.map { ChatAddition(path: $0, words: 0, notes: 0, keptOut: 0, problem: "Open a notes folder first.") }, []) }
+        await flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        let listed = notes.filter { !$0.isPlaceholder }.map(\.id).sorted { $0.relativePath < $1.relativePath }
+        var rows: [ChatAddition] = []
+        var going: [AIContextNote] = []
+        var sent: Set<NoteID> = []
+        for path in paths {
+            let isFolder = path.hasSuffix("/")
+            let ids = listed.filter { isFolder ? $0.relativePath.hasPrefix(path) : $0.relativePath == path }
+            guard !ids.isEmpty else {
+                rows.append(ChatAddition(path: path, words: 0, notes: 0, keptOut: 0, problem: isFolder ? "No notes are in \(path)." : "Margin has no such note."))
+                continue
+            }
+            var row = ChatAddition(path: path, words: 0, notes: 0, keptOut: 0)
+            var reason: String?
+            for id in ids {
+                guard let note = try? await store.peek(id) else { continue }
+                if let refusal = workspace.refusal(note: id, text: note.text) {
+                    row.keptOut += 1
+                    reason = reason ?? refusal
+                    continue
+                }
+                let text = AskPassages.withoutProtected(note.text)
+                row.words += text.split(whereSeparator: \.isWhitespace).count
+                row.notes += 1
+                // A note named twice, alone and in its folder, goes once.
+                if sent.insert(id).inserted { going.append(AIContextNote(title: id.relativePath, text: text)) }
+            }
+            if row.notes == 0 {
+                row.problem = isFolder
+                    ? (row.keptOut > 0 ? "Each note in \(path) is kept out of AI." : "Margin could not read the notes in \(path).")
+                    : reason ?? "Margin could not read this note."
+            }
+            rows.append(row)
+        }
+        return (rows, going)
+    }
+
     /// Writes each accepted note over the bytes it was made from, and holds back any that changed.
     /// The rules are checked again, since the page chose the list. One undo covers what was written.
     func applyAcross(_ edits: [AcrossEdit]) async -> AcrossResult {
