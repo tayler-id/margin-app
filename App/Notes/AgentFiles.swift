@@ -32,7 +32,7 @@ enum AgentFiles {
 
     /// The instruction files under `root` by path, each read as UTF-8, and those over 1 MB by path
     /// alone, passing over the folders no agent reads from, at most `mostFiles`.
-    static func find(root: URL) -> AgentFileList {
+    static func find(root: URL, icloud: ICloudFile = .system) -> AgentFileList {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .fileSizeKey]
         guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys) else { return AgentFileList(files: [], tooBig: []) }
         let base = root.standardizedFileURL.path + "/"
@@ -50,7 +50,7 @@ enum AgentFiles {
                 tooBig.append(path)
                 continue
             }
-            guard let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else { continue }
+            guard icloud.isHere(url), let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) else { continue }
             files.append(AgentFile(path: path, text: text))
             if files.count == mostFiles { break }
         }

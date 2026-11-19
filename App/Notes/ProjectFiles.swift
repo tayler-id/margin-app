@@ -8,7 +8,7 @@ enum ProjectFiles {
     /// A file larger than this is not read.
     static let largest = 1_048_576
 
-    static func read(_ path: String, root: URL, note: NoteID) -> ProjectFile {
+    static func read(_ path: String, root: URL, note: NoteID, icloud: ICloudFile = .system) -> ProjectFile {
         let fromNote = path.hasPrefix("./") || path.hasPrefix("../")
         let base = fromNote ? root.appendingPathComponent(note.relativePath).deletingLastPathComponent() : root
         let file = base.appendingPathComponent(path).standardizedFileURL
@@ -19,6 +19,7 @@ enum ProjectFiles {
         let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
         guard values?.isRegularFile == true else { return ProjectFile(problem: "\(path) is not a file.") }
         guard (values?.fileSize ?? 0) <= largest else { return ProjectFile(problem: "\(path) is over 1 MB.") }
+        guard icloud.isHere(file) else { return ProjectFile(problem: "\(path) is still downloading from iCloud.") }
         guard let data = try? Data(contentsOf: file), let text = String(data: data, encoding: .utf8) else { return ProjectFile(problem: "\(path) is not UTF-8 text.") }
         return ProjectFile(text: text)
     }

@@ -1244,6 +1244,54 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "Plan.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "iCloud would not download this note.")))
     }
 
+    /// M41.F4: a dataless note fills in where it is, which may bring no folder event, so Margin
+    /// looks for it while the banner shows. The watcher is stopped, so only that look can open it.
+    func testADatalessNoteOpensOnceItsFileIsHereWithNoFolderEvent() async throws {
+        await model.stopWatching()
+        let cloud = Held(true)
+        model.isDataless = { cloud.value && $0.lastPathComponent == "A.md" }
+        model.downloadCheck = .milliseconds(20)
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        editor.sent = []
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: model.epoch, text: "", profile: .all, readOnly: "Margin is downloading this note from iCloud.")))
+        // Five looks, and another note's change, while the file is still in iCloud open nothing again.
+        try await Task.sleep(for: .milliseconds(100))
+        await changed("B.md")
+        XCTAssertEqual(pageMessages.filter { if case .openDocument = $0 { true } else { false } }.count, 1)
+        cloud.value = false
+        await waitUntil { self.pageMessages.last == .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: self.model.epoch, text: "alpha\n", profile: .all)) }
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"))
+    }
+
+    /// iCloud taking a note back changes its file, so the watcher reports it. Search still finds its words.
+    func testANoteICloudTakesBackIsStillFoundByItsWords() async throws {
+        await model.stopWatching()
+        let cloud = Held(false)
+        model.isDataless = { cloud.value && $0.lastPathComponent == "A.md" }
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        cloud.value = true
+        await changed("A.md")
+        await model.search("alpha")
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["A.md"])
+    }
+
+    /// A note made on another Mac can come in dataless. It is listed and found by its title until it is here.
+    func testANoteThatComesInDatalessIsListedByItsTitle() async throws {
+        await model.stopWatching()
+        model.isDataless = { $0.lastPathComponent == "Gamma.md" }
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        try Data("delta\n".utf8).write(to: root.appendingPathComponent("Gamma.md"))
+        await changed("Gamma.md")
+        await model.search("gamma")
+        XCTAssertEqual(model.results.map(\.id.relativePath), ["Gamma.md"])
+        await model.search("delta")
+        XCTAssertEqual(model.results.map(\.id.relativePath), [], "its text is not read until it is here")
+    }
+
     func testOpeningANoteFromASearchHighlightsTheSearchTerms() async throws {
         await model.search("alph \"Be ta\"")
         editor.sent = []

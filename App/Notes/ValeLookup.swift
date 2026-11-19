@@ -11,7 +11,7 @@ enum ValeLookup {
     static let mostFiles = 2_000
     static let mostBytes = 8 * 1_048_576
 
-    static func find(note: URL) -> ValeFiles {
+    static func find(note: URL, icloud: ICloudFile = .system) -> ValeFiles {
         var directory = note.deletingLastPathComponent().standardizedFileURL
         var climbed = [note.lastPathComponent]
         while true {
@@ -19,9 +19,10 @@ enum ValeLookup {
                 let file = directory.appendingPathComponent(name)
                 guard let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), values.isRegularFile == true else { continue }
                 guard (values.fileSize ?? 0) <= largest else { return ValeFiles(problem: "\(name) is over 1 MB.") }
+                guard icloud.isHere(file) else { return ValeFiles(problem: "\(name) is still downloading from iCloud.") }
                 guard let text = text(of: file) else { return ValeFiles(problem: "\(name) is not UTF-8 text Margin can read.") }
                 let styles = stylesPath(in: text).map { directory.appendingPathComponent($0, isDirectory: true).standardizedFileURL }
-                return ValeFiles(ini: ValeIniFile(text: text, path: climbed.reversed().joined(separator: "/")), files: styles.map(files(under:)) ?? [])
+                return ValeFiles(ini: ValeIniFile(text: text, path: climbed.reversed().joined(separator: "/")), files: styles.map { files(under: $0, icloud: icloud) } ?? [])
             }
             let parent = directory.deletingLastPathComponent().standardizedFileURL
             if parent.path == directory.path { return ValeFiles(missing: true) }
@@ -43,7 +44,7 @@ enum ValeLookup {
 
     /// The .yml, .yaml and .txt files under `root`, by their paths from it in order, passing over
     /// hidden ones, and stopping at the most files or bytes.
-    static func files(under root: URL) -> [ValeFile] {
+    static func files(under root: URL, icloud: ICloudFile = .system) -> [ValeFile] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
         guard let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles]) else { return [] }
         let base = root.standardizedFileURL.path + "/"
@@ -57,7 +58,7 @@ enum ValeLookup {
         var bytes = 0
         for file in found.sorted(by: { $0.path < $1.path }) {
             guard files.count < mostFiles, bytes + file.size <= mostBytes else { break }
-            guard let text = text(of: file.url) else { continue }
+            guard icloud.isHere(file.url), let text = text(of: file.url) else { continue }
             files.append(ValeFile(path: file.path, text: text))
             bytes += file.size
         }

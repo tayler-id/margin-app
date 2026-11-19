@@ -286,7 +286,9 @@ actor NoteStore {
     func read(_ id: NoteID) throws -> LoadedNote {
         departed.remove(id)
         let url = try url(for: id)
-        if !FileManager.default.fileExists(atPath: url.path), placeholderMeta(id.relativePath) != nil {
+        // Newer iCloud Drive keeps a note in the cloud as a dataless file where older iCloud Drive left a placeholder.
+        let exists = FileManager.default.fileExists(atPath: url.path)
+        if exists ? isDataless(url) : placeholderMeta(id.relativePath) != nil {
             var refused = false
             do {
                 try startDownload(url)
@@ -736,6 +738,9 @@ actor NoteStore {
     struct FolderChanges: Sendable {
         var updated: [IndexableNote] = []
         var gone: Set<String> = []
+        /// Notes iCloud keeps only in the cloud, listed without reading them, so the index keeps
+        /// their text until they are here.
+        var waiting: [NoteMeta] = []
     }
 
     struct IndexableNote: Sendable {
@@ -778,18 +783,29 @@ actor NoteStore {
                 metas = []
             }
             for meta in metas {
-                guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.id.relativePath)) else { continue }
+                let file = root.appendingPathComponent(meta.id.relativePath)
+                if isDataless(file) {
+                    changes.waiting.append(meta)
+                    continue
+                }
+                guard let data = try? Data(contentsOf: file) else { continue }
                 changes.updated.append(IndexableNote(meta: meta, text: TextCodec.decode(data).text))
             }
         }
         return changes
     }
 
+    /// Whether a note's bytes are on this Mac, so opening it reads at once.
+    func isHere(_ id: NoteID) -> Bool {
+        guard let url = try? url(for: id), FileManager.default.fileExists(atPath: url.path) else { return false }
+        return !isDataless(url)
+    }
+
     /// The list row snippet for a note, about as many characters as a 248-point row shows.
     /// Reads the file as it is now, so it can run before the note was ever opened. Nil when the
     /// file cannot be read or has no body.
     func snippet(_ id: NoteID, query: String) -> Snippet? {
-        guard let url = try? url(for: id), let data = try? Data(contentsOf: url) else { return nil }
+        guard let url = try? url(for: id), !isDataless(url), let data = try? Data(contentsOf: url) else { return nil }
         return Snippet.forRow(body: TextCodec.decode(data).text, query: query, title: ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension)
     }
 

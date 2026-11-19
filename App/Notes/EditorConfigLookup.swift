@@ -9,14 +9,14 @@ enum EditorConfigLookup {
 
     /// Each file from `folder` upward, nearest first, with `folder`'s path from that file's own
     /// folder. A file that is not UTF-8 is passed over.
-    static func find(from folder: URL) -> [FoundEditorConfig] {
+    static func find(from folder: URL, icloud: ICloudFile = .system) -> [FoundEditorConfig] {
         var found: [FoundEditorConfig] = []
         var directory = folder.standardizedFileURL
         var climbed: [String] = []
         while true {
             let file = directory.appendingPathComponent(".editorconfig")
             if let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), values.isRegularFile == true, (values.fileSize ?? 0) <= largest,
-               let data = try? Data(contentsOf: file), let text = String(data: data, encoding: .utf8) {
+               icloud.isHere(file), let data = try? Data(contentsOf: file), let text = String(data: data, encoding: .utf8) {
                 found.append(FoundEditorConfig(text: text, folder: climbed.reversed().joined(separator: "/")))
                 if declaresRoot(text) { break }
             }

@@ -20,10 +20,17 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var movedFrom: NoteID?
     /// The open note is still in iCloud. It opens with its text once the file arrives.
     private var downloading: NoteID?
+    /// Looks for the note in `downloading` each `downloadCheck`, since a dataless file fills in
+    /// where it is and may bring no folder event.
+    private var downloadWatch: Task<Void, Never>?
     /// The clock conflict copies are named by, so tests can fix it.
     var now: () -> Date = Date.init
     /// Asks iCloud Drive to download a file. Real iCloud is not there in tests, so they replace it.
     var startDownload: @Sendable (URL) throws -> Void = { try FileManager.default.startDownloadingUbiquitousItem(at: $0) }
+    /// Whether a file is still in iCloud. Tests replace it, since only iCloud makes one.
+    var isDataless: @Sendable (URL) -> Bool = NoteStore.isDataless
+    /// How often Margin looks for a note it is waiting on iCloud for.
+    var downloadCheck: Duration = .seconds(1)
     /// Counts openings. A save carries the epoch of the opening it came from.
     private(set) var epoch = 0
     private(set) var snapshotsRoot = SnapshotStore.standardRoot
@@ -555,7 +562,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             openNoteDeleted = false
             movedFrom = nil
             epoch += 1
-            downloading = nil
+            stopWaitingForDownload()
             let search = Query(query)
             let terms = search.terms.filter { !$0.isPattern }.map(\.text)
             let authorship = await store.authorship(of: id)
@@ -580,10 +587,34 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             log.notice("waiting for \(missing.id.relativePath, privacy: .public) to download")
             let banner = missing.refused ? "iCloud would not download this note." : "Margin is downloading this note from iCloud."
             _ = try? await editor.send(.openDocument(OpenDocument(id: missing.id, epoch: epoch, text: "", profile: settings.defaultProfile, readOnly: banner)))
+            if missing.refused { downloadWatch?.cancel() } else { watchDownload(missing.id, in: store) }
             onOpened?(missing.id)
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
+    }
+
+    private func watchDownload(_ id: NoteID, in store: NoteStore) {
+        downloadWatch?.cancel()
+        let check = downloadCheck
+        downloadWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: check)
+                guard let self, !Task.isCancelled, self.store === store, self.downloading == id, self.openNote == id else { return }
+                guard await store.isHere(id), self.downloading == id else { continue }
+                // Cleared first, so the open cancels no task, this one among them.
+                self.downloadWatch = nil
+                self.downloading = nil
+                await self.open(id)
+                return
+            }
+        }
+    }
+
+    private func stopWaitingForDownload() {
+        downloading = nil
+        downloadWatch?.cancel()
+        downloadWatch = nil
     }
 
     /// Writes what the page gave back of the note it let go, as a save would, though that note is no longer the open one.
@@ -2899,6 +2930,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         } else {
             let changes = await store.changes(at: events.paths)
             guard self.store === store else { return }
+            // A note iCloud took back keeps the text the index holds. One that came in that way is found by its title until it is here.
+            let arrived = changes.waiting.filter { meta in !notes.contains { $0.id == meta.id } }
             let gone = Set(notes.filter { note in
                 changes.gone.contains { note.id.relativePath == $0 || note.id.relativePath.hasPrefix($0 + "/") }
             }.map(\.id))
@@ -2906,10 +2939,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await index.remove(Array(gone))
             for id in gone { await semantic?.remove(id) }
             await followPins(gone: gone, candidates: changes.updated.map(\.meta.id), store: store)
-            await index.update(changes.updated.map { (meta: $0.meta, text: $0.text) })
+            await index.update(changes.updated.map { (meta: $0.meta, text: $0.text) } + arrived.map { (meta: $0, text: "") })
             for note in changes.updated { await refreshSemantic(note.meta.id, text: note.text) }
             await reached(.indexed)
-            if !gone.isEmpty || !changes.updated.isEmpty { await notesChanged() }
+            if !gone.isEmpty || !changes.updated.isEmpty || !arrived.isEmpty { await notesChanged() }
             if let path = settings.calcDefinitions,
                changes.updated.contains(where: { $0.meta.id.relativePath == path }) || changes.gone.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
                 await sendDefinitions()
@@ -2918,6 +2951,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             // Built after the last await, or a list from before it would drop what another update added.
             var byID = Dictionary(notes.filter { !gone.contains($0.id) }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for note in changes.updated { byID[note.meta.id] = note.meta }
+            for meta in changes.waiting { byID[meta.id] = meta }
             notes = Array(byID.values)
             let updated = changes.updated.map(\.meta.id)
             await refreshPinInodes(of: updated, store: store)
@@ -2928,7 +2962,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
             if let open = openNote, updated.contains(open) { await openNoteBack() }
         }
-        if let pending = downloading, openNote == pending, notes.contains(where: { $0.id == pending && !$0.isPlaceholder }) {
+        if let pending = downloading, openNote == pending, notes.contains(where: { $0.id == pending && !$0.isPlaceholder }), await store.isHere(pending), downloading == pending {
+            stopWaitingForDownload()
             await open(pending)
         }
         await search(query)
@@ -2940,7 +2975,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         startBackups(BackupStore(root: backupsRoot, source: folder))
         let store = NoteStore(
             root: folder, extensions: settings.extensions, attachmentsFolder: settings.attachmentsFolder,
-            snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload, trashItem: trashItem
+            snapshots: SnapshotStore(root: snapshotsRoot), startDownload: startDownload, trashItem: trashItem, isDataless: isDataless
         )
         self.store = store
         self.folder = folder
