@@ -716,7 +716,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let text = (try? await store?.peek(id).text) ?? ""
         let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.dash)
         var marks = PageMarks.of(note: text, title: title, header: settings.pdfHeader, footer: settings.pdfFooter, today: today().formatted(day), cover: settings.pdfCover, section: section)
-        marks.css = ExportTemplates.css(named: marks.template ?? settings.pdfTemplate, in: folder)
+        // A template still in iCloud waits on its download, so the read runs off the main actor.
+        let read = readExportTemplate, name = marks.template ?? settings.pdfTemplate, folder = folder
+        marks.css = await Task.detached { read(name, folder) }.value
         marks.margin = ExportTemplates.margin(of: marks.css)
         return marks
     }
@@ -1381,6 +1383,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// theme hears nothing, and a page that reloaded holds none again.
     private var ownThemeSent: String?
     private var ownThemeReads = 0
+    /// Reads an export template's CSS by name from the folder. Tests replace it to see where it runs.
+    var readExportTemplate: @Sendable (String, URL?) -> String = { name, folder in ExportTemplates.css(named: name, in: folder) }
     /// Reads a theme's CSS by name from the folder. Tests replace it to hold a read back.
     var readOwnTheme: @Sendable (String, URL) -> String = { name, folder in OwnThemes.css(named: name, in: folder) }
 

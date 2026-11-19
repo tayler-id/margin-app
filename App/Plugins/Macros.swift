@@ -17,11 +17,11 @@ enum MacroFolder {
     }
 
     /// Each macro by name. A file that is not a list of commands is left out.
-    static func list(in root: URL) -> [MacroRow] {
+    static func list(in root: URL, icloud: ICloudFile = .system) -> [MacroRow] {
         let folder = folder(in: root)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return [] }
         return names.filter { $0.hasSuffix(".json") && !$0.hasPrefix(".") }.sorted().compactMap { file in
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent(file)), let read = try? JSONDecoder().decode(File.self, from: data) else { return nil }
+            guard icloud.isHere(folder.appendingPathComponent(file)), let data = try? Data(contentsOf: folder.appendingPathComponent(file)), let read = try? JSONDecoder().decode(File.self, from: data) else { return nil }
             return MacroRow(name: String(file.dropLast(5)), commands: read.commands)
         }
     }

@@ -1292,6 +1292,19 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.results.map(\.id.relativePath), [], "its text is not read until it is here")
     }
 
+    /// M41.F5: a PDF template still in iCloud waits on its download, so an export reads it off the main actor.
+    func testAnExportReadsItsTemplateOffTheMainActor() async throws {
+        try Data("---\ntemplate: Report\n---\nbody\n".utf8).write(to: root.appendingPathComponent("Report.md"))
+        let onMain = Held<Bool?>(nil)
+        model.readExportTemplate = { name, _ in
+            onMain.value = Thread.isMainThread
+            return name == "Report" ? "h1 { color: black; }" : ""
+        }
+        let marks = await model.pageMarks(for: NoteID(relativePath: "Report.md"), title: "Report")
+        XCTAssertEqual(marks.css, "h1 { color: black; }")
+        XCTAssertEqual(onMain.value, false)
+    }
+
     func testOpeningANoteFromASearchHighlightsTheSearchTerms() async throws {
         await model.search("alph \"Be ta\"")
         editor.sent = []

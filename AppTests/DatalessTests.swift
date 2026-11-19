@@ -147,6 +147,47 @@ final class DatalessTests: XCTestCase {
         XCTAssertEqual(downloads, ["schema.json"])
     }
 
+    /// M41.F5: the palette's macros are read on the main actor.
+    func testAMacroStillInICloudIsLeftOutAndDownloads() throws {
+        try write(".margin/macros/Tidy.json", #"{"commands": ["editor.taskItem"]}"#)
+        try write(".margin/macros/Bold.json", #"{"commands": ["editor.bold"]}"#)
+        let list = MacroFolder.list(in: root, icloud: cloud(".margin/macros/Tidy.json"))
+        XCTAssertEqual(list.map(\.name), ["Bold"])
+        XCTAssertEqual(downloads, [".margin/macros/Tidy.json"])
+    }
+
+    /// M41.F5: Settings and plugin loading read each manifest on the main actor. A plugin with a problem does not load.
+    func testAPluginWhoseManifestIsStillInICloudSaysSoAndDownloads() throws {
+        try write(".margin/plugins/clock/manifest.json", #"{"name": "clock", "version": "1.0.0", "main": "main.js"}"#)
+        let listing = PluginFolder.read(root.appendingPathComponent(".margin/plugins/clock", isDirectory: true), icloud: cloud(".margin/plugins/clock/manifest.json"))
+        XCTAssertEqual(listing, PluginListing(name: "clock", problem: "Its manifest.json is still downloading from iCloud."))
+        XCTAssertEqual(downloads, [".margin/plugins/clock/manifest.json"])
+    }
+
+    /// Settings lists plugins, and the scheme handler serves a plugin's page, through the same manifest read.
+    func testAManifestStillInICloudKeepsThePluginFromListingAndServing() throws {
+        try write(".margin/plugins/clock/manifest.json", #"{"name": "clock", "version": "1.0.0", "main": "main.js"}"#)
+        try write(".margin/plugins/clock/main.js", "tick()\n")
+        let icloud = cloud(".margin/plugins/clock/manifest.json")
+        let listed = PluginFolder.list(in: root, icloud: icloud)
+        let page = PluginResource.answer(try XCTUnwrap(URL(string: "margin-plugin://clock/")), in: root, on: ["clock"], icloud: icloud)
+        XCTAssertEqual(listed, [PluginListing(name: "clock", problem: "Its manifest.json is still downloading from iCloud.")])
+        XCTAssertEqual(page, .refused)
+    }
+
+    /// M41.F5: the plugin scheme handler serves a plugin's scripts on the main actor.
+    func testAPluginScriptStillInICloudIsRefusedAndDownloads() throws {
+        try write(".margin/plugins/clock/manifest.json", #"{"name": "clock", "version": "1.0.0", "main": "main.js"}"#)
+        try write(".margin/plugins/clock/main.js", "tick()\n")
+        try write(".margin/plugins/clock/util.js", "tock()\n")
+        let icloud = cloud(".margin/plugins/clock/main.js")
+        let held = PluginResource.answer(try XCTUnwrap(URL(string: "margin-plugin://clock/main.js")), in: root, on: ["clock"], icloud: icloud)
+        let here = PluginResource.answer(try XCTUnwrap(URL(string: "margin-plugin://clock/util.js")), in: root, on: ["clock"], icloud: icloud)
+        XCTAssertEqual(held, .refused)
+        XCTAssertEqual(here, .file(root.appendingPathComponent(".margin/plugins/clock/util.js")))
+        XCTAssertEqual(downloads, [".margin/plugins/clock/main.js"])
+    }
+
     /// The real check reads the file's flags with lstat, which starts no download.
     func testTheSystemCheckFindsAFileWrittenHereIsHere() throws {
         try write("Plan.md", "plan\n")

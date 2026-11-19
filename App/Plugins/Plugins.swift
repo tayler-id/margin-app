@@ -68,20 +68,22 @@ enum PluginFolder {
         paths.contains { $0.contains("/.margin/plugins/") || $0.hasSuffix("/.margin/plugins") }
     }
 
-    static func list(in notesRoot: URL) -> [PluginListing] {
+    static func list(in notesRoot: URL, icloud: ICloudFile = .system) -> [PluginListing] {
         let base = notesRoot.appendingPathComponent(".margin/plugins", isDirectory: true)
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: base.path) else { return [] }
         return names.filter { !$0.hasPrefix(".") }.sorted().compactMap { name in
             var isDirectory: ObjCBool = false
             let folder = base.appendingPathComponent(name, isDirectory: true)
             guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isDirectory), isDirectory.boolValue else { return nil }
-            return read(folder)
+            return read(folder, icloud: icloud)
         }
     }
 
-    static func read(_ folder: URL) -> PluginListing {
+    static func read(_ folder: URL, icloud: ICloudFile = .system) -> PluginListing {
         let name = folder.lastPathComponent
-        guard let data = try? Data(contentsOf: folder.appendingPathComponent("manifest.json")) else {
+        let file = folder.appendingPathComponent("manifest.json")
+        guard icloud.isHere(file) else { return PluginListing(name: name, problem: "Its manifest.json is still downloading from iCloud.") }
+        guard let data = try? Data(contentsOf: file) else {
             return PluginListing(name: name, problem: "It has no manifest.json.")
         }
         guard let manifest = try? JSONDecoder().decode(PluginManifest.self, from: data) else {

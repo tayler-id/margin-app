@@ -13,10 +13,10 @@ enum PluginResource {
         case refused
     }
 
-    static func answer(_ url: URL, in notesRoot: URL, on: Set<String>) -> Answer {
+    static func answer(_ url: URL, in notesRoot: URL, on: Set<String>, icloud: ICloudFile = .system) -> Answer {
         guard url.scheme == scheme, let name = url.host(), on.contains(name) else { return .refused }
         let folder = notesRoot.appendingPathComponent(".margin/plugins/\(name)", isDirectory: true)
-        let listing = PluginFolder.read(folder)
+        let listing = PluginFolder.read(folder, icloud: icloud)
         guard listing.problem == nil, let manifest = listing.manifest else { return .refused }
         let path = url.path(percentEncoded: false)
         if path.isEmpty || path == "/" { return .page(name: name, main: manifest.main) }
@@ -28,6 +28,8 @@ enum PluginResource {
         let candidate = names.reduce(base) { $0.appendingPathComponent(String($1)) }.resolvingSymlinksInPath()
         var isDirectory: ObjCBool = false
         guard candidate.path.hasPrefix(base.path + "/"), FileManager.default.fileExists(atPath: candidate.path, isDirectory: &isDirectory), !isDirectory.boolValue else { return .refused }
+        // The handler reads the file on the main actor, so one still in iCloud is refused until it is here.
+        guard icloud.isHere(candidate) else { return .refused }
         return .file(candidate)
     }
 
