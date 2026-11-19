@@ -5,7 +5,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, type Text, Tran
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, type RenderedDiagram, decodeMacroSaved, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
+import { type AuthorshipSpan, type RenderedDiagram, decodeMacroSaved, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, type AIPrepared, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -77,6 +77,7 @@ import { type EmbedHost, redrawEmbeds, renderEmbeds } from "./preview/embeds";
 import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
 import { BacklinksFooter } from "./editor/backlinks";
 import { CaretSectionWatcher, insertAtCaret } from "./editor/related";
+import { ChatPane, connectChat } from "./ai/chat-pane";
 import { headingFolds } from "./editor/folding";
 import { noteHealthPanel, setHealth } from "./editor/note-health";
 import { annotateAnswers, previewLineOf, renderWithLines } from "./preview/calc-answers";
@@ -92,7 +93,7 @@ import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
-import { connectAI, endRun, openProposals, runFor, setClaude, setProposals } from "./ai/run";
+import { claudeState, connectAI, endRun, estimate, openProposals, runFor, setClaude, setProposals } from "./ai/run";
 import { aiEnabled, allCommands, resolved, resolvedKeys, setAIEnabled, setMacros, setNativeCommands, setPluginCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
@@ -375,15 +376,18 @@ connectResults({
 });
 configureAnswers({ copy: (text) => void post({ type: "copyText", text }) });
 
+/** The folder's AI rules for a run or a chat turn, read before anything is sent. */
+async function prepareAI(): Promise<AIPrepared> {
+  try {
+    return decodeAIPrepared(await post({ type: "aiPrepare" }));
+  } catch {
+    return { refusal: "Margin could not check this folder's AI rules.", context: [] };
+  }
+}
+
 connectAI({
   post: (message) => void post(message),
-  prepare: async () => {
-    try {
-      return decodeAIPrepared(await post({ type: "aiPrepare" }));
-    } catch {
-      return { refusal: "Margin could not check this folder's AI rules.", context: [] };
-    }
-  },
+  prepare: prepareAI,
   openMenu: () => showPalette("AI"),
   notes: listNotes,
   askRead: async (question) => decodeAskNotes(await post({ type: "aiAskRead", question })),
@@ -855,6 +859,25 @@ const referencePane = new ReferencePane({
   focus: () => view.focus(),
 });
 connectReference(referencePane);
+// M41.3: the chat pane, in the page only while it is open.
+const chatPane = new ChatPane({
+  post,
+  note: () => ({ id: current.id, text: current.id === "" ? "" : view.state.doc.toString() }),
+  focusEditor: () => view.focus(),
+  prepare: prepareAI,
+  claude: claudeState,
+  estimate,
+  shown: (open) => {
+    if (open) {
+      panes.dataset.chat = "";
+      panes.append(chatPane.dom);
+    } else {
+      delete panes.dataset.chat;
+      chatPane.dom.remove();
+    }
+  },
+});
+connectChat(chatPane);
 connectMerge({
   rows: () => referencePane.rows(),
   merge: (into) => void post({ type: "mergeNote", id: current.id, epoch: current.epoch, into }),
@@ -1308,6 +1331,12 @@ connect((message: NativeToWeb) => {
       return null;
     case "insertText":
       if (message.id === current.id && !view.state.readOnly) view.dispatch(insertAtCaret(view.state, message.text));
+      return null;
+    case "chatText":
+      chatPane.text(message.chat, message.text);
+      return null;
+    case "chatDone":
+      chatPane.done(message.chat, message.finish, message.leftOut);
       return null;
     case "noteHealth":
       if (message.id === current.id) view.dispatch({ effects: setHealth.of({ id: message.id, issues: message.issues }) });

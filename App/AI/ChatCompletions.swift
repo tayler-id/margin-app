@@ -127,16 +127,15 @@ struct ChatCompletionsProvider: AIProvider {
         return built
     }
 
-    /// The instructions go as the system message, and the context notes, the text and the task as
-    /// one user message, in the order Claude's request puts them.
+    /// The instructions go as the system message, a chat's earlier turns after it, and the context
+    /// notes, the text and the task as one user message, in the order Claude's request puts them.
     static func requestBody(for request: AIRequest, model: String) -> [String: Any] {
         let notes = request.context.map { "\($0.title):\n\($0.text)\n\n" }.joined()
+        let asked = [request.text, request.task].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        let earlier = request.history.map { ["role": $0.role.rawValue, "content": $0.text] }
         var body: [String: Any] = [
             "model": model, "stream": true, "stream_options": ["include_usage": true],
-            "messages": [
-                ["role": "system", "content": request.instructions],
-                ["role": "user", "content": "\(notes)\(request.text)\n\n\(request.task)"],
-            ],
+            "messages": [["role": "system", "content": request.instructions]] + earlier + [["role": "user", "content": notes + asked]],
         ]
         if let format = request.format {
             body["response_format"] = ["type": "json_schema", "json_schema": ["name": format == .checks ? "checks" : "findings", "strict": true, "schema": format.schema]]

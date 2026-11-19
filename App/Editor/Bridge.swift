@@ -753,6 +753,9 @@ enum NativeToWeb: Equatable, Sendable {
     case backlinks(Backlinks)
     /// Text for the caret of the open note, such as the link a Related row's Link button makes (M41.2).
     case insertText(InsertText)
+    /// A piece of a chat's answer as it arrives, and the end of the turn (M41.3).
+    case chatText(ChatText)
+    case chatDone(ChatDone)
     /// The open note's links that lead nowhere, for the Note Health panel (M16.3).
     case noteHealth(NoteHealthReport)
     /// Asks the page for a base's filter, for a saved search (M28.8).
@@ -774,6 +777,46 @@ struct CaretSection: Codable, Equatable, Sendable {
 struct InsertText: Codable, Equatable, Sendable {
     var id: NoteID
     var text: String
+}
+
+/// A turn of the chat `chat`, a UUID, with the open note's text, its protected passages already
+/// placeholders, and the user's question (M41.3).
+struct ChatSend: Codable, Equatable, Sendable {
+    var chat: String
+    var note: NoteID?
+    var text: String
+    var question: String
+}
+
+struct ChatText: Codable, Equatable, Sendable {
+    var chat: String
+    var text: String
+}
+
+struct ChatListRequest: Codable, Equatable, Sendable {}
+
+struct ChatOpen: Codable, Equatable, Sendable { var chat: String }
+
+/// The reply to chatList: the newest chats first, each by its id and first question.
+struct ChatList: Codable, Equatable, Sendable {
+    var chats: [ChatEntry]
+}
+
+struct ChatEntry: Codable, Equatable, Sendable {
+    var id: String
+    var title: String
+}
+
+/// The reply to chatOpen: the chat's turns, none for a chat Margin does not have.
+struct ChatOpened: Codable, Equatable, Sendable {
+    var turns: [ChatTurn]
+}
+
+/// How the turn ended, and on this Mac the line that says how many earlier turns were left out.
+struct ChatDone: Codable, Equatable, Sendable {
+    var chat: String
+    var finish: AIFinishRow
+    var leftOut: String?
 }
 
 struct Save: Codable, Equatable, Sendable {
@@ -924,6 +967,10 @@ enum WebToNative: Equatable, Sendable {
     case openTask(OpenTask)
     case exportSection(ExportSection)
     case caretSection(CaretSection)
+    case chatSend(ChatSend)
+    /// The pane's list of recent chats, and one chat's turns (M41.3).
+    case chatList
+    case chatOpen(ChatOpen)
     case listSnapshots(ListSnapshots)
     case readEditorConfigs(ReadEditorConfigs)
     case readProjectFile(ReadProjectFile)
@@ -1225,6 +1272,8 @@ extension NativeToWeb: Codable {
         case "markdownBundle": self = .markdownBundle
         case "backlinks": self = .backlinks(try decodeStrict(Backlinks.self, from: decoder, envelope: ["type"]))
         case "insertText": self = .insertText(try decodeStrict(InsertText.self, from: decoder, envelope: ["type"]))
+        case "chatText": self = .chatText(try decodeStrict(ChatText.self, from: decoder, envelope: ["type"]))
+        case "chatDone": self = .chatDone(try decodeStrict(ChatDone.self, from: decoder, envelope: ["type"]))
         case "noteHealth": self = .noteHealth(try decodeStrict(NoteHealthReport.self, from: decoder, envelope: ["type"]))
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         case "renderNote": self = .renderNote(try decodeStrict(RenderNote.self, from: decoder, envelope: ["type"]))
@@ -1344,6 +1393,12 @@ extension NativeToWeb: Codable {
         case .insertText(let payload):
             try container.encode("insertText", forKey: .type)
             try payload.encode(to: encoder)
+        case .chatText(let payload):
+            try container.encode("chatText", forKey: .type)
+            try payload.encode(to: encoder)
+        case .chatDone(let payload):
+            try container.encode("chatDone", forKey: .type)
+            try payload.encode(to: encoder)
         case .noteHealth(let payload):
             try container.encode("noteHealth", forKey: .type)
             try payload.encode(to: encoder)
@@ -1385,6 +1440,11 @@ extension WebToNative: Codable {
         case "openTask": self = .openTask(try decodeStrict(OpenTask.self, from: decoder, envelope: ["type"]))
         case "exportSection": self = .exportSection(try decodeStrict(ExportSection.self, from: decoder, envelope: ["type"]))
         case "caretSection": self = .caretSection(try decodeStrict(CaretSection.self, from: decoder, envelope: ["type"]))
+        case "chatSend": self = .chatSend(try decodeStrict(ChatSend.self, from: decoder, envelope: ["type"]))
+        case "chatList":
+            _ = try decodeStrict(ChatListRequest.self, from: decoder, envelope: ["type"])
+            self = .chatList
+        case "chatOpen": self = .chatOpen(try decodeStrict(ChatOpen.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
         case "readProjectFile": self = .readProjectFile(try decodeStrict(ReadProjectFile.self, from: decoder, envelope: ["type"]))
@@ -1460,6 +1520,9 @@ extension WebToNative: Codable {
         case .openTask: "openTask"
         case .exportSection: "exportSection"
         case .caretSection: "caretSection"
+        case .chatSend: "chatSend"
+        case .chatList: "chatList"
+        case .chatOpen: "chatOpen"
         case .listSnapshots: "listSnapshots"
         case .readEditorConfigs: "readEditorConfigs"
         case .readProjectFile: "readProjectFile"
@@ -1517,6 +1580,8 @@ extension WebToNative: Codable {
         case .openTask(let payload): try payload.encode(to: encoder)
         case .exportSection(let payload): try payload.encode(to: encoder)
         case .caretSection(let payload): try payload.encode(to: encoder)
+        case .chatSend(let payload): try payload.encode(to: encoder)
+        case .chatOpen(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readProjectFile(let payload): try payload.encode(to: encoder)
@@ -1531,7 +1596,7 @@ extension WebToNative: Codable {
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead: break
+        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList: break
         case .showAgentFile(let payload): try payload.encode(to: encoder)
         case .saveLayout(let payload): try payload.encode(to: encoder)
         case .loadLayout(let payload): try payload.encode(to: encoder)

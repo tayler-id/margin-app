@@ -162,8 +162,10 @@ struct OnDeviceProvider: AIProvider {
         }
     }
 
+    /// A chat's earlier turns go first as plain lines, since one session holds one prompt here (M41.3).
     static func prompt(for request: AIRequest) -> String {
-        (request.context.map { "\($0.title):\n\($0.text)" } + [request.task, request.text]).joined(separator: "\n\n")
+        let earlier = request.history.isEmpty ? [] : ["Earlier in this chat:\n" + request.history.map { "\($0.role == .user ? "You" : "Margin"): \($0.text)" }.joined(separator: "\n")]
+        return (earlier + request.context.map { "\($0.title):\n\($0.text)" } + [request.task, request.text].filter { !$0.isEmpty }).joined(separator: "\n\n")
     }
 
     /// Below macOS 26.4 the framework cannot count tokens, and four bytes to a token is near enough for an estimate.

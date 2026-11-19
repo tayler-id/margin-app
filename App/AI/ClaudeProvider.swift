@@ -132,13 +132,13 @@ struct ClaudeProvider: AIProvider {
             let notes = request.context.map { "\($0.title):\n\($0.text)" }.joined(separator: "\n\n")
             content.append(["type": "text", "text": notes, "cache_control": mark])
         }
-        content.append(["type": "text", "text": "\(request.text)\n\n\(request.task)"])
+        content.append(["type": "text", "text": [request.text, request.task].filter { !$0.isEmpty }.joined(separator: "\n\n")])
         var output: [String: Any] = ["effort": "medium"]
         if let format = request.format { output["format"] = ["type": "json_schema", "schema": format.schema] }
         return [
             "model": model.rawValue, "max_tokens": 64000, "stream": true, "thinking": ["type": "adaptive"],
             "output_config": output, "fallbacks": "default", "system": [system],
-            "messages": [["role": "user", "content": content]],
+            "messages": request.history.map { ["role": $0.role.rawValue, "content": $0.text] } + [["role": "user", "content": content]],
         ]
     }
 

@@ -1,3 +1,4 @@
+import { openChat } from "./chat-pane";
 import type { EditorView } from "@codemirror/view";
 import { savedProblem } from "../commands/registry";
 import type { AcrossEdit, AcrossNotes, AcrossResult, AgentProposal, AskNotes, DependsRow, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
@@ -47,12 +48,14 @@ export function setClaude(next: AIClaudeState | undefined): void {
   claude = next;
 }
 
+export const claudeState = (): AIClaudeState | undefined => claude;
+
 /**
  * What a rewrite of `text` should cost: as many tokens out as in, at four bytes a token. Native's
  * instructions and the run's detail go in too (M25-P3-2). Context only goes in, and a first run
  * writes it to the cache. Thinking is billed as output and cannot be told ahead, so the bar says so.
  */
-function estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], { rates, promptBytes = 0 }: AIClaudeState, runs = 1): string {
+export function estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], { rates, promptBytes = 0 }: AIClaudeState, runs = 1): string {
   const bytes = new TextEncoder();
   const tokens = bytes.encode(text).length / 4;
   const asked = ((bytes.encode(detail ?? "").length + promptBytes) * runs) / 4;
@@ -263,6 +266,7 @@ export function runAI(view: EditorView, command: string): void {
   else if (command === "ai.needsReview") void needsReview(view, current);
   else if (command === "ai.draftFromTemplate") draftFromTemplate(view, current);
   else if (command === "ai.reviewProposals") openProposals();
+  else if (command === "ai.chat") openChat();
   else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.showNote(target) }, detail));
   else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));
   else if (question === undefined) void start(view, command);

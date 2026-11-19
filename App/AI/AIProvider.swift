@@ -78,6 +78,8 @@ struct AIRequest: Sendable, Equatable {
     let task: String
     let text: String
     var format: AIFormat?
+    /// A chat's earlier turns, oldest first, which go before this one (M41.3).
+    var history: [ChatTurn] = []
 }
 
 protocol AIProvider: Sendable {

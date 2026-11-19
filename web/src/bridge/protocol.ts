@@ -217,6 +217,16 @@ export interface CalcRegion {
   group: string;
 }
 
+export const chatRoles = ["user", "assistant"] as const;
+export interface ChatTurn {
+  role: (typeof chatRoles)[number];
+  text: string;
+}
+export interface ChatEntry {
+  id: string;
+  title: string;
+}
+
 export type NativeToWeb =
   | {
       type: "openDocument";
@@ -259,6 +269,9 @@ export type NativeToWeb =
   | { type: "backlinks"; id: NoteId; notes: BacklinkNote[]; mentions: MentionNote[] }
   /** Text for the caret of `id`, such as the wikilink a Related row's Link button makes (M41.2). */
   | { type: "insertText"; id: NoteId; text: string }
+  /** A piece of a chat's answer, then the turn's end, with on this Mac the line saying how many earlier turns were left out (M41.3). */
+  | { type: "chatText"; chat: string; text: string }
+  | { type: "chatDone"; chat: string; finish: AIFinishRow; leftOut?: string }
   /** The open note's links that lead nowhere, for the Note Health panel (M16.3). */
   | { type: "noteHealth"; id: NoteId; issues: HealthIssue[] }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
@@ -326,6 +339,11 @@ export type WebToNative =
   | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
   /** The open note's section at the caret, 500 ms after the caret moves to another one, for the Related list (M41.2). */
   | { type: "caretSection"; id: NoteId; text: string }
+  /** A chat turn: the open note's text, its protected passages already placeholders, and the question (M41.3). */
+  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string }
+  /** Answered with the newest chats, and one chat's turns. */
+  | { type: "chatList" }
+  | { type: "chatOpen"; chat: string }
   /** A note's snapshots, and one snapshot's text by a name the list gave (M24.26). */
   | { type: "listSnapshots"; id: NoteId }
   | { type: "readEditorConfigs"; id: NoteId }
@@ -714,6 +732,16 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type });
     case "insertText":
       return r.done({ type, id: r.string("id"), text: r.string("text") });
+    case "chatText":
+      return r.done({ type, chat: r.string("chat"), text: r.string("text") });
+    case "chatDone": {
+      const finish = r.object("finish");
+      const row: AIFinishRow = { kind: finish.oneOf("kind", aiFinishes) };
+      if (finish.has("reason")) row.reason = finish.string("reason");
+      const decoded: Extract<NativeToWeb, { type: "chatDone" }> = { type, chat: r.string("chat"), finish: finish.done(row) };
+      if (r.has("leftOut")) decoded.leftOut = r.string("leftOut");
+      return r.done(decoded);
+    }
     case "backlinks":
       return r.done({
         type,
@@ -827,6 +855,15 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, id: r.string("id"), line: r.wholeNumber("line"), text: r.string("text") });
     case "caretSection":
       return r.done({ type, id: r.string("id"), text: r.string("text") });
+    case "chatSend": {
+      const decoded: Extract<WebToNative, { type: "chatSend" }> = { type, chat: r.string("chat"), text: r.string("text"), question: r.string("question") };
+      if (r.has("note")) decoded.note = r.string("note");
+      return r.done(decoded);
+    }
+    case "chatList":
+      return r.done({ type });
+    case "chatOpen":
+      return r.done({ type, chat: r.string("chat") });
     case "exportSection": {
       const bundle = r.object("bundle");
       const read = bundle.done({ title: bundle.string("title"), text: bundle.string("text"), images: bundle.objects("images", (image) => ({ path: image.string("path"), name: image.string("name") })) });
@@ -1445,4 +1482,18 @@ export function decodePasteImageResult(json: unknown): PasteImageResult {
   if (!isFields(json)) throw new BridgeError("pasteImage reply must be an object");
   const r = new Reader(json, "pasteImage reply");
   return r.done({ relativePath: r.string("relativePath") });
+}
+
+/** The reply to chatList: the newest chats first (M41.3). */
+export function decodeChatList(json: unknown): ChatEntry[] {
+  if (!isFields(json)) throw new BridgeError("chatList reply must be an object");
+  const r = new Reader(json, "chatList reply");
+  return r.done({ chats: r.objects("chats", (entry) => entry.done({ id: entry.string("id"), title: entry.string("title") })) }).chats;
+}
+
+/** The reply to chatOpen: the chat's turns, none for a chat native does not have. */
+export function decodeChatOpened(json: unknown): ChatTurn[] {
+  if (!isFields(json)) throw new BridgeError("chatOpen reply must be an object");
+  const r = new Reader(json, "chatOpen reply");
+  return r.done({ turns: r.objects("turns", (turn) => turn.done({ role: turn.oneOf("role", chatRoles), text: turn.string("text") })) }).turns;
 }

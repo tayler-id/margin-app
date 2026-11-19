@@ -430,6 +430,204 @@ body {
   }
 }
 
+/* M41.3: the chat pane, on the right of the editor in every mode, 320 points wide until its grip widens it. */
+.panes[data-chat] > .chat {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 var(--chat-width, 320px);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--hairline);
+  font: -apple-system-body;
+  font-size: 13px;
+}
+
+.chat-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.chat-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.chat-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--label);
+  font-weight: 600;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+  outline: none;
+}
+
+.chat-action:hover,
+.chat-action:focus-visible {
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.chat-recent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-height: 40%;
+  overflow: auto;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.chat-recent[hidden] {
+  display: none;
+}
+
+.chat-recent > .chat-action {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--label);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-recent-empty {
+  color: var(--secondary-label);
+}
+
+.chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 14px;
+}
+
+.chat-turn {
+  padding: 10px 0;
+}
+
+.chat-empty {
+  padding: 10px 0;
+  color: var(--secondary-label);
+  line-height: 1.45;
+}
+
+.chat-turn + .chat-turn {
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-who {
+  margin-bottom: 2px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-text {
+  color: var(--label);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-turn[data-who="user"] .chat-text {
+  font-weight: 600;
+}
+
+/* Claude's line before a turn leaves the Mac, drawn as the editor's bar is: a neutral surface and one hairline. */
+.chat-asking {
+  margin: 10px 0 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--sheet-surface);
+}
+
+.chat-asking-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-asking-text {
+  margin: 4px 0 8px;
+  color: var(--label);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.chat-asking-actions {
+  display: flex;
+  gap: 14px;
+}
+
+.chat-asking-actions > .chat-action:first-child {
+  color: var(--label);
+  font-weight: 600;
+}
+
+.chat-line {
+  padding: 6px 14px;
+  color: var(--secondary-label);
+  font-size: 12px;
+}
+
+.chat-line[hidden] {
+  display: none;
+}
+
+.chat-field {
+  margin: 8px 14px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--field-surface);
+  color: var(--label);
+  font: inherit;
+  resize: none;
+  outline: none;
+}
+
+.chat-field:focus {
+  background: var(--field-focus);
+}
+
 /* Word, character and reading-time counts under the editor. 28 px with the hairline along the
    top, level with the native list footer's (SPEC "Panel anatomy", U7). */
 .counts {

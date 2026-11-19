@@ -5,7 +5,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, TargetProblem, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
+  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, TargetProblem, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodeChatList, decodeChatOpened, decodePageLayout, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
   decodeMacroSaved,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
@@ -72,6 +72,8 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   markdownBundle: { type: "markdownBundle" },
   noteHealth: { type: "noteHealth", id: "Journal/Café.md", issues: [{ kind: "missingNote", line: 3, target: "Ghost" }, { kind: "missingFile", line: 5, target: "attachments/gone.png", backup: { name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", path: "attachments/gone.png" } }, { kind: "missingHeading", line: 8, target: "Plan#Pricing" }] },
   insertText: { type: "insertText", id: "Journal/Café.md", text: "[[Trip#Packing list]]" },
+  chatText: { type: "chatText", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", text: "Four metres" },
+  chatDone: { type: "chatDone", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", finish: { kind: "done" }, leftOut: "2 earlier turns did not fit on this Mac and were left out." },
   backlinks: {
     type: "backlinks",
     id: "Journal/Café.md",
@@ -160,6 +162,9 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   showBackup: { type: "showBackup", name: "2026-11-14 10.30.00" },
   readSnapshot: { type: "readSnapshot", id: "Projects/Plan.md", name: "2026-11-13 10.42.00.md" },
   openTask: { type: "openTask", id: "Projects/Plan.md", line: 12, text: "Call the pier office" },
+  chatSend: { type: "chatSend", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: "Journal/Café.md", text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?" },
+  chatList: { type: "chatList" },
+  chatOpen: { type: "chatOpen", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11" },
   caretSection: { type: "caretSection", id: "Journal/Café.md", text: "## Packing\n\nTwo bags and the map from the café.\n" },
   exportSection: { type: "exportSection", id: "Plan.md", text: "# Light\n\nBright ![](img/p.png).\n", bundle: { title: "Light", text: "# Light\n\nBright ![](attachments/p.png).\n", images: [{ path: "img/p.png", name: "p.png" }] } },
   readClipboard: { type: "readClipboard" },
@@ -230,6 +235,8 @@ describe("bridge fixtures", () => {
     expect(decodeBackupRestored(fixture("replies/restoreFromBackup-failed.json"))).toEqual({ said: "Margin has no such backup.", failed: true });
     expect(decodeLayoutList(fixture("replies/listLayouts.json"))).toEqual([{ name: "Reading", tabs: 1, mode: "preview" }, { name: "Writing", tabs: 2, mode: "split" }]);
     expect(decodeLayoutSaved(fixture("replies/saveLayout.json"))).toEqual({ replaced: true });
+    expect(decodeChatList(fixture("replies/chatList.json"))).toEqual([{ id: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", title: "How deep is the harbour?" }]);
+    expect(decodeChatOpened(fixture("replies/chatOpen.json"))).toEqual([{ role: "user", text: "How deep is the harbour?" }, { role: "assistant", text: "Four metres." }]);
     expect(decodePageLayout(fixture("replies/loadLayout.json"))).toEqual({ tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md" });
     expect(decodePageLayout(fixture("replies/loadLayout-problem.json"))).toEqual({ problem: "No layout is saved as Writing." });
     expect(decodeAgentFiles(fixture("replies/readAgentFiles.json"))).toEqual({ files: [{ path: ".claude/rules/api.md", text: "---\npaths: src/**\n---\n" }], tooBig: ["big/AGENTS.md"] });
@@ -294,7 +301,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatList", "chatOpen", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"]);
   });
 });
 

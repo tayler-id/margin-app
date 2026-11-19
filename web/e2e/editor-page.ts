@@ -26,10 +26,10 @@ const types: Record<string, string> = {
  */
 export async function openEditorPage(
   page: Page,
-  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number } = {},
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number; chatList?: unknown; chatOpened?: unknown } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs, chatList, chatOpened }) => {
       const sent: unknown[] = [];
       const planned: unknown[] = [];
       const postMessage = (message: { type: string }) => {
@@ -39,6 +39,8 @@ export async function openEditorPage(
         if (message.type === "saveMacro") return Promise.resolve({ name: "Tidy" });
         if (message.type === "readClipboard") return new Promise((resolve) => setTimeout(() => resolve({ text: clipboard }), clipboardDelayMs));
         if (message.type === "aiPrepare") return Promise.resolve(aiPrepared);
+        if (message.type === "chatList") return Promise.resolve(chatList);
+        if (message.type === "chatOpen") return Promise.resolve(chatOpened);
         if (message.type === "renameHeading") {
           const reply = headingReplies.shift() ?? { edits: [] };
           return new Promise((resolve) => setTimeout(() => resolve(reply), headingDelayMs));
@@ -83,6 +85,8 @@ export async function openEditorPage(
       clipboardDelayMs: options.clipboardDelayMs ?? 0,
       renameNotes: options.renameNotes ?? [],
       renameDelayMs: options.renameDelayMs ?? 0,
+      chatList: options.chatList ?? { chats: [] },
+      chatOpened: options.chatOpened ?? { turns: [] },
     },
   );
   await page.route(`${origin}/**`, async (route) => {

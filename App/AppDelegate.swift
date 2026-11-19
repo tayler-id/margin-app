@@ -1052,6 +1052,18 @@ import OSLog
         editor.onAcrossApply = { [model] in await model.applyAcross($0) }
         editor.onAcrossUndo = { [model] in await model.undoAcross() }
         editor.onAIRun = { run in Task { await runner.run(run) } }
+        // An isolated run, the e2e suite among them, keeps its chats in a temp folder of its own (M41.3).
+        let chatStore = ChatStore(folder: isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/Chats") : ChatStore.standardFolder)
+        let chats = ChatRunner(
+            provider: { [ai] in ai.provider() },
+            send: { [editor] in _ = try? await editor.send($0) },
+            store: chatStore,
+            onDevice: { [settings] in settings.aiChoice == .onDevice },
+            prepare: { [model] in await model.aiPreparation(for: $0) }
+        )
+        editor.onChatSend = { turn in Task { await chats.send(turn) } }
+        editor.onChatList = { ChatList(chats: chatStore.recent(limit: 20).map { ChatEntry(id: $0.id.uuidString, title: $0.title) }) }
+        editor.onChatOpen = { id in ChatOpened(turns: UUID(uuidString: id).flatMap { try? chatStore.load($0) }?.turns ?? []) }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in
             self?.settings.aiChoice = choice

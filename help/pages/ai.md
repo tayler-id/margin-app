@@ -52,6 +52,21 @@ A command reads the selection if there is one, otherwise the caret's section, ot
 
 For commands that work across several notes, such as Ask About Notes and Review Draft, see [AI across notes](ai-across-notes.md).
 
+## Chat about a note
+
+1. Press ⌘J and choose Ask in Chat. A pane opens to the right of the note.
+2. Type a question and press Return. Shift-Return starts a new line.
+3. The answer streams in under your question. Ask the next one in the same field, and the earlier turns go along with it.
+
+The open note goes along with each question, as it is when you ask, with [protected passages](#keep-a-passage-away-from-ai) sent as placeholders. A note kept out of AI sends nothing, and the pane says why. On this Mac, a question takes only the newest earlier turns that fit the on-device model beside the note, and a line under the answer says how many it left out. Claude gets every earlier turn. With Claude, each question waits under a line that names what goes, counts its words and estimates the cost, as for any [AI command](#see-what-a-run-will-send). Click Send or press ⌘↩ to send it, or Cancel to keep it.
+
+- **Recent** lists your saved chats, newest first. Choose one to carry on with it.
+- **New** starts another chat.
+- **Close** takes the pane away. Esc in the field puts you back in the note and leaves the pane open.
+- Drag the pane's left edge to widen it.
+
+Margin saves a chat once an answer is complete, one file a chat in `~/Library/Application Support/Margin/Chats/`. A question whose answer fails is not saved, and the line under the chat says why.
+
 ## Review a proposal
 
 The reply streams into a proposal drawn under the text it would change. The note stays as it was until you accept.

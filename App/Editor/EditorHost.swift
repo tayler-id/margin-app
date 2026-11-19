@@ -133,6 +133,10 @@ final class EditorContainerView: NSView {
     var onLinkMentions: ((LinkMentions) async -> Void)?
     /// The open note's section at the caret, for the Related list (M41.2).
     var onCaretSection: ((CaretSection) async -> Void)?
+    /// A chat turn, answered with chatText and one chatDone (M41.3).
+    var onChatSend: ((ChatSend) -> Void)?
+    var onChatList: (() -> ChatList)?
+    var onChatOpen: ((String) -> ChatOpened)?
     /// The page is about to go, or has gone, with whatever it was running.
     var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
@@ -317,6 +321,15 @@ final class EditorContainerView: NSView {
             case .caretSection(let section):
                 await onCaretSection?(section)
                 return (nil, nil)
+            case .chatSend(let turn):
+                onChatSend?(turn)
+                return (nil, nil)
+            case .chatList:
+                let reply = onChatList?() ?? ChatList(chats: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .chatOpen(let open):
+                let reply = onChatOpen?(open.chat) ?? ChatOpened(turns: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .listTasks:
                 let reply = await onListTasks?() ?? TaskList(notes: [], more: 0)
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
