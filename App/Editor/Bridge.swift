@@ -314,6 +314,9 @@ struct OpenNote: Codable, Equatable, Sendable { var id: String }
 
 /// New Note from Template: the page names the template the user chose, and native asks for the title.
 struct NewNoteFromTemplate: Codable, Equatable, Sendable { var template: String }
+
+/// New Tab's note (M41.F6): native makes a blank note, as ⌘N then Return does, and opens it in the tab the page just added.
+struct NewBlankNote: Codable, Equatable, Sendable {}
 struct ReadBaseFilter: Codable, Equatable, Sendable { var text: String }
 /// Asks the page to draw a note's text as one HTML document, as Export… draws the open note (M24.281).
 struct RenderNote: Codable, Equatable, Sendable {
@@ -1021,6 +1024,7 @@ enum WebToNative: Equatable, Sendable {
     case evaluateBase(EvaluateBase)
     case openNote(OpenNote)
     case newNoteFromTemplate(NewNoteFromTemplate)
+    case newBlankNote
     case readNote(ReadNote)
     /// Asks for a note's text to show beside the draft, which writes nothing (M24.171).
     case peekNote(ReadNote)
@@ -1498,6 +1502,9 @@ extension WebToNative: Codable {
         case "aiPrepare":
             _ = try decodeStrict(AIPrepare.self, from: decoder, envelope: ["type"])
             self = .aiPrepare
+        case "newBlankNote":
+            _ = try decodeStrict(NewBlankNote.self, from: decoder, envelope: ["type"])
+            self = .newBlankNote
         case "aiDependsRead":
             _ = try decodeStrict(AIDependsRead.self, from: decoder, envelope: ["type"])
             self = .aiDependsRead
@@ -1575,6 +1582,7 @@ extension WebToNative: Codable {
         case .evaluateBase: "evaluateBase"
         case .openNote: "openNote"
         case .newNoteFromTemplate: "newNoteFromTemplate"
+        case .newBlankNote: "newBlankNote"
         case .readNote: "readNote"
         case .peekNote: "peekNote"
         case .peekLink: "peekLink"
@@ -1622,7 +1630,7 @@ extension WebToNative: Codable {
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList: break
+        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList, .newBlankNote: break
         case .showAgentFile(let payload): try payload.encode(to: encoder)
         case .saveLayout(let payload): try payload.encode(to: encoder)
         case .loadLayout(let payload): try payload.encode(to: encoder)

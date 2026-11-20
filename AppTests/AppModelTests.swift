@@ -1878,6 +1878,77 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(pageMessages.filter { $0 != .flush }, [.closeDocument(CloseDocument(id: NoteID(relativePath: "B.md")))])
     }
 
+    /// The names of the files in the tests' Trash, without the prefix that keeps each one apart.
+    private var trashed: [String] {
+        let folder = root.appendingPathExtension("trash")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.map { String($0.drop { $0 != " " }.dropFirst()) }.sorted()
+    }
+
+    /// M41.F6, from the owner on 2026-11-20: New Tab is a blank note, the one ⌘N then Return makes.
+    func testNewTabMakesABlankUntitledNoteAndOpensIt() async throws {
+        await model.stopWatching()
+        await model.newBlankNote()
+        XCTAssertEqual(model.openNote?.relativePath, "Untitled.md")
+        XCTAssertEqual(try text("Untitled.md"), "")
+        XCTAssertEqual(shownKinds.last, "openDocument Untitled.md")
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md", "Untitled.md"])
+    }
+
+    /// A blank note left with nothing typed goes to the Trash, as Apple Notes drops an empty note, so New Tab leaves no empty files behind.
+    func testABlankNoteLeftEmptyGoesToTheTrashWhenAnotherNoteOpens() async throws {
+        await model.stopWatching()
+        await model.newBlankNote()
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(model.openNote?.relativePath, "A.md")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Untitled.md").path))
+        XCTAssertEqual(trashed, ["Untitled.md"])
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md"])
+    }
+
+    func testABlankNoteWithTextStaysWhenAnotherNoteOpens() async throws {
+        await model.stopWatching()
+        await model.newBlankNote()
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "Untitled.md"), epoch: model.epoch, version: 1, text: "Groceries\n")
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(try text("Untitled.md"), "Groceries\n")
+        XCTAssertEqual(trashed, [])
+    }
+
+    /// Text typed between the flush and the switch comes back with the next note's openDocument, and keeps the note too.
+    func testTextTypedAsAnotherNoteOpensKeepsTheBlankNote() async throws {
+        await model.stopWatching()
+        await model.newBlankNote()
+        editor.openReply = FlushResult(id: NoteID(relativePath: "Untitled.md"), epoch: model.epoch, version: 1, text: "typed late\n")
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(try text("Untitled.md"), "typed late\n")
+        XCTAssertEqual(trashed, [])
+    }
+
+    /// Only a note New Tab made goes. An empty note from anywhere else is the user's.
+    func testAnEmptyNoteNewTabDidNotMakeStaysWhenAnotherNoteOpens() async throws {
+        await model.stopWatching()
+        try Data().write(to: root.appendingPathComponent("Empty.md"))
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Empty.md").path], rescan: false))
+        await model.open(NoteID(relativePath: "Empty.md"))
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: root.appendingPathComponent("Empty.md").path))
+        XCTAssertEqual(trashed, [])
+    }
+
+    /// A blank note typed in and left stays the user's, so emptying it later and leaving again keeps it.
+    func testABlankNoteKeptOnceIsNotDroppedLater() async throws {
+        await model.stopWatching()
+        await model.newBlankNote()
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "Untitled.md"), epoch: model.epoch, version: 1, text: "Groceries\n")
+        await model.open(NoteID(relativePath: "A.md"))
+        await model.open(NoteID(relativePath: "Untitled.md"))
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "Untitled.md"), epoch: model.epoch, version: 2, text: "")
+        await model.open(NoteID(relativePath: "A.md"))
+        XCTAssertEqual(try text("Untitled.md"), "")
+        XCTAssertEqual(trashed, [])
+    }
+
     func testAFolderScopeLimitsTheListAndSearchAndNewNotesGoIntoIt() async throws {
         await model.stopWatching()
         try FileManager.default.createDirectory(at: root.appendingPathComponent("Projects/Deep"), withIntermediateDirectories: true)

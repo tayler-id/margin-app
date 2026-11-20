@@ -21,7 +21,7 @@ export function opened(tabs: Tabs, id: string): Tabs {
   return { ids: tabs.ids.map((each, index) => (index === tabs.current ? id : each)), current: tabs.current };
 }
 
-/** A second tab on the current note, right after it. The next note opened fills it. */
+/** A second tab on the current note, right after it. The next note opened fills it, which for New Tab is the blank note native makes. */
 export function newTab(tabs: Tabs): Tabs {
   const id = tabs.ids[tabs.current];
   if (id === undefined) return tabs;
@@ -74,10 +74,11 @@ export function kept(tabs: Tabs, alive: ReadonlySet<string>): Tabs {
   return { ids: tabs.ids.filter(stays), current };
 }
 
-/** What the row asks of the page: native to open a note, and a note's title. */
+/** What the row asks of the page: native to open a note, a note's title, and native to make New Tab's blank note. */
 export interface TabHost {
   open(id: string): void;
   title(id: string): string;
+  blank(): void;
 }
 
 /**
@@ -111,6 +112,7 @@ export class TabRow {
 
   newTab(): void {
     this.set({ tabs: newTab(this.tabs) });
+    this.host.blank();
   }
 
   /** The tabs as a saved layout keeps them. */

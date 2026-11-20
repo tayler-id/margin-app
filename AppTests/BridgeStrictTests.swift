@@ -335,6 +335,19 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(chosen, ["Meeting notes"])
     }
 
+    /// New Tab (M41.F6): the page asks for a blank note, and a field is refused.
+    func testNewBlankNoteAsksTheAppForANote() async throws {
+        let host = host()
+        var asked = 0
+        host.onNewBlankNote = { asked += 1 }
+        let (_, error) = await host.receive(["type": "newBlankNote"])
+        XCTAssertNil(error)
+        XCTAssertEqual(asked, 1)
+        let (_, refused) = await host.receive(["type": "newBlankNote", "title": "Roadmap"])
+        XCTAssertEqual(refused, "unknown field title")
+        XCTAssertEqual(asked, 1)
+    }
+
     /// A snippet that prints `$CLIPBOARD` asks for it (M18.3). No test here reads the Mac's own clipboard.
     func testReadClipboardAnswersWithTheTextTheAppGives() async throws {
         let host = host()

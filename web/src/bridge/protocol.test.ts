@@ -181,6 +181,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   evaluateBase: { type: "evaluateBase", filter: { and: [{ test: 'file.hasTag("work")' }, { not: [{ test: 'status == "done"' }] }] }, columns: ["file.name", "status"] },
   openNote: { type: "openNote", id: "Projects/Plan.md" },
   newNoteFromTemplate: { type: "newNoteFromTemplate", template: "Meeting notes" },
+  newBlankNote: { type: "newBlankNote" },
   readNote: { type: "readNote", id: "Projects/Plan.md" },
   peekNote: { type: "peekNote", id: "Projects/Plan.md" },
   peekLink: { type: "peekLink", wikilink: true, target: "Plan#Light" },

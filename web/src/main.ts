@@ -823,7 +823,7 @@ panes.className = "panes";
 panes.dataset.mode = "edit";
 document.body.append(panes);
 // M24.17: the tabs, above the editor and above any banner about the open note.
-const tabRow = new TabRow({ open: (id) => void post({ type: "openNote", id }), title: (id) => titleOf(id).title });
+const tabRow = new TabRow({ open: (id) => void post({ type: "openNote", id }), title: (id) => titleOf(id).title, blank: () => void post({ type: "newBlankNote" }) });
 connectTabs(tabRow);
 document.body.prepend(tabRow.dom);
 /** The editor before native opens a note. It is read-only, so text typed there is never dropped. */

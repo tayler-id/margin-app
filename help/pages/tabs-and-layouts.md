@@ -18,7 +18,7 @@ Tabs keep several notes a keystroke apart. A reference note sits beside the note
 | ⇧⌘] | Next Tab |
 | ⇧⌘[ | Previous Tab |
 
-New Tab opens a second tab on the current note. The next note you open fills it. Once two or more notes are open in tabs, a row of tabs appears at the top of the editor. Click a tab to go to it, or click its close button to close it.
+New Tab opens a new tab with a new, empty note named Untitled and the cursor in it, the same note New Note makes when you leave the title blank. If you go to another note without typing anything, Margin moves the empty note to the Trash, so a tab you opened and left behind leaves no empty file. A note you open from the list, a search or a link goes in the current tab. Once two or more notes are open in tabs, a row of tabs appears at the top of the editor. Click a tab to go to it, or click its close button to close it.
 
 Opening a note from the list, a [search](find-and-create.md#search-your-notes), a [link](links.md#open-a-link), [Back or Forward](manage-notes.md#go-back-and-forward) puts it in the current tab, or goes to the tab that already holds it. Close Tab opens the tab before it, and the last tab always stays.
 

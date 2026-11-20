@@ -354,6 +354,7 @@ import OSLog
         }
         editor.onListNotes = { [model] in model.noteIDs }
         editor.onNewNoteFromTemplate = { [weak self] template in self?.beginNewNote(template: template) }
+        editor.onNewBlankNote = { [model] in Task { await model.newBlankNote() } }
         // The one place Margin reads the clipboard itself, and only when a snippet the user put in prints `$CLIPBOARD`.
         editor.onReadClipboard = { NSPasteboard.general.string(forType: .string) ?? "" }
         editor.onPasteImage = { [model] image in try await model.pasteImage(image) }

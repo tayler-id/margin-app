@@ -572,6 +572,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             if let previous, previous != id, let left, !(left is NSNull), let typed = try? decodeReply(FlushResult.self, from: left), typed.id == previous {
                 await writeLeft(typed, to: store)
             }
+            if let previous, previous != id { await dropIfBlank(previous, in: store) }
             notesShown += 1
             log.notice("opened \(id.relativePath, privacy: .public)")
             backlinksSent = nil
@@ -1884,17 +1885,45 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// when the name is taken, puts it in the list at once, and opens it. A missing wikilink's
     /// note goes to the top of the notes folder, as the spec says. With a template, the page then
     /// puts it into the open note, since the page holds the templates and fills their fields.
-    func create(title: String, in folder: String? = nil, template: String? = nil) async {
-        guard let store else { return }
+    @discardableResult
+    func create(title: String, in folder: String? = nil, template: String? = nil) async -> NoteID? {
+        guard let store else { return nil }
         do {
             let id = try await store.create(title: title, in: folder ?? scope ?? "")
             await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
             await open(id)
             if let template { _ = try? await editor.send(.runCommand(RunCommand(name: "insertTemplate", text: template))) }
+            return id
         } catch {
             log.error("could not create \(title, privacy: .public): \(String(describing: error), privacy: .public)")
             await notify("Margin could not create \"\(title)\". \(error.localizedDescription)")
+            return nil
         }
+    }
+
+    /// Notes New Tab made that have not been left yet (M41.F6).
+    private var blankNotes: Set<NoteID> = []
+
+    /// New Tab, from the owner on 2026-11-20: a blank note, the one ⌘N then Return makes, opened in the tab the page just added.
+    func newBlankNote() async {
+        if let id = await create(title: "") { blankNotes.insert(id) }
+    }
+
+    /// A note New Tab made goes to the Trash when it is left with no bytes, as Apple Notes drops an
+    /// empty note, so a tab opened and moved on from leaves no empty file. Once left with text it is
+    /// the user's, so emptying it later keeps it.
+    private func dropIfBlank(_ id: NoteID, in store: NoteStore) async {
+        guard blankNotes.remove(id) != nil else { return }
+        let url = store.root.appendingPathComponent(id.relativePath)
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size == 0 else { return }
+        do {
+            _ = try await store.trash(id)
+        } catch {
+            log.error("could not move the blank note \(id.relativePath, privacy: .public) to the Trash: \(String(describing: error), privacy: .public)")
+            return
+        }
+        log.notice("moved the blank note \(id.relativePath, privacy: .public) to the Trash")
+        await apply(FolderEvents(paths: [url.path], rescan: false), from: store)
     }
 
     /// Moves files to the Trash. Tests and e2e runs pass one that keeps them out of the user's Trash.

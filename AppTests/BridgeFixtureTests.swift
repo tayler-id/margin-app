@@ -154,6 +154,7 @@ final class BridgeFixtureTests: XCTestCase {
             "evaluateBase": .evaluateBase(EvaluateBase(filter: .and([.test(#"file.hasTag("work")"#), .not([.test(#"status == "done""#)])]), columns: ["file.name", "status"])),
             "openNote": .openNote(OpenNote(id: "Projects/Plan.md")),
             "newNoteFromTemplate": .newNoteFromTemplate(NewNoteFromTemplate(template: "Meeting notes")),
+            "newBlankNote": .newBlankNote,
             "readNote": .readNote(ReadNote(id: NoteID(relativePath: "Projects/Plan.md"))),
             "peekNote": .peekNote(ReadNote(id: NoteID(relativePath: "Projects/Plan.md"))),
             "peekLink": .peekLink(PeekLink(wikilink: true, target: "Plan#Light")),

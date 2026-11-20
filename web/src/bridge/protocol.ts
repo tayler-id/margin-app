@@ -382,6 +382,8 @@ export type WebToNative =
   | { type: "openNote"; id: string }
   /** New Note from Template: the template the user chose, by name. Native asks for the title and makes the note. */
   | { type: "newNoteFromTemplate"; template: string }
+  /** New Tab (M41.F6): native makes a blank note, as ⌘N then Return does, and opens it in the new tab. */
+  | { type: "newBlankNote" }
   /** A base cell's edit to a note the editor does not have open (M28.6). */
   | { type: "readNote"; id: NoteId }
   | { type: "peekNote"; id: NoteId }
@@ -914,6 +916,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "listBackups":
     case "readClipboard":
     case "aiPrepare":
+    case "newBlankNote":
     case "aiAcrossUndo":
     case "aiDependsRead":
       return r.done({ type });

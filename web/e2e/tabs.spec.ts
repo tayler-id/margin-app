@@ -30,15 +30,28 @@ const names = (page: Page) => tabs(page).evaluateAll((nodes) => nodes.map((node)
 const asked = async (page: Page) =>
   ((await sent(page)) as { type: string; id?: string }[]).filter(({ type }) => type === "openNote").map(({ id }) => id);
 
-test("one note has no tab row, and New Tab makes a second tab on the same note", async ({ page }) => {
+test("one note has no tab row, and New Tab makes a second tab and asks native for a blank note to fill it", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("tablist")).toHaveCount(0);
   await page.keyboard.press("Meta+t");
   await expect.poll(() => names(page)).toEqual(["Harbour", "Harbour"]);
   await expect(current(page)).toHaveCount(1);
   expect(await tabs(page).evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-selected")))).toEqual(["false", "true"]);
-  // A new tab asks native for nothing, since its note is on screen already.
+  // M41.F6, from the owner on 2026-11-20: the new tab is a blank note, which native makes and opens.
+  expect(((await sent(page)) as { type: string }[]).filter(({ type }) => type === "newBlankNote")).toEqual([{ type: "newBlankNote" }]);
   expect(await asked(page)).toEqual([]);
+  await show(page, "Untitled.md");
+  await expect.poll(() => names(page)).toEqual(["Harbour", "Untitled"]);
+  await expect(current(page)).toHaveAttribute("aria-label", "Untitled");
+});
+
+test("with no note open, New Tab still asks native for a blank note", async ({ page }) => {
+  await page.setViewportSize({ width: 760, height: 600 });
+  await openEditorPage(page, { noteIds: [] });
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Meta+t");
+  await expect.poll(async () => ((await sent(page)) as { type: string }[]).filter(({ type }) => type === "newBlankNote").length).toBe(1);
+  await expect(page.getByRole("tablist")).toHaveCount(0);
 });
 
 test("the next note opened fills the new tab, and a click on a tab asks native for its note", async ({ page }) => {
