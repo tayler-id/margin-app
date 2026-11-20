@@ -1,5 +1,6 @@
 import type { AIContextRow, AIFinishRow, ChatAddition, ChatTurn, WebToNative } from "../bridge/protocol";
 import { plural } from "./across";
+import { type AnswerPart, type AskSource, readAnswer } from "./answer";
 import { withoutProtected } from "./protect";
 
 /** Past this many words a question is no longer one the user read whole, as for a selection. */
@@ -64,12 +65,13 @@ export function received(view: ChatView, text: string): ChatView {
   return view.answer === null ? view : { ...view, answer: view.answer + text };
 }
 
-export function finished(view: ChatView, finish: AIFinishRow, leftOut?: string): ChatView {
+/** The turn as native ended it. A done answer keeps the notes native says went with it, which its quotes are checked against. */
+export function finished(view: ChatView, finish: AIFinishRow, leftOut?: string, notes?: readonly string[]): ChatView {
   if (view.asked === null) return view;
   const idle = { ...view, asked: null, answer: null };
   switch (finish.kind) {
     case "done":
-      return { ...idle, turns: [...view.turns, { role: "user", text: view.asked }, { role: "assistant", text: view.answer ?? "" }], line: leftOut ?? null };
+      return { ...idle, turns: [...view.turns, { role: "user", text: view.asked }, { role: "assistant", text: view.answer ?? "", ...(notes === undefined || notes.length === 0 ? {} : { notes: [...notes] }) }], line: leftOut ?? null };
     case "cancelled":
       return { ...idle, line: "Stopped." };
     case "length":
@@ -137,4 +139,50 @@ export function outgoing(chat: string, note: string, text: string, question: str
   if (trimmed === "") return null;
   const message: Extract<WebToNative, { type: "chatSend" }> = note === "" ? { type: "chatSend", chat, text: "", question: trimmed } : { type: "chatSend", chat, note, text: withoutProtected(text), question: trimmed };
   return adds.length === 0 ? message : { ...message, adds: [...adds] };
+}
+
+/** A piece of an answer: text, a citation checked against the notes that went, or a change it suggests to the open note. */
+export type ChatPart = AnswerPart | { kind: "change"; search: string; replace: string };
+
+/**
+ * A change in the form Chat's instructions ask for, as Aider's edit format writes one: the open
+ * note's text exactly as it is, then the text as it should read. A block not yet ended stays text.
+ */
+const changeBlock = /<<<<<<< SEARCH\n([\s\S]*?)\n=======\n([\s\S]*?)\n>>>>>>> REPLACE/g;
+
+/** An answer split into its text, its citations checked as Ask About Notes checks them, and the changes it suggests. */
+export function answerParts(reply: string, sources: readonly AskSource[]): ChatPart[] {
+  const parts: ChatPart[] = [];
+  let at = 0;
+  for (const match of reply.matchAll(changeBlock)) {
+    if (match.index > at) parts.push(...readAnswer(reply.slice(at, match.index), sources));
+    parts.push({ kind: "change", search: match[1] ?? "", replace: match[2] ?? "" });
+    at = match.index + match[0].length;
+  }
+  if (at < reply.length) parts.push(...readAnswer(reply.slice(at), sources));
+  return parts;
+}
+
+/** Where a suggested change goes: the one place the note holds its text, or why there is none. */
+export function placeChange(note: string, search: string): { from: number; to: number } | { problem: string } {
+  if (search === "") return { problem: "This change names no text to replace." };
+  const from = note.indexOf(search);
+  if (from < 0) return { problem: "The note does not hold the text this change replaces. It may have changed since the answer." };
+  let count = 0;
+  // Bounded by the note's length, so the count ends even for a search that matches everywhere.
+  for (let at = from; at >= 0 && at < note.length; at = note.indexOf(search, at + 1)) count += 1;
+  if (count > 1) return { problem: `The note holds the text this change replaces in ${count.toLocaleString("en-US")} places, so Margin cannot tell which one.` };
+  return { from, to: from + search.length };
+}
+
+/**
+ * What an answer's quotes are checked against: each note that went with its turn, the open note
+ * as it is now and any other as native reads it, its protected passages as placeholders as they went.
+ * A note not read yet is left out until it is.
+ */
+export function turnSources(notes: readonly string[] | undefined, open: { id: string; text: string }, texts: ReadonlyMap<string, string>): AskSource[] {
+  return (notes ?? []).flatMap((id) => {
+    const text = id === open.id ? open.text : texts.get(id);
+    return text === undefined ? [] : [{ id, text: withoutProtected(text) }];
+  });
 }

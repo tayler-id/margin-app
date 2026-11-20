@@ -225,3 +225,73 @@ test("with Claude, the line names the folder the list adds and counts its words 
   await expect(pane(page).locator(".chat-asking-text")).toHaveText("Claude gets this note, .margin/ai.md, and Harbour/, 436 words, an estimated cost of under $0.01, before thinking.");
   expect(await chatSends(page)).toEqual([]);
 });
+
+// M41.5: an answer's citations, Apply for a change it suggests, and Save Chat as Note.
+
+async function answer(page: Page, text: string, notes: string[] = ["Pier.md"]): Promise<string> {
+  await field(page).fill("How long is it?");
+  await page.keyboard.press("Enter");
+  const turn = (await chatSends(page)).at(-1);
+  await receive(page, { type: "chatText", chat: turn?.chat, text });
+  await receive(page, { type: "chatDone", chat: turn?.chat, finish: { kind: "done" }, notes });
+  return turn?.chat ?? "";
+}
+
+const citations = (page: Page) => pane(page).locator(".chat-citation");
+
+test("an answer's quotes link to their notes, and a quote the note does not hold says so", async ({ page }) => {
+  await open(page, { peeks: { "Tides.md": "Low water at six.\n" } });
+  await answer(page, 'It is long [[Pier]] "Forty metres from the wall to the last post" at [[Tides]] "Low water at six", not [[Pier#Depth]] "sixty metres".', ["Pier.md", "Tides.md"]);
+  await expect(citations(page)).toHaveCount(3);
+  await expect(citations(page).nth(1)).toContainText("Low water at six");
+  await expect(citations(page).locator(".chat-missing")).toHaveCount(1);
+  await expect(citations(page).nth(2).locator(".chat-missing")).toHaveText("Not found in note");
+  await citations(page).nth(2).getByRole("link", { name: "Pier#Depth" }).click();
+  expect((await sent(page)).filter((message) => (message as { type: string }).type === "openWikiLink")).toEqual([{ type: "openWikiLink", target: "Pier#Depth", create: false }]);
+});
+
+test("a quote from a note that did not go with the turn is not found", async ({ page }) => {
+  await open(page, { peeks: { "Tides.md": "Low water at six.\n" } });
+  await answer(page, '[[Tides]] "Low water at six"');
+  await expect(citations(page).locator(".chat-missing")).toHaveText(["Not found in note"]);
+});
+
+const changeAnswer = "Say the length:\n\n<<<<<<< SEARCH\nForty metres from the wall to the last post.\n=======\nForty-two metres from the wall to the last post.\n>>>>>>> REPLACE";
+
+test("Apply puts a suggested change in the note as a proposal, and the note stays as it was until Accept", async ({ page }) => {
+  await open(page);
+  await answer(page, changeAnswer);
+  const change = pane(page).locator(".chat-change");
+  await expect(change.locator(".chat-change-after")).toHaveText("Forty-two metres from the wall to the last post.");
+  await change.getByRole("button", { name: "Apply" }).click();
+  const proposal = page.getByRole("region", { name: "AI proposal" });
+  await proposal.getByRole("button", { name: "Side by Side" }).click();
+  await expect(proposal.locator(".cm-proposal-after")).toContainText("Forty-two metres from the wall");
+  // The page holds no unsaved text until Accept, so the note on disk stays as it was.
+  const unsaved = async () => ((await receive(page, { type: "flush" })) as { text: string } | null)?.text ?? null;
+  expect(await unsaved()).toBeNull();
+  await proposal.getByRole("button", { name: "Accept All" }).click();
+  expect(await unsaved()).toBe(note.replace("Forty metres", "Forty-two metres"));
+});
+
+test("Apply says why when the note no longer holds the text a change replaces", async ({ page }) => {
+  await open(page);
+  await answer(page, changeAnswer.replace("SEARCH\nForty metres", "SEARCH\nFifty metres"));
+  await pane(page).locator(".chat-change").getByRole("button", { name: "Apply" }).click();
+  await expect(pane(page).locator(".chat-line")).toHaveText("The note does not hold the text this change replaces. It may have changed since the answer.");
+  await expect(page.getByRole("region", { name: "AI proposal" })).toHaveCount(0);
+});
+
+test("Save as Note asks native to write the chat, and says where it went", async ({ page }) => {
+  await open(page, { chatSaved: { title: "How long is it?" } });
+  const chat = await answer(page, "Forty metres.");
+  await pane(page).getByRole("button", { name: "Save as Note" }).click();
+  expect((await sent(page)).filter((message) => (message as { type: string }).type === "chatSave")).toEqual([{ type: "chatSave", chat }]);
+  await expect(pane(page).locator(".chat-line")).toHaveText("Saved as the note \u201cHow long is it?\u201d.");
+});
+
+test("Save as Note says why when native could not save it", async ({ page }) => {
+  await open(page, { chatSaved: { problem: "This chat has no turns to save yet." } });
+  await pane(page).getByRole("button", { name: "Save as Note" }).click();
+  await expect(pane(page).locator(".chat-line")).toHaveText("This chat has no turns to save yet.");
+});

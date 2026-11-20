@@ -64,7 +64,7 @@ import { allTemplates, printTemplate, type Template } from "./templates/builtin"
 import { acrossDone, acrossText } from "./ai/across";
 import { askDone, askText } from "./ai/ask";
 import { authorship, authorshipHistory, reanchor, restoreAuthorship, savedAuthorship, showAuthorship } from "./ai/authorship";
-import { growProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
+import { endProposal, growProposal, openProposal, proposal, staleProposal, stopRun } from "./ai/proposal";
 import { reviewInNote } from "./ai/review";
 import { comparison } from "./editor/compare-schema";
 import { dragHandle } from "./editor/drag-handle";
@@ -93,7 +93,7 @@ import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
-import { claudeState, connectAI, endRun, estimate, openProposals, runFor, setClaude, setProposals } from "./ai/run";
+import { claudeState, connectAI, endRun, estimate, openProposals, runFor, setClaude, setProposals, takeRun } from "./ai/run";
 import { aiEnabled, allCommands, resolved, resolvedKeys, setAIEnabled, setMacros, setNativeCommands, setPluginCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
@@ -867,6 +867,19 @@ const chatPane = new ChatPane({
   prepare: prepareAI,
   claude: claudeState,
   estimate,
+  peek: async (id) => {
+    const peeked = decodeNotePeek(await post({ type: "peekNote", id }));
+    return "text" in peeked ? peeked.text : null;
+  },
+  openLink: (target) => void post({ type: "openWikiLink", target, create: false }),
+  propose: (from, to, text) => {
+    if (current.id === "") return "Open a note to apply a change to it.";
+    if (view.state.readOnly) return "This note is read-only, so Margin left it alone.";
+    const run = takeRun();
+    view.dispatch({ effects: [openProposal.of({ run, from, to }), growProposal.of({ run, text }), endProposal.of({ run, finish: { kind: "done" } })] });
+    view.focus();
+    return null;
+  },
   shown: (open) => {
     if (open) {
       panes.dataset.chat = "";
@@ -1338,7 +1351,7 @@ connect((message: NativeToWeb) => {
       chatPane.text(message.chat, message.text);
       return null;
     case "chatDone":
-      chatPane.done(message.chat, message.finish, message.leftOut);
+      chatPane.done(message.chat, message.finish, message.leftOut, message.notes);
       return null;
     case "noteHealth":
       if (message.id === current.id) view.dispatch({ effects: setHealth.of({ id: message.id, issues: message.issues }) });

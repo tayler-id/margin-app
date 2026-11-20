@@ -26,10 +26,10 @@ const types: Record<string, string> = {
  */
 export async function openEditorPage(
   page: Page,
-  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number; chatList?: unknown; chatOpened?: unknown; chatAdded?: Record<string, unknown> } = {},
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number; chatList?: unknown; chatOpened?: unknown; chatAdded?: Record<string, unknown>; peeks?: Record<string, string>; chatSaved?: unknown } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs, chatList, chatOpened, chatAdded }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs, chatList, chatOpened, chatAdded, peeks, chatSaved }) => {
       const sent: unknown[] = [];
       const planned: unknown[] = [];
       const postMessage = (message: { type: string }) => {
@@ -41,6 +41,13 @@ export async function openEditorPage(
         if (message.type === "aiPrepare") return Promise.resolve(aiPrepared);
         if (message.type === "chatList") return Promise.resolve(chatList);
         if (message.type === "chatOpen") return Promise.resolve(chatOpened);
+        if (message.type === "chatSave") return Promise.resolve(chatSaved);
+        // A note native reads to show, from `peeks` by id.
+        if (message.type === "peekNote") {
+          const { id } = message as unknown as { id: string };
+          const text = peeks[id];
+          return Promise.resolve(text === undefined ? { problem: `Margin could not read ${id}.` } : { text });
+        }
         // Native's row for each path `@` picked, from `chatAdded` by path.
         if (message.type === "chatAdd") {
           const { paths } = message as unknown as { paths: string[] };
@@ -93,6 +100,8 @@ export async function openEditorPage(
       chatList: options.chatList ?? { chats: [] },
       chatOpened: options.chatOpened ?? { turns: [] },
       chatAdded: options.chatAdded ?? {},
+      peeks: options.peeks ?? {},
+      chatSaved: options.chatSaved ?? { title: "Untitled" },
     },
   );
   await page.route(`${origin}/**`, async (route) => {

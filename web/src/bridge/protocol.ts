@@ -221,6 +221,8 @@ export const chatRoles = ["user", "assistant"] as const;
 export interface ChatTurn {
   role: (typeof chatRoles)[number];
   text: string;
+  /** An answer's notes that went with its turn, by path, which its quotes are checked against (M41.5). */
+  notes?: string[];
 }
 export interface ChatEntry {
   id: string;
@@ -271,7 +273,7 @@ export type NativeToWeb =
   | { type: "insertText"; id: NoteId; text: string }
   /** A piece of a chat's answer, then the turn's end, with on this Mac the line saying how many earlier turns were left out (M41.3). */
   | { type: "chatText"; chat: string; text: string }
-  | { type: "chatDone"; chat: string; finish: AIFinishRow; leftOut?: string }
+  | { type: "chatDone"; chat: string; finish: AIFinishRow; leftOut?: string; notes?: string[] }
   /** The open note's links that lead nowhere, for the Note Health panel (M16.3). */
   | { type: "noteHealth"; id: NoteId; issues: HealthIssue[] }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
@@ -343,6 +345,8 @@ export type WebToNative =
   | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[] }
   /** The notes or folders `@` picked, a folder's path ending in a slash, answered with a row each as they would go (M41.4). */
   | { type: "chatAdd"; paths: string[] }
+  /** Save Chat as Note (M41.5): native writes the chat's saved turns as a note. */
+  | { type: "chatSave"; chat: string }
   /** Answered with the newest chats, and one chat's turns. */
   | { type: "chatList" }
   | { type: "chatOpen"; chat: string }
@@ -744,6 +748,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       if (finish.has("reason")) row.reason = finish.string("reason");
       const decoded: Extract<NativeToWeb, { type: "chatDone" }> = { type, chat: r.string("chat"), finish: finish.done(row) };
       if (r.has("leftOut")) decoded.leftOut = r.string("leftOut");
+      if (r.has("notes")) decoded.notes = r.strings("notes");
       return r.done(decoded);
     }
     case "backlinks":
@@ -867,6 +872,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
     }
     case "chatAdd":
       return r.done({ type, paths: r.strings("paths") });
+    case "chatSave":
+      return r.done({ type, chat: r.string("chat") });
     case "chatList":
       return r.done({ type });
     case "chatOpen":
@@ -1522,5 +1529,14 @@ export function decodeChatAdded(json: unknown): ChatAddition[] {
 export function decodeChatOpened(json: unknown): ChatTurn[] {
   if (!isFields(json)) throw new BridgeError("chatOpen reply must be an object");
   const r = new Reader(json, "chatOpen reply");
-  return r.done({ turns: r.objects("turns", (turn) => turn.done({ role: turn.oneOf("role", chatRoles), text: turn.string("text") })) }).turns;
+  return r.done({ turns: r.objects("turns", (turn) => turn.done({ role: turn.oneOf("role", chatRoles), text: turn.string("text"), ...(turn.has("notes") ? { notes: turn.strings("notes") } : {}) })) }).turns;
+}
+
+/** The reply to chatSave (M41.5): the note the chat became, or why there is none. */
+export type ChatSaved = { title: string } | { problem: string };
+
+export function decodeChatSaved(json: unknown): ChatSaved {
+  if (!isFields(json)) throw new BridgeError("chatSave reply must be an object");
+  const r = new Reader(json, "chatSave reply");
+  return r.has("problem") ? r.done({ problem: r.string("problem") }) : r.done({ title: r.string("title") });
 }

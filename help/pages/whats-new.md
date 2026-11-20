@@ -13,6 +13,7 @@ Each version Margin has published, newest first. Margin 0.1.6 and later offer ea
 
 ### New
 
+- **Chat answers you can check and use.** A chat answer's quotes link to their notes, and one a note does not hold says Not found in note. A change it suggests to the open note shows with Apply, which puts it in as a proposal. Save writes the chat as a note. See [AI in a note](ai.md#chat-about-a-note).
 - **New Tab is a blank note.** ⌘T opens a new tab with a new, empty note, ready to type in. If you go to another note without typing anything, Margin moves the empty note to the Trash. See [Tabs and layouts](tabs-and-layouts.md).
 
 ## 0.1.9, 2026-11-18

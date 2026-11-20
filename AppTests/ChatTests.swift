@@ -196,23 +196,39 @@ final class ChatRunnerTests: XCTestCase {
         await ask(chats, "How deep is it?")
         let request = try XCTUnwrap(provider.requests.first)
         XCTAssertEqual(request.instructions, Chat.instructions)
-        XCTAssertEqual(request.context, [AIContextNote(title: ".margin/ai.md", text: "British English."), AIContextNote(title: "Pier.md", text: "Forty metres from the wall to the last post.")])
+        XCTAssertEqual(request.context, [AIContextNote(title: ".margin/ai.md", text: "British English."), AIContextNote(title: "Pier.md", text: "Forty metres from the wall to the last post.", note: pier)])
         XCTAssertEqual(request.task, "How deep is it?")
         XCTAssertEqual(request.history, [])
         XCTAssertEqual(sent, [
             .chatText(ChatText(chat: chat.uuidString, text: "Four ")),
             .chatText(ChatText(chat: chat.uuidString, text: "metres.")),
-            .chatDone(ChatDone(chat: chat.uuidString, finish: AIFinishRow(kind: .done), leftOut: nil)),
+            .chatDone(ChatDone(chat: chat.uuidString, finish: AIFinishRow(kind: .done), leftOut: nil, notes: ["Pier.md"])),
         ])
         let saved = try XCTUnwrap(ChatStore(folder: folder).load(chat))
-        XCTAssertEqual(saved, Chat(id: chat, title: "How deep is it?", updated: Date(timeIntervalSince1970: 5_000), turns: [ChatTurn(role: .user, text: "How deep is it?"), ChatTurn(role: .assistant, text: "Four metres.")]))
+        XCTAssertEqual(saved, Chat(id: chat, title: "How deep is it?", updated: Date(timeIntervalSince1970: 5_000), turns: [ChatTurn(role: .user, text: "How deep is it?"), ChatTurn(role: .assistant, text: "Four metres.", notes: ["Pier.md"])]))
+    }
+
+    /// M41.5: an answer keeps the notes that went with its turn, the list's and the open note, and
+    /// not the folder's instructions, so the pane checks its quotes against those notes alone.
+    func testAnAnswerKeepsTheNotesThatWentWithIt() async throws {
+        let tides = NoteID(relativePath: "Tides.md")
+        let chats = runner(prepare: { _, _ in .ready([AIContextNote(title: "Project instructions", text: "Use metres."), AIContextNote(title: "Tides.md", text: "Low water at six.", note: tides)]) })
+        await ask(chats, "How deep is it?")
+        XCTAssertEqual(sent.last, .chatDone(ChatDone(chat: chat.uuidString, finish: AIFinishRow(kind: .done), leftOut: nil, notes: ["Tides.md", "Pier.md"])))
+        let saved = try XCTUnwrap(ChatStore(folder: folder).load(chat))
+        XCTAssertEqual(saved.turns.last, ChatTurn(role: .assistant, text: "Four metres.", notes: ["Tides.md", "Pier.md"]))
+    }
+
+    /// M41.5: the instructions ask for citations and changes in the forms the pane reads.
+    func testTheInstructionsAskForCitationsAndChangesInTheFormsThePaneReads() {
+        XCTAssertEqual(Chat.instructions, "You answer questions about the user's Markdown notes in a chat. Use the notes given, and say when they do not answer it. After each claim from a note, cite it as [[Note#Heading]] followed by a short exact quote in double quotes. To suggest a change to the open note, write a line <<<<<<< SEARCH, then the note's text exactly as it is now, then a line =======, then the text as it should read, then a line >>>>>>> REPLACE. Quote enough of the note that its text appears there only once.")
     }
 
     func testASecondTurnSendsTheFirstAsHistory() async throws {
         let chats = runner()
         await ask(chats, "How deep is it?")
         await ask(chats, "And at low tide?")
-        XCTAssertEqual(provider.requests.last?.history, [ChatTurn(role: .user, text: "How deep is it?"), ChatTurn(role: .assistant, text: "Four metres.")])
+        XCTAssertEqual(provider.requests.last?.history, [ChatTurn(role: .user, text: "How deep is it?"), ChatTurn(role: .assistant, text: "Four metres.", notes: ["Pier.md"])])
         XCTAssertEqual(try ChatStore(folder: folder).load(chat)?.turns.count, 4)
     }
 
@@ -223,7 +239,7 @@ final class ChatRunnerTests: XCTestCase {
         try ChatStore(folder: folder).save(Chat(id: chat, title: "Long", updated: Date(timeIntervalSince1970: 1), turns: turns))
         await ask(runner(onDevice: true), "And at low tide?")
         XCTAssertEqual(provider.requests.last?.history, Array(turns.suffix(4)))
-        XCTAssertEqual(sent.last, .chatDone(ChatDone(chat: chat.uuidString, finish: AIFinishRow(kind: .done), leftOut: "6 earlier turns did not fit on this Mac and were left out.")))
+        XCTAssertEqual(sent.last, .chatDone(ChatDone(chat: chat.uuidString, finish: AIFinishRow(kind: .done), leftOut: "6 earlier turns did not fit on this Mac and were left out.", notes: ["Pier.md"])))
         XCTAssertEqual(try ChatStore(folder: folder).load(chat)?.turns.count, 12, "the saved chat keeps every turn")
     }
 
@@ -233,7 +249,7 @@ final class ChatRunnerTests: XCTestCase {
         try ChatStore(folder: folder).save(Chat(id: chat, title: "Long", updated: Date(timeIntervalSince1970: 1), turns: turns))
         await ask(runner(onDevice: false), "And at low tide?")
         XCTAssertEqual(provider.requests.last?.history, turns)
-        XCTAssertEqual(sent.last, .chatDone(ChatDone(chat: chat.uuidString, finish: AIFinishRow(kind: .done), leftOut: nil)))
+        XCTAssertEqual(sent.last, .chatDone(ChatDone(chat: chat.uuidString, finish: AIFinishRow(kind: .done), leftOut: nil, notes: ["Pier.md"])))
     }
 
     func testANoteKeptOutOfAISendsNothingAndSavesNothing() async throws {

@@ -34,7 +34,8 @@ import Foundation
         case .refused(let reason): return await done(turn.chat, .failed(reason), nil)
         case .ready(let notes): context = notes
         }
-        if let note = turn.note, !turn.text.isEmpty { context.append(AIContextNote(title: note.relativePath, text: turn.text)) }
+        if let note = turn.note, !turn.text.isEmpty { context.append(AIContextNote(title: note.relativePath, text: turn.text, note: note)) }
+        let notes = context.compactMap(\.note).map(\.relativePath)
         if let reason = await provider.availability() { return await done(turn.chat, .failed(reason.sentence), nil) }
         let chat = (try? store.load(id)) ?? Chat(id: id, title: Self.title(turn.question), updated: now(), turns: [])
         var request = AIRequest(instructions: Chat.instructions, context: context, task: turn.question, text: "", format: nil)
@@ -68,11 +69,11 @@ import Foundation
             guard let self, !Task.isCancelled else { return }
             if case .done = finish, !answer.isEmpty {
                 var saved = chat
-                saved.turns += [ChatTurn(role: .user, text: turn.question), ChatTurn(role: .assistant, text: answer)]
+                saved.turns += [ChatTurn(role: .user, text: turn.question), ChatTurn(role: .assistant, text: answer, notes: notes)]
                 saved.updated = self.now()
                 try? self.store.save(saved)
             }
-            await self.done(turn.chat, finish, leftOut)
+            await self.done(turn.chat, finish, leftOut, notes: notes)
         }
         tasks[turn.chat] = task
         await task.value
@@ -85,7 +86,7 @@ import Foundation
         return line.count > 60 ? String(line.prefix(59)) + "…" : line
     }
 
-    private func done(_ chat: String, _ finish: AIFinish, _ leftOut: String?) async {
+    private func done(_ chat: String, _ finish: AIFinish, _ leftOut: String?, notes: [String]? = nil) async {
         let row: AIFinishRow = switch finish {
         case .done: AIFinishRow(kind: .done)
         case .cancelled: AIFinishRow(kind: .cancelled)
@@ -93,6 +94,8 @@ import Foundation
         case .refused(let reason): AIFinishRow(kind: .refused, reason: reason)
         case .failed(let reason): AIFinishRow(kind: .failed, reason: reason)
         }
-        await send(.chatDone(ChatDone(chat: chat, finish: row, leftOut: leftOut)))
+        // Only a done answer has quotes to check.
+        let checked: [String]? = if case .done = finish, let notes, !notes.isEmpty { notes } else { nil }
+        await send(.chatDone(ChatDone(chat: chat, finish: row, leftOut: leftOut, notes: checked)))
     }
 }

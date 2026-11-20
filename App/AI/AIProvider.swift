@@ -41,6 +41,8 @@ enum AIEvent: Sendable, Equatable {
 struct AIContextNote: Sendable, Equatable {
     let title: String
     let text: String
+    /// The note this is, when it is one, which a chat answer's quotes are checked against (M41.5).
+    var note: NoteID? = nil
 }
 
 /// The JSON a reply must be, for a command that lists rather than writes.

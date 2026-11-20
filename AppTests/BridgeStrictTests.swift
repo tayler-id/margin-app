@@ -348,6 +348,20 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(asked, 1)
     }
 
+    /// Save Chat as Note (M41.5): the page names the chat, and native's answer goes back as it is.
+    func testChatSaveHandsTheChatToTheAppAndAnswersWithTheNote() async throws {
+        let host = host()
+        var asked: [String] = []
+        host.onChatSave = { chat in
+            asked.append(chat)
+            return ChatSaved(title: "How deep is the harbour?")
+        }
+        let (reply, error) = await host.receive(["type": "chatSave", "chat": "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11"])
+        XCTAssertNil(error)
+        XCTAssertEqual(asked, ["6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11"])
+        XCTAssertEqual(try XCTUnwrap(reply as? [String: Any])["title"] as? String, "How deep is the harbour?")
+    }
+
     /// A snippet that prints `$CLIPBOARD` asks for it (M18.3). No test here reads the Mac's own clipboard.
     func testReadClipboardAnswersWithTheTextTheAppGives() async throws {
         let host = host()

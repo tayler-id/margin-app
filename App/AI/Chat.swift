@@ -5,6 +5,8 @@ struct ChatTurn: Codable, Equatable, Sendable {
     enum Role: String, Codable, Sendable { case user, assistant }
     let role: Role
     let text: String
+    /// The notes that went with an answer's turn, by path, which its quotes are checked against (M41.5).
+    var notes: [String]?
 }
 
 /// A chat as it is saved, one JSON file a chat under Application Support's `Margin/Chats/`.
@@ -14,7 +16,9 @@ struct Chat: Codable, Equatable, Sendable {
     var updated: Date
     var turns: [ChatTurn]
 
-    static let instructions = "You answer questions about the user's Markdown notes in a chat. Use the notes given, and say when they do not answer it. After each claim from a note, cite it as [[Note#Heading]] followed by a short exact quote in double quotes. When you suggest a change to the open note, put the changed text in one fenced block."
+    /// A change is asked for in Aider's search and replace form, which names the exact text it
+    /// replaces, so Apply puts it in one place or says why it cannot (M41.5).
+    static let instructions = "You answer questions about the user's Markdown notes in a chat. Use the notes given, and say when they do not answer it. After each claim from a note, cite it as [[Note#Heading]] followed by a short exact quote in double quotes. To suggest a change to the open note, write a line <<<<<<< SEARCH, then the note's text exactly as it is now, then a line =======, then the text as it should read, then a line >>>>>>> REPLACE. Quote enough of the note that its text appears there only once."
 }
 
 /// Which earlier turns go with a turn on this Mac, whose model reads 4,096 tokens a session.

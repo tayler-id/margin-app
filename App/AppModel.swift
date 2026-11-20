@@ -1000,6 +1000,24 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return .ready(context + (await chatAdditions(adds).notes))
     }
 
+    /// Save Chat as Note (M41.5): the chat as a note in the scoped folder, named for the chat and
+    /// numbered when the name is taken, each turn under who wrote it. The open note stays open.
+    func saveChat(_ chat: Chat?) async -> ChatSaved {
+        guard let chat else { return ChatSaved(problem: "Margin could not find that chat.") }
+        guard !chat.turns.isEmpty else { return ChatSaved(problem: "This chat has no turns to save yet.") }
+        guard let store else { return ChatSaved(problem: "Open a notes folder first.") }
+        let turns = chat.turns.map { "**\($0.role == .user ? "You" : "Margin"):**\n\n\($0.text.trimmingCharacters(in: .whitespacesAndNewlines))" }
+        let text = "# \(chat.title)\n\n" + turns.joined(separator: "\n\n") + "\n"
+        do {
+            let id = try await store.create(title: chat.title, in: scope ?? "", text: text)
+            await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
+            return ChatSaved(title: Self.title(of: id))
+        } catch {
+            log.error("could not save chat \(chat.id.uuidString, privacy: .public): \(String(describing: error), privacy: .public)")
+            return ChatSaved(problem: "Margin could not save the chat. \(error.localizedDescription)")
+        }
+    }
+
     /// The notes a chat's list names, as they would go, and a row for each path. A folder's path
     /// ends in a slash and stands for each note listed under it. Each note is checked against the
     /// folder's rules here, and its protected passages go as placeholders, so the page's list
@@ -1033,7 +1051,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 row.words += text.split(whereSeparator: \.isWhitespace).count
                 row.notes += 1
                 // A note named twice, alone and in its folder, goes once.
-                if sent.insert(id).inserted { going.append(AIContextNote(title: id.relativePath, text: text)) }
+                if sent.insert(id).inserted { going.append(AIContextNote(title: id.relativePath, text: text, note: id)) }
             }
             if row.notes == 0 {
                 row.problem = isFolder

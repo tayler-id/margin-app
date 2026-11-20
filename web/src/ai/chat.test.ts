@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { additionDetail, additionRows, asked, atChoices, atWord, chatAsking, finished, held, newChat, noteWords, opened, outgoing, received, released, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, answerParts, asked, atChoices, atWord, chatAsking, finished, held, newChat, noteWords, opened, outgoing, placeChange, received, released, turnSources, withdrawn, withoutAt } from "./chat";
 
 const id = "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11";
 
@@ -132,4 +132,55 @@ test("a row says why nothing goes, or the words that go, from how many notes for
   expect(additionDetail({ path: "Harbour/", words: 9, notes: 1, keptOut: 0 })).toBe("9 words from 1 note");
   expect(additionDetail({ path: "Tides.md", words: 1, notes: 1, keptOut: 0 })).toBe("1 word");
   expect(additionDetail({ path: "Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI." })).toBe("This note says ai: false, so it stays out of AI.");
+});
+
+// M41.5: citations, Apply and Save Chat as Note.
+
+const pierNote = "# Pier\n\nForty metres from the wall\nto the last post.\n";
+
+test("an answer's citations are checked against the notes that went with it, as Ask About Notes checks them", () => {
+  const reply = 'It is long [[Pier]] "Forty metres from the wall to the last post" and deep [[Pier#Depth]] "sixty metres". [[Tides]] "low water at six"';
+  expect(answerParts(reply, [{ id: "Pier.md", text: pierNote }])).toEqual([
+    { kind: "text", text: "It is long " },
+    { kind: "citation", note: "Pier", quote: "Forty metres from the wall to the last post", found: true },
+    { kind: "text", text: " and deep " },
+    { kind: "citation", note: "Pier", heading: "Depth", quote: "sixty metres", found: false },
+    { kind: "text", text: ". " },
+    { kind: "citation", note: "Tides", quote: "low water at six", found: false },
+  ]);
+  // A quote from a note that did not go along is not found, even when that note holds it.
+  expect(answerParts('[[Pier]] "Forty metres from the wall"', [])).toEqual([{ kind: "citation", note: "Pier", quote: "Forty metres from the wall", found: false }]);
+});
+
+test("a suggested change is its own part, with the text it replaces and the text it suggests", () => {
+  const reply = "Say how long it is:\n\n<<<<<<< SEARCH\nForty metres from the wall\nto the last post.\n=======\nForty metres from the wall to the last post, [[Tides]] \"at low water\".\n>>>>>>> REPLACE\n\nThat is all.";
+  expect(answerParts(reply, [])).toEqual([
+    { kind: "text", text: "Say how long it is:\n\n" },
+    { kind: "change", search: "Forty metres from the wall\nto the last post.", replace: 'Forty metres from the wall to the last post, [[Tides]] "at low water".' },
+    { kind: "text", text: "\n\nThat is all." },
+  ]);
+  // A block still arriving, or one missing its end, stays text.
+  expect(answerParts("<<<<<<< SEARCH\nForty\n=======\nFifty", [])).toEqual([{ kind: "text", text: "<<<<<<< SEARCH\nForty\n=======\nFifty" }]);
+});
+
+test("a change goes where the note holds its text exactly once, and says why it cannot otherwise", () => {
+  expect(placeChange(pierNote, "Forty metres from the wall\nto the last post.")).toEqual({ from: 8, to: 52 });
+  expect(placeChange(pierNote, "Fifty metres")).toEqual({ problem: "The note does not hold the text this change replaces. It may have changed since the answer." });
+  expect(placeChange("the post\nthe post\n", "the post")).toEqual({ problem: "The note holds the text this change replaces in 2 places, so Margin cannot tell which one." });
+  expect(placeChange(pierNote, "")).toEqual({ problem: "This change names no text to replace." });
+});
+
+test("a turn's sources are the notes that went with it: the open note as it is now, and the others as native reads them", () => {
+  const open = { id: "Pier.md", text: "Gate <!-- margin:protect -->4411<!-- /margin:protect --> by the wall.\n" };
+  const texts = new Map([["Tides.md", "Low water at six.\n"]]);
+  expect(turnSources(["Pier.md", "Tides.md", "Harbour/Map.md"], open, texts)).toEqual([
+    { id: "Pier.md", text: "Gate (protected) by the wall.\n" },
+    { id: "Tides.md", text: "Low water at six.\n" },
+  ]);
+  expect(turnSources(undefined, open, texts)).toEqual([]);
+});
+
+test("a finished answer keeps the notes native says went with it", () => {
+  const view = finished(received(asked(newChat(id), "How long?"), "Forty metres."), { kind: "done" }, undefined, ["Pier.md"]);
+  expect(view.turns).toEqual([{ role: "user", text: "How long?" }, { role: "assistant", text: "Forty metres.", notes: ["Pier.md"] }]);
 });

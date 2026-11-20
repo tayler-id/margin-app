@@ -62,7 +62,7 @@ final class BridgeFixtureTests: XCTestCase {
             "noteHealth": .noteHealth(NoteHealthReport(id: cafe, issues: [HealthIssue(kind: .missingNote, line: 3, target: "Ghost"), HealthIssue(kind: .missingFile, line: 5, target: "attachments/gone.png", backup: HealthBackup(name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", path: "attachments/gone.png")), HealthIssue(kind: .missingHeading, line: 8, target: "Plan#Pricing")])),
             "insertText": .insertText(InsertText(id: cafe, text: "[[Trip#Packing list]]")),
             "chatText": .chatText(ChatText(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", text: "Four metres")),
-            "chatDone": .chatDone(ChatDone(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", finish: AIFinishRow(kind: .done), leftOut: "2 earlier turns did not fit on this Mac and were left out.")),
+            "chatDone": .chatDone(ChatDone(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", finish: AIFinishRow(kind: .done), leftOut: "2 earlier turns did not fit on this Mac and were left out.", notes: ["Harbour/Pier.md", "Tides.md"])),
             "backlinks": .backlinks(Backlinks(id: cafe, notes: [BacklinkNote(id: NoteID(relativePath: "Plan.md"), title: "Plan", folder: ""), BacklinkNote(id: NoteID(relativePath: "Projects/Trip.md"), title: "Trip", folder: "Projects")], mentions: [MentionNote(id: NoteID(relativePath: "Notes/Draft.md"), title: "Draft", folder: "Notes", count: 2)])),
             "calcDefinitions": .calcDefinitions(CalcDefinitions(text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n")),
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
@@ -132,6 +132,7 @@ final class BridgeFixtureTests: XCTestCase {
             "chatAdd": .chatAdd(ChatAdd(paths: ["Harbour/", "Journal/Private.md"])),
             "chatList": .chatList,
             "chatOpen": .chatOpen(ChatOpen(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11")),
+            "chatSave": .chatSave(ChatSave(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11")),
             "caretSection": .caretSection(CaretSection(id: cafe, text: "## Packing\n\nTwo bags and the map from the café.\n")),
             "exportSection": .exportSection(ExportSection(id: NoteID(relativePath: "Plan.md"), text: "# Light\n\nBright ![](img/p.png).\n", bundle: MarkdownBundle(title: "Light", text: "# Light\n\nBright ![](attachments/p.png).\n", images: [BundleImage(path: "img/p.png", name: "p.png")]))),
             "listSnapshots": .listSnapshots(ListSnapshots(id: NoteID(relativePath: "Projects/Plan.md"))),
@@ -179,7 +180,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatList", "chatOpen", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -192,7 +193,9 @@ final class BridgeFixtureTests: XCTestCase {
             ChatAddition(path: "Journal/Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI."),
         ]))
         try assertFixture("replies/chatList.json", decodesTo: ChatList(chats: [ChatEntry(id: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", title: "How deep is the harbour?")]))
-        try assertFixture("replies/chatOpen.json", decodesTo: ChatOpened(turns: [ChatTurn(role: .user, text: "How deep is the harbour?"), ChatTurn(role: .assistant, text: "Four metres.")]))
+        try assertFixture("replies/chatOpen.json", decodesTo: ChatOpened(turns: [ChatTurn(role: .user, text: "How deep is the harbour?"), ChatTurn(role: .assistant, text: "Four metres.", notes: ["Harbour/Pier.md"])]))
+        try assertFixture("replies/chatSave.json", decodesTo: ChatSaved(title: "How deep is the harbour?"))
+        try assertFixture("replies/chatSave-problem.json", decodesTo: ChatSaved(problem: "This chat has no turns to save yet."))
         try assertFixture("replies/queryTarget.json", decodesTo: QueryTargetReply(target: QueryTargetInfo(name: "staging", engine: .sqlite, environment: .production, allowWrites: true)))
         try assertFixture("replies/queryTarget-missing.json", decodesTo: QueryTargetReply())
         try assertFixture("replies/queryTarget-problem.json", decodesTo: QueryTargetReply(problem: "Margin cannot read connections.json, so it does not know staging. Settings, under Databases, says why."))

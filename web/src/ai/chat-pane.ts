@@ -1,9 +1,10 @@
 import type { AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, ChatAddition, WebToNative } from "../bridge/protocol";
-import { decodeChatAdded, decodeChatList, decodeChatOpened, decodeNoteListResult } from "../bridge/protocol";
+import { decodeChatAdded, decodeChatList, decodeChatOpened, decodeChatSaved, decodeNoteListResult, type ChatTurn } from "../bridge/protocol";
 import { plural } from "./across";
-import { additionDetail, additionRows, asked, atChoices, atWord, chatAsking, type ChatView, finished, held, newChat, noteWords, opened, outgoing, received, released, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, answerParts, asked, atChoices, atWord, chatAsking, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, placeChange, received, released, turnSources, withdrawn, withoutAt } from "./chat";
 
-// M41.3: the chat pane beside the editor (SPEC "Chat"). Answers are drawn as text, never as markup.
+// M41.3: the chat pane beside the editor (SPEC "Chat"). Answers are drawn as text, never as markup,
+// with their citations as links and their suggested changes as blocks with Apply (M41.5).
 
 export interface ChatHost {
   post(message: WebToNative): Promise<unknown>;
@@ -17,6 +18,12 @@ export interface ChatHost {
   /** Claude's model and prices when Claude answers, or undefined on this Mac. */
   claude(): AIClaudeState | undefined;
   estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], claude: AIClaudeState): string;
+  /** A note's text as native reads it, to check an answer's quotes, or null when it cannot. */
+  peek(id: string): Promise<string | null>;
+  /** Opens a note by a wiki link's target. */
+  openLink(target: string): void;
+  /** Puts `text` over `from` to `to` of the open note as a proposal, or says why it cannot. */
+  propose(from: number, to: number, text: string): string | null;
 }
 
 /** A chat's id, as native reads it with UUID(uuidString:). */
@@ -53,6 +60,9 @@ export class ChatPane {
   private open = false;
   /** The turn Claude's line holds back until Send. */
   private pending: Extract<WebToNative, { type: "chatSend" }> | null = null;
+  /** The notes other than the open one that answers' quotes are checked against, as native read them, and those asked for. */
+  private readonly texts = new Map<string, string>();
+  private readonly reading = new Set<string>();
 
   constructor(private readonly host: ChatHost) {
     this.dom.className = "chat";
@@ -66,7 +76,7 @@ export class ChatPane {
     kicker.className = "chat-kicker";
     kicker.textContent = "Chat";
     this.title.className = "chat-title";
-    head.append(kicker, this.title, this.button("Recent", () => void this.toggleRecent()), this.button("New", () => this.start()), this.button("Close", () => this.close()));
+    head.append(kicker, this.title, this.button("Recent", () => void this.toggleRecent()), this.button("New", () => this.start()), this.saveButton(), this.button("Close", () => this.close()));
     this.recent.className = "chat-recent";
     this.recent.hidden = true;
     this.log.className = "chat-log";
@@ -220,10 +230,56 @@ export class ChatPane {
     this.render();
   }
 
-  done(chat: string, finish: AIFinishRow, leftOut?: string): void {
+  done(chat: string, finish: AIFinishRow, leftOut?: string, notes?: readonly string[]): void {
     if (chat !== this.view.id) return;
-    this.view = finished(this.view, finish, leftOut);
+    this.view = finished(this.view, finish, leftOut, notes);
     this.render();
+  }
+
+  /** Save Chat as Note, short in the header so the chat's title keeps its room. Its name and tooltip say it whole. */
+  private saveButton(): HTMLButtonElement {
+    const button = this.button("Save", () => void this.save());
+    button.setAttribute("aria-label", "Save as Note");
+    button.title = "Save as Note";
+    return button;
+  }
+
+  /** Save Chat as Note: native writes the chat's saved turns as a note, and the line says which. */
+  private async save(): Promise<void> {
+    const chat = this.view.id;
+    const saved = decodeChatSaved(await this.host.post({ type: "chatSave", chat }));
+    if (chat !== this.view.id) return;
+    this.say("problem" in saved ? saved.problem : `Saved as the note \u201c${saved.title}\u201d.`);
+  }
+
+  private say(line: string): void {
+    this.view = { ...this.view, line };
+    this.render();
+  }
+
+  /** Apply: the change goes where the open note holds its text once, as a proposal the user reviews. */
+  private apply(search: string, replace: string): void {
+    const place = placeChange(this.host.note().text, search);
+    const problem = "problem" in place ? place.problem : this.host.propose(place.from, place.to, replace);
+    if (problem !== null) this.say(problem);
+  }
+
+  /** Reads each note a turn's quotes name that is not open, once, and draws the answer again when it arrives. */
+  private read(notes: readonly string[] | undefined): boolean {
+    const open = this.host.note().id;
+    let waiting = false;
+    for (const id of notes ?? []) {
+      if (id === open || this.texts.has(id)) continue;
+      waiting = true;
+      if (this.reading.has(id)) continue;
+      this.reading.add(id);
+      void this.host.peek(id).then((text) => {
+        this.texts.set(id, text ?? "");
+        this.reading.delete(id);
+        this.render();
+      });
+    }
+    return waiting;
   }
 
   private async toggleRecent(): Promise<void> {
@@ -254,7 +310,7 @@ export class ChatPane {
 
   private render(): void {
     this.title.textContent = this.view.turns[0]?.text ?? this.view.asked ?? "New chat";
-    const rows = this.view.turns.map((turn) => this.row(turn.role === "user" ? "You" : "Margin", turn.text));
+    const rows = this.view.turns.map((turn) => (turn.role === "user" ? this.row("You", turn.text) : this.answerRow(turn)));
     if (this.view.asked !== null) rows.push(this.row("You", this.view.asked));
     if (this.view.waiting !== null) rows.push(this.asking(this.view.waiting));
     else if (this.view.answer !== null) rows.push(this.row("Margin", this.view.answer === "" ? "…" : this.view.answer));
@@ -377,6 +433,72 @@ export class ChatPane {
     actions.append(send, this.button("Cancel", () => this.withdraw()));
     bar.append(kicker, text, actions);
     return bar;
+  }
+
+  /** An answer, its citations checked against the notes that went with its turn and its changes each with Apply. */
+  private answerRow(turn: ChatTurn): HTMLElement {
+    const row = this.row("Margin", "");
+    const body = row.querySelector(".chat-text");
+    if (!body) return row;
+    // Until native has read a note the turn sent, its quotes are not marked either way.
+    const waiting = this.read(turn.notes);
+    const parts = answerParts(turn.text, turnSources(turn.notes, this.host.note(), this.texts));
+    // A change block keeps its own space, so the blank lines the model put round it go.
+    const trimmed = parts.map((part, index): ChatPart => {
+      if (part.kind !== "text") return part;
+      let text = part.text;
+      if (parts[index + 1]?.kind === "change") text = text.replace(/\n+$/, "");
+      if (parts[index - 1]?.kind === "change") text = text.replace(/^\n+/, "");
+      return { kind: "text", text };
+    });
+    body.append(...trimmed.map((part) => this.part(part, waiting)));
+    return row;
+  }
+
+  private part(part: ChatPart, waiting: boolean): Node {
+    if (part.kind === "text") return document.createTextNode(part.text);
+    if (part.kind === "change") return this.change(part.search, part.replace);
+    const holder = document.createElement("span");
+    holder.className = "chat-citation";
+    const target = part.heading === undefined ? part.note : `${part.note}#${part.heading}`;
+    const link = document.createElement("a");
+    link.className = "chat-cite";
+    link.href = "#";
+    link.textContent = target;
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      this.host.openLink(target);
+    });
+    const quote = document.createElement("q");
+    quote.className = "chat-quote";
+    quote.textContent = part.quote;
+    holder.append(link, quote);
+    if (!part.found && !waiting) {
+      const missing = document.createElement("span");
+      missing.className = "chat-missing";
+      missing.textContent = "Not found in note";
+      holder.append(missing);
+    }
+    return holder;
+  }
+
+  /** A change the answer suggests: what it replaces, what it puts there, and Apply. */
+  private change(search: string, replace: string): HTMLElement {
+    const block = document.createElement("div");
+    block.className = "chat-change";
+    block.setAttribute("role", "group");
+    block.setAttribute("aria-label", "Suggested change");
+    const kicker = document.createElement("div");
+    kicker.className = "chat-change-kicker";
+    kicker.textContent = "Suggested change";
+    const before = document.createElement("del");
+    before.className = "chat-change-before";
+    before.textContent = search;
+    const after = document.createElement("ins");
+    after.className = "chat-change-after";
+    after.textContent = replace;
+    block.append(kicker, before, after, this.button("Apply", () => this.apply(search, replace)));
+    return block;
   }
 
   private row(who: string, text: string): HTMLElement {

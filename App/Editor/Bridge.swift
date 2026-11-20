@@ -842,6 +842,19 @@ struct ChatDone: Codable, Equatable, Sendable {
     var chat: String
     var finish: AIFinishRow
     var leftOut: String?
+    /// The notes that went with the turn, by path, which the answer's quotes are checked against (M41.5).
+    var notes: [String]?
+}
+
+/// Save Chat as Note (M41.5): the chat to write into the notes folder.
+struct ChatSave: Codable, Equatable, Sendable {
+    var chat: String
+}
+
+/// The note a saved chat became, or why there is none.
+struct ChatSaved: Codable, Equatable, Sendable {
+    var title: String?
+    var problem: String?
 }
 
 struct Save: Codable, Equatable, Sendable {
@@ -997,6 +1010,7 @@ enum WebToNative: Equatable, Sendable {
     case chatList
     case chatOpen(ChatOpen)
     case chatAdd(ChatAdd)
+    case chatSave(ChatSave)
     case listSnapshots(ListSnapshots)
     case readEditorConfigs(ReadEditorConfigs)
     case readProjectFile(ReadProjectFile)
@@ -1473,6 +1487,7 @@ extension WebToNative: Codable {
             self = .chatList
         case "chatOpen": self = .chatOpen(try decodeStrict(ChatOpen.self, from: decoder, envelope: ["type"]))
         case "chatAdd": self = .chatAdd(try decodeStrict(ChatAdd.self, from: decoder, envelope: ["type"]))
+        case "chatSave": self = .chatSave(try decodeStrict(ChatSave.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
         case "readProjectFile": self = .readProjectFile(try decodeStrict(ReadProjectFile.self, from: decoder, envelope: ["type"]))
@@ -1555,6 +1570,7 @@ extension WebToNative: Codable {
         case .chatList: "chatList"
         case .chatOpen: "chatOpen"
         case .chatAdd: "chatAdd"
+        case .chatSave: "chatSave"
         case .listSnapshots: "listSnapshots"
         case .readEditorConfigs: "readEditorConfigs"
         case .readProjectFile: "readProjectFile"
@@ -1616,6 +1632,7 @@ extension WebToNative: Codable {
         case .chatSend(let payload): try payload.encode(to: encoder)
         case .chatOpen(let payload): try payload.encode(to: encoder)
         case .chatAdd(let payload): try payload.encode(to: encoder)
+        case .chatSave(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readProjectFile(let payload): try payload.encode(to: encoder)

@@ -568,6 +568,61 @@ body {
   font-weight: 600;
 }
 
+/* M41.5: a citation is a link and its quote, and a quote its note does not hold says so in words. */
+.chat-cite {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.chat-quote {
+  margin-left: 4px;
+  color: var(--secondary-label);
+}
+
+.chat-missing {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A suggested change, on the neutral surface the asking bar uses, with one hairline. */
+.chat-change {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--chosen);
+  white-space: pre-wrap;
+}
+
+.chat-change-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-change-before {
+  color: var(--secondary-label);
+}
+
+.chat-change-after {
+  text-decoration: none;
+}
+
+.chat-change > .chat-action {
+  justify-self: start;
+  color: var(--label);
+  font-weight: 600;
+}
+
 /* Claude's line before a turn leaves the Mac, drawn as the editor's bar is: a neutral surface and one hairline. */
 .chat-asking {
   margin: 10px 0 0;

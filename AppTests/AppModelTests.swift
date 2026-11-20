@@ -1313,7 +1313,7 @@ final class AppModelTests: XCTestCase {
             ChatAddition(path: "Gone.md", words: 0, notes: 0, keptOut: 0, problem: "Margin has no such note."),
             ChatAddition(path: "Empty/", words: 0, notes: 0, keptOut: 0, problem: "No notes are in Empty/."),
         ])
-        XCTAssertEqual(notes, [AIContextNote(title: "Harbour/Pier.md", text: "Forty metres.\n(protected)\n"), AIContextNote(title: "A.md", text: "alpha\n")])
+        XCTAssertEqual(notes, [AIContextNote(title: "Harbour/Pier.md", text: "Forty metres.\n(protected)\n", note: NoteID(relativePath: "Harbour/Pier.md")), AIContextNote(title: "A.md", text: "alpha\n", note: NoteID(relativePath: "A.md"))])
     }
 
     /// M41.4: with the open note taken off the list, a kept-out open note does not stop the turn,
@@ -1328,7 +1328,33 @@ final class AppModelTests: XCTestCase {
         let without = await model.chatPreparation(note: nil, adds: ["A.md"])
         XCTAssertEqual(open, NoteID(relativePath: "B.md"))
         XCTAssertEqual(withNote, .refused("This note says ai: false, so it stays out of AI."))
-        XCTAssertEqual(without, .ready([AIContextNote(title: "Project instructions", text: "Use metres.\n"), AIContextNote(title: "A.md", text: "alpha\n")]))
+        XCTAssertEqual(without, .ready([AIContextNote(title: "Project instructions", text: "Use metres.\n"), AIContextNote(title: "A.md", text: "alpha\n", note: NoteID(relativePath: "A.md"))]))
+    }
+
+    /// M41.5: Save Chat as Note writes the chat into the notes folder turn by turn, under its title,
+    /// and leaves the open note open.
+    func testSavingAChatWritesItAsANoteTurnByTurn() async throws {
+        await model.stopWatching()
+        let chat = Chat(id: UUID(), title: "How deep is the pier?", updated: Date(timeIntervalSince1970: 5_000), turns: [
+            ChatTurn(role: .user, text: "How deep is the pier?"),
+            ChatTurn(role: .assistant, text: "Four metres [[Pier#Depth]] \"four metres at the end\".\n\n- three at low tide", notes: ["Pier.md"]),
+        ])
+        let first = await model.saveChat(chat)
+        let second = await model.saveChat(chat)
+        XCTAssertEqual(first, ChatSaved(title: "How deep is the pier?"))
+        XCTAssertEqual(second, ChatSaved(title: "How deep is the pier? 2"))
+        XCTAssertEqual(try text("How deep is the pier?.md"), "# How deep is the pier?\n\n**You:**\n\nHow deep is the pier?\n\n**Margin:**\n\nFour metres [[Pier#Depth]] \"four metres at the end\".\n\n- three at low tide\n")
+        XCTAssertEqual(model.openNote?.relativePath, "B.md", "the open note stays open")
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md", "How deep is the pier? 2.md", "How deep is the pier?.md"])
+    }
+
+    func testAChatWithNoTurnsOrNoChatAtAllIsNotSaved() async throws {
+        await model.stopWatching()
+        let empty = await model.saveChat(Chat(id: UUID(), title: "Empty", updated: Date(), turns: []))
+        let missing = await model.saveChat(nil)
+        XCTAssertEqual(empty, ChatSaved(problem: "This chat has no turns to save yet."))
+        XCTAssertEqual(missing, ChatSaved(problem: "Margin could not find that chat."))
+        XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "B.md"])
     }
 
     /// M41.F5: a PDF template still in iCloud waits on its download, so an export reads it off the main actor.

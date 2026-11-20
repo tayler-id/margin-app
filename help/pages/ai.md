@@ -62,8 +62,13 @@ Above the field, Goes along lists what each question takes, the open note first,
 
 The open note goes along with each question, as it is when you ask, with [protected passages](#keep-a-passage-away-from-ai) sent as placeholders. A note kept out of AI sends nothing, and the pane says why. On this Mac, a question takes only the newest earlier turns that fit the on-device model beside the note, and a line under the answer says how many it left out. Claude gets every earlier turn. With Claude, each question waits under a line that names what goes, counts its words and estimates the cost, as for any [AI command](#see-what-a-run-will-send). Click Send or press ⌘↩ to send it, or Cancel to keep it.
 
+An answer names the notes it drew on, each as a link with a short quote. Click a link to open its note. When a note does not hold the quote, or the note did not go along with that question, Not found in note follows it, so check that claim yourself.
+
+When an answer suggests a change to the open note, it shows as a Suggested change, the old text struck through above the new. Click Apply to put it in the note as a proposal, where you [review it](#review-a-proposal) as you would any AI command's. If the note no longer holds the old text, the pane says so and nothing changes.
+
 - **Recent** lists your saved chats, newest first. Choose one to carry on with it.
 - **New** starts another chat.
+- **Save** writes the chat into your notes folder as a note named for it, each turn under You or Margin. The note you have open stays open.
 - **Close** takes the pane away. Esc in the field puts you back in the note and leaves the pane open.
 - Drag the pane's left edge to widen it.
 

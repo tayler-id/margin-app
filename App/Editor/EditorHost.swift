@@ -139,6 +139,7 @@ final class EditorContainerView: NSView {
     var onChatOpen: ((String) -> ChatOpened)?
     /// What each note or folder `@` picked would send, as the folder's rules let it (M41.4).
     var onChatAdd: ((ChatAdd) async -> ChatAdded)?
+    var onChatSave: ((String) async -> ChatSaved)?
     /// The page is about to go, or has gone, with whatever it was running.
     var onPageGone: (() -> Void)?
     /// The page asked for an AI run, or to stop one.
@@ -335,6 +336,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .chatAdd(let add):
                 let reply = await onChatAdd?(add) ?? ChatAdded(rows: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .chatSave(let save):
+                let reply = await onChatSave?(save.chat) ?? ChatSaved(problem: "Margin could not save that chat.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .listTasks:
                 let reply = await onListTasks?() ?? TaskList(notes: [], more: 0)
