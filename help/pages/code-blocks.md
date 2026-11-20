@@ -53,9 +53,9 @@ To see every form with what Tab gives, press ⇧⌘P and choose HTML and CSS Abb
 
 In the preview, each code block has a row above it with its language and a Copy button. Click Copy to put the block's text on the clipboard, as written. The button reads Copied for a moment. [Exports and print](export.md) leave this row out.
 
-## Indent code by .editorconfig
+## Format code with Prettier or .editorconfig
 
-If your project has `.editorconfig` files, Margin can indent code blocks the way they say.
+Format Code Blocks writes a block's code the way your project says. A block in a language Prettier formats goes through Prettier. Any other block is indented by your `.editorconfig` files.
 
 1. Put the caret in a code block, or outside every block to format them all.
 2. Press ⇧⌘P and choose Format Code Blocks.
@@ -67,7 +67,13 @@ Margin reads each `.editorconfig` from the note's folder upward, and stops at on
 | `indent_style`, `indent_size`, `tab_width` | Rewrites each line's indent as tabs or spaces |
 | `trim_trailing_whitespace` | Removes spaces and tabs at the ends of lines |
 
-The notice says "Formatted the code block by .editorconfig.", or that no `.editorconfig` applies. One ⌘Z undoes it. Format Code Blocks changes only indents and line ends, not the code itself.
+The notice says "Formatted the code block by .editorconfig.", or that no `.editorconfig` applies. One ⌘Z undoes it.
+
+### Prettier
+
+For JavaScript, TypeScript, JSON, CSS, SCSS, Less, YAML, HTML, Vue, Markdown and GraphQL blocks, Margin runs Prettier 3.9.10 on your Mac, and it rewrites the code itself, not only its indents. It reads your Prettier settings as Prettier does: the nearest folder above the note with a `.prettierrc`, `.prettierrc.json`, `.prettierrc.yaml` or `.yml`, or a `package.json` or `package.yaml` with a `prettier` key, with that config's `overrides` matched against a file named for the block. Your `.editorconfig`'s indent, line width and quote style apply under the Prettier config, as in Prettier. With no config at all, Prettier's defaults apply.
+
+Margin never runs a script config such as `prettier.config.js`, and does not read `.prettierrc.json5` or `.prettierrc.toml`. With one of those, the block is indented by `.editorconfig` alone and the notice says why. If Prettier cannot read the code, the block stays as it was and the notice gives Prettier's reason. A block in a list or a quote keeps its indent or its `>` marks. The note keeps its own line endings.
 
 ## Paste code from a chat or a developer tool
 

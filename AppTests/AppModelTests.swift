@@ -1331,6 +1331,17 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(without, .ready([AIContextNote(title: "Project instructions", text: "Use metres.\n"), AIContextNote(title: "A.md", text: "alpha\n", note: NoteID(relativePath: "A.md"))]))
     }
 
+    /// M24.52 and M24.521: Format Code Blocks gets the .editorconfig files and the nearest Prettier config for a listed note, and none for another.
+    func testFormatConfigsCarryTheNearestPrettierConfig() async throws {
+        await model.stopWatching()
+        try Data("[*]\nindent_size = 2\n".utf8).write(to: root.appendingPathComponent(".editorconfig"))
+        try Data("semi: false\n".utf8).write(to: root.appendingPathComponent(".prettierrc"))
+        let found = model.editorConfigs(for: NoteID(relativePath: "A.md"))
+        XCTAssertEqual(found.files.first, FoundEditorConfig(text: "[*]\nindent_size = 2\n", folder: ""))
+        XCTAssertEqual(found.prettier, FoundPrettierConfig(name: ".prettierrc", text: "semi: false\n", folder: ""))
+        XCTAssertEqual(model.editorConfigs(for: NoteID(relativePath: "Gone.md")), EditorConfigs(files: []))
+    }
+
     /// M41.5: Save Chat as Note writes the chat into the notes folder turn by turn, under its title,
     /// and leaves the open note open.
     func testSavingAChatWritesItAsANoteTurnByTurn() async throws {

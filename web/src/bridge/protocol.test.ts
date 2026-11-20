@@ -254,10 +254,13 @@ describe("bridge fixtures", () => {
     expect(decodeProjectFile(fixture("replies/readProjectFile.json"))).toEqual({ text: "type: object\nrequired: [title]\n" });
     expect(decodeProjectFile(fixture("replies/readProjectFile-missing.json"))).toEqual({ missing: true });
     expect(decodeProjectFile(fixture("replies/readProjectFile-refused.json"))).toEqual({ problem: "Margin reads only files inside the notes folder." });
-    expect(decodeEditorConfigs(fixture("replies/readEditorConfigs.json"))).toEqual([
+    expect(decodeEditorConfigs(fixture("replies/readEditorConfigs.json"))).toEqual({
+      files: [
       { text: "[*.go]\nindent_style = tab\n", folder: "" },
       { text: "root = true\n[*]\nindent_size = 2\n", folder: "Notes/Trip" },
-    ]);
+    ],
+      prettier: { name: ".prettierrc", text: "semi: false\n", folder: "Trip" },
+    });
     expect(decodeSnapshotList(fixture("replies/listSnapshots.json"))).toEqual([
       { name: "2026-11-13 10.42.00.md", at: "2026-11-13T10:42:00Z" },
       { name: "2026-11-12 18.03.00.md", at: "2026-11-12T18:03:00Z" },

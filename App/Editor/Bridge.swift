@@ -407,9 +407,19 @@ struct FoundEditorConfig: Codable, Equatable, Sendable {
     var folder: String
 }
 
-/// The reply to readEditorConfigs, nearest first.
+/// The nearest Prettier config (M24.521): its file name, its text unless it is a script Margin does
+/// not run, the note's folder as a path from the config's folder, and why Margin could not read it.
+struct FoundPrettierConfig: Codable, Equatable, Sendable {
+    var name: String
+    var text: String
+    var folder: String
+    var problem: String?
+}
+
+/// The reply to readEditorConfigs, nearest first, with the nearest Prettier config.
 struct EditorConfigs: Codable, Equatable, Sendable {
     var files: [FoundEditorConfig]
+    var prettier: FoundPrettierConfig?
 }
 
 /// The nearest .vale.ini (M24.531): its text, and the note's path from its folder.

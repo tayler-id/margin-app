@@ -138,13 +138,8 @@ function whole(text: string | undefined): number | undefined {
   return text !== undefined && /^\d+$/.test(text) && Number(text) > 0 ? Number(text) : undefined;
 }
 
-/**
- * The conventions for `fileName` in the note's folder. `files` run from the note's folder upward and
- * stop after one that says root = true. The farthest is read first, so the nearest file's pairs win,
- * and within a file a later section wins. A value the spec does not allow, unset among them, counts
- * as never set.
- */
-export function codeConventions(files: readonly FoundConfig[], fileName: string): Conventions {
+/** Every pair the files give `fileName` in the note's folder, the nearest file's winning, as M24.52 reads them. Prettier reads these too (M24.521). */
+export function editorPairs(files: readonly FoundConfig[], fileName: string): Record<string, string> {
   const read: { file: EditorConfigFile; folder: string }[] = [];
   for (const found of files) {
     const file = parseEditorConfig(found.text);
@@ -156,6 +151,17 @@ export function codeConventions(files: readonly FoundConfig[], fileName: string)
     const path = folder === "" ? fileName : `${folder}/${fileName}`;
     for (const section of file.sections) if (globMatches(section.glob, path)) Object.assign(pairs, section.pairs);
   }
+  return pairs;
+}
+
+/**
+ * The conventions for `fileName` in the note's folder. `files` run from the note's folder upward and
+ * stop after one that says root = true. The farthest is read first, so the nearest file's pairs win,
+ * and within a file a later section wins. A value the spec does not allow, unset among them, counts
+ * as never set.
+ */
+export function codeConventions(files: readonly FoundConfig[], fileName: string): Conventions {
+  const pairs = editorPairs(files, fileName);
   const conventions: Conventions = {};
   const style = pairs.indent_style;
   if (style === "tab" || style === "space") conventions.style = style;
@@ -235,10 +241,23 @@ const quoteMark = /^ {0,3}> ?/;
  * marks counted as spaces. Null when a line lacks those quote marks.
  */
 export function formatBody(open: string, body: readonly string[], conventions: Conventions): string[] | null {
+  const split = splitBody(open, body);
+  if (split === null) return null;
+  return reindent(split.code, conventions).map((line, at) => (split.prefixes[at] ?? "") + line);
+}
+
+/**
+ * A block's lines apart from what stands before each: the quote marks the opening fence has, then up
+ * to as many spaces as stand before its fence, list marks counted as spaces. `lead` is the whole of
+ * that for a line of code. Null when a line lacks those quote marks.
+ */
+export function splitBody(open: string, body: readonly string[]): { prefixes: string[]; code: string[]; lead: string } | null {
   let rest = open;
   let quotes = 0;
+  let marks = "";
   for (let mark = quoteMark.exec(rest); mark; mark = quoteMark.exec(rest)) {
     quotes += 1;
+    marks += mark[0];
     rest = rest.slice(mark[0].length);
   }
   const before = /^((?:[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+)*[ \t]*)(?:`{3,}|~{3,})/.exec(rest);
@@ -259,5 +278,5 @@ export function formatBody(open: string, body: readonly string[], conventions: C
     prefixes.push(prefix + spaces);
     code.push(text.slice(spaces.length));
   }
-  return reindent(code, conventions).map((line, at) => (prefixes[at] ?? "") + line);
+  return { prefixes, code, lead: marks + " ".repeat(indent) };
 }

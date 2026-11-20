@@ -2865,7 +2865,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// The .editorconfig files that apply to a listed note's folder, nearest first (M24.52).
     func editorConfigs(for id: NoteID) -> EditorConfigs {
         guard let store, notes.contains(where: { $0.id == id }) else { return EditorConfigs(files: []) }
-        return EditorConfigs(files: EditorConfigLookup.find(from: store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent()))
+        let folder = store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent()
+        return EditorConfigs(files: EditorConfigLookup.find(from: folder), prettier: PrettierConfigLookup.find(from: folder))
     }
 
     /// Layouts… (M24.60): the folder's saved layouts by name, each with its count of tabs and its mode.

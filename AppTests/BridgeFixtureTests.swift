@@ -218,7 +218,7 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/listBackupNotes-unknown.json", decodesTo: BackupNotes(problem: "Margin has no such backup."))
         try assertFixture("replies/restoreFromBackup.json", decodesTo: BackupRestored(said: "Restored Gone.md.", failed: false))
         try assertFixture("replies/restoreFromBackup-failed.json", decodesTo: BackupRestored(said: "Margin has no such backup.", failed: true))
-        try assertFixture("replies/readEditorConfigs.json", decodesTo: EditorConfigs(files: [FoundEditorConfig(text: "[*.go]\nindent_style = tab\n", folder: ""), FoundEditorConfig(text: "root = true\n[*]\nindent_size = 2\n", folder: "Notes/Trip")]))
+        try assertFixture("replies/readEditorConfigs.json", decodesTo: EditorConfigs(files: [FoundEditorConfig(text: "[*.go]\nindent_style = tab\n", folder: ""), FoundEditorConfig(text: "root = true\n[*]\nindent_size = 2\n", folder: "Notes/Trip")], prettier: FoundPrettierConfig(name: ".prettierrc", text: "semi: false\n", folder: "Trip")))
         try assertFixture("replies/readProjectFile.json", decodesTo: ProjectFile(text: "type: object\nrequired: [title]\n"))
         try assertFixture("replies/readProjectFile-missing.json", decodesTo: ProjectFile(missing: true))
         try assertFixture("replies/readProjectFile-refused.json", decodesTo: ProjectFile(problem: "Margin reads only files inside the notes folder."))

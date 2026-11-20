@@ -1,4 +1,5 @@
 import type { FoundConfig } from "../editor/editorconfig";
+import type { FoundPrettierConfig } from "../editor/prettier";
 import type { ProjectFile } from "../editor/frontmatter-check";
 import type { ValeFiles } from "../editor/style-check";
 import type { PropertyValue } from "../bases/properties";
@@ -1154,10 +1155,16 @@ export interface SnapshotItem {
 }
 
 /** The reply to readEditorConfigs: each .editorconfig from the note's folder upward, nearest first (M24.52). */
-export function decodeEditorConfigs(json: unknown): FoundConfig[] {
+/** The reply to readEditorConfigs: each .editorconfig nearest first, and the nearest Prettier config, or null (M24.521). */
+export function decodeEditorConfigs(json: unknown): { files: FoundConfig[]; prettier: FoundPrettierConfig | null } {
   if (!isFields(json)) throw new BridgeError("readEditorConfigs reply must be an object");
   const r = new Reader(json, "readEditorConfigs reply");
-  return r.done({ files: r.objects("files", (file) => ({ text: file.string("text"), folder: file.string("folder") })) }).files;
+  const files = r.objects("files", (file) => file.done({ text: file.string("text"), folder: file.string("folder") }));
+  if (!r.has("prettier")) return r.done({ files, prettier: null });
+  const found = r.object("prettier");
+  const prettier: FoundPrettierConfig = { name: found.string("name"), text: found.string("text"), folder: found.string("folder") };
+  if (found.has("problem")) prettier.problem = found.string("problem");
+  return r.done({ files, prettier: found.done(prettier) });
 }
 
 export interface LayoutEntry {

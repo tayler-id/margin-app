@@ -11,18 +11,18 @@ const files = [
 const id = "Trip/Code.md";
 const text = ["# Code", "", "```py", "def f():", "\treturn 1  ", "```", "", "Some words.", "", "- ```go", "  func f() {", "      return", "  }", "  ```", ""].join("\n");
 
-async function open(page: Page, caret: number, found: unknown[] = files): Promise<void> {
+async function open(page: Page, caret: number, found: unknown[] = files, prettier?: unknown, note = text): Promise<void> {
   await openEditorPage(page);
-  await page.evaluate((list) => {
+  await page.evaluate(({ list, nearest }) => {
     const margin = (window as unknown as { webkit: { messageHandlers: { margin: { postMessage(message: { type: string }): unknown } } } }).webkit.messageHandlers.margin;
     const previous = margin.postMessage;
     margin.postMessage = (message) => {
       if (message.type !== "readEditorConfigs") return previous(message);
       (window as unknown as { __sent: unknown[] }).__sent.push(message);
-      return Promise.resolve({ files: list });
+      return Promise.resolve(nearest === undefined ? { files: list } : { files: list, prettier: nearest });
     };
-  }, found);
-  await receive(page, { type: "openDocument", id, epoch: 1, text, profile: "all", selection: { anchor: caret, head: caret } });
+  }, { list: found, nearest: prettier });
+  await receive(page, { type: "openDocument", id, epoch: 1, text: note, profile: "all", selection: { anchor: caret, head: caret } });
   await page.locator(".cm-content").focus();
 }
 
@@ -59,4 +59,24 @@ test("with no .editorconfig the note is left alone and a notice says so", async 
   await run(page);
   await expect(page.locator(".toast")).toHaveText("No .editorconfig applies to this note.");
   expect(await receive(page, { type: "flush" })).toBeNull();
+});
+
+// M24.521: a block in a language Prettier formats goes through Prettier, by the project's config.
+test("a TypeScript block is written by Prettier with the project's .prettierrc, in one undo step", async ({ page }) => {
+  const note = ["# Code", "", "```ts", "const trip = {pier:'north',length:40}", "```", ""].join("\n");
+  await open(page, note.indexOf("const"), [], { name: ".prettierrc", text: "semi: false\nsingleQuote: false\n", folder: "Trip" }, note);
+  await run(page);
+  await expect(page.locator(".toast")).toHaveText("Formatted the code block with Prettier.");
+  expect(await noteText(page)).toBe(note.replace("const trip = {pier:'north',length:40}", 'const trip = { pier: "north", length: 40 }'));
+  await page.locator(".cm-content").focus();
+  await page.keyboard.press("Meta+z");
+  expect(await noteText(page)).toBe(note);
+});
+
+test("a config Margin does not run leaves the block to .editorconfig, and the notice says so", async ({ page }) => {
+  const note = ["# Code", "", "```js", "if (a) {", "\tb()  ", "}", "```", ""].join("\n");
+  await open(page, note.indexOf("if"), files, { name: "prettier.config.js", text: "", folder: "" }, note);
+  await run(page);
+  await expect(page.locator(".toast")).toHaveText("Margin does not run prettier.config.js. Formatted the code block by .editorconfig.");
+  expect(await noteText(page)).toBe(note.replace("\tb()  ", "  b()"));
 });
