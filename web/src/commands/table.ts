@@ -101,6 +101,7 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.compareFlavors" as CommandId, title: "Compare flavors", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.startPresentation" as CommandId, title: "Start Presentation", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.imageText" as CommandId, title: "Alt text and caption…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "editor.recognizeText" as CommandId, title: "Recognize Text", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.renameHeading" as CommandId, title: "Rename heading…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.moveSection" as CommandId, title: "Move Section to New Note…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.promoteSection" as CommandId, title: "Promote Section", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },

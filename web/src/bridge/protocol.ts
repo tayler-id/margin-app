@@ -348,6 +348,8 @@ export type WebToNative =
   | { type: "chatAdd"; paths: string[] }
   /** Save Chat as Note (M41.5): native writes the chat's saved turns as a note. */
   | { type: "chatSave"; chat: string }
+  /** Recognize Text (M41.6): the image or PDF the note links at the caret, by the path its link names. */
+  | { type: "recognizeText"; id: NoteId; path: string }
   /** Answered with the newest chats, and one chat's turns. */
   | { type: "chatList" }
   | { type: "chatOpen"; chat: string }
@@ -875,6 +877,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, paths: r.strings("paths") });
     case "chatSave":
       return r.done({ type, chat: r.string("chat") });
+    case "recognizeText":
+      return r.done({ type, id: r.string("id"), path: r.string("path") });
     case "chatList":
       return r.done({ type });
     case "chatOpen":
@@ -1537,6 +1541,15 @@ export function decodeChatOpened(json: unknown): ChatTurn[] {
   if (!isFields(json)) throw new BridgeError("chatOpen reply must be an object");
   const r = new Reader(json, "chatOpen reply");
   return r.done({ turns: r.objects("turns", (turn) => turn.done({ role: turn.oneOf("role", chatRoles), text: turn.string("text"), ...(turn.has("notes") ? { notes: turn.strings("notes") } : {}) })) }).turns;
+}
+
+/** The reply to recognizeText (M41.6): what it read, as Markdown, or why it read nothing. */
+export type TextRecognized = { markdown: string } | { problem: string };
+
+export function decodeTextRecognized(json: unknown): TextRecognized {
+  if (!isFields(json)) throw new BridgeError("recognizeText reply must be an object");
+  const r = new Reader(json, "recognizeText reply");
+  return r.has("problem") ? r.done({ problem: r.string("problem") }) : r.done({ markdown: r.string("markdown") });
 }
 
 /** The reply to chatSave (M41.5): the note the chat became, or why there is none. */

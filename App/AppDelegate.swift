@@ -1066,6 +1066,7 @@ import OSLog
         editor.onChatList = { ChatList(chats: chatStore.recent(limit: 20).map { ChatEntry(id: $0.id.uuidString, title: $0.title) }) }
         editor.onChatOpen = { id in ChatOpened(turns: UUID(uuidString: id).flatMap { try? chatStore.load($0) }?.turns ?? []) }
         editor.onChatAdd = { [model] add in ChatAdded(rows: await model.chatAdditions(add.paths).rows) }
+        editor.onRecognizeText = { [model] request in await model.recognizeText(note: request.id, path: request.path) }
         editor.onChatSave = { [model] id in await model.saveChat(UUID(uuidString: id).flatMap { try? chatStore.load($0) }) }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in

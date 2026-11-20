@@ -1331,6 +1331,46 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(without, .ready([AIContextNote(title: "Project instructions", text: "Use metres.\n"), AIContextNote(title: "A.md", text: "alpha\n", note: NoteID(relativePath: "A.md"))]))
     }
 
+    /// M41.6: an image of a sentence drawn as a scan shows it, saved as a PNG under the notes folder.
+    private func drawnScan(_ path: String, _ words: String) throws {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 1400, height: 300, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 1400, height: 300))
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        (words as NSString).draw(at: NSPoint(x: 60, y: 200), withAttributes: [.font: NSFont.systemFont(ofSize: 30), .foregroundColor: NSColor.black])
+        (words as NSString).draw(at: NSPoint(x: 60, y: 120), withAttributes: [.font: NSFont.systemFont(ofSize: 30), .foregroundColor: NSColor.black])
+        NSGraphicsContext.current = nil
+        let file = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try XCTUnwrap(NSBitmapImageRep(cgImage: try XCTUnwrap(context.makeImage())).representation(using: .png, properties: [:])).write(to: file)
+    }
+
+    func testRecognizeTextReadsTheImageANoteLinksBesideIt() async throws {
+        await model.stopWatching()
+        try drawnScan("attachments/Pier scan.png", "The pier runs forty metres from the wall.")
+        let read = await model.recognizeText(note: NoteID(relativePath: "A.md"), path: "attachments/Pier%20scan.png")
+        // Vision reads the first of the two lines as the title, which Recognize Text writes in bold.
+        XCTAssertEqual(read, TextRecognized(markdown: "**The pier runs forty metres from the wall.**\n\nThe pier runs forty metres from the wall."))
+    }
+
+    func testRecognizeTextReadsOnlyImagesAndPDFsInTheNotesFolderThatAreHere() async throws {
+        await model.stopWatching()
+        try drawnScan("Pier.png", "The pier runs forty metres from the wall.")
+        let outside = await model.recognizeText(note: NoteID(relativePath: "A.md"), path: "../Pier.png")
+        let note = await model.recognizeText(note: NoteID(relativePath: "A.md"), path: "B.md")
+        let missing = await model.recognizeText(note: NoteID(relativePath: "A.md"), path: "attachments/Gone.png")
+        XCTAssertEqual(outside, TextRecognized(problem: "Recognize Text reads only files in the notes folder."))
+        XCTAssertEqual(note, TextRecognized(problem: "Recognize Text reads images and PDFs."))
+        XCTAssertEqual(missing, TextRecognized(problem: "Margin has no file at attachments/Gone.png."))
+        let held = root.appendingPathComponent("Pier.png").standardizedFileURL.path
+        model.isDataless = { $0.standardizedFileURL.path == held }
+        let asked = LockedList<String>()
+        model.startDownload = { asked.append($0.lastPathComponent) }
+        let downloading = await model.recognizeText(note: NoteID(relativePath: "A.md"), path: "Pier.png")
+        XCTAssertEqual(downloading, TextRecognized(problem: "Pier.png is still downloading from iCloud."))
+        XCTAssertEqual(asked.items, ["Pier.png"])
+    }
+
     /// M24.52 and M24.521: Format Code Blocks gets the .editorconfig files and the nearest Prettier config for a listed note, and none for another.
     func testFormatConfigsCarryTheNearestPrettierConfig() async throws {
         await model.stopWatching()

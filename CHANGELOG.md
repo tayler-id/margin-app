@@ -6,6 +6,7 @@ Each version Margin has published, newest first. Margin 0.1.6 and later offer ea
 
 ### New
 
+- **Read the text in an image or a scanned PDF.** Recognize Text reads an image in the note, or each page of a PDF it links, on your Mac, and puts the words below it as a proposal, with lists and tables kept. See [Images](images.md#read-the-text-in-an-image-or-a-scanned-pdf).
 - **Format code blocks with Prettier.** Format Code Blocks now runs Prettier on JavaScript, TypeScript, JSON, CSS, YAML, HTML, Markdown and GraphQL blocks, with your project's Prettier settings and `.editorconfig`. Other blocks are indented by `.editorconfig` as before. See [Code blocks](code-blocks.md#format-code-with-prettier-or-editorconfig).
 - **Chat answers you can check and use.** A chat answer's quotes link to their notes, and one a note does not hold says Not found in note. A change it suggests to the open note shows with Apply, which puts it in as a proposal. Save writes the chat as a note. See [AI in a note](ai.md#chat-about-a-note).
 - **New Tab is a blank note.** ⌘T opens a new tab with a new, empty note, ready to type in. If you go to another note without typing anything, Margin moves the empty note to the Trash. See [Tabs and layouts](tabs-and-layouts.md).

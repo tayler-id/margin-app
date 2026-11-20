@@ -362,6 +362,20 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(reply as? [String: Any])["title"] as? String, "How deep is the harbour?")
     }
 
+    /// Recognize Text (M41.6): the page names the note and the path, and native's answer goes back as it is.
+    func testRecognizeTextHandsTheNoteAndPathToTheApp() async throws {
+        let host = host()
+        var asked: [RecognizeTextRequest] = []
+        host.onRecognizeText = { request in
+            asked.append(request)
+            return TextRecognized(markdown: "- Check the lamps")
+        }
+        let (reply, error) = await host.receive(["type": "recognizeText", "id": "Trip/Pier.md", "path": "Pier.png"])
+        XCTAssertNil(error)
+        XCTAssertEqual(asked, [RecognizeTextRequest(id: NoteID(relativePath: "Trip/Pier.md"), path: "Pier.png")])
+        XCTAssertEqual(try XCTUnwrap(reply as? [String: Any])["markdown"] as? String, "- Check the lamps")
+    }
+
     /// A snippet that prints `$CLIPBOARD` asks for it (M18.3). No test here reads the Mac's own clipboard.
     func testReadClipboardAnswersWithTheTextTheAppGives() async throws {
         let host = host()

@@ -44,6 +44,17 @@ If the caret is not on an image with a path, Margin says "Put the caret on an im
 
 To number figures, such as "Figure 1", see [Read the preview](preview.md#number-figures-equations-and-tables).
 
+## Read the text in an image or a scanned PDF
+
+Recognize Text reads the words in an image, or in each page of a PDF your note links, on your Mac. Nothing leaves it, and it needs no AI setting.
+
+1. Put the caret on an image, or on a line that links a PDF.
+2. Press ⇧⌘P and choose Recognize Text.
+
+The text lands below that line as a proposal, so you accept or reject it before the note changes. Paragraphs come in as paragraphs, a list as a list and a table as a Markdown table. A title comes in bold. A PDF page that holds its own text is read as it is, and a scanned page is read from its image, each page under its number. Margin reads the first 50 pages of a long PDF.
+
+It reads images and PDFs in your notes folder, and says so when a file is missing or still downloading from iCloud.
+
 ## Show images from the web
 
 Margin shows images from web addresses in the editor and the preview while Load remote images is on in [Settings](settings.md#editor), which it is at first. Turn it off, and Margin [loads no image from the web](privacy.md#when-margin-goes-online), in the editor, the preview or an export.

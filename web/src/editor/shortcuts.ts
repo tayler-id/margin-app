@@ -15,6 +15,7 @@ import { demoteSection, promoteSection } from "./section-levels";
 import { continueList } from "./lists";
 import { showFlavors } from "./flavor-list";
 import { editImageText } from "./image-text";
+import { recognizeText } from "./recognize";
 import { showLineBreaks } from "./line-ends";
 import { closeOutline, openOutline } from "./outline";
 import { showCheatSheet } from "./cheat-sheet";
@@ -175,6 +176,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.lineBreaks": { run: showLineBreaks },
   "editor.compareFlavors": { run: showFlavors },
   "editor.imageText": { run: editImageText },
+  "editor.recognizeText": { run: recognizeText },
   "editor.closeFind": { run: (view) => leaveSnippet(view) || closeFind(view) || clearReferences(view) || closeOutline(view) || closePopover(view), preventDefault: false },
   "editor.copyAnswer": { run: copyAnswer },
   "calc.copyUnformattedAnswer": { run: copyUnformattedAnswer },

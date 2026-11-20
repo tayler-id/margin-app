@@ -1000,6 +1000,31 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return .ready(context + (await chatAdditions(adds).notes))
     }
 
+    /// The kinds of file Recognize Text reads, by extension.
+    static let recognizable: Set<String> = ["png", "jpg", "jpeg", "heic", "heif", "gif", "tif", "tiff", "bmp", "webp", "pdf"]
+
+    /// Recognize Text (M41.6): the image or PDF a note links, by the path its link names from the
+    /// note's folder, read on this Mac off the main actor. A file outside the notes folder, of another
+    /// kind, missing, or still in iCloud is not read, and the last starts its download.
+    func recognizeText(note id: NoteID, path: String) async -> TextRecognized {
+        guard let store, notes.contains(where: { $0.id == id }) else { return TextRecognized(problem: "Margin could not find that note.") }
+        let named = path.removingPercentEncoding ?? path
+        let folder = store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent()
+        let file = folder.appendingPathComponent(named).standardizedFileURL
+        let root = store.root.standardizedFileURL.resolvingSymlinksInPath().path
+        guard file.resolvingSymlinksInPath().path.hasPrefix(root + "/") else { return TextRecognized(problem: "Recognize Text reads only files in the notes folder.") }
+        guard Self.recognizable.contains(file.pathExtension.lowercased()) else { return TextRecognized(problem: "Recognize Text reads images and PDFs.") }
+        guard FileManager.default.fileExists(atPath: file.path) else { return TextRecognized(problem: "Margin has no file at \(named).") }
+        guard ICloudFile(isDataless: isDataless, startDownload: startDownload).isHere(file) else { return TextRecognized(problem: "\(file.lastPathComponent) is still downloading from iCloud.") }
+        do {
+            let markdown = try await Task.detached(priority: .userInitiated) { try await RecognizeText.read(file) }.value
+            return markdown.isEmpty ? TextRecognized(problem: "Margin found no text in \(file.lastPathComponent).") : TextRecognized(markdown: markdown)
+        } catch {
+            log.error("could not read text in \(file.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public)")
+            return TextRecognized(problem: error.localizedDescription)
+        }
+    }
+
     /// Save Chat as Note (M41.5): the chat as a note in the scoped folder, named for the chat and
     /// numbered when the name is taken, each turn under who wrote it. The open note stays open.
     func saveChat(_ chat: Chat?) async -> ChatSaved {

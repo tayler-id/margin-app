@@ -856,6 +856,18 @@ struct ChatDone: Codable, Equatable, Sendable {
     var notes: [String]?
 }
 
+/// Recognize Text (M41.6): the image or PDF the note links at the caret, by the path the link names.
+struct RecognizeTextRequest: Codable, Equatable, Sendable {
+    var id: NoteID
+    var path: String
+}
+
+/// What Recognize Text read, as Markdown, or why it read nothing.
+struct TextRecognized: Codable, Equatable, Sendable {
+    var markdown: String?
+    var problem: String?
+}
+
 /// Save Chat as Note (M41.5): the chat to write into the notes folder.
 struct ChatSave: Codable, Equatable, Sendable {
     var chat: String
@@ -1021,6 +1033,7 @@ enum WebToNative: Equatable, Sendable {
     case chatOpen(ChatOpen)
     case chatAdd(ChatAdd)
     case chatSave(ChatSave)
+    case recognizeText(RecognizeTextRequest)
     case listSnapshots(ListSnapshots)
     case readEditorConfigs(ReadEditorConfigs)
     case readProjectFile(ReadProjectFile)
@@ -1498,6 +1511,7 @@ extension WebToNative: Codable {
         case "chatOpen": self = .chatOpen(try decodeStrict(ChatOpen.self, from: decoder, envelope: ["type"]))
         case "chatAdd": self = .chatAdd(try decodeStrict(ChatAdd.self, from: decoder, envelope: ["type"]))
         case "chatSave": self = .chatSave(try decodeStrict(ChatSave.self, from: decoder, envelope: ["type"]))
+        case "recognizeText": self = .recognizeText(try decodeStrict(RecognizeTextRequest.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
         case "readProjectFile": self = .readProjectFile(try decodeStrict(ReadProjectFile.self, from: decoder, envelope: ["type"]))
@@ -1581,6 +1595,7 @@ extension WebToNative: Codable {
         case .chatOpen: "chatOpen"
         case .chatAdd: "chatAdd"
         case .chatSave: "chatSave"
+        case .recognizeText: "recognizeText"
         case .listSnapshots: "listSnapshots"
         case .readEditorConfigs: "readEditorConfigs"
         case .readProjectFile: "readProjectFile"
@@ -1643,6 +1658,7 @@ extension WebToNative: Codable {
         case .chatOpen(let payload): try payload.encode(to: encoder)
         case .chatAdd(let payload): try payload.encode(to: encoder)
         case .chatSave(let payload): try payload.encode(to: encoder)
+        case .recognizeText(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readProjectFile(let payload): try payload.encode(to: encoder)

@@ -247,6 +247,7 @@ These commands are in the palette and have no key until you give them one. Use t
 | Copy with Answers | `calc.copyWithAnswers` |
 | Insert Answer | `calc.insertAnswer` |
 | Alt text and caption… | `editor.imageText` |
+| Recognize Text | `editor.recognizeText` |
 | Rename heading… | `editor.renameHeading` |
 | Move Section to New Note… | `editor.moveSection` |
 | Promote Section | `editor.promoteSection` |

@@ -5,7 +5,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, TargetProblem, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodeChatAdded, decodeChatList, decodeChatOpened, decodeChatSaved, decodePageLayout, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
+  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, TargetProblem, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodeChatAdded, decodeChatList, decodeChatOpened, decodeChatSaved, decodeTextRecognized, decodePageLayout, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
   decodeMacroSaved,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
@@ -167,6 +167,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   chatList: { type: "chatList" },
   chatOpen: { type: "chatOpen", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11" },
   chatSave: { type: "chatSave", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11" },
+  recognizeText: { type: "recognizeText", id: "Trip/Pier.md", path: "attachments/Pier%20scan.png" },
   caretSection: { type: "caretSection", id: "Journal/Café.md", text: "## Packing\n\nTwo bags and the map from the café.\n" },
   exportSection: { type: "exportSection", id: "Plan.md", text: "# Light\n\nBright ![](img/p.png).\n", bundle: { title: "Light", text: "# Light\n\nBright ![](attachments/p.png).\n", images: [{ path: "img/p.png", name: "p.png" }] } },
   readClipboard: { type: "readClipboard" },
@@ -245,6 +246,8 @@ describe("bridge fixtures", () => {
     expect(decodeChatList(fixture("replies/chatList.json"))).toEqual([{ id: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", title: "How deep is the harbour?" }]);
     expect(decodeChatOpened(fixture("replies/chatOpen.json"))).toEqual([{ role: "user", text: "How deep is the harbour?" }, { role: "assistant", text: "Four metres.", notes: ["Harbour/Pier.md"] }]);
     expect(decodeChatSaved(fixture("replies/chatSave.json"))).toEqual({ title: "How deep is the harbour?" });
+    expect(decodeTextRecognized(fixture("replies/recognizeText.json"))).toEqual({ markdown: "**Harbour notes**\n\n- Check the lamps\n- Count the posts" });
+    expect(decodeTextRecognized(fixture("replies/recognizeText-problem.json"))).toEqual({ problem: "Recognize Text reads images and PDFs." });
     expect(decodeChatSaved(fixture("replies/chatSave-problem.json"))).toEqual({ problem: "This chat has no turns to save yet." });
     expect(decodePageLayout(fixture("replies/loadLayout.json"))).toEqual({ tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md" });
     expect(decodePageLayout(fixture("replies/loadLayout-problem.json"))).toEqual({ problem: "No layout is saved as Writing." });
@@ -313,7 +316,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "recognizeText", "recognizeText-problem", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "writeNote", "writeNote-refused"]);
   });
 });
 
