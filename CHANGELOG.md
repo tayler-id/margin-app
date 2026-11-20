@@ -2,13 +2,18 @@
 
 Each version Margin has published, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
 
+## 0.1.10, 2026-11-20
+
+### New
+
+- **New Tab is a blank note.** ⌘T opens a new tab with a new, empty note, ready to type in. If you go to another note without typing anything, Margin moves the empty note to the Trash. See [Tabs and layouts](tabs-and-layouts.md).
+
 ## 0.1.9, 2026-11-18
 
 ### New
 
 - **Related notes.** With Find by meaning on, a Related list under the note list shows the five notes closest in meaning to the section you are writing in, each with its closest passage. Click one to open it, or click Link to put a link to it after the caret. It runs on your Mac and works with AI off. See [AI across notes](ai-across-notes.md#related-notes).
 - **Chat about a note.** Press ⌘J and choose Ask in Chat. A pane opens beside the note, and each question takes the note along as it is when you ask, with the earlier turns. Type @ to add another note or a folder to what goes along. Recent lists your saved chats. See [AI in a note](ai.md#chat-about-a-note).
-- **New Tab is a blank note.** ⌘T opens a new tab with a new, empty note, ready to type in. If you go to another note without typing anything, Margin moves the empty note to the Trash. See [Tabs and layouts](tabs-and-layouts.md).
 
 ### Fixed
 
