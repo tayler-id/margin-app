@@ -67,6 +67,7 @@ final class BridgeFixtureTests: XCTestCase {
             "calcDefinitions": .calcDefinitions(CalcDefinitions(text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n")),
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
             "renderNote": .renderNote(RenderNote(id: NoteID(relativePath: "Projects/Plan.md"), text: "# Plan\n\nSee [[Draft]].\n")),
+            "taggedDocument": .taggedDocument(TaggedDocumentRequest(id: NoteID(relativePath: "Projects/Plan.md"), text: "# Plan\n", css: "h1 { color: #123456; }")),
             "formatBar": .formatBar(FormatBarIDs(ids: ["editor.heading2", "editor.bold"])),
             "macros": .macros(Macros(list: [MacroRow(name: "Tidy", commands: ["editor.taskItem", "editor.toggleCheckbox"])])),
             "setPlugins": .setPlugins(PluginsMessage(plugins: [

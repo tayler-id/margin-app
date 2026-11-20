@@ -17,7 +17,7 @@ import { backupLists, connectBackups } from "./editor/backup-list";
 import { codeLanguagePicker, connectCodeLanguages } from "./editor/code-language";
 import { addCodeBars, routeCodeCopies } from "./preview/code-bars";
 import { hoverPreviews, LinkPreview, previewHovers } from "./editor/link-preview";
-import { renderDocument } from "./export";
+import { renderDocument, renderTagged } from "./export";
 import { markdownBundle } from "./markdown-bundle";
 import { captionImages, resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
@@ -1339,6 +1339,8 @@ connect((message: NativeToWeb) => {
       // M24.281: another note of the folder, drawn in its own flavor, without touching the open one.
       // A section of the open note (M24.321) has no front matter, so it takes the open note's flavor.
       return renderDocument(message.id, message.text, profileOf(message.text, message.id === current.id ? activeProfile : fallbackProfile), message.id === current.id ? activeDirection : directionOfNote(message.text));
+    case "taggedDocument":
+      return renderTagged(message.id, message.text, profileOf(message.text, message.id === current.id ? activeProfile : fallbackProfile), message.css);
     case "renderDiagram":
       return exportedDiagram();
     case "markdownBundle":

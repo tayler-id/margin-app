@@ -12,6 +12,7 @@ import { plainText } from "./plain-text";
 import { markDirections } from "./preview/direction";
 import { tableCaptions } from "./preview/table-caption";
 import { noteLanguage } from "./editor/a11y-check";
+import { type BlockStyle, type TaggedDocument, taggedBlocks } from "./tagged";
 
 // Black on white in any appearance, as print is. Math shows as MathML, which needs no fonts, so
 // KaTeX's HTML half is hidden. The tokens come after the preview's styles, which set their own.
@@ -39,7 +40,8 @@ const escapeText = (text: string) => text.replace(/[&<>"]/g, (c) => ({ "&": "&am
  * flavor, sanitized, with math, code and diagrams drawn, task boxes disabled, and the preview's
  * styles inline. Images point at margin-file URLs, which native turns into data URLs.
  */
-export async function renderDocument(noteId: string, text: string, profile: Profile, direction: TextDirection = "auto"): Promise<RenderedHTML> {
+/** The note rendered as the export draws it, before its format's sections are chosen, with its title and language. */
+async function renderedNote(noteId: string, text: string, profile: Profile, direction: TextDirection): Promise<{ holder: HTMLElement; title: string; lang: string }> {
   const holder = document.createElement("div");
   renderWithLines(createMarkdown(profile), text, holder);
   annotateAnswers(holder, sheetFor(text));
@@ -50,8 +52,62 @@ export async function renderDocument(noteId: string, text: string, profile: Prof
   // M24.351: a note set one way reads that way throughout, and only Automatic reads each block.
   if (direction === "auto") markDirections(holder);
   await Promise.all([renderMath(holder), highlightCode(holder), renderMermaid(holder)]);
-  const title = titleOf(noteId).title;
-  const lang = noteLanguage(text, navigator.language || "en");
+  return { holder, title: titleOf(noteId).title, lang: noteLanguage(text, navigator.language || "en") };
+}
+
+const pixels = (value: string) => Number.parseFloat(value) || 0;
+const hex = (color: string) => {
+  const parts = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(color);
+  return parts ? `#${parts.slice(1, 4).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}` : color;
+};
+
+/** What the page computed for a block: its first font family, size, weight, slant, color, line height, the space above and below, and its alignment. */
+function styleOf(element: Element): BlockStyle {
+  const style = getComputedStyle(element);
+  const size = pixels(style.fontSize);
+  const align = style.textAlign === "center" || style.textAlign === "justify" ? style.textAlign : style.textAlign === "right" || style.textAlign === "end" ? "right" : "left";
+  return {
+    font: (style.fontFamily.split(",")[0] ?? "").trim().replace(/^["']|["']$/g, ""),
+    size,
+    weight: Number(style.fontWeight) || 400,
+    italic: style.fontStyle === "italic",
+    color: hex(style.color),
+    lineHeight: style.lineHeight === "normal" ? Math.round(size * 1.2) : pixels(style.lineHeight),
+    before: pixels(style.marginTop),
+    after: pixels(style.marginBottom),
+    align,
+  };
+}
+
+/**
+ * Tagged PDF (M24.592): the note as the PDF export draws it, as a block list. The export's styles and
+ * the template's CSS go in a shadow root, with their :root and body rules read as its host's, so the
+ * computed styles are the export's and nothing reaches the page around it.
+ */
+export async function renderTagged(noteId: string, text: string, profile: Profile, css: string): Promise<TaggedDocument> {
+  const { holder, title, lang } = await renderedNote(noteId, text, profile, "auto");
+  forFormat(holder, "pdf");
+  const host = document.createElement("div");
+  host.style.cssText = "position: absolute; left: -10000px; top: 0; width: 46em; visibility: hidden";
+  const shadow = host.attachShadow({ mode: "open" });
+  const scoped = `${exportStyles}\n${css}`.replace(/:root\b/g, ":host").replace(/(^|[\s},])body(?=[\s{,.:#[])/g, "$1:host");
+  const sheet = document.createElement("style");
+  sheet.textContent = scoped;
+  const article = document.createElement("article");
+  article.className = "preview";
+  article.setAttribute("lang", lang);
+  article.append(...holder.childNodes);
+  shadow.append(sheet, article);
+  document.body.append(host);
+  try {
+    return { title, lang, blocks: taggedBlocks(article, styleOf) };
+  } finally {
+    host.remove();
+  }
+}
+
+export async function renderDocument(noteId: string, text: string, profile: Profile, direction: TextDirection = "auto"): Promise<RenderedHTML> {
+  const { holder, title, lang } = await renderedNote(noteId, text, profile, direction);
   const page = (body: Element) =>
     `<!doctype html><html lang="${escapeText(lang)}" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style></head><body><article class="preview"${direction === "auto" ? "" : ` dir="${direction}"`}>${body.innerHTML}</article></body></html>`;
   // M24.48: each format keeps its own conditional sections, and PDF and Print get a copy of their own.

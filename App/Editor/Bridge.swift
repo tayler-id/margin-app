@@ -323,6 +323,12 @@ struct RenderNote: Codable, Equatable, Sendable {
     var id: NoteID
     var text: String
 }
+/// Tagged PDF (M24.592): a note to return as a block list, its styles computed with the template's CSS.
+struct TaggedDocumentRequest: Codable, Equatable, Sendable {
+    var id: NoteID
+    var text: String
+    var css: String
+}
 /// The definitions note's text, whose variables, units and rates apply in every calc scope, or empty for none (M14.13).
 struct CalcDefinitions: Codable, Equatable, Sendable { var text: String }
 /// The page's reading of a base for a saved search: the filter its first view uses, none when it
@@ -774,6 +780,7 @@ enum NativeToWeb: Equatable, Sendable {
     /// Asks the page for a base's filter, for a saved search (M28.8).
     case readBaseFilter(ReadBaseFilter)
     case renderNote(RenderNote)
+    case taggedDocument(TaggedDocumentRequest)
     /// Asks the page for the edits that rename a table or a column in each note given (M22.5).
     case planSchemaRename(PlanSchemaRename)
     case convertDocument(ConvertDocument)
@@ -1341,6 +1348,7 @@ extension NativeToWeb: Codable {
         case "noteHealth": self = .noteHealth(try decodeStrict(NoteHealthReport.self, from: decoder, envelope: ["type"]))
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         case "renderNote": self = .renderNote(try decodeStrict(RenderNote.self, from: decoder, envelope: ["type"]))
+        case "taggedDocument": self = .taggedDocument(try decodeStrict(TaggedDocumentRequest.self, from: decoder, envelope: ["type"]))
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -1471,6 +1479,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .renderNote(let payload):
             try container.encode("renderNote", forKey: .type)
+            try payload.encode(to: encoder)
+        case .taggedDocument(let payload):
+            try container.encode("taggedDocument", forKey: .type)
             try payload.encode(to: encoder)
         case .calcDefinitions(let payload):
             try container.encode("calcDefinitions", forKey: .type)

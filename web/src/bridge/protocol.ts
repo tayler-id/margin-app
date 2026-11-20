@@ -281,6 +281,8 @@ export type NativeToWeb =
   | { type: "readBaseFilter"; text: string }
   /** Draws a note's text as one HTML document, as Export… draws the open note (M24.281). */
   | { type: "renderNote"; id: NoteId; text: string }
+  /** Tagged PDF (M24.592): the note as a block list, its styles computed with the template's CSS. */
+  | { type: "taggedDocument"; id: NoteId; text: string; css: string }
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
   /** The selection popover's buttons by command id, in their order (M24.601). */
@@ -771,6 +773,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, text: r.string("text") });
     case "renderNote":
       return r.done({ type, id: r.string("id"), text: r.string("text") });
+    case "taggedDocument":
+      return r.done({ type, id: r.string("id"), text: r.string("text"), css: r.string("css") });
     case "calcDefinitions":
       return r.done({ type, text: r.string("text") });
     case "commands":
