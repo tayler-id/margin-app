@@ -1,0 +1,24 @@
+{
+ "library": "automerge",
+ "notes": 24,
+ "allSame": true,
+ "allMerged": true,
+ "failures": [],
+ "large": {
+  "bytes": 10485838,
+  "madeMs": 6579,
+  "heapMb": -3.4,
+  "rssMb": 3228,
+  "saveMs": 38,
+  "savedBytes": 414857,
+  "loadMs": 3759,
+  "same": true,
+  "mergeMs": 13171,
+  "merged": true,
+  "thousandEditsMs": 1488,
+  "editsFailedAt": 511,
+  "failure": "Error: Module terminated",
+  "rssAfterEditsMb": 4059,
+  "historyAfter1000Edits": null
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "library": "yjs",
+ "notes": 24,
+ "allSame": true,
+ "allMerged": true,
+ "failures": [],
+ "large": {
+  "bytes": 10485838,
+  "madeMs": 0,
+  "heapMb": 0,
+  "rssMb": 0.5,
+  "saveMs": 9,
+  "savedBytes": 10485858,
+  "loadMs": 1,
+  "same": true,
+  "mergeMs": 66,
+  "merged": true,
+  "thousandEditsMs": 7,
+  "editsFailedAt": null,
+  "failure": null,
+  "rssAfterEditsMb": 315,
+  "historyAfter1000Edits": 10518209
+ }
+}
