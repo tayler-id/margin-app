@@ -727,7 +727,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         var document = try decodeReply(TaggedDocument.self, from: reply ?? NSNull())
         if let title { document.title = title }
         let root = store.root, icloud = ICloudFile(isDataless: isDataless, startDownload: startDownload)
-        guard let data = TaggedPDF.data(document, marks: marks, image: { Self.taggedImage($0, root: root, icloud: icloud) }) else { throw CocoaError(.fileWriteUnknown) }
+        guard let data = TaggedPDF.export(document, marks: marks, image: { Self.taggedImage($0, root: root, icloud: icloud) }) else { throw CocoaError(.fileWriteUnknown) }
         return data
     }
 

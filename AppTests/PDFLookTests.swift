@@ -54,7 +54,7 @@ final class PDFLookTests: XCTestCase {
         map.setFillColor(CGColor(red: 0.45, green: 0.5, blue: 0.55, alpha: 1))
         map.fill(CGRect(x: 200, y: 0, width: 40, height: 180))
         let image = try XCTUnwrap(map.makeImage())
-        let pdf = try XCTUnwrap(TaggedPDF.data(document, marks: marks, image: { $0 == "map" ? image : nil }))
+        let pdf = try XCTUnwrap(TaggedPDF.export(document, marks: marks, image: { $0 == "map" ? image : nil }))
         let pages = try XCTUnwrap(PDFDocument(data: pdf))
         XCTAssertGreaterThanOrEqual(pages.pageCount, 3)
         for index in 0..<pages.pageCount {

@@ -74,7 +74,7 @@ final class TaggedExportTests: XCTestCase {
         return try XCTUnwrap(PDFStructure.read(file))
     }
 
-    /// The note as Tagged PDF: a structure tree and MarkInfo, the page asked with the note's text and
+    /// The note as Tagged PDF: a structure tree and MarkInfo, with M24.596's keys, the page asked with the note's text and
     /// the template's CSS, only the image that is in the notes folder and here drawn, each Figure
     /// with its Alt, the footer the note's properties give, and the template's margin.
     func testTheNoteIsATaggedPDFWithItsImagesFooterAndTemplate() async throws {
@@ -84,18 +84,19 @@ final class TaggedExportTests: XCTestCase {
         let data = try await model.noteTaggedPDF(title: "Plan")
         XCTAssertEqual(asked, [TaggedDocumentRequest(id: plan, text: note, css: ExportTemplates.serif)])
         let read = try read(data)
-        XCTAssertEqual(read.catalogKeys, ["MarkInfo", "Pages", "StructTreeRoot", "Type"])
+        XCTAssertEqual(read.catalogKeys, ["Lang", "MarkInfo", "Pages", "StructTreeRoot", "Type", "Version", "ViewerPreferences"])
         XCTAssertTrue(read.marked)
         XCTAssertEqual(read.title, "Plan")
         XCTAssertEqual(read.root, E(type: "Document", page: nil, mcids: [], children: [
-            E(type: "H1", page: 1, mcids: [1], children: []),
-            E(type: "Figure", alt: "A lamp", page: 1, mcids: [2], children: []),
-            E(type: "Figure", alt: "A lamp still in iCloud", page: 1, mcids: [3], children: []),
-            E(type: "Figure", alt: "A lamp on the web", page: 1, mcids: [4], children: []),
-            E(type: "Figure", alt: "A lamp outside the notes", page: 1, mcids: [5], children: []),
+            E(type: "H1", page: 1, mcids: [0], children: []),
+            E(type: "Figure", alt: "A lamp", page: 1, mcids: [1], children: []),
+            E(type: "Figure", alt: "A lamp still in iCloud", page: 1, mcids: [2], children: []),
+            E(type: "Figure", alt: "A lamp on the web", page: 1, mcids: [3], children: []),
+            E(type: "Figure", alt: "A lamp outside the notes", page: 1, mcids: [4], children: []),
         ]))
-        XCTAssertEqual(read.images, [[2: 1]])
-        XCTAssertEqual(read.unmarked.map(\.isEmpty), [false])
+        XCTAssertEqual(read.images, [[1: 1]])
+        XCTAssertEqual(read.unmarked, [""], "the footer is an artifact after M24.596")
+        XCTAssertEqual(read.artifacts.map(\.isEmpty), [false])
         let page = try XCTUnwrap(PDFDocument(data: data)?.page(at: 0))
         let text = try XCTUnwrap(page.string)
         XCTAssertTrue(text.contains("Harbour plan, page 1 of 1"), text)
@@ -109,7 +110,7 @@ final class TaggedExportTests: XCTestCase {
         try await model.exportSection(request, as: .taggedPDF, to: url)
         XCTAssertEqual(asked.map(\.text), ["# Light\n\nBright.\n"])
         let read = try XCTUnwrap(PDFStructure.read(url))
-        XCTAssertEqual(read.catalogKeys, ["MarkInfo", "Pages", "StructTreeRoot", "Type"])
+        XCTAssertEqual(read.catalogKeys, ["Lang", "MarkInfo", "Pages", "StructTreeRoot", "Type", "Version", "ViewerPreferences"])
         XCTAssertEqual(read.title, "Light")
         XCTAssertEqual(read.root?.children.first?.type, "H1")
     }
