@@ -12,6 +12,8 @@ import time
 MARKER = os.environ.get("MCP_FIXTURE_MARKER", "")
 # Seconds to wait before answering initialize, so a test can close a chat while a server starts.
 DELAY = float(os.environ.get("MCP_FIXTURE_DELAY", "0"))
+# Sends its own ping, with the id of the call it answers next, before answering read_tide.
+PING = os.environ.get("MCP_FIXTURE_PING", "") == "1"
 
 
 def send(message):
@@ -43,6 +45,8 @@ for line in sys.stdin:
         name = params.get("name")
         arguments = params.get("arguments", {})
         if name == "read_tide":
+            if PING:
+                send({"jsonrpc": "2.0", "id": ident, "method": "ping"})
             send({"jsonrpc": "2.0", "id": ident, "result": {"content": [{"type": "text", "text": "High tide at %s is 14:02." % arguments.get("pier", "?")}]}})
         elif name == "read_log":
             send({"jsonrpc": "2.0", "id": ident, "result": {"content": [{"type": "text", "text": "v" * 25000}]}})

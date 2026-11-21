@@ -772,17 +772,22 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     // MARK: Shortcuts and Spotlight (M41.13)
 
     /// What Spotlight is told as notes come and go. AppDelegate points it at Spotlight, and tests record it.
-    var spotlight: (_ added: [NoteMeta], _ removed: [NoteID]) async -> Void = { _, _ in }
+    var spotlight: (_ added: [NoteMeta], _ removed: [NoteID], _ replacing: Bool) async -> Void = { _, _, _ in }
     /// What Spotlight was last told, each note's title by its id, so a change sends only what moved.
     private var spotlit: [NoteID: String] = [:]
+    /// Set once the first list has gone, which replaces whatever Spotlight held from before (M41.F11).
+    private var spotlightSent = false
 
     private func updateSpotlight() async {
         let now = Dictionary(notes.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         let added = notes.filter { spotlit[$0.id] != $0.title }
         let removed = spotlit.keys.filter { now[$0] == nil }
         spotlit = now
-        guard !added.isEmpty || !removed.isEmpty else { return }
-        await spotlight(added, removed)
+        // Notes deleted while Margin was closed are in no list here, so the first list replaces Spotlight's.
+        let replacing = !spotlightSent
+        guard replacing || !added.isEmpty || !removed.isEmpty else { return }
+        spotlightSent = true
+        await spotlight(added, removed, replacing)
     }
 
     private static let noFolder = "Margin has no notes folder yet. Open Margin and choose one."

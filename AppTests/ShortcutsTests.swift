@@ -25,8 +25,8 @@ final class ShortcutsTests: XCTestCase {
         model.startDownload = { _ in }
         model.snapshotsBase = root.appendingPathExtension("snapshots")
         model.backupsBase = root.appendingPathExtension("backups")
-        model.spotlight = { [weak self] added, removed in
-            self?.spotlit.append(added.map(\.id.relativePath).sorted() + removed.map { "-" + $0.relativePath }.sorted())
+        model.spotlight = { [weak self] added, removed, replacing in
+            self?.spotlit.append((replacing ? ["replace"] : []) + added.map(\.id.relativePath).sorted() + removed.map { "-" + $0.relativePath }.sorted())
         }
         try await model.choose(root, remember: false)
         await model.stopWatching()
@@ -204,7 +204,8 @@ final class ShortcutsTests: XCTestCase {
     }
 
     func testSpotlightHoldsEachNoteAsItComesAndGoes() async throws {
-        XCTAssertEqual(spotlit, [["Lamps.md", "Pier.md", "Private.md"]])
+        // M41.F11: the first list after launch replaces what Spotlight held, so notes deleted while Margin was closed go.
+        XCTAssertEqual(spotlit, [["replace", "Lamps.md", "Pier.md", "Private.md"]])
         let intent = NewNoteIntent()
         intent.title = "Harbour"
         _ = try await intent.perform()

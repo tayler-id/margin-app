@@ -58,6 +58,32 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(windows, [true, true, false, false])
     }
 
+    /// M41.F11: a server's own request, even with the id of Margin's call, never answers that call.
+    func testAServersOwnRequestIsNotAnAnswer() async throws {
+        let client = MCPClient(name: "fixture", commandLine: "python3 '\(fixture.path)'", environment: ["MCP_FIXTURE_PING": "1"])
+        _ = try await client.start()
+        let tide = try await client.call("read_tide", argumentsJSON: #"{"pier": "North"}"#)
+        XCTAssertEqual(tide, MCPCallResult(text: "High tide at North is 14:02.", isError: false))
+        await client.stop()
+    }
+
+    /// M41.F11: a server gets Margin's environment without the AI keys a terminal may have set.
+    func testAServerGetsNoAIKeys() {
+        let base = ["PATH": "/usr/bin", "HOME": "/Users/a", "ANTHROPIC_API_KEY": "sk-ant", "OPENAI_API_KEY": "sk-oa", "GEMINI_API_KEY": "g", "OPENROUTER_API_KEY": "or", "GITHUB_TOKEN": "gh"]
+        XCTAssertEqual(MCPClient.childEnvironment(base, adding: ["MCP_FIXTURE_MARKER": "/tmp/m"]), ["PATH": "/usr/bin", "HOME": "/Users/a", "GITHUB_TOKEN": "gh", "MCP_FIXTURE_MARKER": "/tmp/m"])
+    }
+
+    /// M41.F11: Local with no model chosen says to choose one, rather than sending an empty name.
+    @MainActor
+    func testLocalWithNoModelSaysToChooseOne() async {
+        let settings = AppSettings(defaults: MemorySettings())
+        settings.aiChoice = .local
+        let provider = AIController(settings: settings, keys: MemoryKeyStore()).provider()
+        let reason = await provider?.availability()
+        XCTAssertEqual(reason, .noModel)
+        XCTAssertEqual(AIUnavailable.noModel.sentence, "Choose a model in Settings, AI.")
+    }
+
     func testAServerThatCannotStartSaysWhy() async {
         let client = MCPClient(name: "Tide", commandLine: "margin-no-such-command-41")
         do {

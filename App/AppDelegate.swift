@@ -291,7 +291,7 @@ import OSLog
     private func connectShortcuts() {
         IntentNotes.model = model
         IntentNotes.showPanel = { [weak self] in self?.panel.show() }
-        model.spotlight = { added, removed in await SpotlightNotes.update(added: added, removed: removed) }
+        model.spotlight = { added, removed, replacing in await SpotlightNotes.update(added: added, removed: removed, replacing: replacing) }
     }
 
     private func startModel() {

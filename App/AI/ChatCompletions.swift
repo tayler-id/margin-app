@@ -77,7 +77,8 @@ struct ChatCompletionsProvider: AIProvider {
     let transport: any ChatCompletionsTransport
 
     func availability() async -> AIUnavailable? {
-        host.local || keys.read() != nil ? nil : .noKey
+        if host.local { return model.isEmpty ? .noModel : nil }
+        return keys.read() != nil ? nil : .noKey
     }
 
     func stream(_ request: AIRequest) -> AsyncThrowingStream<AIEvent, Error> {

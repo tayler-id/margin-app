@@ -143,7 +143,7 @@ struct OpenNoteIntent: OpenIntent {
 
 struct AskAboutNotesIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask About Notes"
-    static let description = IntentDescription("Answers a question from your notes, with AI as Settings chooses, citing each note it uses.")
+    static let description = IntentDescription("Answers a question from your notes, with AI as Settings chooses, citing each note it uses. With Claude or another provider chosen, the passages it finds leave your Mac with no bar to review them first.")
 
     @Parameter(title: "Question")
     var question: String
@@ -166,8 +166,9 @@ struct MarginShortcuts: AppShortcutsProvider {
 
 /// What Spotlight holds of the notes folder: each note's title and path, kept in step as notes come and go.
 enum SpotlightNotes {
-    static func update(added: [NoteMeta], removed: [NoteID]) async {
+    static func update(added: [NoteMeta], removed: [NoteID], replacing: Bool = false) async {
         do {
+            if replacing { try await CSSearchableIndex.default().deleteAppEntities(ofType: NoteEntity.self) }
             if !added.isEmpty { try await CSSearchableIndex.default().indexAppEntities(added.map(NoteEntity.init)) }
             if !removed.isEmpty { try await CSSearchableIndex.default().deleteAppEntities(identifiedBy: removed.map(\.relativePath), ofType: NoteEntity.self) }
         } catch {

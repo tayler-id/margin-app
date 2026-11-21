@@ -117,7 +117,7 @@ Margin offers five actions to the Shortcuts app and to Spotlight, with no setup:
 - **Append to Note** adds text on a line of its own at the end of a note. If the note is open with changes you have not saved, Margin saves them first and adds the text after them.
 - **Find Notes** finds the notes that hold some words, as the search field does.
 - **Open Note** opens a note in the panel.
-- **Ask About Notes** answers a question from your notes with AI, as [Ask About Notes](ai-across-notes.md#ask-about-your-notes) does, and needs AI turned on.
+- **Ask About Notes** answers a question from your notes with AI, as [Ask About Notes](ai-across-notes.md#ask-about-your-notes) does, and needs AI turned on. With Claude or another provider chosen, the passages it finds leave your Mac with no bar to review them first, since a shortcut runs on its own.
 
 Spotlight also lists your notes by title. It holds each note's title and path, not its text.
 

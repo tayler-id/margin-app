@@ -5,7 +5,7 @@ enum AIChoice: String, Codable, Sendable { case off, onDevice, claude, openAI, g
 
 /// Why a provider cannot run now.
 enum AIUnavailable: Sendable, Equatable {
-    case deviceNotEligible, appleIntelligenceOff, modelNotReady, noKey, offline
+    case deviceNotEligible, appleIntelligenceOff, modelNotReady, noKey, offline, noModel
 
     /// What the user reads, which says what to do about it.
     var sentence: String {
@@ -15,6 +15,7 @@ enum AIUnavailable: Sendable, Equatable {
         case .modelNotReady: "The on-device model is still downloading. Try again soon."
         case .noKey: "Add your Anthropic API key to use Claude."
         case .offline: "Claude needs an internet connection."
+        case .noModel: "Choose a model in Settings, AI."
         }
     }
 }

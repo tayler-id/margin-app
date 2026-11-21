@@ -99,6 +99,14 @@ actor MCPClient {
         return words
     }
 
+    /// The AI keys a terminal may have set for Margin, which a server never needs (M41.F11).
+    static let keyVariables: Set<String> = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY"]
+
+    /// What a server's process gets of Margin's environment: all of it but the AI keys, and what the caller adds.
+    static func childEnvironment(_ base: [String: String], adding extra: [String: String]) -> [String: String] {
+        base.filter { !keyVariables.contains($0.key) }.merging(extra) { _, given in given }
+    }
+
     /// A Mac app starts with a short PATH, so the places Homebrew and npm install commands go are added.
     static func searchPath(_ path: String?) -> String {
         let extra = ["/opt/homebrew/bin", "/usr/local/bin"]
@@ -112,7 +120,7 @@ actor MCPClient {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = arguments
-        var environment = ProcessInfo.processInfo.environment.merging(self.environment) { _, given in given }
+        var environment = Self.childEnvironment(ProcessInfo.processInfo.environment, adding: self.environment)
         environment["PATH"] = Self.searchPath(environment["PATH"])
         process.environment = environment
         let stdin = Pipe()
@@ -190,7 +198,13 @@ actor MCPClient {
     }
 
     private func received(_ line: Data) {
-        guard let message = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let id = message["id"] as? Int, let continuation = waiting.removeValue(forKey: id) else { return }
+        guard let message = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else { return }
+        // A message with a method is the server's own request, which never answers one of Margin's (M41.F11).
+        if let method = message["method"] as? String {
+            if method == "ping", let id = message["id"] { try? write(["jsonrpc": "2.0", "id": id, "result": [String: Any]()]) }
+            return
+        }
+        guard let id = message["id"] as? Int, let continuation = waiting.removeValue(forKey: id) else { return }
         if let error = message["error"] as? [String: Any] {
             continuation.resume(throwing: MCPError(reason: "\(name) refused: \(error["message"] as? String ?? "an error with no message")"))
         } else {
