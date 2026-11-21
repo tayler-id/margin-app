@@ -80,6 +80,24 @@ final class TaggedLayoutTests: XCTestCase {
         XCTAssertEqual(outline(map.children), ["Image", "Caption:The north pi"])
     }
 
+    /// M24.595: a link's words are underlined, and the words around them are not.
+    func testALinkIsUnderlined() throws {
+        let text = TaggedLayout.attributed([TaggedRun(text: "Tides at "), TaggedRun(text: "the office", link: "https://example.com/tides"), TaggedRun(text: ".")], body)
+        var underlined: [String] = []
+        text.enumerateAttribute(.underlineStyle, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            if (value as? Int) == NSUnderlineStyle.single.rawValue { underlined.append((text.string as NSString).substring(with: range)) }
+        }
+        XCTAssertEqual(underlined, ["the office"])
+    }
+
+    /// M24.595: an image that did not load takes no room, so the block after it starts where it would have.
+    func testAMissingImageTakesNoRoom() throws {
+        let pages = lay([.figure(src: "margin-file://Trip/gone.png", alt: "A lamp that is gone", caption: nil, style: body), p("After the lamp.")])
+        XCTAssertEqual(pages.map(outline), [["Figure", "P:After the la"]])
+        XCTAssertEqual(pages.first?.first?.frame.size, .zero)
+        XCTAssertEqual(pages.first?.last?.frame.minY, 36)
+    }
+
     func testAListItemHasItsLabelAndItsBody() throws {
         let pages = lay([.list(ordered: false, items: [TaggedListItem(label: "•", blocks: [p("Lamps")]), TaggedListItem(label: "☑", blocks: [p("Posts")])], style: body)])
         XCTAssertEqual(pages.map(outline), [["L(LI(Lbl:• LBody(P:Lamps)) LI(Lbl:☑ LBody(P:Posts)))"]])

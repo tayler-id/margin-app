@@ -1,8 +1,8 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// The save panel for Export…, with a format menu that switches between HTML, PDF, plain text and a
-/// Markdown folder.
+/// The save panel for Export…, with a format menu that switches between HTML, PDF, Tagged PDF, plain
+/// text and a Markdown folder.
 @MainActor final class ExportPanel: NSObject {
     private let save = NSSavePanel()
     private let format = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -38,10 +38,11 @@ import UniformTypeIdentifiers
     }
 }
 
-/// Export…'s formats, in the menu's order. Plain text carries the note with its answers (M14.16),
-/// and Markdown writes a folder with the note and its images (M15.3).
+/// Export…'s formats, in the menu's order. Tagged PDF is drawn by Margin with a structure tree a
+/// screen reader follows, beside the PDF that matches the preview (M24.595). Plain text carries the
+/// note with its answers (M14.16), and Markdown writes a folder with the note and its images (M15.3).
 enum ExportFormat: CaseIterable {
-    case html, pdf, plainText, markdown
+    case html, pdf, taggedPDF, plainText, markdown
 
     var title: String {
         switch self {
@@ -49,6 +50,7 @@ enum ExportFormat: CaseIterable {
         case .pdf: "PDF"
         case .plainText: "Plain Text"
         case .markdown: "Markdown"
+        case .taggedPDF: "Tagged PDF"
         }
     }
 
@@ -59,6 +61,7 @@ enum ExportFormat: CaseIterable {
         case .pdf: .pdf
         case .plainText: .plainText
         case .markdown: nil
+        case .taggedPDF: .pdf
         }
     }
 
@@ -69,6 +72,7 @@ enum ExportFormat: CaseIterable {
         case .pdf: "\(title).pdf"
         case .plainText: "\(title).txt"
         case .markdown: title
+        case .taggedPDF: "\(title).pdf"
         }
     }
 }

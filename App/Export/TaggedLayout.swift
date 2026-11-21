@@ -69,7 +69,11 @@ enum TaggedLayout {
                 .paragraphStyle: paragraph,
             ]
             if run.strike == true { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
-            if let link = run.link { attributes[.link] = link }
+            // A link is underlined, since the block list carries no link color and color alone would not mark it.
+            if let link = run.link {
+                attributes[.link] = link
+                attributes[.underlineStyle] = NSUnderlineStyle.single.rawValue
+            }
             if let lang = run.lang { attributes[.languageIdentifier] = lang }
             text.append(NSAttributedString(string: run.text, attributes: attributes))
         }
@@ -212,7 +216,8 @@ private final class Pager {
             }
             pending = CGFloat(style.after) * px
         case .figure(let src, let alt, let caption, let style):
-            let natural = imageSize(src).map { CGSize(width: $0.width * px, height: $0.height * px) } ?? CGSize(width: width, height: width / 2)
+            // An image that did not load takes no room, and its Figure keeps its Alt (M24.595).
+            let natural = imageSize(src).map { CGSize(width: $0.width * px, height: $0.height * px) } ?? .zero
             let scale = min(1, width / max(natural.width, 1), (bottom - margin) / max(natural.height, 1))
             let size = CGSize(width: (natural.width * scale).rounded(), height: (natural.height * scale).rounded())
             let captionText = caption.map { TaggedLayout.attributed($0, style) }

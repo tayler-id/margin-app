@@ -1,6 +1,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import ImageIO
 import OSLog
 
 private let log = Logger(subsystem: "com.tayler.margin", category: "model")
@@ -708,6 +709,35 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let marks = await pageMarks(for: id, title: rendered.title)
         // A note whose conditional sections differ by format sends a copy of its own for paper (M24.48).
         return try await PageRenderer.pdf(HTMLDocument.templated(rendered.print ?? rendered.html, css: marks.css), marks: marks)
+    }
+
+    /// Export… as Tagged PDF (M24.595): the open note read by the page into a block list with its
+    /// template's styles, drawn by native with tags, and the header, footer, cover and margin the PDF
+    /// export uses. `title` is the one Export… named the file for, which `${title}` reads.
+    func noteTaggedPDF(title: String) async throws -> Data {
+        guard let store, let id = openNote else { throw ExportError.nothingOpen }
+        let marks = await pageMarks(for: id, title: title)
+        return try await taggedPDF(id: id, text: try await store.peek(id).text, title: nil, marks: marks)
+    }
+
+    /// The page's block list for `text`, with `title` in place of the page's when given, drawn with tags.
+    private func taggedPDF(id: NoteID, text: String, title: String?, marks: PageMarks) async throws -> Data {
+        guard let store else { throw ExportError.nothingOpen }
+        let reply = try await editor.send(.taggedDocument(TaggedDocumentRequest(id: id, text: text, css: marks.css)))
+        var document = try decodeReply(TaggedDocument.self, from: reply ?? NSNull())
+        if let title { document.title = title }
+        let root = store.root, icloud = ICloudFile(isDataless: isDataless, startDownload: startDownload)
+        guard let data = TaggedPDF.data(document, marks: marks, image: { Self.taggedImage($0, root: root, icloud: icloud) }) else { throw CocoaError(.fileWriteUnknown) }
+        return data
+    }
+
+    /// An image a Tagged PDF shows: a file in the notes folder that is here from iCloud and no larger
+    /// than an HTML export inlines. A web address is never fetched, so its Figure keeps only its Alt.
+    nonisolated static func taggedImage(_ src: String, root: URL, icloud: ICloudFile) -> CGImage? {
+        guard let url = URL(string: src), let file = NoteFileResource.resolve(url, in: root), icloud.isHere(file),
+              let size = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int, size <= HTMLDocument.largestInlinedImage,
+              let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
     /// The header, footer, cover and template for an export of the note `id`, read after the open
@@ -2742,6 +2772,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard let store else { throw ExportError.nothingOpen }
         if format == .markdown {
             return try Exporter.writeMarkdownBundle(request.bundle, from: store.root, to: url, trash: trashItem)
+        }
+        if format == .taggedPDF {
+            let marks = await pageMarks(for: request.id, title: request.bundle.title, section: true)
+            return try await taggedPDF(id: request.id, text: request.text, title: request.bundle.title, marks: marks).write(to: url, options: .atomic)
         }
         let reply = try await editor.send(.renderNote(RenderNote(id: request.id, text: request.text)))
         let rendered = try decodeReply(RenderedHTML.self, from: reply ?? NSNull())

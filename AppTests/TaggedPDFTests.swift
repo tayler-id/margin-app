@@ -73,6 +73,7 @@ final class TaggedPDFTests: XCTestCase {
         ]))
         XCTAssertEqual(read.text, [[1: "Harbour notes", 2: "Le quai est long.", 5: "1.", 7: "Lamps", 10: "Post", 11: "Height", 13: "North", 14: "4 m", 17: "The north pier", 18: "Low water at six."]])
         XCTAssertEqual(read.images, [[15: 1, 16: 1]])
+        XCTAssertEqual(read.fills, [[-1: 1]], "the rule is filled under no tag")
         XCTAssertEqual(read.unmarked, [""])
         XCTAssertEqual(read.unclosed, [0])
     }
@@ -126,7 +127,15 @@ final class TaggedPDFTests: XCTestCase {
         ]))
         XCTAssertEqual(read.text, [[2: "Tide tables at ", 3: "the tide desk", 4: ".", 6: "Say ", 7: "bonjour", 8: " to the keeper."]])
         XCTAssertEqual(read.annotationKeys, [[["A", "Border", "Rect", "Subtype", "Type"]]])
+        XCTAssertEqual(read.fills, [[3: 1]], "the link's underline is drawn inside the Link")
         XCTAssertEqual(read.unclosed, [0])
+    }
+
+    /// M24.595: Core Text's run drawing leaves out a strikethrough, so it is drawn inside its paragraph.
+    func testAStrikethroughIsDrawnInsideItsBlock() throws {
+        let read = try read([.text(role: "P", runs: [TaggedRun(text: "Keep "), TaggedRun(text: "the old lamp", strike: true), TaggedRun(text: " lit.")], style: body, lang: nil)])
+        XCTAssertEqual(read.text, [[1: "Keep the old lamp lit."]])
+        XCTAssertEqual(read.fills, [[1: 1]])
     }
 
     /// A block or words in the note's own language get no Lang of their own and no Span.

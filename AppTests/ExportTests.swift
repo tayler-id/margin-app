@@ -73,8 +73,9 @@ final class ExportTests: XCTestCase {
         let text = "```calc\nrent = $1,850\nrent * 2 | $3,700.00\n```\n"
         try Exporter.writeText(text, to: url)
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
-        XCTAssertEqual(ExportFormat.allCases.map(\.title), ["HTML", "PDF", "Plain Text", "Markdown"])
-        XCTAssertEqual(ExportFormat.allCases.map { $0.fileName(for: "Note") }, ["Note.html", "Note.pdf", "Note.txt", "Note"], "Markdown names a folder")
+        XCTAssertEqual(ExportFormat.allCases.map(\.title), ["HTML", "PDF", "Tagged PDF", "Plain Text", "Markdown"])
+        XCTAssertEqual(ExportFormat.allCases.map { $0.fileName(for: "Note") }, ["Note.html", "Note.pdf", "Note.pdf", "Note.txt", "Note"], "Markdown names a folder")
+        XCTAssertEqual(ExportFormat.allCases.map(\.type), [.html, .pdf, .pdf, .plainText, nil])
     }
 
     /// M15.3: Export as Markdown writes `<title>/<title>.md` with each image the note shows copied

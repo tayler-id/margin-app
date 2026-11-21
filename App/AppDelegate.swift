@@ -646,7 +646,7 @@ import OSLog
         }
     }
 
-    /// Export…: a save panel with HTML, PDF, plain text or a Markdown folder.
+    /// Export…: a save panel with HTML, PDF, Tagged PDF, plain text or a Markdown folder.
     @objc func exportNote(_ sender: Any?) {
         Task {
             do {
@@ -654,6 +654,7 @@ import OSLog
                 guard let (url, format) = await ExportPanel.ask(title: rendered.title, over: panel.panel) else { return }
                 switch format {
                 case .pdf: try await model.notePDF(of: rendered).write(to: url, options: .atomic)
+                case .taggedPDF: try await model.noteTaggedPDF(title: rendered.title).write(to: url, options: .atomic)
                 case .plainText: try Exporter.writeText(rendered.text, to: url)
                 case .html: try Exporter.writeHTML(try await model.noteHTML(of: rendered), to: url)
                 case .markdown:

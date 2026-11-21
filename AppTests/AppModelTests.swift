@@ -14,6 +14,7 @@ final class FakeEditor: EditorChannel {
     /// The page's answer to renderDiagram. Nil is a page with no diagram to give.
     var diagramReply: RenderedDiagram?
     var bundleReply: MarkdownBundle?
+    var taggedReply: ((TaggedDocumentRequest) -> TaggedDocument)?
     /// What the page answers to the next flushes, in order. Nil once the list runs out.
     var flushReplies: [FlushResult?] = []
     /// What the page answers to the next flush.
@@ -74,6 +75,7 @@ final class FakeEditor: EditorChannel {
         if case .renderNote(let request) = message, let renderNoteReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renderNoteReply(request))) }
         if message == .renderDiagram, let diagramReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(diagramReply)) }
         if message == .markdownBundle, let bundleReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(bundleReply)) }
+        if case .taggedDocument(let request) = message, let taggedReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(taggedReply(request))) }
         if case .readBaseFilter(let read) = message, let baseFilterReply { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(baseFilterReply(read.text))) }
         if case .planSchemaRename = message, let renamePlan { return try JSONSerialization.jsonObject(with: JSONEncoder().encode(renamePlan)) }
         if case .closeDocument = message, let closeReply {

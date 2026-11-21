@@ -29,6 +29,8 @@ struct PDFStructure {
     var unmarked: [String]
     /// How many images each marked-content id draws, by page, under -1 those drawn outside any.
     var images: [[Int: Int]] = []
+    /// How many paths each marked-content id fills, by page, under -1 those filled outside any.
+    var fills: [[Int: Int]] = []
     /// Marked-content sequences each page opened and did not close.
     var unclosed: [Int]
 
@@ -69,6 +71,7 @@ struct PDFStructure {
             structure.text.append(read.byMCID)
             structure.unmarked.append(read.unmarked)
             structure.images.append(read.images)
+            structure.fills.append(read.fills)
             structure.unclosed.append(read.open)
         }
         return structure
@@ -136,16 +139,25 @@ private final class MarkedText {
     var byMCID: [Int: String] = [:]
     var unmarked = ""
     var images: [Int: Int] = [:]
+    var fills: [Int: Int] = [:]
+    var mcid: Int { (stack.last(where: { $0 != nil }) ?? nil) ?? -1 }
 
-    static func read(_ page: CGPDFPage) -> (byMCID: [Int: String], unmarked: String, images: [Int: Int], open: Int) {
+    static func read(_ page: CGPDFPage) -> (byMCID: [Int: String], unmarked: String, images: [Int: Int], fills: [Int: Int], open: Int) {
         let reader = MarkedText()
-        guard let table = CGPDFOperatorTableCreate() else { return ([:], "", [:], 0) }
+        guard let table = CGPDFOperatorTableCreate() else { return ([:], "", [:], [:], 0) }
+        for fill in ["f", "f*", "F"] {
+            CGPDFOperatorTableSetCallback(table, fill) { _, info in
+                guard let info else { return }
+                let reader = Unmanaged<MarkedText>.fromOpaque(info).takeUnretainedValue()
+                reader.fills[reader.mcid, default: 0] += 1
+            }
+        }
         CGPDFOperatorTableSetCallback(table, "Do") { scanner, info in
             guard let info else { return }
             var name: UnsafePointer<CChar>?
             _ = CGPDFScannerPopName(scanner, &name)
             let reader = Unmanaged<MarkedText>.fromOpaque(info).takeUnretainedValue()
-            reader.images[(reader.stack.last(where: { $0 != nil }) ?? nil) ?? -1, default: 0] += 1
+            reader.images[reader.mcid, default: 0] += 1
         }
         CGPDFOperatorTableSetCallback(table, "BDC") { scanner, info in
             guard let info else { return }
@@ -186,7 +198,7 @@ private final class MarkedText {
         let stream = CGPDFContentStreamCreateWithPage(page)
         let scanner = CGPDFScannerCreate(stream, table, Unmanaged.passUnretained(reader).toOpaque())
         CGPDFScannerScan(scanner)
-        return (reader.byMCID, reader.unmarked, reader.images, reader.stack.count)
+        return (reader.byMCID, reader.unmarked, reader.images, reader.fills, reader.stack.count)
     }
 
     /// Text drawn with an embedded subset font comes back as glyph codes, so only its byte count is kept for those.

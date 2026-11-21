@@ -139,16 +139,30 @@ enum TaggedPDF {
                 if mixed { begin(link != nil ? .link : .span, lang: other(run), in: context) }
                 context.textPosition = base
                 CTRunDraw(run, context, CFRange(location: 0, length: 0))
-                if let link {
-                    var ascent: CGFloat = 0
-                    var descent: CGFloat = 0
-                    let width = CTRunGetTypographicBounds(run, CFRange(location: 0, length: 0), &ascent, &descent, nil)
-                    let start = CTLineGetOffsetForStringIndex(line, CTRunGetStringRange(run).location, nil)
-                    context.setURL(link as CFURL, for: CGRect(x: base.x + start, y: base.y - descent, width: width, height: ascent + descent))
-                }
+                var ascent: CGFloat = 0
+                var descent: CGFloat = 0
+                let width = CGFloat(CTRunGetTypographicBounds(run, CFRange(location: 0, length: 0), &ascent, &descent, nil))
+                let start = base.x + CTLineGetOffsetForStringIndex(line, CTRunGetStringRange(run).location, nil)
+                decorate(run, x: start, width: width, baseline: base.y, in: context)
+                if let link { context.setURL(link as CFURL, for: CGRect(x: start, y: base.y - descent, width: width, height: ascent + descent)) }
                 if mixed { CGPDFContextEndTag(context) }
             }
         }
         context.restoreGState()
+    }
+
+    /// Core Text's run drawing leaves out underlines and strikethroughs, so each is drawn here in the
+    /// run's color, an underline at the font's own position and a strikethrough at half its x-height,
+    /// both as thick as the font's underline.
+    private static func decorate(_ run: CTRun, x: CGFloat, width: CGFloat, baseline: CGFloat, in context: CGContext) {
+        let attributes = CTRunGetAttributes(run) as NSDictionary
+        guard let font = attributes[NSAttributedString.Key.font] as? NSFont else { return }
+        let underline = (attributes[NSAttributedString.Key.underlineStyle] as? Int ?? 0) != 0
+        let strike = (attributes[NSAttributedString.Key.strikethroughStyle] as? Int ?? 0) != 0
+        guard underline || strike else { return }
+        let thickness = max(CTFontGetUnderlineThickness(font), 0.5)
+        context.setFillColor((attributes[NSAttributedString.Key.foregroundColor] as? NSColor)?.cgColor ?? CGColor(gray: 0, alpha: 1))
+        if underline { context.fill(CGRect(x: x, y: baseline + CTFontGetUnderlinePosition(font) - thickness / 2, width: width, height: thickness)) }
+        if strike { context.fill(CGRect(x: x, y: baseline + CTFontGetXHeight(font) / 2 - thickness / 2, width: width, height: thickness)) }
     }
 }

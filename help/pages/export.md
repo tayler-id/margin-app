@@ -2,7 +2,7 @@
 title: Export, print and share
 section: Reading and sharing
 order: 3
-summary: Export notes as HTML, PDF, Markdown or plain text, add headers and covers to PDFs, print, and share.
+summary: Export notes as HTML, PDF, tagged PDF, Markdown or plain text, add headers and covers to PDFs, print, and share.
 ---
 
 # Export, print and share
@@ -12,13 +12,14 @@ Margin exports what the preview shows, with math, highlighted code, diagrams and
 ## Export a note
 
 1. Click ⋯ in the [editor header](window-tour.md#the-editor-header) and choose Export…, or choose Export… in the command palette.
-2. In the save panel, choose a format: HTML, PDF, plain text or Markdown.
+2. In the save panel, choose a format: HTML, PDF, Tagged PDF, plain text or Markdown.
 3. Choose where to save it and click Save.
 
 | Format | What you get |
 | --- | --- |
 | HTML | One self-contained page, with images, math, highlighted code and diagrams inside it |
 | PDF | Letter pages with 36-point margins, breaking between blocks |
+| Tagged PDF | Letter pages a screen reader can follow, with headings, lists, tables and image descriptions marked. See [Export a tagged PDF](#export-a-tagged-pdf) |
 | Plain text | The note's words without Markdown marks |
 | Markdown | A folder named for the note, with the note as `Title.md` and its images in `attachments/` |
 
@@ -27,6 +28,14 @@ The Markdown export copies each image the note shows from the notes folder into 
 In an HTML or PDF export, task checkboxes are shown but cannot be clicked. An image over 20 MB stays a link. With [Load remote images](images.md#show-images-from-the-web) off in Settings, the export loads no image from the web, and neither does a browser that opens the file later.
 
 The HTML export declares the note's language, from its `lang` property or else your Mac's language.
+
+## Export a tagged PDF
+
+A tagged PDF marks the note's structure: each heading, paragraph, list, table, link and image. VoiceOver and other screen readers can then move from heading to heading, read a table's header cells with each cell, and speak an image's alt text. Words in another language are marked with that language, so they are read with the right voice.
+
+Choose Tagged PDF in Export… or Export Section…. Margin draws this PDF itself, with your template's fonts, sizes, colors and margins, the same header, footer and cover as a PDF, and links you can click. It leaves out the rest of a template's CSS, such as borders and backgrounds, so it can look plainer than a PDF. The header, footer and cover are not part of the structure, so a screen reader does not read them on every page.
+
+An image that is not in the notes folder, or is still downloading from iCloud, keeps its alt text and takes no room on the page. A tagged PDF never loads an image from the web.
 
 ## Export as plain text
 
@@ -70,7 +79,7 @@ In your own template, `@page { margin: 72pt; }` sets the PDF's margins, from 36 
 
 1. Put the caret in a [section](outline-and-sections.md) under a heading.
 2. Press ⇧⌘P and choose Export Section….
-3. Choose HTML, PDF, plain text or Markdown, and save.
+3. Choose HTML, PDF, Tagged PDF, plain text or Markdown, and save.
 
 The section's heading becomes a level 1 heading, and its other headings move up to match. The file is named for the heading.
 
