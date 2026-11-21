@@ -221,7 +221,7 @@ Press ⇧⌘P and choose Show Authorship. Margin records the AI text you accept 
 
 ## Check the AI log
 
-Margin logs each run in `ai-log.jsonl` in its Application Support folder: the time, the provider, the model, the scope, the tokens and the cost. The log never holds note text.
+Margin logs each run in `ai-log.jsonl` in its Application Support folder: the time, the provider, the model, the scope, the tokens and the cost. Each chat question writes one row with the scope `chat`, its tokens summed over every round of tool calls, and its cost including any web searches. The log never holds note text.
 
 ## See also
 

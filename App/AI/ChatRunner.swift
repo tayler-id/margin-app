@@ -20,13 +20,16 @@ import Foundation
     /// The user's MCP servers for a chat, when Settings lists any (M41.21). Only Claude calls them.
     private let makeToolbox: () -> (any ChatToolbox)?
     private var toolboxes: [String: any ChatToolbox] = [:]
+    /// Each turn's row in the AI log, with its provider, model and rates (M41.F9).
+    private let log: AILog
+    private let describe: () -> (name: String, model: String?, rates: AIRates?)
     /// Calls that wait for Allow Once or Deny, by call id, with the chat each belongs to.
     private var approvals: [String: (chat: String, answer: CheckedContinuation<Bool, Never>)] = [:]
     /// At most this many rounds of tool calls in one turn.
     static let toolRounds = 8
     private var tasks: [String: Task<Void, Never>] = [:]
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }, log: AILog = AILog(file: nil), describe: @escaping () -> (name: String, model: String?, rates: AIRates?) = { ("", nil, nil) }) {
         self.provider = provider
         self.send = send
         self.store = store
@@ -35,6 +38,8 @@ import Foundation
         self.now = now
         self.searches = searches
         makeToolbox = toolbox
+        self.log = log
+        self.describe = describe
     }
 
     /// Allow Once or Deny, for the call that waits.
@@ -103,6 +108,7 @@ import Foundation
         tasks[turn.chat]?.cancel()
         let task = Task { [weak self] in
             var answer = ""
+            var used: [AIUsage] = []
             var sources: [AIPage] = []
             var finish = AIFinish.failed("The reply stopped partway.")
             var request = request
@@ -125,8 +131,9 @@ import Foundation
                             if !sources.contains(page) { sources.append(page) }
                         case .toolUse(let use):
                             uses.append(use)
-                        case .finished(let ended, _):
+                        case .finished(let ended, let usage):
                             finish = ended
+                            if let usage { used.append(usage) }
                         }
                     }
                     // M41.21: the turn goes on while the model calls tools, each round's results going back with it.
@@ -139,6 +146,7 @@ import Foundation
                 finish = .failed(error.localizedDescription)
             }
             guard let self, !Task.isCancelled else { return }
+            self.record(used, finish)
             if case .done = finish, !answer.isEmpty {
                 var saved = chat
                 saved.turns += [ChatTurn(role: .user, text: turn.question), ChatTurn(role: .assistant, text: answer, notes: notes, sources: sources.isEmpty ? nil : sources)]
@@ -150,6 +158,23 @@ import Foundation
         tasks[turn.chat] = task
         await task.value
         if tasks[turn.chat] == task { tasks[turn.chat] = nil }
+    }
+
+    /// One row a turn, its rounds' counts summed and its searches in the cost. It holds no text (M41.F9).
+    private func record(_ used: [AIUsage], _ finish: AIFinish) {
+        let total = used.reduce(AIUsage(input: 0, output: 0, cacheRead: 0)) { sum, next in
+            AIUsage(input: sum.input + next.input, output: sum.output + next.output, cacheRead: sum.cacheRead + next.cacheRead, cacheWrite: sum.cacheWrite + next.cacheWrite, webSearches: sum.webSearches + next.webSearches)
+        }
+        let (name, model, rates) = describe()
+        let cost = used.isEmpty ? nil : rates.map { (AIPrices.cost(total, rates: $0) * 100_000).rounded() / 100_000 }
+        let kind: AIFinishKind = switch finish {
+        case .done: .done
+        case .cancelled: .cancelled
+        case .length: .length
+        case .refused: .refused
+        case .failed: .failed
+        }
+        log.append(AILogEntry(time: now().formatted(.iso8601), provider: name, model: model, scope: .chat, input: total.input, output: total.output, cacheRead: total.cacheRead, cacheWrite: total.cacheWrite, cost: cost, finish: kind))
     }
 
     /// A chat is named by its first question, cut at 60 characters.

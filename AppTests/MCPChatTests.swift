@@ -107,6 +107,30 @@ final class ChatToolTests: XCTestCase {
         XCTAssertFalse(running, "the server that finished starting after the chat closed still runs")
     }
 
+    /// M41.F9: a chat turn writes one AI log row, its rounds' counts summed and its searches in the cost, with no text.
+    func testAChatTurnWritesOneLogRow() async throws {
+        let file = folder.appendingPathComponent("ai-log.jsonl")
+        let provider = RoundsProvider(rounds: [
+            [.toolUse(AIToolUse(id: "toolu_1", name: "fixture_read_tide", input: #"{"pier": "North"}"#)), .finished(.done, AIUsage(input: 1000, output: 100, cacheRead: 0, webSearches: 1))],
+            [.text("High tide is at 14:02."), .finished(.done, AIUsage(input: 2000, output: 50, cacheRead: 500, webSearches: 1))],
+        ])
+        let box = toolbox()
+        let chats = ChatRunner(
+            provider: { provider }, send: { _ in }, store: ChatStore(folder: folder.appendingPathComponent("Chats")), onDevice: { false }, prepare: { _, _ in .ready([]) },
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }, searches: { true }, toolbox: { box },
+            log: AILog(file: file), describe: { ("claude", "claude-opus-5-5", AIRates(input: 4, output: 20, cacheRead: 0.2)) }
+        )
+        await chats.send(turn())
+        await box.stop()
+        let lines = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n")
+        XCTAssertEqual(lines.count, 1)
+        guard let first = lines.first else { return }
+        let entry = try JSONDecoder().decode(AILogEntry.self, from: Data(first.utf8))
+        // 3,000 in at $4, 150 out at $20, 500 read at $0.20, and two searches at $0.01.
+        XCTAssertEqual(entry, AILogEntry(time: Date(timeIntervalSince1970: 1_800_000_000).formatted(.iso8601), provider: "claude", model: "claude-opus-5-5", scope: .chat, input: 3000, output: 150, cacheRead: 500, cacheWrite: 0, cost: 0.0351, finish: .done))
+        XCTAssertFalse(lines.first?.contains("14:02") ?? true, "the log holds no text")
+    }
+
     func testTheToolboxNamesEachToolAsClaudeTakesIt() {
         XCTAssertEqual(MCPToolbox.exposed("Tide Server", "read.tide", taken: []), "Tide_Server_read_tide")
         XCTAssertEqual(MCPToolbox.exposed("fixture", "read_tide", taken: ["fixture_read_tide"]), "fixture_read_tide_2")

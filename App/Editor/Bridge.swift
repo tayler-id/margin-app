@@ -269,7 +269,7 @@ struct ResolvedKeys: Codable, Equatable, Sendable {
     var textSystem: [TextSystemLoss]
 }
 
-enum AIScopeKind: String, Codable, Sendable { case selection, section, note, image }
+enum AIScopeKind: String, Codable, Sendable { case selection, section, note, image, chat }
 
 /// The page asks for a run. `detail` is what a command asked the user, such as the language.
 struct AIRun: Codable, Equatable, Sendable {

@@ -1121,7 +1121,13 @@ import OSLog
             onDevice: { [settings] in settings.aiChoice == .onDevice },
             prepare: { [model] note, adds in await model.chatPreparation(note: note, adds: adds) },
             searches: { [settings] in settings.aiChoice == .claude },
-            toolbox: { [settings] in settings.mcpServers.isEmpty ? nil : MCPToolbox(servers: settings.mcpServers) }
+            toolbox: { [settings] in settings.mcpServers.isEmpty ? nil : MCPToolbox(servers: settings.mcpServers) },
+            log: AILog(file: aiLogFile),
+            describe: { [settings] in
+                settings.aiChoice == .claude
+                    ? (settings.aiChoice.rawValue, settings.claudeModel.rawValue, AIPrices.rates(for: settings.claudeModel))
+                    : (settings.aiChoice.rawValue, settings.runModel?.model, settings.runModel?.rates)
+            }
         )
         editor.onChatSend = { turn in Task { await chats.send(turn) } }
         editor.onChatToolAnswer = { answer in Task { chats.answer(answer) } }
