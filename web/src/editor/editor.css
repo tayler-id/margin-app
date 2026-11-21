@@ -2567,3 +2567,9 @@ pre.cheat-gives {
 .cheat-none {
   color: var(--secondary-label);
 }
+
+/* M41.12: a property column's menu opener sits after its heading. */
+.base-column {
+  margin-left: 4px;
+  font-weight: 400;
+}

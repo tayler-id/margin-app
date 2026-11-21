@@ -269,6 +269,8 @@ struct AIRun: Codable, Equatable, Sendable {
     var detail: String?
     /// The note this text came from, when it is not the open one.
     var note: NoteID?
+    /// The front matter key Fill Property with AI writes (M41.12).
+    var property: String?
 }
 
 /// A note whose `depends:` needs a look.

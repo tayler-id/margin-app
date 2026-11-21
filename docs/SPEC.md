@@ -398,7 +398,7 @@ AI is off until the user turns it on. Settings holds one choice of Off, On this 
 
 **Shortcuts and Spotlight (M41, D39).** Margin's App Intents are New Note, with a title and text, Append to Note, Find Notes, which returns notes, Open Note, and Ask About Notes, which follows the AI setting and its rules and returns the answer with its citations. Notes go into Spotlight as entities by title and path, and Spotlight runs these intents. Append to Note writes through the note store, as typing does, and a note open with unsaved text gets the text at its end.
 
-**Fill a property (M41, D40).** Fill Property with AI…, in a base column's menu, asks what to write, such as "a one-line summary", runs that ask over each row's note in turn, and ends in Change Across Notes' review, one hunk per note on that property's front matter line. A row whose note is kept out of AI is listed as skipped with the reason.
+**Fill a property (M41, D40).** With AI on, a property's column in a base table has a menu after its name, which holds Fill Property with AI…. It asks what to write, such as "a one-line summary", runs that ask over each note the table shows, in turn, and ends in Change Across Notes' review, one hunk per note on that property's front matter line, or a new line before the closing fence when the note lacks the property. The value is the reply's first line, without the key or the quotes a model adds, written as the kind the note already holds, so a list stays a list. A row whose note is kept out of AI is listed as skipped with the reason, a note with TOML front matter says Fill Property leaves it alone, and a value the note already holds gives no hunk. Nothing is written before Apply, and Undo Change Across Notes puts the set back.
 
 ### Agents
 

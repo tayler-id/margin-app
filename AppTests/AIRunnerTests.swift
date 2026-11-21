@@ -101,6 +101,23 @@ final class AIRunnerTests: XCTestCase {
         }
     }
 
+    /// M41.12: Fill Property with AI names the property and asks for its value alone, and needs both.
+    func testFillPropertyAsksForOneValueOfTheProperty() throws {
+        var fill = run("ai.fillProperty", detail: " a one-line summary ")
+        fill.property = " summary "
+        let request = try XCTUnwrap(AICommand.request(for: fill))
+        XCTAssertEqual(request.task, "Write the value of this note's front matter property summary. Return only the value, on one line, with no key, no quotes and no Markdown. What to write: a one-line summary")
+        XCTAssertEqual(request.text, "teh note")
+        XCTAssertEqual(request.instructions, AICommand.instructions)
+        XCTAssertNil(request.format)
+        XCTAssertNil(AICommand.request(for: run("ai.fillProperty", detail: "a one-line summary")))
+        fill.detail = "  "
+        XCTAssertNil(AICommand.request(for: fill))
+        let decoded = try JSONDecoder().decode(AIRun.self, from: Data(#"{"run":3,"command":"ai.fillProperty","scope":"note","text":"x","detail":"a one-line summary","note":"Pier.md","property":"summary"}"#.utf8))
+        XCTAssertEqual(decoded.property, "summary")
+        XCTAssertEqual(decoded.note, NoteID(relativePath: "Pier.md"))
+    }
+
     func testACommandThatNeedsADetailRefusesWithoutOne() {
         XCTAssertNil(AICommand.request(for: run("ai.translate")))
         XCTAssertNil(AICommand.request(for: run("ai.translate", detail: "   ")))

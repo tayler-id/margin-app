@@ -5,12 +5,13 @@ enum AICommand {
     static let instructions = "You edit Markdown notes. Return only the edited text, with no preamble and no quotes around it. Keep the Markdown, the numbers, the names and the links unless the task changes them."
 
     /// The built-in commands \`request(for:)\` knows.
-    static let commands = ["ai.rewrite", "ai.shorten", "ai.expand", "ai.fixGrammar", "ai.changeTone", "ai.changeReadingLevel", "ai.translate", "ai.across", "ai.ask", "ai.reviewDraft", "ai.checkAgainst", "ai.outline", "ai.summarize", "ai.notesToDraft", "ai.draftFromTemplate", "ai.suggestHeadings", "ai.suggestTitle", "ai.proseToTable", "ai.proseToChecklist", "ai.actionItems", "ai.meetingNotes", "ai.proseToDiagram", "ai.explain", "ai.explainFinding", "ai.proposeFix"]
+    static let commands = ["ai.rewrite", "ai.shorten", "ai.expand", "ai.fixGrammar", "ai.changeTone", "ai.changeReadingLevel", "ai.translate", "ai.across", "ai.ask", "ai.reviewDraft", "ai.checkAgainst", "ai.outline", "ai.summarize", "ai.notesToDraft", "ai.draftFromTemplate", "ai.suggestHeadings", "ai.suggestTitle", "ai.proseToTable", "ai.proseToChecklist", "ai.actionItems", "ai.meetingNotes", "ai.proseToDiagram", "ai.explain", "ai.explainFinding", "ai.proposeFix", "ai.fillProperty"]
 
     /// The bytes native's instructions and the longest built-in task add to a run, so the page's
     /// estimate counts them and errs high rather than low (M25-P3-2). The page counts a run's detail.
     static let promptBytes: Int = commands.compactMap { (id: String) -> Int? in
-        guard let built = request(for: AIRun(run: 0, command: id, scope: .selection, text: "", detail: "x")) else { return nil }
+        // A one-byte property stands for Fill Property's key, which the page does not count, so the estimate errs high.
+        guard let built = request(for: AIRun(run: 0, command: id, scope: .selection, text: "", detail: "x", property: "x")) else { return nil }
         let detail = request(for: AIRun(run: 0, command: id, scope: .selection, text: "", detail: nil)) == nil ? 1 : 0
         return built.instructions.utf8.count + built.task.utf8.count - detail
     }.max() ?? instructions.utf8.count
@@ -28,6 +29,10 @@ enum AICommand {
         case "ai.changeReadingLevel": task = detail.isEmpty ? nil : "Change the reading level to: \(detail)."
         case "ai.translate": task = detail.isEmpty ? nil : "Translate this into \(detail)."
         case "ai.across": task = detail.isEmpty ? nil : detail
+        // M41.12: the page writes the value into the property's line itself, so only the value comes back.
+        case "ai.fillProperty":
+            let key = run.property?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            task = detail.isEmpty || key.isEmpty ? nil : "Write the value of this note's front matter property \(key). Return only the value, on one line, with no key, no quotes and no Markdown. What to write: \(detail)"
         case "ai.ask": task = detail.isEmpty ? nil : "Answer this question using only the notes given. After each claim, cite its note as [[Note#Heading]] followed by a short exact quote in double quotes. If the notes do not answer it, say so. Question: \(detail)"
         case "ai.reviewDraft":
             task = "Review this draft. Find unclear assumptions, undefined terms, contradictions, duplicate explanations, missing counterarguments, requirements without acceptance criteria and claims that need evidence. Quote the exact words from the draft for each."

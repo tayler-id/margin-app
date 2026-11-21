@@ -2,7 +2,7 @@ import { openChat } from "./chat-pane";
 import type { EditorView } from "@codemirror/view";
 import { savedProblem } from "../commands/registry";
 import type { AcrossEdit, AcrossNotes, AcrossResult, AgentProposal, AskNotes, DependsRow, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
-import { type AcrossHost, dropProposalReview, openAcross, proposeUpdate, reviewProposals, undoAcross } from "./across";
+import { type AcrossHost, dropProposalReview, openAcross, openFill, proposeUpdate, reviewProposals, undoAcross } from "./across";
 import { openAsk } from "./ask";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
@@ -219,6 +219,13 @@ export function openProposals(): void {
   if (!current) return;
   const ids = waiting.map(({ id }) => id);
   reviewProposals(acrossHost(current), waiting, () => current.post({ type: "agentDone", ids }));
+}
+
+/** Fill Property with AI… from a base column's menu (M41.12): asks what to write, then fills `key` in each row's note. */
+export function fillProperty(key: string, heading: string, ids: readonly string[]): void {
+  const current = host;
+  if (!current || ids.length === 0) return;
+  current.ask(`What to write in ${heading}?`, (ask) => openFill(acrossHost(current), key, ask, ids));
 }
 
 /** Ends a run, after checking the reply when its command promised a shape. */

@@ -1,5 +1,6 @@
 import type { AcrossEdit, AcrossNotes, AcrossResult, AgentProposal, AIClaudeState, AIContextRow, AIFinishRow, AuthorshipSource, WebToNative } from "../bridge/protocol";
 import { acceptedCount, acceptedSpans, acceptedText, acceptNote, type AcrossHunk, type AcrossReview, around, choose, rejectNote, reviewOf } from "./across-state";
+import { fillReview } from "./fill";
 import { flagWords } from "./proposal";
 import { maskProtected, unmaskProtected } from "./protect";
 
@@ -91,6 +92,8 @@ class AcrossSheet {
     private readonly label = "Change Across Notes",
     /** Called with the proposals this sheet settled, when it reviews what agents sent. */
     private readonly settled?: () => void,
+    /** The front matter key each reply is the value of, for Fill Property with AI (M41.12). */
+    private readonly fill?: string,
   ) {
     this.sheet.setAttribute("role", "dialog");
     this.sheet.setAttribute("aria-modal", "true");
@@ -110,10 +113,10 @@ class AcrossSheet {
     this.draw();
   }
 
-  /** Skips the list, for a note already chosen. */
-  async only(id: string): Promise<void> {
-    this.all = [id];
-    this.ticked.add(id);
+  /** Skips the list, for notes already chosen. */
+  async only(ids: readonly string[]): Promise<void> {
+    this.all = ids;
+    for (const id of ids) this.ticked.add(id);
     await this.begin();
   }
 
@@ -217,7 +220,7 @@ class AcrossSheet {
     this.context = [...context, ...this.read];
     this.slots = notes.map(({ id, text, digest, problem }) => {
       const { text: masked, passages } = maskProtected(text ?? "");
-      return { id, base: text ?? "", digest: digest ?? "", masked, passages, ...(problem === undefined ? {} : { message: problem }) };
+      return { id, base: text ?? "", digest: digest ?? "", masked, passages, ...(problem === undefined ? {} : { message: this.fill === undefined ? problem : `Skipped. ${problem}` }) };
     });
     if (this.host.claude()) {
       this.phase = "asking";
@@ -265,12 +268,16 @@ class AcrossSheet {
         finished: (finish) => {
           const reply = this.run?.reply ?? "";
           this.run = undefined;
-          if (finish.kind === "done") slot.review = reviewOf(slot.id, slot.base, slot.digest, unmaskProtected(reply, slot.passages), this.ask);
+          if (finish.kind === "done" && this.fill !== undefined) {
+            const review = fillReview(slot.id, slot.base, slot.digest, reply, this.fill);
+            if (typeof review === "string") slot.message = review;
+            else slot.review = review;
+          } else if (finish.kind === "done") slot.review = reviewOf(slot.id, slot.base, slot.digest, unmaskProtected(reply, slot.passages), this.ask);
           else slot.message = finish.kind === "cancelled" ? "Stopped" : finish.kind === "length" ? "The reply was cut short." : (finish.reason ?? "Could not finish.");
           resolve();
         },
       };
-      this.host.post({ type: "aiRun", run: number, command: "ai.across", scope: "note", text: slot.masked, detail: this.ask, note: slot.id });
+      this.host.post({ type: "aiRun", run: number, command: this.fill === undefined ? "ai.across" : "ai.fillProperty", scope: "note", text: slot.masked, detail: this.ask, note: slot.id, ...(this.fill === undefined ? {} : { property: this.fill }) });
     });
   }
 
@@ -399,7 +406,13 @@ export function dropProposalReview(): void {
 export function proposeUpdate(host: AcrossHost, id: string, target: string, dependency: string, text: string): void {
   live?.close();
   const read = [{ title: dependency, words: text.split(/\s+/).filter(Boolean).length, bytes: new TextEncoder().encode(text).length }];
-  void new AcrossSheet(host, `Update this note so it agrees with ${target}. Change only what disagrees. Here is ${target}:\n\n${text}`, `Update from ${target}`, read).only(id);
+  void new AcrossSheet(host, `Update this note so it agrees with ${target}. Change only what disagrees. Here is ${target}:\n\n${text}`, `Update from ${target}`, read).only([id]);
+}
+
+/** Fill Property with AI (M41.12): the ask goes over each row's note, and each reply becomes the value of `key`. */
+export function openFill(host: AcrossHost, key: string, ask: string, ids: readonly string[]): void {
+  live?.close();
+  void new AcrossSheet(host, ask, `${key}, ${ask}`, [], "Fill Property with AI", undefined, key).only(ids);
 }
 
 /** Restores the last set, for the command that reaches it after its sheet has closed. */

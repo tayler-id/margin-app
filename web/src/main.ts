@@ -97,7 +97,7 @@ import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
-import { claudeState, connectAI, endRun, estimate, openProposals, runFor, setClaude, setProposals, takeRun } from "./ai/run";
+import { claudeState, connectAI, endRun, estimate, fillProperty, openProposals, runFor, setClaude, setProposals, takeRun } from "./ai/run";
 import { aiEnabled, allCommands, resolved, resolvedKeys, setAIEnabled, setMacros, setNativeCommands, setPluginCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
 import { toggleShortcutSheet } from "./editor/sheet";
@@ -366,6 +366,8 @@ connectBases({
   edit: editProperty,
   history: (again) => void (again ? redo(view) : undo(view)),
   notice: (text) => showToast(text),
+  aiOn: aiEnabled,
+  fill: fillProperty,
 });
 
 const noteWrites = noteWriteHistory((edit, again) => {
@@ -1470,12 +1472,16 @@ connect((message: NativeToWeb) => {
     case "showPalette":
       showPalette();
       return null;
-    case "setAI":
+    case "setAI": {
+      // A base's column menus show only with AI on, so they draw again when that changes (M41.12).
+      const turned = aiEnabled() !== message.enabled;
       setAIEnabled(message.enabled);
+      if (turned) redrawBases();
       setClaude(message.claude);
       setCompletion(message.enabled && message.complete === true);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
+    }
     case "aiText":
       if (!acrossText(message.run, message.text) && !askText(message.run, message.text)) view.dispatch({ effects: growProposal.of({ run: message.run, text: message.text }) });
       return null;

@@ -7,11 +7,11 @@ import XCTest
 final class AIRequestSizeTests: XCTestCase {
     /// M25-P3-2: the Send bar's estimate counted the note alone and left out what native adds.
     func testEveryBuiltInRequestFitsInThePromptBytesThePageCounts() throws {
-        // Each command the palette offers is one request(for:) knows.
-        XCTAssertEqual(AICommand.commands.count, 25)
+        // Each command the palette offers is one request(for:) knows, and so is Fill Property with AI's (M41.12).
+        XCTAssertEqual(AICommand.commands.count, 26)
         // The page counts a run's detail itself, so a one-byte detail stands for it here.
         let sizes = try AICommand.commands.map { id in
-            let request = try XCTUnwrap(AICommand.request(for: AIRun(run: 1, command: id, scope: .selection, text: "", detail: "x")), id)
+            let request = try XCTUnwrap(AICommand.request(for: AIRun(run: 1, command: id, scope: .selection, text: "", detail: "x", property: "x")), id)
             let detail = request.task.contains("x") && AICommand.request(for: AIRun(run: 1, command: id, scope: .selection, text: "", detail: nil)) == nil ? 1 : 0
             return request.instructions.utf8.count + request.task.utf8.count - detail
         }

@@ -82,6 +82,17 @@ Margin keeps the parts of a base it does not read, such as `formulas`, `summarie
 
 Click a cell in a base's table and type. Margin writes the change to that one key in that one note's front matter, whether or not the note is open. Each edit is one step of undo, so ⌘Z takes back typing and cell edits in the order you made them, and puts back the other note's exact bytes unless something changed it since.
 
+## Fill a column with AI
+
+With [AI](ai.md#turn-on-ai) on, each property's column in a base table has a ⌄ button after its name.
+
+1. Click ⌄ and choose Fill Property with AI….
+2. Type what to write, such as "a one-line summary", and press Return.
+3. Margin asks once for each note the table shows, then lists one change for each note, on that property's line in its front matter.
+4. Accept the changes you want and click Apply.
+
+Nothing is written before Apply. A note kept out of AI is listed as skipped, with the reason. Margin writes the value as the kind the note already holds, so a list stays a list, and adds the property to a note that lacks it. With Claude chosen, the sheet first shows how many notes go and what they should cost. To put the set back later, press ⌘J and choose Undo Change Across Notes.
+
 ## Use a board
 
 A board view groups notes into columns by one property, named by `groupBy`. Each value gets a column, and notes without the property go in a No status column, named for the property.

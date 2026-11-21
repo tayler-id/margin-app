@@ -11,6 +11,10 @@ export interface BaseHost {
   /** ⌘Z and ⇧⌘Z from inside a table, which the editor's own keymap never sees. */
   history(redo: boolean): void;
   notice(text: string): void;
+  /** Whether AI is on, which a column's menu needs for Fill Property with AI. */
+  aiOn(): boolean;
+  /** Fill Property with AI… over the notes the table shows (M41.12). */
+  fill(key: string, heading: string, ids: readonly string[]): void;
 }
 
 let host: BaseHost | undefined;
@@ -164,17 +168,72 @@ function commitEdit(on: BaseHost, id: string, key: string, value: PropertyValue,
     });
 }
 
+/**
+ * A property column's menu, drawn under its heading so the table's scroller never clips it. Its one
+ * item, Fill Property with AI…, fills the column over the notes the table shows (M41.12).
+ */
+function columnMenu(cell: HTMLElement, opener: HTMLButtonElement, name: string, fill: () => void): void {
+  const open = cell.querySelector(".base-menu");
+  if (open) {
+    open.remove();
+    return;
+  }
+  const menu = element("div", "base-menu");
+  menu.setAttribute("role", "menu");
+  menu.setAttribute("aria-label", `${name} column`);
+  const item = element("button", "base-menu-item", "Fill Property with AI…");
+  item.type = "button";
+  item.setAttribute("role", "menuitem");
+  item.addEventListener("click", () => {
+    menu.remove();
+    fill();
+  });
+  menu.append(item);
+  menu.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu.remove();
+    opener.focus();
+  });
+  cell.append(menu);
+  item.focus();
+}
+
 function table(base: Base, view: BaseView, reply: BaseRows, on: BaseHost): HTMLElement {
   if (reply.unreadable.length > 0) return element("p", "base-note", `Margin cannot read ${reply.unreadable.join(", ")}, so this base shows no notes.`);
   if (reply.rows.length === 0) return element("p", "base-note", "No notes match.");
   const grid = element("table", "");
   const head = element("tr", "");
-  head.append(...view.order.map((column) => element("th", "", heading(base, column))));
+  const shownRows = view.limit === undefined ? reply.rows : reply.rows.slice(0, view.limit);
+  head.append(
+    ...view.order.map((column) => {
+      const name = heading(base, column);
+      const cell = element("th", "", name);
+      const key = keyOf(column);
+      if (key === undefined || !on.aiOn()) return cell;
+      const opener = element("button", "base-move base-column", "⌄");
+      opener.type = "button";
+      opener.setAttribute("aria-label", `${name} column`);
+      opener.setAttribute("aria-haspopup", "menu");
+      opener.addEventListener("click", () =>
+        columnMenu(cell, opener, name, () =>
+          on.fill(
+            key,
+            name,
+            shownRows.map(({ id }) => id),
+          ),
+        ),
+      );
+      cell.append(opener);
+      return cell;
+    }),
+  );
   const thead = element("thead", "");
   thead.append(head);
   const body = element("tbody", "");
   const commit = (row: BaseRow, key: string, value: PropertyValue, from: HTMLElement, focus: string): void => commitEdit(on, row.id, key, value, from, focus);
-  for (const row of view.limit === undefined ? reply.rows : reply.rows.slice(0, view.limit)) {
+  for (const row of shownRows) {
     const line = element("tr", "");
     const name = shown(row.values["file.name"]) || row.id;
     view.order.forEach((column, at) => {

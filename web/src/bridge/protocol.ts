@@ -418,7 +418,7 @@ export type WebToNative =
   | { type: "aiAcrossRead"; ids: NoteId[] }
   | { type: "aiAcrossApply"; edits: AcrossEdit[] }
   | { type: "aiAcrossUndo" }
-  | { type: "aiRun"; run: number; command: string; scope: (typeof aiScopes)[number]; text: string; detail?: string; note?: NoteId }
+  | { type: "aiRun"; run: number; command: string; scope: (typeof aiScopes)[number]; text: string; detail?: string; note?: NoteId; property?: string }
   | { type: "aiCancel"; run: number };
 
 /** The reply to flush. Null when nothing is open. */
@@ -994,6 +994,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
       const decoded: Extract<WebToNative, { type: "aiRun" }> = { type, run: r.wholeNumber("run"), command: r.string("command"), scope: r.oneOf("scope", aiScopes), text: r.string("text") };
       if (r.has("detail")) decoded.detail = r.string("detail");
       if (r.has("note")) decoded.note = r.string("note");
+      if (r.has("property")) decoded.property = r.string("property");
       return r.done(decoded);
     }
     case "aiCancel":
