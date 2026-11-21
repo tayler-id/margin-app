@@ -4,12 +4,13 @@ import Foundation
 /// with its key in a Keychain item of its own (M41.15). Only this file and ClaudeProvider.swift
 /// name a host, and tools/lint-network.mjs holds this file to the hosts it lists.
 enum HostedService: String, CaseIterable, Sendable {
-    case openAI, gemini
+    case openAI, gemini, openRouter
 
     var name: String {
         switch self {
         case .openAI: "OpenAI"
         case .gemini: "Gemini"
+        case .openRouter: "OpenRouter"
         }
     }
 
@@ -17,6 +18,7 @@ enum HostedService: String, CaseIterable, Sendable {
         switch self {
         case .openAI: URL(string: "https://api.openai.com/v1").map { ChatCompletionsHost(name: name, base: $0, local: false) }
         case .gemini: URL(string: "https://generativelanguage.googleapis.com/v1beta/openai").map { ChatCompletionsHost(name: name, base: $0, local: false) }
+        case .openRouter: URL(string: "https://openrouter.ai/api/v1").map { ChatCompletionsHost(name: name, base: $0, local: false) }
         }
     }
 
@@ -24,6 +26,7 @@ enum HostedService: String, CaseIterable, Sendable {
         switch self {
         case .openAI: "com.tayler.margin.openai"
         case .gemini: "com.tayler.margin.gemini"
+        case .openRouter: "com.tayler.margin.openrouter"
         }
     }
 
@@ -32,6 +35,8 @@ enum HostedService: String, CaseIterable, Sendable {
         switch self {
         case .openAI: "gpt-6.2-astra"
         case .gemini: "gemini-4-hydrogen"
+        // OpenRouter names no default. Margin's prompts and structured replies are tested against Claude.
+        case .openRouter: "anthropic/claude-sonnet-5.5"
         }
     }
 
@@ -60,6 +65,7 @@ extension AIChoice {
         switch self {
         case .openAI: .openAI
         case .gemini: .gemini
+        case .openRouter: .openRouter
         case .off, .onDevice, .claude: nil
         }
     }

@@ -14,6 +14,7 @@ struct AIPane: View {
                     Text("Claude").tag(AIChoice.claude)
                     Text("OpenAI").tag(AIChoice.openAI)
                     Text("Gemini").tag(AIChoice.gemini)
+                    Text("OpenRouter").tag(AIChoice.openRouter)
                 }
                 .accessibilityIdentifier("AIChoice")
                 if let sentence = model.aiSentence {

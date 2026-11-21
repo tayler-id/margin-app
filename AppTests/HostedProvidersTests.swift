@@ -162,6 +162,46 @@ final class HostedProvidersTests: XCTestCase {
         XCTAssertEqual(SetAI.state(choice: .gemini, model: .opus, hostedModel: "gpt-6.2-astra").claude?.model, "gemini-4-hydrogen")
     }
 
+    // M41.17: OpenRouter, with its own key, no attribution headers, and its list prices plus its fee.
+    func testOpenRouterRunsWithItsOwnKeyAndNoAttribution() async throws {
+        let settings = AppSettings(defaults: storage)
+        settings.aiChoice = .openRouter
+        XCTAssertEqual(settings.model(for: .openRouter), "anthropic/claude-sonnet-5.5")
+        let routerKeys = MemoryKeyStore()
+        let transport = Recorder(body: ": OPENROUTER PROCESSING\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"Fixed.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+        let ai = AIController(settings: settings, keys: MemoryKeyStore(), hostedKeys: { $0 == .openRouter ? routerKeys : MemoryKeyStore("other") }, transport: transport)
+        let unkeyed = await ai.availabilitySentence()
+        XCTAssertEqual(unkeyed, "Add your OpenRouter API key to use OpenRouter.")
+        try ai.saveKey("sk-or-key")
+        XCTAssertEqual(routerKeys.read(), "sk-or-key")
+        let provider = try XCTUnwrap(ai.provider())
+        var text = ""
+        for try await event in provider.stream(AIRequest(instructions: "i", context: [], task: "t", text: "x")) {
+            if case .text(let piece) = event { text += piece }
+        }
+        XCTAssertEqual(text, "Fixed.")
+        let request = try XCTUnwrap(transport.seen.first)
+        XCTAssertEqual(request.url?.absoluteString, "https://openrouter.ai/api/v1/chat/completions")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer sk-or-key")
+        XCTAssertNil(request.value(forHTTPHeaderField: "HTTP-Referer"))
+        XCTAssertNil(request.value(forHTTPHeaderField: "X-OpenRouter-Title"))
+        XCTAssertNil(request.value(forHTTPHeaderField: "X-Title"))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
+        XCTAssertEqual(body["model"] as? String, "anthropic/claude-sonnet-5.5")
+        XCTAssertEqual(KeychainStore.query(service: HostedService.openRouter.keychainService)[kSecAttrService as String] as? String, "com.tayler.margin.openrouter")
+        let listed = #"{"data":[{"id":"openai/gpt-6.2-astra"},{"id":"openrouter/auto"},{"id":"anthropic/claude-sonnet-5.5"}]}"#
+        let models = await AIController(settings: settings, keys: MemoryKeyStore(), hostedKeys: { _ in MemoryKeyStore("sk-or-key") }, transport: Recorder(body: listed)).models()
+        XCTAssertEqual(models, ["anthropic/claude-sonnet-5.5", "openai/gpt-6.2-astra"])
+    }
+
+    func testThePageHearsOpenRoutersPricesWithItsFee() {
+        XCTAssertEqual(
+            SetAI.state(choice: .openRouter, model: .opus, hostedModel: "anthropic/claude-opus-5.5"),
+            SetAI(enabled: true, claude: AIClaudeState(model: "anthropic/claude-opus-5.5", rates: AIRates(input: 4.22, output: 21.1, cacheRead: 4.22, cacheWrite: 5.275), pricesDate: "2026-11-21", promptBytes: AICommand.promptBytes, provider: "OpenRouter"))
+        )
+        XCTAssertEqual(SetAI.state(choice: .openRouter, model: .opus, hostedModel: "openrouter/auto").claude?.model, "anthropic/claude-sonnet-5.5")
+    }
+
     func testTheLogNamesOpenAIsModelAndCost() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("HostedProvidersTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -23,6 +23,18 @@ extension HostedService {
             ("gemini-4-carbon", AIRates(input: 4, output: 20, cacheRead: 0.2, cacheWrite: 4)),
             ("gemini-3.5-flash-lite", AIRates(input: 0.3, output: 2.5, cacheRead: 0.03, cacheWrite: 0.3)),
         ]
+        // OpenRouter's model pages, read the same day. It bills the provider's list price, which can
+        // differ by the provider it routes to, and takes 5.5% when credits are bought. Each rate is
+        // the highest standard one listed, times 1.055. The pages give no cache prices, so a cached
+        // read counts at input and a write at 1.25 times it, which errs high.
+        case .openRouter: [
+            ("anthropic/claude-sonnet-5.5", AIRates(input: 2.11, output: 10.55, cacheRead: 2.11, cacheWrite: 2.6375)),
+            ("anthropic/claude-opus-5.5", AIRates(input: 4.22, output: 21.1, cacheRead: 4.22, cacheWrite: 5.275)),
+            ("openai/gpt-6.2-astra", AIRates(input: 8.44, output: 42.2, cacheRead: 8.44, cacheWrite: 10.55)),
+            ("google/gemini-4-hydrogen", AIRates(input: 1.5825, output: 7.9125, cacheRead: 1.5825, cacheWrite: 1.978125)),
+            ("z-ai/glm-5.3-flash", AIRates(input: 0.237375, output: 0.79125, cacheRead: 0.237375, cacheWrite: 0.29671875)),
+            ("deepseek/deepseek-v4.1-flash-1017", AIRates(input: 0.633, output: 2.532, cacheRead: 0.633, cacheWrite: 0.79125)),
+        ]
         }
     }
 

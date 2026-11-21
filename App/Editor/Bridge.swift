@@ -640,7 +640,7 @@ struct SetAI: Codable, Equatable, Sendable {
         case .off: return SetAI(enabled: false)
         case .onDevice: return SetAI(enabled: true, complete: complete ? true : nil)
         case .claude: return SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date, promptBytes: AICommand.promptBytes))
-        case .openAI, .gemini:
+        case .openAI, .gemini, .openRouter:
             guard let service = choice.hosted else { return SetAI(enabled: true) }
             let (chosen, rates) = service.priced(hostedModel)
             return SetAI(enabled: true, claude: AIClaudeState(model: chosen, rates: rates, pricesDate: HostedService.pricesDate, promptBytes: AICommand.promptBytes, provider: service.name))

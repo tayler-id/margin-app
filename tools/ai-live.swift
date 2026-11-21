@@ -1,6 +1,6 @@
 import Foundation
 
-/// One real call to each provider, for make ai-live. It reads keys only from ANTHROPIC_API_KEY, OPENAI_API_KEY and GEMINI_API_KEY,
+/// One real call to each provider, for make ai-live. It reads keys only from ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY and OPENROUTER_API_KEY,
 /// so it never asks the Keychain and never raises a prompt.
 @main struct Live {
     static let request = AIRequest(
@@ -87,7 +87,7 @@ import Foundation
         }
         // M41.15 and M41.16: each hosted provider's default model through the Chat Completions client,
         // with its key from the environment only.
-        for (service, variable) in [(HostedService.openAI, "OPENAI_API_KEY"), (.gemini, "GEMINI_API_KEY")] {
+        for (service, variable) in [(HostedService.openAI, "OPENAI_API_KEY"), (.gemini, "GEMINI_API_KEY"), (.openRouter, "OPENROUTER_API_KEY")] {
             guard let key = ProcessInfo.processInfo.environment[variable], let host = service.host else {
                 print("\(service.name): skipped, no \(variable), and this call spends money")
                 continue

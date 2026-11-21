@@ -1,7 +1,7 @@
 import Foundation
 
 /// The one choice in Settings. Off runs no AI code and shows no AI command (SPEC "AI").
-enum AIChoice: String, Codable, Sendable { case off, onDevice, claude, openAI, gemini }
+enum AIChoice: String, Codable, Sendable { case off, onDevice, claude, openAI, gemini, openRouter }
 
 /// Why a provider cannot run now.
 enum AIUnavailable: Sendable, Equatable {

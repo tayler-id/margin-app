@@ -45,7 +45,7 @@ import Foundation
         case .off: nil
         case .onDevice: makeOnDevice()
         case .claude: makeClaude(keys, settings.claudeModel)
-        case .openAI, .gemini: service.flatMap(hosted)
+        case .openAI, .gemini, .openRouter: service.flatMap(hosted)
         }
     }
 
