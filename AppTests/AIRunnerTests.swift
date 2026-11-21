@@ -82,6 +82,7 @@ final class AIRunnerTests: XCTestCase {
             ("ai.proseToTable", nil, "Turn this into a Markdown table with a header row. Return only the table, with any heading it sits under."),
             ("ai.proseToChecklist", nil, "Turn this into a Markdown task list, with one - [ ] item a line. Return only the list."),
             ("ai.actionItems", nil, "List the action items in these meeting notes as a Markdown task list, with one - [ ] item a line. After an item, put the person who owns it and its due date in parentheses when the notes name them, such as - [ ] Send the budget (Ada, Friday). Leave out anything the notes already write as a task. Return only the list, or nothing when there are none."),
+            ("ai.meetingNotes", nil, "Turn this meeting transcript into meeting notes under three level 2 headings, in this order: ## Summary, with a short paragraph of what was discussed; ## Decisions, with a bullet list of what was decided; ## Action items, with a Markdown task list, one - [ ] item a line, and the person who owns an item and its due date in parentheses when the transcript names them. Write None. under a heading the transcript gives nothing for. Leave the transcript's times out. Return only the notes."),
             ("ai.proseToDiagram", nil, "Draw this as a Mermaid diagram. Return only one fenced mermaid code block."),
             ("ai.explain", nil, "Explain what this code or equation does, in a few plain sentences."),
             ("ai.shorten", nil, "Make this shorter."),

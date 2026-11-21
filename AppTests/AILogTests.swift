@@ -139,7 +139,7 @@ final class AILogTests: XCTestCase {
     func testThePageGetsTheModelAndItsRates() {
         XCTAssertEqual(SetAI.state(choice: .off, model: .opus), SetAI(enabled: false))
         XCTAssertEqual(SetAI.state(choice: .onDevice, model: .opus), SetAI(enabled: true))
-        XCTAssertEqual(SetAI.state(choice: .claude, model: .sonnet), SetAI(enabled: true, claude: AIClaudeState(model: "claude-sonnet-5-5", rates: AIRates(input: 2, output: 10, cacheRead: 0.2), pricesDate: "2026-10-06", promptBytes: 531)))
+        XCTAssertEqual(SetAI.state(choice: .claude, model: .sonnet), SetAI(enabled: true, claude: AIClaudeState(model: "claude-sonnet-5-5", rates: AIRates(input: 2, output: 10, cacheRead: 0.2), pricesDate: "2026-10-06", promptBytes: 667)))
     }
 
     func testShowAILogAsksNative() {

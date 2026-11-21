@@ -33,6 +33,18 @@ const mermaid = (ok: boolean) => async () => ({
   },
 });
 
+// M41.9: meeting notes have the three headings at level 2, in order, and no other.
+test.each([
+  ["## Summary\n\nLamps.\n\n## Decisions\n\n- Paint\n\n## Action items\n\n- [ ] Budget (Ada)", true],
+  ["## Summary\n\nLamps.\n\n## Decisions\n\nNone.\n\n## Action items\n\nNone.", true],
+  ["## Summary\n\nLamps.\n\n## Action items\n\n- [ ] Budget\n\n## Decisions\n\n- Paint", false],
+  ["### Summary\n\nLamps.\n\n### Decisions\n\n- Paint\n\n### Action items\n\n- [ ] Budget", false],
+  ["# Notes\n\n## Summary\n\nLamps.\n\n## Decisions\n\n- Paint\n\n## Action items\n\n- [ ] Budget", false],
+  ["Lamps were discussed.", false],
+])("meeting notes %#", async (reply, good) => {
+  expect(await parses("meetingNotes", reply)).toBe(good);
+});
+
 test("a fence Mermaid reads is good, and Mermaid gets only the inside", async () => {
   let seen = "";
   const load = async () => ({ default: { parse: async (text: string) => (seen = text) } });

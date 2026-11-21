@@ -23,6 +23,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("proseToTable", "Prose to Table"),
   row("proseToChecklist", "Prose to Checklist"),
   row("actionItems", "Pull Action Items"),
+  row("meetingNotes", "Meeting Notes from Transcript"),
   row("proseToDiagram", "Prose to Diagram"),
   row("explain", "Explain"),
   row("reviewDraft", "Review Draft"),
@@ -58,6 +59,8 @@ export interface AIShape {
   heading?: string;
   /** What the run says when the reply is empty, in place of "Did not parse" (M24.49). */
   empty?: string;
+  /** Text the command reads only when it holds a transcript's times, as Transcribe Audio… writes them (M41.9). */
+  needs?: "transcript";
 }
 
 export const aiShapes: Readonly<Record<string, AIShape>> = {
@@ -69,6 +72,7 @@ export const aiShapes: Readonly<Record<string, AIShape>> = {
   "ai.proseToTable": { lands: "over", check: "table" },
   "ai.proseToChecklist": { lands: "over", check: "checklist" },
   "ai.actionItems": { reads: "note", lands: "below", check: "checklist", heading: "Action items", empty: "The note holds no action items." },
+  "ai.meetingNotes": { reads: "selectionOrNote", lands: "below", check: "meetingNotes", needs: "transcript" },
   "ai.proseToDiagram": { lands: "below", check: "mermaid" },
   "ai.explain": { reads: "block", lands: "popover" },
   "ai.reviewDraft": { reads: "note", lands: "list" },

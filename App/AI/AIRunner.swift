@@ -5,7 +5,7 @@ enum AICommand {
     static let instructions = "You edit Markdown notes. Return only the edited text, with no preamble and no quotes around it. Keep the Markdown, the numbers, the names and the links unless the task changes them."
 
     /// The built-in commands \`request(for:)\` knows.
-    static let commands = ["ai.rewrite", "ai.shorten", "ai.expand", "ai.fixGrammar", "ai.changeTone", "ai.changeReadingLevel", "ai.translate", "ai.across", "ai.ask", "ai.reviewDraft", "ai.checkAgainst", "ai.outline", "ai.summarize", "ai.notesToDraft", "ai.draftFromTemplate", "ai.suggestHeadings", "ai.suggestTitle", "ai.proseToTable", "ai.proseToChecklist", "ai.actionItems", "ai.proseToDiagram", "ai.explain", "ai.explainFinding", "ai.proposeFix"]
+    static let commands = ["ai.rewrite", "ai.shorten", "ai.expand", "ai.fixGrammar", "ai.changeTone", "ai.changeReadingLevel", "ai.translate", "ai.across", "ai.ask", "ai.reviewDraft", "ai.checkAgainst", "ai.outline", "ai.summarize", "ai.notesToDraft", "ai.draftFromTemplate", "ai.suggestHeadings", "ai.suggestTitle", "ai.proseToTable", "ai.proseToChecklist", "ai.actionItems", "ai.meetingNotes", "ai.proseToDiagram", "ai.explain", "ai.explainFinding", "ai.proposeFix"]
 
     /// The bytes native's instructions and the longest built-in task add to a run, so the page's
     /// estimate counts them and errs high rather than low (M25-P3-2). The page counts a run's detail.
@@ -45,6 +45,8 @@ enum AICommand {
         case "ai.proseToTable": task = "Turn this into a Markdown table with a header row. Return only the table, with any heading it sits under."
         case "ai.proseToChecklist": task = "Turn this into a Markdown task list, with one - [ ] item a line. Return only the list."
         case "ai.actionItems": task = "List the action items in these meeting notes as a Markdown task list, with one - [ ] item a line. After an item, put the person who owns it and its due date in parentheses when the notes name them, such as - [ ] Send the budget (Ada, Friday). Leave out anything the notes already write as a task. Return only the list, or nothing when there are none."
+        // M41.9: the page sends only text that holds a transcript's times, as Transcribe Audio… writes them.
+        case "ai.meetingNotes": task = "Turn this meeting transcript into meeting notes under three level 2 headings, in this order: ## Summary, with a short paragraph of what was discussed; ## Decisions, with a bullet list of what was decided; ## Action items, with a Markdown task list, one - [ ] item a line, and the person who owns an item and its due date in parentheses when the transcript names them. Write None. under a heading the transcript gives nothing for. Leave the transcript's times out. Return only the notes."
         case "ai.proseToDiagram": task = "Draw this as a Mermaid diagram. Return only one fenced mermaid code block."
         case "ai.explain": task = "Explain what this code or equation does, in a few plain sentences."
         // Review hands a finding over as the detail: its title and its rule's own explanation (M23.7).

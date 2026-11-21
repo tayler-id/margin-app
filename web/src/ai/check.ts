@@ -1,7 +1,7 @@
 import type { MarkdownIt } from "markdown-it";
 import { createMarkdown } from "../flavors/profiles";
 
-export type AICheck = "table" | "checklist" | "mermaid";
+export type AICheck = "table" | "checklist" | "mermaid" | "meetingNotes";
 
 type LoadMermaid = () => Promise<{ default: { parse(text: string): Promise<unknown> } }>;
 
@@ -22,6 +22,14 @@ function isChecklist(reply: string): boolean {
   return lines.length > 0 && lines.every((line) => /^\s*[-*+] \[[ xX]\] +\S/.test(line));
 }
 
+/** Meeting notes (M41.9): the headings Summary, Decisions and Action items at level 2, in that order, and no other. */
+function isMeetingNotes(reply: string): boolean {
+  markdown ??= createMarkdown("all");
+  const tokens = markdown.parse(reply, {});
+  const headings = tokens.flatMap((token, index) => (token.type === "heading_open" ? [`${token.tag} ${tokens[index + 1]?.content ?? ""}`] : []));
+  return headings.join("|") === "h2 Summary|h2 Decisions|h2 Action items";
+}
+
 async function isDiagram(reply: string, load: LoadMermaid): Promise<boolean> {
   const source = /^```mermaid[ \t]*\n([\s\S]*?)\n```$/.exec(reply.trim())?.[1];
   if (source === undefined) return false;
@@ -37,5 +45,6 @@ async function isDiagram(reply: string, load: LoadMermaid): Promise<boolean> {
 /** Whether a reply has the shape its command promised. */
 export async function parses(check: AICheck, reply: string, load: LoadMermaid = () => import("mermaid")): Promise<boolean> {
   if (check === "table") return isTable(reply);
+  if (check === "meetingNotes") return isMeetingNotes(reply);
   return check === "checklist" ? isChecklist(reply) : isDiagram(reply, load);
 }

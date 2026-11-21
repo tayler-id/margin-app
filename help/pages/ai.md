@@ -113,6 +113,12 @@ Margin checks that a table, a checklist or a diagram reply has the right shape. 
 
 Open a meeting note, press ⌘J and choose Pull Action Items. Margin reads the whole note and proposes a [task list](lists-and-tasks.md) under `## Action items` at its end, one task a line, with the owner and due date when the note names them, such as `- [ ] Send the budget (Ada, Friday)`. It leaves out what the note already has as a task. If there is nothing to pull, it says "The note holds no action items."
 
+## Write meeting notes from a transcript
+
+After [Transcribe Audio…](images.md#transcribe-a-recording) writes a meeting's transcript, press ⌘J and choose Meeting Notes from Transcript. Margin reads the selection, or the whole note when nothing is selected, and proposes meeting notes below it under three headings: `## Summary`, a short paragraph; `## Decisions`, a list of what was decided; and `## Action items`, a [task list](lists-and-tasks.md) with the owner and due date when the transcript names them. A heading the meeting gave nothing for says None.
+
+It reads only a transcript with times, such as `[01:15]` at the start of a paragraph. On other text it says so and sends nothing.
+
 ## Explain code or an equation
 
 Put the caret in a [code block](code-blocks.md) or an equation, press ⌘J and choose Explain. The explanation appears in a popover. Click Insert to put it below the block.

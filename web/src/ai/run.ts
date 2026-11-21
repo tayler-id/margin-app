@@ -141,7 +141,7 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
   const run = nextRun;
   nextRun += 1;
   const send = () => host?.post({ type: "aiRun", run, command, scope: kind, text, ...(detail === undefined ? {} : { detail }) });
-  const stops = refusal ?? savedProblem(command) ?? (onlyProtected(text) || (shape?.picked === true && passages.length > 0) ? "This text is protected, so it stays out of AI." : undefined);
+  const stops = refusal ?? savedProblem(command) ?? (onlyProtected(text) || (shape?.picked === true && passages.length > 0) ? "This text is protected, so it stays out of AI." : undefined) ?? (shape?.needs === "transcript" && !transcriptTime.test(text) ? "Meeting Notes from Transcript reads a transcript with times, such as [01:15]. Transcribe Audio… writes one." : undefined);
   if (stops !== undefined) {
     view.dispatch({ effects: [openProposal.of({ run, from, to, passages }), endProposal.of({ run, finish: { kind: "failed", reason: stops } })] });
     return;
@@ -255,6 +255,9 @@ export function runFor(view: EditorView, command: string, detail: string, span: 
     span,
   );
 }
+
+/** A paragraph that starts with a transcript's time, `[mm:ss]` or `[h:mm:ss]`, as Transcribe Audio… writes it (M41.9). */
+const transcriptTime = /^\[(\d+:)?\d{2}:\d{2}\] /m;
 
 /** Runs an AI command on the selection, the caret's section or the note, after any question it has. */
 export function runAI(view: EditorView, command: string): void {
