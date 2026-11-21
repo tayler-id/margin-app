@@ -7,8 +7,11 @@ is given to the file MCP_FIXTURE_MARKER names, so a test can see whether a call 
 import json
 import os
 import sys
+import time
 
 MARKER = os.environ.get("MCP_FIXTURE_MARKER", "")
+# Seconds to wait before answering initialize, so a test can close a chat while a server starts.
+DELAY = float(os.environ.get("MCP_FIXTURE_DELAY", "0"))
 
 
 def send(message):
@@ -24,6 +27,7 @@ for line in sys.stdin:
     method = message.get("method")
     ident = message.get("id")
     if method == "initialize":
+        time.sleep(DELAY)
         version = message.get("params", {}).get("protocolVersion", "2025-06-18")
         send({"jsonrpc": "2.0", "id": ident, "result": {"protocolVersion": version, "capabilities": {"tools": {}}, "serverInfo": {"name": "fixture", "version": "1"}}})
     elif method == "notifications/initialized":

@@ -95,6 +95,18 @@ final class ChatToolTests: XCTestCase {
         sent.compactMap { if case .chatToolCall(let call) = $0 { call } else { nil } }
     }
 
+    /// M41.F8: a chat closed while its servers start stops the server that finishes starting after.
+    func testAServerThatFinishesStartingAfterTheChatClosedStops() async throws {
+        let box = MCPToolbox(servers: [MCPServerConfig(name: "fixture", command: "python3 '\(fixture.path)'")], environment: ["MCP_FIXTURE_DELAY": "0.6", "MCP_FIXTURE_MARKER": marker.path])
+        let listing = Task { await box.tools() }
+        try await Task.sleep(for: .milliseconds(200))
+        await box.stop()
+        let tools = await listing.value
+        XCTAssertEqual(tools.map(\.row.name), [])
+        let running = await box.running()
+        XCTAssertFalse(running, "the server that finished starting after the chat closed still runs")
+    }
+
     func testTheToolboxNamesEachToolAsClaudeTakesIt() {
         XCTAssertEqual(MCPToolbox.exposed("Tide Server", "read.tide", taken: []), "Tide_Server_read_tide")
         XCTAssertEqual(MCPToolbox.exposed("fixture", "read_tide", taken: ["fixture_read_tide"]), "fixture_read_tide_2")

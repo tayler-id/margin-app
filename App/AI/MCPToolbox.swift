@@ -23,6 +23,8 @@ actor MCPToolbox: ChatToolbox {
     private var routes: [String: (client: MCPClient, tool: String)] = [:]
     private var listed: [(row: ChatToolRow, tool: AITool)] = []
     private var started = false
+    /// Set by `stop` for good, so a server that finishes starting after the chat closed stops too (M41.F8).
+    private var stopped = false
 
     init(servers: [MCPServerConfig], environment: [String: String] = [:]) {
         self.servers = servers
@@ -45,12 +47,15 @@ actor MCPToolbox: ChatToolbox {
     }
 
     func tools() async -> [(row: ChatToolRow, tool: AITool)] {
-        guard !started else { return listed }
+        guard !started, !stopped else { return listed }
         started = true
         for server in servers {
             let client = MCPClient(name: server.name, commandLine: server.command, environment: environment)
-            guard let tools = try? await client.start() else {
+            let started = try? await client.start()
+            // The chat may have closed while this server started.
+            guard !stopped, let tools = started else {
                 await client.stop()
+                if stopped { return [] }
                 continue
             }
             clients.append(client)
@@ -73,6 +78,7 @@ actor MCPToolbox: ChatToolbox {
     }
 
     func stop() async {
+        stopped = true
         for client in clients { await client.stop() }
         clients = []
         routes = [:]
