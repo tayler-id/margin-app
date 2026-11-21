@@ -781,6 +781,7 @@ enum NativeToWeb: Equatable, Sendable {
     case readBaseFilter(ReadBaseFilter)
     case renderNote(RenderNote)
     case taggedDocument(TaggedDocumentRequest)
+    case transcript(Transcript)
     /// Asks the page for the edits that rename a table or a column in each note given (M22.5).
     case planSchemaRename(PlanSchemaRename)
     case convertDocument(ConvertDocument)
@@ -867,6 +868,14 @@ struct ChatDone: Codable, Equatable, Sendable {
 struct RecognizeTextRequest: Codable, Equatable, Sendable {
     var id: NoteID
     var path: String
+}
+
+/// Transcribe Audio… (M41.8): a recording's transcript, to land below the line that links it, by its path from the notes folder.
+struct Transcript: Codable, Equatable, Sendable {
+    /// The note the recording was linked in, where alone its transcript lands.
+    var id: NoteID
+    var path: String
+    var markdown: String
 }
 
 /// Describe Image (M41.7): the image the note links at the caret, by the path the link names.
@@ -1372,6 +1381,7 @@ extension NativeToWeb: Codable {
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         case "renderNote": self = .renderNote(try decodeStrict(RenderNote.self, from: decoder, envelope: ["type"]))
         case "taggedDocument": self = .taggedDocument(try decodeStrict(TaggedDocumentRequest.self, from: decoder, envelope: ["type"]))
+        case "transcript": self = .transcript(try decodeStrict(Transcript.self, from: decoder, envelope: ["type"]))
         default: throw unknownType(type, in: decoder)
         }
     }
@@ -1505,6 +1515,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .taggedDocument(let payload):
             try container.encode("taggedDocument", forKey: .type)
+            try payload.encode(to: encoder)
+        case .transcript(let payload):
+            try container.encode("transcript", forKey: .type)
             try payload.encode(to: encoder)
         case .calcDefinitions(let payload):
             try container.encode("calcDefinitions", forKey: .type)

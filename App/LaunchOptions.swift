@@ -36,6 +36,8 @@ struct LaunchOptions: Equatable, Sendable {
     var aiReply: String?
     /// Shows the title bar's Update to button for this version, as if Sparkle offered it, for make shot UPDATE= (M40.3).
     var updateOffer: String?
+    /// Transcribes this recording into the open note once the panel is open, for make shot AUDIO= (M41.8).
+    var transcribe: String?
     /// Turns Find by meaning on and builds its index into a temp file before the panel opens, for make shot MEANING=1 (M41.2).
     var findByMeaning = false
     /// The panel's width in points, for make shot WIDTH=.
@@ -100,6 +102,9 @@ struct LaunchOptions: Equatable, Sendable {
         }
         if let flag = arguments.firstIndex(of: "-MarginAIReply"), arguments.indices.contains(flag + 1) {
             aiReply = arguments[flag + 1]
+        }
+        if let flag = arguments.firstIndex(of: "-MarginTranscribe"), arguments.indices.contains(flag + 1) {
+            transcribe = arguments[flag + 1]
         }
         if let flag = arguments.firstIndex(of: "-MarginUpdateOffer"), arguments.indices.contains(flag + 1) {
             updateOffer = arguments[flag + 1]

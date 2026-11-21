@@ -221,6 +221,8 @@ import OSLog
                         _ = try? await self?.editor.send(.runCommand(RunCommand(name: command)))
                     }
                 }
+                // make shot AUDIO=<path> transcribes that recording in English, as Transcribe Audio… does after its panel (M41.8).
+                if let audio = self?.launchOptions.transcribe { await self?.transcribe(URL(fileURLWithPath: audio), locale: Locale(identifier: "en_US")) }
                 // make shot QUERY=<text> runs the SQL block that holds the text, against the -MarginDatabase connection.
                 if let text = self?.launchOptions.runQuery { _ = try? await self?.editor.send(.runCommand(RunCommand(name: "runQuery", text: text))) }
             }
@@ -630,6 +632,24 @@ import OSLog
             } catch {
                 _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
             }
+        }
+    }
+
+    /// Transcribe Audio…: an open panel for one recording and its language, copied into the attachments
+    /// folder, linked at the caret, and transcribed on this Mac below the link (M41.8).
+    @objc func transcribeAudio(_ sender: Any?) {
+        Task {
+            guard let (url, locale) = await AudioPanel.ask(over: panel.panel) else { return }
+            await transcribe(url, locale: locale)
+        }
+    }
+
+    private func transcribe(_ url: URL, locale: Locale) async {
+        _ = try? await editor.send(.notice(Notice(text: "Transcribing \(url.lastPathComponent) on this Mac.")))
+        do {
+            try await model.transcribeAudio(from: url, locale: locale)
+        } catch {
+            _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
         }
     }
 

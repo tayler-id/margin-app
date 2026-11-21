@@ -23,7 +23,7 @@ enum NoteFileResource {
 /// the header narrows it, and `https:` leaves img-src when remote images are off.
 enum ContentSecurityPolicy {
     static func header(remoteImages: Bool) -> String {
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
     }
 }
 

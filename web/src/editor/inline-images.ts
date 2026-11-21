@@ -1,7 +1,7 @@
 import { syntaxTree } from "@codemirror/language";
 import { Facet, type Range, StateEffect, type Text } from "@codemirror/state";
 import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from "@codemirror/view";
-import { imageFile, noteFileURL } from "../preview/images";
+import { audioFile, imageFile, noteFileURL } from "../preview/images";
 import { unescaped } from "./image-text";
 
 type Tree = ReturnType<typeof syntaxTree>;
@@ -31,7 +31,8 @@ export function imagePath(image: { getChild(name: string): { from: number; to: n
 }
 
 /** Whether `path` draws an image. A remote one needs the setting, and any other scheme draws none. */
-export const drawsImage = (path: string, remoteAllowed: boolean) => (remote.test(path) ? remoteAllowed : !scheme.test(path));
+/** A recording is no image: the preview plays it, and its link stays as written in the editor (M41.8). */
+export const drawsImage = (path: string, remoteAllowed: boolean) => !audioFile.test(path.replace(/[?#].*$/, "")) && (remote.test(path) ? remoteAllowed : !scheme.test(path));
 
 /** `![[a.png|300]]`'s path, or undefined for an embed that is not an image. */
 export function embedPath(text: string): string | undefined {

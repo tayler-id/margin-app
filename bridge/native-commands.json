@@ -329,6 +329,15 @@
 
     ],
     "group" : "Note",
+    "id" : "native.transcribeAudio",
+    "place" : "panel",
+    "title" : "Transcribe Audio…"
+  },
+  {
+    "defaultKeys" : [
+
+    ],
+    "group" : "Note",
     "id" : "native.exportNote",
     "place" : "panel",
     "title" : "Export…"

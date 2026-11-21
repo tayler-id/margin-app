@@ -87,6 +87,7 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   readBaseFilter: { type: "readBaseFilter", text: 'filters:\n  and:\n    - file.hasTag("work")\n' },
   renderNote: { type: "renderNote", id: "Projects/Plan.md", text: "# Plan\n\nSee [[Draft]].\n" },
   taggedDocument: { type: "taggedDocument", id: "Projects/Plan.md", text: "# Plan\n", css: "h1 { color: #123456; }" },
+  transcript: { type: "transcript", id: "Trip/Pier.md", path: "attachments/2026-11-14 12.00.00.m4a", markdown: "[00:00] Check the lamps at dusk." },
   formatBar: { type: "formatBar", ids: ["editor.heading2", "editor.bold"] },
   macros: { type: "macros", list: [{ name: "Tidy", commands: ["editor.taskItem", "editor.toggleCheckbox"] }] },
   setPlugins: {

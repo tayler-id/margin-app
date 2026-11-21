@@ -144,8 +144,8 @@ corpus: ## Seeded 5,000-note corpus in a temp folder, path printed
 run: build ## Debug build launched against a temp notes folder
 	open -n build/DerivedData/Build/Products/Debug/Margin.app --args -MarginNotesRoot "$$(mktemp -d -t margin-notes)"
 
-shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name> APPEARANCE=light|dark MODE=edit|split|preview NOTE=<path> FIND=<query> COMMAND=<name> CARET=<text> EMPTY=1 FOLDER=<name> SEARCH=<text> WIDTH=<pt> AI=<reply> UPDATE=<version> MEANING=1
-	APPEARANCE="$(APPEARANCE)" MODE="$(MODE)" NOTE="$(NOTE)" FIND="$(FIND)" COMMAND="$(COMMAND)" CARET="$(CARET)" EMPTY="$(EMPTY)" FOLDER="$(FOLDER)" DATABASE="$(DATABASE)" QUERY="$(QUERY)" WRITES="$(WRITES)" SEARCH="$(SEARCH)" MARKS="$(MARKS)" WITHOUTMARKS="$(WITHOUTMARKS)" WIDTH="$(WIDTH)" AI="$(AI)" UPDATE="$(UPDATE)" MEANING="$(MEANING)" tools/shot.sh "$(NAME)"
+shot: ## Panel-only screenshot into docs/evidence/shots/, NAME=<name> APPEARANCE=light|dark MODE=edit|split|preview NOTE=<path> FIND=<query> COMMAND=<name> CARET=<text> EMPTY=1 FOLDER=<name> SEARCH=<text> WIDTH=<pt> AI=<reply> UPDATE=<version> MEANING=1 AUDIO=<path>
+	APPEARANCE="$(APPEARANCE)" MODE="$(MODE)" NOTE="$(NOTE)" FIND="$(FIND)" COMMAND="$(COMMAND)" CARET="$(CARET)" EMPTY="$(EMPTY)" FOLDER="$(FOLDER)" DATABASE="$(DATABASE)" QUERY="$(QUERY)" WRITES="$(WRITES)" SEARCH="$(SEARCH)" MARKS="$(MARKS)" WITHOUTMARKS="$(WITHOUTMARKS)" WIDTH="$(WIDTH)" AI="$(AI)" UPDATE="$(UPDATE)" MEANING="$(MEANING)" AUDIO="$(AUDIO)" tools/shot.sh "$(NAME)"
 
 flavors-doc: ## Regenerates docs/flavors.md from profiles.ts
 	cd web && MARGIN_WRITE_FLAVORS_DOC=1 npx vitest run src/flavors/flavors-doc.test.ts

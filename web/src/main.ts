@@ -19,12 +19,13 @@ import { addCodeBars, routeCodeCopies } from "./preview/code-bars";
 import { hoverPreviews, LinkPreview, previewHovers } from "./editor/link-preview";
 import { renderDocument, renderTagged } from "./export";
 import { markdownBundle } from "./markdown-bundle";
-import { captionImages, resolveImages } from "./preview/images";
+import { captionImages, playAudio, resolveImages } from "./preview/images";
 import { countInSlices } from "./editor/counts";
 import { flavorList } from "./editor/flavor-list";
 import { connectImageText } from "./editor/image-text";
 import { connectRecognize } from "./editor/recognize";
 import { connectDescribeImage } from "./editor/describe-image";
+import { insertAudioLink, landTranscript } from "./editor/audio";
 import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { HeadingPathBar, headingPath } from "./editor/breadcrumbs";
@@ -999,6 +1000,7 @@ function buildBlock(html: string): Node[] {
   holder.innerHTML = sanitize(html);
   addCodeBars(holder);
   resolveImages(holder, current.id);
+  playAudio(holder);
   captionImages(holder);
   if (activeDirection === "auto") markDirections(holder);
   markLongCells(holder);
@@ -1320,6 +1322,12 @@ connect((message: NativeToWeb) => {
         insertTemplate(message.text ?? "");
         return null;
       }
+      if (message.name === "insertAudio") {
+        if (view.state.readOnly) throw new Error("runCommand insertAudio: the note is read-only");
+        view.dispatch(insertAudioLink(view.state, current.id, message.text ?? ""));
+        view.focus();
+        return null;
+      }
       if (message.name === "insertImage") {
         if (view.state.readOnly) throw new Error("runCommand insertImage: the note is read-only");
         view.dispatch(insertImageLink(view.state, current.id, message.text ?? ""));
@@ -1346,6 +1354,12 @@ connect((message: NativeToWeb) => {
       // M24.281: another note of the folder, drawn in its own flavor, without touching the open one.
       // A section of the open note (M24.321) has no front matter, so it takes the open note's flavor.
       return renderDocument(message.id, message.text, profileOf(message.text, message.id === current.id ? activeProfile : fallbackProfile), message.id === current.id ? activeDirection : directionOfNote(message.text));
+    case "transcript": {
+      // The note the recording was linked in may have closed while it was read.
+      const problem = message.id === current.id ? landTranscript(view, current.id, message.path, message.markdown) : "The transcript did not land, since another note is open now.";
+      if (problem !== null) showToast(problem);
+      return null;
+    }
     case "taggedDocument":
       return renderTagged(message.id, message.text, profileOf(message.text, message.id === current.id ? activeProfile : fallbackProfile), message.css);
     case "renderDiagram":

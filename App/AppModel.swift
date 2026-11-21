@@ -714,6 +714,48 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Export… as Tagged PDF (M24.595): the open note read by the page into a block list with its
     /// template's styles, drawn by native with tags, and the header, footer, cover and margin the PDF
     /// export uses. `title` is the one Export… named the file for, which `${title}` reads.
+    /// The speech models Transcribe Audio… needs, which tests replace (M41.8).
+    var speechModels = SpeechModels.system
+
+    struct TranscribeProblem: LocalizedError {
+        var errorDescription: String?
+    }
+
+    /// Transcribe Audio… (M41.8): the recording is copied into the attachments folder, named as a
+    /// pasted image is, and the page links it at the caret. The language's model is downloaded
+    /// first when it is not here, with its progress shown, and the transcript then lands below the
+    /// link as a proposal. A file that is not audio, or a language this Mac cannot transcribe, stops
+    /// it before anything is copied.
+    func transcribeAudio(from source: URL, locale: Locale) async throws {
+        guard let store else { throw PasteError.noFolder }
+        guard let id = openNote else { throw TranscribeProblem(errorDescription: "Open a note to link the recording in.") }
+        guard AudioTranscript.isAudio(source) else { throw TranscribeProblem(errorDescription: "Margin transcribes M4A, MP3, WAV, AIFF and CAF files.") }
+        let language = Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+        guard await speechModels.supported(locale) else { throw TranscribeProblem(errorDescription: "Margin cannot transcribe \(language) on this Mac.") }
+        guard let data = try? Data(contentsOf: source), !data.isEmpty else { throw TranscribeProblem(errorDescription: "Margin could not read \(source.lastPathComponent).") }
+        let path = try await store.writeAttachment(data, extension: source.pathExtension.lowercased(), at: now())
+        _ = try await editor.send(.runCommand(RunCommand(name: "insertAudio", text: path)))
+        if await !speechModels.installed(locale) {
+            // Progress comes from AssetInventory's own task, so it streams to one task here that shows each new whole percent in order.
+            let (percents, sink) = AsyncStream<Int>.makeStream()
+            let shown = Task { [editor] in
+                var last: Int?
+                for await percent in percents where percent != last {
+                    last = percent
+                    _ = try? await editor.send(.notice(Notice(text: "Downloading the speech model for \(language), \(percent)%.")))
+                }
+            }
+            defer { sink.finish() }
+            try await speechModels.install(locale) { fraction in sink.yield(Int((fraction * 100).rounded(.down))) }
+            sink.finish()
+            await shown.value
+        }
+        let file = store.root.appendingPathComponent(path)
+        let markdown = AudioTranscript.markdown(try await Task.detached(priority: .userInitiated) { try await AudioTranscript.segments(file, locale: locale) }.value)
+        guard !markdown.isEmpty else { throw TranscribeProblem(errorDescription: "Margin heard no words in \(file.lastPathComponent).") }
+        _ = try await editor.send(.transcript(Transcript(id: id, path: path, markdown: markdown)))
+    }
+
     /// Describe Image's provider, log and clock, which AppDelegate sets and tests replace (M41.7).
     var aiProvider: () -> (any AIProvider)? = { nil }
     var aiLog = AILog(file: nil)

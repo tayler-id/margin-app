@@ -25,6 +25,8 @@ for (const [text, noteId, expected] of [
   ["![alt](../../secrets.png)", "Note.md", [["../../secrets.png", undefined]]],
   ["![alt](/etc/a.png)", "Note.md", [["/etc/a.png", undefined]]],
   ["One ![a](a.png) and ![b](b.png)", "Note.md", [["a.png", "margin-file:///a.png"], ["b.png", "margin-file:///b.png"]]],
+  // M41.8: a recording plays in the preview and is no image in the editor.
+  ["![Recording](attachments/2026-11-21%2010.31.00.m4a) and ![a](a.png)", "Note.md", [["a.png", "margin-file:///a.png"]]],
 ] as const) {
   test(`imagesIn reads ${text} in ${noteId}`, () => {
     expect(read(text, noteId)).toEqual(expected);

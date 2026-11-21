@@ -26,6 +26,23 @@ export function noteFileURL(noteId: string, src: string): string | undefined {
   return parts.length === 0 ? undefined : `margin-file:///${parts.map(encodeURIComponent).join("/")}`;
 }
 
+/** A file name the preview plays as a recording (M41.8). */
+export const audioFile = /\.(m4a|mp3|wav|aiff?|caf)$/i;
+
+/** An image whose file is a recording plays as an audio player in the preview, named by its alt text (M41.8). */
+export function playAudio(root: ParentNode): void {
+  for (const image of root.querySelectorAll("img[src]")) {
+    const src = image.getAttribute("src") ?? "";
+    if (!audioFile.test(src.replace(/[?#].*$/, ""))) continue;
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.preload = "metadata";
+    audio.src = src;
+    audio.setAttribute("aria-label", image.getAttribute("alt") || "Recording");
+    image.replaceWith(audio);
+  }
+}
+
 /** A file name an embed draws as an image. */
 export const imageFile = /\.(png|jpe?g|gif|svg|webp|avif|bmp|heic)$/i;
 

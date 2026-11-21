@@ -68,6 +68,7 @@ final class BridgeFixtureTests: XCTestCase {
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
             "renderNote": .renderNote(RenderNote(id: NoteID(relativePath: "Projects/Plan.md"), text: "# Plan\n\nSee [[Draft]].\n")),
             "taggedDocument": .taggedDocument(TaggedDocumentRequest(id: NoteID(relativePath: "Projects/Plan.md"), text: "# Plan\n", css: "h1 { color: #123456; }")),
+            "transcript": .transcript(Transcript(id: NoteID(relativePath: "Trip/Pier.md"), path: "attachments/2026-11-14 12.00.00.m4a", markdown: "[00:00] Check the lamps at dusk.")),
             "formatBar": .formatBar(FormatBarIDs(ids: ["editor.heading2", "editor.bold"])),
             "macros": .macros(Macros(list: [MacroRow(name: "Tidy", commands: ["editor.taskItem", "editor.toggleCheckbox"])])),
             "setPlugins": .setPlugins(PluginsMessage(plugins: [

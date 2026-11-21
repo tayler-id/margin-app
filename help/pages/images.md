@@ -66,6 +66,19 @@ The text lands below that line as a proposal, so you accept or reject it before 
 
 It reads images and PDFs in your notes folder, and says so when a file is missing or still downloading from iCloud.
 
+## Transcribe a recording
+
+Transcribe Audio… turns a recording into text on your Mac. Nothing leaves it, and it needs no AI setting.
+
+1. Put the caret where the recording should go.
+2. Choose Note > Transcribe Audio…, or press ⇧⌘P and choose it.
+3. Pick an M4A, MP3, WAV, AIFF or CAF file, and the language it is spoken in. Your Mac's language comes chosen.
+4. Click Transcribe.
+
+Margin copies the recording into the attachments folder, named for the date and time as a pasted image is, and links it on a line of its own as `![Recording](attachments/…)`. The preview plays it. The transcript lands below the link as a proposal, so you accept or reject it before the note changes. A pause of two seconds or more starts a new paragraph, and each paragraph starts with its time, such as `[01:15]`. English writes numbers as digits, such as 40 for forty.
+
+The first time you transcribe a language, macOS downloads its speech model, and Margin shows how far the download has come. Margin labels no speakers.
+
 ## Show images from the web
 
 Margin shows images from web addresses in the editor and the preview while Load remote images is on in [Settings](settings.md#editor), which it is at first. Turn it off, and Margin [loads no image from the web](privacy.md#when-margin-goes-online), in the editor, the preview or an export.

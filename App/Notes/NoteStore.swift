@@ -332,6 +332,11 @@ actor NoteStore {
     /// from the root.
     func writeAttachment(_ data: Data, mime: String, at date: Date) throws -> String {
         guard let ext = Self.imageExtensions[mime.lowercased()] else { throw UnsupportedImage() }
+        return try writeAttachment(data, extension: ext, at: date)
+    }
+
+    /// An attachment named for `date` as a pasted image is, with the extension the caller has checked, such as a recording's (M41.8).
+    func writeAttachment(_ data: Data, extension ext: String, at date: Date) throws -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"

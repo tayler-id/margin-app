@@ -13,7 +13,8 @@
 # after the first place the note holds the text. AI=<reply> turns AI on with a stand-in that answers
 # every run with that text, so nothing is sent anywhere. UPDATE=<version> shows the title bar's
 # Update to button for that version, as if Sparkle had offered it, and checks nothing. MEANING=1
-# turns Find by meaning on, so the Related list shows under the note list.
+# turns Find by meaning on, so the Related list shows under the note list. AUDIO=<path> transcribes
+# that recording into the open note in English, so the shot shows the transcript proposal.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -93,12 +94,16 @@ fi
 [[ -n "${AI:-}" ]] && find+=(-MarginAIReply "$AI")
 [[ -n "${UPDATE:-}" ]] && find+=(-MarginUpdateOffer "$UPDATE")
 [[ -n "${MEANING:-}" ]] && find+=(-MarginFindByMeaning)
+# AUDIO=<path> transcribes that recording into the open note in English, so the shot shows its proposal (M41.8).
+[[ -n "${AUDIO:-}" ]] && find+=(-MarginTranscribe "$(cd "$(dirname "$AUDIO")" && pwd)/$(basename "$AUDIO")")
 "$app/Contents/MacOS/Margin" -MarginNotesRoot "$notes" -MarginShowPanel -MarginAppearance "$appearance" -MarginMode "$mode" ${find[@]+"${find[@]}"} > /dev/null 2>&1 &
 pid=$!
 trap 'kill "$pid" 2> /dev/null || true; rm -rf "$notes"' EXIT
 wait_for swift tools/window-id.swift "$pid" || { echo "shot: the panel did not open" >&2; exit 1; }
 # The list's snippets and the editor's first paint land a few frames after the window appears.
 sleep 1
+# A transcript lands once SpeechTranscriber has read the whole recording.
+[[ -n "${AUDIO:-}" ]] && sleep 8
 
 read -r id width height scale < <(swift tools/window-id.swift "$pid")
 out="docs/evidence/shots/$name.png"

@@ -283,6 +283,8 @@ export type NativeToWeb =
   | { type: "renderNote"; id: NoteId; text: string }
   /** Tagged PDF (M24.592): the note as a block list, its styles computed with the template's CSS. */
   | { type: "taggedDocument"; id: NoteId; text: string; css: string }
+  /** Transcribe Audio… (M41.8): a recording's transcript, to land below the line in the note that links it. */
+  | { type: "transcript"; id: NoteId; path: string; markdown: string }
   /** Native's menu items and search field keys, sent when the page says ready. */
   | { type: "commands"; list: NativeCommand[] }
   /** The selection popover's buttons by command id, in their order (M24.601). */
@@ -778,6 +780,8 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, id: r.string("id"), text: r.string("text") });
     case "taggedDocument":
       return r.done({ type, id: r.string("id"), text: r.string("text"), css: r.string("css") });
+    case "transcript":
+      return r.done({ type, id: r.string("id"), path: r.string("path"), markdown: r.string("markdown") });
     case "calcDefinitions":
       return r.done({ type, text: r.string("text") });
     case "commands":
