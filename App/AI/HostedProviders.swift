@@ -4,23 +4,26 @@ import Foundation
 /// with its key in a Keychain item of its own (M41.15). Only this file and ClaudeProvider.swift
 /// name a host, and tools/lint-network.mjs holds this file to the hosts it lists.
 enum HostedService: String, CaseIterable, Sendable {
-    case openAI
+    case openAI, gemini
 
     var name: String {
         switch self {
         case .openAI: "OpenAI"
+        case .gemini: "Gemini"
         }
     }
 
     var host: ChatCompletionsHost? {
         switch self {
         case .openAI: URL(string: "https://api.openai.com/v1").map { ChatCompletionsHost(name: name, base: $0, local: false) }
+        case .gemini: URL(string: "https://generativelanguage.googleapis.com/v1beta/openai").map { ChatCompletionsHost(name: name, base: $0, local: false) }
         }
     }
 
     var keychainService: String {
         switch self {
         case .openAI: "com.tayler.margin.openai"
+        case .gemini: "com.tayler.margin.gemini"
         }
     }
 
@@ -28,13 +31,16 @@ enum HostedService: String, CaseIterable, Sendable {
     var defaultModel: String {
         switch self {
         case .openAI: "gpt-6.2-astra"
+        case .gemini: "gemini-4-hydrogen"
         }
     }
 
     /// The models `/models` names, kept to the ones in `priced` and in its order, so each has a price.
+    /// Gemini's ids may come as `models/gemini-…`, which its chat route does not take, so the prefix goes.
     static func models(in body: Data, priced: [String]) -> [String] {
         let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
-        let listed = Set(((json?["data"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String })
+        let ids = ((json?["data"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
+        let listed = Set(ids.map { $0.hasPrefix("models/") ? String($0.dropFirst("models/".count)) : $0 })
         return priced.filter { listed.contains($0) }
     }
 
@@ -45,6 +51,17 @@ enum HostedService: String, CaseIterable, Sendable {
         request.httpMethod = "GET"
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         return request
+    }
+}
+
+extension AIChoice {
+    /// The hosted provider this choice runs, if it runs one through the Chat Completions client.
+    var hosted: HostedService? {
+        switch self {
+        case .openAI: .openAI
+        case .gemini: .gemini
+        case .off, .onDevice, .claude: nil
+        }
     }
 }
 

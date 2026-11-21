@@ -144,10 +144,13 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue.rawValue, forKey: "aiChoice") }
     }
 
-    /// OpenAI's model for every run (M41.15), its default until the user picks another.
-    var openAIModel: String {
-        get { defaults.object(forKey: "openAIModel") as? String ?? HostedService.openAI.defaultModel }
-        set { defaults.set(newValue, forKey: "openAIModel") }
+    /// A hosted provider's model for every run (M41.15), its default until the user picks another.
+    func model(for service: HostedService) -> String {
+        defaults.object(forKey: "\(service.rawValue)Model") as? String ?? service.defaultModel
+    }
+
+    func setModel(_ model: String, for service: HostedService) {
+        defaults.set(model, forKey: "\(service.rawValue)Model")
     }
 
     var claudeModel: ClaudeModel {

@@ -877,7 +877,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             finish = .failed(error.localizedDescription)
         }
         let model = settings.aiChoice == .claude ? settings.claudeModel : nil
-        let hosted = settings.aiChoice == .openAI ? HostedService.openAI.priced(settings.openAIModel) : nil
+        let hosted = settings.aiChoice.hosted.map { $0.priced(settings.model(for: $0)) }
         let kind: AIFinishKind = switch finish {
         case .done: .done
         case .cancelled: .cancelled
@@ -1307,8 +1307,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
         }
         let ranked = order.enumerated().sorted { (hits[$0.element] ?? 0, $1.offset) > (hits[$1.element] ?? 0, $0.offset) }.map(\.element)
-        // OpenAI reads as much as Claude. The on-device model needs one small window.
-        var room = settings.aiChoice == .claude || settings.aiChoice == .openAI ? 6000 : 1100
+        // A hosted model reads as much as Claude. The on-device model needs one small window.
+        var room = settings.aiChoice == .claude || settings.aiChoice.hosted != nil ? 6000 : 1100
         var passages: [AskPassage] = []
         for id in ranked where room > 0 && passages.count < 8 {
             guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil,

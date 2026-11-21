@@ -9,9 +9,9 @@ const banned = /\b(URLSession|NSURLSession|NSURLConnection|NWConnection|NWListen
 const remoteRead = /\b(?:Data|String)\(contentsOf:\s*URL\(string:\s*"https?:/;
 const otherHost = /"https?:\/\/(?!api\.anthropic\.com[/"])/;
 const claude = "App/AI/ClaudeProvider.swift";
-/** M41.15: the hosted providers reach only the hosts the owner allowed, OpenAI's since 2026-11-20. */
+/** M41.15: the hosted providers reach only the hosts the owner allowed on 2026-11-20, OpenAI's and Gemini's. */
 const hosted = "App/AI/HostedProviders.swift";
-const unallowedHost = /"https?:\/\/(?!api\.openai\.com[/"])/;
+const unallowedHost = /"https?:\/\/(?!(?:api\.openai\.com|generativelanguage\.googleapis\.com)[/"])/;
 /** A Unix socket never leaves the Mac, so these two may open one, and nothing else. */
 const unixOnly = new Set(["App/Agents/AgentServer.swift", "Helper/main.swift"]);
 

@@ -27,7 +27,7 @@ import Foundation
 
     /// The hosted provider chosen, if one is (M41.15).
     private var service: HostedService? {
-        settings.aiChoice == .openAI ? .openAI : nil
+        settings.aiChoice.hosted
     }
 
     /// Where the chosen provider's key lives: Claude's item, or the hosted provider's own.
@@ -37,7 +37,7 @@ import Foundation
 
     private func hosted(_ service: HostedService) -> (any AIProvider)? {
         guard let host = service.host else { return nil }
-        return ChatCompletionsProvider(host: host, model: service.priced(settings.openAIModel).model, keys: hostedKeys(service), transport: transport)
+        return ChatCompletionsProvider(host: host, model: service.priced(settings.model(for: service)).model, keys: hostedKeys(service), transport: transport)
     }
 
     func provider() -> (any AIProvider)? {
@@ -45,7 +45,7 @@ import Foundation
         case .off: nil
         case .onDevice: makeOnDevice()
         case .claude: makeClaude(keys, settings.claudeModel)
-        case .openAI: hosted(.openAI)
+        case .openAI, .gemini: service.flatMap(hosted)
         }
     }
 

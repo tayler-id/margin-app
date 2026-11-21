@@ -28,6 +28,11 @@ test("allows the hosted providers' file to reach api.openai.com and no other hos
   assert.equal(flagged("App/AppModel.swift", "let session = URLSession.shared\n").length, 1);
 });
 
+// M41.16: and Gemini's, which the owner allowed on 2026-11-20.
+test("allows the hosted providers' file to reach Gemini's host", () => {
+  assert.deepEqual(flagged("App/AI/HostedProviders.swift", 'case .gemini: URL(string: "https://generativelanguage.googleapis.com/v1beta/openai")\n'), []);
+});
+
 test("does not allow a file that only sits beside the Claude provider", () => {
   assert.equal(flagged("App/AI/OnDeviceProvider.swift", "let session = URLSession.shared\n").length, 1);
 });

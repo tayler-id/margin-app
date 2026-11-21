@@ -32,14 +32,14 @@ final class HostedProvidersTests: XCTestCase {
     private func openAISettings(model: String? = nil) -> AppSettings {
         let settings = AppSettings(defaults: storage)
         settings.aiChoice = .openAI
-        if let model { settings.openAIModel = model }
+        if let model { settings.setModel(model, for: .openAI) }
         return settings
     }
 
     func testTheChoiceIsKeptAndRunsOpenAIWithItsOwnKey() async throws {
         let settings = openAISettings()
         XCTAssertEqual(AppSettings(defaults: storage).aiChoice, .openAI)
-        XCTAssertEqual(settings.openAIModel, "gpt-6.2-astra")
+        XCTAssertEqual(settings.model(for: .openAI), "gpt-6.2-astra")
         let claudeKeys = MemoryKeyStore("sk-ant-claude")
         let openAIKeys = MemoryKeyStore()
         let transport = Recorder(body: "data: {\"choices\":[{\"delta\":{\"content\":\"Fixed.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
@@ -108,13 +108,58 @@ final class HostedProvidersTests: XCTestCase {
 
     func testThePageHearsOpenAIsNameModelAndDatedPrices() {
         XCTAssertEqual(
-            SetAI.state(choice: .openAI, model: .opus, openAIModel: "gpt-6.2-sol"),
+            SetAI.state(choice: .openAI, model: .opus, hostedModel: "gpt-6.2-sol"),
             SetAI(enabled: true, claude: AIClaudeState(model: "gpt-6.2-sol", rates: AIRates(input: 2, output: 10, cacheRead: 0.1), pricesDate: "2026-11-21", promptBytes: AICommand.promptBytes, provider: "OpenAI"))
         )
-        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, openAIModel: "gpt-4o").claude?.model, "gpt-6.2-astra")
-        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, openAIModel: "gpt-4o").claude?.rates, AIRates(input: 8, output: 40, cacheRead: 0.4))
-        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, openAIModel: "gpt-6-luna").claude?.rates, AIRates(input: 0.1, output: 0.5, cacheRead: 0.01))
+        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, hostedModel: "gpt-4o").claude?.model, "gpt-6.2-astra")
+        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, hostedModel: "gpt-4o").claude?.rates, AIRates(input: 8, output: 40, cacheRead: 0.4))
+        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, hostedModel: "gpt-6-luna").claude?.rates, AIRates(input: 0.1, output: 0.5, cacheRead: 0.01))
         XCTAssertNil(SetAI.state(choice: .claude, model: .opus).claude?.provider)
+    }
+
+    // M41.16: Gemini through Google's OpenAI-compatible base, with its own key, models and prices.
+    func testGeminiRunsThroughItsOwnBaseAndKey() async throws {
+        let settings = AppSettings(defaults: storage)
+        settings.aiChoice = .gemini
+        XCTAssertEqual(settings.model(for: .gemini), "gemini-4-hydrogen")
+        let geminiKeys = MemoryKeyStore()
+        let openAIKeys = MemoryKeyStore("sk-openai-key")
+        let transport = Recorder(body: "data: {\"choices\":[{\"delta\":{\"content\":\"Fixed.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+        let ai = AIController(settings: settings, keys: MemoryKeyStore(), hostedKeys: { $0 == .gemini ? geminiKeys : openAIKeys }, transport: transport)
+        let unkeyed = await ai.availabilitySentence()
+        XCTAssertEqual(unkeyed, "Add your Gemini API key to use Gemini.")
+        try ai.saveKey("gemini-key")
+        XCTAssertEqual(geminiKeys.read(), "gemini-key")
+        XCTAssertEqual(openAIKeys.read(), "sk-openai-key")
+        let provider = try XCTUnwrap(ai.provider())
+        for try await _ in provider.stream(AIRequest(instructions: "i", context: [], task: "t", text: "x")) {}
+        let request = try XCTUnwrap(transport.seen.first)
+        XCTAssertEqual(request.url?.absoluteString, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer gemini-key")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
+        XCTAssertEqual(body["model"] as? String, "gemini-4-hydrogen")
+        XCTAssertEqual(KeychainStore.query(service: HostedService.gemini.keychainService)[kSecAttrService as String] as? String, "com.tayler.margin.gemini")
+    }
+
+    /// Google's page shows no `/models` reply, so an id may come as `models/gemini-…` or bare.
+    func testGeminisModelsMayCarryAModelsPrefix() async throws {
+        let listed = #"{"object":"list","data":[{"id":"models/gemini-3.5-flash-lite","object":"model"},{"id":"models/embedding-001","object":"model"},{"id":"gemini-4-hydrogen","object":"model"}]}"#
+        let transport = Recorder(body: listed)
+        let settings = AppSettings(defaults: storage)
+        settings.aiChoice = .gemini
+        let models = await AIController(settings: settings, keys: MemoryKeyStore(), hostedKeys: { _ in MemoryKeyStore("gemini-key") }, transport: transport).models()
+        XCTAssertEqual(models, ["gemini-4-hydrogen", "gemini-3.5-flash-lite"])
+        XCTAssertEqual(transport.seen.first?.url?.absoluteString, "https://generativelanguage.googleapis.com/v1beta/openai/models")
+    }
+
+    /// Gemini's cache costs nothing to write, so a context counts at the input rate.
+    func testThePageHearsGeminisPrices() {
+        XCTAssertEqual(
+            SetAI.state(choice: .gemini, model: .opus, hostedModel: "gemini-4-neon"),
+            SetAI(enabled: true, claude: AIClaudeState(model: "gemini-4-neon", rates: AIRates(input: 3, output: 15, cacheRead: 0.15, cacheWrite: 3), pricesDate: "2026-11-21", promptBytes: AICommand.promptBytes, provider: "Gemini"))
+        )
+        XCTAssertEqual(SetAI.state(choice: .gemini, model: .opus, hostedModel: "gemini-4-carbon").claude?.rates, AIRates(input: 4, output: 20, cacheRead: 0.2, cacheWrite: 4))
+        XCTAssertEqual(SetAI.state(choice: .gemini, model: .opus, hostedModel: "gpt-6.2-astra").claude?.model, "gemini-4-hydrogen")
     }
 
     func testTheLogNamesOpenAIsModelAndCost() async throws {

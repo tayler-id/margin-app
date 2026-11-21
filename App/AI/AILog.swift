@@ -13,6 +13,14 @@ struct AIRates: Codable, Equatable, Sendable {
         self.cacheRead = cacheRead
         cacheWrite = input * 1.25
     }
+
+    /// A provider whose cache costs nothing to write, as Gemini's implicit cache, charges a context at input.
+    init(input: Double, output: Double, cacheRead: Double, cacheWrite: Double) {
+        self.input = input
+        self.output = output
+        self.cacheRead = cacheRead
+        self.cacheWrite = cacheWrite
+    }
 }
 
 /// Dollars per million tokens, from the table dated `date`, so a cost is an estimate and says so.

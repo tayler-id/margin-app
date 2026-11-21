@@ -635,14 +635,15 @@ struct SetAI: Codable, Equatable, Sendable {
     /// Complete as I Type is on, which the page hears only with On this Mac chosen (M41.11).
     var complete: Bool?
 
-    static func state(choice: AIChoice, model: ClaudeModel, openAIModel: String = "", complete: Bool = false) -> SetAI {
+    static func state(choice: AIChoice, model: ClaudeModel, hostedModel: String = "", complete: Bool = false) -> SetAI {
         switch choice {
         case .off: return SetAI(enabled: false)
         case .onDevice: return SetAI(enabled: true, complete: complete ? true : nil)
         case .claude: return SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date, promptBytes: AICommand.promptBytes))
-        case .openAI:
-            let (chosen, rates) = HostedService.openAI.priced(openAIModel)
-            return SetAI(enabled: true, claude: AIClaudeState(model: chosen, rates: rates, pricesDate: HostedService.pricesDate, promptBytes: AICommand.promptBytes, provider: HostedService.openAI.name))
+        case .openAI, .gemini:
+            guard let service = choice.hosted else { return SetAI(enabled: true) }
+            let (chosen, rates) = service.priced(hostedModel)
+            return SetAI(enabled: true, claude: AIClaudeState(model: chosen, rates: rates, pricesDate: HostedService.pricesDate, promptBytes: AICommand.promptBytes, provider: service.name))
         }
     }
 }

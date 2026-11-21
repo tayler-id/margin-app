@@ -17,6 +17,7 @@ AI is off until you turn it on. When it is on, AI commands rewrite, shorten, tra
    - On this Mac. Margin uses Apple's on-device model. You need no account, and [nothing leaves your Mac](privacy.md#when-margin-goes-online).
    - Claude. Margin sends text to Anthropic's Claude with your own API key. Enter the key when you choose Claude.
    - OpenAI. Margin sends text to OpenAI with your own API key, in Margin 0.1.10 and later. Enter the key when you choose OpenAI, then pick a model. GPT-6.2 Astra is the first choice, as OpenAI advises.
+   - Gemini. Margin sends text to Google's Gemini with your own API key from Google AI Studio, in Margin 0.1.10 and later. Gemini 4 Hydrogen is the first choice, as Google advises.
 
 Margin keeps each key in the macOS Keychain, under its provider's name, and nowhere else. The Send bar names the provider and shows what a run should cost at its prices, with the date Margin read them.
 

@@ -15,6 +15,7 @@ Margin works offline. Your notes stay in your [notes folder](notes-folder.md), a
 | --- | --- | --- |
 | Claude | You choose Claude in the AI settings, add your key and send a run | Anthropic's API |
 | OpenAI | You choose OpenAI in the AI settings, add your key and send a run. With a key, Settings asks OpenAI which models it offers | OpenAI's API |
+| Gemini | You choose Gemini in the AI settings, add your key and send a run. With a key, Settings asks Google which models it offers | Google's Gemini API |
 | [Database connections](databases.md) | You add a connection and run a command against it | The database server you named |
 | [Remote images](images.md#show-images-from-the-web) | Load remote images is on, which it is at first, and a note shows an image from a web address | That image's address |
 | Updates | Check for updates once a day is on, which it is at first, in Margin 0.1.6 and later. It asks for a short list of versions and nothing about you or your notes. | The list beside this guide, and GitHub for the download when you install one |

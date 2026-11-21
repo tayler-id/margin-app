@@ -13,6 +13,7 @@ struct AIPane: View {
                     Text("On this Mac").tag(AIChoice.onDevice)
                     Text("Claude").tag(AIChoice.claude)
                     Text("OpenAI").tag(AIChoice.openAI)
+                    Text("Gemini").tag(AIChoice.gemini)
                 }
                 .accessibilityIdentifier("AIChoice")
                 if let sentence = model.aiSentence {
@@ -43,8 +44,8 @@ struct AIPane: View {
                     }
                 }
             }
-            if model.ai == .claude || model.ai == .openAI {
-                Section(model.ai == .claude ? "Claude" : "OpenAI") {
+            if model.ai == .claude || model.ai.hosted != nil {
+                Section(model.ai.hosted?.name ?? "Claude") {
                     if model.hasAIKey {
                         LabeledContent("API key") {
                             HStack {
@@ -73,10 +74,10 @@ struct AIPane: View {
                         }
                         .accessibilityIdentifier("ClaudeModel")
                     } else {
-                        Picker("Model", selection: Binding(get: { model.openAIModel }, set: { model.setOpenAIModel($0) })) {
-                            ForEach(model.openAIModels, id: \.self) { Text($0).tag($0) }
+                        Picker("Model", selection: Binding(get: { model.hostedModel }, set: { model.setHostedModel($0) })) {
+                            ForEach(model.hostedModels, id: \.self) { Text($0).tag($0) }
                         }
-                        .accessibilityIdentifier("OpenAIModel")
+                        .accessibilityIdentifier("HostedModel")
                     }
                 }
             }
