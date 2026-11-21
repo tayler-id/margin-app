@@ -118,3 +118,41 @@ test("a menu placed after a table sits where it is drawn once the columns line u
   await page.locator(".cm-paste-menu").getByRole("button", { name: "Plain Text" }).click();
   await expect(page.locator('.cm-paste-menu [aria-pressed="true"]')).toHaveText("Plain Text");
 });
+
+/** Marks each drawn space on screen, so a test can tell a space kept from one drawn again. */
+function markSpaces(page: Page): Promise<number> {
+  return page.locator(".cm-table-spacer").evaluateAll((elements) => {
+    for (const element of elements) element.setAttribute("data-kept", "");
+    return elements.length;
+  });
+}
+
+// M50.F1: each keystroke anywhere in a note measured every table on screen, and the widths, read
+// against pipes WebKit places on whole pixels, swung by half a pixel on every measure, so each
+// keystroke drew the spaces again and dispatched a second update.
+test("typing in a paragraph away from a table leaves the table's drawn spaces as they are", async ({ page }) => {
+  await open(page, false, text.indexOf("Between.") + "Between".length);
+  await expect.poll(() => gap(page, "| Harbour", "| Vendor", 1)).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(300);
+  expect(await markSpaces(page)).toBeGreaterThan(0);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type(" Then the second table", { delay: 30 });
+  await page.waitForTimeout(300);
+  expect(await page.locator(".cm-table-spacer:not([data-kept])").count()).toBe(0);
+});
+
+test("a measure with nothing changed draws no space again", async ({ page }) => {
+  await open(page, false, text.indexOf("| North |") + "| North".length);
+  await expect.poll(() => gap(page, "| Harbour", "| Vendor", 1)).toBeLessThanOrEqual(1);
+  await page.locator(".cm-content").focus();
+  await page.keyboard.type(" and the Faroe Islands", { delay: 30 });
+  await expect.poll(() => gap(page, "| Harbour", "| Vendor", 2)).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(300);
+  expect(await markSpaces(page)).toBeGreaterThan(0);
+  // A width change of the view asks every plugin to measure again, and no column's text changed.
+  await page.setViewportSize({ width: 901, height: 700 });
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.waitForTimeout(300);
+  expect(await page.locator(".cm-table-spacer:not([data-kept])").count()).toBe(0);
+});

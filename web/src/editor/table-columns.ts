@@ -128,7 +128,8 @@ export const tableColumns = ViewPlugin.fromClass(
               bare.forEach((x, r) => {
                 const end = rows[r]?.ends[i];
                 if (x === null || end === undefined) return;
-                const width = Math.round((target - x) * 4) / 4;
+                // WebKit gives a pipe's place in whole pixels, so a width in parts of one swung between two values on each measure.
+                const width = Math.round(target - x);
                 next.set(end, width);
                 offsets[r] = (offsets[r] ?? 0) + width - (this.drawn.get(end) ?? 0);
               });
