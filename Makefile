@@ -82,6 +82,14 @@ db-test: ## A throwaway local PostgreSQL and MySQL with TLS for the drivers, out
 # The live AI probe's sources. make check typechecks them, so a type the probe needs never goes missing unseen.
 AI_LIVE_SOURCES = App/AI/AIProvider.swift App/AI/AISplitter.swift App/AI/OnDeviceProvider.swift App/AI/SSEParser.swift App/AI/KeychainStore.swift App/AI/ClaudeProvider.swift App/AI/ChatCompletions.swift App/AI/HostedProviders.swift App/Notes/Model.swift App/AI/Chat.swift tools/ai-live.swift
 
+rag-fixture: ## Writes the M50.2 question set's 300 notes and labeled questions into tools/rag-fixture from its seed
+	node tools/rag-fixture.mjs
+
+rag-eval: ## Runs the M50.2 question set over Ask About Notes' search and ? search on this Mac, and prints recall@5, @10 and @20, MRR, nDCG@10 and excluded text into build/rag-eval.txt
+	mkdir -p build
+	TEST_RUNNER_RAG_EVAL=1 $(XCODEBUILD) -configuration Debug test -only-testing:AppTests/RagEvalTests/testTheQuestionSet $(TEST_LIMITS) > build/rag-eval.log 2>&1 || (tail -30 build/rag-eval.log; exit 1)
+	cat build/rag-eval.txt
+
 ai-live: ## One real call to the on-device model, to Claude, OpenAI, Gemini or OpenRouter when its key's variable is set, such as OPENROUTER_API_KEY, which spends money, and to Ollama or LM Studio when one runs
 	mkdir -p build/ai-live
 	swiftc -swift-version 6 -parse-as-library $(AI_LIVE_SOURCES) -o build/ai-live/run
