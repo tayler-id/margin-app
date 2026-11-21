@@ -29,6 +29,11 @@ enum AIPrices {
         }
     }
 
+    /// A hosted provider's cost from its own dated rates (M41.15).
+    static func cost(_ usage: AIUsage, rates: AIRates) -> Double {
+        (Double(usage.input) * rates.input + Double(usage.output) * rates.output + Double(usage.cacheRead) * rates.cacheRead + Double(usage.cacheWrite) * rates.cacheWrite) / 1_000_000
+    }
+
     static func cost(_ usage: AIUsage, model: ClaudeModel) -> Double {
         let rates = rates(for: model, promptTokens: usage.input + usage.cacheRead + usage.cacheWrite)
         return (Double(usage.input) * rates.input + Double(usage.output) * rates.output + Double(usage.cacheRead) * rates.cacheRead + Double(usage.cacheWrite) * rates.cacheWrite) / 1_000_000

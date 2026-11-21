@@ -1,0 +1,133 @@
+import XCTest
+@testable import Margin
+
+/// M41.15: OpenAI through the Chat Completions client, its key in a Keychain item of its own, its
+/// models from `/models`, and its dated prices on the page and in the log.
+@MainActor
+final class HostedProvidersTests: XCTestCase {
+    private let storage = MemorySettings()
+    private let table = ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]
+
+    /// Keeps each request and answers each with one recorded body.
+    private final class Recorder: ChatCompletionsTransport, @unchecked Sendable {
+        let status: Int
+        let body: [UInt8]
+        private(set) var seen: [URLRequest] = []
+
+        init(status: Int = 200, body: String) {
+            self.status = status
+            self.body = Array(body.utf8)
+        }
+
+        func send(_ request: URLRequest) async throws -> ChatCompletionsResponse {
+            seen.append(request)
+            let bytes = body
+            return ChatCompletionsResponse(status: status, retryAfter: nil, body: AsyncThrowingStream { continuation in
+                for byte in bytes { continuation.yield(byte) }
+                continuation.finish()
+            })
+        }
+    }
+
+    private func openAISettings(model: String? = nil) -> AppSettings {
+        let settings = AppSettings(defaults: storage)
+        settings.aiChoice = .openAI
+        if let model { settings.openAIModel = model }
+        return settings
+    }
+
+    func testTheChoiceIsKeptAndRunsOpenAIWithItsOwnKey() async throws {
+        let settings = openAISettings()
+        XCTAssertEqual(AppSettings(defaults: storage).aiChoice, .openAI)
+        XCTAssertEqual(settings.openAIModel, "gpt-6.2-astra")
+        let claudeKeys = MemoryKeyStore("sk-ant-claude")
+        let openAIKeys = MemoryKeyStore()
+        let transport = Recorder(body: "data: {\"choices\":[{\"delta\":{\"content\":\"Fixed.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+        let ai = AIController(settings: settings, keys: claudeKeys, hostedKeys: { _ in openAIKeys }, transport: transport)
+        XCTAssertFalse(ai.hasKey)
+        let unkeyed = await ai.availabilitySentence()
+        XCTAssertEqual(unkeyed, "Add your OpenAI API key to use OpenAI.")
+        try ai.saveKey(" sk-openai-key\n")
+        XCTAssertEqual(openAIKeys.read(), "sk-openai-key")
+        XCTAssertEqual(claudeKeys.read(), "sk-ant-claude")
+        XCTAssertTrue(ai.hasKey)
+        let provider = try XCTUnwrap(ai.provider())
+        var text = ""
+        for try await event in provider.stream(AIRequest(instructions: "i", context: [], task: "t", text: "x")) {
+            if case .text(let piece) = event { text += piece }
+        }
+        XCTAssertEqual(text, "Fixed.")
+        let request = try XCTUnwrap(transport.seen.first)
+        XCTAssertEqual(request.url?.absoluteString, "https://api.openai.com/v1/chat/completions")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer sk-openai-key")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
+        XCTAssertEqual(body["model"] as? String, "gpt-6.2-astra")
+        try ai.removeKey()
+        XCTAssertNil(openAIKeys.read())
+        XCTAssertEqual(claudeKeys.read(), "sk-ant-claude")
+    }
+
+    /// A saved model the dated table no longer holds runs as the default, so its estimate is never a guess.
+    func testAModelOutsideTheTableRunsAsTheDefault() async throws {
+        let transport = Recorder(body: "data: [DONE]\n\n")
+        let ai = AIController(settings: openAISettings(model: "gpt-4o"), keys: MemoryKeyStore(), hostedKeys: { _ in MemoryKeyStore("k") }, transport: transport)
+        let provider = try XCTUnwrap(ai.provider())
+        for try await _ in provider.stream(AIRequest(instructions: "i", context: [], task: "t", text: "x")) {}
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: transport.seen.first?.httpBody ?? Data()) as? [String: Any])
+        XCTAssertEqual(body["model"] as? String, "gpt-6.2-astra")
+    }
+
+    func testTheKeyHasAKeychainItemOfItsOwn() {
+        let query = KeychainStore.query(service: HostedService.openAI.keychainService)
+        XCTAssertEqual(query[kSecClass as String] as? String, kSecClassGenericPassword as String)
+        XCTAssertEqual(query[kSecAttrService as String] as? String, "com.tayler.margin.openai")
+        XCTAssertEqual(query[kSecAttrAccount as String] as? String, "api-key")
+        XCTAssertEqual(KeychainStore.query()[kSecAttrService as String] as? String, "com.tayler.margin.anthropic")
+        XCTAssertEqual(KeychainStore(service: "com.tayler.margin.openai").service, "com.tayler.margin.openai")
+    }
+
+    /// Settings lists the models `/models` names that the dated price table holds, so each has a price.
+    func testTheModelsComeFromTheModelsRoute() async throws {
+        let listed = #"{"object":"list","data":[{"id":"gpt-6-luna","object":"model","created":1,"owned_by":"openai"},{"id":"text-embedding-3-large","object":"model","created":1,"owned_by":"openai"},{"id":"gpt-6.2-astra","object":"model","created":1,"owned_by":"openai"},{"id":"gpt-6.2-sol","object":"model","created":1,"owned_by":"openai"}]}"#
+        let transport = Recorder(body: listed)
+        let ai = AIController(settings: openAISettings(), keys: MemoryKeyStore(), hostedKeys: { _ in MemoryKeyStore("sk-openai-key") }, transport: transport)
+        let models = await ai.models()
+        XCTAssertEqual(models, ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-luna"])
+        let request = try XCTUnwrap(transport.seen.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.absoluteString, "https://api.openai.com/v1/models")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer sk-openai-key")
+        // With no key nothing is asked, and a refused route leaves the table's own models.
+        let unkeyed = Recorder(body: listed)
+        let withoutKey = await AIController(settings: openAISettings(), keys: MemoryKeyStore(), hostedKeys: { _ in MemoryKeyStore() }, transport: unkeyed).models()
+        XCTAssertEqual(withoutKey, table)
+        XCTAssertEqual(unkeyed.seen.count, 0)
+        let refused = await AIController(settings: openAISettings(), keys: MemoryKeyStore(), hostedKeys: { _ in MemoryKeyStore("k") }, transport: Recorder(status: 401, body: "{}")).models()
+        XCTAssertEqual(refused, table)
+    }
+
+    func testThePageHearsOpenAIsNameModelAndDatedPrices() {
+        XCTAssertEqual(
+            SetAI.state(choice: .openAI, model: .opus, openAIModel: "gpt-6.2-sol"),
+            SetAI(enabled: true, claude: AIClaudeState(model: "gpt-6.2-sol", rates: AIRates(input: 2, output: 10, cacheRead: 0.1), pricesDate: "2026-11-21", promptBytes: AICommand.promptBytes, provider: "OpenAI"))
+        )
+        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, openAIModel: "gpt-4o").claude?.model, "gpt-6.2-astra")
+        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, openAIModel: "gpt-4o").claude?.rates, AIRates(input: 8, output: 40, cacheRead: 0.4))
+        XCTAssertEqual(SetAI.state(choice: .openAI, model: .opus, openAIModel: "gpt-6-luna").claude?.rates, AIRates(input: 0.1, output: 0.5, cacheRead: 0.01))
+        XCTAssertNil(SetAI.state(choice: .claude, model: .opus).claude?.provider)
+    }
+
+    func testTheLogNamesOpenAIsModelAndCost() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("HostedProvidersTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("ai-log.jsonl")
+        let provider = FakeProvider(events: [.text("x"), .finished(.done, AIUsage(input: 1_000_000, output: 100_000, cacheRead: 0))])
+        let ai = AIRunner(provider: { provider }, send: { _ in }, describe: { ("openAI", nil) }, hosted: { (model: "gpt-6.2-sol", rates: AIRates(input: 2, output: 10, cacheRead: 0.1)) }, log: AILog(file: file))
+        await ai.run(AIRun(run: 1, command: "ai.fixGrammar", scope: .selection, text: "teh"))
+        let line = try XCTUnwrap(String(contentsOf: file, encoding: .utf8).split(separator: "\n").last)
+        let entry = try JSONDecoder().decode(AILogEntry.self, from: Data(line.utf8))
+        XCTAssertEqual(entry.provider, "openAI")
+        XCTAssertEqual(entry.model, "gpt-6.2-sol")
+        XCTAssertEqual(entry.cost, 3)
+    }
+}

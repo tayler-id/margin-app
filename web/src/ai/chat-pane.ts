@@ -190,7 +190,7 @@ export class ChatPane {
       const { context: rules, refusal } = await this.host.prepare();
       if (this.view.id !== message.chat || this.view.asked !== message.question) return;
       const context = [...rules, ...additionRows(this.additions)];
-      const sentence = refusal === undefined ? chatAsking(this.view, id, message.text, context, this.host.estimate([message.text, ...this.view.turns.map((turn) => turn.text)].join("\n"), message.question, context, claude)) : null;
+      const sentence = refusal === undefined ? chatAsking(this.view, id, message.text, context, this.host.estimate([message.text, ...this.view.turns.map((turn) => turn.text)].join("\n"), message.question, context, claude), claude.provider) : null;
       if (sentence !== null) {
         this.pending = message;
         this.view = held(this.view, message.question, sentence);

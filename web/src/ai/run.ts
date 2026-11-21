@@ -150,7 +150,7 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
   const asks = shape?.picked === true || kind !== "selection" || words > longSelection || context.length > 0;
   const named = new Intl.ListFormat("en-US").format([`this ${scope.name ?? kind}`, ...context.map(({ title }) => title)]);
   const total = context.reduce((sum, row) => sum + row.words, words);
-  const asking = claude && asks ? `Claude gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, detail, context, claude)}, before thinking.` : undefined;
+  const asking = claude && asks ? `${claude.provider ?? "Claude"} gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, detail, context, claude)}, before thinking.` : undefined;
   view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(check ? { check: (reply: string) => (shape?.empty !== undefined && reply.trim() === "" ? Promise.resolve(shape.empty) : parses(check, reply)) } : {}), ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
 }

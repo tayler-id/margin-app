@@ -69,6 +69,8 @@ enum AICommand {
     private let send: (NativeToWeb) async -> Void
     /// The provider's name and Claude's model, for the log.
     private let describe: () -> (name: String, model: ClaudeModel?)
+    /// A hosted provider's model and its dated rates, for the log (M41.15).
+    private let hosted: () -> (model: String, rates: AIRates)?
     private let log: AILog
     private let now: () -> Date
 
@@ -77,12 +79,13 @@ enum AICommand {
     /// A saved command by its id, read fresh, so an edit to its file counts at once.
     private let saved: (String) async -> AISavedCommand?
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping (NoteID?) async -> AIPreparation = { _ in .ready([]) }, saved: @escaping (String) async -> AISavedCommand? = { _ in nil }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, hosted: @escaping () -> (model: String, rates: AIRates)? = { nil }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping (NoteID?) async -> AIPreparation = { _ in .ready([]) }, saved: @escaping (String) async -> AISavedCommand? = { _ in nil }) {
         self.prepare = prepare
         self.saved = saved
         self.provider = provider
         self.send = send
         self.describe = describe
+        self.hosted = hosted
         self.log = log
         self.now = now
     }
@@ -195,10 +198,12 @@ enum AICommand {
         let estimate = finish == .cancelled && usage == nil ? size.map { AIUsage(input: ($0.sent + 3) / 4, output: ($0.back + 3) / 4, cacheRead: 0) } : nil
         let counted = usage ?? estimate
         let (name, model) = describe()
+        let hostedModel = model == nil ? hosted() : nil
+        let cost = model.flatMap { model in counted.map { AIPrices.cost($0, model: model) } } ?? hostedModel.flatMap { chosen in counted.map { AIPrices.cost($0, rates: chosen.rates) } }
         log.append(AILogEntry(
-            time: now().formatted(.iso8601), provider: name, model: model?.rawValue, scope: scope,
+            time: now().formatted(.iso8601), provider: name, model: model?.rawValue ?? hostedModel?.model, scope: scope,
             input: counted?.input ?? 0, output: counted?.output ?? 0, cacheRead: counted?.cacheRead ?? 0, cacheWrite: counted?.cacheWrite ?? 0,
-            cost: model.flatMap { model in counted.map { (AIPrices.cost($0, model: model) * 100_000).rounded() / 100_000 } }, finish: finish,
+            cost: cost.map { ($0 * 100_000).rounded() / 100_000 }, finish: finish,
             estimated: estimate == nil ? nil : true
         ))
     }

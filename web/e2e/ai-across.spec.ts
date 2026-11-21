@@ -10,7 +10,7 @@ const notes = {
 
 type Sent = { type: string; [key: string]: unknown };
 
-async function open(page: Page, options: { claude?: boolean; refused?: string; context?: unknown[]; held?: unknown[] } = {}): Promise<void> {
+async function open(page: Page, options: { claude?: boolean; provider?: string; refused?: string; context?: unknown[]; held?: unknown[] } = {}): Promise<void> {
   await page.setViewportSize({ width: 760, height: 640 });
   await openEditorPage(page, { noteIds: Object.keys(notes) });
   await page.evaluate(
@@ -42,7 +42,7 @@ async function open(page: Page, options: { claude?: boolean; refused?: string; c
     { notes, refused: options.refused, context: options.context ?? [], held: options.held ?? [] },
   );
   await receive(page, { type: "openDocument", id: "A.md", epoch: 1, text: notes["A.md"].text, profile: "all" });
-  const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06" };
+  const claude = { model: "claude-opus-5-5", rates: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 }, pricesDate: "2026-10-06", ...(options.provider ? { provider: options.provider } : {}) };
   await receive(page, { type: "setAI", enabled: true, ...(options.claude ? { claude } : {}) });
   await page.locator(".cm-line").first().waitFor();
   await page.locator(".cm-content").focus();
@@ -201,6 +201,14 @@ test("with Claude, one line shows the notes, the words and the cost before anyth
   expect(await sent(page, "aiRun")).toEqual([]);
   await sheet(page).getByRole("button", { name: "Send" }).click();
   await expect.poll(async () => (await sent(page, "aiRun")).length).toBe(1);
+});
+
+// M41.15: another hosted provider's name heads the same line.
+test("with OpenAI, the line names OpenAI", async ({ page }) => {
+  await open(page, { claude: true, provider: "OpenAI" });
+  await start(page);
+  await pick(page, "A.md");
+  await expect(sheet(page)).toContainText("OpenAI gets 1 note, 4 words, an estimated cost of under $0.01, before thinking.");
 });
 
 test("Stop cancels the run in flight and starts no more", async ({ page }) => {

@@ -32,12 +32,13 @@ build: ## xcodegen generate plus a Debug build
 	xcodegen generate --quiet
 	$(XCODEBUILD) -configuration Debug build
 
-check: ## Tool tests, deps, typecheck, design and network lints, flavors doc staleness, Vitest, Playwright WebKit and Swift unit tests
+check: ## Tool tests, deps, typecheck, design and network lints, the live AI probe's typecheck, flavors doc staleness, Vitest, Playwright WebKit and Swift unit tests
 	node tools/plant.mjs --check-clean
 	node --test 'tools/*.test.mjs'
 	node tools/check-deps.mjs
 	node tools/lint-design.mjs
 	node tools/lint-network.mjs
+	swiftc -swift-version 6 -parse-as-library -typecheck $(AI_LIVE_SOURCES)
 	cd web && npx tsc --noEmit -p .
 	cd web && npx tsc --noEmit -p e2e
 	cd web && npx vitest run
@@ -78,9 +79,12 @@ agent-live: ## The real app, helper, claude and codex against a temp folder, sta
 db-test: ## A throwaway local PostgreSQL and MySQL with TLS for the drivers, outside make check, ONLY=<Class> to run one
 	ONLY=$(ONLY) tools/db-test.sh
 
-ai-live: ## One real call to the on-device model, and to Claude when ANTHROPIC_API_KEY is set, which spends money
+# The live AI probe's sources. make check typechecks them, so a type the probe needs never goes missing unseen.
+AI_LIVE_SOURCES = App/AI/AIProvider.swift App/AI/AISplitter.swift App/AI/OnDeviceProvider.swift App/AI/SSEParser.swift App/AI/KeychainStore.swift App/AI/ClaudeProvider.swift App/AI/ChatCompletions.swift App/AI/HostedProviders.swift App/Notes/Model.swift App/AI/Chat.swift tools/ai-live.swift
+
+ai-live: ## One real call to the on-device model, to Claude when ANTHROPIC_API_KEY is set and to OpenAI when OPENAI_API_KEY is set, which spends money
 	mkdir -p build/ai-live
-	swiftc -swift-version 6 -parse-as-library App/AI/AIProvider.swift App/AI/AISplitter.swift App/AI/OnDeviceProvider.swift App/AI/SSEParser.swift App/AI/KeychainStore.swift App/AI/ClaudeProvider.swift tools/ai-live.swift -o build/ai-live/run
+	swiftc -swift-version 6 -parse-as-library $(AI_LIVE_SOURCES) -o build/ai-live/run
 	build/ai-live/run
 
 native-commands: ## Rewrites bridge/native-commands.json from the menu and the search field's keys

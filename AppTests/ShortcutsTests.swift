@@ -55,7 +55,7 @@ final class ShortcutsTests: XCTestCase {
 
     func testNewNoteWritesItsTextAtTheTopAndDoesNotOpenIt() async throws {
         let opened = model.openNote
-        var intent = NewNoteIntent()
+        let intent = NewNoteIntent()
         intent.title = "Harbour"
         intent.text = "The harbour wall is old.\n"
         let result = try await intent.perform()
@@ -70,7 +70,7 @@ final class ShortcutsTests: XCTestCase {
     }
 
     func testAppendPutsTheTextOnItsOwnLineAtTheEnd() async throws {
-        var intent = AppendToNoteIntent()
+        let intent = AppendToNoteIntent()
         intent.note = lamps
         intent.text = "They go out at dawn."
         let got2 = value(try await intent.perform(), NoteEntity.self)
@@ -86,7 +86,7 @@ final class ShortcutsTests: XCTestCase {
     func testAppendToTheOpenNoteKeepsWhatWasTypedInIt() async throws {
         await model.open(NoteID(relativePath: "Pier.md"))
         editor.flushReply = FlushResult(id: NoteID(relativePath: "Pier.md"), epoch: model.epoch, version: 1, text: "# Pier\n\nThe pier runs forty metres into the bay. Typed\n")
-        var intent = AppendToNoteIntent()
+        let intent = AppendToNoteIntent()
         intent.note = pier
         intent.text = "Then west."
         _ = try await intent.perform()
@@ -99,7 +99,7 @@ final class ShortcutsTests: XCTestCase {
     }
 
     func testAppendToANoteThatIsGoneSaysSo() async throws {
-        var intent = AppendToNoteIntent()
+        let intent = AppendToNoteIntent()
         intent.note = NoteEntity(id: "Gone.md", title: "Gone")
         intent.text = "x"
         do {
@@ -112,7 +112,7 @@ final class ShortcutsTests: XCTestCase {
     }
 
     func testFindNotesAnswersTheNotesThatHoldTheWords() async throws {
-        var intent = FindNotesIntent()
+        let intent = FindNotesIntent()
         intent.words = "dusk"
         let got3 = value(try await intent.perform(), [NoteEntity].self)
         XCTAssertEqual(got3, [lamps])
@@ -126,7 +126,7 @@ final class ShortcutsTests: XCTestCase {
     }
 
     func testOpenNoteOpensItInThePanel() async throws {
-        var intent = OpenNoteIntent()
+        let intent = OpenNoteIntent()
         intent.target = pier
         _ = try await intent.perform()
         XCTAssertEqual(model.openNote, NoteID(relativePath: "Pier.md"))
@@ -136,7 +136,7 @@ final class ShortcutsTests: XCTestCase {
     func testAskAboutNotesRefusesWithAIOff() async throws {
         AppSettings(defaults: storage).aiChoice = .off
         model.aiProvider = { FakeProvider(events: [.text("never"), .finished(.done, nil)]) }
-        var intent = AskAboutNotesIntent()
+        let intent = AskAboutNotesIntent()
         intent.question = "How far does the pier run?"
         do {
             _ = try await intent.perform()
@@ -150,7 +150,7 @@ final class ShortcutsTests: XCTestCase {
         AppSettings(defaults: storage).aiChoice = .onDevice
         let provider = RecordingProvider(events: [.text("It runs forty metres [[Pier#Pier]] \"forty metres\".\n"), .finished(.done, nil)])
         model.aiProvider = { provider }
-        var intent = AskAboutNotesIntent()
+        let intent = AskAboutNotesIntent()
         intent.question = "How far does the pier run?"
         let got5 = value(try await intent.perform(), String.self)
         XCTAssertEqual(got5, "It runs forty metres [[Pier#Pier]] \"forty metres\".")
@@ -166,7 +166,7 @@ final class ShortcutsTests: XCTestCase {
         AppSettings(defaults: storage).aiChoice = .onDevice
         let provider = RecordingProvider(events: [.text("never"), .finished(.done, nil)])
         model.aiProvider = { provider }
-        var intent = AskAboutNotesIntent()
+        let intent = AskAboutNotesIntent()
         intent.question = "Where is the lighthouse?"
         let got6 = value(try await intent.perform(), String.self)
         XCTAssertEqual(got6, "No note AI may read holds the words of that question.")
@@ -175,7 +175,7 @@ final class ShortcutsTests: XCTestCase {
 
     func testSpotlightHoldsEachNoteAsItComesAndGoes() async throws {
         XCTAssertEqual(spotlit, [["Lamps.md", "Pier.md", "Private.md"]])
-        var intent = NewNoteIntent()
+        let intent = NewNoteIntent()
         intent.title = "Harbour"
         _ = try await intent.perform()
         XCTAssertEqual(spotlit.last, ["Harbour.md"])

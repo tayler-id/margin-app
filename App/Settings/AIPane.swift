@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The AI tab of Settings: one choice, and what Claude needs (SPEC "AI").
+/// The AI tab of Settings: one choice, and what Claude or a hosted provider needs (SPEC "AI").
 struct AIPane: View {
     let model: SettingsModel
     @State private var draft = ""
@@ -12,6 +12,7 @@ struct AIPane: View {
                     Text("Off").tag(AIChoice.off)
                     Text("On this Mac").tag(AIChoice.onDevice)
                     Text("Claude").tag(AIChoice.claude)
+                    Text("OpenAI").tag(AIChoice.openAI)
                 }
                 .accessibilityIdentifier("AIChoice")
                 if let sentence = model.aiSentence {
@@ -42,8 +43,8 @@ struct AIPane: View {
                     }
                 }
             }
-            if model.ai == .claude {
-                Section("Claude") {
+            if model.ai == .claude || model.ai == .openAI {
+                Section(model.ai == .claude ? "Claude" : "OpenAI") {
                     if model.hasAIKey {
                         LabeledContent("API key") {
                             HStack {
@@ -64,12 +65,19 @@ struct AIPane: View {
                             .accessibilityIdentifier("SaveAIKey")
                         }
                     }
-                    Picker("Model", selection: Binding(get: { model.claudeModel }, set: { model.setClaudeModel($0) })) {
-                        Text("Opus 5.5").tag(ClaudeModel.opus)
-                        Text("Sonnet 5.5").tag(ClaudeModel.sonnet)
-                        Text("Haiku 5.5").tag(ClaudeModel.haiku)
+                    if model.ai == .claude {
+                        Picker("Model", selection: Binding(get: { model.claudeModel }, set: { model.setClaudeModel($0) })) {
+                            Text("Opus 5.5").tag(ClaudeModel.opus)
+                            Text("Sonnet 5.5").tag(ClaudeModel.sonnet)
+                            Text("Haiku 5.5").tag(ClaudeModel.haiku)
+                        }
+                        .accessibilityIdentifier("ClaudeModel")
+                    } else {
+                        Picker("Model", selection: Binding(get: { model.openAIModel }, set: { model.setOpenAIModel($0) })) {
+                            ForEach(model.openAIModels, id: \.self) { Text($0).tag($0) }
+                        }
+                        .accessibilityIdentifier("OpenAIModel")
                     }
-                    .accessibilityIdentifier("ClaudeModel")
                 }
             }
         }

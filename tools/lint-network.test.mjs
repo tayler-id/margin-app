@@ -21,6 +21,13 @@ test("allows the Claude provider and the database drivers", () => {
   assert.deepEqual(flagged("App/Database/PostgresDriver.swift", "let connection = NWConnection(host: host, port: port, using: .tls)\n"), []);
 });
 
+// M41.15: the hosted providers' file reaches only the hosts the owner allowed.
+test("allows the hosted providers' file to reach api.openai.com and no other host", () => {
+  assert.deepEqual(flagged("App/AI/HostedProviders.swift", 'var session = URLSession(configuration: .ephemeral)\ncase .openAI: URL(string: "https://api.openai.com/v1")\n'), []);
+  assert.deepEqual(flagged("App/AI/HostedProviders.swift", 'case .other: URL(string: "https://api.example.com/v1")\n'), ["App/AI/HostedProviders.swift:1: names a host the owner has not allowed for the hosted providers"]);
+  assert.equal(flagged("App/AppModel.swift", "let session = URLSession.shared\n").length, 1);
+});
+
 test("does not allow a file that only sits beside the Claude provider", () => {
   assert.equal(flagged("App/AI/OnDeviceProvider.swift", "let session = URLSession.shared\n").length, 1);
 });

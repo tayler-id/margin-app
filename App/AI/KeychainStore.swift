@@ -13,15 +13,22 @@ struct KeychainStore: KeyStore {
         let status: OSStatus
     }
 
-    static let service = "com.tayler.margin.anthropic"
+    static let anthropic = "com.tayler.margin.anthropic"
 
-    /// The one item Margin keeps.
-    static func query() -> [String: Any] {
+    /// The Keychain service its item lives under: Claude's, or a hosted provider's own (M41.15).
+    let service: String
+
+    init(service: String = KeychainStore.anthropic) {
+        self.service = service
+    }
+
+    /// The one item Margin keeps for a service.
+    static func query(service: String = KeychainStore.anthropic) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "api-key"]
     }
 
     func read() -> String? {
-        var query = Self.query()
+        var query = Self.query(service: service)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var found: CFTypeRef?
@@ -31,7 +38,7 @@ struct KeychainStore: KeyStore {
 
     func write(_ key: String) throws {
         try delete()
-        var item = Self.query()
+        var item = Self.query(service: service)
         item[kSecValueData as String] = Data(key.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
         let status = SecItemAdd(item as CFDictionary, nil)
@@ -39,7 +46,7 @@ struct KeychainStore: KeyStore {
     }
 
     func delete() throws {
-        let status = SecItemDelete(Self.query() as CFDictionary)
+        let status = SecItemDelete(Self.query(service: service) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
     }
 }

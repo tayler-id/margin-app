@@ -56,6 +56,7 @@ final class AskModelTests: XCTestCase {
     private var root: URL!
     private var editor: FakeEditor!
     private var model: AppModel!
+    private let storage = MemorySettings()
 
     override func setUp() async throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("AskModelTests-\(UUID().uuidString)")
@@ -69,7 +70,7 @@ final class AskModelTests: XCTestCase {
         try write(".margin/ai.json", #"{"exclude": ["Private"]}"#)
         try write(".margin/ai.md", "Write for engineers.\n")
         editor = FakeEditor()
-        model = AppModel(editor: editor, settings: AppSettings(defaults: MemorySettings()))
+        model = AppModel(editor: editor, settings: AppSettings(defaults: storage))
         model.startDownload = { _ in }
         model.snapshotsBase = root.appendingPathExtension("snapshots")
         try await model.choose(root, remember: false)
@@ -133,6 +134,21 @@ final class AskModelTests: XCTestCase {
         let found = await model.askNotes("pricing")
         let words = found.passages.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count }
         XCTAssertEqual(words, 1100)
+    }
+
+    /// M41.15: OpenAI reads as much as Claude, past the on-device window.
+    func testOpenAIReadsAsMuchAsClaude() async throws {
+        let long = (1...3000).map { "pricing\($0)" }.joined(separator: " ")
+        let names = ["Long1.md", "Long2.md", "Long3.md"]
+        for name in names { try write(name, "pricing \(long)\n") }
+        await model.apply(FolderEvents(paths: names.map { root.appendingPathComponent($0).path }, rescan: false))
+        var counts: [Int] = []
+        for choice in [AIChoice.claude, .openAI, .onDevice] {
+            AppSettings(defaults: storage).aiChoice = choice
+            let found = await model.askNotes("pricing")
+            counts.append(found.passages.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count })
+        }
+        XCTAssertEqual(counts, [1811, 1811, 1100])
     }
 
     func testARunsTaskCarriesTheQuestionAndTheRule() throws {

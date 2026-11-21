@@ -1,6 +1,6 @@
 import Foundation
 
-/// One real call to each provider, for make ai-live. It reads a key only from ANTHROPIC_API_KEY,
+/// One real call to each provider, for make ai-live. It reads keys only from ANTHROPIC_API_KEY and OPENAI_API_KEY,
 /// so it never asks the Keychain and never raises a prompt.
 @main struct Live {
     static let request = AIRequest(
@@ -84,6 +84,14 @@ import Foundation
             try await checkFindings("Claude", claude)
         } else {
             print("Claude: skipped, no ANTHROPIC_API_KEY, and this call spends money")
+        }
+        // M41.15: OpenAI's default model through the Chat Completions client, with the key from the environment only.
+        if let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], let host = HostedService.openAI.host {
+            let openAI = ChatCompletionsProvider(host: host, model: HostedService.openAI.defaultModel, keys: MemoryKeyStore(key), transport: URLSessionTransport())
+            _ = try await check("OpenAI", openAI)
+            try await checkFindings("OpenAI", openAI)
+        } else {
+            print("OpenAI: skipped, no OPENAI_API_KEY, and this call spends money")
         }
     }
 }

@@ -57,7 +57,8 @@ import OSLog
             settings.aiChoice = .onDevice
             ai = AIController(settings: settings, keys: MemoryKeyStore(), makeOnDevice: { FakeProvider(events: [.text(reply), .finished(.done, nil)]) })
         } else {
-            ai = AIController(settings: settings, keys: isolated ? MemoryKeyStore() : KeychainStore())
+            let hostedMemory = MemoryKeyStore()
+            ai = isolated ? AIController(settings: settings, keys: MemoryKeyStore(), hostedKeys: { _ in hostedMemory }) : AIController(settings: settings, keys: KeychainStore())
         }
         #else
         ai = AIController(settings: settings, keys: KeychainStore())
@@ -1087,6 +1088,7 @@ import OSLog
             provider: { [ai] in ai.provider() },
             send: { [editor] in _ = try? await editor.send($0) },
             describe: { [settings] in (settings.aiChoice.rawValue, settings.aiChoice == .claude ? settings.claudeModel : nil) },
+            hosted: { [settings] in settings.aiChoice == .openAI ? HostedService.openAI.priced(settings.openAIModel) : nil },
             log: AILog(file: aiLogFile),
             prepare: { [model] in await model.aiPreparation(for: $0) },
             saved: { [model] in await model.savedCommand($0) }
@@ -1138,6 +1140,10 @@ import OSLog
             self?.settings.claudeModel = model
             Task { [weak self] in await self?.sendAIState() }
         }
+        window.onOpenAIModelChange = { [weak self] model in
+            self?.settings.openAIModel = model
+            Task { [weak self] in await self?.sendAIState() }
+        }
         window.onSaveKey = { [weak self] key in
             do {
                 try self?.ai.saveKey(key)
@@ -1159,20 +1165,22 @@ import OSLog
     }
 
     private func sendAIState() async {
-        _ = try? await editor.send(.setAI(.state(choice: settings.aiChoice, model: settings.claudeModel, complete: settings.completeAsYouType)))
+        _ = try? await editor.send(.setAI(.state(choice: settings.aiChoice, model: settings.claudeModel, openAIModel: settings.openAIModel, complete: settings.completeAsYouType)))
         // A reloaded page starts with it off, so the menu's check mark would lie.
         _ = try? await editor.send(.showAuthorship(ShowAuthorship(shown: showsAuthorship)))
         await model.sendSavedCommands()
         await model.sendProposals()
     }
 
-    /// Reads the Keychain only with Claude chosen, so Off touches no AI code.
+    /// Reads the Keychain only with Claude or OpenAI chosen, so Off touches no AI code. With OpenAI and
+    /// a key, it asks `/models` which models to offer (M41.15).
     private func showAI(problem: String? = nil) {
         Task { [weak self] in
             guard let self else { return }
-            let hasKey = settings.aiChoice == .claude && ai.hasKey
+            let hasKey = (settings.aiChoice == .claude || settings.aiChoice == .openAI) && ai.hasKey
             let sentence = if let problem { problem } else { await ai.availabilitySentence() }
-            settingsWindow.model.show(ai: settings.aiChoice, model: settings.claudeModel, hasKey: hasKey, sentence: sentence)
+            let models = settings.aiChoice == .openAI ? await ai.models() : HostedService.openAI.prices.map(\.model)
+            settingsWindow.model.show(ai: settings.aiChoice, model: settings.claudeModel, openAIModel: HostedService.openAI.priced(settings.openAIModel).model, openAIModels: models, hasKey: hasKey, sentence: sentence)
         }
     }
 

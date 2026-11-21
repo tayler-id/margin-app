@@ -52,13 +52,13 @@ export function withdrawn(view: ChatView): ChatView {
  * Claude's line before a turn leaves the Mac, worded as Ask About Notes words it: what goes, its words
  * and the cost. Null when only the typed question goes and it is short, as a short selection asks nothing.
  */
-export function chatAsking(view: ChatView, note: string, text: string, context: readonly AIContextRow[], cost: string): string | null {
+export function chatAsking(view: ChatView, note: string, text: string, context: readonly AIContextRow[], cost: string, provider = "Claude"): string | null {
   const count = (words: string) => words.split(/\s+/).filter(Boolean).length;
   const words = count(text) + view.turns.reduce((sum, turn) => sum + count(turn.text), 0) + context.reduce((sum, row) => sum + row.words, 0);
   const going = [...(note === "" ? [] : ["this note"]), ...(view.turns.length === 0 ? [] : [plural(view.turns.length, "earlier turn")]), ...context.map(({ title }) => title)];
   if (going.length === 0 && words <= longQuestion) return null;
   const named = going.length === 0 ? "this question" : new Intl.ListFormat("en-US").format(going);
-  return `Claude gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${cost}, before thinking.`;
+  return `${provider} gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${cost}, before thinking.`;
 }
 
 export function received(view: ChatView, text: string): ChatView {

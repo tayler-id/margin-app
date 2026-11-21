@@ -9,6 +9,9 @@ const banned = /\b(URLSession|NSURLSession|NSURLConnection|NWConnection|NWListen
 const remoteRead = /\b(?:Data|String)\(contentsOf:\s*URL\(string:\s*"https?:/;
 const otherHost = /"https?:\/\/(?!api\.anthropic\.com[/"])/;
 const claude = "App/AI/ClaudeProvider.swift";
+/** M41.15: the hosted providers reach only the hosts the owner allowed, OpenAI's since 2026-11-20. */
+const hosted = "App/AI/HostedProviders.swift";
+const unallowedHost = /"https?:\/\/(?!api\.openai\.com[/"])/;
 /** A Unix socket never leaves the Mac, so these two may open one, and nothing else. */
 const unixOnly = new Set(["App/Agents/AgentServer.swift", "Helper/main.swift"]);
 
@@ -52,6 +55,7 @@ export function lint(files) {
         const { code, bare } = parts(line);
         const where = `${path}:${index + 1}`;
         if (path === claude) return otherHost.test(code) ? [`${where}: the Claude provider names a host other than api.anthropic.com`] : [];
+        if (path === hosted) return unallowedHost.test(code) ? [`${where}: names a host the owner has not allowed for the hosted providers`] : [];
         const found = banned.exec(bare);
         if (found && unixOnly.has(path) && /\bsocket\(AF_UNIX,/.test(bare)) return [];
         if (found) return [`${where}: ${found[1] ?? found[2]} reaches the network outside ${claude} and App/Database/`];

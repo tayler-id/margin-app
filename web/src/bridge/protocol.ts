@@ -45,6 +45,8 @@ export interface AIClaudeState {
   pricesDate: string;
   /** What native adds to every run before the note, in bytes (M25-P3-2). */
   promptBytes?: number;
+  /** The provider's name for the Send bar, when it is not Claude (M41.15). */
+  provider?: string;
 }
 
 /** Who wrote a passage (D26). */
@@ -833,6 +835,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
           rates: rates.done({ input: rates.number("input"), output: rates.number("output"), cacheRead: rates.number("cacheRead"), cacheWrite: rates.number("cacheWrite") }),
           pricesDate: claude.string("pricesDate"),
           ...(claude.has("promptBytes") ? { promptBytes: claude.wholeNumber("promptBytes") } : {}),
+          ...(claude.has("provider") ? { provider: claude.string("provider") } : {}),
         });
       }
       if (r.has("complete")) decoded.complete = r.boolean("complete");

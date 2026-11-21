@@ -8,6 +8,9 @@ import SwiftUI
     private(set) var shortcuts = ResolvedKeys(commands: [], conflicts: [], textSystem: [])
     private(set) var ai = AIChoice.off
     private(set) var claudeModel = ClaudeModel.opus
+    /// OpenAI's model and the ones Settings offers, from `/models` and the dated table (M41.15).
+    private(set) var openAIModel = HostedService.openAI.defaultModel
+    private(set) var openAIModels = HostedService.openAI.prices.map(\.model)
     private(set) var hasAIKey = false
     private(set) var semanticSearch = false
     /// Complete as I Type (M41.11).
@@ -16,6 +19,7 @@ import SwiftUI
     private(set) var aiSentence: String?
     @ObservationIgnored var onAIChange: (AIChoice) -> Void = { _ in }
     @ObservationIgnored var onClaudeModelChange: (ClaudeModel) -> Void = { _ in }
+    @ObservationIgnored var onOpenAIModelChange: (String) -> Void = { _ in }
     @ObservationIgnored var onSaveKey: (String) -> Void = { _ in }
     @ObservationIgnored var onRemoveKey: () -> Void = {}
     @ObservationIgnored var onShowAILog: () -> Void = {}
@@ -190,9 +194,11 @@ import SwiftUI
         onShowAILog()
     }
 
-    func show(ai choice: AIChoice, model: ClaudeModel, hasKey: Bool, sentence: String?) {
+    func show(ai choice: AIChoice, model: ClaudeModel, openAIModel: String = HostedService.openAI.defaultModel, openAIModels: [String] = HostedService.openAI.prices.map(\.model), hasKey: Bool, sentence: String?) {
         ai = choice
         claudeModel = model
+        self.openAIModel = openAIModel
+        self.openAIModels = openAIModels
         hasAIKey = hasKey
         aiSentence = sentence
     }
@@ -205,6 +211,11 @@ import SwiftUI
     func setClaudeModel(_ model: ClaudeModel) {
         claudeModel = model
         onClaudeModelChange(model)
+    }
+
+    func setOpenAIModel(_ model: String) {
+        openAIModel = model
+        onOpenAIModelChange(model)
     }
 
     /// Hands the key straight to native, so this model never holds it.

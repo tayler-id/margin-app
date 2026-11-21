@@ -624,6 +624,8 @@ struct AIClaudeState: Codable, Equatable, Sendable {
     var pricesDate: String
     /// What native adds to every run before the note, so the page's estimate counts it (M25-P3-2).
     var promptBytes: Int?
+    /// The provider's name for the Send bar, when it is not Claude (M41.15).
+    var provider: String?
 }
 
 /// Whether the page shows AI commands, and what it needs to say what a Claude run costs. Off shows none.
@@ -633,11 +635,14 @@ struct SetAI: Codable, Equatable, Sendable {
     /// Complete as I Type is on, which the page hears only with On this Mac chosen (M41.11).
     var complete: Bool?
 
-    static func state(choice: AIChoice, model: ClaudeModel, complete: Bool = false) -> SetAI {
+    static func state(choice: AIChoice, model: ClaudeModel, openAIModel: String = "", complete: Bool = false) -> SetAI {
         switch choice {
-        case .off: SetAI(enabled: false)
-        case .onDevice: SetAI(enabled: true, complete: complete ? true : nil)
-        case .claude: SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date, promptBytes: AICommand.promptBytes))
+        case .off: return SetAI(enabled: false)
+        case .onDevice: return SetAI(enabled: true, complete: complete ? true : nil)
+        case .claude: return SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date, promptBytes: AICommand.promptBytes))
+        case .openAI:
+            let (chosen, rates) = HostedService.openAI.priced(openAIModel)
+            return SetAI(enabled: true, claude: AIClaudeState(model: chosen, rates: rates, pricesDate: HostedService.pricesDate, promptBytes: AICommand.promptBytes, provider: HostedService.openAI.name))
         }
     }
 }

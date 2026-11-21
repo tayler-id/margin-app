@@ -144,6 +144,12 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue.rawValue, forKey: "aiChoice") }
     }
 
+    /// OpenAI's model for every run (M41.15), its default until the user picks another.
+    var openAIModel: String {
+        get { defaults.object(forKey: "openAIModel") as? String ?? HostedService.openAI.defaultModel }
+        set { defaults.set(newValue, forKey: "openAIModel") }
+    }
+
     var claudeModel: ClaudeModel {
         get { (defaults.object(forKey: "claudeModel") as? String).flatMap(ClaudeModel.init(rawValue:)) ?? .opus }
         set { defaults.set(newValue.rawValue, forKey: "claudeModel") }

@@ -238,7 +238,7 @@ class AcrossSheet {
     const named = new Intl.ListFormat("en-US").format([plural(going.length, "note"), ...this.context.map(({ title }) => title)]);
     // Each note goes as a run of its own, with native's instructions and the ask (M25-P3-2).
     const cost = this.host.estimate(going.map(({ masked }) => masked).join("\n"), this.ask, this.context, claude, going.length);
-    this.body.append(element("p", "across-line", `Claude gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${cost}, before thinking.`));
+    this.body.append(element("p", "across-line", `${claude.provider ?? "Claude"} gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${cost}, before thinking.`));
     this.footer.append(button("Cancel", () => this.close()), button("Send", () => void this.writeAll()));
   }
 

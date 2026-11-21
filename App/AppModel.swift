@@ -877,6 +877,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             finish = .failed(error.localizedDescription)
         }
         let model = settings.aiChoice == .claude ? settings.claudeModel : nil
+        let hosted = settings.aiChoice == .openAI ? HostedService.openAI.priced(settings.openAIModel) : nil
         let kind: AIFinishKind = switch finish {
         case .done: .done
         case .cancelled: .cancelled
@@ -885,9 +886,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         case .failed: .failed
         }
         aiLog.append(AILogEntry(
-            time: aiNow().formatted(.iso8601), provider: settings.aiChoice.rawValue, model: model?.rawValue, scope: .note,
+            time: aiNow().formatted(.iso8601), provider: settings.aiChoice.rawValue, model: model?.rawValue ?? hosted?.model, scope: .note,
             input: usage?.input ?? 0, output: usage?.output ?? 0, cacheRead: usage?.cacheRead ?? 0, cacheWrite: usage?.cacheWrite ?? 0,
-            cost: model.flatMap { model in usage.map { (AIPrices.cost($0, model: model) * 100_000).rounded() / 100_000 } }, finish: kind
+            cost: (model.flatMap { model in usage.map { AIPrices.cost($0, model: model) } } ?? hosted.flatMap { chosen in usage.map { AIPrices.cost($0, rates: chosen.rates) } }).map { ($0 * 100_000).rounded() / 100_000 }, finish: kind
         ))
         switch finish {
         case .done: return reply.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1306,7 +1307,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
         }
         let ranked = order.enumerated().sorted { (hits[$0.element] ?? 0, $1.offset) > (hits[$1.element] ?? 0, $0.offset) }.map(\.element)
-        var room = settings.aiChoice == .claude ? 6000 : 1100
+        // OpenAI reads as much as Claude. The on-device model needs one small window.
+        var room = settings.aiChoice == .claude || settings.aiChoice == .openAI ? 6000 : 1100
         var passages: [AskPassage] = []
         for id in ranked where room > 0 && passages.count < 8 {
             guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil,
