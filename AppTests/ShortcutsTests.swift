@@ -162,6 +162,36 @@ final class ShortcutsTests: XCTestCase {
         XCTAssertEqual(provider.requests.count, 1)
     }
 
+    /// M41.19: Ask About Notes runs the model `.margin/ai.json` names for it.
+    func testAskAboutNotesRunsTheModelTheFolderNames() async throws {
+        AppSettings(defaults: storage).aiChoice = .claude
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".margin"), withIntermediateDirectories: true)
+        try write(".margin/ai.json", #"{"models": {"ai.ask": "claude-haiku-5-5"}}"#)
+        let provider = RecordingProvider(events: [.text("Forty metres."), .finished(.done, nil)])
+        model.aiProvider = { provider }
+        let intent = AskAboutNotesIntent()
+        intent.question = "How far does the pier run?"
+        _ = try await intent.perform()
+        XCTAssertEqual(provider.requests.first?.model, "claude-haiku-5-5")
+    }
+
+    /// M41.19: the page hears each command's own model and its price with the saved commands.
+    func testThePageHearsEachCommandsModel() async throws {
+        AppSettings(defaults: storage).aiChoice = .claude
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".margin/commands"), withIntermediateDirectories: true)
+        try write(".margin/ai.json", #"{"models": {"ai.summarize": "claude-haiku-5-5", "ai.shorten": "gpt-6-luna"}}"#)
+        try write(".margin/commands/Tighten.md", "---\nmodel: claude-sonnet-5-5\n---\n# Tighten\n\nMake it tighter.\n")
+        await model.sendSavedCommands()
+        let sent = editor.sent.compactMap { message -> SavedCommands? in
+            if case .savedCommands(let commands) = message { return commands }
+            return nil
+        }
+        XCTAssertEqual(sent.last?.models, [
+            CommandModel(command: "ai.saved.Tighten.md", model: "claude-sonnet-5-5", rates: AIPrices.rates(for: .sonnet)),
+            CommandModel(command: "ai.summarize", model: "claude-haiku-5-5", rates: AIPrices.rates(for: .haiku)),
+        ])
+    }
+
     func testAskAboutNotesSaysWhenNoNoteHoldsTheWords() async throws {
         AppSettings(defaults: storage).aiChoice = .onDevice
         let provider = RecordingProvider(events: [.text("never"), .finished(.done, nil)])

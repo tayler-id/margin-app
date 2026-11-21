@@ -4,6 +4,8 @@ import Foundation
 struct AIWorkspace: Equatable, Sendable {
     var instructions: String?
     var excluded: [String] = []
+    /// The model each built-in command names, by its id (M41.19).
+    var models: [String: String] = [:]
     /// The notes folder the rules were read from.
     var root: URL?
 
@@ -31,8 +33,10 @@ struct AIWorkspace: Equatable, Sendable {
         }
         let file = folder.appendingPathComponent("ai.json")
         guard FileManager.default.fileExists(atPath: file.path) else { return workspace }
-        switch excludedFolders(in: file) {
-        case .success(let folders): workspace.excluded = folders
+        switch rules(in: file) {
+        case .success(let rules):
+            workspace.excluded = rules.excluded
+            workspace.models = rules.models
         case .failure(let problem): workspace.problem = problem.sentence
         }
         return workspace
@@ -40,18 +44,25 @@ struct AIWorkspace: Equatable, Sendable {
 
     private struct Problem: Error { let sentence: String }
 
-    private static func excludedFolders(in file: URL) -> Result<[String], Problem> {
+    private static func rules(in file: URL) -> Result<(excluded: [String], models: [String: String]), Problem> {
         guard let data = try? Data(contentsOf: file) else { return .failure(Problem(sentence: ".margin/ai.json could not be read.")) }
         guard let json = try? JSONSerialization.jsonObject(with: data) else { return .failure(Problem(sentence: ".margin/ai.json is not valid JSON.")) }
         let list = Problem(sentence: ".margin/ai.json needs exclude to be a list of folders.")
         guard let fields = json as? [String: Any] else { return .failure(list) }
         // A misspelled key would otherwise let the folder it names reach AI.
-        if let unknown = fields.keys.sorted().first(where: { $0 != "exclude" }) {
+        if let unknown = fields.keys.sorted().first(where: { $0 != "exclude" && $0 != "models" }) {
             return .failure(Problem(sentence: ".margin/ai.json has a field Margin does not know: \(unknown)."))
         }
-        guard let value = fields["exclude"] else { return .success([]) }
+        var models: [String: String] = [:]
+        if let value = fields["models"] {
+            guard let named = value as? [String: String] else {
+                return .failure(Problem(sentence: ".margin/ai.json needs models to name a model for each command, such as {\"ai.summarize\": \"gpt-6-luna\"}."))
+            }
+            models = named
+        }
+        guard let value = fields["exclude"] else { return .success(([], models)) }
         guard let folders = value as? [String] else { return .failure(list) }
-        return .success(folders.map(tidy).filter { !$0.isEmpty })
+        return .success((folders.map(tidy).filter { !$0.isEmpty }, models))
     }
 
     private static func tidy(_ path: String) -> String {

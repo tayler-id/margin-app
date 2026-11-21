@@ -4,6 +4,7 @@ import { savedProblem } from "../commands/registry";
 import type { AcrossEdit, AcrossNotes, AcrossResult, AgentProposal, AskNotes, DependsRow, AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, AIUsageRow, WebToNative } from "../bridge/protocol";
 import { type AcrossHost, dropProposalReview, openAcross, openFill, proposeUpdate, reviewProposals, undoAcross } from "./across";
 import { openAsk } from "./ask";
+import { stateFor } from "./command-models";
 import { parses } from "./check";
 import { aiAsks, type AIShape, aiShapes } from "./commands";
 import { below, firstWords, titleLanding } from "./landing";
@@ -75,7 +76,7 @@ export function connectAI(next: AIHost): void {
   connectCancel((run) => next.post({ type: "aiCancel", run }));
 }
 
-function acrossHost(next: AIHost): AcrossHost {
+function acrossHost(next: AIHost, command = "ai.across"): AcrossHost {
   return {
     post: (message) => next.post(message),
     notes: () => next.notes(),
@@ -87,9 +88,9 @@ function acrossHost(next: AIHost): AcrossHost {
       return nextRun - 1;
     },
     restore: () => next.focus(),
-    author: () => author(claude),
+    author: () => author(stateFor(claude, command)),
     estimate,
-    claude: () => claude,
+    claude: () => stateFor(claude, command),
   };
 }
 
@@ -150,8 +151,10 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
   const asks = shape?.picked === true || kind !== "selection" || words > longSelection || context.length > 0;
   const named = new Intl.ListFormat("en-US").format([`this ${scope.name ?? kind}`, ...context.map(({ title }) => title)]);
   const total = context.reduce((sum, row) => sum + row.words, words);
-  const asking = claude && asks ? `${claude.provider ?? "Claude"} gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, detail, context, claude)}, before thinking.` : undefined;
-  view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(check ? { check: (reply: string) => (shape?.empty !== undefined && reply.trim() === "" ? Promise.resolve(shape.empty) : parses(check, reply)) } : {}), ...(claude ? { claude } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
+  // M41.19: a command that names its own model is priced, and its proposal credited, as that model.
+  const chosen = stateFor(claude, command);
+  const asking = chosen && asks ? `${chosen.provider ?? "Claude"} gets ${named}, ${total.toLocaleString("en-US")} words, an estimated cost of ${estimate(text, detail, context, chosen)}, before thinking.` : undefined;
+  view.dispatch({ effects: openProposal.of({ run, from, to, passages, ...landing, ...(check ? { check: (reply: string) => (shape?.empty !== undefined && reply.trim() === "" ? Promise.resolve(shape.empty) : parses(check, reply)) } : {}), ...(chosen ? { claude: chosen } : {}), ...(asking === undefined ? {} : { asking, send }) }) });
   if (asking === undefined) send();
 }
 
@@ -225,7 +228,7 @@ export function openProposals(): void {
 export function fillProperty(key: string, heading: string, ids: readonly string[]): void {
   const current = host;
   if (!current || ids.length === 0) return;
-  current.ask(`What to write in ${heading}?`, (ask) => openFill(acrossHost(current), key, ask, ids));
+  current.ask(`What to write in ${heading}?`, (ask) => openFill(acrossHost(current, "ai.fillProperty"), key, ask, ids));
 }
 
 /** Ends a run, after checking the reply when its command promised a shape. */
@@ -279,7 +282,7 @@ export function runAI(view: EditorView, command: string): void {
   else if (command === "ai.reviewProposals") openProposals();
   else if (command === "ai.chat") openChat();
   else if (command === "ai.describeImage") describeImage(view);
-  else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.showNote(target) }, detail));
+  else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current, "ai.ask"), read: (text: string) => current.askRead(text), open: (target) => current.showNote(target) }, detail));
   else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));
   else if (question === undefined) void start(view, command);
   else current.ask(question, (detail) => void start(view, command, detail));

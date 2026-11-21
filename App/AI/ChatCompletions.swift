@@ -134,7 +134,7 @@ struct ChatCompletionsProvider: AIProvider {
         let asked = [request.text, request.task].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let earlier = request.history.map { ["role": $0.role.rawValue, "content": $0.text] }
         var body: [String: Any] = [
-            "model": model, "stream": true, "stream_options": ["include_usage": true],
+            "model": request.model ?? model, "stream": true, "stream_options": ["include_usage": true],
             "messages": [["role": "system", "content": request.instructions]] + earlier + [["role": "user", "content": notes + asked]],
         ]
         if let format = request.format {

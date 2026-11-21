@@ -138,6 +138,13 @@ export interface SavedCommandRow {
   problem?: string;
 }
 
+/** A command's own model and its dated rates (M41.19). */
+export interface CommandModelRow {
+  command: string;
+  model: string;
+  rates: { input: number; output: number; cacheRead: number; cacheWrite: number };
+}
+
 export interface AIFinishRow {
   kind: (typeof aiFinishes)[number];
   reason?: string;
@@ -293,7 +300,7 @@ export type NativeToWeb =
   | { type: "formatBar"; ids: string[] }
   | { type: "setPlugins"; plugins: PluginSpec[] }
   | { type: "macros"; list: { name: string; commands: string[] }[] }
-  | { type: "savedCommands"; list: SavedCommandRow[] }
+  | { type: "savedCommands"; list: SavedCommandRow[]; models?: CommandModelRow[] }
   /** `.margin/snippets.json`: its text, or why native could not read it. Neither means the folder has no such file. */
   | { type: "snippets"; text?: string; problem?: string }
   /** The CSS of the folder theme Settings names, empty for none (M24.371). */
@@ -796,8 +803,15 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       return r.done({ type, plugins: r.objects("plugins", pluginSpec) });
     case "macros":
       return r.done({ type, list: r.objects("list", (row) => ({ name: row.string("name"), commands: row.strings("commands") })) });
-    case "savedCommands":
-      return r.done({ type, list: r.objects("list", savedCommand) });
+    case "savedCommands": {
+      const decoded: Extract<NativeToWeb, { type: "savedCommands" }> = { type, list: r.objects("list", savedCommand) };
+      if (r.has("models"))
+        decoded.models = r.objects("models", (row) => {
+          const rates = row.object("rates");
+          return { command: row.string("command"), model: row.string("model"), rates: rates.done({ input: rates.number("input"), output: rates.number("output"), cacheRead: rates.number("cacheRead"), cacheWrite: rates.number("cacheWrite") }) };
+        });
+      return r.done(decoded);
+    }
     case "templates":
       return r.done({ type, list: r.objects("list", (row) => ({ name: row.string("name"), text: row.string("text") })) });
     case "planSchemaRename":

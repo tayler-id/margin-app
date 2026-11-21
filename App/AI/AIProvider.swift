@@ -89,6 +89,8 @@ struct AIRequest: Sendable, Equatable {
     var format: AIFormat?
     /// A chat's earlier turns, oldest first, which go before this one (M41.3).
     var history: [ChatTurn] = []
+    /// The model the command names, which the provider runs instead of its own (M41.19).
+    var model: String?
     var images: [AIImage] = []
 }
 

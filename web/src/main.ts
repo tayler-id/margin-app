@@ -97,6 +97,7 @@ import { noteWriteHistory, noteWritten } from "./editor/base-edits";
 import { setProperty } from "./bases/front-matter-writer";
 import { savedFilter } from "./bases/base";
 import { frontMatterOf, type PropertyValue } from "./bases/properties";
+import { setCommandModels } from "./ai/command-models";
 import { claudeState, connectAI, endRun, estimate, fillProperty, openProposals, runFor, setClaude, setProposals, takeRun } from "./ai/run";
 import { aiEnabled, allCommands, resolved, resolvedKeys, setAIEnabled, setMacros, setNativeCommands, setPluginCommands, setSavedCommands, setTemplateNames, setUserBindings } from "./commands/registry";
 import { steadyFirstClick } from "./editor/first-click";
@@ -1451,6 +1452,7 @@ connect((message: NativeToWeb) => {
       return null;
     case "savedCommands":
       setSavedCommands(message.list);
+      setCommandModels(message.models ?? []);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
     case "bindings":

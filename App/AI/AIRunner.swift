@@ -71,6 +71,10 @@ enum AICommand {
     private let describe: () -> (name: String, model: ClaudeModel?)
     /// A hosted provider's model and its dated rates, for the log (M41.15).
     private let hosted: () -> (model: String, rates: AIRates)?
+    /// The model a run's command names, and a named model's rates, for the run and the log (M41.19).
+    private let named: (AIRun) async -> String?
+    private let priced: (String) -> AIRates?
+    private var runModels: [Int: String] = [:]
     private let log: AILog
     private let now: () -> Date
 
@@ -79,13 +83,15 @@ enum AICommand {
     /// A saved command by its id, read fresh, so an edit to its file counts at once.
     private let saved: (String) async -> AISavedCommand?
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, hosted: @escaping () -> (model: String, rates: AIRates)? = { nil }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping (NoteID?) async -> AIPreparation = { _ in .ready([]) }, saved: @escaping (String) async -> AISavedCommand? = { _ in nil }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, describe: @escaping () -> (name: String, model: ClaudeModel?) = { ("", nil) }, hosted: @escaping () -> (model: String, rates: AIRates)? = { nil }, named: @escaping (AIRun) async -> String? = { _ in nil }, priced: @escaping (String) -> AIRates? = { _ in nil }, log: AILog = AILog(file: nil), now: @escaping () -> Date = Date.init, prepare: @escaping (NoteID?) async -> AIPreparation = { _ in .ready([]) }, saved: @escaping (String) async -> AISavedCommand? = { _ in nil }) {
         self.prepare = prepare
         self.saved = saved
         self.provider = provider
         self.send = send
         self.describe = describe
         self.hosted = hosted
+        self.named = named
+        self.priced = priced
         self.log = log
         self.now = now
     }
@@ -157,6 +163,8 @@ enum AICommand {
         case .ready(let notes): request.context = notes
         }
         if let reason = await provider.availability() { return .failure(Refusal(reason: reason.sentence)) }
+        request.model = await named(run)
+        runModels[run.run] = request.model
         return .success(request)
     }
 
@@ -197,8 +205,11 @@ enum AICommand {
         // A stopped run was billed for what went and what came back, which the provider never counted, so Margin's count stands in, marked as one.
         let estimate = finish == .cancelled && usage == nil ? size.map { AIUsage(input: ($0.sent + 3) / 4, output: ($0.back + 3) / 4, cacheRead: 0) } : nil
         let counted = usage ?? estimate
-        let (name, model) = describe()
-        let hostedModel = model == nil ? hosted() : nil
+        let (name, defaultModel) = describe()
+        // A model the command named stands for the provider's own, with its own rates.
+        let chosen = runModels.removeValue(forKey: run).flatMap { named in priced(named).map { (model: named, rates: $0) } }
+        let model = chosen == nil ? defaultModel : nil
+        let hostedModel = chosen ?? (model == nil ? hosted() : nil)
         let cost = model.flatMap { model in counted.map { AIPrices.cost($0, model: model) } } ?? hostedModel.flatMap { chosen in counted.map { AIPrices.cost($0, rates: chosen.rates) } }
         log.append(AILogEntry(
             time: now().formatted(.iso8601), provider: name, model: model?.rawValue ?? hostedModel?.model, scope: scope,

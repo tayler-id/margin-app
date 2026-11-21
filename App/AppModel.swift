@@ -861,6 +861,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         case .refused(let reason): throw IntentProblem(reason)
         case .ready(let context): request.context = context
         }
+        // M41.19: Ask About Notes' own model, when `.margin/ai.json` names one the provider offers.
+        let named = await namedModel(for: AIRun(run: 0, command: "ai.ask", scope: .note, text: "", detail: question, note: first.id))
+        request.model = named
         var reply = ""
         var finish = AIFinish.failed("The reply stopped partway.")
         var usage: AIUsage?
@@ -876,8 +879,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         } catch {
             finish = .failed(error.localizedDescription)
         }
-        let model = settings.aiChoice == .claude ? settings.claudeModel : nil
-        let hosted = settings.runModel
+        let chosen = named.flatMap { name in CommandModels.rates(for: name, choice: settings.aiChoice).map { (model: name, rates: $0) } }
+        let model = chosen == nil && settings.aiChoice == .claude ? settings.claudeModel : nil
+        let hosted = chosen ?? settings.runModel
         let kind: AIFinishKind = switch finish {
         case .done: .done
         case .cancelled: .cancelled
@@ -1776,7 +1780,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func sendSavedCommands() async {
         guard settings.aiChoice != .off else { return }
         let list = await savedCommands()
-        _ = try? await editor.send(.savedCommands(SavedCommands(list: list.map(\.row))))
+        // M41.19: each command's own model and its price go along, so the page's estimate is that model's.
+        let workspace: AIWorkspace? = if let folder { await Task.detached { AIWorkspace.read(root: folder) }.value } else { nil }
+        let models = workspace.map { CommandModels.table(saved: list, workspace: $0, choice: settings.aiChoice) } ?? []
+        _ = try? await editor.send(.savedCommands(SavedCommands(list: list.map(\.row), models: models.isEmpty ? nil : models)))
     }
 
     /// The snippets file the page holds. The same one is not sent twice, so a folder with no file
@@ -1907,6 +1914,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     func savedCommand(_ id: String) async -> AISavedCommand? {
         await savedCommands().first { $0.id == id }
+    }
+
+    /// The model a run's command names, read fresh from its saved file or `.margin/ai.json`, when the
+    /// chosen provider offers it (M41.19).
+    func namedModel(for run: AIRun) async -> String? {
+        guard let folder else { return nil }
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        let saved = run.command.hasPrefix(AISavedCommand.prefix) ? await savedCommand(run.command) : nil
+        return CommandModels.named(run.command, saved: saved, workspace: workspace, choice: settings.aiChoice)
     }
 
     /// A palette command the page runs, from the ⋯ menu that Settings added it to (M24.602).
@@ -2901,7 +2917,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         watching = Task { [weak self] in
             for await events in watcher.events {
                 await self?.apply(events, from: store)
-                if events.rescan || events.paths.contains(where: { $0.contains("/.margin/commands/") }) { await self?.sendSavedCommands() }
+                if events.rescan || events.paths.contains(where: { $0.contains("/.margin/commands/") || $0.hasSuffix("/.margin/ai.json") }) { await self?.sendSavedCommands() }
                 // Moving `.margin` itself away takes both with it, and that event names only the folder.
                 // So does moving the templates folder, whose own path ends without a slash.
                 let marginMoved = events.paths.contains { $0.hasSuffix("/.margin") }

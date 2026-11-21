@@ -203,6 +203,15 @@ test("with Claude, one line shows the notes, the words and the cost before anyth
   await expect.poll(async () => (await sent(page, "aiRun")).length).toBe(1);
 });
 
+// M41.19: the change's own model, when the folder names one, prices it.
+test("a model the folder names for Change Across Notes prices it", async ({ page }) => {
+  await open(page, { claude: true });
+  await receive(page, { type: "savedCommands", list: [], models: [{ command: "ai.across", model: "claude-haiku-5-5", rates: { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 } }] });
+  await start(page);
+  await pick(page, "A.md");
+  await expect(sheet(page)).toContainText("Claude gets 1 note, 4 words, an estimated cost of about $9.25, before thinking.");
+});
+
 // M41.15: another hosted provider's name heads the same line.
 test("with OpenAI, the line names OpenAI", async ({ page }) => {
   await open(page, { claude: true, provider: "OpenAI" });

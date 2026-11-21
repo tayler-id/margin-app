@@ -1089,6 +1089,8 @@ import OSLog
             send: { [editor] in _ = try? await editor.send($0) },
             describe: { [settings] in (settings.aiChoice.rawValue, settings.aiChoice == .claude ? settings.claudeModel : nil) },
             hosted: { [settings] in settings.runModel },
+            named: { [model] run in await model.namedModel(for: run) },
+            priced: { [settings] name in CommandModels.rates(for: name, choice: settings.aiChoice) },
             log: AILog(file: aiLogFile),
             prepare: { [model] in await model.aiPreparation(for: $0) },
             saved: { [model] in await model.savedCommand($0) }

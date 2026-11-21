@@ -30,6 +30,14 @@ test("before Claude gets a section, one line shows the scope, the words and the 
   expect(await runs(page)).toEqual([]);
 });
 
+// M41.19: a command that names its own model is priced as that model, at the rates native sends.
+test("a command that names its own model is priced as that model", async ({ page }) => {
+  await open(page, true);
+  await receive(page, { type: "savedCommands", list: [], models: [{ command: "ai.rewrite", model: "claude-haiku-5-5", rates: { input: 1_000_000, output: 0, cacheRead: 0, cacheWrite: 0 } }] });
+  await rewrite(page);
+  await expect(proposal(page)).toContainText("Claude gets this section, 8 words, an estimated cost of about $10.25, before thinking.");
+});
+
 test("Cancel on the bar sends nothing and closes it", async ({ page }) => {
   await open(page, true);
   await rewrite(page);

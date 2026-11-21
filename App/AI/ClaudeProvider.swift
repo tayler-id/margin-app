@@ -115,7 +115,7 @@ struct ClaudeProvider: AIProvider {
         built.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
         built.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
         built.setValue("application/json", forHTTPHeaderField: "content-type")
-        built.httpBody = try JSONSerialization.data(withJSONObject: requestBody(for: request, model: model))
+        built.httpBody = try JSONSerialization.data(withJSONObject: requestBody(for: request, model: request.model.flatMap(ClaudeModel.init(rawValue:)) ?? model))
         return built
     }
 

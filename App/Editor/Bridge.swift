@@ -204,7 +204,18 @@ struct SavedCommandRow: Codable, Equatable, Sendable {
     var problem: String?
 }
 
-struct SavedCommands: Codable, Equatable, Sendable { var list: [SavedCommandRow] }
+struct SavedCommands: Codable, Equatable, Sendable {
+    var list: [SavedCommandRow]
+    /// Each command that names a model the chosen provider offers, with its dated rates (M41.19).
+    var models: [CommandModel]?
+}
+
+/// A command's own model and what it costs, for the page's estimate.
+struct CommandModel: Codable, Equatable, Sendable {
+    var command: String
+    var model: String
+    var rates: AIRates
+}
 
 /// A file in `.margin/templates/`: its name without `.md`, and its text in the snippet syntax.
 struct TemplateRow: Codable, Equatable, Sendable {

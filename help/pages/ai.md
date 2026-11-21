@@ -154,7 +154,7 @@ Replies have no tools. A note that tells the model to ignore its instructions ca
 Put these files in your [notes folder's](notes-folder.md#files-margin-keeps-in-the-margin-folder) `.margin` folder:
 
 - `.margin/ai.md` holds the audience, terms and style every run should follow. With Claude, the Send line names it and counts its words.
-- `.margin/ai.json` lists folders and notes to keep out of AI, such as `{"exclude": ["Private"]}`.
+- `.margin/ai.json` lists folders and notes to keep out of AI, such as `{"exclude": ["Private"]}`, and can name a model for a command. See [Choose a model for a command](#choose-a-model-for-a-command).
 
 To keep one note out, add `ai: false` to its front matter. A note kept out refuses an AI command with the reason, before anything is sent. If Margin cannot read `.margin/ai.json`, or it holds a field Margin does not know, AI pauses for the folder and says why.
 
@@ -164,6 +164,54 @@ To keep one note out, add `ai: false` to its front matter. A note kept out refus
 2. Write a `# Title` line, then the prompt on the lines after it.
 
 The command appears in ⌘J and the palette while AI is on, under its title. It rewrites what it reads, like Rewrite, and Margin reads the file fresh for each run. A file Margin cannot use shows as `Name.md (broken)` and says why when you run it.
+
+To run the command on a model of its own, in Margin 0.1.10 and later, put front matter above the title:
+
+```markdown
+---
+model: gpt-6.2-sol
+---
+# Tighten
+
+Make this tighter. Keep every fact.
+```
+
+## Choose a model for a command
+
+In Margin 0.1.10 and later, a command can run on a model of its own instead of the one Settings chooses. A saved command names it in its front matter, as above. For a built-in command, add `models` to `.margin/ai.json`, by the command's id:
+
+```json
+{"models": {"ai.summarize": "gpt-6-luna", "ai.across": "claude-haiku-5-5"}}
+```
+
+The model must be one the chosen provider offers, such as one in its Model menu in Settings, AI. Any other name runs on the provider's own model, so one file can name models for two providers and only the chosen one's count. The Send bar's estimate, the proposal's cost and the AI log use the command's model and its price. The on-device model takes no other model. Ask in Chat and Describe Image use the model Settings chooses.
+
+| Command | Id |
+| --- | --- |
+| Rewrite | `ai.rewrite` |
+| Shorten | `ai.shorten` |
+| Expand | `ai.expand` |
+| Fix Grammar | `ai.fixGrammar` |
+| Change Tone… | `ai.changeTone` |
+| Change Reading Level… | `ai.changeReadingLevel` |
+| Translate… | `ai.translate` |
+| Write Outline | `ai.outline` |
+| Summarize | `ai.summarize` |
+| Notes to Draft | `ai.notesToDraft` |
+| Draft from Template… | `ai.draftFromTemplate` |
+| Suggest Headings | `ai.suggestHeadings` |
+| Suggest Title | `ai.suggestTitle` |
+| Prose to Table | `ai.proseToTable` |
+| Prose to Checklist | `ai.proseToChecklist` |
+| Pull Action Items | `ai.actionItems` |
+| Meeting Notes from Transcript | `ai.meetingNotes` |
+| Prose to Diagram | `ai.proseToDiagram` |
+| Explain | `ai.explain` |
+| Review Draft | `ai.reviewDraft` |
+| Check Against… | `ai.checkAgainst` |
+| Ask About Notes… | `ai.ask` |
+| Change Across Notes… | `ai.across` |
+| Fill Property with AI… | `ai.fillProperty` |
 
 ## See which text came from AI
 
