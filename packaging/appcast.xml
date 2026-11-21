@@ -3,6 +3,33 @@
   <channel>
     <title>Margin</title>
     <item>
+      <title>Margin 0.1.9</title>
+      <pubDate>Sat, 21 Nov 2026 13:48:52 +0000</pubDate>
+      <sparkle:version>0.1.9</sparkle:version>
+      <sparkle:shortVersionString>0.1.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Margin 0.1.9. Signed with Developer ID and notarized by Apple.</p>
+<h3>New</h3>
+<ul>
+<li><b>Related notes.</b> With Find by meaning on, a Related list under the note list shows the five notes closest in meaning to the section you are writing in, each with its closest passage. Click one to open it, or click Link to put a link to it after the caret. It runs on your Mac and works with AI off. See <a href="https://tayler-id.github.io/margin-releases/#/ai-across-notes/related-notes">AI across notes</a>.</li>
+<li><b>Chat about a note.</b> Press ⌘J and choose Ask in Chat. A pane opens beside the note, and each question takes the note along as it is when you ask, with the earlier turns. Type @ to add another note or a folder to what goes along. Recent lists your saved chats. See <a href="https://tayler-id.github.io/margin-releases/#/ai/chat-about-a-note">AI in a note</a>.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>A note whose record of AI-written text is still in iCloud opens at once. Margin waited on that file's download inside its note store, so for up to two minutes no other note in the list would open.</li>
+<li>A note iCloud keeps in the cloud shows &quot;Margin is downloading this note from iCloud.&quot; and opens with its text once it is here. Margin used to wait on the download, and no other note would open meanwhile. It also stops waiting on a project's <code>.editorconfig</code>, Vale files, agent files, macros and plugins that are still in iCloud.</li>
+<li>The window opens where macOS opens a new window, centered across the screen with the pointer and a little above the middle.</li>
+<li>⌘M and Minimize in the Window menu minimize the window.</li>
+<li>⌃⌥N, the menu bar icon and the Dock bring a minimized window back where it was, and bring an open window forward where you left it.</li>
+<li>The green button at the window's top left fills the screen, as it does in Apple's apps, so the text fills the width.</li>
+<li>The Update to button stays readable while another window is in front.</li>
+<li>The shortcut sheet and the guide say Esc clears the search, since Esc no longer closes the window.</li>
+</ul>
+<p>The guide: https://tayler-id.github.io/margin-releases/</p>
+]]></description>
+      <enclosure url="https://github.com/tayler-id/margin-releases/releases/download/v0.1.9/Margin-0.1.9.zip" length="10633232" type="application/octet-stream" sparkle:edSignature="qyEOTckQuJolZf6mkm9Ugn1/ag8uUcuY3sP8R52Q3xxYbN7cRZtAONB4RycDNf6Ot8UWMtOx2HoyYhVYuPMcCg=="/>
+    </item>
+    <item>
       <title>Margin 0.1.8</title>
       <pubDate>Tue, 17 Nov 2026 14:00:03 +0000</pubDate>
       <sparkle:version>0.1.8</sparkle:version>
