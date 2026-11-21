@@ -318,7 +318,7 @@ export type NativeToWeb =
   | { type: "closePalette" }
   | { type: "notesChanged" }
   /** Whether AI commands show. Off shows none. */
-  | { type: "setAI"; enabled: boolean; claude?: AIClaudeState }
+  | { type: "setAI"; enabled: boolean; claude?: AIClaudeState; complete?: boolean }
   /** More of a run's reply. */
   | { type: "aiText"; run: number; text: string }
   /** A run ended. */
@@ -356,6 +356,8 @@ export type WebToNative =
   | { type: "recognizeText"; id: NoteId; path: string }
   /** Describe Image (M41.7): what the Send bar names for the image the note links at the caret, and its alt text and caption from Claude. */
   | { type: "imageToDescribe"; id: NoteId; path: string }
+  /** Complete as I Type (M41.11): the paragraph up to the caret and its section's heading, answered with the rest of the sentence. */
+  | { type: "aiComplete"; id: NoteId; text: string; heading: string }
   | { type: "describeImage"; id: NoteId; path: string }
   /** Answered with the newest chats, and one chat's turns. */
   | { type: "chatList" }
@@ -833,6 +835,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
           ...(claude.has("promptBytes") ? { promptBytes: claude.wholeNumber("promptBytes") } : {}),
         });
       }
+      if (r.has("complete")) decoded.complete = r.boolean("complete");
       return r.done(decoded);
     }
     case "aiText":
@@ -888,6 +891,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, paths: r.strings("paths") });
     case "chatSave":
       return r.done({ type, chat: r.string("chat") });
+    case "aiComplete":
+      return r.done({ type, id: r.string("id"), text: r.string("text"), heading: r.string("heading") });
     case "recognizeText":
     case "imageToDescribe":
     case "describeImage":
@@ -1563,6 +1568,13 @@ export function decodeTextRecognized(json: unknown): TextRecognized {
   if (!isFields(json)) throw new BridgeError("recognizeText reply must be an object");
   const r = new Reader(json, "recognizeText reply");
   return r.has("problem") ? r.done({ problem: r.string("problem") }) : r.done({ markdown: r.string("markdown") });
+}
+
+/** The reply to aiComplete (M41.11): the rest of the sentence, empty when there is none. */
+export function decodeAICompletion(json: unknown): string {
+  if (!isFields(json)) throw new BridgeError("aiComplete reply must be an object");
+  const r = new Reader(json, "aiComplete reply");
+  return r.done({ text: r.string("text") }).text;
 }
 
 /** The reply to imageToDescribe (M41.7): the image's file, its bytes and the visual tokens Claude reads it as, or why it cannot go. */

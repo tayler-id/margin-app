@@ -10,6 +10,8 @@ import SwiftUI
     private(set) var claudeModel = ClaudeModel.opus
     private(set) var hasAIKey = false
     private(set) var semanticSearch = false
+    /// Complete as I Type (M41.11).
+    private(set) var complete = false
     /// What the chosen provider needs, or nil when it is ready.
     private(set) var aiSentence: String?
     @ObservationIgnored var onAIChange: (AIChoice) -> Void = { _ in }
@@ -18,6 +20,7 @@ import SwiftUI
     @ObservationIgnored var onRemoveKey: () -> Void = {}
     @ObservationIgnored var onShowAILog: () -> Void = {}
     @ObservationIgnored var onSemanticChange: (Bool) -> Void = { _ in }
+    @ObservationIgnored var onCompleteChange: (Bool) -> Void = { _ in }
     private(set) var connections: [Connection] = []
     private(set) var databaseProblem: String?
     @ObservationIgnored var onSaveConnection: (ConnectionDraft) -> String? = { _ in nil }
@@ -172,6 +175,15 @@ import SwiftUI
     func setSemanticSearch(_ on: Bool) {
         semanticSearch = on
         onSemanticChange(on)
+    }
+
+    func show(complete on: Bool) {
+        complete = on
+    }
+
+    func setComplete(_ on: Bool) {
+        complete = on
+        onCompleteChange(on)
     }
 
     func showAILog() {

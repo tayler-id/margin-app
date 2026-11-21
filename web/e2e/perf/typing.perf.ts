@@ -5,9 +5,11 @@ import { percentile, record } from "./results";
 
 const megabyte = markdownNote(1024 * 1024);
 
-async function openMegabyteNoteWithCaretInTheMiddle(page: Page, hideSyntax: boolean, editWithoutMarks = false): Promise<void> {
+async function openMegabyteNoteWithCaretInTheMiddle(page: Page, hideSyntax: boolean, editWithoutMarks = false, complete = false): Promise<void> {
   await openEditorPage(page);
   await receive(page, { type: "setSettings", settings: { profile: "github", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax, editWithoutMarks } });
+  // M41.11: with Complete as I Type on, every keystroke restarts its 600 ms pause.
+  if (complete) await receive(page, { type: "setAI", enabled: true, complete: true });
   const middle = Math.floor(megabyte.length / 2);
   await receive(page, { type: "openDocument", epoch: 1, id: "Big.md", text: megabyte, profile: "github", selection: { anchor: middle, head: middle } });
   await page.locator(".cm-cursorLayer, .cm-content").first().waitFor();
@@ -21,14 +23,15 @@ async function openMegabyteNoteWithCaretInTheMiddle(page: Page, hideSyntax: bool
 }
 
 // Hidden syntax rebuilds its decorations on every caret move, so both settings stay measured.
-for (const [hideSyntax, editWithoutMarks, suffix, label] of [
-  [false, false, "", ""],
-  [true, false, "-hidden", ", hidden syntax on"],
-  [true, true, "-without-marks", ", Edit Without Marks on"],
+for (const [hideSyntax, editWithoutMarks, suffix, label, complete] of [
+  [false, false, "", "", false],
+  [true, false, "-hidden", ", hidden syntax on", false],
+  [true, true, "-without-marks", ", Edit Without Marks on", false],
+  [false, false, "-complete", ", Complete as I Type on", true],
 ] as const) {
 test(`keystroke handling in a 1 MB note${label}`, async ({ page }) => {
   test.setTimeout(180_000);
-  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax, editWithoutMarks);
+  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax, editWithoutMarks, complete);
   await page.evaluate(() => {
     // Busy time per keystroke: from keydown until CodeMirror's DOM, style and layout are
     // updated, plus the frame work in the next animation frame. Idle time waiting for that
@@ -88,7 +91,7 @@ test(`keystroke handling in a 1 MB note${label}`, async ({ page }) => {
 
 test(`long tasks while typing for 60 s${label}`, async ({ page }) => {
   test.setTimeout(180_000);
-  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax, editWithoutMarks);
+  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax, editWithoutMarks, complete);
   await page.waitForTimeout(1000);
   await page.evaluate(() => {
     // WebKit has no longtask entries, so a 4 ms timer heartbeat measures how long the main

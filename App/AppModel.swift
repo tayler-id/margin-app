@@ -750,6 +750,24 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         try await transcribeAudio(from: file, locale: locale)
     }
 
+    /// Complete as I Type (M41.11): the rest of the sentence from the on-device model, or nothing with
+    /// Claude chosen, with the switch off, or in a note kept out of AI. Nothing leaves the Mac.
+    func complete(note id: NoteID, text: String, heading: String) async -> AICompletion {
+        guard settings.aiChoice == .onDevice, settings.completeAsYouType, case .ready = await aiPreparation(for: id), let provider = aiProvider(), await provider.availability() == nil else { return AICompletion(text: "") }
+        var reply = ""
+        do {
+            for try await event in provider.stream(InlineCompletion.request(text: text, heading: heading)) {
+                switch event {
+                case .text(let piece): reply += piece
+                case .finished(let finish, _): if finish != .done { return AICompletion(text: "") }
+                }
+            }
+        } catch {
+            return AICompletion(text: "")
+        }
+        return AICompletion(text: InlineCompletion.trimmed(reply, after: text))
+    }
+
     /// The speech models Transcribe Audio… needs, which tests replace (M41.8).
     var speechModels = SpeechModels.system
 

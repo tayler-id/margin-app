@@ -142,6 +142,7 @@ final class EditorContainerView: NSView {
     var onChatSave: ((String) async -> ChatSaved)?
     var onRecognizeText: ((RecognizeTextRequest) async -> TextRecognized)?
     var onImageToDescribe: ((ImageRequest) async -> ImageToDescribe)?
+    var onAIComplete: ((AICompleteRequest) async -> AICompletion)?
     var onDescribeImage: ((ImageRequest) async -> ImageDescribed)?
     /// The page is about to go, or has gone, with whatever it was running.
     var onPageGone: (() -> Void)?
@@ -345,6 +346,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .recognizeText(let request):
                 let reply = await onRecognizeText?(request) ?? TextRecognized(problem: "Margin could not read that file.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .aiComplete(let request):
+                let reply = await onAIComplete?(request) ?? AICompletion(text: "")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .imageToDescribe(let request):
                 let reply = await onImageToDescribe?(request) ?? ImageToDescribe(problem: "Margin could not read that image.")

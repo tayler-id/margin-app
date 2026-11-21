@@ -1841,6 +1841,11 @@ body {
   width: min(440px, 100%);
 }
 
+/* Complete as I Type's grey text, after the caret until Tab takes it (M41.11). */
+.cm-ghost {
+  color: var(--tertiary-label);
+}
+
 /* Describe Image's bar, as the chat's: what goes to Claude, then Send (M41.7). */
 .image-describe {
   margin: 4px 20px 0;

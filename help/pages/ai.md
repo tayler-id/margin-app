@@ -113,6 +113,12 @@ Margin checks that a table, a checklist or a diagram reply has the right shape. 
 
 Open a meeting note, press ⌘J and choose Pull Action Items. Margin reads the whole note and proposes a [task list](lists-and-tasks.md) under `## Action items` at its end, one task a line, with the owner and due date when the note names them, such as `- [ ] Send the budget (Ada, Friday)`. It leaves out what the note already has as a task. If there is nothing to pull, it says "The note holds no action items."
 
+## Finish a sentence as you type
+
+With On this Mac chosen in Settings, AI, turn on Complete as I type. When you stop typing for a moment at the end of a paragraph of three or more words, the rest of the sentence shows in grey after the caret. Press Tab to take it, and ⌘Z takes it back out. Any other key, a click or moving the caret drops it.
+
+It runs on your Mac with Apple's on-device model, and nothing leaves it. It stays quiet in code blocks, front matter and tables, and in a note with `ai: false` or in a folder `.margin/ai.json` keeps out of AI. It is off until you turn it on.
+
 ## Write meeting notes from a transcript
 
 After [Transcribe Audio…](images.md#transcribe-a-recording) writes a meeting's transcript, press ⌘J and choose Meeting Notes from Transcript. Margin reads the selection, or the whole note when nothing is selected, and proposes meeting notes below it under three headings: `## Summary`, a short paragraph; `## Decisions`, a list of what was decided; and `## Action items`, a [task list](lists-and-tasks.md) with the owner and due date when the transcript names them. A heading the meeting gave nothing for says None.

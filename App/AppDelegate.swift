@@ -930,6 +930,7 @@ import OSLog
         settingsWindow.model.show(hotkey: settings.hotkey)
         settingsWindow.model.show(launchAtLogin: loginItem.isEnabled)
         settingsWindow.model.show(semanticSearch: settings.semanticSearch)
+        settingsWindow.model.show(complete: settings.completeAsYouType)
         showPlugins()
         settingsWindow.show()
     }
@@ -1082,6 +1083,10 @@ import OSLog
             saved: { [model] in await model.savedCommand($0) }
         )
         window.onSemanticChange = { [model] on in Task { await model.setSemanticSearch(on) } }
+        window.onCompleteChange = { [weak self] on in
+            self?.settings.completeAsYouType = on
+            Task { await self?.sendAIState() }
+        }
         window.onShowAILog = { [aiLogFile] in
             if let aiLogFile { NSWorkspace.shared.activateFileViewerSelecting([aiLogFile]) }
         }
@@ -1111,6 +1116,7 @@ import OSLog
         model.aiProvider = { [ai] in ai.provider() }
         model.aiLog = AILog(file: aiLogFile)
         editor.onImageToDescribe = { [model] request in await model.imageToDescribe(note: request.id, path: request.path) }
+        editor.onAIComplete = { [model] request in await model.complete(note: request.id, text: request.text, heading: request.heading) }
         editor.onDescribeImage = { [model] request in await model.describeImage(note: request.id, path: request.path) }
         editor.onChatSave = { [model] id in await model.saveChat(UUID(uuidString: id).flatMap { try? chatStore.load($0) }) }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
@@ -1144,7 +1150,7 @@ import OSLog
     }
 
     private func sendAIState() async {
-        _ = try? await editor.send(.setAI(.state(choice: settings.aiChoice, model: settings.claudeModel)))
+        _ = try? await editor.send(.setAI(.state(choice: settings.aiChoice, model: settings.claudeModel, complete: settings.completeAsYouType)))
         // A reloaded page starts with it off, so the menu's check mark would lie.
         _ = try? await editor.send(.showAuthorship(ShowAuthorship(shown: showsAuthorship)))
         await model.sendSavedCommands()

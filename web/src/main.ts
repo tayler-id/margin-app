@@ -5,7 +5,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, type Text, Tran
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, type RenderedDiagram, decodeMacroSaved, decodeTextRecognized, decodeImageToDescribe, decodeImageDescribed, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, type AIPrepared, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
+import { type AuthorshipSpan, type RenderedDiagram, decodeMacroSaved, decodeTextRecognized, decodeAICompletion, decodeImageToDescribe, decodeImageDescribed, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, type AIPrepared, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -25,6 +25,7 @@ import { flavorList } from "./editor/flavor-list";
 import { connectImageText } from "./editor/image-text";
 import { connectRecognize } from "./editor/recognize";
 import { connectDescribeImage } from "./editor/describe-image";
+import { connectComplete, inlineCompletion, setCompletion } from "./editor/complete";
 import { insertAudioLink, landTranscript } from "./editor/audio";
 import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
@@ -253,6 +254,7 @@ connectSlides({
 });
 connectImageText({ notice: (text) => showToast(text) });
 connectRecognize({ read: async (path) => decodeTextRecognized(await post({ type: "recognizeText", id: current.id, path })), notice: (text) => showToast(text) });
+connectComplete({ complete: async (text, heading) => decodeAICompletion(await post({ type: "aiComplete", id: current.id, text, heading })) });
 connectDescribeImage({
   claude: claudeState,
   plan: async (path) => decodeImageToDescribe(await post({ type: "imageToDescribe", id: current.id, path })),
@@ -748,6 +750,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       images,
       urlPaste,
       completion,
+      inlineCompletion,
       emojiTab,
       snippetEngine,
       following,
@@ -1470,6 +1473,7 @@ connect((message: NativeToWeb) => {
     case "setAI":
       setAIEnabled(message.enabled);
       setClaude(message.claude);
+      setCompletion(message.enabled && message.complete === true);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;
     case "aiText":

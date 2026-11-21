@@ -628,11 +628,13 @@ struct AIClaudeState: Codable, Equatable, Sendable {
 struct SetAI: Codable, Equatable, Sendable {
     var enabled: Bool
     var claude: AIClaudeState?
+    /// Complete as I Type is on, which the page hears only with On this Mac chosen (M41.11).
+    var complete: Bool?
 
-    static func state(choice: AIChoice, model: ClaudeModel) -> SetAI {
+    static func state(choice: AIChoice, model: ClaudeModel, complete: Bool = false) -> SetAI {
         switch choice {
         case .off: SetAI(enabled: false)
-        case .onDevice: SetAI(enabled: true)
+        case .onDevice: SetAI(enabled: true, complete: complete ? true : nil)
         case .claude: SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date, promptBytes: AICommand.promptBytes))
         }
     }
@@ -878,6 +880,17 @@ struct Transcript: Codable, Equatable, Sendable {
     var markdown: String
 }
 
+/// Complete as I Type (M41.11): the paragraph up to the caret and the heading it sits under, and the rest of the sentence, empty when none.
+struct AICompleteRequest: Codable, Equatable, Sendable {
+    var id: NoteID
+    var text: String
+    var heading: String
+}
+
+struct AICompletion: Codable, Equatable, Sendable {
+    var text: String
+}
+
 /// Describe Image (M41.7): the image the note links at the caret, by the path the link names.
 struct ImageRequest: Codable, Equatable, Sendable {
     var id: NoteID
@@ -1072,6 +1085,7 @@ enum WebToNative: Equatable, Sendable {
     case chatSave(ChatSave)
     case recognizeText(RecognizeTextRequest)
     case imageToDescribe(ImageRequest)
+    case aiComplete(AICompleteRequest)
     case describeImage(ImageRequest)
     case listSnapshots(ListSnapshots)
     case readEditorConfigs(ReadEditorConfigs)
@@ -1560,6 +1574,7 @@ extension WebToNative: Codable {
         case "chatSave": self = .chatSave(try decodeStrict(ChatSave.self, from: decoder, envelope: ["type"]))
         case "recognizeText": self = .recognizeText(try decodeStrict(RecognizeTextRequest.self, from: decoder, envelope: ["type"]))
         case "imageToDescribe": self = .imageToDescribe(try decodeStrict(ImageRequest.self, from: decoder, envelope: ["type"]))
+        case "aiComplete": self = .aiComplete(try decodeStrict(AICompleteRequest.self, from: decoder, envelope: ["type"]))
         case "describeImage": self = .describeImage(try decodeStrict(ImageRequest.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
@@ -1646,6 +1661,7 @@ extension WebToNative: Codable {
         case .chatSave: "chatSave"
         case .recognizeText: "recognizeText"
         case .imageToDescribe: "imageToDescribe"
+        case .aiComplete: "aiComplete"
         case .describeImage: "describeImage"
         case .listSnapshots: "listSnapshots"
         case .readEditorConfigs: "readEditorConfigs"
@@ -1711,6 +1727,7 @@ extension WebToNative: Codable {
         case .chatSave(let payload): try payload.encode(to: encoder)
         case .recognizeText(let payload): try payload.encode(to: encoder)
         case .imageToDescribe(let payload), .describeImage(let payload): try payload.encode(to: encoder)
+        case .aiComplete(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readProjectFile(let payload): try payload.encode(to: encoder)

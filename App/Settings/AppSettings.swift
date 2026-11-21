@@ -133,6 +133,12 @@ final class MemorySettings: SettingsStorage {
     }
 
     /// Off until the user chooses otherwise (SPEC "AI").
+    /// Complete as I Type (M41.11), off until the user turns it on, and used only with On this Mac chosen.
+    var completeAsYouType: Bool {
+        get { defaults.object(forKey: "completeAsYouType") as? Bool ?? false }
+        set { defaults.set(newValue, forKey: "completeAsYouType") }
+    }
+
     var aiChoice: AIChoice {
         get { (defaults.object(forKey: "aiChoice") as? String).flatMap(AIChoice.init(rawValue:)) ?? .off }
         set { defaults.set(newValue.rawValue, forKey: "aiChoice") }

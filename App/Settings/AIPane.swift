@@ -26,6 +26,14 @@ struct AIPane: View {
                 Text("Type ? in the search field. It runs on this Mac, and notes kept out of AI stay out.")
                     .foregroundStyle(.secondary)
             }
+            if model.ai == .onDevice {
+                Section {
+                    Toggle("Complete as I type", isOn: Binding(get: { model.complete }, set: { model.setComplete($0) }))
+                        .accessibilityIdentifier("CompleteAsIType")
+                    Text("When you pause at the end of a paragraph, the rest of the sentence shows in grey. Tab takes it. It runs on this Mac.")
+                        .foregroundStyle(.secondary)
+                }
+            }
             if model.ai != .off {
                 Section {
                     LabeledContent("What each run sent") {
