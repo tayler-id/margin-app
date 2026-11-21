@@ -1120,9 +1120,13 @@ import OSLog
             store: chatStore,
             onDevice: { [settings] in settings.aiChoice == .onDevice },
             prepare: { [model] note, adds in await model.chatPreparation(note: note, adds: adds) },
-            searches: { [settings] in settings.aiChoice == .claude }
+            searches: { [settings] in settings.aiChoice == .claude },
+            toolbox: { [settings] in settings.mcpServers.isEmpty ? nil : MCPToolbox(servers: settings.mcpServers) }
         )
         editor.onChatSend = { turn in Task { await chats.send(turn) } }
+        editor.onChatToolAnswer = { answer in Task { chats.answer(answer) } }
+        editor.onChatClose = { close in Task { await chats.close(close.chat) } }
+        window.onServersChange = { [weak self] servers in self?.settings.mcpServers = servers }
         editor.onChatList = { ChatList(chats: chatStore.recent(limit: 20).map { ChatEntry(id: $0.id.uuidString, title: $0.title) }) }
         editor.onChatOpen = { id in ChatOpened(turns: UUID(uuidString: id).flatMap { try? chatStore.load($0) }?.turns ?? []) }
         editor.onChatAdd = { [model] add in ChatAdded(rows: await model.chatAdditions(add.paths).rows) }
@@ -1201,6 +1205,7 @@ import OSLog
             let chosen = service.map { $0.priced(settings.model(for: $0)).model } ?? settings.localModel
             settingsWindow.model.show(ai: settings.aiChoice, model: settings.claudeModel, hostedModel: chosen, hostedModels: models, hasKey: hasKey, sentence: sentence)
             settingsWindow.model.show(localServer: settings.localServer, port: settings.localPort)
+            settingsWindow.model.show(servers: settings.mcpServers)
         }
     }
 

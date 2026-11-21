@@ -234,6 +234,25 @@ export interface AIPage {
   url: string;
 }
 
+/** A tool a chat may call: its server, its name, and whether it only reads (M41.21). */
+export interface ChatToolRow {
+  server: string;
+  name: string;
+  readOnly: boolean;
+}
+
+export const chatCallStates = ["ran", "denied", "failed"] as const;
+
+/** One round's call in a chat turn, waiting for the user or done. */
+export interface ChatCallRow {
+  id: string;
+  server: string;
+  tool: string;
+  arguments: string;
+  state: "asked" | (typeof chatCallStates)[number];
+  result?: string;
+}
+
 /** One web search in a chat turn: its query and the pages it read, or why none came (M41.20). */
 export interface ChatSearchRow {
   query: string;
@@ -250,6 +269,8 @@ export interface ChatTurn {
   sources?: AIPage[];
   /** The searches its turn ran, shown in this session only. */
   searches?: ChatSearchRow[];
+  /** The tool calls its turn made, shown in this session only (M41.21). */
+  calls?: ChatCallRow[];
 }
 export interface ChatEntry {
   id: string;
@@ -302,6 +323,9 @@ export type NativeToWeb =
   | { type: "chatText"; chat: string; text: string }
   | { type: "chatDone"; chat: string; finish: AIFinishRow; leftOut?: string; notes?: string[]; sources?: AIPage[] }
   | ({ type: "chatSearch"; chat: string } & ChatSearchRow)
+  | { type: "chatTools"; chat: string; tools: ChatToolRow[] }
+  | { type: "chatToolAsk"; chat: string; id: string; server: string; tool: string; arguments: string }
+  | { type: "chatToolCall"; chat: string; id: string; server: string; tool: string; arguments: string; result: string; state: (typeof chatCallStates)[number] }
   /** The open note's links that lead nowhere, for the Note Health panel (M16.3). */
   | { type: "noteHealth"; id: NoteId; issues: HealthIssue[] }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
@@ -375,6 +399,8 @@ export type WebToNative =
   | { type: "caretSection"; id: NoteId; text: string }
   /** A chat turn: the open note's text, its protected passages already placeholders, and the question (M41.3). */
   | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[]; webSearch?: boolean }
+  | { type: "chatToolAnswer"; chat: string; id: string; allow: boolean }
+  | { type: "chatClose"; chat: string }
   /** The notes or folders `@` picked, a folder's path ending in a slash, answered with a row each as they would go (M41.4). */
   | { type: "chatAdd"; paths: string[] }
   /** Save Chat as Note (M41.5): native writes the chat's saved turns as a note. */
@@ -796,6 +822,12 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       if (r.has("sources")) decoded.sources = r.objects("sources", aiPage);
       return r.done(decoded);
     }
+    case "chatTools":
+      return r.done({ type, chat: r.string("chat"), tools: r.objects("tools", (row) => row.done({ server: row.string("server"), name: row.string("name"), readOnly: row.boolean("readOnly") })) });
+    case "chatToolAsk":
+      return r.done({ type, chat: r.string("chat"), id: r.string("id"), server: r.string("server"), tool: r.string("tool"), arguments: r.string("arguments") });
+    case "chatToolCall":
+      return r.done({ type, chat: r.string("chat"), id: r.string("id"), server: r.string("server"), tool: r.string("tool"), arguments: r.string("arguments"), result: r.string("result"), state: r.oneOf("state", chatCallStates) });
     case "chatSearch": {
       const decoded: Extract<NativeToWeb, { type: "chatSearch" }> = { type, chat: r.string("chat"), query: r.string("query"), pages: r.objects("pages", aiPage) };
       if (r.has("problem")) decoded.problem = r.string("problem");
@@ -934,6 +966,10 @@ export function decodeWebToNative(json: unknown): WebToNative {
       if (r.has("webSearch")) decoded.webSearch = r.boolean("webSearch");
       return r.done(decoded);
     }
+    case "chatToolAnswer":
+      return r.done({ type, chat: r.string("chat"), id: r.string("id"), allow: r.boolean("allow") });
+    case "chatClose":
+      return r.done({ type, chat: r.string("chat") });
     case "chatAdd":
       return r.done({ type, paths: r.strings("paths") });
     case "chatSave":

@@ -759,7 +759,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             for try await event in provider.stream(InlineCompletion.request(text: text, heading: heading)) {
                 switch event {
                 case .text(let piece): reply += piece
-                case .searched, .cited: break
+                case .searched, .cited, .toolUse: break
                 case .finished(let finish, _): if finish != .done { return AICompletion(text: "") }
                 }
             }
@@ -872,7 +872,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             for try await event in provider.stream(request) {
                 switch event {
                 case .text(let piece): reply += piece
-                case .searched, .cited: break
+                case .searched, .cited, .toolUse: break
                 case .finished(let ended, let counted):
                     finish = ended
                     usage = counted
@@ -977,7 +977,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             for try await event in provider.stream(ImageDescription.request(for: found.image)) {
                 switch event {
                 case .text(let text): reply += text
-                case .searched, .cited: break
+                case .searched, .cited, .toolUse: break
                 case .finished(let ended, let counted):
                     finish = ended
                     usage = counted

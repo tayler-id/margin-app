@@ -4,6 +4,8 @@ import SwiftUI
 struct AIPane: View {
     let model: SettingsModel
     @State private var draft = ""
+    @State private var serverName = ""
+    @State private var serverCommand = ""
 
     var body: some View {
         Form {
@@ -44,6 +46,31 @@ struct AIPane: View {
                         Button("Show AI Log") { model.showAILog() }
                             .accessibilityIdentifier("ShowAILog")
                     }
+                }
+            }
+            if model.ai == .claude {
+                Section("Tools") {
+                    ForEach(model.mcpServers, id: \.name) { server in
+                        LabeledContent {
+                            Button("Remove") { model.removeServer(named: server.name) }
+                        } label: {
+                            Text(server.name)
+                            Text(server.command).foregroundStyle(.secondary)
+                        }
+                    }
+                    TextField("Name", text: $serverName)
+                        .accessibilityIdentifier("MCPServerName")
+                    TextField("Command", text: $serverCommand, prompt: Text("npx -y @scope/server"))
+                        .accessibilityIdentifier("MCPServerCommand")
+                    Button("Add Server") {
+                        model.addServer(name: serverName, command: serverCommand)
+                        serverName = ""
+                        serverCommand = ""
+                    }
+                    .disabled(serverName.trimmingCharacters(in: .whitespaces).isEmpty || serverCommand.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityIdentifier("AddMCPServer")
+                    Text("A chat starts these MCP servers on this Mac while it is open. A tool that only reads runs, and any other asks first.")
+                        .foregroundStyle(.secondary)
                 }
             }
             if model.ai == .local {

@@ -17,9 +17,16 @@ import Foundation
     private let now: () -> Date
     /// Whether Claude is chosen, so a turn may search the web (M41.20).
     private let searches: () -> Bool
+    /// The user's MCP servers for a chat, when Settings lists any (M41.21). Only Claude calls them.
+    private let makeToolbox: () -> (any ChatToolbox)?
+    private var toolboxes: [String: any ChatToolbox] = [:]
+    /// Calls that wait for Allow Once or Deny, by call id, with the chat each belongs to.
+    private var approvals: [String: (chat: String, answer: CheckedContinuation<Bool, Never>)] = [:]
+    /// At most this many rounds of tool calls in one turn.
+    static let toolRounds = 8
     private var tasks: [String: Task<Void, Never>] = [:]
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }) {
         self.provider = provider
         self.send = send
         self.store = store
@@ -27,6 +34,37 @@ import Foundation
         self.prepare = prepare
         self.now = now
         self.searches = searches
+        makeToolbox = toolbox
+    }
+
+    /// Allow Once or Deny, for the call that waits.
+    func answer(_ answer: ChatToolAnswer) {
+        approvals.removeValue(forKey: answer.id)?.answer.resume(returning: answer.allow)
+    }
+
+    /// The chat closed: a call still waiting is denied, and its servers stop.
+    func close(_ chat: String) async {
+        for (id, waiting) in approvals where waiting.chat == chat {
+            approvals.removeValue(forKey: id)
+            waiting.answer.resume(returning: false)
+        }
+        if let box = toolboxes.removeValue(forKey: chat) { await box.stop() }
+    }
+
+    /// Runs one call the model asked for. A tool that only reads runs at once, and any other waits for the user.
+    private func run(_ use: AIToolUse, row: ChatToolRow?, box: any ChatToolbox, chat: String) async -> AIToolResult {
+        guard let row else { return AIToolResult(id: use.id, text: "Margin has no tool named \(use.name).", isError: true) }
+        if !row.readOnly {
+            await send(.chatToolAsk(ChatToolAsk(chat: chat, id: use.id, server: row.server, tool: row.name, arguments: use.input)))
+            let allowed = await withCheckedContinuation { approvals[use.id] = (chat, $0) }
+            guard allowed else {
+                await send(.chatToolCall(ChatToolCall(chat: chat, id: use.id, server: row.server, tool: row.name, arguments: use.input, result: "", state: .denied)))
+                return AIToolResult(id: use.id, text: "The user denied this call.", isError: true)
+            }
+        }
+        let result = await box.call(use.name, argumentsJSON: use.input)
+        await send(.chatToolCall(ChatToolCall(chat: chat, id: use.id, server: row.server, tool: row.name, arguments: use.input, result: result.text, state: result.isError ? .failed : .ran)))
+        return AIToolResult(id: use.id, text: result.text, isError: result.isError)
     }
 
     func send(_ turn: ChatSend) async {
@@ -43,6 +81,16 @@ import Foundation
         let chat = (try? store.load(id)) ?? Chat(id: id, title: Self.title(turn.question), updated: now(), turns: [])
         var request = AIRequest(instructions: Chat.instructions, context: context, task: turn.question, text: "", format: nil)
         request.webSearch = turn.webSearch == true && searches()
+        var catalog: [String: ChatToolRow] = [:]
+        if searches(), let box = toolboxes[turn.chat] ?? makeToolbox() {
+            toolboxes[turn.chat] = box
+            let listed = await box.tools()
+            if !listed.isEmpty {
+                request.tools = listed.map(\.tool)
+                for entry in listed { catalog[entry.tool.name] = entry.row }
+                await send(.chatTools(ChatTools(chat: turn.chat, tools: listed.map(\.row))))
+            }
+        }
         var leftOut: String?
         if onDevice() {
             let used = OnDeviceProvider.estimate("\(request.instructions)\n\(OnDeviceProvider.prompt(for: request))")
@@ -57,20 +105,35 @@ import Foundation
             var answer = ""
             var sources: [AIPage] = []
             var finish = AIFinish.failed("The reply stopped partway.")
+            var request = request
+            var exchanges: [AIToolExchange] = []
             do {
-                for try await event in provider.stream(request) {
-                    guard let self, !Task.isCancelled else { return }
-                    switch event {
-                    case .text(let text):
-                        answer += text
-                        await self.send(.chatText(ChatText(chat: turn.chat, text: text)))
-                    case .searched(let search):
-                        await self.send(.chatSearch(ChatSearch(chat: turn.chat, query: search.query, pages: search.pages, problem: search.problem)))
-                    case .cited(let page):
-                        if !sources.contains(page) { sources.append(page) }
-                    case .finished(let ended, _):
-                        finish = ended
+                for _ in 0..<Self.toolRounds {
+                    var uses: [AIToolUse] = []
+                    var said = ""
+                    request.exchanges = exchanges
+                    for try await event in provider.stream(request) {
+                        guard let self, !Task.isCancelled else { return }
+                        switch event {
+                        case .text(let text):
+                            answer += text
+                            said += text
+                            await self.send(.chatText(ChatText(chat: turn.chat, text: text)))
+                        case .searched(let search):
+                            await self.send(.chatSearch(ChatSearch(chat: turn.chat, query: search.query, pages: search.pages, problem: search.problem)))
+                        case .cited(let page):
+                            if !sources.contains(page) { sources.append(page) }
+                        case .toolUse(let use):
+                            uses.append(use)
+                        case .finished(let ended, _):
+                            finish = ended
+                        }
                     }
+                    // M41.21: the turn goes on while the model calls tools, each round's results going back with it.
+                    guard let self, !Task.isCancelled, case .done = finish, !uses.isEmpty, let box = self.toolboxes[turn.chat] else { break }
+                    var results: [AIToolResult] = []
+                    for use in uses { results.append(await self.run(use, row: catalog[use.name], box: box, chat: turn.chat)) }
+                    exchanges.append(AIToolExchange(text: said, uses: uses, results: results))
                 }
             } catch {
                 finish = .failed(error.localizedDescription)

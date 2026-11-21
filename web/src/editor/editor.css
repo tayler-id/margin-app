@@ -2612,3 +2612,38 @@ pre.cheat-gives {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+/* M41.21: the chat's tools and each call, on the neutral surface with one hairline. */
+.chat-tools {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--secondary-label);
+  font-size: 12px;
+}
+
+.chat-call {
+  margin: 4px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  color: var(--secondary-label);
+  font-size: 12px;
+}
+
+.chat-call-arguments {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--label);
+  font: 11px ui-monospace, monospace;
+}
+
+.chat-call-result {
+  color: var(--label);
+}
+
+.chat-call-choices {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}

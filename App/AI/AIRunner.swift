@@ -132,7 +132,7 @@ enum AICommand {
                     case .text(let text):
                         self.sizes[run.run]?.back += text.utf8.count
                         await send(.aiText(AIText(run: run.run, text: text)))
-                    case .searched, .cited: break
+                    case .searched, .cited, .toolUse: break
                     case .finished(let finish, let usage): await self.finish(run.run, finish, usage)
                     }
                 }

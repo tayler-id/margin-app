@@ -1,4 +1,4 @@
-import type { AIContextRow, AIFinishRow, AIPage, ChatAddition, ChatSearchRow, ChatTurn, WebToNative } from "../bridge/protocol";
+import type { AIContextRow, AIFinishRow, AIPage, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, ChatTurn, WebToNative } from "../bridge/protocol";
 import { plural } from "./across";
 import { type AnswerPart, type AskSource, readAnswer } from "./answer";
 import { withoutProtected } from "./protect";
@@ -21,10 +21,13 @@ export interface ChatView {
   waiting: string | null;
   /** The web searches the turn in flight ran (M41.20). */
   searches: ChatSearchRow[];
+  /** The tools the chat may call, and the calls of the turn in flight (M41.21). */
+  tools: ChatToolRow[];
+  calls: ChatCallRow[];
 }
 
 export function newChat(id: string): ChatView {
-  return { id, turns: [], asked: null, answer: null, line: null, waiting: null, searches: [] };
+  return { id, turns: [], asked: null, answer: null, line: null, waiting: null, searches: [], tools: [], calls: [] };
 }
 
 export function opened(id: string, turns: ChatTurn[]): ChatView {
@@ -63,6 +66,18 @@ export function chatAsking(view: ChatView, note: string, text: string, context: 
   return `${provider} gets ${named}, ${words.toLocaleString("en-US")} words${searches ? ", and up to 5 web searches" : ""}, an estimated cost of ${cost}, before thinking.`;
 }
 
+/** The tools the chat may call, once its servers have started (M41.21). */
+export function toolsListed(view: ChatView, tools: readonly ChatToolRow[]): ChatView {
+  return { ...view, tools: [...tools] };
+}
+
+/** A call of the turn in flight: one that asks, then the same call once it ran or was denied. */
+export function called(view: ChatView, call: ChatCallRow): ChatView {
+  if (view.asked === null) return view;
+  const at = view.calls.findIndex(({ id }) => id === call.id);
+  return { ...view, calls: at < 0 ? [...view.calls, call] : view.calls.map((each, index) => (index === at ? call : each)) };
+}
+
 /** A web search native ran for the turn in flight (M41.20). */
 export function searched(view: ChatView, search: ChatSearchRow): ChatView {
   return view.asked === null ? view : { ...view, searches: [...view.searches, search] };
@@ -75,8 +90,8 @@ export function received(view: ChatView, text: string): ChatView {
 /** The turn as native ended it. A done answer keeps the notes native says went with it, which its quotes are checked against. */
 export function finished(view: ChatView, finish: AIFinishRow, leftOut?: string, notes?: readonly string[], sources?: readonly AIPage[]): ChatView {
   if (view.asked === null) return view;
-  const idle = { ...view, asked: null, answer: null, searches: [] };
-  const found = { ...(sources === undefined || sources.length === 0 ? {} : { sources: [...sources] }), ...(view.searches.length === 0 ? {} : { searches: view.searches }) };
+  const idle = { ...view, asked: null, answer: null, searches: [], calls: [] };
+  const found = { ...(sources === undefined || sources.length === 0 ? {} : { sources: [...sources] }), ...(view.searches.length === 0 ? {} : { searches: view.searches }), ...(view.calls.length === 0 ? {} : { calls: view.calls }) };
   switch (finish.kind) {
     case "done":
       return { ...idle, turns: [...view.turns, { role: "user", text: view.asked }, { role: "assistant", text: view.answer ?? "", ...(notes === undefined || notes.length === 0 ? {} : { notes: [...notes] }), ...found }], line: leftOut ?? null };

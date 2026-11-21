@@ -1,7 +1,7 @@
-import type { AIClaudeState, AIContextRow, AIFinishRow, AIPage, AIPrepared, ChatAddition, ChatSearchRow, WebToNative } from "../bridge/protocol";
+import type { AIClaudeState, AIContextRow, AIFinishRow, AIPage, AIPrepared, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, WebToNative } from "../bridge/protocol";
 import { decodeChatAdded, decodeChatList, decodeChatOpened, decodeChatSaved, decodeNoteListResult, type ChatTurn } from "../bridge/protocol";
 import { plural } from "./across";
-import { additionDetail, additionRows, answerParts, asked, atChoices, atWord, chatAsking, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, placeChange, received, released, searched, turnSources, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, answerParts, asked, atChoices, atWord, called, chatAsking, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, placeChange, received, released, searched, toolsListed, turnSources, withdrawn, withoutAt } from "./chat";
 
 // M41.3: the chat pane beside the editor (SPEC "Chat"). Answers are drawn as text, never as markup,
 // with their citations as links and their suggested changes as blocks with Apply (M41.5).
@@ -65,6 +65,9 @@ export class ChatPane {
   /** Web Search, with Claude only, off until turned on (M41.20). */
   private searching = false;
   private readonly searchToggle: HTMLButtonElement;
+  /** The tools the chat may call, and the calls the user has answered (M41.21). */
+  private readonly toolList = document.createElement("div");
+  private readonly answered = new Set<string>();
   /** The notes other than the open one that answers' quotes are checked against, as native read them, and those asked for. */
   private readonly texts = new Map<string, string>();
   private readonly reading = new Set<string>();
@@ -136,7 +139,8 @@ export class ChatPane {
         this.host.focusEditor();
       }
     });
-    this.dom.append(grip, head, this.recent, this.log, this.line, this.going, this.choices, this.field);
+    this.toolList.className = "chat-tools";
+    this.dom.append(grip, head, this.toolList, this.recent, this.log, this.line, this.going, this.choices, this.field);
     this.render();
   }
 
@@ -174,6 +178,8 @@ export class ChatPane {
 
   close(): void {
     if (!this.open) return;
+    // The chat's MCP servers run only while it is open (M41.21).
+    void this.host.post({ type: "chatClose", chat: this.view.id });
     this.open = false;
     this.recent.hidden = true;
     this.host.shown(false);
@@ -181,6 +187,7 @@ export class ChatPane {
   }
 
   private start(): void {
+    void this.host.post({ type: "chatClose", chat: this.view.id });
     this.pending = null;
     this.additions = [];
     this.kept = null;
@@ -251,6 +258,58 @@ export class ChatPane {
   private toggleSearch(): void {
     this.searching = !this.searching;
     this.searchToggle.setAttribute("aria-pressed", String(this.searching));
+  }
+
+  /** The tools this chat may call (M41.21). */
+  toolsFor(chat: string, tools: readonly ChatToolRow[]): void {
+    if (chat !== this.view.id) return;
+    this.view = toolsListed(this.view, tools);
+    this.render();
+  }
+
+  /** A call that waits for the user, or one that ran or was denied. */
+  call(chat: string, call: ChatCallRow): void {
+    if (chat !== this.view.id) return;
+    this.view = called(this.view, call);
+    this.render();
+  }
+
+  private answer(call: ChatCallRow, allow: boolean): void {
+    this.answered.add(call.id);
+    void this.host.post({ type: "chatToolAnswer", chat: this.view.id, id: call.id, allow });
+    this.render();
+  }
+
+  private renderTools(): void {
+    this.toolList.hidden = this.view.tools.length === 0;
+    const kicker = Object.assign(document.createElement("div"), { className: "chat-sources-kicker", textContent: "Tools" });
+    const list = document.createElement("div");
+    list.setAttribute("role", "list");
+    list.setAttribute("aria-label", "Tools");
+    list.append(...this.view.tools.map(({ server, name, readOnly }) => Object.assign(document.createElement("div"), { role: "listitem", textContent: `${name} from ${server}${readOnly ? "" : ", asks first"}` })));
+    for (const item of list.children) item.setAttribute("role", "listitem");
+    this.toolList.replaceChildren(kicker, list);
+  }
+
+  /** One tool call: who wants to run what, with its arguments, then what it gave back. */
+  private callRow(call: ChatCallRow): HTMLElement {
+    const row = document.createElement("div");
+    row.className = "chat-call";
+    const said = {
+      asked: `${call.server} wants to run ${call.tool}`,
+      ran: `Ran ${call.tool} from ${call.server}`,
+      denied: `Denied ${call.tool} from ${call.server}`,
+      failed: `${call.tool} from ${call.server} failed`,
+    }[call.state];
+    row.append(Object.assign(document.createElement("div"), { textContent: said }), Object.assign(document.createElement("pre"), { className: "chat-call-arguments", textContent: call.arguments }));
+    if (call.result !== undefined && call.result !== "") row.append(Object.assign(document.createElement("div"), { className: "chat-call-result", textContent: call.result }));
+    if (call.state === "asked" && !this.answered.has(call.id)) {
+      const choices = document.createElement("div");
+      choices.className = "chat-call-choices";
+      choices.append(this.button("Allow Once", () => this.answer(call, true)), this.button("Deny", () => this.answer(call, false)));
+      row.append(choices);
+    }
+    return row;
   }
 
   /** A web search native ran for this chat's turn (M41.20). */
@@ -341,8 +400,9 @@ export class ChatPane {
   private render(): void {
     this.title.textContent = this.view.turns[0]?.text ?? this.view.asked ?? "New chat";
     this.aiChanged();
-    const rows = this.view.turns.flatMap((turn) => (turn.role === "user" ? [this.row("You", turn.text)] : [...(turn.searches ?? []).map((search) => this.searchRow(search)), this.answerRow(turn)]));
-    if (this.view.asked !== null) rows.push(this.row("You", this.view.asked), ...this.view.searches.map((search) => this.searchRow(search)));
+    this.renderTools();
+    const rows = this.view.turns.flatMap((turn) => (turn.role === "user" ? [this.row("You", turn.text)] : [...(turn.searches ?? []).map((search) => this.searchRow(search)), ...(turn.calls ?? []).map((call) => this.callRow(call)), this.answerRow(turn)]));
+    if (this.view.asked !== null) rows.push(this.row("You", this.view.asked), ...this.view.searches.map((search) => this.searchRow(search)), ...this.view.calls.map((call) => this.callRow(call)));
     if (this.view.waiting !== null) rows.push(this.asking(this.view.waiting));
     else if (this.view.answer !== null) rows.push(this.row("Margin", this.view.answer === "" ? "…" : this.view.answer));
     if (rows.length === 0) rows.push(Object.assign(document.createElement("div"), { className: "chat-empty", textContent: "Ask about the open note. It goes along with each question, as it is when you ask." }));

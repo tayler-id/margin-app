@@ -18,6 +18,8 @@ struct ClaudeReply {
     private var pending: [Int: (id: String, json: String)] = [:]
     private var queries: [String: String] = [:]
     private var webSearches = 0
+    /// A tool call's input as its pieces arrive, by block (M41.21).
+    private var calls: [Int: (id: String, name: String, json: String)] = [:]
 
     mutating func handle(_ event: SSEEvent) -> [AIEvent] {
         guard !finished, let json = (try? JSONSerialization.jsonObject(with: Data(event.data.utf8))) as? [String: Any] else { return [] }
@@ -32,7 +34,10 @@ struct ClaudeReply {
         case "content_block_delta":
             let delta = json["delta"] as? [String: Any] ?? [:]
             if let text = delta["text"] as? String { return [.text(text)] }
-            if let piece = delta["partial_json"] as? String, let index = json["index"] as? Int { pending[index]?.json += piece }
+            if let piece = delta["partial_json"] as? String, let index = json["index"] as? Int {
+                pending[index]?.json += piece
+                calls[index]?.json += piece
+            }
             if let citation = delta["citation"] as? [String: Any], citation["type"] as? String == "web_search_result_location", let url = citation["url"] as? String {
                 return [.cited(AIPage(title: citation["title"] as? String ?? url, url: url))]
             }
@@ -40,6 +45,9 @@ struct ClaudeReply {
             if let index = json["index"] as? Int, let search = pending.removeValue(forKey: index) {
                 let input = (try? JSONSerialization.jsonObject(with: Data(search.json.utf8))) as? [String: Any]
                 queries[search.id] = input?["query"] as? String ?? ""
+            }
+            if let index = json["index"] as? Int, let call = calls.removeValue(forKey: index) {
+                return [.toolUse(AIToolUse(id: call.id, name: call.name, input: call.json.isEmpty ? "{}" : call.json))]
             }
         case "message_delta":
             stop = (json["delta"] as? [String: Any])?["stop_reason"] as? String
@@ -82,6 +90,11 @@ struct ClaudeReply {
             } else {
                 pending[index] = (id, "")
             }
+            return []
+        case "tool_use":
+            guard let id = block["id"] as? String, let name = block["name"] as? String else { return [] }
+            let given = (block["input"] as? [String: Any]).flatMap { $0.isEmpty ? nil : try? JSONSerialization.data(withJSONObject: $0) }.flatMap { String(data: $0, encoding: .utf8) }
+            calls[index] = (id, name, given ?? "")
             return []
         case "web_search_tool_result":
             let query = (block["tool_use_id"] as? String).flatMap { queries[$0] } ?? ""
@@ -192,13 +205,29 @@ struct ClaudeProvider: AIProvider {
         content.append(["type": "text", "text": [request.text, request.task].filter { !$0.isEmpty }.joined(separator: "\n\n")])
         var output: [String: Any] = ["effort": "medium"]
         if let format = request.format { output["format"] = ["type": "json_schema", "schema": format.schema] }
+        // M41.21: each round of tool calls goes back as the model's calls, then their results.
+        let rounds: [[String: Any]] = request.exchanges.flatMap { exchange -> [[String: Any]] in
+            let said: [[String: Any]] = exchange.text.isEmpty ? [] : [["type": "text", "text": exchange.text]]
+            let uses: [[String: Any]] = exchange.uses.map { use in
+                ["type": "tool_use", "id": use.id, "name": use.name, "input": (try? JSONSerialization.jsonObject(with: Data(use.input.utf8))) as? [String: Any] ?? [:]]
+            }
+            let results: [[String: Any]] = exchange.results.map { ["type": "tool_result", "tool_use_id": $0.id, "content": $0.text, "is_error": $0.isError] }
+            return [["role": "assistant", "content": said + uses], ["role": "user", "content": results]]
+        }
         var body: [String: Any] = [
-            "model": model.rawValue, "max_tokens": 64000, "stream": true, "thinking": ["type": "adaptive"],
+            "model": model.rawValue, "max_tokens": 64000, "stream": true,
             "output_config": output, "fallbacks": "default", "system": [system],
-            "messages": request.history.map { ["role": $0.role.rawValue, "content": $0.text] } + [["role": "user", "content": content]],
+            "messages": request.history.map { ["role": $0.role.rawValue, "content": $0.text] } + [["role": "user", "content": content]] + rounds,
         ]
+        // A turn that calls the user's tools sends no thinking, so no thinking block has to go back with its calls.
+        if request.tools.isEmpty { body["thinking"] = ["type": "adaptive"] }
+        var tools: [[String: Any]] = []
         // M41.20: at most five searches a turn. Haiku keeps the version without dynamic filtering.
-        if request.webSearch { body["tools"] = [["type": model == .haiku ? "web_search_20250305" : "web_search_20260209", "name": "web_search", "max_uses": 5]] }
+        if request.webSearch { tools.append(["type": model == .haiku ? "web_search_20250305" : "web_search_20260209", "name": "web_search", "max_uses": 5]) }
+        tools += request.tools.map { tool in
+            ["name": tool.name, "description": tool.description, "input_schema": (try? JSONSerialization.jsonObject(with: Data(tool.schema.utf8))) as? [String: Any] ?? ["type": "object"]]
+        }
+        if !tools.isEmpty { body["tools"] = tools }
         return body
     }
 

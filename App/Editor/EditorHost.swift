@@ -135,6 +135,8 @@ final class EditorContainerView: NSView {
     var onCaretSection: ((CaretSection) async -> Void)?
     /// A chat turn, answered with chatText and one chatDone (M41.3).
     var onChatSend: ((ChatSend) -> Void)?
+    var onChatToolAnswer: ((ChatToolAnswer) -> Void)?
+    var onChatClose: ((ChatClose) -> Void)?
     var onChatList: (() -> ChatList)?
     var onChatOpen: ((String) -> ChatOpened)?
     /// What each note or folder `@` picked would send, as the folder's rules let it (M41.4).
@@ -331,6 +333,12 @@ final class EditorContainerView: NSView {
                 return (nil, nil)
             case .chatSend(let turn):
                 onChatSend?(turn)
+                return (nil, nil)
+            case .chatToolAnswer(let answer):
+                onChatToolAnswer?(answer)
+                return (nil, nil)
+            case .chatClose(let close):
+                onChatClose?(close)
                 return (nil, nil)
             case .chatList:
                 let reply = onChatList?() ?? ChatList(chats: [])

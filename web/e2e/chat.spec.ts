@@ -116,6 +116,62 @@ test("each search shows its query and its pages, and the answer lists the pages 
   await expect(pane(page).locator(".chat-search")).toHaveCount(2);
 });
 
+// M41.21: the user's MCP tools in a chat. A tool that only reads runs and shows its call, and any other asks first.
+async function askedTurn(page: Page): Promise<string | undefined> {
+  await open(page, {}, true);
+  await field(page).fill("When is high tide at North?");
+  await page.keyboard.press("Enter");
+  await asking(page).getByRole("button", { name: "Send" }).click();
+  return (await chatSends(page))[0]?.chat;
+}
+
+const toolAnswers = async (page: Page) => (await sent(page)).filter((message) => (message as { type: string }).type === "chatToolAnswer");
+
+test("the chat lists the tools it may call, and a read-only call shows what it ran and got back", async ({ page }) => {
+  const chat = await askedTurn(page);
+  await receive(page, { type: "chatTools", chat, tools: [{ server: "fixture", name: "read_tide", readOnly: true }, { server: "fixture", name: "log_visit", readOnly: false }] });
+  await expect(pane(page).getByRole("list", { name: "Tools" }).getByRole("listitem")).toHaveText(["read_tide from fixture", "log_visit from fixture, asks first"]);
+  await receive(page, { type: "chatToolCall", chat, id: "toolu_1", server: "fixture", tool: "read_tide", arguments: '{"pier": "North"}', result: "High tide at North is 14:02.", state: "ran" });
+  const call = pane(page).locator(".chat-call");
+  await expect(call).toContainText("Ran read_tide from fixture");
+  await expect(call.locator(".chat-call-arguments")).toHaveText('{"pier": "North"}');
+  await expect(call.locator(".chat-call-result")).toHaveText("High tide at North is 14:02.");
+});
+
+test("a call that changes something waits for Allow Once, and runs only then", async ({ page }) => {
+  const chat = await askedTurn(page);
+  await receive(page, { type: "chatToolAsk", chat, id: "toolu_2", server: "fixture", tool: "log_visit", arguments: '{"note": "North pier"}' });
+  const call = pane(page).locator(".chat-call");
+  await expect(call).toContainText("fixture wants to run log_visit");
+  await expect(call.locator(".chat-call-arguments")).toHaveText('{"note": "North pier"}');
+  expect(await toolAnswers(page)).toEqual([]);
+  await call.getByRole("button", { name: "Allow Once" }).click();
+  expect(await toolAnswers(page)).toEqual([{ type: "chatToolAnswer", chat, id: "toolu_2", allow: true }]);
+  await expect(call.getByRole("button", { name: "Allow Once" })).toHaveCount(0);
+  await receive(page, { type: "chatToolCall", chat, id: "toolu_2", server: "fixture", tool: "log_visit", arguments: '{"note": "North pier"}', result: "Logged.", state: "ran" });
+  await expect(pane(page).locator(".chat-call")).toHaveCount(1);
+  await expect(call).toContainText("Ran log_visit from fixture");
+});
+
+test("Deny refuses the call", async ({ page }) => {
+  const chat = await askedTurn(page);
+  await receive(page, { type: "chatToolAsk", chat, id: "toolu_2", server: "fixture", tool: "log_visit", arguments: '{"note": "North pier"}' });
+  await pane(page).locator(".chat-call").getByRole("button", { name: "Deny" }).click();
+  expect(await toolAnswers(page)).toEqual([{ type: "chatToolAnswer", chat, id: "toolu_2", allow: false }]);
+  await receive(page, { type: "chatToolCall", chat, id: "toolu_2", server: "fixture", tool: "log_visit", arguments: '{"note": "North pier"}', result: "", state: "denied" });
+  await expect(pane(page).locator(".chat-call")).toContainText("Denied log_visit from fixture");
+});
+
+test("closing the chat or starting a new one stops its servers", async ({ page }) => {
+  const chat = await askedTurn(page);
+  await receive(page, { type: "chatDone", chat, finish: { kind: "done" } });
+  await pane(page).getByRole("button", { name: "New" }).click();
+  await pane(page).getByRole("button", { name: "Close" }).click();
+  const closes = (await sent(page)).filter((message) => (message as { type: string }).type === "chatClose");
+  expect(closes.length).toBe(2);
+  expect(closes[0]).toEqual({ type: "chatClose", chat });
+});
+
 test("a turn that failed shows why, and the question is not kept", async ({ page }) => {
   await open(page);
   await field(page).fill("How deep is it?");

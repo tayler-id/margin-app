@@ -172,6 +172,12 @@ final class MemorySettings: SettingsStorage {
         return nil
     }
 
+    /// The MCP servers the user added, by name and command line (M41.21).
+    var mcpServers: [MCPServerConfig] {
+        get { (defaults.object(forKey: "mcpServers") as? Data).flatMap { try? JSONDecoder().decode([MCPServerConfig].self, from: $0) } ?? [] }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "mcpServers") }
+    }
+
     /// A hosted provider's model for every run (M41.15), its default until the user picks another.
     func model(for service: HostedService) -> String {
         defaults.object(forKey: "\(service.rawValue)Model") as? String ?? service.defaultModel

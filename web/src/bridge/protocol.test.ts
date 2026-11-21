@@ -73,6 +73,9 @@ const nativeToWeb: { [T in NativeToWeb["type"]]: Extract<NativeToWeb, { type: T 
   noteHealth: { type: "noteHealth", id: "Journal/Café.md", issues: [{ kind: "missingNote", line: 3, target: "Ghost" }, { kind: "missingFile", line: 5, target: "attachments/gone.png", backup: { name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", path: "attachments/gone.png" } }, { kind: "missingHeading", line: 8, target: "Plan#Pricing" }] },
   insertText: { type: "insertText", id: "Journal/Café.md", text: "[[Trip#Packing list]]" },
   chatText: { type: "chatText", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", text: "Four metres" },
+  chatTools: { type: "chatTools", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", tools: [{ server: "fixture", name: "read_tide", readOnly: true }, { server: "fixture", name: "log_visit", readOnly: false }] },
+  chatToolAsk: { type: "chatToolAsk", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", id: "toolu_2", server: "fixture", tool: "log_visit", arguments: '{"note": "North pier"}' },
+  chatToolCall: { type: "chatToolCall", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", id: "toolu_1", server: "fixture", tool: "read_tide", arguments: '{"pier": "North"}', result: "High tide at North is 14:02.", state: "ran" },
   chatSearch: { type: "chatSearch", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", query: "pier length", pages: [{ title: "Pier - Wikipedia", url: "https://en.wikipedia.org/wiki/Pier" }], problem: "Claude made the five searches a turn allows." },
   chatDone: { type: "chatDone", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", finish: { kind: "done" }, leftOut: "2 earlier turns did not fit on this Mac and were left out.", notes: ["Harbour/Pier.md", "Tides.md"], sources: [{ title: "Pier - Wikipedia", url: "https://en.wikipedia.org/wiki/Pier" }] },
   backlinks: {
@@ -165,6 +168,8 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   showBackup: { type: "showBackup", name: "2026-11-14 10.30.00" },
   readSnapshot: { type: "readSnapshot", id: "Projects/Plan.md", name: "2026-11-13 10.42.00.md" },
   openTask: { type: "openTask", id: "Projects/Plan.md", line: 12, text: "Call the pier office" },
+  chatToolAnswer: { type: "chatToolAnswer", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", id: "toolu_2", allow: true },
+  chatClose: { type: "chatClose", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11" },
   chatSend: { type: "chatSend", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: "Journal/Café.md", text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"], webSearch: true },
   chatAdd: { type: "chatAdd", paths: ["Harbour/", "Journal/Private.md"] },
   chatList: { type: "chatList" },

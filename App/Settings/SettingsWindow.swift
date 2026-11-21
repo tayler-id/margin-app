@@ -14,6 +14,8 @@ import SwiftUI
     /// The model server on this Mac and its port (M41.18).
     private(set) var localServer = LocalServer.ollama
     private(set) var localPort = LocalServer.ollama.defaultPort
+    /// The MCP servers a chat may call with Claude (M41.21).
+    private(set) var mcpServers: [MCPServerConfig] = []
     private(set) var hasAIKey = false
     private(set) var semanticSearch = false
     /// Complete as I Type (M41.11).
@@ -25,6 +27,7 @@ import SwiftUI
     @ObservationIgnored var onHostedModelChange: (String) -> Void = { _ in }
     @ObservationIgnored var onLocalServerChange: (LocalServer) -> Void = { _ in }
     @ObservationIgnored var onLocalPortChange: (Int) -> Void = { _ in }
+    @ObservationIgnored var onServersChange: ([MCPServerConfig]) -> Void = { _ in }
     @ObservationIgnored var onSaveKey: (String) -> Void = { _ in }
     @ObservationIgnored var onRemoveKey: () -> Void = {}
     @ObservationIgnored var onShowAILog: () -> Void = {}
@@ -221,6 +224,24 @@ import SwiftUI
     func setHostedModel(_ model: String) {
         hostedModel = model
         onHostedModelChange(model)
+    }
+
+    func show(servers: [MCPServerConfig]) {
+        mcpServers = servers
+    }
+
+    /// A server needs a name and a command, and a name another server has is taken.
+    func addServer(name: String, command: String) {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        let command = command.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !command.isEmpty, !mcpServers.contains(where: { $0.name == name }) else { return }
+        mcpServers.append(MCPServerConfig(name: name, command: command))
+        onServersChange(mcpServers)
+    }
+
+    func removeServer(named name: String) {
+        mcpServers.removeAll { $0.name == name }
+        onServersChange(mcpServers)
     }
 
     func show(localServer server: LocalServer, port: Int) {

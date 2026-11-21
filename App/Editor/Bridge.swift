@@ -799,6 +799,9 @@ enum NativeToWeb: Equatable, Sendable {
     case chatText(ChatText)
     case chatDone(ChatDone)
     case chatSearch(ChatSearch)
+    case chatTools(ChatTools)
+    case chatToolAsk(ChatToolAsk)
+    case chatToolCall(ChatToolCall)
     /// The open note's links that lead nowhere, for the Note Health panel (M16.3).
     case noteHealth(NoteHealthReport)
     /// Asks the page for a base's filter, for a saved search (M28.8).
@@ -890,6 +893,52 @@ struct ChatDone: Codable, Equatable, Sendable {
     var notes: [String]?
     /// The pages the answer cites, each once, in the order it cites them (M41.20).
     var sources: [AIPage]?
+}
+
+/// A tool a chat may call (M41.21): the server that offers it, its own name, and whether it only reads.
+struct ChatToolRow: Codable, Equatable, Sendable {
+    var server: String
+    var name: String
+    var readOnly: Bool
+}
+
+/// The tools a chat may call, sent when its servers have started.
+struct ChatTools: Codable, Equatable, Sendable {
+    var chat: String
+    var tools: [ChatToolRow]
+}
+
+/// A call that changes something waits for the user, with its arguments as JSON.
+struct ChatToolAsk: Codable, Equatable, Sendable {
+    var chat: String
+    var id: String
+    var server: String
+    var tool: String
+    var arguments: String
+}
+
+/// A call that ran, or that the user denied, or that failed, with what it gave back.
+struct ChatToolCall: Codable, Equatable, Sendable {
+    enum State: String, Codable, Sendable { case ran, denied, failed }
+    var chat: String
+    var id: String
+    var server: String
+    var tool: String
+    var arguments: String
+    var result: String
+    var state: State
+}
+
+/// Allow Once or Deny for a call that asked.
+struct ChatToolAnswer: Codable, Equatable, Sendable {
+    var chat: String
+    var id: String
+    var allow: Bool
+}
+
+/// The chat closed, or a new one started, so its servers stop.
+struct ChatClose: Codable, Equatable, Sendable {
+    var chat: String
 }
 
 /// A web search Claude ran in a chat turn, with the pages it read or why none came (M41.20).
@@ -1112,6 +1161,8 @@ enum WebToNative: Equatable, Sendable {
     case exportSection(ExportSection)
     case caretSection(CaretSection)
     case chatSend(ChatSend)
+    case chatToolAnswer(ChatToolAnswer)
+    case chatClose(ChatClose)
     /// The pane's list of recent chats, and one chat's turns (M41.3).
     case chatList
     case chatOpen(ChatOpen)
@@ -1426,6 +1477,9 @@ extension NativeToWeb: Codable {
         case "chatText": self = .chatText(try decodeStrict(ChatText.self, from: decoder, envelope: ["type"]))
         case "chatDone": self = .chatDone(try decodeStrict(ChatDone.self, from: decoder, envelope: ["type"]))
         case "chatSearch": self = .chatSearch(try decodeStrict(ChatSearch.self, from: decoder, envelope: ["type"]))
+        case "chatTools": self = .chatTools(try decodeStrict(ChatTools.self, from: decoder, envelope: ["type"]))
+        case "chatToolAsk": self = .chatToolAsk(try decodeStrict(ChatToolAsk.self, from: decoder, envelope: ["type"]))
+        case "chatToolCall": self = .chatToolCall(try decodeStrict(ChatToolCall.self, from: decoder, envelope: ["type"]))
         case "noteHealth": self = .noteHealth(try decodeStrict(NoteHealthReport.self, from: decoder, envelope: ["type"]))
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         case "renderNote": self = .renderNote(try decodeStrict(RenderNote.self, from: decoder, envelope: ["type"]))
@@ -1556,6 +1610,15 @@ extension NativeToWeb: Codable {
         case .chatSearch(let payload):
             try container.encode("chatSearch", forKey: .type)
             try payload.encode(to: encoder)
+        case .chatTools(let payload):
+            try container.encode("chatTools", forKey: .type)
+            try payload.encode(to: encoder)
+        case .chatToolAsk(let payload):
+            try container.encode("chatToolAsk", forKey: .type)
+            try payload.encode(to: encoder)
+        case .chatToolCall(let payload):
+            try container.encode("chatToolCall", forKey: .type)
+            try payload.encode(to: encoder)
         case .noteHealth(let payload):
             try container.encode("noteHealth", forKey: .type)
             try payload.encode(to: encoder)
@@ -1604,6 +1667,8 @@ extension WebToNative: Codable {
         case "exportSection": self = .exportSection(try decodeStrict(ExportSection.self, from: decoder, envelope: ["type"]))
         case "caretSection": self = .caretSection(try decodeStrict(CaretSection.self, from: decoder, envelope: ["type"]))
         case "chatSend": self = .chatSend(try decodeStrict(ChatSend.self, from: decoder, envelope: ["type"]))
+        case "chatToolAnswer": self = .chatToolAnswer(try decodeStrict(ChatToolAnswer.self, from: decoder, envelope: ["type"]))
+        case "chatClose": self = .chatClose(try decodeStrict(ChatClose.self, from: decoder, envelope: ["type"]))
         case "chatList":
             _ = try decodeStrict(ChatListRequest.self, from: decoder, envelope: ["type"])
             self = .chatList
@@ -1693,6 +1758,8 @@ extension WebToNative: Codable {
         case .exportSection: "exportSection"
         case .caretSection: "caretSection"
         case .chatSend: "chatSend"
+        case .chatToolAnswer: "chatToolAnswer"
+        case .chatClose: "chatClose"
         case .chatList: "chatList"
         case .chatOpen: "chatOpen"
         case .chatAdd: "chatAdd"
@@ -1760,6 +1827,8 @@ extension WebToNative: Codable {
         case .exportSection(let payload): try payload.encode(to: encoder)
         case .caretSection(let payload): try payload.encode(to: encoder)
         case .chatSend(let payload): try payload.encode(to: encoder)
+        case .chatToolAnswer(let payload): try payload.encode(to: encoder)
+        case .chatClose(let payload): try payload.encode(to: encoder)
         case .chatOpen(let payload): try payload.encode(to: encoder)
         case .chatAdd(let payload): try payload.encode(to: encoder)
         case .chatSave(let payload): try payload.encode(to: encoder)

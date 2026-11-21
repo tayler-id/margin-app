@@ -1,0 +1,1 @@
+{"type": "chatToolAsk", "chat": "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", "id": "toolu_2", "server": "fixture", "tool": "log_visit", "arguments": "{\"note\": \"North pier\"}"}

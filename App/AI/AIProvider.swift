@@ -40,7 +40,37 @@ enum AIEvent: Sendable, Equatable {
     case searched(AISearch)
     /// A page the answer cites.
     case cited(AIPage)
+    /// A tool the model asked to call, with its input as JSON (M41.21).
+    case toolUse(AIToolUse)
     case finished(AIFinish, AIUsage?)
+}
+
+/// A tool a request offers the model: its name, what it does, and its input schema as JSON (M41.21).
+struct AITool: Sendable, Equatable {
+    var name: String
+    var description: String
+    var schema: String
+}
+
+/// A call the model asked for: its id, the tool's name, and its input as JSON.
+struct AIToolUse: Sendable, Equatable {
+    var id: String
+    var name: String
+    var input: String
+}
+
+/// What a call gave back, by the id of the call it answers.
+struct AIToolResult: Sendable, Equatable {
+    var id: String
+    var text: String
+    var isError: Bool
+}
+
+/// One round of a turn that called tools: what the model wrote, the calls it asked for, and their results.
+struct AIToolExchange: Sendable, Equatable {
+    var text: String
+    var uses: [AIToolUse]
+    var results: [AIToolResult]
 }
 
 /// A page on the web, by its title and address (M41.20).
@@ -112,6 +142,9 @@ struct AIRequest: Sendable, Equatable {
     var model: String?
     /// Claude may search the web, at most five times a turn (M41.20).
     var webSearch = false
+    /// The MCP tools the model may call, and the rounds of calls so far this turn (M41.21).
+    var tools: [AITool] = []
+    var exchanges: [AIToolExchange] = []
     var images: [AIImage] = []
 }
 

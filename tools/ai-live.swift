@@ -62,6 +62,7 @@ import Foundation
             switch event {
             case .searched(let search): searches.append(search)
             case .cited: cited += 1
+            case .toolUse: continue
             case .text: continue
             case .finished: finished = event
             }

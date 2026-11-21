@@ -1385,6 +1385,15 @@ connect((message: NativeToWeb) => {
     case "chatDone":
       chatPane.done(message.chat, message.finish, message.leftOut, message.notes, message.sources);
       return null;
+    case "chatTools":
+      chatPane.toolsFor(message.chat, message.tools);
+      return null;
+    case "chatToolAsk":
+      chatPane.call(message.chat, { id: message.id, server: message.server, tool: message.tool, arguments: message.arguments, state: "asked" });
+      return null;
+    case "chatToolCall":
+      chatPane.call(message.chat, { id: message.id, server: message.server, tool: message.tool, arguments: message.arguments, state: message.state, result: message.result });
+      return null;
     case "chatSearch":
       chatPane.search(message.chat, { query: message.query, pages: message.pages, ...(message.problem === undefined ? {} : { problem: message.problem }) });
       return null;
