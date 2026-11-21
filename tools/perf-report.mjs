@@ -56,6 +56,7 @@ export const required = [
   "Open Tasks, 5,000-note corpus",
   "Calc re-evaluation per keystroke, 500-line calc note",
   "Index build, 5,000 notes",
+  "Section store build, 5,000 notes",
   "Preview update, 2,000-line mixed note",
   "Cold launch to panel-ready",
   "Open a 10 MB note",

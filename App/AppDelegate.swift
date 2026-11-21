@@ -83,6 +83,7 @@ import OSLog
         model.layouts = LayoutStore(file: isolated ? nil : LayoutStore.standardFile)
         // An isolated run gets a file of its own, so the Shortcuts pane works in the e2e suite.
         model.bindingsFile = isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/keybindings.json") : KeyBindingsFile.standardFile
+        model.retrievalFolder = isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/Retrieval") : URL.applicationSupportDirectory.appendingPathComponent("Margin/Retrieval")
         #if DEBUG || PERF_PROBES
         if isolated {
             let chosen = LaunchOptions(arguments: CommandLine.arguments).agentSocket
@@ -1147,6 +1148,7 @@ import OSLog
         window.onAIChange = { [weak self] choice in
             self?.settings.aiChoice = choice
             self?.showAI()
+            Task { [weak self] in await self?.model.aiChoiceChanged() }
             Task { [weak self] in await self?.sendAIState() }
         }
         window.onClaudeModelChange = { [weak self] model in

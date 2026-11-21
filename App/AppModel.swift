@@ -138,6 +138,74 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private var semanticPassages: [NoteID: String] = [:]
 
     func semanticSnippet(_ id: NoteID) -> String? { semanticPassages[id] }
+    /// Where the section store lives (M50.3). Nil keeps none, so a test that sets no folder writes nothing.
+    var retrievalFolder: URL?
+    private(set) var sectionBuild: Task<Void, Never>?
+    private var sectionStore: SectionStore?
+
+    func storedSections() async -> [SectionStore.Section] {
+        await sectionStore?.sections() ?? []
+    }
+
+    /// Settings chose another provider. Off deletes every section store, since with Off no AI code runs
+    /// and nothing should keep a copy for it.
+    func aiChoiceChanged() async {
+        guard settings.aiChoice == .off else {
+            if sectionStore == nil { startSectionStore() }
+            return
+        }
+        sectionBuild?.cancel()
+        await sectionBuild?.value
+        sectionBuild = nil
+        await sectionStore?.close()
+        sectionStore = nil
+        if let retrievalFolder { SectionStore.deleteFiles(in: retrievalFolder) }
+    }
+
+    /// Fills the section store from what the folder's rules let into AI, at low priority, while AI
+    /// is on. A rerun after the rules change purges what they now keep out before reading a note.
+    private func startSectionStore() {
+        guard settings.aiChoice != .off, let retrievalFolder, let folder, let store else { return }
+        let file = retrievalFolder.appendingPathComponent(Self.folderKey(folder) + ".sqlite")
+        let existing = sectionStore
+        let ids = notes.filter { !$0.isPlaceholder }.map(\.id)
+        let previous = sectionBuild
+        previous?.cancel()
+        sectionBuild = Task.detached(priority: .utility) { [weak self] in
+            await previous?.value
+            if Task.isCancelled { return }
+            var opened: SectionStore?
+            if existing == nil {
+                do {
+                    opened = try SectionStore(file: file)
+                } catch {
+                    log.error("could not open the section store: \(String(describing: error), privacy: .public)")
+                    return
+                }
+            }
+            guard let sections = await self?.adopt(existing ?? opened, for: folder) else { return }
+            let rules = AIWorkspace.read(root: folder)
+            await sections.fill(ids, rules: rules) { id in (try? await store.peek(id))?.text }
+        }
+    }
+
+    /// The store a build fills: the one already open for this folder, or the one the build opened.
+    /// None after a folder switch or with AI turned off since the build started.
+    private func adopt(_ opened: SectionStore?, for folder: URL) -> SectionStore? {
+        guard self.folder == folder, settings.aiChoice != .off else { return nil }
+        if let sectionStore { return sectionStore }
+        sectionStore = opened
+        return opened
+    }
+
+    private func refreshSections(gone: Set<NoteID>, updated: [NoteStore.IndexableNote]) async {
+        guard let sectionStore, let folder else { return }
+        await sectionStore.remove(Array(gone))
+        guard !updated.isEmpty else { return }
+        let rules = await Task.detached { AIWorkspace.read(root: folder) }.value
+        for note in updated { await sectionStore.update(note.meta.id, text: note.text, rules: rules) }
+    }
+
     /// The Related list's rows for the open note's section at the caret (M41.2).
     var related: [RelatedNote] = []
     var onRelatedChanged: (() -> Void)?
@@ -243,9 +311,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         }
     }
 
+    /// Names a folder's own files in Application Support.
+    private static func folderKey(_ folder: URL) -> String {
+        SHA256.hash(data: Data(folder.standardizedFileURL.path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
     private static func semanticFile(for folder: URL) -> URL {
-        let name = SHA256.hash(data: Data(folder.standardizedFileURL.path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
-        return URL.applicationSupportDirectory.appendingPathComponent("Margin/Semantic/\(name).plist")
+        URL.applicationSupportDirectory.appendingPathComponent("Margin/Semantic/\(folderKey(folder)).plist")
     }
 
     private func refreshSemantic(_ id: NoteID, text: String) async {
@@ -3470,6 +3542,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await followPins(gone: gone, candidates: changes.updated.map(\.meta.id), store: store)
             await index.update(changes.updated.map { (meta: $0.meta, text: $0.text) } + arrived.map { (meta: $0, text: "") })
             for note in changes.updated { await refreshSemantic(note.meta.id, text: note.text) }
+            await refreshSections(gone: gone, updated: changes.updated)
             await reached(.indexed)
             if !gone.isEmpty || !changes.updated.isEmpty || !arrived.isEmpty { await notesChanged() }
             if let path = settings.calcDefinitions,
@@ -3495,6 +3568,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             stopWaitingForDownload()
             await open(pending)
         }
+        // A rescan may follow lost events, and moving `.margin` takes the rules with it.
+        if events.rescan || events.paths.contains(where: { $0.hasSuffix("/.margin/ai.json") || $0.hasSuffix("/.margin") }) { startSectionStore() }
         // The list holds what came and went only now, after notesChanged told the page (M41.13).
         await updateSpotlight()
         await search(query)
@@ -3522,6 +3597,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         agentProposals = []
         semanticBuild?.cancel()
         semantic = nil
+        sectionBuild?.cancel()
+        sectionStore = nil
         clearRelated()
         notesListed = false
         openNote = nil
@@ -3564,6 +3641,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             // The page drops the last folder's definitions when this one has none.
             await sendDefinitions(cleared: definitionsShown)
             startSemanticIndex()
+            startSectionStore()
             if !query.isEmpty { await search(query) }
         } catch {
             log.error("could not scan \(folder.path, privacy: .public): \(String(describing: error), privacy: .public)")

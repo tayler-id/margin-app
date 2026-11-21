@@ -47,6 +47,41 @@ final class SearchPerfTests: XCTestCase {
         ], to: "index-build.json", in: output)
     }
 
+    /// M50.3: a new section store filled from the scanned corpus the way Margin fills it while AI
+    /// is on, each note read through the store and cut under the folder's rules, then filled again
+    /// with nothing changed, which costs a hash a note.
+    @MainActor
+    func testSectionStoreBuild() async throws {
+        let (corpus, output) = try environment()
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("margin-perf-\(UUID().uuidString)/sections.sqlite")
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let notes = NoteStore(root: corpus)
+        let ids = try await notes.scan().filter { !$0.isPlaceholder }.map(\.id)
+        let gaps = MainQueueGaps()
+        let start = ContinuousClock.now
+        let store = try SectionStore(file: file)
+        let fill = Task.detached(priority: .utility) {
+            await store.fill(ids, rules: AIWorkspace.read(root: corpus)) { id in (try? await notes.peek(id))?.text }
+        }
+        await fill.value
+        let elapsed = (ContinuousClock.now - start) / .milliseconds(1)
+        let longestGap = gaps.stop()
+        let again = ContinuousClock.now
+        await store.fill(ids, rules: AIWorkspace.read(root: corpus)) { id in (try? await notes.peek(id))?.text }
+        let unchanged = (ContinuousClock.now - again) / .milliseconds(1)
+        let sections = await store.sections()
+        XCTAssertEqual(ids.count, 5000)
+        XCTAssertEqual(Set(sections.map(\.note)).count, 5000)
+        let bytes = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int ?? 0
+        try write([
+            "metric": "Section store build, 5,000 notes",
+            "value": elapsed,
+            "unit": "ms",
+            "stat": "total",
+            "detail": ["notes": ids.count, "sections": sections.count, "longestMainQueueGapMs": longestGap, "unchangedRefillMs": unchanged, "fileBytes": bytes],
+        ], to: "section-build.json", in: output)
+    }
+
     /// Patterns the way a search field takes them, each reading every note's text (M24.191).
     static let patterns: [String] = ["/\\d{4}-\\d{2}/", "/oat milk/", "/re(lease|lay)/", "/^#+ /", "/[a-z]+ing\\b/", "/xyzzy/"]
 
