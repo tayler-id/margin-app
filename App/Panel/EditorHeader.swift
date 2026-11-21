@@ -60,9 +60,39 @@ final class ModeButton: NSButton {
 /// The 38-point bar over the editor column (SPEC "Panel anatomy", U11): the open note's folder and
 /// title, the mode buttons and the note menu, with a hairline along the bottom.
 final class EditorHeader: NSView {
-    enum Action: Equatable { case pin, rename, reveal, copyHTML, share, export, print, fullScreen, help, trash, command(String) }
+    enum Action: Equatable { case pin, rename, reveal, copyHTML, share, export, print, fullScreen, help, trash, stopRecording, command(String) }
 
     static let height: CGFloat = 38
+
+    /// Record Audio's place in the bar (M41.10): a dot, the time it has run and Stop, shown only while
+    /// Margin records. The dot is the bar's one color, since a recording is live (U11's rule on color).
+    let recording = NSStackView()
+    let recordingTime = NSTextField(labelWithString: "")
+    let stopRecording = NSButton(title: "Stop", target: nil, action: nil)
+    private let recordingDot = SolidSurface(.systemRed)
+    private var recordingClock: Timer?
+
+    /// A recording's length as a clock: minutes and seconds, and hours once there are any.
+    static func elapsed(_ seconds: TimeInterval) -> String {
+        let whole = max(0, Int(seconds))
+        let (hours, minutes, rest) = (whole / 3600, whole / 60 % 60, whole % 60)
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, rest) : String(format: "%d:%02d", minutes, rest)
+    }
+
+    /// Shows the recording that started at `since`, its clock ticking each second, or hides it for nil.
+    func showRecording(since: Date?, now: Date) {
+        recordingClock?.invalidate()
+        recordingClock = nil
+        guard let since else {
+            recording.isHidden = true
+            return
+        }
+        recording.isHidden = false
+        recordingTime.stringValue = Self.elapsed(now.timeIntervalSince(since))
+        recordingClock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.recordingTime.stringValue = Self.elapsed(Date().timeIntervalSince(since)) }
+        }
+    }
 
     let folder = NSTextField(labelWithString: "")
     let title = NSButton()
@@ -106,8 +136,11 @@ final class EditorHeader: NSView {
             button.action = #selector(modeClicked(_:))
         }
         modes[0].isActive = true
-        let group = NSStackView(views: modes)
-        group.spacing = 2
+        let modeGroup = NSStackView(views: modes)
+        modeGroup.spacing = 2
+        buildRecording()
+        let group = NSStackView(views: [recording, modeGroup])
+        group.spacing = 12
         group.setHuggingPriority(.required, for: .horizontal)
         buildMenu()
         for view in [folder, title, group, noteMenu, hairline] as [NSView] {
@@ -139,6 +172,32 @@ final class EditorHeader: NSView {
 
     private var titleAfterFolder: NSLayoutConstraint!
     private var titleAtEdge: NSLayoutConstraint!
+
+    private func buildRecording() {
+        recordingDot.layer?.cornerRadius = 4
+        recordingDot.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([recordingDot.widthAnchor.constraint(equalToConstant: 8), recordingDot.heightAnchor.constraint(equalToConstant: 8)])
+        recordingDot.setAccessibilityElement(false)
+        recordingTime.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        recordingTime.textColor = .secondaryLabelColor
+        stopRecording.bezelStyle = .accessoryBarAction
+        stopRecording.controlSize = .small
+        stopRecording.target = self
+        stopRecording.action = #selector(stopClicked)
+        stopRecording.setAccessibilityIdentifier("StopRecording")
+        recording.orientation = .horizontal
+        recording.spacing = 6
+        recording.alignment = .centerY
+        for view in [recordingDot, recordingTime, stopRecording] as [NSView] { recording.addArrangedSubview(view) }
+        recording.setAccessibilityElement(true)
+        recording.setAccessibilityRole(.group)
+        recording.setAccessibilityLabel("Recording")
+        recording.isHidden = true
+    }
+
+    @objc private func stopClicked() {
+        onAction?(.stopRecording)
+    }
 
     private func buildMenu() {
         noteMenu.isBordered = false

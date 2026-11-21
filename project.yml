@@ -85,6 +85,7 @@ targets:
         LSUIElement: true
         MarginGitSHA: $(MARGIN_GIT_SHA)
         NSLocalNetworkUsageDescription: Margin connects to the database servers you add in Settings.
+        NSMicrophoneUsageDescription: Margin records from the microphone when you choose Record Audio, and transcribes the recording on this Mac.
         # Sparkle (M39.8): the feed beside the docs site, checked once a day, and the public half of the
         # key whose private half signs each release, kept in the owner's login keychain as `margin`.
         SUFeedURL: https://tayler-id.github.io/margin-releases/appcast.xml
@@ -97,6 +98,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin
         PRODUCT_NAME: Margin
         ENABLE_HARDENED_RUNTIME: YES
+        # Record Audio (M41.10) reads the microphone, which the hardened runtime allows only with this entitlement.
+        CODE_SIGN_ENTITLEMENTS: App/Margin.entitlements
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         CODE_SIGN_STYLE: Manual
       configs:

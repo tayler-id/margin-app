@@ -418,9 +418,12 @@ import OSLog
                 // A native command runs as its menu item does, and a page command in the page.
                 if id.hasPrefix("native."), let menu = NSApp.mainMenu { _ = NativeCommands.run(id, in: menu) } else { Task { await self?.model.runPageCommand(id) } }
             case .help: self?.showHelp(nil)
+            case .stopRecording: self?.recordAudio(nil)
             case .pin, .rename, .reveal, .fullScreen: break
             }
         }
+        // Record Audio (M41.10): the header shows the recording's time and Stop while it runs.
+        model.onRecording = { [panel] since in panel.editorHeader.showRecording(since: since, now: Date()) }
         list.onReturnAction = { [panel] action in panel.band.show(hint: action) }
         list.onTrash = { [weak self] id in self?.trash(id) }
         list.onEmptyFolder = { [weak self] empty in self?.showEmptyFolder(empty) }
@@ -641,6 +644,23 @@ import OSLog
         Task {
             guard let (url, locale) = await AudioPanel.ask(over: panel.panel) else { return }
             await transcribe(url, locale: locale)
+        }
+    }
+
+    /// Record Audio (M41.10): starts recording, the header showing its time and Stop, and chosen again,
+    /// or with Stop, stops it, links the recording and transcribes it on this Mac.
+    @objc func recordAudio(_ sender: Any?) {
+        Task {
+            do {
+                if model.recordingSince == nil {
+                    try await model.startRecording()
+                } else {
+                    _ = try? await editor.send(.notice(Notice(text: "Transcribing the recording on this Mac.")))
+                    try await model.stopRecording(locale: await MicrophoneRecorder.language())
+                }
+            } catch {
+                _ = try? await editor.send(.notice(Notice(text: error.localizedDescription)))
+            }
         }
     }
 

@@ -714,6 +714,42 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Export… as Tagged PDF (M24.595): the open note read by the page into a block list with its
     /// template's styles, drawn by native with tags, and the header, footer, cover and margin the PDF
     /// export uses. `title` is the one Export… named the file for, which `${title}` reads.
+    /// Record Audio (M41.10): whether Margin may hear the microphone, what records it, where a
+    /// recording waits until it stops, and who is told when one starts and stops. Tests replace each.
+    var microphone: () async -> Bool = MicrophoneRecorder.allowed
+    var makeRecorder: () -> any AudioRecording = { MicrophoneRecorder() }
+    var recordings = FileManager.default.temporaryDirectory.appendingPathComponent("Margin Recordings")
+    var onRecording: (Date?) -> Void = { _ in }
+    private(set) var recordingSince: Date?
+    private var activeRecorder: (any AudioRecording)?
+    private var recordingFile: URL { recordings.appendingPathComponent("Recording.m4a") }
+
+    /// Starts recording into a temp file outside the notes folder, once macOS lets Margin hear the microphone.
+    func startRecording() async throws {
+        guard recordingSince == nil else { throw TranscribeProblem(errorDescription: "Margin is already recording.") }
+        guard openNote != nil else { throw TranscribeProblem(errorDescription: "Open a note to link the recording in.") }
+        guard await microphone() else { throw TranscribeProblem(errorDescription: "Margin cannot hear the microphone. Turn Margin on in System Settings, Privacy & Security, Microphone.") }
+        try FileManager.default.createDirectory(at: recordings, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: recordingFile)
+        let recorder = makeRecorder()
+        try recorder.start(to: recordingFile)
+        activeRecorder = recorder
+        recordingSince = now()
+        onRecording(recordingSince)
+    }
+
+    /// Stops recording and hands the file to Transcribe Audio…'s copy, link and transcript, then lets the temp file go.
+    func stopRecording(locale: Locale) async throws {
+        guard let recorder = activeRecorder else { throw TranscribeProblem(errorDescription: "Margin is not recording.") }
+        activeRecorder = nil
+        recordingSince = nil
+        onRecording(nil)
+        let file = recordingFile
+        defer { try? FileManager.default.removeItem(at: file) }
+        try recorder.stop()
+        try await transcribeAudio(from: file, locale: locale)
+    }
+
     /// The speech models Transcribe Audio… needs, which tests replace (M41.8).
     var speechModels = SpeechModels.system
 

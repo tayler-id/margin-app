@@ -79,6 +79,8 @@ Margin copies the recording into the attachments folder, named for the date and 
 
 The first time you transcribe a language, macOS downloads its speech model, and Margin shows how far the download has come. Margin labels no speakers.
 
+To record a meeting or a thought, choose Note > Record Audio. The first time, macOS asks whether Margin may use the microphone. While Margin records, the bar over the note shows a red dot, the time so far and Stop. Click Stop, or choose Record Audio again, and the recording is linked and transcribed as above, in your Mac's language. If you said no to the microphone, turn Margin on in System Settings, Privacy & Security, Microphone.
+
 ## Show images from the web
 
 Margin shows images from web addresses in the editor and the preview while Load remote images is on in [Settings](settings.md#editor), which it is at first. Turn it off, and Margin [loads no image from the web](privacy.md#when-margin-goes-online), in the editor, the preview or an export.
