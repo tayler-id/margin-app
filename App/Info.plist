@@ -26,6 +26,8 @@
 	<string>$(MARGIN_GIT_SHA)</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Margin connects to the database servers you add in Settings.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Margin records from the microphone when you choose Record Audio, and transcribes the recording on this Mac.</string>
 	<key>SUAutomaticallyUpdate</key>
 	<false/>
 	<key>SUEnableAutomaticChecks</key>
