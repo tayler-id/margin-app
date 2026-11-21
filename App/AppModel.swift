@@ -768,6 +768,135 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return AICompletion(text: InlineCompletion.trimmed(reply, after: text))
     }
 
+    // MARK: Shortcuts and Spotlight (M41.13)
+
+    /// What Spotlight is told as notes come and go. AppDelegate points it at Spotlight, and tests record it.
+    var spotlight: (_ added: [NoteMeta], _ removed: [NoteID]) async -> Void = { _, _ in }
+    /// What Spotlight was last told, each note's title by its id, so a change sends only what moved.
+    private var spotlit: [NoteID: String] = [:]
+
+    private func updateSpotlight() async {
+        let now = Dictionary(notes.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let added = notes.filter { spotlit[$0.id] != $0.title }
+        let removed = spotlit.keys.filter { now[$0] == nil }
+        spotlit = now
+        guard !added.isEmpty || !removed.isEmpty else { return }
+        await spotlight(added, removed)
+    }
+
+    private static let noFolder = "Margin has no notes folder yet. Open Margin and choose one."
+
+    /// New Note: a note at the top of the notes folder, named from `title` and holding `text`. It does not open.
+    func newNote(title: String, text: String) async throws -> NoteMeta {
+        guard let store else { throw IntentProblem(Self.noFolder) }
+        let id: NoteID
+        do {
+            id = try await store.create(title: title, text: text)
+        } catch {
+            throw IntentProblem("Margin could not create \"\(title)\". \(error.localizedDescription)")
+        }
+        await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
+        guard let meta = notes.first(where: { $0.id == id }) else { throw IntentProblem("Margin wrote \(id.relativePath) and could not list it.") }
+        return meta
+    }
+
+    /// Append to Note, through the store as typing writes. The open note's unsaved text is saved
+    /// first, and the page then gets the note with the text at its end.
+    func append(_ text: String, to id: NoteID) async throws {
+        guard let store else { throw IntentProblem(Self.noFolder) }
+        await flush()
+        guard let note = try? await store.peek(id) else { throw IntentProblem("Margin could not read \(id.relativePath).") }
+        if let reason = note.readOnlyReason { throw IntentProblem(reason) }
+        let written: AcrossUndo?
+        do {
+            written = try await store.change(id, to: Self.appended(text, to: note.text), ifStill: note.diskDigest)
+        } catch {
+            throw IntentProblem("Margin could not write \(id.relativePath).")
+        }
+        guard written != nil else { throw IntentProblem("\(id.relativePath) changed on disk just then, so Margin left it alone.") }
+        await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
+    }
+
+    /// The text on a line of its own after the note's last line, ending as the note's lines end.
+    static func appended(_ text: String, to note: String) -> String {
+        let newline = note.contains("\r\n") ? "\r\n" : "\n"
+        let line = text.hasSuffix("\n") ? text : text + newline
+        return note.isEmpty || note.hasSuffix("\n") ? note + line : note + newline + line
+    }
+
+    /// Find Notes: the notes that hold the words, as the search field finds them.
+    func findNotes(_ words: String) async -> [NoteMeta] {
+        let trimmed = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+        return await index.searchReporting(trimmed).notes
+    }
+
+    func notes(with ids: [NoteID]) -> [NoteMeta] {
+        let byID = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }
+    }
+
+    /// The notes a Shortcuts picker offers first.
+    func recentNotes() -> [NoteMeta] {
+        Array(Self.newestFirst(notes).prefix(20))
+    }
+
+    func openFromShortcut(_ id: NoteID) async throws {
+        guard notes.contains(where: { $0.id == id }) else { throw IntentProblem("Margin could not find \(id.relativePath).") }
+        await open(id)
+    }
+
+    /// Ask About Notes: the passages Ask About Notes finds, under the folder's rules, answered by the
+    /// provider Settings chooses, with each claim citing its note. Nothing goes with AI off.
+    func askAboutNotes(_ question: String) async throws -> String {
+        guard settings.aiChoice != .off, let provider = aiProvider() else { throw IntentProblem("AI is off in Settings.") }
+        if let reason = await provider.availability() { throw IntentProblem(reason.sentence) }
+        let found = await askNotes(question)
+        guard let first = found.passages.first else { return "No note AI may read holds the words of that question." }
+        let text = found.passages.map { "Note: \($0.id.relativePath)\n" + ($0.heading.map { "Heading: \($0)\n" } ?? "") + $0.text }.joined(separator: "\n\n")
+        guard var request = AICommand.request(for: AIRun(run: 0, command: "ai.ask", scope: .note, text: text, detail: question, note: first.id)) else {
+            throw IntentProblem("Ask About Notes needs a question.")
+        }
+        switch await aiPreparation(for: first.id) {
+        case .refused(let reason): throw IntentProblem(reason)
+        case .ready(let context): request.context = context
+        }
+        var reply = ""
+        var finish = AIFinish.failed("The reply stopped partway.")
+        var usage: AIUsage?
+        do {
+            for try await event in provider.stream(request) {
+                switch event {
+                case .text(let piece): reply += piece
+                case .finished(let ended, let counted):
+                    finish = ended
+                    usage = counted
+                }
+            }
+        } catch {
+            finish = .failed(error.localizedDescription)
+        }
+        let model = settings.aiChoice == .claude ? settings.claudeModel : nil
+        let kind: AIFinishKind = switch finish {
+        case .done: .done
+        case .cancelled: .cancelled
+        case .length: .length
+        case .refused: .refused
+        case .failed: .failed
+        }
+        aiLog.append(AILogEntry(
+            time: aiNow().formatted(.iso8601), provider: settings.aiChoice.rawValue, model: model?.rawValue, scope: .note,
+            input: usage?.input ?? 0, output: usage?.output ?? 0, cacheRead: usage?.cacheRead ?? 0, cacheWrite: usage?.cacheWrite ?? 0,
+            cost: model.flatMap { model in usage.map { (AIPrices.cost($0, model: model) * 100_000).rounded() / 100_000 } }, finish: kind
+        ))
+        switch finish {
+        case .done: return reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .cancelled: throw IntentProblem("Ask About Notes stopped.")
+        case .length: throw IntentProblem("The answer was cut off.")
+        case .refused(let reason), .failed(let reason): throw IntentProblem(reason)
+        }
+    }
+
     /// The speech models Transcribe Audio… needs, which tests replace (M41.8).
     var speechModels = SpeechModels.system
 
@@ -2878,6 +3007,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private func notesChanged() async {
         _ = try? await editor.send(.notesChanged)
         await sendBacklinks()
+        await updateSpotlight()
     }
 
     /// The notes opened this session, for ⌘[ and ⌘] (M16.5).
@@ -3339,6 +3469,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             stopWaitingForDownload()
             await open(pending)
         }
+        // The list holds what came and went only now, after notesChanged told the page (M41.13).
+        await updateSpotlight()
         await search(query)
     }
 

@@ -109,6 +109,18 @@ Start the search with `#` to search headings alone, across every note. Margin li
 
 Start the search with `?` to search by meaning instead of by words. This needs Find by meaning turned on. See [AI across notes](ai-across-notes.md#search-by-meaning).
 
+## Use Shortcuts and Spotlight
+
+Margin offers five actions to the Shortcuts app and to Spotlight, with no setup:
+
+- **New Note** makes a note at the top of the notes folder with a title and text, and leaves the note you have open alone.
+- **Append to Note** adds text on a line of its own at the end of a note. If the note is open with changes you have not saved, Margin saves them first and adds the text after them.
+- **Find Notes** finds the notes that hold some words, as the search field does.
+- **Open Note** opens a note in the panel.
+- **Ask About Notes** answers a question from your notes with AI, as [Ask About Notes](ai-across-notes.md#ask-about-your-notes) does, and needs AI turned on.
+
+Spotlight also lists your notes by title. It holds each note's title and path, not its text.
+
 ## See also
 
 - [Find and replace](find-and-replace.md), to find text inside a note, or replace it across notes

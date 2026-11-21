@@ -285,7 +285,16 @@ import OSLog
         #endif
     }
 
+    /// M41.13: Shortcuts and Spotlight reach the running notes folder, and Spotlight holds each
+    /// note's title and path. Set before the folder loads, so its first list reaches Spotlight.
+    private func connectShortcuts() {
+        IntentNotes.model = model
+        IntentNotes.showPanel = { [weak self] in self?.panel.show() }
+        model.spotlight = { added, removed in await SpotlightNotes.update(added: added, removed: removed) }
+    }
+
     private func startModel() {
+        connectShortcuts()
         panel.onClosedOverPalette = { [editor] in Task { _ = try? await editor.send(.closePalette) } }
         editor.onPaletteClosed = { [panel, weak editor] closed in
             panel.paletteClosed(restore: closed.ran != .page)
