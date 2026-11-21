@@ -5,7 +5,7 @@ import { Compartment, EditorSelection, EditorState, StateEffect, type Text, Tran
 import { autocompletion } from "@codemirror/autocomplete";
 import { EditorView, drawSelection, keymap, lineNumbers, placeholder } from "@codemirror/view";
 import { connect, post } from "./bridge/client";
-import { type AuthorshipSpan, type RenderedDiagram, decodeMacroSaved, decodeTextRecognized, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, type AIPrepared, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
+import { type AuthorshipSpan, type RenderedDiagram, decodeMacroSaved, decodeTextRecognized, decodeImageToDescribe, decodeImageDescribed, decodeAcrossNotes, decodeNotePeek, decodeSectionMoved, decodeAcrossResult, type AIPrepared, decodeAIPrepared, decodeAskNotes, decodeQueryReply, decodeQueryTarget, decodeSchemaReply, decodeBaseRows, decodeNoteRead, decodeNoteWritten, type BaseRows, decodeDependsRows, decodeClipboardResult, decodeHeadingRenamed, decodeSchemaNameRenamed, decodeNoteListResult, decodePasteImageResult, decodeSaveResult, type EditorSettings, type NativeToWeb, type Profile, type SaveResult, type TextDirection } from "./bridge/protocol";
 import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
@@ -24,6 +24,7 @@ import { countInSlices } from "./editor/counts";
 import { flavorList } from "./editor/flavor-list";
 import { connectImageText } from "./editor/image-text";
 import { connectRecognize } from "./editor/recognize";
+import { connectDescribeImage } from "./editor/describe-image";
 import { lineEnds } from "./editor/line-ends";
 import { openOutline, outlineInNote } from "./editor/outline";
 import { HeadingPathBar, headingPath } from "./editor/breadcrumbs";
@@ -251,6 +252,12 @@ connectSlides({
 });
 connectImageText({ notice: (text) => showToast(text) });
 connectRecognize({ read: async (path) => decodeTextRecognized(await post({ type: "recognizeText", id: current.id, path })), notice: (text) => showToast(text) });
+connectDescribeImage({
+  claude: claudeState,
+  plan: async (path) => decodeImageToDescribe(await post({ type: "imageToDescribe", id: current.id, path })),
+  describe: async (path) => decodeImageDescribed(await post({ type: "describeImage", id: current.id, path })),
+  notice: (text) => showToast(text),
+});
 connectRichPaste({ notice: (text) => showToast(text) });
 connectSectionLevels({ notice: (text) => showToast(text) });
 connectSchemaNames({ notice: (text) => showToast(text) });

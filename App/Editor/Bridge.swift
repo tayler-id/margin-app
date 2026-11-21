@@ -258,7 +258,7 @@ struct ResolvedKeys: Codable, Equatable, Sendable {
     var textSystem: [TextSystemLoss]
 }
 
-enum AIScopeKind: String, Codable, Sendable { case selection, section, note }
+enum AIScopeKind: String, Codable, Sendable { case selection, section, note, image }
 
 /// The page asks for a run. `detail` is what a command asked the user, such as the language.
 struct AIRun: Codable, Equatable, Sendable {
@@ -869,6 +869,27 @@ struct RecognizeTextRequest: Codable, Equatable, Sendable {
     var path: String
 }
 
+/// Describe Image (M41.7): the image the note links at the caret, by the path the link names.
+struct ImageRequest: Codable, Equatable, Sendable {
+    var id: NoteID
+    var path: String
+}
+
+/// What the Send bar names before Describe Image sends the image, or why it cannot go.
+struct ImageToDescribe: Codable, Equatable, Sendable {
+    var name: String?
+    var bytes: Int?
+    var tokens: Int?
+    var problem: String?
+}
+
+/// Claude's alt text and caption for an image, or why there are none.
+struct ImageDescribed: Codable, Equatable, Sendable {
+    var alt: String?
+    var caption: String?
+    var problem: String?
+}
+
 /// What Recognize Text read, as Markdown, or why it read nothing.
 struct TextRecognized: Codable, Equatable, Sendable {
     var markdown: String?
@@ -1041,6 +1062,8 @@ enum WebToNative: Equatable, Sendable {
     case chatAdd(ChatAdd)
     case chatSave(ChatSave)
     case recognizeText(RecognizeTextRequest)
+    case imageToDescribe(ImageRequest)
+    case describeImage(ImageRequest)
     case listSnapshots(ListSnapshots)
     case readEditorConfigs(ReadEditorConfigs)
     case readProjectFile(ReadProjectFile)
@@ -1523,6 +1546,8 @@ extension WebToNative: Codable {
         case "chatAdd": self = .chatAdd(try decodeStrict(ChatAdd.self, from: decoder, envelope: ["type"]))
         case "chatSave": self = .chatSave(try decodeStrict(ChatSave.self, from: decoder, envelope: ["type"]))
         case "recognizeText": self = .recognizeText(try decodeStrict(RecognizeTextRequest.self, from: decoder, envelope: ["type"]))
+        case "imageToDescribe": self = .imageToDescribe(try decodeStrict(ImageRequest.self, from: decoder, envelope: ["type"]))
+        case "describeImage": self = .describeImage(try decodeStrict(ImageRequest.self, from: decoder, envelope: ["type"]))
         case "listSnapshots": self = .listSnapshots(try decodeStrict(ListSnapshots.self, from: decoder, envelope: ["type"]))
         case "readEditorConfigs": self = .readEditorConfigs(try decodeStrict(ReadEditorConfigs.self, from: decoder, envelope: ["type"]))
         case "readProjectFile": self = .readProjectFile(try decodeStrict(ReadProjectFile.self, from: decoder, envelope: ["type"]))
@@ -1607,6 +1632,8 @@ extension WebToNative: Codable {
         case .chatAdd: "chatAdd"
         case .chatSave: "chatSave"
         case .recognizeText: "recognizeText"
+        case .imageToDescribe: "imageToDescribe"
+        case .describeImage: "describeImage"
         case .listSnapshots: "listSnapshots"
         case .readEditorConfigs: "readEditorConfigs"
         case .readProjectFile: "readProjectFile"
@@ -1670,6 +1697,7 @@ extension WebToNative: Codable {
         case .chatAdd(let payload): try payload.encode(to: encoder)
         case .chatSave(let payload): try payload.encode(to: encoder)
         case .recognizeText(let payload): try payload.encode(to: encoder)
+        case .imageToDescribe(let payload), .describeImage(let payload): try payload.encode(to: encoder)
         case .listSnapshots(let payload): try payload.encode(to: encoder)
         case .readEditorConfigs(let payload): try payload.encode(to: encoder)
         case .readProjectFile(let payload): try payload.encode(to: encoder)

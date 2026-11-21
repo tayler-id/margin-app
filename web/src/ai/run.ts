@@ -11,6 +11,7 @@ import { addedDetails, filledChanges, maskProtected, onlyProtected, reshapedChan
 import { author, closeProposalIn, connectCancel, endProposal, money, openProposal, proposalOf, stopRun } from "./proposal";
 import { type ChoiceWords, chooseFrom, chooseNote, showChecks, showDepends, showFindings } from "./review";
 import { type AIScope, blockScope, scopeOf, wideScope } from "./scope";
+import { describeImage } from "../editor/describe-image";
 
 export interface AIHost {
   post(message: WebToNative): void;
@@ -267,6 +268,7 @@ export function runAI(view: EditorView, command: string): void {
   else if (command === "ai.draftFromTemplate") draftFromTemplate(view, current);
   else if (command === "ai.reviewProposals") openProposals();
   else if (command === "ai.chat") openChat();
+  else if (command === "ai.describeImage") describeImage(view);
   else if (command === "ai.ask") current.ask(question ?? "", (detail) => openAsk({ ...acrossHost(current), read: (text: string) => current.askRead(text), open: (target) => current.showNote(target) }, detail));
   else if (command === "ai.across") current.ask(question ?? "", (detail) => openAcross(acrossHost(current), detail));
   else if (question === undefined) void start(view, command);

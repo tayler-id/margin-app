@@ -47,7 +47,7 @@ struct AIContextNote: Sendable, Equatable {
 
 /// The JSON a reply must be, for a command that lists rather than writes.
 enum AIFormat: Sendable, Equatable {
-    case findings, checks
+    case findings, checks, imageText
 
     private static func strict(_ properties: [String: Any], required: [String]) -> [String: Any] {
         ["type": "object", "properties": properties, "required": required, "additionalProperties": false]
@@ -55,6 +55,7 @@ enum AIFormat: Sendable, Equatable {
 
     var schema: [String: Any] {
         let text: [String: Any] = ["type": "string"]
+        if self == .imageText { return Self.strict(["alt": text, "caption": text], required: ["alt", "caption"]) }
         if self == .checks {
             let item = Self.strict(
                 ["item": text, "status": ["type": "string", "enum": ["pass", "fail", "cannotTell"]], "quote": text, "explanation": text],
@@ -74,6 +75,12 @@ enum AIFormat: Sendable, Equatable {
     }
 }
 
+/// An image that goes with a run, as Claude reads one (M41.7).
+struct AIImage: Sendable, Equatable {
+    let mediaType: String
+    let data: Data
+}
+
 struct AIRequest: Sendable, Equatable {
     let instructions: String
     var context: [AIContextNote]
@@ -82,6 +89,7 @@ struct AIRequest: Sendable, Equatable {
     var format: AIFormat?
     /// A chat's earlier turns, oldest first, which go before this one (M41.3).
     var history: [ChatTurn] = []
+    var images: [AIImage] = []
 }
 
 protocol AIProvider: Sendable {

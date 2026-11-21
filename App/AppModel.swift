@@ -714,6 +714,109 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Export… as Tagged PDF (M24.595): the open note read by the page into a block list with its
     /// template's styles, drawn by native with tags, and the header, footer, cover and margin the PDF
     /// export uses. `title` is the one Export… named the file for, which `${title}` reads.
+    /// Describe Image's provider, log and clock, which AppDelegate sets and tests replace (M41.7).
+    var aiProvider: () -> (any AIProvider)? = { nil }
+    var aiLog = AILog(file: nil)
+    var aiNow: () -> Date = Date.init
+
+    /// What Describe Image's Send bar names: the image's file, its bytes and the visual tokens
+    /// Claude reads it as, or why it cannot go (M41.7).
+    func imageToDescribe(note id: NoteID, path: String) async -> ImageToDescribe {
+        switch await imageForClaude(note: id, path: path) {
+        case .failure(let refusal): ImageToDescribe(problem: refusal.reason)
+        case .success(let found): ImageToDescribe(name: found.name, bytes: found.image.data.count, tokens: ImageDescription.tokens(width: found.width, height: found.height))
+        }
+    }
+
+    /// Describe Image: the image goes to Claude with the alt text and caption's format, checked again
+    /// as the Send bar's was, and the run goes in the AI log with its counts and no words.
+    func describeImage(note id: NoteID, path: String) async -> ImageDescribed {
+        let found: FoundImage
+        switch await imageForClaude(note: id, path: path) {
+        case .failure(let refusal): return ImageDescribed(problem: refusal.reason)
+        case .success(let image): found = image
+        }
+        guard let provider = aiProvider() else { return ImageDescribed(problem: Self.needsClaude) }
+        if let reason = await provider.availability() { return ImageDescribed(problem: reason.sentence) }
+        var reply = ""
+        var finish = AIFinish.failed("The reply stopped partway.")
+        var usage: AIUsage?
+        do {
+            for try await event in provider.stream(ImageDescription.request(for: found.image)) {
+                switch event {
+                case .text(let text): reply += text
+                case .finished(let ended, let counted):
+                    finish = ended
+                    usage = counted
+                }
+            }
+        } catch {
+            finish = .failed(error.localizedDescription)
+        }
+        let model = settings.claudeModel
+        let kind: AIFinishKind = switch finish {
+        case .done: .done
+        case .cancelled: .cancelled
+        case .length: .length
+        case .refused: .refused
+        case .failed: .failed
+        }
+        aiLog.append(AILogEntry(
+            time: aiNow().formatted(.iso8601), provider: AIChoice.claude.rawValue, model: model.rawValue, scope: .image,
+            input: usage?.input ?? 0, output: usage?.output ?? 0, cacheRead: usage?.cacheRead ?? 0, cacheWrite: usage?.cacheWrite ?? 0,
+            cost: usage.map { (AIPrices.cost($0, model: model) * 100_000).rounded() / 100_000 }, finish: kind
+        ))
+        switch finish {
+        case .done:
+            guard let text = ImageDescription.read(reply) else { return ImageDescribed(problem: "Claude's reply was not an alt text and a caption.") }
+            return ImageDescribed(alt: text.alt, caption: text.caption)
+        case .cancelled: return ImageDescribed(problem: "Describe Image stopped.")
+        case .length: return ImageDescribed(problem: "Claude's reply was cut off.")
+        case .refused(let reason), .failed(let reason): return ImageDescribed(problem: reason)
+        }
+    }
+
+    static let needsClaude = "Describe Image needs Claude. Choose Claude in Settings, AI."
+
+    struct FoundImage {
+        var name: String
+        var image: AIImage
+        var width: Int
+        var height: Int
+    }
+
+    struct ImageRefusal: Error {
+        var reason: String
+    }
+
+    /// The image a note links, by the path the link names, when it may go to Claude: Claude is
+    /// chosen, the note's AI rules allow it, and the file is in the notes folder, here from iCloud,
+    /// of a kind Claude reads, and within its bytes and sides.
+    private func imageForClaude(note id: NoteID, path: String) async -> Result<FoundImage, ImageRefusal> {
+        let refuse = { (reason: String) in Result<FoundImage, ImageRefusal>.failure(ImageRefusal(reason: reason)) }
+        guard settings.aiChoice == .claude else { return refuse(Self.needsClaude) }
+        guard let store, notes.contains(where: { $0.id == id }) else { return refuse("Margin could not find that note.") }
+        if case .refused(let reason) = await aiPreparation(for: id) { return refuse(reason) }
+        let named = path.removingPercentEncoding ?? path
+        let file = store.root.appendingPathComponent(id.relativePath).deletingLastPathComponent().appendingPathComponent(named).standardizedFileURL
+        let root = store.root.standardizedFileURL.resolvingSymlinksInPath().path
+        guard file.resolvingSymlinksInPath().path.hasPrefix(root + "/") else { return refuse("Describe Image sends only images in the notes folder.") }
+        guard FileManager.default.fileExists(atPath: file.path) else { return refuse("Margin has no file at \(named).") }
+        let name = file.lastPathComponent
+        guard ICloudFile(isDataless: isDataless, startDownload: startDownload).isHere(file) else { return refuse("\(name) is still downloading from iCloud.") }
+        let size = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? Int ?? 0
+        guard size <= ImageDescription.largest else { return refuse("\(name) is larger than 7.5 MB, the most Margin can send to Claude.") }
+        guard let data = try? Data(contentsOf: file) else { return refuse("Margin could not read \(name).") }
+        guard let kind = ImageDescription.mediaType(data) else { return refuse("Describe Image sends PNG, JPEG, GIF and WebP images.") }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int else {
+            return refuse("Margin could not read \(name) as an image.")
+        }
+        guard width <= ImageDescription.side, height <= ImageDescription.side else { return refuse("\(name) is larger than the 8000 by 8000 pixels Claude takes.") }
+        return .success(FoundImage(name: name, image: AIImage(mediaType: kind, data: data), width: width, height: height))
+    }
+
     func noteTaggedPDF(title: String) async throws -> Data {
         guard let store, let id = openNote else { throw ExportError.nothingOpen }
         let marks = await pageMarks(for: id, title: title)

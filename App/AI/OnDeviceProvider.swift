@@ -69,6 +69,9 @@ extension OnDeviceBackend {
             case .checks:
                 let reply = try await session.respond(to: prompt, generating: AIChecks.self)
                 return String(decoding: try JSONEncoder().encode(reply.content), as: UTF8.self)
+            case .imageText:
+                // The on-device model reads no images on macOS 26, so Describe Image runs only on Claude (M41.7).
+                throw CocoaError(.featureUnsupported)
             }
         }
     )

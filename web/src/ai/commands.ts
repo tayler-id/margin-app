@@ -29,6 +29,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("checkAgainst", "Check Against…"),
   row("ask", "Ask About Notes…"),
   row("chat", "Ask in Chat"),
+  row("describeImage", "Describe Image"),
   row("needsReview", "Notes Needing Review"),
   row("reviewProposals", "Review Agent Proposals"),
   row("across", "Change Across Notes…"),

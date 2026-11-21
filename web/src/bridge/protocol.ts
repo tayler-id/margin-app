@@ -352,6 +352,9 @@ export type WebToNative =
   | { type: "chatSave"; chat: string }
   /** Recognize Text (M41.6): the image or PDF the note links at the caret, by the path its link names. */
   | { type: "recognizeText"; id: NoteId; path: string }
+  /** Describe Image (M41.7): what the Send bar names for the image the note links at the caret, and its alt text and caption from Claude. */
+  | { type: "imageToDescribe"; id: NoteId; path: string }
+  | { type: "describeImage"; id: NoteId; path: string }
   /** Answered with the newest chats, and one chat's turns. */
   | { type: "chatList" }
   | { type: "chatOpen"; chat: string }
@@ -882,6 +885,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "chatSave":
       return r.done({ type, chat: r.string("chat") });
     case "recognizeText":
+    case "imageToDescribe":
+    case "describeImage":
       return r.done({ type, id: r.string("id"), path: r.string("path") });
     case "chatList":
       return r.done({ type });
@@ -1554,6 +1559,24 @@ export function decodeTextRecognized(json: unknown): TextRecognized {
   if (!isFields(json)) throw new BridgeError("recognizeText reply must be an object");
   const r = new Reader(json, "recognizeText reply");
   return r.has("problem") ? r.done({ problem: r.string("problem") }) : r.done({ markdown: r.string("markdown") });
+}
+
+/** The reply to imageToDescribe (M41.7): the image's file, its bytes and the visual tokens Claude reads it as, or why it cannot go. */
+export type ImageToDescribe = { name: string; bytes: number; tokens: number } | { problem: string };
+
+export function decodeImageToDescribe(json: unknown): ImageToDescribe {
+  if (!isFields(json)) throw new BridgeError("imageToDescribe reply must be an object");
+  const r = new Reader(json, "imageToDescribe reply");
+  return r.has("problem") ? r.done({ problem: r.string("problem") }) : r.done({ name: r.string("name"), bytes: r.number("bytes"), tokens: r.number("tokens") });
+}
+
+/** The reply to describeImage (M41.7): Claude's alt text and caption, or why there are none. */
+export type ImageDescribed = { alt: string; caption: string } | { problem: string };
+
+export function decodeImageDescribed(json: unknown): ImageDescribed {
+  if (!isFields(json)) throw new BridgeError("describeImage reply must be an object");
+  const r = new Reader(json, "describeImage reply");
+  return r.has("problem") ? r.done({ problem: r.string("problem") }) : r.done({ alt: r.string("alt"), caption: r.string("caption") });
 }
 
 /** The reply to chatSave (M41.5): the note the chat became, or why there is none. */

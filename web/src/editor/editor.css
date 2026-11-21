@@ -1841,6 +1841,30 @@ body {
   width: min(440px, 100%);
 }
 
+/* Describe Image's bar, as the chat's: what goes to Claude, then Send (M41.7). */
+.image-describe {
+  margin: 4px 20px 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--sheet-surface);
+}
+
+.image-describe-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.image-describe-text {
+  margin: 4px 0 8px;
+  color: var(--label);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .image-text-body {
   display: flex;
   flex-direction: column;

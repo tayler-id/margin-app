@@ -44,6 +44,17 @@ If the caret is not on an image with a path, Margin says "Put the caret on an im
 
 To number figures, such as "Figure 1", see [Read the preview](preview.md#number-figures-equations-and-tables).
 
+## Describe an image with Claude
+
+With Claude chosen in Settings, AI, Claude can write an image's alt text and caption.
+
+1. Put the caret on the image.
+2. Press ⌘J and choose Describe Image.
+3. The Alt text and caption sheet opens with a bar that names the image, its size and what it should cost. Click Send or press ⌘↩ to send the image to Claude.
+4. Claude's alt text and caption fill the fields. Change them as you like, then click Save, or click Cancel to leave the image as it was.
+
+Nothing leaves your Mac before you click Send. The on-device model reads no images, so with it chosen Margin says "Describe Image needs Claude." Margin sends PNG, JPEG, GIF and WebP images from your notes folder, up to 7.5 MB and 8000 pixels a side. A note with `ai: false`, or in a folder `.margin/ai.json` keeps out of AI, sends nothing. Each run goes in the [AI log](ai.md#check-the-ai-log) with its counts and no words.
+
 ## Read the text in an image or a scanned PDF
 
 Recognize Text reads the words in an image, or in each page of a PDF your note links, on your Mac. Nothing leaves it, and it needs no AI setting.

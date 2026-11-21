@@ -376,6 +376,30 @@ final class BridgeStrictTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(reply as? [String: Any])["markdown"] as? String, "- Check the lamps")
     }
 
+    /// Describe Image (M41.7): each of its two messages reaches its own handler with the note and path, and the answer goes back as it is.
+    func testDescribeImageHandsTheNoteAndPathToTheApp() async throws {
+        let host = host()
+        var planned: [ImageRequest] = []
+        var described: [ImageRequest] = []
+        host.onImageToDescribe = { request in
+            planned.append(request)
+            return ImageToDescribe(name: "lamp.png", bytes: 48213, tokens: 20)
+        }
+        host.onDescribeImage = { request in
+            described.append(request)
+            return ImageDescribed(alt: "A brass lamp", caption: "The north lamp")
+        }
+        let (plan, planError) = await host.receive(["type": "imageToDescribe", "id": "Trip/Pier.md", "path": "lamp.png"])
+        XCTAssertNil(planError)
+        XCTAssertEqual(planned, [ImageRequest(id: NoteID(relativePath: "Trip/Pier.md"), path: "lamp.png")])
+        XCTAssertEqual(described, [])
+        XCTAssertEqual(try XCTUnwrap(plan as? [String: Any])["tokens"] as? Int, 20)
+        let (reply, error) = await host.receive(["type": "describeImage", "id": "Trip/Pier.md", "path": "lamp.png"])
+        XCTAssertNil(error)
+        XCTAssertEqual(described, [ImageRequest(id: NoteID(relativePath: "Trip/Pier.md"), path: "lamp.png")])
+        XCTAssertEqual(try XCTUnwrap(reply as? [String: Any])["alt"] as? String, "A brass lamp")
+    }
+
     /// A snippet that prints `$CLIPBOARD` asks for it (M18.3). No test here reads the Mac's own clipboard.
     func testReadClipboardAnswersWithTheTextTheAppGives() async throws {
         let host = host()

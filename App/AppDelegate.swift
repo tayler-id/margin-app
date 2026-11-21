@@ -1068,6 +1068,10 @@ import OSLog
         editor.onChatOpen = { id in ChatOpened(turns: UUID(uuidString: id).flatMap { try? chatStore.load($0) }?.turns ?? []) }
         editor.onChatAdd = { [model] add in ChatAdded(rows: await model.chatAdditions(add.paths).rows) }
         editor.onRecognizeText = { [model] request in await model.recognizeText(note: request.id, path: request.path) }
+        model.aiProvider = { [ai] in ai.provider() }
+        model.aiLog = AILog(file: aiLogFile)
+        editor.onImageToDescribe = { [model] request in await model.imageToDescribe(note: request.id, path: request.path) }
+        editor.onDescribeImage = { [model] request in await model.describeImage(note: request.id, path: request.path) }
         editor.onChatSave = { [model] id in await model.saveChat(UUID(uuidString: id).flatMap { try? chatStore.load($0) }) }
         editor.onAICancel = { cancel in Task { await runner.cancel(cancel) } }
         window.onAIChange = { [weak self] choice in

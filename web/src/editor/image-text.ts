@@ -15,6 +15,8 @@ export interface ImageText {
 interface Parts extends ImageText {
   altFrom: number;
   altTo: number;
+  /** The path as written, angle brackets taken off. */
+  path: string;
   /** Where the path ends and where the closing bracket is. A title, when there is one, is between them. */
   pathTo: number;
   close: number;
@@ -46,6 +48,7 @@ function partsAt(state: EditorState): Parts | null {
         caption: title ? unescaped(state.sliceDoc(title.from + 1, title.to - 1)) : "",
         altFrom: open.to,
         altTo: shut.from,
+        path: state.sliceDoc(path.from, path.to).replace(/^<(.*)>$/, "$1"),
         pathTo: path.to,
         close: close.from,
       });
@@ -60,6 +63,9 @@ export function imageAt(state: EditorState): ImageText | null {
   const parts = partsAt(state);
   return parts && { from: parts.from, to: parts.to, alt: parts.alt, caption: parts.caption };
 }
+
+/** The path of the image `imageAt` finds, as its link writes it (M41.7). */
+export const imagePathAt = (state: EditorState): string | null => partsAt(state)?.path ?? null;
 
 /**
  * What gives the image at the caret a new alt text and caption. The alt text's brackets and the
@@ -93,6 +99,12 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className: strin
   return node;
 }
 
+/** What Describe Image adds to the sheet: the bar's words, and what Send does (M41.7). */
+export interface DescribeStep {
+  sentence: string;
+  send(): Promise<{ alt: string; caption: string } | { problem: string }>;
+}
+
 /**
  * Alt text and caption… (M24.12): a sheet with the two as fields, for the image the caret is in or
  * the one image on its line. Save, or Return in a field, writes both as one change. Esc and Cancel
@@ -105,6 +117,16 @@ export const editImageText: Command = (view: EditorView) => {
     notice("Put the caret on an image that has a path.");
     return true;
   }
+  openImageSheet(view, image);
+  return true;
+};
+
+/**
+ * The Alt text and caption sheet for `image`. With Describe Image's step, a bar above the fields says
+ * what goes to Claude, and Send fills the fields from the reply for the user to save or cancel, or
+ * shows why there is none (M41.7). Nothing leaves before Send.
+ */
+export function openImageSheet(view: EditorView, image: ImageText, describe?: DescribeStep): void {
   const backdrop = element("div", "sheet-backdrop");
   const sheet = element("form", "sheet image-text-sheet");
   sheet.setAttribute("role", "dialog");
@@ -131,6 +153,34 @@ export const editImageText: Command = (view: EditorView) => {
   footer.append(cancel, save);
   sheet.append(header, body, footer);
   backdrop.append(sheet);
+  const send = describe && element("button", "sheet-done", "Send");
+  if (describe && send) {
+    const bar = element("div", "image-describe");
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Before this leaves your Mac");
+    const words = element("p", "image-describe-text", describe.sentence);
+    send.type = "button";
+    send.title = "Send ⌘↩";
+    bar.append(element("div", "image-describe-kicker", "Before this leaves your Mac"), words, send);
+    body.before(bar);
+    send.addEventListener("click", () => {
+      send.remove();
+      words.textContent = "Claude is describing the image.";
+      void describe.send().then((reply) => {
+        // The sheet may have been saved or cancelled while Claude wrote.
+        if (!backdrop.isConnected) return;
+        if ("problem" in reply) {
+          words.textContent = reply.problem;
+          return;
+        }
+        alt.value = reply.alt;
+        caption.value = reply.caption;
+        bar.remove();
+        alt.focus();
+        alt.select();
+      });
+    });
+  }
 
   const finish = (): void => {
     window.removeEventListener("keydown", onKey, true);
@@ -138,6 +188,11 @@ export const editImageText: Command = (view: EditorView) => {
     view.focus();
   };
   const onKey = (event: KeyboardEvent): void => {
+    if (event.key === "Enter" && event.metaKey && send?.isConnected) {
+      event.preventDefault();
+      send.click();
+      return;
+    }
     if (event.key !== "Escape") return;
     event.preventDefault();
     finish();
@@ -153,7 +208,10 @@ export const editImageText: Command = (view: EditorView) => {
   });
   window.addEventListener("keydown", onKey, true);
   document.body.append(backdrop);
-  alt.focus();
-  alt.select();
-  return true;
-};
+  if (send) {
+    send.focus();
+  } else {
+    alt.focus();
+    alt.select();
+  }
+}
