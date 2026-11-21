@@ -15,6 +15,7 @@ struct AIPane: View {
                     Text("OpenAI").tag(AIChoice.openAI)
                     Text("Gemini").tag(AIChoice.gemini)
                     Text("OpenRouter").tag(AIChoice.openRouter)
+                    Text("Local").tag(AIChoice.local)
                 }
                 .accessibilityIdentifier("AIChoice")
                 if let sentence = model.aiSentence {
@@ -42,6 +43,25 @@ struct AIPane: View {
                     LabeledContent("What each run sent") {
                         Button("Show AI Log") { model.showAILog() }
                             .accessibilityIdentifier("ShowAILog")
+                    }
+                }
+            }
+            if model.ai == .local {
+                Section("Local") {
+                    Picker("Server", selection: Binding(get: { model.localServer }, set: { model.setLocalServer($0) })) {
+                        ForEach(LocalServer.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
+                    .accessibilityIdentifier("LocalServer")
+                    TextField("Port", value: Binding(get: { model.localPort }, set: { model.setLocalPort($0) }), format: .number.grouping(.never))
+                        .accessibilityIdentifier("LocalPort")
+                    if model.hostedModels.isEmpty {
+                        Text("No models yet. Start \(model.localServer.name) and download a model in it.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Picker("Model", selection: Binding(get: { model.hostedModel }, set: { model.setHostedModel($0) })) {
+                            ForEach(model.hostedModels, id: \.self) { Text($0).tag($0) }
+                        }
+                        .accessibilityIdentifier("LocalModel")
                     }
                 }
             }

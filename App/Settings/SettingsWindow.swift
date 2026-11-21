@@ -11,6 +11,9 @@ import SwiftUI
     /// The hosted provider's model and the ones Settings offers, from `/models` and the dated table (M41.15).
     private(set) var hostedModel = ""
     private(set) var hostedModels: [String] = []
+    /// The model server on this Mac and its port (M41.18).
+    private(set) var localServer = LocalServer.ollama
+    private(set) var localPort = LocalServer.ollama.defaultPort
     private(set) var hasAIKey = false
     private(set) var semanticSearch = false
     /// Complete as I Type (M41.11).
@@ -20,6 +23,8 @@ import SwiftUI
     @ObservationIgnored var onAIChange: (AIChoice) -> Void = { _ in }
     @ObservationIgnored var onClaudeModelChange: (ClaudeModel) -> Void = { _ in }
     @ObservationIgnored var onHostedModelChange: (String) -> Void = { _ in }
+    @ObservationIgnored var onLocalServerChange: (LocalServer) -> Void = { _ in }
+    @ObservationIgnored var onLocalPortChange: (Int) -> Void = { _ in }
     @ObservationIgnored var onSaveKey: (String) -> Void = { _ in }
     @ObservationIgnored var onRemoveKey: () -> Void = {}
     @ObservationIgnored var onShowAILog: () -> Void = {}
@@ -216,6 +221,23 @@ import SwiftUI
     func setHostedModel(_ model: String) {
         hostedModel = model
         onHostedModelChange(model)
+    }
+
+    func show(localServer server: LocalServer, port: Int) {
+        localServer = server
+        localPort = port
+    }
+
+    func setLocalServer(_ server: LocalServer) {
+        localServer = server
+        onLocalServerChange(server)
+    }
+
+    /// A port outside 1 to 65535 is no port, so the field keeps the one it had.
+    func setLocalPort(_ port: Int) {
+        guard (1...65535).contains(port) else { return }
+        localPort = port
+        onLocalPortChange(port)
     }
 
     /// Hands the key straight to native, so this model never holds it.

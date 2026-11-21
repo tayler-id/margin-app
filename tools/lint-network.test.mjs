@@ -29,6 +29,11 @@ test("allows the hosted providers' file to reach api.openai.com and no other hos
 });
 
 // M41.16: and Gemini's, which the owner allowed on 2026-11-20.
+// M41.18: and a model server on this Mac, on the port the user sets.
+test("allows the hosted providers' file to reach localhost", () => {
+  assert.deepEqual(flagged("App/AI/HostedProviders.swift", 'URL(string: "http://localhost:\\(port)/v1")\n'), []);
+});
+
 // M41.17: and OpenRouter's.
 test("allows the hosted providers' file to reach OpenRouter's host", () => {
   assert.deepEqual(flagged("App/AI/HostedProviders.swift", 'case .openRouter: URL(string: "https://openrouter.ai/api/v1")\n'), []);

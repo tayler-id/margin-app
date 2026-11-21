@@ -877,7 +877,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             finish = .failed(error.localizedDescription)
         }
         let model = settings.aiChoice == .claude ? settings.claudeModel : nil
-        let hosted = settings.aiChoice.hosted.map { $0.priced(settings.model(for: $0)) }
+        let hosted = settings.runModel
         let kind: AIFinishKind = switch finish {
         case .done: .done
         case .cancelled: .cancelled

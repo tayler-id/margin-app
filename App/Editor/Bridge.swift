@@ -640,6 +640,8 @@ struct SetAI: Codable, Equatable, Sendable {
         case .off: return SetAI(enabled: false)
         case .onDevice: return SetAI(enabled: true, complete: complete ? true : nil)
         case .claude: return SetAI(enabled: true, claude: AIClaudeState(model: model.rawValue, rates: AIPrices.rates(for: model), pricesDate: AIPrices.date, promptBytes: AICommand.promptBytes))
+        // A local run costs nothing, so the page hears no price, and each run says it stays on this Mac.
+        case .local: return SetAI(enabled: true)
         case .openAI, .gemini, .openRouter:
             guard let service = choice.hosted else { return SetAI(enabled: true) }
             let (chosen, rates) = service.priced(hostedModel)

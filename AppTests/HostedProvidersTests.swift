@@ -202,6 +202,71 @@ final class HostedProvidersTests: XCTestCase {
         XCTAssertEqual(SetAI.state(choice: .openRouter, model: .opus, hostedModel: "openrouter/auto").claude?.model, "anthropic/claude-sonnet-5.5")
     }
 
+    // M41.18: a model server on this Mac, on its own port, with no key.
+    func testLocalRunsOnThisMacWithNoKeyOnItsPort() async throws {
+        let settings = AppSettings(defaults: storage)
+        settings.aiChoice = .local
+        XCTAssertEqual(settings.localServer, .ollama)
+        XCTAssertEqual(settings.localPort, 11434)
+        let transport = Recorder(body: "data: {\"choices\":[{\"delta\":{\"content\":\"Fixed.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+        let ai = AIController(settings: settings, keys: MemoryKeyStore("sk-ant-claude"), hostedKeys: { _ in MemoryKeyStore("other") }, transport: transport)
+        let unchosen = await ai.availabilitySentence()
+        XCTAssertEqual(unchosen, "Start Ollama, then choose a model.")
+        settings.localModel = "llama4:8b"
+        let chosen = await ai.availabilitySentence()
+        XCTAssertEqual(chosen, "Stays on this Mac.")
+        // The log names a local model at no cost.
+        XCTAssertEqual(settings.runModel?.model, "llama4:8b")
+        XCTAssertEqual(settings.runModel?.rates, AIRates(input: 0, output: 0, cacheRead: 0, cacheWrite: 0))
+        var text = ""
+        for try await event in try XCTUnwrap(ai.provider()).stream(AIRequest(instructions: "i", context: [], task: "t", text: "x")) {
+            if case .text(let piece) = event { text += piece }
+        }
+        XCTAssertEqual(text, "Fixed.")
+        let request = try XCTUnwrap(transport.seen.first)
+        XCTAssertEqual(request.url?.absoluteString, "http://localhost:11434/v1/chat/completions")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any])
+        XCTAssertEqual(body["model"] as? String, "llama4:8b")
+        settings.localPort = 11500
+        for try await _ in try XCTUnwrap(ai.provider()).stream(AIRequest(instructions: "i", context: [], task: "t", text: "x")) {}
+        XCTAssertEqual(transport.seen.last?.url?.absoluteString, "http://localhost:11500/v1/chat/completions")
+    }
+
+    /// LM Studio has its own port, which a server change takes until the user sets another.
+    func testLMStudioTakesItsOwnPort() async throws {
+        let settings = AppSettings(defaults: storage)
+        settings.aiChoice = .local
+        settings.localPort = 11500
+        settings.localServer = .lmStudio
+        XCTAssertEqual(settings.localPort, 1234)
+        settings.localModel = "qwen3-4b"
+        let transport = Recorder(body: "data: [DONE]\n\n")
+        let ai = AIController(settings: settings, keys: MemoryKeyStore(), transport: transport)
+        let unchosen = await ai.availabilitySentence()
+        XCTAssertEqual(unchosen, "Stays on this Mac.")
+        for try await _ in try XCTUnwrap(ai.provider()).stream(AIRequest(instructions: "i", context: [], task: "t", text: "x")) {}
+        XCTAssertEqual(transport.seen.first?.url?.absoluteString, "http://localhost:1234/v1/chat/completions")
+    }
+
+    /// The server's own `/v1/models`, every one, since a local model costs nothing; none when it does not answer.
+    func testLocalModelsComeFromTheServer() async throws {
+        let settings = AppSettings(defaults: storage)
+        settings.aiChoice = .local
+        let transport = Recorder(body: #"{"object":"list","data":[{"id":"llama4:8b","object":"model"},{"id":"qwen3:4b","object":"model"}]}"#)
+        let models = await AIController(settings: settings, keys: MemoryKeyStore(), transport: transport).models()
+        XCTAssertEqual(models, ["llama4:8b", "qwen3:4b"])
+        XCTAssertEqual(transport.seen.first?.url?.absoluteString, "http://localhost:11434/v1/models")
+        XCTAssertNil(transport.seen.first?.value(forHTTPHeaderField: "Authorization"))
+        let silent = await AIController(settings: settings, keys: MemoryKeyStore(), transport: Recorder(status: 500, body: "")).models()
+        XCTAssertEqual(silent, [])
+    }
+
+    /// The page hears AI is on with no price, so each run says it stays on this Mac.
+    func testThePageHearsLocalAsStayingOnThisMac() {
+        XCTAssertEqual(SetAI.state(choice: .local, model: .opus), SetAI(enabled: true))
+    }
+
     func testTheLogNamesOpenAIsModelAndCost() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("HostedProvidersTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

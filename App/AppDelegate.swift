@@ -1088,7 +1088,7 @@ import OSLog
             provider: { [ai] in ai.provider() },
             send: { [editor] in _ = try? await editor.send($0) },
             describe: { [settings] in (settings.aiChoice.rawValue, settings.aiChoice == .claude ? settings.claudeModel : nil) },
-            hosted: { [settings] in settings.aiChoice.hosted.map { $0.priced(settings.model(for: $0)) } },
+            hosted: { [settings] in settings.runModel },
             log: AILog(file: aiLogFile),
             prepare: { [model] in await model.aiPreparation(for: $0) },
             saved: { [model] in await model.savedCommand($0) }
@@ -1141,9 +1141,22 @@ import OSLog
             Task { [weak self] in await self?.sendAIState() }
         }
         window.onHostedModelChange = { [weak self] model in
-            guard let self, let service = settings.aiChoice.hosted else { return }
-            settings.setModel(model, for: service)
+            guard let self else { return }
+            if let service = settings.aiChoice.hosted {
+                settings.setModel(model, for: service)
+            } else if settings.aiChoice == .local {
+                settings.localModel = model
+            }
+            showAI()
             Task { [weak self] in await self?.sendAIState() }
+        }
+        window.onLocalServerChange = { [weak self] server in
+            self?.settings.localServer = server
+            self?.showAI()
+        }
+        window.onLocalPortChange = { [weak self] port in
+            self?.settings.localPort = port
+            self?.showAI()
         }
         window.onSaveKey = { [weak self] key in
             do {
@@ -1181,9 +1194,10 @@ import OSLog
             let service = settings.aiChoice.hosted
             let hasKey = (settings.aiChoice == .claude || service != nil) && ai.hasKey
             let sentence = if let problem { problem } else { await ai.availabilitySentence() }
-            let models = service == nil ? [] : await ai.models()
-            let chosen = service.map { $0.priced(settings.model(for: $0)).model } ?? ""
+            let models = service == nil && settings.aiChoice != .local ? [] : await ai.models()
+            let chosen = service.map { $0.priced(settings.model(for: $0)).model } ?? settings.localModel
             settingsWindow.model.show(ai: settings.aiChoice, model: settings.claudeModel, hostedModel: chosen, hostedModels: models, hasKey: hasKey, sentence: sentence)
+            settingsWindow.model.show(localServer: settings.localServer, port: settings.localPort)
         }
     }
 

@@ -35,6 +35,12 @@ import Foundation
         service.map(hostedKeys) ?? keys
     }
 
+    /// The model server on this Mac, which takes no key (M41.18).
+    private func local() -> (any AIProvider)? {
+        guard let host = settings.localServer.host(port: settings.localPort) else { return nil }
+        return ChatCompletionsProvider(host: host, model: settings.localModel, keys: MemoryKeyStore(), transport: transport)
+    }
+
     private func hosted(_ service: HostedService) -> (any AIProvider)? {
         guard let host = service.host else { return nil }
         return ChatCompletionsProvider(host: host, model: service.priced(settings.model(for: service)).model, keys: hostedKeys(service), transport: transport)
@@ -46,11 +52,13 @@ import Foundation
         case .onDevice: makeOnDevice()
         case .claude: makeClaude(keys, settings.claudeModel)
         case .openAI, .gemini, .openRouter: service.flatMap(hosted)
+        case .local: local()
         }
     }
 
     /// What Settings says under the choice: what the provider needs, or that nothing leaves the Mac.
     func availabilitySentence() async -> String? {
+        if settings.aiChoice == .local { return settings.localModel.isEmpty ? "Start \(settings.localServer.name), then choose a model." : "Stays on this Mac." }
         guard let provider = provider() else { return nil }
         if let reason = await provider.availability() {
             if reason == .noKey, let service { return "Add your \(service.name) API key to use \(service.name)." }
@@ -64,6 +72,7 @@ import Foundation
     /// The hosted provider's models for Settings: those `/models` lists that the dated table prices,
     /// or the table's own when there is no key or the route fails.
     func models() async -> [String] {
+        if settings.aiChoice == .local { return await localModels() }
         guard let service else { return [] }
         let table = service.prices.map(\.model)
         guard let key = hostedKeys(service).read(), let request = service.modelsRequest(key: key),
@@ -76,6 +85,21 @@ import Foundation
         }
         let listed = HostedService.models(in: body, priced: table)
         return listed.isEmpty ? table : listed
+    }
+
+    /// Every model the server on this Mac lists, since none costs anything, or none when it does not answer.
+    private func localModels() async -> [String] {
+        guard let host = settings.localServer.host(port: settings.localPort) else { return [] }
+        var request = URLRequest(url: host.base.appendingPathComponent("models"))
+        request.httpMethod = "GET"
+        guard let response = try? await transport.send(request), response.status == 200 else { return [] }
+        var body = Data()
+        do {
+            for try await byte in response.body { body.append(byte) }
+        } catch {
+            return []
+        }
+        return HostedService.ids(in: body)
     }
 
     func saveKey(_ key: String) throws {

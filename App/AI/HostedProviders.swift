@@ -40,12 +40,17 @@ enum HostedService: String, CaseIterable, Sendable {
         }
     }
 
-    /// The models `/models` names, kept to the ones in `priced` and in its order, so each has a price.
-    /// Gemini's ids may come as `models/gemini-…`, which its chat route does not take, so the prefix goes.
-    static func models(in body: Data, priced: [String]) -> [String] {
+    /// The ids a `/models` reply lists, in its order. Gemini's may come as `models/gemini-…`, which its
+    /// chat route does not take, so the prefix goes.
+    static func ids(in body: Data) -> [String] {
         let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
         let ids = ((json?["data"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
-        let listed = Set(ids.map { $0.hasPrefix("models/") ? String($0.dropFirst("models/".count)) : $0 })
+        return ids.map { $0.hasPrefix("models/") ? String($0.dropFirst("models/".count)) : $0 }
+    }
+
+    /// The models `/models` names, kept to the ones in `priced` and in its order, so each has a price.
+    static func models(in body: Data, priced: [String]) -> [String] {
+        let listed = Set(ids(in: body))
         return priced.filter { listed.contains($0) }
     }
 
@@ -66,8 +71,31 @@ extension AIChoice {
         case .openAI: .openAI
         case .gemini: .gemini
         case .openRouter: .openRouter
-        case .off, .onDevice, .claude: nil
+        case .off, .onDevice, .claude, .local: nil
         }
+    }
+}
+
+/// A model server on this Mac that answers Chat Completions (M41.18), on a port the user can change.
+enum LocalServer: String, CaseIterable, Sendable {
+    case ollama, lmStudio
+
+    var name: String {
+        switch self {
+        case .ollama: "Ollama"
+        case .lmStudio: "LM Studio"
+        }
+    }
+
+    var defaultPort: Int {
+        switch self {
+        case .ollama: 11434
+        case .lmStudio: 1234
+        }
+    }
+
+    func host(port: Int) -> ChatCompletionsHost? {
+        URL(string: "http://localhost:\(port)/v1").map { ChatCompletionsHost(name: name, base: $0, local: true) }
     }
 }
 

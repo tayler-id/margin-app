@@ -19,6 +19,7 @@ AI is off until you turn it on. When it is on, AI commands rewrite, shorten, tra
    - OpenAI. Margin sends text to OpenAI with your own API key, in Margin 0.1.10 and later. Enter the key when you choose OpenAI, then pick a model. GPT-6.2 Astra is the first choice, as OpenAI advises.
    - Gemini. Margin sends text to Google's Gemini with your own API key from Google AI Studio, in Margin 0.1.10 and later. Gemini 4 Hydrogen is the first choice, as Google advises.
    - OpenRouter. Margin sends text to OpenRouter with your own API key, in Margin 0.1.10 and later, and OpenRouter passes it to the model you pick, from Anthropic, OpenAI, Google and others. Claude Sonnet 5.5 is the first choice. OpenRouter's cost depends on which provider serves a run, so Margin's estimate takes the highest price it lists, with OpenRouter's 5.5% fee on credits.
+   - Local. Margin sends text to a model server on your Mac, Ollama or LM Studio, in Margin 0.1.10 and later. Choose the server, change its port if you moved it, and pick one of the models it lists. It needs no key, costs nothing, and nothing leaves your Mac. Like the on-device model, it reads short passages, since Ollama reads 4,096 tokens unless you set it to read more.
 
 Margin keeps each key in the macOS Keychain, under its provider's name, and nowhere else. The Send bar names the provider and shows what a run should cost at its prices, with the date Margin read them.
 

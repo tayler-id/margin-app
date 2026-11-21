@@ -144,6 +144,34 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue.rawValue, forKey: "aiChoice") }
     }
 
+    /// The model server on this Mac, its port and its model (M41.18). Choosing a server drops a port
+    /// set for the other, so the port is the new server's own until the user sets another.
+    var localServer: LocalServer {
+        get { (defaults.object(forKey: "localServer") as? String).flatMap(LocalServer.init(rawValue:)) ?? .ollama }
+        set {
+            if newValue != localServer { defaults.set(nil, forKey: "localPort") }
+            defaults.set(newValue.rawValue, forKey: "localServer")
+        }
+    }
+
+    var localPort: Int {
+        get { defaults.object(forKey: "localPort") as? Int ?? localServer.defaultPort }
+        set { defaults.set(newValue, forKey: "localPort") }
+    }
+
+    var localModel: String {
+        get { defaults.object(forKey: "localModel") as? String ?? "" }
+        set { defaults.set(newValue, forKey: "localModel") }
+    }
+
+    /// The model a run uses and what it costs, for the log: a hosted provider's from its dated
+    /// table, a local server's at no cost, and nil for Claude and the on-device model.
+    var runModel: (model: String, rates: AIRates)? {
+        if let service = aiChoice.hosted { return service.priced(model(for: service)) }
+        if aiChoice == .local { return (localModel, AIRates(input: 0, output: 0, cacheRead: 0, cacheWrite: 0)) }
+        return nil
+    }
+
     /// A hosted provider's model for every run (M41.15), its default until the user picks another.
     func model(for service: HostedService) -> String {
         defaults.object(forKey: "\(service.rawValue)Model") as? String ?? service.defaultModel

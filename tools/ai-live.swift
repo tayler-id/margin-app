@@ -96,5 +96,22 @@ import Foundation
             _ = try await check(service.name, provider)
             try await checkFindings(service.name, provider)
         }
+        // M41.18: the first model a server on this Mac lists, at its default port, when one answers.
+        for server in LocalServer.allCases {
+            guard let host = server.host(port: server.defaultPort) else { continue }
+            var request = URLRequest(url: host.base.appendingPathComponent("models"))
+            request.timeoutInterval = 2
+            guard let response = try? await URLSessionTransport().send(request), response.status == 200 else {
+                print("\(server.name): skipped, nothing answers at \(host.base.absoluteString)")
+                continue
+            }
+            var body = Data()
+            for try await byte in response.body { body.append(byte) }
+            guard let model = HostedService.ids(in: body).first else {
+                print("\(server.name): skipped, it lists no model")
+                continue
+            }
+            _ = try await check("\(server.name) \(model)", ChatCompletionsProvider(host: host, model: model, keys: MemoryKeyStore(), transport: URLSessionTransport()))
+        }
     }
 }

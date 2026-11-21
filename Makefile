@@ -82,7 +82,7 @@ db-test: ## A throwaway local PostgreSQL and MySQL with TLS for the drivers, out
 # The live AI probe's sources. make check typechecks them, so a type the probe needs never goes missing unseen.
 AI_LIVE_SOURCES = App/AI/AIProvider.swift App/AI/AISplitter.swift App/AI/OnDeviceProvider.swift App/AI/SSEParser.swift App/AI/KeychainStore.swift App/AI/ClaudeProvider.swift App/AI/ChatCompletions.swift App/AI/HostedProviders.swift App/Notes/Model.swift App/AI/Chat.swift tools/ai-live.swift
 
-ai-live: ## One real call to the on-device model, to Claude, OpenAI, Gemini or OpenRouter when its key's variable is set, such as OPENROUTER_API_KEY, which spends money
+ai-live: ## One real call to the on-device model, to Claude, OpenAI, Gemini or OpenRouter when its key's variable is set, such as OPENROUTER_API_KEY, which spends money, and to Ollama or LM Studio when one runs
 	mkdir -p build/ai-live
 	swiftc -swift-version 6 -parse-as-library $(AI_LIVE_SOURCES) -o build/ai-live/run
 	build/ai-live/run
