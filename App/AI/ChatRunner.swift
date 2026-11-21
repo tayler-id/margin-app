@@ -49,6 +49,7 @@ import Foundation
 
     /// The chat closed: a call still waiting is denied, and its servers stop.
     func close(_ chat: String) async {
+        tasks[chat]?.cancel()
         for (id, waiting) in approvals where waiting.chat == chat {
             approvals.removeValue(forKey: id)
             waiting.answer.resume(returning: false)
@@ -60,16 +61,26 @@ import Foundation
     private func run(_ use: AIToolUse, row: ChatToolRow?, box: any ChatToolbox, chat: String) async -> AIToolResult {
         guard let row else { return AIToolResult(id: use.id, text: "Margin has no tool named \(use.name).", isError: true) }
         if !row.readOnly {
-            await send(.chatToolAsk(ChatToolAsk(chat: chat, id: use.id, server: row.server, tool: row.name, arguments: use.input)))
-            let allowed = await withCheckedContinuation { approvals[use.id] = (chat, $0) }
+            // The call waits before the ask goes, so an answer that comes at once finds it (M41.F10).
+            let ask = ChatToolAsk(chat: chat, id: use.id, server: row.server, tool: row.name, arguments: use.input)
+            let allowed = await withCheckedContinuation { (waiting: CheckedContinuation<Bool, Never>) in
+                approvals[use.id] = (chat, waiting)
+                Task { await self.send(.chatToolAsk(ask)) }
+            }
             guard allowed else {
                 await send(.chatToolCall(ChatToolCall(chat: chat, id: use.id, server: row.server, tool: row.name, arguments: use.input, result: "", state: .denied)))
                 return AIToolResult(id: use.id, text: "The user denied this call.", isError: true)
             }
         }
         let result = await box.call(use.name, argumentsJSON: use.input)
-        await send(.chatToolCall(ChatToolCall(chat: chat, id: use.id, server: row.server, tool: row.name, arguments: use.input, result: result.text, state: result.isError ? .failed : .ran)))
-        return AIToolResult(id: use.id, text: result.text, isError: result.isError)
+        let text = Self.capped(result.text)
+        await send(.chatToolCall(ChatToolCall(chat: chat, id: use.id, server: row.server, tool: row.name, arguments: use.input, result: text, state: result.isError ? .failed : .ran)))
+        return AIToolResult(id: use.id, text: text, isError: result.isError)
+    }
+
+    /// A tool's result goes to the model whole only up to 20,000 characters (M41.F10).
+    static func capped(_ text: String) -> String {
+        text.count > 20_000 ? String(text.prefix(20_000)) + "\n[Margin cut this result at 20,000 characters.]" : text
     }
 
     func send(_ turn: ChatSend) async {
@@ -113,6 +124,8 @@ import Foundation
             var finish = AIFinish.failed("The reply stopped partway.")
             var request = request
             var exchanges: [AIToolExchange] = []
+            // Set until a round asks for no more calls, so a turn that never stops calling ends as failed.
+            var ranOut = true
             do {
                 for _ in 0..<Self.toolRounds {
                     var uses: [AIToolUse] = []
@@ -137,7 +150,10 @@ import Foundation
                         }
                     }
                     // M41.21: the turn goes on while the model calls tools, each round's results going back with it.
-                    guard let self, !Task.isCancelled, case .done = finish, !uses.isEmpty, let box = self.toolboxes[turn.chat] else { break }
+                    guard let self, !Task.isCancelled, case .done = finish, !uses.isEmpty, let box = self.toolboxes[turn.chat] else {
+                        ranOut = false
+                        break
+                    }
                     var results: [AIToolResult] = []
                     for use in uses { results.append(await self.run(use, row: catalog[use.name], box: box, chat: turn.chat)) }
                     exchanges.append(AIToolExchange(text: said, uses: uses, results: results))
@@ -146,6 +162,7 @@ import Foundation
                 finish = .failed(error.localizedDescription)
             }
             guard let self, !Task.isCancelled else { return }
+            if ranOut, case .done = finish { finish = .failed("Claude asked for more than eight rounds of tool calls, so Margin stopped this answer.") }
             self.record(used, finish)
             if case .done = finish, !answer.isEmpty {
                 var saved = chat

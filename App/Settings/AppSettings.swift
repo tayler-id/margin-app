@@ -164,6 +164,10 @@ final class MemorySettings: SettingsStorage {
         set { defaults.set(newValue, forKey: "localModel") }
     }
 
+    /// Whether a chat keeps to the small window of earlier turns: the on-device model's, and Local's,
+    /// since Ollama reads 4,096 tokens unless set to read more (M41.F10).
+    var windowsChat: Bool { aiChoice == .onDevice || aiChoice == .local }
+
     /// The model a run uses and what it costs, for the log: a hosted provider's from its dated
     /// table, a local server's at no cost, and nil for Claude and the on-device model.
     var runModel: (model: String, rates: AIRates)? {

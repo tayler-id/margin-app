@@ -1118,7 +1118,7 @@ import OSLog
             provider: { [ai] in ai.provider() },
             send: { [editor] in _ = try? await editor.send($0) },
             store: chatStore,
-            onDevice: { [settings] in settings.aiChoice == .onDevice },
+            onDevice: { [settings] in settings.windowsChat },
             prepare: { [model] note, adds in await model.chatPreparation(note: note, adds: adds) },
             searches: { [settings] in settings.aiChoice == .claude },
             toolbox: { [settings] in settings.mcpServers.isEmpty ? nil : MCPToolbox(servers: settings.mcpServers) },

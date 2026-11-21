@@ -76,6 +76,8 @@ struct ClaudeReply {
         switch stop {
         case "max_tokens": .length
         case "refusal": .refused("Claude declined this text.")
+        // M41.F10: a turn Claude paused, such as at its server tools' limit, is not a finished answer.
+        case "pause_turn": .failed("Claude paused this answer partway. Ask again to carry on.")
         default: .done
         }
     }

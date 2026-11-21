@@ -36,6 +36,7 @@ for line in sys.stdin:
         send({"jsonrpc": "2.0", "id": ident, "result": {"tools": [
             {"name": "read_tide", "description": "Reads the tide at a pier.", "inputSchema": {"type": "object", "properties": {"pier": {"type": "string"}}, "required": ["pier"]}, "annotations": {"readOnlyHint": True}},
             {"name": "log_visit", "description": "Writes a visit to the log.", "inputSchema": {"type": "object", "properties": {"note": {"type": "string"}}, "required": ["note"]}},
+            {"name": "read_log", "description": "Reads the whole visit log.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": True}},
         ]}})
     elif method == "tools/call":
         params = message.get("params", {})
@@ -43,6 +44,8 @@ for line in sys.stdin:
         arguments = params.get("arguments", {})
         if name == "read_tide":
             send({"jsonrpc": "2.0", "id": ident, "result": {"content": [{"type": "text", "text": "High tide at %s is 14:02." % arguments.get("pier", "?")}]}})
+        elif name == "read_log":
+            send({"jsonrpc": "2.0", "id": ident, "result": {"content": [{"type": "text", "text": "v" * 25000}]}})
         elif name == "log_visit":
             if MARKER:
                 with open(MARKER, "a") as log:

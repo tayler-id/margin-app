@@ -35,6 +35,17 @@ final class ClaudeToolTests: XCTestCase {
         XCTAssertNotNil(ClaudeProvider.requestBody(for: AIRequest(instructions: "i", context: [], task: "t", text: ""), model: .opus)["thinking"])
     }
 
+    /// M41.F10: a turn Claude paused says so, rather than reading as a finished answer.
+    func testAPausedTurnSaysSo() {
+        var reply = ClaudeReply()
+        let found = [
+            #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Searching."}}"#,
+            #"{"type":"message_delta","delta":{"stop_reason":"pause_turn"},"usage":{"output_tokens":3}}"#,
+            #"{"type":"message_stop"}"#,
+        ].flatMap { reply.handle(SSEEvent(name: nil, data: $0)) }
+        XCTAssertEqual(found.last, .finished(.failed("Claude paused this answer partway. Ask again to carry on."), AIUsage(input: 0, output: 3, cacheRead: 0)))
+    }
+
     func testAStreamedToolUseBecomesACall() {
         var reply = ClaudeReply()
         let found = [
@@ -144,8 +155,8 @@ final class ChatToolTests: XCTestCase {
         ])
         let box = toolbox()
         await runner(provider, box: box).send(turn())
-        XCTAssertEqual(sent.first, .chatTools(ChatTools(chat: chat.uuidString, tools: [ChatToolRow(server: "fixture", name: "read_tide", readOnly: true), ChatToolRow(server: "fixture", name: "log_visit", readOnly: false)])))
-        XCTAssertEqual(provider.requests.first?.tools.map(\.name), ["fixture_read_tide", "fixture_log_visit"])
+        XCTAssertEqual(sent.first, .chatTools(ChatTools(chat: chat.uuidString, tools: [ChatToolRow(server: "fixture", name: "read_tide", readOnly: true), ChatToolRow(server: "fixture", name: "log_visit", readOnly: false), ChatToolRow(server: "fixture", name: "read_log", readOnly: true)])))
+        XCTAssertEqual(provider.requests.first?.tools.map(\.name), ["fixture_read_tide", "fixture_log_visit", "fixture_read_log"])
         XCTAssertEqual(calls, [ChatToolCall(chat: chat.uuidString, id: "toolu_1", server: "fixture", tool: "read_tide", arguments: #"{"pier": "North"}"#, result: "High tide at North is 14:02.", state: .ran)])
         XCTAssertEqual(provider.requests.last?.exchanges, [AIToolExchange(text: "Checking.", uses: [AIToolUse(id: "toolu_1", name: "fixture_read_tide", input: #"{"pier": "North"}"#)], results: [AIToolResult(id: "toolu_1", text: "High tide at North is 14:02.", isError: false)])])
         guard case .chatDone(let done)? = sent.last else { return XCTFail("no chatDone") }
@@ -200,11 +211,73 @@ final class ChatToolTests: XCTestCase {
         try await waitFor { self.sent.contains { if case .chatToolAsk = $0 { true } else { false } } }
         let started = await box.running()
         XCTAssertTrue(started)
+        let ended = Flag()
+        Task { await running.value; ended.on = true }
         await chats.close(chat.uuidString)
-        await running.value
+        try await waitFor { ended.on }
         let stopped = await box.running()
         XCTAssertFalse(stopped)
         XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        XCTAssertEqual(calls.map(\.state), [.denied])
+    }
+
+    /// M41.F10: an Allow Once that arrives with the ask, before the call waits, is kept.
+    func testAnAllowOnceThatArrivesAtOnceIsKept() async throws {
+        let provider = visitRounds()
+        let box = toolbox()
+        var chats: ChatRunner!
+        chats = ChatRunner(
+            provider: { provider },
+            send: { [weak self] message in
+                self?.sent.append(message)
+                if case .chatToolAsk(let ask) = message { chats.answer(ChatToolAnswer(chat: ask.chat, id: ask.id, allow: true)) }
+            },
+            store: ChatStore(folder: folder.appendingPathComponent("Chats")), onDevice: { false }, prepare: { _, _ in .ready([]) }, searches: { true }, toolbox: { box }
+        )
+        let ended = Flag()
+        Task { await chats.send(turn()); ended.on = true }
+        try await waitFor { ended.on }
+        XCTAssertEqual(try? String(contentsOf: marker, encoding: .utf8), "North pier\n")
+        await box.stop()
+    }
+
+    /// M41.F10: Close stops a turn mid-answer, which then sends no chatDone and saves nothing.
+    func testCloseStopsTheTurn() async throws {
+        let store = ChatStore(folder: folder.appendingPathComponent("Chats"))
+        let chats = ChatRunner(provider: { EndlessProvider() }, send: { [weak self] in self?.sent.append($0) }, store: store, onDevice: { false }, prepare: { _, _ in .ready([]) })
+        let ended = Flag()
+        Task { await chats.send(turn()); ended.on = true }
+        try await waitFor { self.sent.contains { if case .chatText = $0 { true } else { false } } }
+        await chats.close(chat.uuidString)
+        try await waitFor { ended.on }
+        XCTAssertFalse(sent.contains { if case .chatDone = $0 { true } else { false } })
+        XCTAssertNil(try store.load(chat))
+    }
+
+    /// M41.F10: a turn still calling tools after eight rounds ends as failed, not as a finished answer.
+    func testANinthRoundEndsTheTurnAsFailed() async throws {
+        let rounds: [[AIEvent]] = (1...9).map { [.toolUse(AIToolUse(id: "toolu_\($0)", name: "fixture_read_tide", input: #"{"pier": "North"}"#)), .finished(.done, nil)] }
+        let provider = RoundsProvider(rounds: rounds)
+        let box = toolbox()
+        await runner(provider, box: box).send(turn())
+        XCTAssertEqual(provider.requests.count, 8)
+        guard case .chatDone(let done)? = sent.last else { return XCTFail("no chatDone") }
+        XCTAssertEqual(done.finish, AIFinishRow(kind: .failed, reason: "Claude asked for more than eight rounds of tool calls, so Margin stopped this answer."))
+        await box.stop()
+    }
+
+    /// M41.F10: a tool's result reaches Claude cut at 20,000 characters.
+    func testALongResultIsCut() async throws {
+        let provider = RoundsProvider(rounds: [
+            [.toolUse(AIToolUse(id: "toolu_1", name: "fixture_read_log", input: "{}")), .finished(.done, nil)],
+            [.text("It is long."), .finished(.done, nil)],
+        ])
+        let box = toolbox()
+        await runner(provider, box: box).send(turn())
+        let result = provider.requests.last?.exchanges.first?.results.first?.text ?? ""
+        XCTAssertEqual(result, String(repeating: "v", count: 20_000) + "\n[Margin cut this result at 20,000 characters.]")
+        XCTAssertEqual(calls.first?.result, result)
+        await box.stop()
     }
 
     /// Only Claude calls the user's tools, so another provider's turn starts no server.
@@ -223,6 +296,22 @@ final class ChatToolTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(25))
         }
         XCTFail("waited 5 seconds")
+    }
+}
+
+/// Whether something happened, for a test that waits on it.
+@MainActor final class Flag {
+    var on = false
+}
+
+/// Streams a first piece and then nothing more until the turn is cancelled.
+final class EndlessProvider: AIProvider, @unchecked Sendable {
+    func availability() async -> AIUnavailable? { nil }
+
+    func stream(_ request: AIRequest) -> AsyncThrowingStream<AIEvent, Error> {
+        AsyncThrowingStream { continuation in
+            continuation.yield(.text("Four "))
+        }
     }
 }
 

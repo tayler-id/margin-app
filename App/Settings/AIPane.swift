@@ -69,7 +69,7 @@ struct AIPane: View {
                     }
                     .disabled(serverName.trimmingCharacters(in: .whitespaces).isEmpty || serverCommand.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("AddMCPServer")
-                    Text("A chat starts these MCP servers on this Mac while it is open. A tool that only reads runs, and any other asks first.")
+                    Text("A chat starts these MCP servers on this Mac while it is open. A tool that only reads runs, and any other asks first. What a tool gives back goes to Claude, up to 20,000 characters.")
                         .foregroundStyle(.secondary)
                 }
             }

@@ -15,8 +15,8 @@ final class MCPClientTests: XCTestCase {
     func testAServerListsItsToolsRunsOneAndStops() async throws {
         let client = MCPClient(name: "fixture", commandLine: "python3 '\(fixture.path)'")
         let tools = try await client.start()
-        XCTAssertEqual(tools.map(\.name), ["read_tide", "log_visit"])
-        XCTAssertEqual(tools.map(\.readOnly), [true, false])
+        XCTAssertEqual(tools.map(\.name), ["read_tide", "log_visit", "read_log"])
+        XCTAssertEqual(tools.map(\.readOnly), [true, false, true])
         XCTAssertEqual(tools.first?.description, "Reads the tide at a pier.")
         let schema = try XCTUnwrap(JSONSerialization.jsonObject(with: Data((tools.first?.schema ?? "").utf8)) as? [String: Any])
         XCTAssertEqual(schema["required"] as? [String], ["pier"])
@@ -44,6 +44,18 @@ final class MCPClientTests: XCTestCase {
         settings.addServer(name: "", command: "x")
         settings.removeServer(named: "Tide")
         XCTAssertEqual(saved, [[MCPServerConfig(name: "Tide", command: "uvx tide-server")], []])
+    }
+
+    /// M41.F10: Local's chats keep to the small window, as the on-device model's do.
+    @MainActor
+    func testLocalChatsKeepToTheSmallWindow() {
+        let storage = MemorySettings()
+        let settings = AppSettings(defaults: storage)
+        let windows = [AIChoice.onDevice, .local, .claude, .openAI].map { choice -> Bool in
+            settings.aiChoice = choice
+            return settings.windowsChat
+        }
+        XCTAssertEqual(windows, [true, true, false, false])
     }
 
     func testAServerThatCannotStartSaysWhy() async {
