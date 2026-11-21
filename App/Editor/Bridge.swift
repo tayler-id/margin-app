@@ -798,6 +798,7 @@ enum NativeToWeb: Equatable, Sendable {
     /// A piece of a chat's answer as it arrives, and the end of the turn (M41.3).
     case chatText(ChatText)
     case chatDone(ChatDone)
+    case chatSearch(ChatSearch)
     /// The open note's links that lead nowhere, for the Note Health panel (M16.3).
     case noteHealth(NoteHealthReport)
     /// Asks the page for a base's filter, for a saved search (M28.8).
@@ -832,6 +833,8 @@ struct ChatSend: Codable, Equatable, Sendable {
     var text: String
     var question: String
     var adds: [String]? = nil
+    /// Chat's Web Search switch was on, which counts only with Claude (M41.20).
+    var webSearch: Bool? = nil
 }
 
 /// `@` in the chat field picked these notes or folders, a folder's path ending in a slash (M41.4).
@@ -885,6 +888,16 @@ struct ChatDone: Codable, Equatable, Sendable {
     var leftOut: String?
     /// The notes that went with the turn, by path, which the answer's quotes are checked against (M41.5).
     var notes: [String]?
+    /// The pages the answer cites, each once, in the order it cites them (M41.20).
+    var sources: [AIPage]?
+}
+
+/// A web search Claude ran in a chat turn, with the pages it read or why none came (M41.20).
+struct ChatSearch: Codable, Equatable, Sendable {
+    var chat: String
+    var query: String
+    var pages: [AIPage]
+    var problem: String?
 }
 
 /// Recognize Text (M41.6): the image or PDF the note links at the caret, by the path the link names.
@@ -1412,6 +1425,7 @@ extension NativeToWeb: Codable {
         case "insertText": self = .insertText(try decodeStrict(InsertText.self, from: decoder, envelope: ["type"]))
         case "chatText": self = .chatText(try decodeStrict(ChatText.self, from: decoder, envelope: ["type"]))
         case "chatDone": self = .chatDone(try decodeStrict(ChatDone.self, from: decoder, envelope: ["type"]))
+        case "chatSearch": self = .chatSearch(try decodeStrict(ChatSearch.self, from: decoder, envelope: ["type"]))
         case "noteHealth": self = .noteHealth(try decodeStrict(NoteHealthReport.self, from: decoder, envelope: ["type"]))
         case "readBaseFilter": self = .readBaseFilter(try decodeStrict(ReadBaseFilter.self, from: decoder, envelope: ["type"]))
         case "renderNote": self = .renderNote(try decodeStrict(RenderNote.self, from: decoder, envelope: ["type"]))
@@ -1538,6 +1552,9 @@ extension NativeToWeb: Codable {
             try payload.encode(to: encoder)
         case .chatDone(let payload):
             try container.encode("chatDone", forKey: .type)
+            try payload.encode(to: encoder)
+        case .chatSearch(let payload):
+            try container.encode("chatSearch", forKey: .type)
             try payload.encode(to: encoder)
         case .noteHealth(let payload):
             try container.encode("noteHealth", forKey: .type)

@@ -51,6 +51,28 @@ import Foundation
         }
     }
 
+    /// M41.20: one turn that may search the web, which must search, cite and count its searches.
+    static func checkSearch(_ provider: some AIProvider) async throws {
+        var request = AIRequest(instructions: "Answer in one sentence, citing the page you used.", context: [], task: "Search the web for the population of Reykjavik.", text: "")
+        request.webSearch = true
+        var searches: [AISearch] = []
+        var cited = 0
+        var finished: AIEvent?
+        for try await event in provider.stream(request) {
+            switch event {
+            case .searched(let search): searches.append(search)
+            case .cited: cited += 1
+            case .text: continue
+            case .finished: finished = event
+            }
+        }
+        guard case .finished(.done, let usage?)? = finished, let first = searches.first, usage.webSearches > 0 else {
+            print("Claude web search: FAILED, \(searches.count) searches, \(String(describing: finished))")
+            exit(1)
+        }
+        print("Claude web search: ok, \(usage.webSearches) searches, \(cited) citations, first query \(first.query), \(first.pages.count) pages")
+    }
+
     /// A real structured reply, since a schema a model refuses shows up nowhere else.
     static func checkFindings(_ name: String, _ provider: some AIProvider) async throws {
         try await checkStructured("\(name) findings", provider, .findings, key: "findings", task: "Find claims that need evidence in this draft. Quote the exact words.")
@@ -82,6 +104,7 @@ import Foundation
             _ = try await check("Claude", claude)
             try await checkCache(claude)
             try await checkFindings("Claude", claude)
+            try await checkSearch(claude)
         } else {
             print("Claude: skipped, no ANTHROPIC_API_KEY, and this call spends money")
         }

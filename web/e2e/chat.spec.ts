@@ -67,6 +67,55 @@ test("Shift-Return makes a new line, and the field sends nothing while a turn is
   expect((await chatSends(page)).map((each) => each.question)).toEqual(["Two\nlines"]);
 });
 
+// M41.20: Web Search in Chat, with Claude only, off until turned on.
+const searchSwitch = (page: Page) => pane(page).getByRole("button", { name: "Web Search" });
+const pier = { title: "Pier - Wikipedia", url: "https://en.wikipedia.org/wiki/Pier" };
+
+test("the Web Search switch shows only with Claude, starts off, and a turn with it on may search", async ({ page }) => {
+  await open(page, {}, true);
+  await expect(searchSwitch(page)).toHaveAttribute("aria-pressed", "false");
+  await field(page).fill("How deep is it?");
+  await page.keyboard.press("Enter");
+  await expect(asking(page)).toContainText("Claude gets this note, 12 words, an estimated cost of under $0.01, before thinking.");
+  await asking(page).getByRole("button", { name: "Send" }).click();
+  await receive(page, { type: "chatDone", chat: (await chatSends(page))[0]?.chat, finish: { kind: "done" } });
+  await searchSwitch(page).click();
+  await expect(searchSwitch(page)).toHaveAttribute("aria-pressed", "true");
+  await field(page).fill("How long is it?");
+  await page.keyboard.press("Enter");
+  await expect(asking(page)).toContainText("and up to 5 web searches, an estimated cost of about $0.05, before thinking.");
+  await asking(page).getByRole("button", { name: "Send" }).click();
+  const sends = (await chatSends(page)) as { webSearch?: boolean }[];
+  expect(sends.map((each) => each.webSearch)).toEqual([undefined, true]);
+});
+
+test("there is no Web Search switch on this Mac", async ({ page }) => {
+  await open(page);
+  await expect(pane(page)).toBeVisible();
+  await expect(searchSwitch(page)).toHaveCount(0);
+});
+
+test("each search shows its query and its pages, and the answer lists the pages it cites", async ({ page }) => {
+  await open(page, {}, true);
+  await searchSwitch(page).click();
+  await field(page).fill("How long is the pier?");
+  await page.keyboard.press("Enter");
+  await asking(page).getByRole("button", { name: "Send" }).click();
+  const chat = (await chatSends(page))[0]?.chat;
+  await receive(page, { type: "chatSearch", chat, query: "pier length", pages: [pier] });
+  await receive(page, { type: "chatSearch", chat, query: "pier depth", pages: [], problem: "Claude made the five searches a turn allows." });
+  const searches = pane(page).locator(".chat-search");
+  await expect(searches).toHaveCount(2);
+  await expect(searches.nth(0)).toContainText("Searched the web for “pier length”");
+  await expect(searches.nth(0).getByRole("link", { name: "Pier - Wikipedia" })).toHaveAttribute("href", pier.url);
+  await expect(searches.nth(1)).toContainText("Searched the web for “pier depth”. Claude made the five searches a turn allows.");
+  await receive(page, { type: "chatText", chat, text: "Forty metres." });
+  await receive(page, { type: "chatDone", chat, finish: { kind: "done" }, sources: [pier] });
+  const sources = pane(page).getByRole("list", { name: "Sources" });
+  await expect(sources.getByRole("link", { name: "Pier - Wikipedia" })).toHaveAttribute("href", pier.url);
+  await expect(pane(page).locator(".chat-search")).toHaveCount(2);
+});
+
 test("a turn that failed shows why, and the question is not kept", async ({ page }) => {
   await open(page);
   await field(page).fill("How deep is it?");

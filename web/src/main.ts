@@ -888,6 +888,7 @@ const chatPane = new ChatPane({
     return "text" in peeked ? peeked.text : null;
   },
   openLink: (target) => void post({ type: "openWikiLink", target, create: false }),
+  openWeb: (href) => void post({ type: "openLink", href }),
   propose: (from, to, text) => {
     if (current.id === "") return "Open a note to apply a change to it.";
     if (view.state.readOnly) return "This note is read-only, so Margin left it alone.";
@@ -1382,7 +1383,10 @@ connect((message: NativeToWeb) => {
       chatPane.text(message.chat, message.text);
       return null;
     case "chatDone":
-      chatPane.done(message.chat, message.finish, message.leftOut, message.notes);
+      chatPane.done(message.chat, message.finish, message.leftOut, message.notes, message.sources);
+      return null;
+    case "chatSearch":
+      chatPane.search(message.chat, { query: message.query, pages: message.pages, ...(message.problem === undefined ? {} : { problem: message.problem }) });
       return null;
     case "noteHealth":
       if (message.id === current.id) view.dispatch({ effects: setHealth.of({ id: message.id, issues: message.issues }) });
@@ -1480,6 +1484,7 @@ connect((message: NativeToWeb) => {
       setAIEnabled(message.enabled);
       if (turned) redrawBases();
       setClaude(message.claude);
+      chatPane.aiChanged();
       setCompletion(message.enabled && message.complete === true);
       view.dispatch({ effects: keySlot.reconfigure(keymapFor(resolved())) });
       return null;

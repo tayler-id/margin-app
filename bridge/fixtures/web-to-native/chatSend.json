@@ -1,1 +1,1 @@
-{"type": "chatSend", "chat": "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", "note": "Journal/Café.md", "text": "Forty metres from the wall to the last post.\n", "question": "How deep is the harbour?", "adds": ["Harbour/", "Journal/Tides.md"]}
+{"type": "chatSend", "chat": "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", "note": "Journal/Café.md", "text": "Forty metres from the wall to the last post.\n", "question": "How deep is the harbour?", "adds": ["Harbour/", "Journal/Tides.md"], "webSearch": true}

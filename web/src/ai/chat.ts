@@ -1,4 +1,4 @@
-import type { AIContextRow, AIFinishRow, ChatAddition, ChatTurn, WebToNative } from "../bridge/protocol";
+import type { AIContextRow, AIFinishRow, AIPage, ChatAddition, ChatSearchRow, ChatTurn, WebToNative } from "../bridge/protocol";
 import { plural } from "./across";
 import { type AnswerPart, type AskSource, readAnswer } from "./answer";
 import { withoutProtected } from "./protect";
@@ -19,10 +19,12 @@ export interface ChatView {
   line: string | null;
   /** With Claude, what the turn would send, shown until Send or Cancel. */
   waiting: string | null;
+  /** The web searches the turn in flight ran (M41.20). */
+  searches: ChatSearchRow[];
 }
 
 export function newChat(id: string): ChatView {
-  return { id, turns: [], asked: null, answer: null, line: null, waiting: null };
+  return { id, turns: [], asked: null, answer: null, line: null, waiting: null, searches: [] };
 }
 
 export function opened(id: string, turns: ChatTurn[]): ChatView {
@@ -52,13 +54,18 @@ export function withdrawn(view: ChatView): ChatView {
  * Claude's line before a turn leaves the Mac, worded as Ask About Notes words it: what goes, its words
  * and the cost. Null when only the typed question goes and it is short, as a short selection asks nothing.
  */
-export function chatAsking(view: ChatView, note: string, text: string, context: readonly AIContextRow[], cost: string, provider = "Claude"): string | null {
+export function chatAsking(view: ChatView, note: string, text: string, context: readonly AIContextRow[], cost: string, provider = "Claude", searches = false): string | null {
   const count = (words: string) => words.split(/\s+/).filter(Boolean).length;
   const words = count(text) + view.turns.reduce((sum, turn) => sum + count(turn.text), 0) + context.reduce((sum, row) => sum + row.words, 0);
   const going = [...(note === "" ? [] : ["this note"]), ...(view.turns.length === 0 ? [] : [plural(view.turns.length, "earlier turn")]), ...context.map(({ title }) => title)];
   if (going.length === 0 && words <= longQuestion) return null;
   const named = going.length === 0 ? "this question" : new Intl.ListFormat("en-US").format(going);
-  return `${provider} gets ${named}, ${words.toLocaleString("en-US")} words, an estimated cost of ${cost}, before thinking.`;
+  return `${provider} gets ${named}, ${words.toLocaleString("en-US")} words${searches ? ", and up to 5 web searches" : ""}, an estimated cost of ${cost}, before thinking.`;
+}
+
+/** A web search native ran for the turn in flight (M41.20). */
+export function searched(view: ChatView, search: ChatSearchRow): ChatView {
+  return view.asked === null ? view : { ...view, searches: [...view.searches, search] };
 }
 
 export function received(view: ChatView, text: string): ChatView {
@@ -66,12 +73,13 @@ export function received(view: ChatView, text: string): ChatView {
 }
 
 /** The turn as native ended it. A done answer keeps the notes native says went with it, which its quotes are checked against. */
-export function finished(view: ChatView, finish: AIFinishRow, leftOut?: string, notes?: readonly string[]): ChatView {
+export function finished(view: ChatView, finish: AIFinishRow, leftOut?: string, notes?: readonly string[], sources?: readonly AIPage[]): ChatView {
   if (view.asked === null) return view;
-  const idle = { ...view, asked: null, answer: null };
+  const idle = { ...view, asked: null, answer: null, searches: [] };
+  const found = { ...(sources === undefined || sources.length === 0 ? {} : { sources: [...sources] }), ...(view.searches.length === 0 ? {} : { searches: view.searches }) };
   switch (finish.kind) {
     case "done":
-      return { ...idle, turns: [...view.turns, { role: "user", text: view.asked }, { role: "assistant", text: view.answer ?? "", ...(notes === undefined || notes.length === 0 ? {} : { notes: [...notes] }) }], line: leftOut ?? null };
+      return { ...idle, turns: [...view.turns, { role: "user", text: view.asked }, { role: "assistant", text: view.answer ?? "", ...(notes === undefined || notes.length === 0 ? {} : { notes: [...notes] }), ...found }], line: leftOut ?? null };
     case "cancelled":
       return { ...idle, line: "Stopped." };
     case "length":

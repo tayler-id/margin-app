@@ -62,7 +62,8 @@ final class BridgeFixtureTests: XCTestCase {
             "noteHealth": .noteHealth(NoteHealthReport(id: cafe, issues: [HealthIssue(kind: .missingNote, line: 3, target: "Ghost"), HealthIssue(kind: .missingFile, line: 5, target: "attachments/gone.png", backup: HealthBackup(name: "2026-11-14 10.30.00", at: "2026-11-14T10:30:00Z", path: "attachments/gone.png")), HealthIssue(kind: .missingHeading, line: 8, target: "Plan#Pricing")])),
             "insertText": .insertText(InsertText(id: cafe, text: "[[Trip#Packing list]]")),
             "chatText": .chatText(ChatText(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", text: "Four metres")),
-            "chatDone": .chatDone(ChatDone(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", finish: AIFinishRow(kind: .done), leftOut: "2 earlier turns did not fit on this Mac and were left out.", notes: ["Harbour/Pier.md", "Tides.md"])),
+            "chatSearch": .chatSearch(ChatSearch(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", query: "pier length", pages: [AIPage(title: "Pier - Wikipedia", url: "https://en.wikipedia.org/wiki/Pier")], problem: "Claude made the five searches a turn allows.")),
+            "chatDone": .chatDone(ChatDone(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", finish: AIFinishRow(kind: .done), leftOut: "2 earlier turns did not fit on this Mac and were left out.", notes: ["Harbour/Pier.md", "Tides.md"], sources: [AIPage(title: "Pier - Wikipedia", url: "https://en.wikipedia.org/wiki/Pier")])),
             "backlinks": .backlinks(Backlinks(id: cafe, notes: [BacklinkNote(id: NoteID(relativePath: "Plan.md"), title: "Plan", folder: ""), BacklinkNote(id: NoteID(relativePath: "Projects/Trip.md"), title: "Trip", folder: "Projects")], mentions: [MentionNote(id: NoteID(relativePath: "Notes/Draft.md"), title: "Draft", folder: "Notes", count: 2)])),
             "calcDefinitions": .calcDefinitions(CalcDefinitions(text: "discount = 10%\n1 watermelon = 20 lb\nEUR = 1.09 USD\n")),
             "readBaseFilter": .readBaseFilter(ReadBaseFilter(text: "filters:\n  and:\n    - file.hasTag(\"work\")\n")),
@@ -130,7 +131,7 @@ final class BridgeFixtureTests: XCTestCase {
             "saveLayout": .saveLayout(SaveLayout(name: "Writing", tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md")),
             "loadLayout": .loadLayout(LoadLayout(name: "Writing")),
             "deleteLayout": .deleteLayout(DeleteLayout(name: "Writing")),
-            "chatSend": .chatSend(ChatSend(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: cafe, text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"])),
+            "chatSend": .chatSend(ChatSend(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: cafe, text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"], webSearch: true)),
             "chatAdd": .chatAdd(ChatAdd(paths: ["Harbour/", "Journal/Private.md"])),
             "chatList": .chatList,
             "chatOpen": .chatOpen(ChatOpen(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11")),
@@ -199,7 +200,7 @@ final class BridgeFixtureTests: XCTestCase {
             ChatAddition(path: "Journal/Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI."),
         ]))
         try assertFixture("replies/chatList.json", decodesTo: ChatList(chats: [ChatEntry(id: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", title: "How deep is the harbour?")]))
-        try assertFixture("replies/chatOpen.json", decodesTo: ChatOpened(turns: [ChatTurn(role: .user, text: "How deep is the harbour?"), ChatTurn(role: .assistant, text: "Four metres.", notes: ["Harbour/Pier.md"])]))
+        try assertFixture("replies/chatOpen.json", decodesTo: ChatOpened(turns: [ChatTurn(role: .user, text: "How deep is the harbour?"), ChatTurn(role: .assistant, text: "Four metres.", notes: ["Harbour/Pier.md"], sources: [AIPage(title: "Pier - Wikipedia", url: "https://en.wikipedia.org/wiki/Pier")])]))
         try assertFixture("replies/chatSave.json", decodesTo: ChatSaved(title: "How deep is the harbour?"))
         let body = BlockStyle(font: "Palatino", size: 15, weight: 400, italic: false, color: "#000000", lineHeight: 23.25, before: 0, after: 12.75, align: "left")
         try assertFixture("replies/taggedDocument.json", decodesTo: TaggedDocument(title: "Harbour", lang: "en-GB", blocks: [

@@ -70,6 +70,7 @@ An answer names the notes it drew on, each as a link with a short quote. Click a
 
 When an answer suggests a change to the open note, it shows as a Suggested change, the old text struck through above the new. Click Apply to put it in the note as a proposal, where you [review it](#review-a-proposal) as you would any AI command's. If the note no longer holds the old text, the pane says so and nothing changes.
 
+- **Web Search**, with Claude chosen, in Margin 0.1.10 and later, lets Claude search the web for that chat's questions, at most five times a question. It is off until you click it. Each search shows what Claude searched for and the pages it read, and an answer lists the pages it cites under Sources. Click a page to open it in your browser. The line before Send counts up to five searches at Anthropic's price of $10 per 1,000, so it adds $0.05. Your question goes to Anthropic, which runs the searches. Margin itself reaches no other site.
 - **Recent** lists your saved chats, newest first. Choose one to carry on with it.
 - **New** starts another chat.
 - **Save** writes the chat into your notes folder as a note named for it, each turn under You or Margin. The note you have open stays open.

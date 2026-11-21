@@ -1,7 +1,7 @@
-import type { AIClaudeState, AIContextRow, AIFinishRow, AIPrepared, ChatAddition, WebToNative } from "../bridge/protocol";
+import type { AIClaudeState, AIContextRow, AIFinishRow, AIPage, AIPrepared, ChatAddition, ChatSearchRow, WebToNative } from "../bridge/protocol";
 import { decodeChatAdded, decodeChatList, decodeChatOpened, decodeChatSaved, decodeNoteListResult, type ChatTurn } from "../bridge/protocol";
 import { plural } from "./across";
-import { additionDetail, additionRows, answerParts, asked, atChoices, atWord, chatAsking, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, placeChange, received, released, turnSources, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, answerParts, asked, atChoices, atWord, chatAsking, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, placeChange, received, released, searched, turnSources, withdrawn, withoutAt } from "./chat";
 
 // M41.3: the chat pane beside the editor (SPEC "Chat"). Answers are drawn as text, never as markup,
 // with their citations as links and their suggested changes as blocks with Apply (M41.5).
@@ -17,7 +17,9 @@ export interface ChatHost {
   prepare(): Promise<AIPrepared>;
   /** Claude's model and prices when Claude answers, or undefined on this Mac. */
   claude(): AIClaudeState | undefined;
-  estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], claude: AIClaudeState): string;
+  estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], claude: AIClaudeState, runs?: number, searches?: number): string;
+  /** Opens a web page in the browser (M41.20). */
+  openWeb(href: string): void;
   /** A note's text as native reads it, to check an answer's quotes, or null when it cannot. */
   peek(id: string): Promise<string | null>;
   /** Opens a note by a wiki link's target. */
@@ -60,6 +62,9 @@ export class ChatPane {
   private open = false;
   /** The turn Claude's line holds back until Send. */
   private pending: Extract<WebToNative, { type: "chatSend" }> | null = null;
+  /** Web Search, with Claude only, off until turned on (M41.20). */
+  private searching = false;
+  private readonly searchToggle: HTMLButtonElement;
   /** The notes other than the open one that answers' quotes are checked against, as native read them, and those asked for. */
   private readonly texts = new Map<string, string>();
   private readonly reading = new Set<string>();
@@ -76,7 +81,10 @@ export class ChatPane {
     kicker.className = "chat-kicker";
     kicker.textContent = "Chat";
     this.title.className = "chat-title";
-    head.append(kicker, this.title, this.button("Recent", () => void this.toggleRecent()), this.button("New", () => this.start()), this.saveButton(), this.button("Close", () => this.close()));
+    this.searchToggle = this.button("Web Search", () => this.toggleSearch());
+    this.searchToggle.classList.add("chat-toggle");
+    this.searchToggle.setAttribute("aria-pressed", "false");
+    head.append(kicker, this.title, this.searchToggle, this.button("Recent", () => void this.toggleRecent()), this.button("New", () => this.start()), this.saveButton(), this.button("Close", () => this.close()));
     this.recent.className = "chat-recent";
     this.recent.hidden = true;
     this.log.className = "chat-log";
@@ -147,8 +155,16 @@ export class ChatPane {
       this.open = true;
       this.host.shown(true);
     }
+    this.aiChanged();
     this.renderGoing();
     this.field.focus();
+  }
+
+  /** Web Search shows only with Claude, and turns off when Claude is no longer chosen (M41.20). */
+  aiChanged(): void {
+    const claude = this.host.claude();
+    this.searchToggle.hidden = claude === undefined || claude.provider !== undefined;
+    if (this.searchToggle.hidden && this.searching) this.toggleSearch();
   }
 
   /** Another note opened, so the list's first row is that note. */
@@ -179,10 +195,12 @@ export class ChatPane {
     if (this.view.asked !== null) return;
     const open = this.host.note();
     const id = this.kept === open.id ? "" : open.id;
-    const message = outgoing(this.view.id, id, open.text, this.field.value, this.additions.map(({ path }) => path));
-    if (!message) return;
+    const built = outgoing(this.view.id, id, open.text, this.field.value, this.additions.map(({ path }) => path));
+    if (!built) return;
     this.field.value = "";
     const claude = this.host.claude();
+    const searches = this.searching && claude !== undefined;
+    const message = searches ? { ...built, webSearch: true } : built;
     if (claude) {
       // Before Claude gets the note, the user sees what goes and what it costs, as with every run.
       this.view = held(this.view, message.question, null);
@@ -190,7 +208,7 @@ export class ChatPane {
       const { context: rules, refusal } = await this.host.prepare();
       if (this.view.id !== message.chat || this.view.asked !== message.question) return;
       const context = [...rules, ...additionRows(this.additions)];
-      const sentence = refusal === undefined ? chatAsking(this.view, id, message.text, context, this.host.estimate([message.text, ...this.view.turns.map((turn) => turn.text)].join("\n"), message.question, context, claude), claude.provider) : null;
+      const sentence = refusal === undefined ? chatAsking(this.view, id, message.text, context, this.host.estimate([message.text, ...this.view.turns.map((turn) => turn.text)].join("\n"), message.question, context, claude, 1, searches ? 5 : 0), claude.provider, searches) : null;
       if (sentence !== null) {
         this.pending = message;
         this.view = held(this.view, message.question, sentence);
@@ -230,9 +248,21 @@ export class ChatPane {
     this.render();
   }
 
-  done(chat: string, finish: AIFinishRow, leftOut?: string, notes?: readonly string[]): void {
+  private toggleSearch(): void {
+    this.searching = !this.searching;
+    this.searchToggle.setAttribute("aria-pressed", String(this.searching));
+  }
+
+  /** A web search native ran for this chat's turn (M41.20). */
+  search(chat: string, search: ChatSearchRow): void {
     if (chat !== this.view.id) return;
-    this.view = finished(this.view, finish, leftOut, notes);
+    this.view = searched(this.view, search);
+    this.render();
+  }
+
+  done(chat: string, finish: AIFinishRow, leftOut?: string, notes?: readonly string[], sources?: readonly AIPage[]): void {
+    if (chat !== this.view.id) return;
+    this.view = finished(this.view, finish, leftOut, notes, sources);
     this.render();
   }
 
@@ -310,8 +340,9 @@ export class ChatPane {
 
   private render(): void {
     this.title.textContent = this.view.turns[0]?.text ?? this.view.asked ?? "New chat";
-    const rows = this.view.turns.map((turn) => (turn.role === "user" ? this.row("You", turn.text) : this.answerRow(turn)));
-    if (this.view.asked !== null) rows.push(this.row("You", this.view.asked));
+    this.aiChanged();
+    const rows = this.view.turns.flatMap((turn) => (turn.role === "user" ? [this.row("You", turn.text)] : [...(turn.searches ?? []).map((search) => this.searchRow(search)), this.answerRow(turn)]));
+    if (this.view.asked !== null) rows.push(this.row("You", this.view.asked), ...this.view.searches.map((search) => this.searchRow(search)));
     if (this.view.waiting !== null) rows.push(this.asking(this.view.waiting));
     else if (this.view.answer !== null) rows.push(this.row("Margin", this.view.answer === "" ? "…" : this.view.answer));
     if (rows.length === 0) rows.push(Object.assign(document.createElement("div"), { className: "chat-empty", textContent: "Ask about the open note. It goes along with each question, as it is when you ask." }));
@@ -452,7 +483,48 @@ export class ChatPane {
       return { kind: "text", text };
     });
     body.append(...trimmed.map((part) => this.part(part, waiting)));
+    if (turn.sources && turn.sources.length > 0) {
+      const sources = document.createElement("div");
+      sources.className = "chat-sources";
+      const kicker = Object.assign(document.createElement("div"), { className: "chat-sources-kicker", textContent: "Sources" });
+      const list = this.pages(turn.sources);
+      list.setAttribute("aria-label", "Sources");
+      sources.append(kicker, list);
+      row.append(sources);
+    }
     return row;
+  }
+
+  /** One web search: its query and the pages it read, or why none came (M41.20). */
+  private searchRow(search: ChatSearchRow): HTMLElement {
+    const row = document.createElement("div");
+    row.className = "chat-search";
+    const said = document.createElement("div");
+    said.textContent = `Searched the web for “${search.query}”${search.problem === undefined ? "" : `. ${search.problem}`}`;
+    row.append(said);
+    if (search.pages.length > 0) row.append(this.pages(search.pages));
+    return row;
+  }
+
+  /** Pages as links, which open in the browser rather than in the panel. */
+  private pages(pages: readonly AIPage[]): HTMLElement {
+    const list = document.createElement("div");
+    list.className = "chat-pages";
+    list.setAttribute("role", "list");
+    list.append(
+      ...pages.map(({ title, url }) => {
+        const item = document.createElement("div");
+        item.setAttribute("role", "listitem");
+        const link = Object.assign(document.createElement("a"), { href: url, textContent: title });
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          this.host.openWeb(url);
+        });
+        item.append(link);
+        return item;
+      }),
+    );
+    return list;
   }
 
   private part(part: ChatPart, waiting: boolean): Node {

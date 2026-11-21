@@ -2573,3 +2573,42 @@ pre.cheat-gives {
   margin-left: 4px;
   font-weight: 400;
 }
+
+/* M41.20: Web Search's switch shows on as a brighter neutral surface and heavier type, never an outline. */
+.chat-toggle[aria-pressed="true"] {
+  background: var(--field-focus);
+  color: var(--label);
+  font-weight: 600;
+}
+
+.chat-search {
+  margin: 4px 0;
+  color: var(--secondary-label);
+  font-size: 12px;
+}
+
+.chat-pages {
+  display: grid;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.chat-pages a {
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+}
+
+.chat-sources {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-sources-kicker {
+  color: var(--tertiary-label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}

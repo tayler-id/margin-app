@@ -57,12 +57,13 @@ export const claudeState = (): AIClaudeState | undefined => claude;
  * instructions and the run's detail go in too (M25-P3-2). Context only goes in, and a first run
  * writes it to the cache. Thinking is billed as output and cannot be told ahead, so the bar says so.
  */
-export function estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], { rates, promptBytes = 0 }: AIClaudeState, runs = 1): string {
+export function estimate(text: string, detail: string | undefined, context: readonly AIContextRow[], { rates, promptBytes = 0 }: AIClaudeState, runs = 1, searches = 0): string {
   const bytes = new TextEncoder();
   const tokens = bytes.encode(text).length / 4;
   const asked = ((bytes.encode(detail ?? "").length + promptBytes) * runs) / 4;
   const read = context.reduce((sum, { bytes }) => sum + bytes, 0) / 4;
-  return money(((tokens + asked) * rates.input + read * rates.cacheWrite + tokens * rates.output) / 1_000_000);
+  // M41.20: each web search costs $10 per 1,000.
+  return money(((tokens + asked) * rates.input + read * rates.cacheWrite + tokens * rates.output) / 1_000_000 + searches * 0.01);
 }
 
 /** A run number no other proposal holds, for a proposal that is not an AI run. */

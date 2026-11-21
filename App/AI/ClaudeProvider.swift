@@ -14,6 +14,10 @@ struct ClaudeReply {
     private var cacheWrite = 0
     private var stop: String?
     private var finished = false
+    /// Web searches (M41.20): a search's query as its pieces arrive, by block, then by its tool id.
+    private var pending: [Int: (id: String, json: String)] = [:]
+    private var queries: [String: String] = [:]
+    private var webSearches = 0
 
     mutating func handle(_ event: SSEEvent) -> [AIEvent] {
         guard !finished, let json = (try? JSONSerialization.jsonObject(with: Data(event.data.utf8))) as? [String: Any] else { return [] }
@@ -23,14 +27,29 @@ struct ClaudeReply {
             input = usage?["input_tokens"] as? Int ?? 0
             cacheRead = usage?["cache_read_input_tokens"] as? Int ?? 0
             cacheWrite = usage?["cache_creation_input_tokens"] as? Int ?? 0
+        case "content_block_start":
+            return start(json["content_block"] as? [String: Any] ?? [:], at: json["index"] as? Int ?? -1)
         case "content_block_delta":
-            if let text = (json["delta"] as? [String: Any])?["text"] as? String { return [.text(text)] }
+            let delta = json["delta"] as? [String: Any] ?? [:]
+            if let text = delta["text"] as? String { return [.text(text)] }
+            if let piece = delta["partial_json"] as? String, let index = json["index"] as? Int { pending[index]?.json += piece }
+            if let citation = delta["citation"] as? [String: Any], citation["type"] as? String == "web_search_result_location", let url = citation["url"] as? String {
+                return [.cited(AIPage(title: citation["title"] as? String ?? url, url: url))]
+            }
+        case "content_block_stop":
+            if let index = json["index"] as? Int, let search = pending.removeValue(forKey: index) {
+                let input = (try? JSONSerialization.jsonObject(with: Data(search.json.utf8))) as? [String: Any]
+                queries[search.id] = input?["query"] as? String ?? ""
+            }
         case "message_delta":
             stop = (json["delta"] as? [String: Any])?["stop_reason"] as? String
-            output = (json["usage"] as? [String: Any])?["output_tokens"] as? Int ?? output
+            let usage = json["usage"] as? [String: Any]
+            output = usage?["output_tokens"] as? Int ?? output
+            // The count is the turn's so far, so the last one stands.
+            webSearches = (usage?["server_tool_use"] as? [String: Any])?["web_search_requests"] as? Int ?? webSearches
         case "message_stop":
             finished = true
-            return [.finished(finish, AIUsage(input: input, output: output, cacheRead: cacheRead, cacheWrite: cacheWrite))]
+            return [.finished(finish, AIUsage(input: input, output: output, cacheRead: cacheRead, cacheWrite: cacheWrite, webSearches: webSearches))]
         case "error":
             finished = true
             return [.finished(Self.finish(forErrorType: (json["error"] as? [String: Any])?["type"] as? String), nil)]
@@ -50,6 +69,40 @@ struct ClaudeReply {
         case "max_tokens": .length
         case "refusal": .refused("Claude declined this text.")
         default: .done
+        }
+    }
+
+    /// A search's query arrives whole in its start or in pieces after it, and its results whole.
+    private mutating func start(_ block: [String: Any], at index: Int) -> [AIEvent] {
+        switch block["type"] as? String {
+        case "server_tool_use" where block["name"] as? String == "web_search":
+            guard let id = block["id"] as? String else { return [] }
+            if let query = (block["input"] as? [String: Any])?["query"] as? String, !query.isEmpty {
+                queries[id] = query
+            } else {
+                pending[index] = (id, "")
+            }
+            return []
+        case "web_search_tool_result":
+            let query = (block["tool_use_id"] as? String).flatMap { queries[$0] } ?? ""
+            if let results = block["content"] as? [[String: Any]] {
+                let pages = results.compactMap { result in (result["url"] as? String).map { AIPage(title: result["title"] as? String ?? $0, url: $0) } }
+                return [.searched(AISearch(query: query, pages: pages))]
+            }
+            let code = (block["content"] as? [String: Any])?["error_code"] as? String
+            return [.searched(AISearch(query: query, pages: [], problem: Self.searchProblem(code)))]
+        default:
+            return []
+        }
+    }
+
+    /// Why a web search came back empty, in the user's words (M41.20).
+    static func searchProblem(_ code: String?) -> String {
+        switch code {
+        case "max_uses_exceeded": "Claude made the five searches a turn allows."
+        case "too_many_requests": "The web search was rate limited. Try again soon."
+        case "query_too_long": "The search was too long to run."
+        default: "The web search was not available."
         }
     }
 
@@ -139,11 +192,14 @@ struct ClaudeProvider: AIProvider {
         content.append(["type": "text", "text": [request.text, request.task].filter { !$0.isEmpty }.joined(separator: "\n\n")])
         var output: [String: Any] = ["effort": "medium"]
         if let format = request.format { output["format"] = ["type": "json_schema", "schema": format.schema] }
-        return [
+        var body: [String: Any] = [
             "model": model.rawValue, "max_tokens": 64000, "stream": true, "thinking": ["type": "adaptive"],
             "output_config": output, "fallbacks": "default", "system": [system],
             "messages": request.history.map { ["role": $0.role.rawValue, "content": $0.text] } + [["role": "user", "content": content]],
         ]
+        // M41.20: at most five searches a turn. Haiku keeps the version without dynamic filtering.
+        if request.webSearch { body["tools"] = [["type": model == .haiku ? "web_search_20250305" : "web_search_20260209", "name": "web_search", "max_uses": 5]] }
+        return body
     }
 
     private static func message(in body: Data) -> String? {

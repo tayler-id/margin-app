@@ -1119,7 +1119,8 @@ import OSLog
             send: { [editor] in _ = try? await editor.send($0) },
             store: chatStore,
             onDevice: { [settings] in settings.aiChoice == .onDevice },
-            prepare: { [model] note, adds in await model.chatPreparation(note: note, adds: adds) }
+            prepare: { [model] note, adds in await model.chatPreparation(note: note, adds: adds) },
+            searches: { [settings] in settings.aiChoice == .claude }
         )
         editor.onChatSend = { turn in Task { await chats.send(turn) } }
         editor.onChatList = { ChatList(chats: chatStore.recent(limit: 20).map { ChatEntry(id: $0.id.uuidString, title: $0.title) }) }

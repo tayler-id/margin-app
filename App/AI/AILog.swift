@@ -39,12 +39,15 @@ enum AIPrices {
 
     /// A hosted provider's cost from its own dated rates (M41.15).
     static func cost(_ usage: AIUsage, rates: AIRates) -> Double {
-        (Double(usage.input) * rates.input + Double(usage.output) * rates.output + Double(usage.cacheRead) * rates.cacheRead + Double(usage.cacheWrite) * rates.cacheWrite) / 1_000_000
+        (Double(usage.input) * rates.input + Double(usage.output) * rates.output + Double(usage.cacheRead) * rates.cacheRead + Double(usage.cacheWrite) * rates.cacheWrite) / 1_000_000 + Double(usage.webSearches) * searchPrice
     }
+
+    /// Claude's web search, $10 per 1,000 searches, read 2026-11-21 (M41.20).
+    static let searchPrice = 0.01
 
     static func cost(_ usage: AIUsage, model: ClaudeModel) -> Double {
         let rates = rates(for: model, promptTokens: usage.input + usage.cacheRead + usage.cacheWrite)
-        return (Double(usage.input) * rates.input + Double(usage.output) * rates.output + Double(usage.cacheRead) * rates.cacheRead + Double(usage.cacheWrite) * rates.cacheWrite) / 1_000_000
+        return (Double(usage.input) * rates.input + Double(usage.output) * rates.output + Double(usage.cacheRead) * rates.cacheRead + Double(usage.cacheWrite) * rates.cacheWrite) / 1_000_000 + Double(usage.webSearches) * searchPrice
     }
 }
 

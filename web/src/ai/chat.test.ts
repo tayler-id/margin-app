@@ -5,7 +5,7 @@ const id = "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11";
 
 test("a turn shows the question at once, then the answer as it arrives", () => {
   let view = asked(newChat(id), "How deep is the harbour?");
-  expect(view).toEqual({ id, turns: [], asked: "How deep is the harbour?", answer: "", line: null, waiting: null });
+  expect(view).toEqual({ id, turns: [], asked: "How deep is the harbour?", answer: "", line: null, waiting: null, searches: [] });
   view = received(received(view, "Four "), "metres.");
   expect(view.answer).toBe("Four metres.");
 });
@@ -22,6 +22,7 @@ test("a finished turn joins the chat, with the line about turns left out on this
     answer: null,
     line: "2 earlier turns did not fit on this Mac and were left out.",
     waiting: null,
+    searches: [],
   });
 });
 
@@ -70,9 +71,9 @@ test("a first question with no note open asks nothing first, as a short selectio
 
 test("a held question shows, takes no answer, and goes on Send or comes back on Cancel", () => {
   const waiting = held(newChat(id), "How deep?", "Claude gets this note, 12 words, an estimated cost of under $0.01, before thinking.");
-  expect(waiting).toEqual({ id, turns: [], asked: "How deep?", answer: null, line: null, waiting: "Claude gets this note, 12 words, an estimated cost of under $0.01, before thinking." });
+  expect(waiting).toEqual({ id, turns: [], asked: "How deep?", answer: null, line: null, waiting: "Claude gets this note, 12 words, an estimated cost of under $0.01, before thinking.", searches: [] });
   expect(received(waiting, "Four")).toBe(waiting);
-  expect(released(waiting)).toEqual({ id, turns: [], asked: "How deep?", answer: "", line: null, waiting: null });
+  expect(released(waiting)).toEqual({ id, turns: [], asked: "How deep?", answer: "", line: null, waiting: null, searches: [] });
   expect(withdrawn(waiting)).toEqual(newChat(id));
 });
 

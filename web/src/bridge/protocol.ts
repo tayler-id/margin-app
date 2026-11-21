@@ -228,11 +228,28 @@ export interface CalcRegion {
 }
 
 export const chatRoles = ["user", "assistant"] as const;
+/** A page on the web, by its title and address (M41.20). */
+export interface AIPage {
+  title: string;
+  url: string;
+}
+
+/** One web search in a chat turn: its query and the pages it read, or why none came (M41.20). */
+export interface ChatSearchRow {
+  query: string;
+  pages: AIPage[];
+  problem?: string;
+}
+
 export interface ChatTurn {
   role: (typeof chatRoles)[number];
   text: string;
   /** An answer's notes that went with its turn, by path, which its quotes are checked against (M41.5). */
   notes?: string[];
+  /** The web pages an answer cites (M41.20). */
+  sources?: AIPage[];
+  /** The searches its turn ran, shown in this session only. */
+  searches?: ChatSearchRow[];
 }
 export interface ChatEntry {
   id: string;
@@ -283,7 +300,8 @@ export type NativeToWeb =
   | { type: "insertText"; id: NoteId; text: string }
   /** A piece of a chat's answer, then the turn's end, with on this Mac the line saying how many earlier turns were left out (M41.3). */
   | { type: "chatText"; chat: string; text: string }
-  | { type: "chatDone"; chat: string; finish: AIFinishRow; leftOut?: string; notes?: string[] }
+  | { type: "chatDone"; chat: string; finish: AIFinishRow; leftOut?: string; notes?: string[]; sources?: AIPage[] }
+  | ({ type: "chatSearch"; chat: string } & ChatSearchRow)
   /** The open note's links that lead nowhere, for the Note Health panel (M16.3). */
   | { type: "noteHealth"; id: NoteId; issues: HealthIssue[] }
   /** Asks for a base's filter, for a saved search in the folder menu (M28.8). */
@@ -356,7 +374,7 @@ export type WebToNative =
   /** The open note's section at the caret, 500 ms after the caret moves to another one, for the Related list (M41.2). */
   | { type: "caretSection"; id: NoteId; text: string }
   /** A chat turn: the open note's text, its protected passages already placeholders, and the question (M41.3). */
-  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[] }
+  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[]; webSearch?: boolean }
   /** The notes or folders `@` picked, a folder's path ending in a slash, answered with a row each as they would go (M41.4). */
   | { type: "chatAdd"; paths: string[] }
   /** Save Chat as Note (M41.5): native writes the chat's saved turns as a note. */
@@ -654,6 +672,11 @@ function agentProposal(r: Reader): AgentProposal {
   return { id: r.wholeNumber("id"), client: r.string("client"), why: r.string("why"), path: r.string("path"), base: r.string("base"), digest: r.string("digest"), text: r.string("text") };
 }
 
+/** A page on the web from native, by its title and address (M41.20). */
+function aiPage(r: Reader): AIPage {
+  return r.done({ title: r.string("title"), url: r.string("url") });
+}
+
 function savedCommand(r: Reader): SavedCommandRow {
   const row: SavedCommandRow = { id: r.string("id"), title: r.string("title") };
   if (r.has("problem")) row.problem = r.string("problem");
@@ -770,6 +793,12 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       const decoded: Extract<NativeToWeb, { type: "chatDone" }> = { type, chat: r.string("chat"), finish: finish.done(row) };
       if (r.has("leftOut")) decoded.leftOut = r.string("leftOut");
       if (r.has("notes")) decoded.notes = r.strings("notes");
+      if (r.has("sources")) decoded.sources = r.objects("sources", aiPage);
+      return r.done(decoded);
+    }
+    case "chatSearch": {
+      const decoded: Extract<NativeToWeb, { type: "chatSearch" }> = { type, chat: r.string("chat"), query: r.string("query"), pages: r.objects("pages", aiPage) };
+      if (r.has("problem")) decoded.problem = r.string("problem");
       return r.done(decoded);
     }
     case "backlinks":
@@ -902,6 +931,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
       const decoded: Extract<WebToNative, { type: "chatSend" }> = { type, chat: r.string("chat"), text: r.string("text"), question: r.string("question") };
       if (r.has("note")) decoded.note = r.string("note");
       if (r.has("adds")) decoded.adds = r.strings("adds");
+      if (r.has("webSearch")) decoded.webSearch = r.boolean("webSearch");
       return r.done(decoded);
     }
     case "chatAdd":
@@ -1576,7 +1606,7 @@ export function decodeChatAdded(json: unknown): ChatAddition[] {
 export function decodeChatOpened(json: unknown): ChatTurn[] {
   if (!isFields(json)) throw new BridgeError("chatOpen reply must be an object");
   const r = new Reader(json, "chatOpen reply");
-  return r.done({ turns: r.objects("turns", (turn) => turn.done({ role: turn.oneOf("role", chatRoles), text: turn.string("text"), ...(turn.has("notes") ? { notes: turn.strings("notes") } : {}) })) }).turns;
+  return r.done({ turns: r.objects("turns", (turn) => turn.done({ role: turn.oneOf("role", chatRoles), text: turn.string("text"), ...(turn.has("notes") ? { notes: turn.strings("notes") } : {}), ...(turn.has("sources") ? { sources: turn.objects("sources", aiPage) } : {}) })) }).turns;
 }
 
 /** The reply to recognizeText (M41.6): what it read, as Markdown, or why it read nothing. */

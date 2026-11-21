@@ -15,15 +15,18 @@ import Foundation
     /// The folder's rules for a turn: the open note, unless the list left it out, and the notes and folders the list adds.
     private let prepare: (NoteID?, [String]) async -> AIPreparation
     private let now: () -> Date
+    /// Whether Claude is chosen, so a turn may search the web (M41.20).
+    private let searches: () -> Bool
     private var tasks: [String: Task<Void, Never>] = [:]
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, now: @escaping () -> Date = Date.init) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }) {
         self.provider = provider
         self.send = send
         self.store = store
         self.onDevice = onDevice
         self.prepare = prepare
         self.now = now
+        self.searches = searches
     }
 
     func send(_ turn: ChatSend) async {
@@ -39,6 +42,7 @@ import Foundation
         if let reason = await provider.availability() { return await done(turn.chat, .failed(reason.sentence), nil) }
         let chat = (try? store.load(id)) ?? Chat(id: id, title: Self.title(turn.question), updated: now(), turns: [])
         var request = AIRequest(instructions: Chat.instructions, context: context, task: turn.question, text: "", format: nil)
+        request.webSearch = turn.webSearch == true && searches()
         var leftOut: String?
         if onDevice() {
             let used = OnDeviceProvider.estimate("\(request.instructions)\n\(OnDeviceProvider.prompt(for: request))")
@@ -51,6 +55,7 @@ import Foundation
         tasks[turn.chat]?.cancel()
         let task = Task { [weak self] in
             var answer = ""
+            var sources: [AIPage] = []
             var finish = AIFinish.failed("The reply stopped partway.")
             do {
                 for try await event in provider.stream(request) {
@@ -59,6 +64,10 @@ import Foundation
                     case .text(let text):
                         answer += text
                         await self.send(.chatText(ChatText(chat: turn.chat, text: text)))
+                    case .searched(let search):
+                        await self.send(.chatSearch(ChatSearch(chat: turn.chat, query: search.query, pages: search.pages, problem: search.problem)))
+                    case .cited(let page):
+                        if !sources.contains(page) { sources.append(page) }
                     case .finished(let ended, _):
                         finish = ended
                     }
@@ -69,11 +78,11 @@ import Foundation
             guard let self, !Task.isCancelled else { return }
             if case .done = finish, !answer.isEmpty {
                 var saved = chat
-                saved.turns += [ChatTurn(role: .user, text: turn.question), ChatTurn(role: .assistant, text: answer, notes: notes)]
+                saved.turns += [ChatTurn(role: .user, text: turn.question), ChatTurn(role: .assistant, text: answer, notes: notes, sources: sources.isEmpty ? nil : sources)]
                 saved.updated = self.now()
                 try? self.store.save(saved)
             }
-            await self.done(turn.chat, finish, leftOut, notes: notes)
+            await self.done(turn.chat, finish, leftOut, notes: notes, sources: sources)
         }
         tasks[turn.chat] = task
         await task.value
@@ -86,7 +95,7 @@ import Foundation
         return line.count > 60 ? String(line.prefix(59)) + "…" : line
     }
 
-    private func done(_ chat: String, _ finish: AIFinish, _ leftOut: String?, notes: [String]? = nil) async {
+    private func done(_ chat: String, _ finish: AIFinish, _ leftOut: String?, notes: [String]? = nil, sources: [AIPage] = []) async {
         let row: AIFinishRow = switch finish {
         case .done: AIFinishRow(kind: .done)
         case .cancelled: AIFinishRow(kind: .cancelled)
@@ -96,6 +105,6 @@ import Foundation
         }
         // Only a done answer has quotes to check.
         let checked: [String]? = if case .done = finish, let notes, !notes.isEmpty { notes } else { nil }
-        await send(.chatDone(ChatDone(chat: chat, finish: row, leftOut: leftOut, notes: checked)))
+        await send(.chatDone(ChatDone(chat: chat, finish: row, leftOut: leftOut, notes: checked, sources: sources.isEmpty ? nil : sources)))
     }
 }

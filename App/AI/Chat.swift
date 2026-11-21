@@ -7,6 +7,8 @@ struct ChatTurn: Codable, Equatable, Sendable {
     let text: String
     /// The notes that went with an answer's turn, by path, which its quotes are checked against (M41.5).
     var notes: [String]?
+    /// The web pages an answer cites (M41.20).
+    var sources: [AIPage]?
 }
 
 /// A chat as it is saved, one JSON file a chat under Application Support's `Margin/Chats/`.

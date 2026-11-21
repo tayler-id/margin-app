@@ -24,6 +24,8 @@ struct AIUsage: Sendable, Equatable {
     let output: Int
     let cacheRead: Int
     var cacheWrite = 0
+    /// Web searches the turn ran, which Claude bills apart from tokens (M41.20).
+    var webSearches = 0
 }
 
 enum AIFinish: Sendable, Equatable {
@@ -34,7 +36,24 @@ enum AIFinish: Sendable, Equatable {
 
 enum AIEvent: Sendable, Equatable {
     case text(String)
+    /// A web search Claude ran, with the pages it read or why it could not (M41.20).
+    case searched(AISearch)
+    /// A page the answer cites.
+    case cited(AIPage)
     case finished(AIFinish, AIUsage?)
+}
+
+/// A page on the web, by its title and address (M41.20).
+struct AIPage: Codable, Sendable, Equatable {
+    var title: String
+    var url: String
+}
+
+/// One web search: what Claude asked, and the pages that came back, or why none did.
+struct AISearch: Sendable, Equatable {
+    var query: String
+    var pages: [AIPage]
+    var problem: String?
 }
 
 /// Text that goes with a run, such as the folder's `.margin/ai.md`.
@@ -91,6 +110,8 @@ struct AIRequest: Sendable, Equatable {
     var history: [ChatTurn] = []
     /// The model the command names, which the provider runs instead of its own (M41.19).
     var model: String?
+    /// Claude may search the web, at most five times a turn (M41.20).
+    var webSearch = false
     var images: [AIImage] = []
 }
 
