@@ -81,3 +81,133 @@ enum RepositoryRead {
         String(SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined().prefix(12))
     }
 }
+
+/// A snippet in a note: the origin and hash its fence records, and its opening line, counted from 1 (M36.5).
+struct FoundSnippet: Equatable, Sendable {
+    var origin: String
+    var sha: String
+    var line: Int
+}
+
+/// A `repo:` link in a note, and its line, counted from 1.
+struct FoundLink: Equatable, Sendable {
+    var target: String
+    var line: Int
+}
+
+enum SnippetScan {
+    /// Each fence whose info string holds `origin=` and `sha=`, as Insert Snippet from Repository… writes one.
+    static func snippets(in text: String) -> [FoundSnippet] {
+        rows(in: text).compactMap { row in
+            guard let info = row.opens else { return nil }
+            let words = info.split(whereSeparator: \.isWhitespace)
+            let value = { (key: String) in words.first { $0.hasPrefix(key) }.map { String($0.dropFirst(key.count)) } }
+            guard let origin = value("origin="), let sha = value("sha="), !origin.isEmpty, !sha.isEmpty else { return nil }
+            return FoundSnippet(origin: origin, sha: sha, line: row.number)
+        }
+    }
+
+    /// Each Markdown link to `repo:` outside fenced code, in order.
+    static func links(in text: String) -> [FoundLink] {
+        rows(in: text).flatMap { row -> [FoundLink] in
+            guard !row.inside, row.opens == nil else { return [] }
+            return row.text.matches(of: /\]\(repo:([^)\s]+)\)/).map { FoundLink(target: String($0.1), line: row.number) }
+        }
+    }
+
+    /// The line counted from 1 that holds the text exactly, nearest `line`, as the page counts offsets
+    /// to its start, or nil when no line holds it.
+    static func offset(of source: String, near line: Int, in text: String) -> Int? {
+        var start = 0
+        var best: (distance: Int, offset: Int)?
+        for (index, row) in text.components(separatedBy: "\n").enumerated() {
+            let trimmed = row.hasSuffix("\r") ? String(row.dropLast()) : row
+            if trimmed == source, best.map({ abs(index + 1 - line) < $0.distance }) ?? true { best = (abs(index + 1 - line), start) }
+            start += row.utf16.count + 1
+        }
+        return best?.offset
+    }
+
+    /// Each line with its number, whether it sits inside a fence, and an opening fence's info string.
+    /// A fence opens with three or more backticks or tildes indented at most three spaces, and closes
+    /// with a run of the same mark at least as long, as CommonMark has it.
+    static func rows(in text: String) -> [(number: Int, text: Substring, inside: Bool, opens: Substring?)] {
+        var fence: (mark: Character, size: Int)?
+        var found: [(number: Int, text: Substring, inside: Bool, opens: Substring?)] = []
+        for (index, raw) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+            let line = raw.hasSuffix("\r") ? raw.dropLast() : raw
+            let indent = line.prefix { $0 == " " }.count
+            let body = line.dropFirst(indent)
+            let mark = body.first
+            let size = body.prefix { $0 == mark }.count
+            if let open = fence {
+                let closes = indent <= 3 && mark == open.mark && size >= open.size && body.dropFirst(size).allSatisfy { $0 == " " || $0 == "\t" }
+                if closes { fence = nil }
+                found.append((index + 1, line, true, nil))
+                continue
+            }
+            if indent <= 3, let mark, mark == "`" || mark == "~", size >= 3 {
+                let info = body.dropFirst(size).trimmingCharacters(in: .whitespaces)[...]
+                if !(mark == "`" && info.contains("`")) {
+                    fence = (mark, size)
+                    found.append((index + 1, line, false, info))
+                    continue
+                }
+            }
+            found.append((index + 1, line, false, nil))
+        }
+        return found
+    }
+}
+
+/// Affected Docs… (M36.5, D51): each snippet whose source changed or went and each `repo:` link
+/// whose file went, read from the notes and the repositories, writing neither.
+enum AffectedScan {
+    static func rows(among notes: [NoteMeta], store: NoteStore, repositories: [Repository]) async -> [AffectedRow] {
+        let ordered = notes.sorted { $0.id.relativePath.localizedStandardCompare($1.id.relativePath) == .orderedAscending }
+        var files: [String: String?] = [:]
+        let read = { (repository: Repository, path: String) -> String? in
+            let key = repository.name + "/" + path
+            if let held = files[key] { return held }
+            let text = RepositoryRead.file(in: repository, path: path).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            files[key] = text
+            return text
+        }
+        var found: [AffectedRow] = []
+        for meta in ordered {
+            // Most notes name no repository, so only these are scanned line by line.
+            guard let text = try? await store.peek(meta.id).text, text.contains("origin=") || text.contains("repo:") else { continue }
+            let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { $0.hasSuffix("\r") ? String($0.dropLast()) : String($0) }
+            var rows: [AffectedRow] = []
+            let add = { (line: Int, kind: AffectedRow.Kind, origin: String) in
+                rows.append(AffectedRow(note: meta.id.relativePath, title: meta.title, line: line, kind: kind, origin: origin, source: lines.indices.contains(line - 1) ? lines[line - 1] : ""))
+            }
+            for snippet in SnippetScan.snippets(in: text) {
+                guard let reference = RepositoryReference(parsing: snippet.origin) else { continue }
+                guard let repository = repositories.first(where: { $0.name == reference.repository }) else {
+                    add(snippet.line, .repository, snippet.origin)
+                    continue
+                }
+                guard let file = read(repository, reference.path) else {
+                    add(snippet.line, .gone, snippet.origin)
+                    continue
+                }
+                guard let current = RepositoryRead.lines(of: file, reference.lines) else {
+                    add(snippet.line, .lines, snippet.origin)
+                    continue
+                }
+                if RepositoryRead.sha(current) != snippet.sha.lowercased() { add(snippet.line, .changed, snippet.origin) }
+            }
+            for link in SnippetScan.links(in: text) {
+                guard let reference = RepositoryReference(parsing: link.target) else { continue }
+                guard let repository = repositories.first(where: { $0.name == reference.repository }) else {
+                    add(link.line, .repository, link.target)
+                    continue
+                }
+                if read(repository, reference.path) == nil { add(link.line, .link, link.target) }
+            }
+            found += rows.sorted { $0.line < $1.line }
+        }
+        return found
+    }
+}

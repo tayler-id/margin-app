@@ -400,6 +400,8 @@ export type WebToNative =
   | { type: "stopCode"; run: number }
   /** Insert Snippet from Repository… (M36.4): the open workspace's repositories, a file picked in one, and its lines. */
   | { type: "listRepositories" }
+  | { type: "listAffected" }
+  | { type: "openAffected"; id: NoteId; line: number; text: string }
   | { type: "pickRepoFile"; repository: string }
   | { type: "readRepoLines"; repository: string; path: string; from: number; to: number }
   | { type: "openTask"; id: NoteId; line: number; text: string }
@@ -1034,6 +1036,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, repository: r.string("repository") });
     case "readRepoLines":
       return r.done({ type, repository: r.string("repository"), path: r.string("path"), from: r.wholeNumber("from"), to: r.wholeNumber("to") });
+    case "openAffected":
+      return r.done({ type, id: r.string("id"), line: r.wholeNumber("line"), text: r.string("text") });
     case "readSnapshot":
       return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
@@ -1054,6 +1058,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "listLayouts":
     case "listWorkspaces":
     case "listRepositories":
+    case "listAffected":
     case "listBackups":
     case "readClipboard":
     case "aiPrepare":
@@ -1314,6 +1319,32 @@ export function decodeRepositoryList(json: unknown): string[] {
   if (!isFields(json)) throw new BridgeError("listRepositories reply must be an object");
   const r = new Reader(json, "listRepositories reply");
   return r.done({ repositories: r.objects("repositories", (entry) => entry.string("name")) }).repositories;
+}
+
+/** One row of Affected Docs… (M36.5): the note, the line, what happened, the origin or link, and the line's text. */
+export interface AffectedRow {
+  note: NoteId;
+  title: string;
+  line: number;
+  kind: "changed" | "gone" | "lines" | "link" | "repository";
+  origin: string;
+  source: string;
+}
+
+/** The reply to listAffected, by note and then line. */
+export function decodeAffectedDocs(json: unknown): AffectedRow[] {
+  if (!isFields(json)) throw new BridgeError("listAffected reply must be an object");
+  const r = new Reader(json, "listAffected reply");
+  return r.done({
+    rows: r.objects("rows", (row) => ({
+      note: row.string("note"),
+      title: row.string("title"),
+      line: row.wholeNumber("line"),
+      kind: row.oneOf("kind", ["changed", "gone", "lines", "link", "repository"] as const),
+      origin: row.string("origin"),
+      source: row.string("source"),
+    })),
+  }).rows;
 }
 
 /** The reply to pickRepoFile: the file's path in the repository, nothing when the panel was cancelled, or why not. */

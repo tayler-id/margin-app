@@ -35,7 +35,7 @@ import { agentContext } from "./agent-context";
 import { checkAccessibility } from "./a11y-check";
 import { layoutList, saveLayout } from "./layouts";
 import { workspaceList } from "./workspaces";
-import { insertRepoSnippet } from "./repo-snippet";
+import { affectedDocs, insertRepoSnippet, updateSnippet } from "./repo-snippet";
 import { formatDocument } from "./format-document";
 import { expandSelection, shrinkSelection } from "./grow";
 import { showInPreview } from "./preview-jump";
@@ -177,6 +177,8 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.saveLayout": { run: saveLayout },
   "editor.workspaces": { run: workspaceList },
   "editor.insertRepoSnippet": { run: insertRepoSnippet },
+  "editor.updateSnippet": { run: updateSnippet },
+  "editor.affectedDocs": { run: affectedDocs },
   "editor.lineBreaks": { run: showLineBreaks },
   "editor.compareFlavors": { run: showFlavors },
   "editor.imageText": { run: editImageText },

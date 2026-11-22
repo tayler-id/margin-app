@@ -59,6 +59,10 @@ To copy code into the note, choose Insert Snippet from Repository… in the pale
 ```
 ````
 
+When the code changes, choose Affected Docs… in the palette. It lists, under each note, every snippet whose lines no longer match their hash, every snippet whose file or lines are gone, and every `repo:` link whose file is gone. A snippet from a repository this workspace has not connected says Not connected. Press Return on a row to open the note at it.
+
+To bring a snippet up to date, put the caret in it and choose Update Snippet. Margin reads the lines again and proposes them with their new hash, and the note changes only when you accept.
+
 ## Preview a linked note
 
 In the editor, hold ⌘ and rest the pointer on a link to another note. In the preview, rest the pointer on the link for a moment. A popover shows the linked note, or the section a heading link names, and scrolls on its own.

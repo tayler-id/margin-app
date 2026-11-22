@@ -123,6 +123,22 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return RepoLines(text: lines, sha: RepositoryRead.sha(lines))
     }
 
+    /// Affected Docs… (D51): the snippets and `repo:` links of every note whose source changed or went.
+    func affectedDocs() async -> AffectedDocs {
+        guard let store else { return AffectedDocs(rows: []) }
+        return AffectedDocs(rows: await AffectedScan.rows(among: notes, store: store, repositories: repositories))
+    }
+
+    /// Opens a note from Affected Docs… with the caret at its snippet or link, found again by the line's
+    /// text nearest the line it had, since lines move after the list was read.
+    func openAffected(_ request: OpenAffected) async {
+        guard let store, let meta = notes.first(where: { $0.id.relativePath == request.id }) else { return }
+        let text = (try? await store.peek(meta.id))?.text ?? ""
+        let offset = SnippetScan.offset(of: request.text, near: request.line, in: text)
+        await open(meta.id, at: offset)
+        if offset == nil { _ = try? await editor.send(.notice(Notice(text: "That line is no longer in \(meta.title)."))) }
+    }
+
     /// Opens a `repo:` link's file in the app macOS opens it with, and nothing outside the repository.
     private func openRepoLink(_ target: String) {
         guard let reference = RepositoryReference(parsing: target), let repository = repositories.first(where: { $0.name == reference.repository }), let file = RepositoryRead.file(in: repository, path: reference.path) else {

@@ -181,6 +181,8 @@ final class EditorContainerView: NSView {
     var onListRepositories: (() async -> RepositoryList)?
     var onPickRepoFile: ((PickRepoFile) async -> RepoFilePicked)?
     var onReadRepoLines: ((ReadRepoLines) async -> RepoLines)?
+    var onListAffected: (() async -> AffectedDocs)?
+    var onOpenAffected: ((OpenAffected) async -> Void)?
     var onOpenTask: ((OpenTask) async -> Void)?
     /// Export Section… (M24.321).
     var onExportSection: ((ExportSection) async -> Void)?
@@ -414,6 +416,11 @@ final class EditorContainerView: NSView {
             case .readRepoLines(let request):
                 let reply = await onReadRepoLines?(request) ?? RepoLines(problem: "Margin could not read the repository.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .listAffected:
+                let reply = await onListAffected?() ?? AffectedDocs(rows: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .openAffected(let request):
+                await onOpenAffected?(request)
             case .switchWorkspace(let request):
                 let reply = await onSwitchWorkspace?(request.path) ?? WorkspaceSwitched(problem: "Margin could not switch workspaces.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

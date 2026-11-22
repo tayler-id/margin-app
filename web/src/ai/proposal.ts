@@ -48,6 +48,8 @@ export interface Proposal {
   claude?: AIClaudeState;
   /** The connection Import Schema read. No AI wrote this text, so Accept records none. */
   fromConnection?: string;
+  /** The repository lines Update Snippet read (M36.5), which no AI wrote either. */
+  fromRepository?: string;
   /** What the user is asked before anything leaves, and what sends it. */
   asking?: string;
   send?: () => void;
@@ -60,7 +62,7 @@ export interface Proposal {
   editing?: number;
 }
 
-export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean | string>; popover?: boolean; onDone?: (view: EditorView, reply: string) => boolean; waiting?: string; claude?: AIClaudeState; asking?: string; send?: () => void; fromConnection?: string }>();
+export const openProposal = StateEffect.define<{ run: number; from: number; to: number; passages?: readonly string[]; frame?: (reply: string) => string; flagsOf?: (base: string, insert: string) => readonly ProtectedChange[]; check?: (reply: string) => Promise<boolean | string>; popover?: boolean; onDone?: (view: EditorView, reply: string) => boolean; waiting?: string; claude?: AIClaudeState; asking?: string; send?: () => void; fromConnection?: string; fromRepository?: string }>();
 export const growProposal = StateEffect.define<{ run: number; text: string }>();
 export const endProposal = StateEffect.define<{ run: number; finish: AIFinishRow; usage?: AIUsageRow }>();
 const sendProposal = StateEffect.define<null>();
@@ -165,7 +167,7 @@ export const proposalField = StateField.define<Proposal | null>({
     let next = value && tr.docChanged ? mapped(value, tr) : value;
     for (const effect of tr.effects) {
       if (effect.is(openProposal)) {
-        const { run, from, to, passages = [], frame, flagsOf, check, popover, onDone, waiting, claude, asking, send, fromConnection } = effect.value;
+        const { run, from, to, passages = [], frame, flagsOf, check, popover, onDone, waiting, claude, asking, send, fromConnection, fromRepository } = effect.value;
         next = {
           run,
           from,
@@ -182,6 +184,7 @@ export const proposalField = StateField.define<Proposal | null>({
           status: asking === undefined ? "writing" : "asking",
           ...(claude ? { claude } : {}),
           ...(fromConnection === undefined ? {} : { fromConnection }),
+          ...(fromRepository === undefined ? {} : { fromRepository }),
           ...(asking === undefined ? {} : { asking }),
           ...(send ? { send } : {}),
           hunks: [],
@@ -234,8 +237,8 @@ function closeIfSettled(view: EditorView): void {
 }
 
 /** The annotations Accept puts on its change: AI text is recorded beside the note, and a schema import is not AI text. */
-function acceptedAs({ claude, fromConnection }: Proposal) {
-  return [isolateHistory.of("full"), accepting.of(true), ...(fromConnection === undefined ? [aiWritten.of(author(claude))] : [])];
+function acceptedAs({ claude, fromConnection, fromRepository }: Proposal) {
+  return [isolateHistory.of("full"), accepting.of(true), ...(fromConnection === undefined && fromRepository === undefined ? [aiWritten.of(author(claude))] : [])];
 }
 
 /** What wrote the text, for the note's authorship record. */
@@ -378,8 +381,9 @@ function drawBody(view: EditorView, proposal: Proposal): HTMLElement {
 export const money = (dollars: number) => (dollars < 0.01 ? "under $0.01" : `about $${dollars.toFixed(2)}`);
 
 /** The line under a proposal: that the text stayed, or what the run cost. */
-function whereItWent({ claude, usage, fromConnection }: Proposal): string | null {
-  if (fromConnection !== undefined) return `From ${fromConnection}`;
+function whereItWent({ claude, usage, fromConnection, fromRepository }: Proposal): string | null {
+  const from = fromConnection ?? fromRepository;
+  if (from !== undefined) return `From ${from}`;
   if (!claude) return "Stays on this Mac";
   if (!usage) return null;
   const { input, output, cacheRead, cacheWrite } = usage;
@@ -401,7 +405,7 @@ class ProposalWidget extends WidgetType {
     const { proposal } = this;
     const dom = element("section", proposal.popover ? "cm-proposal cm-proposal-popover" : "cm-proposal");
     dom.setAttribute("role", "region");
-    dom.setAttribute("aria-label", proposal.fromConnection === undefined ? "AI proposal" : `Schema from ${proposal.fromConnection}`);
+    dom.setAttribute("aria-label", proposal.fromConnection !== undefined ? `Schema from ${proposal.fromConnection}` : proposal.fromRepository !== undefined ? `Snippet from ${proposal.fromRepository}` : "AI proposal");
     const head = element("header", "cm-proposal-head");
     const reading = proposal.fromConnection !== undefined && proposal.status === "writing";
     head.append(element("span", "cm-proposal-kicker", reading ? "Reading" : proposal.popover && proposal.status === "done" ? "Explanation" : statusWords[proposal.status]));

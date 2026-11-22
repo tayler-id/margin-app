@@ -134,6 +134,8 @@ final class BridgeFixtureTests: XCTestCase {
             "listWorkspaces": .listWorkspaces,
             "runCode": .runCode(RunCode(run: 3, language: "python", text: "print(6 * 7)\n")),
             "listRepositories": .listRepositories,
+            "listAffected": .listAffected,
+            "openAffected": .openAffected(OpenAffected(id: "Plan.md", line: 4, text: "```ts origin=api/src/gone.ts#L1-L2 sha=6c516cfc306e")),
             "pickRepoFile": .pickRepoFile(PickRepoFile(repository: "api")),
             "readRepoLines": .readRepoLines(ReadRepoLines(repository: "api", path: "src/user.ts", from: 2, to: 3)),
             "stopCode": .stopCode(StopCode(run: 3)),
@@ -200,7 +202,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiComplete", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatFind", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "describeImage", "describeImage-problem", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "imageToDescribe", "imageToDescribe-problem", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listRepositories", "listSnapshots", "listTasks", "listWorkspaces", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "pickRepoFile", "pickRepoFile-cancelled", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readRepoLines", "readRepoLines-problem", "readValeFiles", "readValeFiles-missing", "recognizeText", "recognizeText-problem", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runCode", "runCode-problem", "runCode-stopped", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "switchWorkspace", "switchWorkspace-problem", "taggedDocument", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiComplete", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatFind", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "describeImage", "describeImage-problem", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "imageToDescribe", "imageToDescribe-problem", "importSchema", "importSchema-failed", "listAffected", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listRepositories", "listSnapshots", "listTasks", "listWorkspaces", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "pickRepoFile", "pickRepoFile-cancelled", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readRepoLines", "readRepoLines-problem", "readValeFiles", "readValeFiles-missing", "recognizeText", "recognizeText-problem", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runCode", "runCode-problem", "runCode-stopped", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "switchWorkspace", "switchWorkspace-problem", "taggedDocument", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -272,6 +274,10 @@ final class BridgeFixtureTests: XCTestCase {
         ]))
         try assertFixture("replies/switchWorkspace.json", decodesTo: WorkspaceSwitched())
         try assertFixture("replies/listRepositories.json", decodesTo: RepositoryList(repositories: [RepositoryEntry(name: "api"), RepositoryEntry(name: "web")]))
+        try assertFixture("replies/listAffected.json", decodesTo: AffectedDocs(rows: [
+            AffectedRow(note: "Docs/API.md", title: "API", line: 3, kind: .changed, origin: "api/src/user.ts#L2-L3", source: "```ts origin=api/src/user.ts#L2-L3 sha=6c516cfc306e"),
+            AffectedRow(note: "Plan.md", title: "Plan", line: 9, kind: .link, origin: "api/src/old.ts", source: "See [old](repo:api/src/old.ts)."),
+        ]))
         try assertFixture("replies/pickRepoFile.json", decodesTo: RepoFilePicked(path: "src/user.ts"))
         try assertFixture("replies/pickRepoFile-cancelled.json", decodesTo: RepoFilePicked())
         try assertFixture("replies/readRepoLines.json", decodesTo: RepoLines(text: "b\nc", sha: "6c516cfc306e"))

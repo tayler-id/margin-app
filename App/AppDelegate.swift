@@ -494,6 +494,8 @@ import OSLog
         editor.onListRepositories = { [model] in model.repositoryList() }
         editor.onPickRepoFile = { [model] request in model.pickRepoFile(request) }
         editor.onReadRepoLines = { [model] request in model.readRepoLines(request) }
+        editor.onListAffected = { [model] in await model.affectedDocs() }
+        editor.onOpenAffected = { [model] request in await model.openAffected(request) }
         model.pickFile = { root in
             let open = NSOpenPanel()
             open.canChooseFiles = true

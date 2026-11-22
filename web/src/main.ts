@@ -10,7 +10,7 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeTaskList, decodeWorkspaceList, decodeWorkspaceSwitched, decodeCodeReply, decodeRepositoryList, decodeRepoFilePicked, decodeRepoLines } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeTaskList, decodeWorkspaceList, decodeWorkspaceSwitched, decodeCodeReply, decodeRepositoryList, decodeRepoFilePicked, decodeRepoLines, decodeAffectedDocs } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
@@ -882,6 +882,16 @@ const referencePane = new ReferencePane({
   focus: () => view.focus(),
 });
 connectReference(referencePane);
+/** Puts a finished change in the note as a proposal to review, or says why it could not. */
+function proposeChange(from: number, to: number, text: string, fromRepository?: string): string | null {
+  if (current.id === "") return "Open a note to apply a change to it.";
+  if (view.state.readOnly) return "This note is read-only, so Margin left it alone.";
+  const run = takeRun();
+  // Lines read from a repository are the file's own, so the check for details an AI made up stays off.
+  view.dispatch({ effects: [openProposal.of({ run, from, to, ...(fromRepository === undefined ? {} : { fromRepository, flagsOf: () => [] }) }), growProposal.of({ run, text }), endProposal.of({ run, finish: { kind: "done" } })] });
+  view.focus();
+  return null;
+}
 // M41.3: the chat pane, in the page only while it is open.
 const chatPane = new ChatPane({
   post,
@@ -896,14 +906,7 @@ const chatPane = new ChatPane({
   },
   openLink: (target) => void post({ type: "openWikiLink", target, create: false }),
   openWeb: (href) => void post({ type: "openLink", href }),
-  propose: (from, to, text) => {
-    if (current.id === "") return "Open a note to apply a change to it.";
-    if (view.state.readOnly) return "This note is read-only, so Margin left it alone.";
-    const run = takeRun();
-    view.dispatch({ effects: [openProposal.of({ run, from, to }), growProposal.of({ run, text }), endProposal.of({ run, finish: { kind: "done" } })] });
-    view.focus();
-    return null;
-  },
+  propose: (from, to, text) => proposeChange(from, to, text),
   shown: (open) => {
     if (open) {
       panes.dataset.chat = "";
@@ -949,6 +952,9 @@ connectRepoSnippets({
       () => view.focus(),
     ),
   notice: (text) => showToast(text),
+  affected: async () => decodeAffectedDocs(await post({ type: "listAffected" })),
+  openAffected: (id, line, text) => void post({ type: "openAffected", id, line, text }),
+  propose: (from, to, text, origin) => proposeChange(from, to, text, origin),
 });
 connectWorkspaces({
   list: async () => decodeWorkspaceList(await post({ type: "listWorkspaces" })),

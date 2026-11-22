@@ -1152,6 +1152,32 @@ struct RepositoryList: Codable, Equatable, Sendable {
     var repositories: [RepositoryEntry]
 }
 
+/// One row of Affected Docs… (M36.5): the note, the line, what happened, and the origin or link.
+struct AffectedRow: Codable, Equatable, Sendable {
+    enum Kind: String, Codable, Sendable { case changed, gone, lines, link, repository }
+    var note: String
+    var title: String
+    var line: Int
+    var kind: Kind
+    var origin: String
+    /// The line as the note writes it, which Enter finds the snippet again by.
+    var source: String
+}
+
+/// The reply to listAffected, by note and then line.
+struct AffectedDocs: Codable, Equatable, Sendable {
+    var rows: [AffectedRow]
+}
+
+struct ListAffected: Codable, Equatable, Sendable {}
+
+/// Opens a note at a snippet's line, found again by its text when the note has moved on.
+struct OpenAffected: Codable, Equatable, Sendable {
+    var id: String
+    var line: Int
+    var text: String
+}
+
 /// Run in a code block (M35.3): the run's number, which Stop names, the runner's name and the block's text.
 struct RunCode: Codable, Equatable, Sendable {
     var run: Int
@@ -1292,6 +1318,8 @@ enum WebToNative: Equatable, Sendable {
     case runCode(RunCode)
     case stopCode(StopCode)
     case listRepositories
+    case listAffected
+    case openAffected(OpenAffected)
     case pickRepoFile(PickRepoFile)
     case readRepoLines(ReadRepoLines)
     case saveLayout(SaveLayout)
@@ -1811,6 +1839,10 @@ extension WebToNative: Codable {
         case "listRepositories":
             _ = try decodeStrict(ListRepositories.self, from: decoder, envelope: ["type"])
             self = .listRepositories
+        case "listAffected":
+            _ = try decodeStrict(ListAffected.self, from: decoder, envelope: ["type"])
+            self = .listAffected
+        case "openAffected": self = .openAffected(try decodeStrict(OpenAffected.self, from: decoder, envelope: ["type"]))
         case "pickRepoFile": self = .pickRepoFile(try decodeStrict(PickRepoFile.self, from: decoder, envelope: ["type"]))
         case "readRepoLines": self = .readRepoLines(try decodeStrict(ReadRepoLines.self, from: decoder, envelope: ["type"]))
         case "saveLayout": self = .saveLayout(try decodeStrict(SaveLayout.self, from: decoder, envelope: ["type"]))
@@ -1910,6 +1942,8 @@ extension WebToNative: Codable {
         case .runCode: "runCode"
         case .stopCode: "stopCode"
         case .listRepositories: "listRepositories"
+        case .listAffected: "listAffected"
+        case .openAffected: "openAffected"
         case .pickRepoFile: "pickRepoFile"
         case .readRepoLines: "readRepoLines"
         case .saveLayout: "saveLayout"
@@ -2012,7 +2046,7 @@ extension WebToNative: Codable {
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listWorkspaces, .listRepositories, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList, .newBlankNote: break
+        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listWorkspaces, .listRepositories, .listAffected, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList, .newBlankNote: break
         case .showAgentFile(let payload): try payload.encode(to: encoder)
         case .saveLayout(let payload): try payload.encode(to: encoder)
         case .switchWorkspace(let payload): try payload.encode(to: encoder)
@@ -2020,6 +2054,7 @@ extension WebToNative: Codable {
         case .stopCode(let payload): try payload.encode(to: encoder)
         case .pickRepoFile(let payload): try payload.encode(to: encoder)
         case .readRepoLines(let payload): try payload.encode(to: encoder)
+        case .openAffected(let payload): try payload.encode(to: encoder)
         case .loadLayout(let payload): try payload.encode(to: encoder)
         case .deleteLayout(let payload): try payload.encode(to: encoder)
         case .agentDone(let payload): try payload.encode(to: encoder)
