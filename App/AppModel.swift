@@ -169,6 +169,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let file = retrievalFolder.appendingPathComponent(Self.folderKey(folder) + ".sqlite")
         let existing = sectionStore
         let ids = notes.filter { !$0.isPlaceholder }.map(\.id)
+        let attachments = linkedPDFs(root: folder)
         let previous = sectionBuild
         previous?.cancel()
         sectionBuild = Task.detached(priority: .utility) { [weak self] in
@@ -177,7 +178,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             var opened: SectionStore?
             if existing == nil {
                 do {
-                    opened = try SectionStore(file: file)
+                    opened = try SectionStore(file: file, attachments: attachments)
                 } catch {
                     log.error("could not open the section store: \(String(describing: error), privacy: .public)")
                     return
@@ -186,6 +187,30 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             guard let sections = await self?.adopt(existing ?? opened, for: folder) else { return }
             let rules = AIWorkspace.read(root: folder)
             await sections.fill(ids, rules: rules) { id in (try? await store.peek(id))?.text }
+        }
+    }
+
+    /// The pages of each PDF a note links, from inside the notes folder and already downloaded, read
+    /// once a file and kept while its size and date stay the same (M50.11).
+    private func linkedPDFs(root: URL) -> SectionStore.Attachments {
+        let index = index
+        let isDataless = isDataless
+        let pages = LinkedPDFPages()
+        return { note, text in
+            let folder = root.standardizedFileURL.resolvingSymlinksInPath().path
+            var found: [SectionStore.Attachment] = []
+            var seen = Set<String>()
+            for (_, target) in await index.resolvedLinks(in: text, of: note) {
+                guard case .file(let path) = target, path.lowercased().hasSuffix(".pdf"), seen.insert(path).inserted else { continue }
+                let file = root.appendingPathComponent(path).standardizedFileURL
+                guard file.resolvingSymlinksInPath().path.hasPrefix(folder + "/"), !isDataless(file),
+                      let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]), let size = values.fileSize else { continue }
+                let stamp = "\(values.contentModificationDate?.timeIntervalSince1970 ?? 0):\(size)"
+                for (at, text) in await pages.read(file, stamp: stamp).enumerated() {
+                    found.append(SectionStore.Attachment(name: file.lastPathComponent, page: at + 1, text: text, stamp: stamp))
+                }
+            }
+            return found
         }
     }
 

@@ -81,21 +81,33 @@ enum RecognizeText {
     /// The image's text, or each page of a PDF's, as Markdown. A PDF page whose own text PDFKit
     /// returns is read from it, and any other page is drawn at twice its size and read with Vision.
     /// With more than one page, each starts with its number in bold.
+    /// Each page of a PDF as text, from PDFKit, or from Vision for a scanned page, up to `mostPages`.
+    /// A page with neither is an empty string, so each keeps its number (M50.11).
+    static func pages(_ file: URL) async throws -> [String] {
+        guard let document = PDFDocument(url: file) else { throw Unreadable(errorDescription: "Margin could not open \(file.lastPathComponent) as a PDF.") }
+        var pages: [String] = []
+        for index in 0..<min(document.pageCount, mostPages) {
+            guard let page = document.page(at: index) else {
+                pages.append("")
+                continue
+            }
+            let own = (page.string ?? "").replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            let lines = own.split(separator: "\n", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+            let text = lines.joined(separator: "\n").replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty {
+                pages.append(text)
+            } else if let image = drawn(page) {
+                pages.append(markdown(try await blocks(in: image)))
+            } else {
+                pages.append("")
+            }
+        }
+        return pages
+    }
+
     static func read(_ file: URL) async throws -> String {
         if file.pathExtension.lowercased() == "pdf" {
-            guard let document = PDFDocument(url: file) else { throw Unreadable(errorDescription: "Margin could not open \(file.lastPathComponent) as a PDF.") }
-            var pages: [String] = []
-            for index in 0..<min(document.pageCount, mostPages) {
-                guard let page = document.page(at: index) else { continue }
-                let own = (page.string ?? "").replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-                let lines = own.split(separator: "\n", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
-                let text = lines.joined(separator: "\n").replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty {
-                    pages.append(text)
-                } else if let image = drawn(page) {
-                    pages.append(markdown(try await blocks(in: image)))
-                }
-            }
+            let pages = try await pages(file).filter { !$0.isEmpty }
             if pages.count == 1, let only = pages.first { return only }
             return pages.enumerated().map { "**Page \($0.offset + 1)**\n\n\($0.element)" }.joined(separator: "\n\n")
         }

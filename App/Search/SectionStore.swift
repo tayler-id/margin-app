@@ -30,6 +30,18 @@ actor SectionStore {
         let description: String
     }
 
+    /// A page of a PDF the note links, which goes in as one of the note's sections (M50.11). `stamp`
+    /// changes when the file does, so a changed PDF cuts its note again.
+    struct Attachment: Sendable {
+        let name: String
+        let page: Int
+        let text: String
+        let stamp: String
+    }
+
+    /// The pages of the PDFs a note links, read off the actor for a note the rules let in.
+    typealias Attachments = @Sendable (NoteID, String) async -> [Attachment]
+
     /// A note cut into what the store keeps, or nothing when the rules keep it out.
     private struct Cut: Sendable {
         struct Piece: Sendable {
@@ -49,8 +61,8 @@ actor SectionStore {
     }
 
     /// In `user_version`. A file of another format is emptied and filled again. 2 adds the FTS5
-    /// index (M50.4), 3 each section's header (M50.5).
-    private static let format: Int32 = 3
+    /// index (M50.4), 3 each section's header (M50.5), 4 linked PDFs' pages (M50.11).
+    private static let format: Int32 = 4
 
     /// Before each note's hash, so a note cut by an older format is cut again.
     private static let noteFormat = "1:"
@@ -70,6 +82,7 @@ actor SectionStore {
     }
 
     private var connection: Connection?
+    private let attachments: Attachments
     /// Notes a change wrote during the current fill. The fill read them earlier, so its text is older.
     private var changed: Set<NoteID> = []
     /// How many writers hold the open transaction. A fill holds one across its reads, and a change
@@ -79,7 +92,8 @@ actor SectionStore {
     /// and empties the log.
     private var purged = false
 
-    init(file: URL) throws {
+    init(file: URL, attachments: @escaping Attachments = { _, _ in [] }) throws {
+        self.attachments = attachments
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         var opened: OpaquePointer?
         guard sqlite3_open_v2(file.path, &opened, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, nil) == SQLITE_OK, let opened else {
@@ -178,16 +192,28 @@ actor SectionStore {
 
     /// Cuts a note off the actor, so a fill cuts many at once. The headers come from the text with
     /// its protected passages taken out, so a tag inside one never reaches a header.
-    private static func cut(_ note: NoteID, text: String, rules: AIWorkspace) -> Cut {
+    private static func cut(_ note: NoteID, text: String, rules: AIWorkspace, pages: [Attachment] = []) -> Cut {
         guard rules.refusal(note: note, text: text) == nil else { return Cut(note: note, hash: "", pieces: nil) }
         let open = AskPassages.withoutProtected(text)
         let sections = AskPassages.sections(of: open)
         let title = SectionHeader.title(of: note)
-        let parts = SectionHeader.parts(of: sections, title: title, properties: NoteProperties.read(open))
-        let pieces = zip(sections, parts).filter { !$0.0.text.isEmpty }.map { section, part in
+        let properties = NoteProperties.read(open)
+        let parts = SectionHeader.parts(of: sections, title: title, properties: properties)
+        var pieces = zip(sections, parts).filter { !$0.0.text.isEmpty }.map { section, part in
             Cut.Piece(heading: section.heading, header: SectionHeader.text(title: title, part), path: part.path.joined(separator: " "), labels: part.labels, text: section.text, hash: hash(section.text))
         }
-        return Cut(note: note, hash: noteFormat + hash(text), pieces: pieces)
+        // M50.11: each page of a linked PDF, headed by the file and the page, cited as the note.
+        let labels = SectionHeader.labels(properties)
+        for page in pages where !page.text.isEmpty {
+            let heading = "\(page.name), page \(page.page)"
+            pieces.append(Cut.Piece(heading: heading, header: SectionHeader.text(title: title, SectionHeader.Parts(path: [heading], labels: labels)), path: heading, labels: labels, text: page.text, hash: hash(page.text)))
+        }
+        return Cut(note: note, hash: noteFormat + hash(text + pages.map { "\n\($0.name)\u{0}\($0.stamp)" }.joined()), pieces: pieces)
+    }
+
+    /// The note's linked PDFs' pages, read only for a note the rules let in.
+    private static func pages(_ note: NoteID, text: String, rules: AIWorkspace, from attachments: Attachments) async -> [Attachment] {
+        rules.refusal(note: note, text: text) == nil ? await attachments(note, text) : []
     }
 
     private func begin() {
@@ -268,9 +294,10 @@ actor SectionStore {
         await withTaskGroup(of: Cut?.self) { group in
             func readNext() {
                 guard !Task.isCancelled, let id = queue.next() else { return }
+                let attachments = self.attachments
                 group.addTask {
                     guard let text = await read(id) else { return nil }
-                    return Self.cut(id, text: text, rules: rules)
+                    return Self.cut(id, text: text, rules: rules, pages: await Self.pages(id, text: text, rules: rules, from: attachments))
                 }
             }
             for _ in 0..<(2 * ProcessInfo.processInfo.activeProcessorCount) { readNext() }
@@ -292,9 +319,10 @@ actor SectionStore {
     }
 
     /// A note's text changed on disk.
-    func update(_ note: NoteID, text: String, rules: AIWorkspace) {
+    func update(_ note: NoteID, text: String, rules: AIWorkspace) async {
         changed.insert(note)
-        apply(Self.cut(note, text: text, rules: rules))
+        let pages = await Self.pages(note, text: text, rules: rules, from: attachments)
+        apply(Self.cut(note, text: text, rules: rules, pages: pages))
     }
 
     /// Notes gone from the folder. Their text was never kept out of AI, so the index is not rewritten for them.
