@@ -62,7 +62,7 @@ Each Mac makes its own key the first time it encrypts a note. To open the same n
 
 The file is an age identity file, which the `age` tool reads as well: `age -d -i "Margin key.txt" Plan.md.age`. Anyone with it can read every note encrypted with that key, so delete the copy you moved once it is imported.
 
-Import the key before the other Mac encrypts a note of its own, and it becomes that Mac's key, so both Macs encrypt new notes for the same key. If the other Mac already made a key, the imported one joins it: notes encrypted for either open there, its new notes are encrypted for its own key, and the first Mac needs that key imported too before it opens them.
+Import the key before the other Mac encrypts a note of its own, and it becomes that Mac's key, so both Macs encrypt new notes for the same key. If the other Mac already made a key, the imported one joins it. Notes encrypted for either key open there, and its new notes are encrypted for its own key, so the first Mac needs that key imported too before it opens them.
 
 ## Decrypt a note
 
@@ -79,6 +79,11 @@ While a note is encrypted, Margin keeps its words to itself:
 - AI commands and [Chat](ai.md) refuse it, with "This note is encrypted, so it stays out of AI." A coding agent working through Margin cannot read it.
 - Its links are not read for backlinks.
 - A snapshot of it holds its age file, never its words.
+
+Some things that belong to the note stay outside its age file:
+
+- Its attachments. A pasted image, a recording, and the original of a document you imported go into the attachments folder as they are, unencrypted.
+- A code block you run. Margin writes the block to a temporary file for the run and deletes it when the run ends, or at its next launch if it quit during the run.
 
 Export, Print and Copy as Markdown still write the open note's words, since you asked for them. Share offers its words and its age file. Export Notes Folder… keeps each encrypted note sealed. An HTML export leaves it out and says how many, and a Markdown export copies its age file as it is.
 

@@ -1082,7 +1082,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func lockEncryptedNotes() async {
         if let id = openNote, id.isEncrypted {
             if await flush()?.outcome == .failed {
-                await notify("Margin could not save \"\(Self.title(of: id))\", so it kept the note open and its key unlocked.")
+                // The text has nowhere else to go, so the note stays open, but the keys go, so a Mac
+                // that sleeps or locks holds none (M42.F5). The next save asks for them.
+                unlockedKeys = nil
+                keysLoading = nil
+                unsealed = unsealed.filter { $0.key == id }
+                await notify("Margin could not save \"\(Self.title(of: id))\", so it kept the note open. Its key is locked, and the next save asks for it.")
                 return
             }
             if let left = try? await requestClose(id) {
@@ -4356,7 +4361,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard var data = try? Data(contentsOf: url) else { return NotePeek(problem: "Margin could not read that snapshot.") }
         // A snapshot of an encrypted note is its age file (D61), and the open note unlocked the key.
         if request.id.isEncrypted {
-            guard let unlockedKeys, let plain = try? Age.decrypt(data, with: unlockedKeys) else { return NotePeek(problem: "This Mac's key does not open that snapshot.") }
+            guard let unlockedKeys else { return NotePeek(problem: "The key for encrypted notes is locked. Open the note to unlock it, then look again.") }
+            guard let plain = try? Age.decrypt(data, with: unlockedKeys) else { return NotePeek(problem: "This Mac's key does not open that snapshot.") }
             data = plain
         }
         let decoded = TextCodec.decode(data)

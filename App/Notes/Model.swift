@@ -16,6 +16,11 @@ struct EncryptedNote: LocalizedError {
     var errorDescription: String? { "This note is encrypted." }
 }
 
+/// Bytes handed to a sealed create that are not an age file (M42.F5).
+struct NotAnAgeFile: LocalizedError {
+    var errorDescription: String? { "Margin made no encrypted note, since what it was given is not an age file." }
+}
+
 /// A file changed on disk between Margin reading it and taking it away, so Margin kept it (M42.F2).
 struct ChangedMeanwhile: Error {}
 

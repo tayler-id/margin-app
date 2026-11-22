@@ -391,7 +391,7 @@ actor NoteStore {
     /// A new encrypted note, `<title>.md.age`, holding the age file the caller sealed, named as
     /// `create` names a note (M42.4).
     func createEncrypted(title: String, in folder: String = "", sealed: Data) throws -> NoteID {
-        guard Age.isFile(sealed) else { throw EncryptedNote(id: NoteID(relativePath: folder)) }
+        guard Age.isFile(sealed) else { throw NotAnAgeFile() }
         try FileManager.default.createDirectory(at: folder.isEmpty ? root : root.appendingPathComponent(folder), withIntermediateDirectories: true)
         for _ in 1...999 {
             let file = try freeName(NoteName.clean(title), in: folder, extension: "md.age")

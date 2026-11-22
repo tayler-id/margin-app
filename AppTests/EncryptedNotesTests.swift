@@ -262,6 +262,64 @@ final class EncryptedNotesTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: copy.appendingPathComponent("Plan.md.age")), try Data(contentsOf: root.appendingPathComponent("Plan.md.age")))
     }
 
+    // MARK: M42.F5
+
+    /// M42-P3-5: after Encrypt Note and a save, no file in the notes folder or its snapshots holds the
+    /// note's words.
+    func testNoFileHoldsAnEncryptedNotesWordsAfterEncryptNoteAndASave() async throws {
+        let snapshots = SnapshotStore.root(for: root, in: root.appendingPathExtension("snapshots")).appendingPathComponent("A.md", isDirectory: true)
+        try FileManager.default.createDirectory(at: snapshots, withIntermediateDirectories: true)
+        try Data("alpha, the lighthouse keeper's log\n".utf8).write(to: snapshots.appendingPathComponent("2026-11-22 08.00.00.md"))
+        editor.flushReply = FlushResult(id: alpha, epoch: model.epoch, version: 1, text: "alpha, the lighthouse keeper's log\n")
+        await model.encryptOpenNote()
+        let saved = await model.save(Save(id: NoteID(relativePath: "A.md.age"), epoch: model.epoch, version: 2, text: "alpha, the lighthouse keeper's log, page two\n"))
+        XCTAssertEqual(saved, SaveResult(outcome: .written))
+        var read = 0
+        for folder in [root!, root.appendingPathExtension("snapshots")] {
+            let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects.compactMap { $0 as? URL } ?? []
+            for file in files where !file.hasDirectoryPath {
+                read += 1
+                XCTAssertFalse(String(decoding: try Data(contentsOf: file), as: UTF8.self).contains("lighthouse"), "\(file.path) holds the encrypted note's words")
+            }
+        }
+        XCTAssertGreaterThan(read, 1, "the scan read the files")
+    }
+
+    /// M42-P3-2: when the open note cannot be saved, a lock keeps it open, as its text has nowhere else
+    /// to go, but still forgets the keys, so a Mac that sleeps holds none.
+    func testALockWhoseSaveFailsKeepsTheNoteOpenAndStillForgetsTheKeys() async throws {
+        await model.open(plan)
+        XCTAssertEqual(keys.asks, 1)
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path) }
+        editor.flushReply = FlushResult(id: plan, epoch: model.epoch, version: 1, text: "# Plan\n\nTyped as the Mac sleeps.\n")
+        editor.sent = []
+        await model.lockEncryptedNotes()
+        XCTAssertEqual(model.openNote, plan, "its unsaved text stays in the editor")
+        XCTAssertFalse(model.encryptedNotesUnlocked)
+        XCTAssertEqual(notices, ["Margin could not save \"Plan\", so it kept the note open. Its key is locked, and the next save asks for it."])
+    }
+
+    /// M42-P3-1: a snapshot read with the key locked says so, rather than that the key does not open it.
+    func testASnapshotReadWithTheKeyLockedSaysToUnlockIt() async throws {
+        let folder = SnapshotStore.root(for: root, in: root.appendingPathExtension("snapshots")).appendingPathComponent("Plan.md.age", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try sealed("# Plan\n\nAn hour ago.\n").write(to: folder.appendingPathComponent("2026-11-22 08.00.00.md"))
+        XCTAssertEqual(model.readSnapshot(ReadSnapshot(id: plan, name: "2026-11-22 08.00.00.md")), NotePeek(problem: "The key for encrypted notes is locked. Open the note to unlock it, then look again."))
+    }
+
+    /// M42-P3-4: a sealed create refused for bytes that are not an age file says so.
+    func testASealedCreateOfBytesThatAreNotAnAgeFileSaysSo() async throws {
+        let store = try XCTUnwrap(model.store)
+        do {
+            _ = try await store.createEncrypted(title: "Leak", sealed: Data("the harbour wall in the clear\n".utf8))
+            XCTFail("made an encrypted note of plain bytes")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "Margin made no encrypted note, since what it was given is not an age file.")
+        }
+        XCTAssertFalse(exists("Leak.md.age"))
+    }
+
     func testAIAndChatKeepAnEncryptedNoteOut() async throws {
         await model.open(plan)
         let prepared = await model.aiPreparation()
