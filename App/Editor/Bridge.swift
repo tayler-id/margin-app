@@ -840,6 +840,8 @@ struct ChatSend: Codable, Equatable, Sendable {
     var webSearch: Bool? = nil
     /// The passages All notes found that the list still held at Send, which native reads again (M50.7).
     var passages: [ChatPassageRef]? = nil
+    /// The list still held All notes' count from the index, which native works out again (M50.8).
+    var count: Bool? = nil
 }
 
 /// Chat's All notes row asks what this question would send (M50.7).
@@ -857,9 +859,10 @@ struct ChatPassage: Codable, Equatable, Sendable {
     var words: Int
 }
 
-/// The reply to chatFind, best first.
+/// The reply to chatFind, best first, and the count from the index a "how many" question asks for (M50.8).
 struct ChatFound: Codable, Equatable, Sendable {
     var passages: [ChatPassage]
+    var count: String? = nil
 }
 
 /// A passage a turn sends, named by its note, its section's hash and its words. Native reads the

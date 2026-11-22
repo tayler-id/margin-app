@@ -441,3 +441,24 @@ test("with Claude, the line names the passages All notes found and counts their 
   expect(await chatSends(page)).toEqual([]);
 });
 
+// M50.8: a "how many" question's count from the index is a row too.
+test("All notes lists a count from the index as a row, and the turn says to send it only while the row stays", async ({ page }) => {
+  const counted = "Counted from the index: 2 notes AI may read match recipes and tested.";
+  await open(page, { noteIds: listed, chatFound: { passages: [{ note: "Pier.md", heading: "Pier", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 }], count: counted } });
+  await field(page).pressSequentially("@");
+  await page.keyboard.press("Enter");
+  await field(page).pressSequentially("How many recipes are tested?");
+  await page.keyboard.press("Enter");
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove", "All notesFinds passages for each questionRemove", `Count from the index${counted}Remove`, "Pier.md › Pier9 wordsRemove"]);
+  await pane(page).getByRole("button", { name: "Send", exact: true }).click();
+  const [first] = await chatSends(page);
+  expect((first as { count?: boolean }).count).toBe(true);
+  await receive(page, { type: "chatDone", chat: first?.chat, finish: { kind: "done" } });
+  await field(page).pressSequentially("And how many are drafts?");
+  await page.keyboard.press("Enter");
+  await pane(page).getByRole("button", { name: "Remove Count from the index" }).click();
+  await pane(page).getByRole("button", { name: "Send", exact: true }).click();
+  const [, second] = await chatSends(page);
+  expect((second as { count?: boolean }).count).toBeUndefined();
+});
+

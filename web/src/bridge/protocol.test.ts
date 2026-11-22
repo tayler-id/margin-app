@@ -170,7 +170,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   openTask: { type: "openTask", id: "Projects/Plan.md", line: 12, text: "Call the pier office" },
   chatToolAnswer: { type: "chatToolAnswer", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", id: "toolu_2", allow: true },
   chatClose: { type: "chatClose", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11" },
-  chatSend: { type: "chatSend", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: "Journal/Café.md", text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"], webSearch: true, passages: [{ note: "Harbour/Pier.md", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 }] },
+  chatSend: { type: "chatSend", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: "Journal/Café.md", text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"], webSearch: true, passages: [{ note: "Harbour/Pier.md", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 }], count: true },
   chatAdd: { type: "chatAdd", paths: ["Harbour/", "Journal/Private.md"] },
   chatFind: { type: "chatFind", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", question: "And when was it built?" },
   chatList: { type: "chatList" },
@@ -251,10 +251,13 @@ describe("bridge fixtures", () => {
     expect(decodeBackupRestored(fixture("replies/restoreFromBackup-failed.json"))).toEqual({ said: "Margin has no such backup.", failed: true });
     expect(decodeLayoutList(fixture("replies/listLayouts.json"))).toEqual([{ name: "Reading", tabs: 1, mode: "preview" }, { name: "Writing", tabs: 2, mode: "split" }]);
     expect(decodeLayoutSaved(fixture("replies/saveLayout.json"))).toEqual({ replaced: true });
-    expect(decodeChatFound(fixture("replies/chatFind.json"))).toEqual([
-      { note: "Harbour/Pier.md", heading: "Pier", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 },
-      { note: "Harbour.md", hash: "92c411a317272a4cede969cc1f395c19f64cb2f83225f9a27ef58fbff60d6741", words: 7 },
-    ]);
+    expect(decodeChatFound(fixture("replies/chatFind.json"))).toEqual({
+      passages: [
+        { note: "Harbour/Pier.md", heading: "Pier", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 },
+        { note: "Harbour.md", hash: "92c411a317272a4cede969cc1f395c19f64cb2f83225f9a27ef58fbff60d6741", words: 7 },
+      ],
+      count: "Counted from the index: 2 notes AI may read match recipes and tested.",
+    });
     expect(decodeChatAdded(fixture("replies/chatAdd.json"))).toEqual([
       { path: "Harbour/", words: 412, notes: 3, keptOut: 1 },
       { path: "Journal/Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI." },

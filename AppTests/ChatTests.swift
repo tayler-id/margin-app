@@ -164,7 +164,7 @@ final class ChatRunnerTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private func runner(onDevice: Bool = false, ai: Bool = true, prepare: @escaping (NoteID?, [String]) async -> AIPreparation = { _, _ in .ready([]) }, passages: @escaping ([ChatPassageRef]) async -> [AIContextNote] = { _ in [] }) -> ChatRunner {
+    private func runner(onDevice: Bool = false, ai: Bool = true, prepare: @escaping (NoteID?, [String]) async -> AIPreparation = { _, _ in .ready([]) }, passages: @escaping ([ChatPassageRef], String, Bool) async -> [AIContextNote] = { _, _, _ in [] }) -> ChatRunner {
         ChatRunner(
             provider: { [provider] in ai ? provider : nil },
             send: { [weak self] in self?.sent.append($0) },
@@ -195,12 +195,12 @@ final class ChatRunnerTests: XCTestCase {
     /// M50.7: the passages All notes found go after what the list adds, and their notes check the answer's quotes.
     func testATurnSendsThePassagesAllNotesFound() async throws {
         let asked = LockedList<String>()
-        let chats = runner(prepare: { _, _ in .ready([AIContextNote(title: "Harbour/", text: "words of Harbour/")]) }, passages: { refs in
-            asked.append(refs.map { "\($0.note) \($0.words)" }.joined(separator: ", "))
+        let chats = runner(prepare: { _, _ in .ready([AIContextNote(title: "Harbour/", text: "words of Harbour/")]) }, passages: { refs, question, count in
+            asked.append(refs.map { "\($0.note) \($0.words)" }.joined(separator: ", ") + " for \(question), count \(count)")
             return refs.map { AIContextNote(title: "\($0.note) › Tides", text: "text of \($0.note)", note: NoteID(relativePath: $0.note)) }
         })
-        await chats.send(ChatSend(chat: chat.uuidString, note: nil, text: "", question: "When is high tide?", adds: ["Harbour/"], passages: [ChatPassageRef(note: "Tides.md", hash: "abc", words: 12)]))
-        XCTAssertEqual(asked.items, ["Tides.md 12"])
+        await chats.send(ChatSend(chat: chat.uuidString, note: nil, text: "", question: "When is high tide?", adds: ["Harbour/"], passages: [ChatPassageRef(note: "Tides.md", hash: "abc", words: 12)], count: true))
+        XCTAssertEqual(asked.items, ["Tides.md 12 for When is high tide?, count true"])
         XCTAssertEqual(provider.requests.first?.context, [AIContextNote(title: "Harbour/", text: "words of Harbour/"), AIContextNote(title: "Tides.md › Tides", text: "text of Tides.md", note: NoteID(relativePath: "Tides.md"))])
         let done = sent.compactMap { message -> ChatDone? in if case .chatDone(let done) = message { return done } else { return nil } }
         XCTAssertEqual(done.first?.notes, ["Tides.md"])

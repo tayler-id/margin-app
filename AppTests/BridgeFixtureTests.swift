@@ -136,7 +136,7 @@ final class BridgeFixtureTests: XCTestCase {
             "deleteLayout": .deleteLayout(DeleteLayout(name: "Writing")),
             "chatToolAnswer": .chatToolAnswer(ChatToolAnswer(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", id: "toolu_2", allow: true)),
             "chatClose": .chatClose(ChatClose(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11")),
-            "chatSend": .chatSend(ChatSend(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: cafe, text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"], webSearch: true, passages: [ChatPassageRef(note: "Harbour/Pier.md", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9)])),
+            "chatSend": .chatSend(ChatSend(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: cafe, text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"], webSearch: true, passages: [ChatPassageRef(note: "Harbour/Pier.md", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9)], count: true)),
             "chatAdd": .chatAdd(ChatAdd(paths: ["Harbour/", "Journal/Private.md"])),
             "chatFind": .chatFind(ChatFind(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", question: "And when was it built?")),
             "chatList": .chatList,
@@ -208,7 +208,7 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/chatFind.json", decodesTo: ChatFound(passages: [
             ChatPassage(note: "Harbour/Pier.md", heading: "Pier", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9),
             ChatPassage(note: "Harbour.md", heading: nil, hash: "92c411a317272a4cede969cc1f395c19f64cb2f83225f9a27ef58fbff60d6741", words: 7),
-        ]))
+        ], count: "Counted from the index: 2 notes AI may read match recipes and tested."))
         try assertFixture("replies/chatList.json", decodesTo: ChatList(chats: [ChatEntry(id: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", title: "How deep is the harbour?")]))
         try assertFixture("replies/chatOpen.json", decodesTo: ChatOpened(turns: [ChatTurn(role: .user, text: "How deep is the harbour?"), ChatTurn(role: .assistant, text: "Four metres.", notes: ["Harbour/Pier.md"], sources: [AIPage(title: "Pier - Wikipedia", url: "https://en.wikipedia.org/wiki/Pier")])]))
         try assertFixture("replies/chatSave.json", decodesTo: ChatSaved(title: "How deep is the harbour?"))

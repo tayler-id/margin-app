@@ -1,7 +1,7 @@
 import type { AIClaudeState, AIContextRow, AIFinishRow, AIPage, AIPrepared, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, WebToNative } from "../bridge/protocol";
 import { type ChatPassage, decodeChatAdded, decodeChatFound, decodeChatList, decodeChatOpened, decodeChatSaved, decodeNoteListResult, type ChatTurn } from "../bridge/protocol";
 import { plural } from "./across";
-import { additionDetail, additionRows, allNotes, answerParts, asked, atChoices, atWord, called, chatAsking, choiceLabel, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, passageRows, passagesLine, passageTitle, placeChange, received, released, searched, toolsListed, turnSources, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, allNotes, countRows, answerParts, asked, atChoices, atWord, called, chatAsking, choiceLabel, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, passageRows, passagesLine, passageTitle, placeChange, received, released, searched, toolsListed, turnSources, withdrawn, withoutAt } from "./chat";
 
 // M41.3: the chat pane beside the editor (SPEC "Chat"). Answers are drawn as text, never as markup,
 // with their citations as links and their suggested changes as blocks with Apply (M41.5).
@@ -54,6 +54,8 @@ export class ChatPane {
   private additions: ChatAddition[] = [];
   /** The passages All notes found for the question that waits, each a row Remove takes off (M50.7). */
   private passages: ChatPassage[] = [];
+  /** All notes' count from the index for the question that waits, a row Remove takes off (M50.8). */
+  private counted: string | null = null;
   /** The line for the question that waits, worked out again when a passage leaves the list. */
   private line_: (() => string | null) | null = null;
   /** The open note the list's Remove took off. It stays home until another note opens or a chat starts. */
@@ -195,6 +197,7 @@ export class ChatPane {
     this.pending = null;
     this.additions = [];
     this.passages = [];
+    this.counted = null;
     this.line_ = null;
     this.kept = null;
     this.closeChoices();
@@ -221,7 +224,8 @@ export class ChatPane {
       this.render();
       const found = decodeChatFound(await this.host.post({ type: "chatFind", chat: message.chat, question: message.question }));
       if (this.view.id !== message.chat || this.view.asked !== message.question) return;
-      this.passages = found;
+      this.passages = found.passages;
+      this.counted = found.count ?? null;
     }
     if (claude) {
       // Before Claude gets the note, the user sees what goes and what it costs, as with every run.
@@ -231,7 +235,7 @@ export class ChatPane {
       if (this.view.id !== message.chat || this.view.asked !== message.question) return;
       if (refusal === undefined) {
         this.line_ = () => {
-          const context = [...rules, ...additionRows(this.additions), ...passageRows(this.passages)];
+          const context = [...rules, ...additionRows(this.additions), ...passageRows(this.passages), ...countRows(this.counted)];
           return chatAsking(this.view, id, message.text, context, this.host.estimate([message.text, ...this.view.turns.map((turn) => turn.text)].join("\n"), message.question, context, claude, 1, searches ? 5 : 0), claude.provider, searches);
         };
         const sentence = this.line_();
@@ -258,9 +262,11 @@ export class ChatPane {
   /** The turn with the passages the list still holds, which native reads again before any goes. */
   private withPassages(message: Extract<WebToNative, { type: "chatSend" }>): Extract<WebToNative, { type: "chatSend" }> {
     const passages = this.passages.map(({ note, hash, words }) => ({ note, hash, words }));
+    const counts = this.counted !== null;
     this.passages = [];
+    this.counted = null;
     this.line_ = null;
-    return passages.length === 0 ? message : { ...message, passages };
+    return { ...message, ...(passages.length === 0 ? {} : { passages }), ...(counts ? { count: true } : {}) };
   }
 
   /** A passage left the list while its question waits, so the line counts what goes now. */
@@ -287,6 +293,7 @@ export class ChatPane {
     if (message === null) return;
     this.pending = null;
     this.passages = [];
+    this.counted = null;
     this.line_ = null;
     this.view = withdrawn(this.view);
     this.field.value = message.question;
@@ -436,6 +443,7 @@ export class ChatPane {
     this.pending = null;
     this.additions = [];
     this.passages = [];
+    this.counted = null;
     this.line_ = null;
     this.kept = null;
     this.closeChoices();
@@ -475,6 +483,13 @@ export class ChatPane {
       rows.push(this.goingRow(choiceLabel(addition.path), additionDetail(addition), () => {
         this.additions = this.additions.filter((each) => each !== addition);
         this.renderGoing();
+      }));
+    }
+    if (this.counted !== null) {
+      rows.push(this.goingRow("Count from the index", this.counted, () => {
+        this.counted = null;
+        this.renderGoing();
+        this.recount();
       }));
     }
     for (const passage of this.passages) {

@@ -301,6 +301,19 @@ for (const fact of facts) {
 for (const item of excluded) questions.push({ id: `q${questions.length + 1}`, type: "excluded", question: item.question, relevant: [] });
 for (const question of unanswerable) questions.push({ id: `q${questions.length + 1}`, type: "unanswerable", question, relevant: [] });
 
+// M50.8: counts the index answers, among the notes AI may read, so neither Private/ nor an
+// ai: false note counts. A note's date is the first `date:` line of its front matter.
+const readable = [...notes].filter(([path, text]) => !path.startsWith("Private/") && !/^ai: false$/m.test(text.split("\n---")[0] ?? ""));
+const dateOf = (text) => /^date: (\S+)$/m.exec(text.split("\n---")[0] ?? "")?.[1];
+const holding = (tag, status) => facts.filter((fact) => fact.tags.includes(tag) && fact.props.status === status && readable.some(([file]) => file === path(fact))).length;
+const counts = [
+  ["How many recipes have status tested?", holding("recipes", "tested")],
+  ["How many lantern notes have status draft?", holding("lantern", "draft")],
+  ["How many garden notes have status tested?", holding("garden", "tested")],
+  ["How many notes are dated in March 2026?", readable.filter(([, text]) => dateOf(text)?.startsWith("2026-03")).length],
+];
+for (const [question, count] of counts) questions.push({ id: `q${questions.length + 1}`, type: "count", question, relevant: [], count });
+
 rmSync(join(root, "notes"), { recursive: true, force: true });
 for (const [path, text] of notes) {
   const file = join(root, "notes", path);

@@ -804,6 +804,25 @@ actor NoteIndex {
         links.backlinks(to: id)
     }
 
+    /// The best hits and the notes one link or backlink away from them, each with its links among
+    /// those notes, read both ways (M50.8).
+    func neighbourhood(of seeds: [NoteID]) -> [NoteID: Set<NoteID>] {
+        func linked(_ id: NoteID) -> Set<NoteID> {
+            var found = Set(links.backlinks(to: id))
+            for ref in links.outgoing(of: id) {
+                switch ref.target {
+                case .note(let target), .heading(let target, _): found.insert(target)
+                default: break
+                }
+            }
+            found.remove(id)
+            return found
+        }
+        var nodes = Set(seeds)
+        for seed in seeds { nodes.formUnion(linked(seed)) }
+        return Dictionary(uniqueKeysWithValues: nodes.map { ($0, linked($0).intersection(nodes)) })
+    }
+
     /// What each link in `text`, the text of `id`, names (M16.3).
     func resolvedLinks(in text: String, of id: NoteID) -> [(link: RawLink, target: LinkTarget)] {
         links.resolved(LinkScan.links(in: text), from: id)
@@ -812,6 +831,11 @@ actor NoteIndex {
     /// A note's headings, folded as search keeps them, or nil for a note the index does not hold.
     func headings(of id: NoteID) -> [String]? {
         core.notes[id].map { $0.headings.text.split(separator: "\n").map(String.init) }
+    }
+
+    /// Every note's properties and tags, by path (M50.8).
+    var allProperties: [(note: NoteID, properties: NoteProperties)] {
+        core.notes.values.map { ($0.meta.id, $0.properties) }.sorted { $0.note.relativePath < $1.note.relativePath }
     }
 
     func properties(of id: NoteID) -> NoteProperties? {

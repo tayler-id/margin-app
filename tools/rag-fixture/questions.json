@@ -680,6 +680,34 @@
       "type": "unanswerable",
       "question": "Which airline flies to Orkney?",
       "relevant": []
+    },
+    {
+      "id": "q75",
+      "type": "count",
+      "question": "How many recipes have status tested?",
+      "relevant": [],
+      "count": 2
+    },
+    {
+      "id": "q76",
+      "type": "count",
+      "question": "How many lantern notes have status draft?",
+      "relevant": [],
+      "count": 2
+    },
+    {
+      "id": "q77",
+      "type": "count",
+      "question": "How many garden notes have status tested?",
+      "relevant": [],
+      "count": 2
+    },
+    {
+      "id": "q78",
+      "type": "count",
+      "question": "How many notes are dated in March 2026?",
+      "relevant": [],
+      "count": 27
     }
   ]
 }

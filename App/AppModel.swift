@@ -1415,7 +1415,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private func retrieved(_ question: String, in sections: SectionStore, workspace: AIWorkspace, room: Int, store: NoteStore) async -> [NotesRetrieval.Found] {
         await sectionBuild?.value
         if let open = openNote, let note = try? await store.peek(open) { await sections.update(open, text: note.text, rules: workspace) }
-        let sources = NotesRetrieval.Sources(sections: sections, semantic: settings.semanticSearch ? semantic : nil, notes: notes.filter { !$0.isPlaceholder }.map(\.id))
+        let sources = retrievalSources(sections)
         return await NotesRetrieval.passages(for: question, from: sources, rules: workspace, room: room) { id in (try? await store.peek(id))?.text }
     }
 
@@ -1472,6 +1472,30 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
         let found = await retrieved(NotesRetrieval.query(question, earlier: earlier), in: sectionStore, workspace: workspace, room: askRoom, store: store)
         return found.map { ChatPassage(note: $0.id.relativePath, heading: $0.heading, hash: $0.hash, words: $0.text.split(whereSeparator: \.isWhitespace).count) }
+    }
+
+    /// What the fused search reads: the section store, Find by meaning when it is on, the notes'
+    /// titles, and the note index's links and properties.
+    private func retrievalSources(_ sections: SectionStore) -> NotesRetrieval.Sources {
+        let index = index
+        return NotesRetrieval.Sources(
+            sections: sections, semantic: settings.semanticSearch ? semantic : nil, notes: notes.filter { !$0.isPlaceholder }.map(\.id),
+            neighbourhood: { await index.neighbourhood(of: $0) }, properties: { await index.allProperties }
+        )
+    }
+
+    /// "How many" answered from the index, among the notes AI may read (M50.8).
+    func chatCount(_ question: String) async -> String? {
+        guard let sectionStore else { return nil }
+        await sectionBuild?.value
+        return await NotesRetrieval.count(question, from: retrievalSources(sectionStore))
+    }
+
+    /// The passages a turn names, then the count a "how many" question asks for, worked out again here.
+    func chatPassages(_ refs: [ChatPassageRef], question: String) async -> [AIContextNote] {
+        var going = await chatPassages(refs)
+        if let counted = await chatCount(question) { going.append(AIContextNote(title: "Count from the index", text: counted)) }
+        return going
     }
 
     /// The passages a turn names, each read again from the section store by its hash and cut to its

@@ -398,7 +398,7 @@ export type WebToNative =
   /** The open note's section at the caret, 500 ms after the caret moves to another one, for the Related list (M41.2). */
   | { type: "caretSection"; id: NoteId; text: string }
   /** A chat turn: the open note's text, its protected passages already placeholders, and the question (M41.3). */
-  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[]; webSearch?: boolean; passages?: ChatPassageRef[] }
+  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[]; webSearch?: boolean; passages?: ChatPassageRef[]; count?: boolean }
   | { type: "chatToolAnswer"; chat: string; id: string; allow: boolean }
   | { type: "chatClose"; chat: string }
   /** The notes or folders `@` picked, a folder's path ending in a slash, answered with a row each as they would go (M41.4). */
@@ -965,6 +965,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
       if (r.has("note")) decoded.note = r.string("note");
       if (r.has("adds")) decoded.adds = r.strings("adds");
       if (r.has("webSearch")) decoded.webSearch = r.boolean("webSearch");
+      if (r.has("count")) decoded.count = r.boolean("count");
       if (r.has("passages")) decoded.passages = r.objects("passages", (passage) => passage.done({ note: passage.string("note"), hash: passage.string("hash"), words: passage.wholeNumber("words") }));
       return r.done(decoded);
     }
@@ -1657,14 +1658,16 @@ export interface ChatPassageRef {
   words: number;
 }
 
-export function decodeChatFound(json: unknown): ChatPassage[] {
+/** The reply to chatFind: the passages, and the count from the index a "how many" question asks for (M50.8). */
+export function decodeChatFound(json: unknown): { passages: ChatPassage[]; count?: string } {
   if (!isFields(json)) throw new BridgeError("chatFind reply must be an object");
   const r = new Reader(json, "chatFind reply");
   return r.done({
     passages: r.objects("passages", (passage) =>
       passage.done({ note: passage.string("note"), ...(passage.has("heading") ? { heading: passage.string("heading") } : {}), hash: passage.string("hash"), words: passage.wholeNumber("words") }),
     ),
-  }).passages;
+    ...(r.has("count") ? { count: r.string("count") } : {}),
+  });
 }
 
 /** The reply to chatOpen: the chat's turns, none for a chat native does not have. */

@@ -176,6 +176,11 @@ export function passageRows(passages: readonly ChatPassage[]): AIContextRow[] {
   return passages.map((passage) => ({ title: passageTitle(passage), words: passage.words, bytes: 0 }));
 }
 
+/** All notes' count from the index, as Claude's line names and counts it (M50.8). */
+export function countRows(count: string | null): AIContextRow[] {
+  return count === null ? [] : [{ title: "a count from the index", words: count.split(/\s+/).filter(Boolean).length, bytes: 0 }];
+}
+
 /** On this Mac, what the line says goes along with a question All notes searched for. */
 export function passagesLine(passages: readonly ChatPassage[]): string {
   if (passages.length === 0) return "All notes found no passage for this question, so it goes without one.";

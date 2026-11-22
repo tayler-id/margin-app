@@ -325,6 +325,13 @@ actor SectionStore {
         return found
     }
 
+    /// Which of `notes` the store holds, which are the notes the folder's rules let into AI (M50.8).
+    func holds(_ notes: [NoteID]) -> Set<NoteID> {
+        var held = Set<NoteID>()
+        for note in notes { query("SELECT 1 FROM notes WHERE path = ?", [note.relativePath]) { _ in held.insert(note) } }
+        return held
+    }
+
     /// One note's sections, in their order in the note.
     func sections(of note: NoteID) -> [Section] {
         var found: [Section] = []

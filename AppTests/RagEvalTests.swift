@@ -61,6 +61,8 @@ final class RagEvalTests: XCTestCase {
             var relevant: [String]
             /// The sentence that answers it, which an answer would quote (M50.7).
             var answer: String?
+            /// How many notes AI may read a "how many" question counts (M50.8).
+            var count: Int?
         }
         var canaries: [String]
         var questions: [Question]
@@ -118,6 +120,17 @@ final class RagEvalTests: XCTestCase {
             let pair = types[type] ?? ([], [])
             lines.append(type.padding(toLength: 16, withPad: " ", startingAt: 0) + String(format: " %8.3f %8.3f", RetrievalMetrics.scores(pair.ask).recall10, RetrievalMetrics.scores(pair.meaning).recall10))
         }
+        // M50.8: each "how many" question's count from the index against the fixture's.
+        var countLines: [String] = []
+        var countsRight = 0
+        let countQuestions = set.questions.filter { $0.count != nil }
+        for question in countQuestions {
+            let said = await model.chatCount(question.question)
+            let number = said.flatMap { $0.firstMatch(of: /(\d+) notes?/).flatMap { Int($0.1) } }
+            if number == question.count { countsRight += 1 } else { countLines.append("\(question.id) said \(number.map(String.init) ?? "nothing"), the fixture \(question.count ?? 0)") }
+        }
+        lines.append("")
+        lines.append("counts: \(countsRight) of \(countQuestions.count) right" + (countLines.isEmpty ? "" : "; " + countLines.joined(separator: "; ")))
         let report = lines.joined(separator: "\n") + "\n"
         let out = repo.appendingPathComponent("build")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)

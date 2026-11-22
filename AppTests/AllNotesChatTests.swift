@@ -102,3 +102,73 @@ final class AllNotesChatTests: XCTestCase {
         XCTAssertEqual(kept, [])
     }
 }
+
+/// M50.8 through All notes: links, dates, properties and counts.
+@MainActor
+final class GraphAskTests: XCTestCase {
+    private var base: URL!
+    private var root: URL { base.appendingPathComponent("Notes") }
+    private let storage = MemorySettings()
+
+    override func setUp() async throws {
+        base = FileManager.default.temporaryDirectory.appendingPathComponent("GraphAskTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: base)
+    }
+
+    private func write(_ path: String, _ text: String) throws {
+        try Data(text.utf8).write(to: root.appendingPathComponent(path))
+    }
+
+    private func model() async throws -> AppModel {
+        AppSettings(defaults: storage).aiChoice = .onDevice
+        let model = AppModel(editor: FakeEditor(), settings: AppSettings(defaults: storage))
+        model.startDownload = { _ in }
+        model.snapshotsBase = base.appendingPathComponent("snapshots")
+        model.backupsBase = base.appendingPathComponent("backups")
+        model.retrievalFolder = base.appendingPathComponent("Retrieval")
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        await model.sectionBuild?.value
+        return model
+    }
+
+    /// Board.md holds no word of the question, and the note that answers its first half links it.
+    func testANoteTheBestHitLinksJoinsTheQuestion() async throws {
+        try write("Survey.md", "# Survey\n\nThe group that ordered the decking survey is the [[Board]]. See [[Secret]].\n")
+        try write("Board.md", "# Board\n\nGreta Lindqvist leads it.\n")
+        try write("Secret.md", "---\nai: false\n---\n# Secret\n\nHarrowgate leads it.\n")
+        try write("Kitchen.md", "# Kitchen\n\nBread rises overnight.\n")
+        let model = try await model()
+        let found = await model.chatFind("Who is in charge of the group that ordered the decking survey?", earlier: []).map(\.note)
+        XCTAssertEqual(found, ["Survey.md", "Board.md"])
+    }
+
+    /// The count comes from the index's tags and properties, among the notes AI may read.
+    func testHowManyIsCountedFromTheIndex() async throws {
+        try write("Stew.md", "---\nstatus: tested\ntags: [recipes]\n---\n# Stew\n\nFish.\n")
+        try write("Bread.md", "---\nstatus: tested\ntags: [recipes]\n---\n# Bread\n\nFlour.\n")
+        try write("Tart.md", "---\nstatus: draft\ntags: [recipes]\n---\n# Tart\n\nLemon.\n")
+        try write("Secret.md", "---\nai: false\nstatus: tested\ntags: [recipes]\n---\n# Secret\n\nSaffron.\n")
+        let model = try await model()
+        let counted = await model.chatCount("How many recipes are tested?")
+        XCTAssertEqual(counted, "Counted from the index: 2 notes AI may read match recipes and tested.")
+        let notCounted = await model.chatCount("Which recipes are tested?")
+        XCTAssertNil(notCounted)
+        let going = await model.chatPassages([], question: "How many recipes are tested?")
+        XCTAssertEqual(going, [AIContextNote(title: "Count from the index", text: "Counted from the index: 2 notes AI may read match recipes and tested.")])
+    }
+
+    func testADateInAHowManyQuestionCountsTheNotesDatedThen() async throws {
+        try write("Sync.md", "---\ndate: 2026-03-04\n---\n# Sync\n\nDecided.\n")
+        try write("Plan.md", "---\ndate: 2026-03-20\n---\n# Plan\n\nPlanned.\n")
+        try write("Pricing.md", "---\ndate: 2026-05-12\n---\n# Pricing\n\nPriced.\n")
+        try write("Secret.md", "---\nai: false\ndate: 2026-03-01\n---\n# Secret\n\nHidden.\n")
+        let model = try await model()
+        let counted = await model.chatCount("How many notes are dated in March 2026?")
+        XCTAssertEqual(counted, "Counted from the index: 2 notes AI may read match 2026-03.")
+    }
+}

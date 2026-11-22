@@ -1121,7 +1121,7 @@ import OSLog
             store: chatStore,
             onDevice: { [settings] in settings.windowsChat },
             prepare: { [model] note, adds in await model.chatPreparation(note: note, adds: adds) },
-            passages: { [model] refs in await model.chatPassages(refs) },
+            passages: { [model] refs, question, count in count ? await model.chatPassages(refs, question: question) : await model.chatPassages(refs) },
             searches: { [settings] in settings.aiChoice == .claude },
             toolbox: { [settings] in settings.mcpServers.isEmpty ? nil : MCPToolbox(servers: settings.mcpServers) },
             log: AILog(file: aiLogFile),
@@ -1141,7 +1141,7 @@ import OSLog
         // M50.7: All notes searches with the chat's last questions, read from its saved turns.
         editor.onChatFind = { [model] find in
             let earlier = (UUID(uuidString: find.chat).flatMap { try? chatStore.load($0) }?.turns ?? []).filter { $0.role == .user }.map(\.text)
-            return ChatFound(passages: await model.chatFind(find.question, earlier: earlier))
+            return ChatFound(passages: await model.chatFind(find.question, earlier: earlier), count: await model.chatCount(find.question))
         }
         editor.onRecognizeText = { [model] request in await model.recognizeText(note: request.id, path: request.path) }
         model.aiProvider = { [ai] in ai.provider() }

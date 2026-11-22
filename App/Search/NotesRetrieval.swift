@@ -26,6 +26,43 @@ enum NotesRetrieval {
         let semantic: SemanticIndex?
         /// Every note listed, for the title list.
         let notes: [NoteID]
+        /// The best hits and the notes one link away, with their links among them (M50.8).
+        var neighbourhood: @Sendable ([NoteID]) async -> [NoteID: Set<NoteID>] = { _ in [:] }
+        /// Every note listed with its properties and tags, for the question's dates and values (M50.8).
+        var properties: @Sendable () async -> [(note: NoteID, properties: NoteProperties)] = { [] }
+    }
+
+    /// "How many" answered from the index: the notes AI may read that hold every word of the question
+    /// some note holds as a tag or a property's value, on any date the question names (M50.8).
+    static func count(_ question: String, from sources: Sources) async -> String? {
+        let filters = QuestionFilters(question)
+        guard filters.counts else { return nil }
+        let all = await sources.properties()
+        let wanted = filters.words.filter { word in all.contains { filters.values(in: $0.properties).contains(word) } }
+        guard !wanted.isEmpty || !filters.dates.isEmpty else { return nil }
+        let matching = all.filter { entry in
+            Set(wanted).isSubset(of: filters.values(in: entry.properties)) && (filters.dates.isEmpty || QuestionFilters.date(of: entry.properties).map(filters.matches) == true)
+        }.map(\.note)
+        let held = await sources.sections.holds(matching)
+        let named = described(wanted, filters.dates)
+        return "Counted from the index: \(held.count == 1 ? "1 note" : "\(held.count) notes") AI may read match \(named)."
+    }
+
+    private static func described(_ words: [String], _ dates: [String]) -> String {
+        let parts = words + dates.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-")) }
+        return ListFormatter.localizedString(byJoining: parts)
+    }
+
+    /// One hop of links and backlinks from the best hits, by Personalized PageRank from them (M50.8,
+    /// D42), the hits left out. A note the rules keep out is no node of the graph, so it neither joins
+    /// nor carries a score from one note to another.
+    static func expanded(seeds: [NoteID], neighbourhood: [NoteID: Set<NoteID>], allowed: Set<NoteID>) -> [NoteID] {
+        var graph: [NoteID: Set<NoteID>] = [:]
+        for (note, links) in neighbourhood where allowed.contains(note) { graph[note] = links.intersection(allowed) }
+        let weights = Dictionary(uniqueKeysWithValues: seeds.enumerated().filter { allowed.contains($0.element) }.map { ($0.element, 1 / Double($0.offset + 1)) })
+        let scores = PageRank.personalized(graph, seeds: weights)
+        let hits = Set(seeds)
+        return scores.filter { !hits.contains($0.key) && $0.value > 0 }.sorted { ($0.value, $1.key.relativePath) > ($1.value, $0.key.relativePath) }.map(\.key)
     }
 
     /// Notes whose title holds the most of the question's words, then the shortest title, then by path.
@@ -66,9 +103,17 @@ enum NotesRetrieval {
             if let heading = match.heading { headings[match.note] = heading }
         }
         let titles = titleMatches(question, in: sources.notes)
+        let fused = Fusion.fuse([keyword, meaning, titles])
+        // M50.8: the notes one link away from the five best fill the room the lists leave, so a linked
+        // note never pushes a found one down. As a fused list it cost thematic questions a note.
+        let seeds = Array(fused.prefix(5))
+        let neighbourhood = await sources.neighbourhood(seeds)
+        let allowed = await sources.sections.holds(Array(neighbourhood.keys))
+        let listed = Set(fused)
+        let linked = expanded(seeds: seeds, neighbourhood: neighbourhood, allowed: allowed).filter { !listed.contains($0) }
         var room = room
         var passages: [Found] = []
-        for id in Fusion.fuse([keyword, meaning, titles]) where room > 0 && passages.count < 8 {
+        for id in fused + linked where room > 0 && passages.count < 8 {
             guard let text = await read(id), rules.refusal(note: id, text: text) == nil else { continue }
             let chosen: (heading: String?, text: String, hash: String)?
             if let hit = best[id] { chosen = (hit.heading, hit.text, hit.hash) } else { chosen = await section(of: id, heading: headings[id], in: sources.sections) }
