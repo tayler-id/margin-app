@@ -39,9 +39,15 @@ struct WorkspaceRow: Equatable, Sendable {
     /// Off when the file is there and macOS would not let Margin read it, so the list it holds is
     /// never written over (M34.F1).
     private var writes = true
+    /// Whether a path is a folder. Only `refreshPresence` and `isPresent` call it, off the main thread,
+    /// since a stat of a folder on a stale network mount can take seconds (M34.F2).
+    private let present: @Sendable (String) -> Bool
+    /// The folders the last check found gone.
+    private var gone: Set<String> = []
 
-    init(file: URL?) {
+    init(file: URL?, present: @escaping @Sendable (String) -> Bool = WorkspaceStore.isFolder) {
         self.file = file
+        self.present = present
         contents = Contents()
         guard let file, FileManager.default.fileExists(atPath: file.path) else { return }
         guard let data = try? Data(contentsOf: file) else {
@@ -70,9 +76,29 @@ struct WorkspaceRow: Equatable, Sendable {
 
     static func path(of folder: URL) -> String { folder.standardizedFileURL.path }
 
+    nonisolated static func isFolder(_ path: String) -> Bool {
+        var directory: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &directory) && directory.boolValue
+    }
+
+    /// Checks each folder off the main thread and keeps which are gone. Answers whether that changed.
+    @discardableResult func refreshPresence() async -> Bool {
+        let paths = contents.workspaces.map(\.path)
+        let present = self.present
+        let missing = await Task.detached { Set(paths.filter { !present($0) }) }.value
+        defer { gone = missing }
+        return missing != gone
+    }
+
+    func isPresent(_ path: String) async -> Bool {
+        let present = self.present
+        return await Task.detached { present(path) }.value
+    }
+
     /// Puts the folder first, keeping the name it was given.
     func opened(_ folder: URL) {
         let path = Self.path(of: folder)
+        gone.remove(path)
         let kept = contents.workspaces.first { $0.path == path }
         contents.workspaces.removeAll { $0.path == path }
         contents.workspaces.insert(kept ?? Workspace(path: path, name: folder.standardizedFileURL.lastPathComponent), at: 0)
@@ -135,9 +161,7 @@ struct WorkspaceRow: Equatable, Sendable {
     func rows(current: URL?) -> [WorkspaceRow] {
         let open = current.map(Self.path)
         return contents.workspaces.map { workspace in
-            var directory: ObjCBool = false
-            let present = FileManager.default.fileExists(atPath: workspace.path, isDirectory: &directory) && directory.boolValue
-            return WorkspaceRow(path: workspace.path, name: workspace.name, missing: !present, current: workspace.path == open, hotkey: workspace.hotkey)
+            WorkspaceRow(path: workspace.path, name: workspace.name, missing: gone.contains(workspace.path), current: workspace.path == open, hotkey: workspace.hotkey)
         }
     }
 

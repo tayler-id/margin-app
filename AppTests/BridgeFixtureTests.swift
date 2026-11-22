@@ -266,7 +266,7 @@ final class BridgeFixtureTests: XCTestCase {
             WorkspaceEntry(path: "/Volumes/Stick/Notes", name: "Stick", place: "/Volumes/Stick/Notes", missing: true, current: false),
         ]))
         try assertFixture("replies/switchWorkspace.json", decodesTo: WorkspaceSwitched())
-        try assertFixture("replies/switchWorkspace-problem.json", decodesTo: WorkspaceSwitched(problem: "Margin can't find Stick at /Volumes/Stick/Notes. Connect its drive, or remove it in Settings."))
+        try assertFixture("replies/switchWorkspace-problem.json", decodesTo: WorkspaceSwitched(problem: "Margin can't find Stick. Connect its drive, or remove it in Settings."))
         try assertFixture("replies/loadLayout.json", decodesTo: PageLayout(tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md"))
         try assertFixture("replies/loadLayout-problem.json", decodesTo: PageLayout(problem: "No layout is saved as Writing."))
         try assertFixture("replies/readAgentFiles.json", decodesTo: AgentFileList(files: [AgentFile(path: ".claude/rules/api.md", text: "---\npaths: src/**\n---\n")], tooBig: ["big/AGENTS.md"]))

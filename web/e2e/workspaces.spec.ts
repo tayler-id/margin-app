@@ -60,10 +60,10 @@ test("Switch Workspace… lists each workspace newest first, the open one checke
 });
 
 test("a switch native refuses says why", async ({ page }) => {
-  await open(page, [notes, stick], "Margin can't find Stick at /Volumes/Stick/Notes. Connect its drive, or remove it in Settings.");
+  await open(page, [notes, stick], "Margin can't find Stick. Connect its drive, or remove it in Settings.");
   await run(page);
   await page.keyboard.press("Enter");
-  await expect(page.locator(".toast")).toHaveText("Margin can't find Stick at /Volumes/Stick/Notes. Connect its drive, or remove it in Settings.");
+  await expect(page.locator(".toast")).toHaveText("Margin can't find Stick. Connect its drive, or remove it in Settings.");
 });
 
 test("with one workspace the command says how to add another and lists nothing", async ({ page }) => {

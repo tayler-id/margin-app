@@ -1,4 +1,5 @@
 import AppKit
+import KeyboardShortcuts
 import XCTest
 @testable import Margin
 
@@ -109,7 +110,7 @@ final class WorkspaceSwitchTests: XCTestCase {
         try FileManager.default.removeItem(at: notes)
         let problem = await model.switchWorkspace(path(notes))
         await model.stopWatching()
-        XCTAssertEqual(problem, "Margin can't find Personal at \(notes.path). Connect its drive, or remove it in Settings.")
+        XCTAssertEqual(problem, "Margin can't find Personal. Connect its drive, or remove it in Settings.", "M34.F2: short enough for the one-line toast")
         XCTAssertEqual(model.folder.map(WorkspaceStore.path), path(work))
         XCTAssertFalse(FileManager.default.fileExists(atPath: notes.path), "the switch did not make an empty folder in its place")
     }
@@ -128,6 +129,32 @@ final class WorkspaceSwitchTests: XCTestCase {
         XCTAssertEqual([first, then], [nil, nil])
         XCTAssertEqual(model.folder.map(WorkspaceStore.path), path(work), "the workspace asked for last")
         XCTAssertEqual(model.openNote, NoteID(relativePath: "D.md"))
+    }
+
+    /// M34.F2: one callback tells Settings, the folder menu and the hotkeys about each change, and
+    /// only about a change.
+    func testEachChangeToTheListTellsTheListenersOnce() async throws {
+        try FileManager.default.createDirectory(at: base.appendingPathComponent("Stick"), withIntermediateDirectories: true)
+        let model = try await model()
+        try await model.choose(base.appendingPathComponent("Stick"), remember: false)
+        try await model.choose(work, remember: false)
+        await model.stopWatching()
+        try await Task.sleep(for: .milliseconds(200))
+        var told = 0
+        model.onWorkspacesChanged = { told += 1 }
+        XCTAssertFalse(model.renameWorkspace(path(notes), to: " "))
+        XCTAssertTrue(model.renameWorkspace(path(notes), to: "Personal"))
+        XCTAssertNil(model.setWorkspaceHotkey(KeyboardShortcuts.Shortcut(.one, modifiers: [.control, .option]), for: path(notes)))
+        XCTAssertNotNil(model.setWorkspaceHotkey(KeyboardShortcuts.Shortcut(.n, modifiers: [.control, .option]), for: path(notes)), "the panel's hotkey")
+        XCTAssertTrue(model.removeWorkspace(path(notes)))
+        XCTAssertFalse(model.removeWorkspace(path(work)), "the open one stays")
+        XCTAssertEqual(told, 3)
+        try FileManager.default.removeItem(at: base.appendingPathComponent("Stick"))
+        await model.refreshWorkspaces()
+        XCTAssertEqual(told, 4, "a folder that went")
+        await model.refreshWorkspaces()
+        XCTAssertEqual(told, 4, "and nothing more when nothing changed")
+        XCTAssertEqual(model.workspaceRows.map(\.missing), [false, true])
     }
 
     func testTheOpenWorkspaceSwitchesToNothing() async throws {

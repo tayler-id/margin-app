@@ -603,9 +603,11 @@ import SwiftUI
         onRemoveWorkspace(path)
     }
 
-    /// The line under a workspace's name: its path with the home folder as ~, after Missing when it is gone.
+    /// The line under a workspace's name: its path with the home folder as ~, after Open now for the
+    /// open one, which keeps its Remove off, and Missing for one that is gone.
     func workspaceDetail(_ row: WorkspaceRow) -> String {
         let path = (row.path as NSString).abbreviatingWithTildeInPath
+        if row.current { return "Open now · \(path)" }
         return row.missing ? "Missing · \(path)" : path
     }
 
@@ -832,7 +834,6 @@ struct SettingsView: View {
     }
 }
 
-/// A PDF page's header or footer (M24.33), taken when the user presses Return or leaves the field.
 /// M34.2: each folder chosen as the notes folder, with Rename and Remove. The open one shows a
 /// checkmark and cannot be removed.
 private struct WorkspacesSection: View {
@@ -886,6 +887,7 @@ private struct WorkspacesSection: View {
     }
 }
 
+/// A PDF page's header or footer (M24.33), taken when the user presses Return or leaves the field.
 private struct PageMarkField: View {
     let label: String
     let text: String

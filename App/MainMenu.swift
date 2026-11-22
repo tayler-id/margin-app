@@ -155,12 +155,15 @@ import AppKit
     final class Filler: NSObject, NSMenuDelegate {
         private let rows: () -> [WorkspaceRow]
         weak var target: AnyObject?
+        /// Runs as the submenu opens, so the next opening shows folders that went or came back.
+        var opened: () -> Void = {}
 
         init(rows: @escaping () -> [WorkspaceRow]) {
             self.rows = rows
         }
 
         func menuNeedsUpdate(_ menu: NSMenu) {
+            opened()
             menu.removeAllItems()
             for item in WorkspaceMenu.items(rows(), target: target) { menu.addItem(item) }
         }

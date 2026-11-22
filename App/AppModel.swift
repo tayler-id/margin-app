@@ -69,9 +69,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var workspaces = WorkspaceStore(file: nil)
 
     var workspaceRows: [WorkspaceRow] { workspaces.rows(current: folder) }
+    /// Runs after each change to the list, so Settings, the folder menu and the hotkeys show it (M34.F2).
+    var onWorkspacesChanged: () -> Void = {}
+
+    /// Checks which folders are gone, off the main thread, and tells the listeners when that changed.
+    func refreshWorkspaces() async {
+        if await workspaces.refreshPresence() { onWorkspacesChanged() }
+    }
 
     @discardableResult func renameWorkspace(_ path: String, to name: String) -> Bool {
-        workspaces.rename(path, to: name)
+        let renamed = workspaces.rename(path, to: name)
+        if renamed { onWorkspacesChanged() }
+        return renamed
     }
 
     /// Saves the open note, opens the workspace's folder and the note last open there, and answers
@@ -94,7 +103,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard let row = workspaceRows.first(where: { $0.path == path }) else { return "Margin has no workspace at \(place)." }
         if row.current { return nil }
         // choose() makes a folder that is not there, which would put an empty one where a drive's was.
-        if row.missing { return "Margin can't find \(row.name) at \(place). Connect its drive, or remove it in Settings." }
+        guard await workspaces.isPresent(path) else {
+            await refreshWorkspaces()
+            return "Margin can't find \(row.name). Connect its drive, or remove it in Settings."
+        }
         let here = workspaceRows.first(where: \.current)?.name ?? folder?.lastPathComponent ?? "this workspace"
         do {
             try await choose(URL(fileURLWithPath: path, isDirectory: true), remember: true)
@@ -108,13 +120,16 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Sets or clears a workspace's hotkey, refusing one the panel's hotkey or another workspace has (M34.4).
     func setWorkspaceHotkey(_ shortcut: KeyboardShortcuts.Shortcut?, for path: String) -> String? {
-        workspaces.setHotkey(shortcut, for: path, panel: settings.hotkey)
+        let problem = workspaces.setHotkey(shortcut, for: path, panel: settings.hotkey)
+        if problem == nil { onWorkspacesChanged() }
+        return problem
     }
 
     /// Keeps the open folder, which would join the list again on the next launch.
     @discardableResult func removeWorkspace(_ path: String) -> Bool {
         guard path != folder.map(WorkspaceStore.path) else { return false }
         workspaces.remove(path)
+        onWorkspacesChanged()
         return true
     }
     /// The panel's part of a layout, and the way to put one back, which AppDelegate gives.
@@ -3884,6 +3899,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         self.store = store
         self.folder = folder
         workspaces.opened(folder)
+        onWorkspacesChanged()
+        Task { [weak self] in await self?.refreshWorkspaces() }
         // A definitions note saved before M14.F4 recorded no folder, and belongs to the first one opened.
         if settings.calcDefinitions != nil, settings.calcDefinitionsFolder == nil { settings.calcDefinitionsFolder = PinStore.key(for: folder) }
         lastAcross = []

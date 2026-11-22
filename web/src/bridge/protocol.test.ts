@@ -258,7 +258,7 @@ describe("bridge fixtures", () => {
       { path: "/Volumes/Stick/Notes", name: "Stick", place: "/Volumes/Stick/Notes", missing: true, current: false },
     ]);
     expect(decodeWorkspaceSwitched(fixture("replies/switchWorkspace.json"))).toBeNull();
-    expect(decodeWorkspaceSwitched(fixture("replies/switchWorkspace-problem.json"))).toBe("Margin can't find Stick at /Volumes/Stick/Notes. Connect its drive, or remove it in Settings.");
+    expect(decodeWorkspaceSwitched(fixture("replies/switchWorkspace-problem.json"))).toBe("Margin can't find Stick. Connect its drive, or remove it in Settings.");
     expect(decodeChatFound(fixture("replies/chatFind.json"))).toEqual({
       passages: [
         { note: "Harbour/Pier.md", heading: "Pier", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 },

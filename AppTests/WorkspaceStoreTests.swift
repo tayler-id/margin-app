@@ -59,15 +59,37 @@ final class WorkspaceStoreTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: folder("Work").appendingPathComponent("Pier.md"), encoding: .utf8), "# Pier\n")
     }
 
-    func testAFolderThatIsGoneStaysOnTheListMarkedMissing() throws {
+    func testAFolderThatIsGoneStaysOnTheListMarkedMissing() async throws {
         let store = WorkspaceStore(file: file)
         store.opened(folder("Stick"))
         store.opened(folder("Notes"))
         try FileManager.default.removeItem(at: folder("Stick"))
+        await store.refreshPresence()
         XCTAssertEqual(store.rows(current: folder("Notes")), [
             WorkspaceRow(path: path("Notes"), name: "Notes", missing: false, current: true),
             WorkspaceRow(path: path("Stick"), name: "Stick", missing: true, current: false),
         ])
+    }
+
+    /// M34.F2: a folder on a stale network mount can take seconds to stat, so listing reads what the
+    /// last check found, and the check runs off the main thread.
+    func testListingStatsNoFolderAndTheCheckRunsOffTheMainThread() async {
+        let seen = Seen()
+        let store = WorkspaceStore(file: file, present: { path in
+            seen.add(Thread.isMainThread)
+            return !path.hasSuffix("/Stick")
+        })
+        store.opened(folder("Stick"))
+        store.opened(folder("Notes"))
+        _ = store.rows(current: nil)
+        _ = store.rows(current: folder("Notes"))
+        XCTAssertEqual(seen.calls, [], "listing stats nothing")
+        let changed = await store.refreshPresence()
+        XCTAssertTrue(changed)
+        XCTAssertEqual(seen.calls, [false, false], "each folder once, off the main thread")
+        XCTAssertEqual(store.rows(current: nil).map(\.missing), [false, true])
+        let again = await store.refreshPresence()
+        XCTAssertFalse(again, "the same answer is no change")
     }
 
     /// M34.F1: a file macOS will not let Margin read holds names, last notes and hotkeys, so the
@@ -169,7 +191,7 @@ final class WorkspaceListTests: XCTestCase {
         settings.removeWorkspace("/Volumes/Stick/Notes")
         XCTAssertEqual(renamed, ["/Users/someone/Notes=Personal"])
         XCTAssertEqual(removed, ["/Volumes/Stick/Notes"])
-        XCTAssertEqual(settings.workspaceDetail(rows[0]), "/Users/someone/Notes")
+        XCTAssertEqual(settings.workspaceDetail(rows[0]), "Open now · /Users/someone/Notes", "M34.F2: the open one says why its Remove is off")
         XCTAssertEqual(settings.workspaceDetail(rows[1]), "Missing · /Volumes/Stick/Notes")
     }
 
@@ -200,5 +222,22 @@ final class WorkspaceListTests: XCTestCase {
             hosting.cacheDisplay(in: hosting.bounds, to: rep)
             try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: out.appendingPathComponent("workspaces-\(name).png"))
         }
+    }
+}
+
+private final class Seen: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [Bool] = []
+
+    func add(_ main: Bool) {
+        lock.lock()
+        list.append(main)
+        lock.unlock()
+    }
+
+    var calls: [Bool] {
+        lock.lock()
+        defer { lock.unlock() }
+        return list
     }
 }

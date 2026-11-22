@@ -144,10 +144,20 @@ struct ShortcutsPane: View {
                 if !workspaces.isEmpty {
                     Section {
                         ForEach(workspaces, id: \.path) { row in
-                            LabeledContent(row.name) {
+                            LabeledContent {
                                 KeyboardShortcuts.Recorder(shortcut: Binding(get: { row.hotkey }, set: { model.setWorkspaceHotkey($0, for: row.path) }))
                                     .accessibilityLabel("Open \(row.name)")
                                     .accessibilityIdentifier("WorkspaceHotkey-\(row.name)")
+                            } label: {
+                                // Two folders may share a name, so each row shows its path.
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(row.name)
+                                    Text(model.workspaceDetail(row))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
                             }
                         }
                         if let problem = model.workspaceHotkeyProblem {

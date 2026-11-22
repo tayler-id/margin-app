@@ -153,6 +153,7 @@ import OSLog
         self.statusMenu = statusMenu
         let filler = WorkspaceMenu.Filler { [model] in model.workspaceRows }
         filler.target = self
+        filler.opened = { [model] in Task { await model.refreshWorkspaces() } }
         statusMenu.items.first { $0.title == "Workspace" }?.submenu?.delegate = filler
         workspaceFiller = filler
         updates.onChange = { [weak self] offer in
@@ -458,7 +459,6 @@ import OSLog
             editor.notesRoot = model.folder
             settingsWindow.model.folder = model.folder
             settingsWindow.model.folderProblem = nil
-            settingsWindow.model.show(workspaces: model.workspaceRows)
             self?.showPlugins()
             Task {
                 await self?.sendPlugins()
@@ -469,21 +469,18 @@ import OSLog
         settingsWindow.model.chooseFolder = { [weak self] in
             if let folder = self?.pickFolder() { self?.choose(folder, remember: true) }
         }
-        settingsWindow.model.onRenameWorkspace = { [model, settingsWindow] path, name in
-            model.renameWorkspace(path, to: name)
+        model.onWorkspacesChanged = { [weak self, model, settingsWindow] in
             settingsWindow.model.show(workspaces: model.workspaceRows)
             model.onResultsChanged?()
-        }
-        settingsWindow.model.onRemoveWorkspace = { [weak self, model, settingsWindow] path in
-            model.removeWorkspace(path)
-            settingsWindow.model.show(workspaces: model.workspaceRows)
             self?.workspaceHotkeys.listen(to: model.workspaceRows)
-            model.onResultsChanged?()
         }
+        settingsWindow.model.onRenameWorkspace = { [model] path, name in model.renameWorkspace(path, to: name) }
+        settingsWindow.model.onRemoveWorkspace = { [model] path in model.removeWorkspace(path) }
         list.onWorkspace = { [weak self] path in self?.switchWorkspace(to: path, showing: false) }
         list.onAddWorkspace = { [weak self] in self?.addWorkspace(nil) }
         editor.onListWorkspaces = { [model] in
-            WorkspaceList(workspaces: model.workspaceRows.map {
+            await model.refreshWorkspaces()
+            return WorkspaceList(workspaces: model.workspaceRows.map {
                 WorkspaceEntry(path: $0.path, name: $0.name, place: ($0.path as NSString).abbreviatingWithTildeInPath, missing: $0.missing, current: $0.current)
             })
         }
@@ -549,10 +546,10 @@ import OSLog
         settingsWindow.model.onShowInDockChange = { [weak self] on in self?.dock.set(on) }
         settingsWindow.model.onChecksDailyChange = { [weak self] on in self?.updates.checksDaily = on }
         settingsWindow.model.show(hotkey: settings.hotkey)
-        settingsWindow.model.onWorkspaceHotkeyChange = { [weak self, model, settingsWindow] path, shortcut in
+        settingsWindow.model.onWorkspaceHotkeyChange = { [model, settingsWindow] path, shortcut in
             let problem = model.setWorkspaceHotkey(shortcut, for: path)
-            settingsWindow.model.show(workspaces: model.workspaceRows)
-            self?.workspaceHotkeys.listen(to: model.workspaceRows)
+            // A refused hotkey changes nothing, so the recorder is shown the hotkey it had again.
+            if problem != nil { settingsWindow.model.show(workspaces: model.workspaceRows) }
             return problem
         }
         settingsWindow.model.onHotkeyChange = { [weak self, model, settingsWindow] shortcut in
@@ -1009,6 +1006,7 @@ import OSLog
         showPlugins()
         // A folder may have gone or come back since the list was last shown.
         settingsWindow.model.show(workspaces: model.workspaceRows)
+        Task { [model] in await model.refreshWorkspaces() }
         settingsWindow.show()
     }
 
