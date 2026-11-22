@@ -31,10 +31,13 @@ An encrypted folder keeps every note in it, and in the folders inside it, encryp
 
 Margin writes a file named `.encrypted` in the folder, then encrypts each note in it as Encrypt Note does, and says how many, such as "Encrypted 12 notes in Work." A note iCloud has not downloaded yet is encrypted when it opens.
 
+Only `.md` notes are encrypted. A base, a `.markdown` file or another kind of file in the folder stays as it is, and the message names it, since Decrypt Note gives back a `.md` file.
+
 From then on:
 
 - A note you make in the folder, or save there from Chat, an import or Move Section to New Note…, is encrypted from its first byte.
-- A note that Finder or another app puts in the folder is encrypted as soon as Margin lists it, while the key is unlocked. With the key locked, it is encrypted when you open it.
+- A note that Finder or another app puts in the folder is encrypted once its file has been still for 2 seconds, so a copy still being written is never encrypted half done. With the key locked, it is encrypted when you open it.
+- A note that cannot be encrypted, such as `Plan.md` beside an existing `Plan.md.age`, opens as it is and says why. Rename one of them, and Margin encrypts it.
 - Decrypt Note leaves a note in the folder encrypted, and AI across notes writes no new note there.
 
 To stop encrypting new notes in a folder, delete its `.encrypted` file in Finder, where ⇧⌘. shows hidden files. The notes already in it stay encrypted until you decrypt each one.

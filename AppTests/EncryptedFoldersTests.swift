@@ -282,6 +282,46 @@ final class EncryptedFoldersTests: XCTestCase {
         XCTAssertEqual(try opened("Work/Copy.md.age"), "# Copy\n\nThe first half and the second.\n")
     }
 
+    // MARK: M42.F3
+
+    /// M42-P2-1: Decrypt Note gives back a `.md` file, so a base or a `.markdown` file sealed into
+    /// `.md.age` would not come back as itself. Only `.md` notes are encrypted.
+    func testOnlyMarkdownNotesInAnMdFileAreEncrypted() async throws {
+        for (path, text) in ["Work/Tasks.base": "views:\n  - type: table\n", "Work/Old.markdown": "# Old\n\nKept as it is.\n"] {
+            try Data(text.utf8).write(to: root.appendingPathComponent(path))
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)], ofItemAtPath: root.appendingPathComponent(path).path)
+        }
+        await model.apply(FolderEvents(paths: ["Work/Tasks.base", "Work/Old.markdown"].map { root.appendingPathComponent($0).path }, rescan: false))
+        await model.encryptFolder("Work")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Work/Tasks.base"), encoding: .utf8), "views:\n  - type: table\n")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Work/Old.markdown"), encoding: .utf8), "# Old\n\nKept as it is.\n")
+        XCTAssertFalse(exists("Work/Tasks.md.age"))
+        XCTAssertFalse(exists("Work/Old.md.age"))
+        XCTAssertEqual(notices, ["Encrypted 2 notes in Work. Margin left Old.markdown and Tasks.base as they are, since it encrypts .md notes only."])
+        await model.open(NoteID(relativePath: "Work/Old.markdown"))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Work/Old.markdown"), "a file that does not encrypt opens as it is")
+        editor.sent = []
+        await model.encryptOpenNote()
+        XCTAssertFalse(exists("Work/Old.md.age"))
+        XCTAssertEqual(notices, ["Margin encrypts .md notes only, so it left \"Old\" as it is."])
+    }
+
+    /// M42-P2-2: a plain note in an encrypted folder whose `.md.age` name is taken, as after a sync
+    /// conflict, opens as it is, rather than never opening at all.
+    func testAPlainNoteThatCannotBeSealedOpensAsItIsAndSaysWhy() async throws {
+        await model.encryptFolder("Work")
+        try Data("# Plan\n\nA copy from the other Mac.\n".utf8).write(to: root.appendingPathComponent("Work/Plan.md"))
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000)], ofItemAtPath: root.appendingPathComponent("Work/Plan.md").path)
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Work/Plan.md").path], rescan: false))
+        editor.sent = []
+        await model.open(NoteID(relativePath: "Work/Plan.md"))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Work/Plan.md"))
+        let shown = editor.sent.compactMap { if case .openDocument(let open) = $0 { open } else { nil } }.last
+        XCTAssertEqual(shown?.text, "# Plan\n\nA copy from the other Mac.\n")
+        XCTAssertEqual(notices, ["\"Plan\" stays plain, since a note named Plan.md.age is already here. Rename one of them to encrypt this one."])
+        XCTAssertTrue(exists("Work/Plan.md.age"), "the encrypted note is left alone")
+    }
+
     func testTheNoteMenuEncryptsAFolder() throws {
         let note = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Note" }?.submenu)
         XCTAssertEqual(note.items.first { $0.action == #selector(AppDelegate.encryptFolder(_:)) }?.title, "Encrypt Folder…")

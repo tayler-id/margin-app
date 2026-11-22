@@ -947,10 +947,24 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     private struct OpensReadOnly: Error {}
 
+    private struct NotAnMdNote: Error {}
+
+    /// Only `.md` notes encrypt, since Decrypt Note gives back a `.md` file, and a base or a
+    /// `.markdown` file sealed into `.md.age` would not come back as itself (M42.F3).
+    static func encrypts(_ id: NoteID) -> Bool {
+        !id.isEncrypted && (id.relativePath as NSString).pathExtension.lowercased() == "md"
+    }
+
+    /// "A", "A and B", "A, B and C".
+    private static func listed(_ names: [String]) -> String {
+        names.count < 2 ? names.joined() : names.dropLast().joined(separator: ", ") + " and " + (names.last ?? "")
+    }
+
     private func sealRefusal(_ error: any Error, _ id: NoteID) -> String {
         let name = Self.title(of: id)
         if let taken = error as? NameTaken { return "A note named \(taken.name) is already here, so Margin left \"\(name)\" as it is." }
         if error is OpensReadOnly { return "\"\(name)\" is open read-only, so Margin left it as it is." }
+        if error is NotAnMdNote { return "Margin encrypts .md notes only, so it left \"\(name)\" as it is." }
         return sealProblem(error, id, doing: "encrypt")
     }
 
@@ -960,6 +974,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     @discardableResult
     private func seal(_ id: NoteID, in store: NoteStore) async throws -> NoteID {
         let sealedID = NoteID(relativePath: (id.relativePath as NSString).deletingPathExtension + ".md.age")
+        guard Self.encrypts(id) else { throw NotAnMdNote() }
         sealingNow.insert(id)
         defer { sealingNow.remove(id) }
         var made = false
@@ -1111,10 +1126,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             await notify((error as? CocoaError)?.code == .userCancelled ? "Margin did not encrypt \(folder), since its key stayed locked." : "Margin could not encrypt \(folder). \(error.localizedDescription)")
             return
         }
-        let inside = notes.filter { meta in
+        let all = notes.filter { meta in
             let at = Self.folder(of: meta.id)
             return !meta.id.isEncrypted && (at == folder || at.hasPrefix(folder + "/"))
         }.map(\.id).sorted { $0.relativePath < $1.relativePath }
+        let inside = all.filter(Self.encrypts)
+        let others = all.filter { !Self.encrypts($0) }.map { ($0.relativePath as NSString).lastPathComponent }
         var sealed = 0
         var left: [String] = []
         // Each seal's folder event would seal the rest of the folder under this loop.
@@ -1128,8 +1145,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 left.append(Self.title(of: id))
             }
         }
-        let done = "Encrypted \(sealed) \(sealed == 1 ? "note" : "notes") in \(folder)."
-        await notify(left.isEmpty ? done : done + " Margin could not encrypt \(left.joined(separator: ", ")) yet, and will when \(left.count == 1 ? "it opens" : "each opens").")
+        var said = "Encrypted \(sealed) \(sealed == 1 ? "note" : "notes") in \(folder)."
+        if !others.isEmpty { said += " Margin left \(Self.listed(others)) as \(others.count == 1 ? "it is" : "they are"), since it encrypts .md notes only." }
+        if !left.isEmpty { said += " Margin could not encrypt \(Self.listed(left)) yet, and will when \(left.count == 1 ? "it opens" : "each opens")." }
+        await notify(said)
     }
 
     /// A new note in `folder`, sealed for this Mac's key from its first byte when the folder keeps its
@@ -1172,7 +1191,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard unlockedKeys != nil, !sealingArrivals else { return }
         var encrypted: [String: Bool] = [:]
         let waiting = notes.filter { meta in
-            guard !meta.isPlaceholder, !meta.id.isEncrypted else { return false }
+            guard !meta.isPlaceholder, Self.encrypts(meta.id) else { return false }
             let at = Self.folder(of: meta.id)
             if let known = encrypted[at] { return known }
             let found = store.isEncryptedFolder(at)
@@ -1259,14 +1278,21 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return
         }
         // A plain note in a folder that keeps its notes encrypted is sealed before it opens (M42.4).
-        if !id.isEncrypted, store.isEncryptedFolder(Self.folder(of: id)), !sealingArrivals {
+        // One that cannot be sealed opens as it is and says why, rather than never opening (M42.F3).
+        var staysPlain: String?
+        if Self.encrypts(id), store.isEncryptedFolder(Self.folder(of: id)), !sealingArrivals {
             do {
                 let sealed = try await seal(id, in: store)
                 await open(sealed, at: offset)
+                return
+            } catch let taken as NameTaken {
+                staysPlain = "\"\(Self.title(of: id))\" stays plain, since a note named \(taken.name) is already here. Rename one of them to encrypt this one."
+            } catch is OpensReadOnly {
+                staysPlain = "\"\(Self.title(of: id))\" stays plain, since it opens read-only."
             } catch {
                 await notify(sealRefusal(error, id))
+                return
             }
-            return
         }
         do {
             let note = try await editorRead(id, in: store)
@@ -1297,6 +1323,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             backlinksSent = nil
             await sendBacklinks()
             onOpened?(id)
+            if let staysPlain { await notify(staysPlain) }
         } catch let missing as NotDownloaded {
             openNote = missing.id
             if !navigating { history.opened(missing.id, from: previous) }

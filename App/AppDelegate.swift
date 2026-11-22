@@ -1593,7 +1593,7 @@ extension AppDelegate: NSMenuItemValidation {
         if menuItem.action == #selector(toggleFocusMode(_:)) { menuItem.state = settings.focusMode ? .on : .off }
         if menuItem.action == #selector(toggleTypewriter(_:)) { menuItem.state = settings.typewriter ? .on : .off }
         if menuItem.action == #selector(toggleAuthorship(_:)) { menuItem.state = showsAuthorship ? .on : .off }
-        if menuItem.action == #selector(encryptNote(_:)) { return model.openNote.map { !$0.isEncrypted } == true }
+        if menuItem.action == #selector(encryptNote(_:)) { return model.openNote.map(AppModel.encrypts) == true }
         if menuItem.action == #selector(decryptNote(_:)) { return model.openNote?.isEncrypted == true }
         if menuItem.action == #selector(encryptFolder(_:)) { return model.folderToEncrypt != nil }
         if menuItem.action == #selector(lockEncryptedNotes(_:)) { return model.encryptedNotesUnlocked }
