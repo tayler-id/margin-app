@@ -47,11 +47,11 @@ final class PageSecurityTests: XCTestCase {
     func testTheContentSecurityPolicyDropsRemoteImagesWhenTheyAreOff() {
         XCTAssertEqual(
             ContentSecurityPolicy.header(remoteImages: true),
-            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
+            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin: 'self'"
         )
         XCTAssertEqual(
             ContentSecurityPolicy.header(remoteImages: false),
-            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:; media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
+            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:; media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin: 'self'"
         )
     }
 
@@ -75,5 +75,20 @@ final class PageSecurityTests: XCTestCase {
         XCTAssertEqual(decide("margin-app://app/assets/other.html", true), .cancel)
         XCTAssertEqual(decide("https://example.com/", false), .cancel, "a frame never navigates")
         XCTAssertEqual(NavigationDecision.decide(nil, isMainFrame: true, page: page), .cancel)
+    }
+
+    /// M38.2: an HTML block's frame loads the shell beside the page, under a sandbox the page cannot leave out.
+    func testAnHTMLBlocksShellIsSandboxedAndTheOnlyPageAFrameLoadsBesideTheEditor() throws {
+        let headers = AppSchemeHandler.headers(for: URL(fileURLWithPath: "/web/html-frame.html"), length: 10, remoteImages: true)
+        XCTAssertEqual(headers["Content-Security-Policy"], "sandbox allow-scripts")
+        XCTAssertEqual(headers["Content-Type"], "text/html; charset=utf-8")
+        let page = try XCTUnwrap(URL(string: "margin-app://app/index.html"))
+        let frame = { (string: String) in NavigationDecision.decide(URL(string: string), isMainFrame: false, page: page) }
+        XCTAssertEqual(frame("margin-app://app/html-frame.html"), .allow)
+        XCTAssertEqual(frame("margin-app://app/html-frame.html?x=1"), .cancel)
+        XCTAssertEqual(frame("margin-app://app/index.html"), .cancel, "a frame never holds the editor page")
+        XCTAssertEqual(frame("margin-app://app/help.html"), .cancel)
+        XCTAssertEqual(frame("margin-app://other/html-frame.html"), .cancel)
+        XCTAssertEqual(frame("https://example.com/"), .cancel, "a block's link opens through the page, never in its frame")
     }
 }

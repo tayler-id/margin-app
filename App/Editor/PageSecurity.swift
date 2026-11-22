@@ -25,8 +25,16 @@ enum NoteFileResource {
 /// WKWebView on macOS 26 compiles them without it, and Playwright's WebKit does not (M36.F4).
 enum ContentSecurityPolicy {
     static func header(remoteImages: Bool) -> String {
-        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin: 'self'"
     }
+}
+
+/// The page an HTML block runs in (M38.2, D57), beside the editor page. Its own meta policy loads
+/// nothing from the network, and this header sandboxes it, which a meta policy cannot, so a frame
+/// that lost its sandbox attribute still has an opaque origin.
+enum HTMLFrameShell {
+    static let name = "html-frame.html"
+    static let policy = "sandbox allow-scripts"
 }
 
 /// Which frames native takes a bridge message from. WebKit adds the handler to every frame in the
@@ -47,8 +55,10 @@ enum NavigationDecision: Equatable, Sendable {
 
     static func decide(_ url: URL?, isMainFrame: Bool, page: URL, noteExtensions: Set<String> = ["md", "markdown"], plugins: Set<String> = []) -> NavigationDecision {
         guard let url else { return .cancel }
-        // A frame inside the page may load a plugin's page alone, for a plugin that is on (M32.3).
+        // A frame inside the page may load a plugin's page alone, for a plugin that is on (M32.3), or
+        // the shell an HTML block runs in (M38.2), whose links open through the page.
         guard isMainFrame else {
+            if url.absoluteString == page.deletingLastPathComponent().appendingPathComponent(HTMLFrameShell.name).absoluteString { return .allow }
             let path = url.path(percentEncoded: false)
             return url.scheme == PluginResource.scheme && plugins.contains(url.host() ?? "") && (path.isEmpty || path == "/") ? .allow : .cancel
         }

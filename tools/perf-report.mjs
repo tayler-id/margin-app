@@ -61,6 +61,7 @@ export const required = [
   "Section store build, 5,000 notes",
   "Retrieval for a question, 5,000-note corpus",
   "Preview update, 2,000-line mixed note",
+  "Preview update, 2,000-line mixed note, 10 HTML blocks",
   "Cold launch to panel-ready",
   "Open a 10 MB note",
   "Idle CPU, panel hidden",

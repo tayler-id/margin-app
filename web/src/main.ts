@@ -116,6 +116,7 @@ import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, blockLine, isBlockMark, reconcile } from "./preview/blocks";
 import { diagramFile } from "./preview/diagram-file";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
+import { drawHTMLBlocks, listenToFrames, lookOf } from "./preview/html-blocks";
 import { placeInSource, routePreviewClicks, taskToggle } from "./preview/clicks";
 import { editorLine, lineAt, offsetAt, previewAnchors, scrollEditorTo, ScrollSync } from "./preview/scroll-sync";
 import { tableDefinition } from "./schema/er";
@@ -1081,6 +1082,8 @@ connectPreviewJump({
 
 previewHovers(preview, linkPreview);
 routeCodeCopies(preview, (text) => void post({ type: "copyText", text }));
+// M38.2: a link the user clicks in an HTML block's frame opens as a preview link does.
+listenToFrames(window, (href) => void post({ type: "openLink", href }).catch((error: unknown) => console.error("openLink failed", error)));
 routePreviewClicks(preview, {
   // M24.3: the caret goes to the word in the source. In split mode the editor is there to take it,
   // and in preview mode native is asked for the editor, which shows the caret when it comes.
@@ -1146,6 +1149,7 @@ function schedulePreview(): void {
     reconcile(preview, renderer.render(current.id.toLowerCase().endsWith(".base") ? `\`\`\`base\n${text}\n\`\`\`\n` : text), buildBlock);
     renderBases(preview);
     renderEmbeds(preview, embedHost);
+    drawHTMLBlocks(preview, () => lookOf(preview));
     // M14.16: answers beside a calc scope's lines, brought up to date on every render, as an edit anywhere can change them.
     const answers = sheetFor(text);
     if (answers.scopes.length > 0) annotateAnswers(preview, answers, previewLineOf(preview, isBlockMark, blockLine));

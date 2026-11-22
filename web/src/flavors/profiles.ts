@@ -18,6 +18,7 @@ import { conditional } from "./conditional";
 import { crossReferences } from "./crossrefs";
 import { erDiagramOf } from "../schema/er";
 import { fence, math, mermaid, schemaDiagrams } from "./math";
+import { htmlBlocks } from "../preview/html-blocks";
 import { comments, criticMarkup, headingAnchors, tableOfContents, tags, wikilinks } from "./rules";
 
 export { type ExtensionName, profileNames, type ProfileName, profiles };
@@ -260,6 +261,8 @@ export function createMarkdownFor(profile: ProfileName, enabled: ReadonlySet<str
   for (const [name, extension] of Object.entries(extensions) as [string, Extension][]) {
     if (enabled.has(name)) extension.apply?.(md, { profile, enabled, prechecks });
   }
+  // A ```{=html} block draws as a frame in every flavor (M38.2, D56).
+  htmlBlocks(md);
   // A base draws as a view in every flavor, and its source stays beneath for a reader without one (M28.5).
   fence(md, "base", (token) => `<pre class="base-source">${md.utils.escapeHtml(token.content)}</pre>\n`);
   // A sql block's tables draw as a diagram under it in every flavor (M22.1).

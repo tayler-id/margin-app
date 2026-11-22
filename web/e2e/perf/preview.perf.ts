@@ -1,14 +1,32 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { mixedNote } from "../corpus";
 import { openEditorPage, receive } from "../editor-page";
 import { percentile, record } from "./results";
 
-const note = mixedNote(2000);
-const diagrams = note.split("\n").filter((line) => line === "```mermaid").length;
+const mixed = mixedNote(2000);
+
+/** M38.2: the mixed note with ten HTML blocks, each a styled card whose script counts clicks, put in at blank lines through it. */
+function withHTMLBlocks(note: string, count: number): string {
+  const lines = note.split("\n");
+  const card = (n: number) => ["```{=html}", `<style>.card { padding: 8px 12px; border-radius: 8px; background: #f2f2f2; }</style>`, `<div class="card"><b>Card ${n}</b> <button>Count</button> <span>0</span></div>`, "<script>const span = document.querySelector('span'); document.querySelector('button').onclick = () => (span.textContent = String(Number(span.textContent) + 1));</script>", "```", ""];
+  const blanks = lines.flatMap((line, index) => (line === "" && index > 10 ? [index] : []));
+  const at = Array.from({ length: count }, (_, n) => blanks[Math.floor(((n + 0.5) * blanks.length) / count)] ?? 0);
+  for (const [n, index] of [...at.entries()].reverse()) lines.splice(index + 1, 0, ...card(n + 1));
+  return lines.join("\n");
+}
 
 test("preview update in a 2,000-line mixed note", async ({ page }) => {
+  await probe(page, mixed, { file: "preview", metric: "Preview update, 2,000-line mixed note", htmlBlocks: 0 });
+});
+
+test("preview update in a 2,000-line mixed note with 10 HTML blocks", async ({ page }) => {
+  await probe(page, withHTMLBlocks(mixed, 10), { file: "preview-html", metric: "Preview update, 2,000-line mixed note, 10 HTML blocks", htmlBlocks: 10 });
+});
+
+async function probe(page: Page, note: string, { file, metric, htmlBlocks }: { file: string; metric: string; htmlBlocks: number }): Promise<void> {
   test.setTimeout(180_000);
-  if (note.split("\n").length !== 2001 || diagrams === 0) throw new Error(`the note has ${note.split("\n").length - 1} lines and ${diagrams} diagrams`);
+  const diagrams = note.split("\n").filter((line) => line === "```mermaid").length;
+  if (note.split("\n").length - 6 * htmlBlocks !== 2001 || diagrams === 0) throw new Error(`the note has ${note.split("\n").length - 1} lines and ${diagrams} diagrams`);
   await openEditorPage(page);
   const caret = note.indexOf("Edit here.") + "Edit here.".length;
   await receive(page, { type: "openDocument", epoch: 1, id: "Mixed.md", text: note, profile: "all", selection: { anchor: caret, head: caret } });
@@ -16,6 +34,9 @@ test("preview update in a 2,000-line mixed note", async ({ page }) => {
   const preview = page.locator("article.preview");
   await expect(preview.locator(".mermaid-diagram svg")).toHaveCount(diagrams, { timeout: 60_000 });
   await expect(preview.locator(".math-inline:not([data-rendered]), .math-display:not([data-rendered]), pre > code.language-ts, pre > code.language-python")).toHaveCount(0, { timeout: 60_000 });
+  // Each block's frame has drawn and taken its height before typing starts.
+  await expect(preview.locator("iframe.html-frame")).toHaveCount(htmlBlocks, { timeout: 60_000 });
+  await expect.poll(() => preview.locator("iframe.html-frame").evaluateAll((frames) => frames.filter((frame) => frame.getBoundingClientRect().height > 0).length), { timeout: 60_000 }).toBe(htmlBlocks);
   await receive(page, { type: "runCommand", name: "focus" });
   await page.waitForTimeout(500);
 
@@ -74,8 +95,8 @@ test("preview update in a 2,000-line mixed note", async ({ page }) => {
   const elapsed = keys.map((key, index) => (ends[index] ?? Number.NaN) - key.keydown);
   const renderToMorph = updates.map((update) => update.end - update.start);
   const unchanged = keys.filter((key) => Number.isNaN(key.morphed)).length;
-  record("preview", {
-    metric: "Preview update, 2,000-line mixed note",
+  record(file, {
+    metric,
     value: percentile(busy, 95),
     unit: "ms",
     stat: "p95",
@@ -92,7 +113,8 @@ test("preview update in a 2,000-line mixed note", async ({ page }) => {
       // All is the default profile, and the slowest to parse.
       profileAll: 1,
       diagrams,
+      htmlBlocks,
       timerResolutionMs: 1,
     },
   });
-});
+}

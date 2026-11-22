@@ -21,7 +21,11 @@ final class AppSchemeHandler: NSObject, WKURLSchemeHandler {
     /// The response headers for a bundled file. The page's HTML carries the CSP header.
     static func headers(for file: URL, length: Int, remoteImages: Bool) -> [String: String] {
         var headers = ["Content-Type": WebResource.mimeType(for: file), "Content-Length": String(length)]
-        if file.pathExtension == "html" { headers["Content-Security-Policy"] = ContentSecurityPolicy.header(remoteImages: remoteImages) }
+        if file.lastPathComponent == HTMLFrameShell.name {
+            headers["Content-Security-Policy"] = HTMLFrameShell.policy
+        } else if file.pathExtension == "html" {
+            headers["Content-Security-Policy"] = ContentSecurityPolicy.header(remoteImages: remoteImages)
+        }
         return headers
     }
 

@@ -211,6 +211,11 @@ export class BlockRenderer {
   }
 }
 
+/** Idiomorph removes a node only when this says so, and an HTML block's frame is not the markdown's to remove. */
+function keepsFrame(node: Node): boolean {
+  return !(node instanceof HTMLIFrameElement && node.classList.contains("html-frame"));
+}
+
 const blockKeys = new WeakMap<Comment, string>();
 const blockLines = new WeakMap<Comment, number>();
 
@@ -296,7 +301,8 @@ export function reconcile(root: Element, blocks: readonly Block[], build: (html:
       old.used = true;
       cursor += 1;
       markBlock(old.mark, block);
-      const morphed = Idiomorph.morph(element, replacement, { morphStyle: "outerHTML" });
+      // An HTML block's frame stays through the morph, so an edit draws it again behind the one shown (M38.2).
+      const morphed = Idiomorph.morph(element, replacement, { morphStyle: "outerHTML", callbacks: { beforeNodeRemoved: keepsFrame } });
       if (!Array.isArray(morphed)) throw new Error("idiomorph deferred a morph without head handling");
       sequence.push(old.mark, ...old.nodes.flatMap((node) => (node === element ? morphed : [node])));
       continue;

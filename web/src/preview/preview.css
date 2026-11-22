@@ -70,6 +70,7 @@
 .preview details,
 .preview .callout,
 .preview .mermaid-diagram,
+.preview .html-block,
 .preview .katex-display {
   /* The paragraph spacing setting adds to the space under each block (M17.3). */
   margin: 0 0 calc(0.85em + var(--paragraph-space, 0) * var(--text-size));
@@ -577,4 +578,32 @@
 
 .preview .calc-answer.calc-reason {
   color: var(--tertiary-label);
+}
+
+/* M38.2: an HTML block's frame, as wide as the text and as tall as its block. The frame that draws an
+   edit waits hidden behind the one shown, and the block's source shows only where no frame draws it. */
+.html-block {
+  position: relative;
+}
+
+.html-block > iframe.html-frame {
+  display: block;
+  width: 100%;
+  height: 0;
+  border: 0;
+  background: transparent;
+}
+
+.html-block > iframe.html-frame.behind {
+  position: absolute;
+  inset: 0 0 auto 0;
+  visibility: hidden;
+}
+
+.html-block:has(> iframe.html-frame) > pre {
+  display: none;
+}
+
+.preview .html-block > pre {
+  margin: 0;
 }

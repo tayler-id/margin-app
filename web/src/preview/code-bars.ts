@@ -4,7 +4,8 @@
 export function addCodeBars(root: ParentNode): void {
   for (const code of root.querySelectorAll<HTMLElement>("pre > code")) {
     const pre = code.parentElement;
-    if (!pre || pre.previousElementSibling?.classList.contains("code-bar")) continue;
+    // An HTML block's source sits under its frame, which draws it, so it has no bar (M38.2).
+    if (!pre || pre.previousElementSibling?.classList.contains("code-bar") || pre.parentElement?.classList.contains("html-block")) continue;
     const bar = document.createElement("div");
     bar.className = "code-bar";
     bar.dataset.code = (code.textContent ?? "").replace(/\n$/, "");

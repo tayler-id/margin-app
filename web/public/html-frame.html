@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- M38.2: the shell an HTML block runs in. Native serves it under "sandbox allow-scripts", which a
+     meta policy cannot carry, and this policy lets the block's own scripts and styles run and loads
+     nothing from the network. The page posts the block's document, which replaces this one and keeps
+     both policies. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: margin-file:; font-src data:; media-src data: margin-file:">
+<script>
+  let written = false;
+  addEventListener("message", (event) => {
+    if (written || event.source !== parent || typeof event.data?.marginBlock !== "string") return;
+    written = true;
+    document.open();
+    document.write(event.data.marginBlock);
+    document.close();
+  });
+  parent.postMessage({ marginShell: "ready" }, "*");
+</script>

@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { build } from "vite";
 import { wasmBase64 } from "../../tools/wasm-base64.mjs";
 
-const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:";
+const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin: 'self'";
 
 /** Builds the render harness into `build/<name>`. Each spec file passes its own name, since workers run spec files at once. */
 export async function buildHarness(name: string): Promise<string> {
