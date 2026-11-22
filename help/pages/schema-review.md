@@ -58,7 +58,7 @@ cursor.execute("DELETE FROM sessions")
 
 A string counts as SQL when it starts with `SELECT`, `INSERT INTO`, `UPDATE ... SET`, `DELETE FROM`, `WITH ... AS (` or `MERGE INTO`, written all in capitals or all in lower case, so a sentence such as "Select a file from the list" stays a sentence. Template strings, f-strings and Ruby heredocs count too. An interpolation such as `${id}` or `{uid}` reads as a value, and an escape such as `\n` reads as the character it stands for. A string whose table name is interpolated, such as `FROM {table}`, is left alone, since Review cannot name the table.
 
-Return on a finding selects the SQL inside the string. Margin loads the reader for a language the first time Review meets a block in it, and nothing reaches the network.
+Return on a finding selects the SQL inside the string. A finding in a code string, or in a Prisma, Rails, Django or SQLAlchemy model, has no Apply Fix, Dismiss or Propose Fix, since each would write SQL into a block that is not SQL. Margin loads the reader for a language the first time Review meets a block in it, and nothing reaches the network.
 
 ## Review a pasted query plan
 

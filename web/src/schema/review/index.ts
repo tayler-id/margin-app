@@ -1,10 +1,11 @@
 import { sqlOf } from "../../flavors/front-matter";
+import { sqlBlocks } from "../blocks";
 import { codeReadable } from "../code/index";
 import type { Dialect } from "../dialects";
 import type { SchemaModel } from "../model";
 import { parseSchema } from "../parse";
 import { cascadeDepth } from "./cascade";
-import { dismissed } from "./dismiss";
+import { dismissed, statementOf } from "./dismiss";
 import { foreignKeyNoIndex } from "./indexes";
 import { noPrimaryKey, uniqueNullable } from "./keys";
 import { namingMismatch } from "./naming";
@@ -33,6 +34,20 @@ function unendedLine(note: string, model: SchemaModel): number | undefined {
 }
 
 /**
+ * Marks each finding whose statement sits outside a ```sql block, in an ORM model or a code string,
+ * and takes its fix away, since a fix, a dismissal and a proposal each write SQL (M36.F2).
+ */
+function outsideSql(note: string, model: SchemaModel, findings: readonly ReviewFinding[]): ReviewFinding[] {
+  const blocks = sqlBlocks(note);
+  return findings.map((finding) => {
+    const statement = statementOf(model, finding);
+    if (!statement || blocks.some(({ from, to }) => from <= statement.span.from && statement.span.to <= to)) return finding;
+    const { fix: _, ...rest } = finding;
+    return { ...rest, outsideSql: true };
+  });
+}
+
+/**
  * A note's findings and what its comments dismissed, read in the dialect and with the table sizes
  * its front matter gives (M23.4, M23.6). `live` holds what a connection added: its own sizes, which
  * go before the note's, and the plans it gave (M23.8).
@@ -41,7 +56,7 @@ export function reviewedNote(note: string, fallback: Dialect, naming: ReviewInpu
   const model = parseSchema(note, sqlOf(note, fallback).dialect);
   // The query rules lex the note, so a code string's interpolations and escapes reach them blanked.
   const all = reviewSchema({ note: codeReadable(note), model, naming, workload: workloadOf(note), ...live });
-  const findings = all.filter((finding) => !dismissed(note, model, finding));
+  const findings = outsideSql(note, model, all.filter((finding) => !dismissed(note, model, finding)));
   const unended = unendedLine(note, model);
   return { findings, dismissed: all.length - findings.length, model, ...(unended === undefined ? {} : { unended }) };
 }

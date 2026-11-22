@@ -48,6 +48,8 @@ export interface ReviewFinding {
   readonly check?: string;
   /** The connection whose plan shows the finding, for a plan Margin fetched (M23.8). A plan pasted into the note names none. */
   readonly source?: string;
+  /** The statement sits in an ORM model or a code string, which a fix, a dismissal or a proposal would write SQL into (M36.F2). */
+  readonly outsideSql?: true;
 }
 
 /** The rows a connection gave for the note's tables (M23.8). */

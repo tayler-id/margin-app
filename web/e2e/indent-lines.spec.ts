@@ -1,6 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { checkEdits as check } from "./edit-cases";
-import { openEditorPage, receive, scrollToEnd } from "./editor-page";
+import { openEditorPage, receive, scrollToEnd, sent } from "./editor-page";
+
+/**
+ * The text the page last gave native. It saves on its own after an edit, and under a loaded run that
+ * save can come before the flush, which then has nothing unsaved and answers null.
+ */
+async function lastText(page: Page): Promise<string> {
+  const flushed = (await receive(page, { type: "flush" })) as { text: string } | null;
+  if (flushed) return flushed.text;
+  const saves = ((await sent(page)) as { type: string; text?: string }[]).filter(({ type }) => type === "save");
+  const text = saves.at(-1)?.text;
+  if (text === undefined) throw new Error("the page neither flushed nor saved any text");
+  return text;
+}
 
 test("Tab over a selection of several lines indents each line, in prose, in a fenced block and in a quote", async ({ page }) => {
   await check(page, [
@@ -47,8 +60,7 @@ test("Tab over the whole of a long note leaves the view where it was", async ({ 
   await page.keyboard.press("Meta+a");
   await page.keyboard.press("Tab");
   await page.waitForTimeout(300);
-  const flushed = (await receive(page, { type: "flush" })) as { text: string } | null;
-  const lines = flushed?.text.split("\n") ?? [];
+  const lines = (await lastText(page)).split("\n");
   expect([lines.length, lines[0], lines[399]]).toEqual([400, "\tline 1", "\tline 400"]);
   expect(await page.locator(".cm-scroller").evaluate((node) => node.scrollTop)).toBe(0);
 });
@@ -72,8 +84,7 @@ test("Tab over many selected list items leaves the view where it was", async ({ 
   }).toPass({ timeout: 10000 });
   await page.keyboard.press("Tab");
   await page.waitForTimeout(300);
-  const flushed = (await receive(page, { type: "flush" })) as { text: string } | null;
-  const lines = flushed?.text.split("\n") ?? [];
+  const lines = (await lastText(page)).split("\n");
   expect([lines[0], lines[1], lines[399]]).toEqual(["- item 1", "  - item 2", "  - item 400"]);
   expect(await scrollTop(page)).toBe(0);
 });
@@ -86,7 +97,6 @@ test("Tab at a caret the view has left still brings the caret back into view", a
   expect(await scrollTop(page)).toBeGreaterThan(5000);
   await page.keyboard.press("Tab");
   await page.locator(".cm-line", { hasText: "item 2" }).first().waitFor({ timeout: 5000 });
-  const flushed = (await receive(page, { type: "flush" })) as { text: string } | null;
-  expect(flushed?.text.split("\n").slice(0, 3)).toEqual(["- item 1", "  - item 2", "- item 3"]);
+  expect((await lastText(page)).split("\n").slice(0, 3)).toEqual(["- item 1", "  - item 2", "- item 3"]);
   expect(await scrollTop(page)).toBeLessThan(200);
 });

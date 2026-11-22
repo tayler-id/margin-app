@@ -196,7 +196,17 @@ test("a result follows text typed above it", async ({ page }) => {
 test("a value in a result can be selected, so it can be copied", async ({ page }) => {
   await open(page);
   await run(page);
-  const box = await result(page).locator("td", { hasText: "First" }).boundingBox();
+  // The result settles over a few frames, and on a loaded run a box read at once can move before the
+  // drag starts, which then lands on the fence. So the drag waits for two reads that agree.
+  const cell = result(page).locator("td", { hasText: "First" });
+  let box = await cell.boundingBox();
+  await expect(async () => {
+    await page.waitForTimeout(100);
+    const again = await cell.boundingBox();
+    const same = box !== null && again !== null && box.x === again.x && box.y === again.y && box.width === again.width;
+    box = again;
+    expect(same).toBe(true);
+  }).toPass({ timeout: 5000 });
   if (!box) throw new Error("no box");
   await page.mouse.move(box.x + 6, box.y + box.height / 2);
   await page.mouse.down();

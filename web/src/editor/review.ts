@@ -333,7 +333,7 @@ function createList(view: EditorView): Panel {
         keys: "\u2318D",
         pressed: (event) => event.key.toLowerCase() === "d" && event.metaKey && !event.altKey && !event.shiftKey,
         // A finding in a plan pasted into the note is in no statement, and a SQL comment has no place in json.
-        offered: ({ finding }) => !view.state.readOnly && statementOf(reviewedOf(view.state).model, finding) !== undefined,
+        offered: ({ finding }) => !view.state.readOnly && finding.outsideSql !== true && statementOf(reviewedOf(view.state).model, finding) !== undefined,
         run: ({ finding }) => {
           const asked = view.state;
           const back = (): void => panel.dom.querySelector("input")?.focus();
@@ -362,7 +362,7 @@ function createList(view: EditorView): Panel {
         keys: "⇧⌘↩",
         pressed: (event) => event.key === "Enter" && event.metaKey && event.shiftKey && !event.altKey,
         // A model rewrites a statement, so there must be one, and AI must be on.
-        offered: ({ finding }) => (host?.ai() ?? false) && !view.state.readOnly && statementOf(reviewedOf(view.state).model, finding) !== undefined,
+        offered: ({ finding }) => (host?.ai() ?? false) && !view.state.readOnly && finding.outsideSql !== true && statementOf(reviewedOf(view.state).model, finding) !== undefined,
         run: (row) => {
           const statement = statementOf(reviewedOf(view.state).model, row.finding);
           if (!statement || !host) return;
