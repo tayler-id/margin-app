@@ -22,10 +22,18 @@ final class PhoneModel {
     private var presenter: FolderPresenter?
     /// The editor a note was last shown in, told when another device changes that note.
     private weak var editor: PhoneEditor?
-    private var query = ""
+    private(set) var query = ""
+    /// Why the folder the user chose did not open.
+    private(set) var problem: String?
+    /// The note a screen waits on while iCloud sends it.
+    private(set) var waitingFor: NoteID?
+    private let scope: SecurityScope
+    /// Counts folders opened, so the screens go back to the list when the folder changes.
+    private(set) var openings = 0
 
-    init(access: FolderAccess, makeStore: @escaping (URL) -> NoteStore = { NoteStore(root: $0) }) {
+    init(access: FolderAccess, scope: SecurityScope = .system, makeStore: @escaping (URL) -> NoteStore = { NoteStore(root: $0) }) {
         self.access = access
+        self.scope = scope
         self.makeStore = makeStore
     }
 
@@ -47,30 +55,70 @@ final class PhoneModel {
             return
         }
         #endif
-        guard let folder = access.resolve() else { return }
-        try? await open(folder)
+        guard let (folder, stale) = access.resolve() else { return }
+        do {
+            try await open(folder, keep: stale)
+        } catch {
+            // A stale bookmark that cannot be written again still opens its folder this time.
+            if stale, (try? await open(folder)) != nil { return }
+            problem = Self.problem(opening: folder, error)
+        }
     }
 
-    /// The folder the user picked in the Files app, kept for the next launch and opened.
-    func pick(_ folder: URL) async throws {
-        try access.remember(folder)
-        try await open(folder)
+    /// The folder the user picked in the Files app, opened and kept for the next launch. One that does
+    /// not open leaves the folder that was open, and says why.
+    func pick(_ folder: URL) async {
+        do {
+            try await open(folder, keep: true)
+            problem = nil
+        } catch {
+            problem = Self.problem(opening: folder, error)
+        }
     }
 
-    func open(_ folder: URL) async throws {
+    static func problem(opening folder: URL, _ error: Error) -> String {
+        "Margin could not open “\(folder.lastPathComponent)”. \(error.localizedDescription)"
+    }
+
+    func clearProblem() {
+        problem = nil
+    }
+
+    /// Reads `folder`'s notes inside its security scope and, once they are read and its bookmark is
+    /// kept when `keep` asks, puts it in place of the folder open (M37.F2).
+    func open(_ folder: URL, keep: Bool = false) async throws {
+        // A folder from the picker reads only inside its security scope. A folder the app owns needs none.
+        let started = scope.start(folder)
+        let store = makeStore(folder)
+        let metas: [NoteMeta]
+        do {
+            // A folder that is gone lists as empty, so it is looked for first.
+            guard try folder.checkResourceIsReachable(), (try folder.resourceValues(forKeys: [.isDirectoryKey])).isDirectory == true else {
+                throw CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: folder])
+            }
+            metas = try await store.scan()
+            if keep { try access.remember(folder) }
+        } catch {
+            if started { scope.stop(folder) }
+            throw error
+        }
+        // The open note is saved while its folder's scope is still open, and no longer reaches the page.
+        await editor?.close()
+        editor = nil
+        waitingFor = nil
+        notice = nil
         if let presenter { NSFileCoordinator.removeFilePresenter(presenter) }
         presenter = nil
-        scoped?.stopAccessingSecurityScopedResource()
-        // A folder from the picker reads only inside its security scope. A folder the app owns needs none.
-        scoped = folder.startAccessingSecurityScopedResource() ? folder : nil
-        let store = makeStore(folder)
-        let metas = try await store.scan()
+        if let scoped { scope.stop(scoped) }
+        scoped = started ? folder : nil
         await index.build(root: folder, notes: metas)
         self.store = store
         all = metas.sorted { $0.modified != $1.modified ? $0.modified > $1.modified : $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        query = ""
         shown = all
         folderName = folder.lastPathComponent
         self.folder = folder
+        openings += 1
         let presenter = FolderPresenter(folder: folder) { [weak self] url in
             Task { @MainActor in await self?.changed(url) }
         }
@@ -99,6 +147,17 @@ final class PhoneModel {
         if let editor, let open = editor.openNote, changes.updated.contains(where: { $0.meta.id == open }) {
             await editor.outsideChange()
         }
+        // A note a screen waits on opens once iCloud has sent it (M37.F2).
+        if let waiting = waitingFor, let editor, let arrived = changes.updated.first(where: { $0.meta.id == waiting }) {
+            _ = try? await show(arrived.meta, in: editor)
+        }
+    }
+
+    /// The screen waiting on `id` closed, so the note no longer opens when it arrives.
+    func stopWaiting(for id: NoteID) {
+        guard waitingFor == id else { return }
+        waitingFor = nil
+        notice = nil
     }
 
     private func keep(_ meta: NoteMeta) {
@@ -116,9 +175,11 @@ final class PhoneModel {
         } catch is NotDownloaded {
             // The store asked iCloud for it, and the folder presenter hears it arrive.
             notice = "\(note.title) is downloading from iCloud. It opens when it arrives."
+            waitingFor = note.id
             return false
         }
         notice = nil
+        waitingFor = nil
         return true
     }
 

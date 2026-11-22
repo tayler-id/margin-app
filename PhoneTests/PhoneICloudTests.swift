@@ -99,9 +99,47 @@ final class PhoneICloudTests: XCTestCase {
         let pier = try XCTUnwrap(model.shown.first { $0.title == "Pier" })
         let opened = try await model.show(pier, in: editor)
         XCTAssertTrue(opened)
+        let before = model.revision
         let saved = await editor.save(Save(id: pier.id, epoch: 1, version: 5, text: "# Pier\n\nMine.\n"))
         XCTAssertEqual(saved.outcome, .written)
-        try await Task.sleep(for: .milliseconds(1500))
+        for _ in 0..<30 where model.revision == before { try await Task.sleep(for: .milliseconds(100)) }
+        // M37.F2: the presenter heard the save, so a count of zero means the page was left alone.
+        XCTAssertGreaterThan(model.revision, before, "the presenter heard the phone's own save")
+        try await Task.sleep(for: .milliseconds(500))
         XCTAssertEqual(editor.outsideChanges, 0)
+        let shown = await pageText(editor)
+        XCTAssertTrue(shown.contains("Forty metres.") && !shown.contains("Mine."), "the page shows \(shown)")
+    }
+
+    /// Whether Far.md is still only in iCloud, which a test changes as the note arrives.
+    private final class Cloud: @unchecked Sendable {
+        private let lock = NSLock()
+        private var far = true
+        var farIsDataless: Bool {
+            get { lock.withLock { far } }
+            set { lock.withLock { far = newValue } }
+        }
+    }
+
+    /// M37.F2: the model opens a note iCloud was still sending once it arrives, with no screen asking again.
+    func testANoteStillInICloudOpensWhenItArrives() async throws {
+        let cloud = Cloud()
+        let model = PhoneModel(access: FolderAccess(defaults: defaults), makeStore: { folder in
+            NoteStore(root: folder, startDownload: { _ in }, isDataless: { $0.lastPathComponent == "Far.md" && cloud.farIsDataless })
+        })
+        try await model.open(root)
+        let far = try XCTUnwrap(model.shown.first { $0.title == "Far" })
+        let editor = try editor()
+        let opened = try await model.show(far, in: editor)
+        XCTAssertFalse(opened)
+        XCTAssertEqual(model.waitingFor, far.id)
+        cloud.farIsDataless = false
+        writeElsewhere("Far.md", "# Far\n\nIt came.\n")
+        for _ in 0..<40 where editor.openNote != far.id { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(editor.openNote, far.id)
+        XCTAssertNil(model.waitingFor)
+        XCTAssertNil(model.notice)
+        let shown = await pageText(editor)
+        XCTAssertTrue(shown.contains("It came."), "the page shows \(shown)")
     }
 }

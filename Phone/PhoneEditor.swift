@@ -136,6 +136,15 @@ final class PhoneEditor {
 
     var background = Background(begin: { SystemBackground.shared.begin() }, end: { SystemBackground.shared.end($0) })
 
+    /// Another folder opened: the open note's last changes are written, and the page's text is no
+    /// longer a note this editor saves (M37.F2).
+    func close() async {
+        _ = await flush()
+        openNote = nil
+        store = nil
+        epoch += 1
+    }
+
     /// The app left the screen: the page's unsaved text is written inside a background task, since
     /// iOS suspends an app soon after it leaves and would stop the save halfway.
     func leaveApp() async {

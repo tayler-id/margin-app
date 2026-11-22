@@ -20,6 +20,35 @@ final class PhoneSettingsTests: XCTestCase {
         (try? await editor.host.webView.callAsyncJavaScript(script, arguments: [:], contentWorld: .page)) as? String ?? ""
     }
 
+    /// M37.F2: the flavor and hidden marks reach the page, not only the phone's settings.
+    func testTheFlavorAndHiddenMarksReachThePage() async throws {
+        try Data("# Pier\n\nSome **bold** by [[Tides]].\n".utf8).write(to: root.appendingPathComponent("Pier.md"))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PhoneSettingsTests-\(UUID().uuidString)"))
+        PhoneEditor.prepare(defaults)
+        let editor = PhoneEditor(webRoot: try XCTUnwrap(Bundle.main.resourceURL?.appendingPathComponent("Web")), settings: AppSettings(defaults: defaults))
+        let store = NoteStore(root: root)
+        _ = try await store.scan()
+        try await editor.open(NoteID(relativePath: "Pier.md"), in: store)
+        let content = "return document.querySelector('.cm-content')?.textContent ?? ''"
+        try await editor.apply(.hideSyntax(false))
+        let marked = await css(editor, content)
+        XCTAssertTrue(marked.contains("Some **bold** by"), marked)
+        try await editor.apply(.hideSyntax(true))
+        let hidden = await css(editor, content)
+        XCTAssertTrue(hidden.contains("Some bold by"), hidden)
+        try await editor.apply(.profile(.github))
+        let github = try await body(editor)
+        XCTAssertTrue(github.contains("<p>Some <strong>bold</strong> by [[Tides]].</p>"), github)
+        try await editor.apply(.profile(.all))
+        let all = try await body(editor)
+        XCTAssertTrue(all.contains("class=\"wikilink\""), all)
+    }
+
+    private func body(_ editor: PhoneEditor) async throws -> String {
+        let reply = try await editor.host.send(.renderHTML)
+        return try JSONDecoder().decode(RenderedHTML.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(reply))).html
+    }
+
     func testEachSettingIsKeptForTheNextLaunchAndReachesThePage() async throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "PhoneSettingsTests-\(UUID().uuidString)"))
         PhoneEditor.prepare(defaults)

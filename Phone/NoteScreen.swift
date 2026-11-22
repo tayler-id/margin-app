@@ -15,9 +15,6 @@ struct NoteScreen: View {
     let model: PhoneModel
     let editor: PhoneEditor
     let ai: PhoneAI
-    @State private var opened = false
-    /// Why the note has not opened, such as that iCloud is still sending it.
-    @State private var waiting: String?
     /// Why the note could not open, such as that the note before it could not be saved (M37.F1).
     @State private var failed: String?
 
@@ -52,26 +49,23 @@ struct NoteScreen: View {
                 if let failed {
                     ContentUnavailableView("Not Opened", systemImage: "exclamationmark.triangle", description: Text(failed))
                         .background(.background)
-                } else if let waiting {
-                    ContentUnavailableView("Downloading", systemImage: "icloud.and.arrow.down", description: Text(waiting))
+                } else if model.waitingFor == note.id, let notice = model.notice {
+                    ContentUnavailableView("Downloading", systemImage: "icloud.and.arrow.down", description: Text(notice))
                         .background(.background)
                 }
             }
-            // Tries again at each change in the folder until the note has arrived and opened.
-            .task(id: model.revision) {
-                guard !opened else { return }
+            // A note iCloud is still sending opens when it arrives, by the model (M37.F2).
+            .task {
                 do {
-                    if try await model.show(note, in: editor) {
-                        opened = true
-                        waiting = nil
-                    } else {
-                        waiting = model.notice
-                    }
+                    _ = try await model.show(note, in: editor)
                 } catch {
                     failed = error.localizedDescription
                 }
             }
-            .onDisappear { Task { _ = await editor.flush() } }
+            .onDisappear {
+                model.stopWaiting(for: note.id)
+                Task { _ = await editor.flush() }
+            }
     }
 
     private func run(_ action: PhoneEditor.Action) {

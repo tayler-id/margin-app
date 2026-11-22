@@ -35,7 +35,7 @@ final class PhoneAITests: XCTestCase {
         let ai = PhoneAI(editor: editor, model: model, settings: settings, makeOnDevice: {
             calls.add()
             return FakeProvider(events: [.text("A pier forty metres long."), .finished(.done, nil)])
-        })
+        }, availability: { nil })
         return (editor, model, ai, try XCTUnwrap(model.shown.first { $0.title == "Pier" }))
     }
 
@@ -92,5 +92,27 @@ final class PhoneAITests: XCTestCase {
         XCTAssertEqual(calls.total, 0)
         let shown = await proposal(editor)
         XCTAssertFalse(shown.contains("A pier forty metres long."))
+    }
+
+    /// M37.F2: AI on this device stays off while the on-device model cannot run, and says why in the phone's words.
+    func testAIStaysOffWhileTheModelCannotRunHere() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PhoneAITests-\(UUID().uuidString)"))
+        let settings = AppSettings(defaults: defaults)
+        let editor = PhoneEditor(webRoot: try XCTUnwrap(Bundle.main.resourceURL?.appendingPathComponent("Web")), settings: settings)
+        let model = PhoneModel(access: FolderAccess(defaults: defaults))
+        let ai = PhoneAI(editor: editor, model: model, settings: settings, makeOnDevice: { FakeProvider(events: []) }, availability: { .appleIntelligenceOff })
+        let on = await ai.set(true)
+        XCTAssertFalse(on)
+        XCTAssertFalse(ai.isOn)
+        XCTAssertEqual(settings.aiChoice, .off)
+        let reason = await ai.unavailable()
+        XCTAssertEqual(reason, "Turn on Apple Intelligence in Settings to use AI on this iPhone.")
+        let ready = PhoneAI(editor: editor, model: model, settings: settings, makeOnDevice: { FakeProvider(events: []) }, availability: { nil })
+        let none = await ready.unavailable()
+        XCTAssertNil(none, "a model that can run leaves the footer's own words")
+        let turnedOn = await ready.set(true)
+        XCTAssertTrue(turnedOn)
+        let stillNone = await ready.unavailable()
+        XCTAssertNil(stillNone, "with AI on the footer says nothing of a Mac")
     }
 }

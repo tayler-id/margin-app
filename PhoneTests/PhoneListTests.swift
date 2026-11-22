@@ -31,7 +31,7 @@ final class PhoneListTests: XCTestCase {
         XCTAssertNil(FolderAccess(defaults: defaults).resolve(), "nothing is kept before a pick")
         try FolderAccess(defaults: defaults).remember(root)
         // A new FolderAccess over the same defaults is the next launch.
-        XCTAssertEqual(FolderAccess(defaults: defaults).resolve()?.standardizedFileURL.path, root.standardizedFileURL.path)
+        XCTAssertEqual(FolderAccess(defaults: defaults).resolve()?.folder.standardizedFileURL.path, root.standardizedFileURL.path)
         FolderAccess(defaults: defaults).forget()
         XCTAssertNil(FolderAccess(defaults: defaults).resolve())
     }

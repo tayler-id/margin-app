@@ -55,7 +55,15 @@ struct SettingsScreen: View {
                 }
             }
             .task { unavailable = await ai.unavailable() }
-            .onChange(of: aiOn) { _, value in Task { await ai.set(value) } }
+            .onChange(of: aiOn) { _, value in
+                Task {
+                    let on = await ai.set(value)
+                    if on != value {
+                        aiOn = on
+                        unavailable = await ai.unavailable()
+                    }
+                }
+            }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }

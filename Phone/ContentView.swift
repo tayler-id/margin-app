@@ -53,7 +53,18 @@ struct ContentView: View {
             .sheet(isPresented: $setting) { SettingsScreen(editor: editor, ai: ai) }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
                 guard case .success(let folder) = result else { return }
-                Task { try? await model.pick(folder) }
+                Task { await model.pick(folder) }
+            }
+            .alert("Folder Not Opened", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.clearProblem() } })) {
+                Button("OK") {}
+            } message: {
+                Text(model.problem ?? "")
+            }
+            // Another folder's notes start at its list, with no search (M37.F2).
+            .onChange(of: model.openings) { before, _ in
+                guard before > 0 else { return }
+                query = ""
+                path = []
             }
         }
         .task {
