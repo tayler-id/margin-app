@@ -277,13 +277,26 @@ actor NoteStore {
     /// A note's relative path: a visible file with a note extension, under no skipped folder.
     private func isNotePath(_ relative: String) -> Bool {
         let parts = relative.split(separator: "/").map(String.init)
-        guard let name = parts.last, !name.hasPrefix("."), extensions.contains((name as NSString).pathExtension.lowercased()) else { return false }
+        // An encrypted note, `<name>.md.age`, is a note too (M42.3).
+        guard let name = parts.last, !name.hasPrefix("."), extensions.contains((name as NSString).pathExtension.lowercased()) || name.lowercased().hasSuffix(".md.age") else { return false }
         return !parts.dropLast().indices.contains { isSkippedFolder(parts[0...$0].joined(separator: "/")) }
     }
 
     /// Reads the exact bytes under NSFileCoordinator, so iCloud Drive and other presenters see
     /// the read, and decodes them with TextCodec.
     func read(_ id: NoteID) throws -> LoadedNote {
+        guard !id.isEncrypted else { throw EncryptedNote(id: id) }
+        return try load(id)
+    }
+
+    /// An encrypted note's file as it is on disk, which only the editor's open and save read, and the
+    /// base a save checks against (M42.3).
+    func readEncrypted(_ id: NoteID) throws -> LoadedNote {
+        guard id.isEncrypted else { return try read(id) }
+        return try load(id)
+    }
+
+    private func load(_ id: NoteID) throws -> LoadedNote {
         departed.remove(id)
         let url = try url(for: id)
         // Newer iCloud Drive keeps a note in the cloud as a dataless file where older iCloud Drive left a placeholder.
@@ -312,6 +325,8 @@ actor NoteStore {
     /// more than the read. A torn read fails the hash check at Accept. Off the actor, so a search
     /// can read its hits at once.
     nonisolated func peek(_ id: NoteID) async throws -> LoadedNote {
+        // No reader but the editor's open gets an encrypted note, even as ciphertext (M42.3, D61).
+        guard !id.isEncrypted else { throw EncryptedNote(id: id) }
         let url = try url(for: id)
         let data = try Data(contentsOf: url)
         let decoded = TextCodec.decode(data)
@@ -793,6 +808,11 @@ actor NoteStore {
                     changes.waiting.append(meta)
                     continue
                 }
+                // An encrypted note joins the index by its name alone (M42.3).
+                if meta.id.isEncrypted {
+                    changes.updated.append(IndexableNote(meta: meta, text: ""))
+                    continue
+                }
                 guard let data = try? Data(contentsOf: file) else { continue }
                 changes.updated.append(IndexableNote(meta: meta, text: TextCodec.decode(data).text))
             }
@@ -822,7 +842,7 @@ actor NoteStore {
         let file = id.relativePath as NSString
         return NoteMeta(
             id: id,
-            title: (file.lastPathComponent as NSString).deletingPathExtension,
+            title: id.isEncrypted ? String(file.lastPathComponent.dropLast(".md.age".count)) : (file.lastPathComponent as NSString).deletingPathExtension,
             folder: file.deletingLastPathComponent,
             modified: values.contentModificationDate ?? .distantPast,
             size: values.fileSize ?? 0,

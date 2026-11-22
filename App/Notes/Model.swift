@@ -5,6 +5,17 @@ struct NoteID: Hashable, Sendable {
     let relativePath: String
 }
 
+extension NoteID {
+    /// An encrypted note, an age file named `<name>.md.age` (M42.3, D59).
+    var isEncrypted: Bool { relativePath.lowercased().hasSuffix(".md.age") }
+}
+
+/// A reader asked for an encrypted note's words, which only opening it with the key gives (M42.3, D61).
+struct EncryptedNote: LocalizedError {
+    let id: NoteID
+    var errorDescription: String? { "This note is encrypted." }
+}
+
 extension NoteID: Codable {
     init(from decoder: Decoder) throws {
         relativePath = try decoder.singleValueContainer().decode(String.self)

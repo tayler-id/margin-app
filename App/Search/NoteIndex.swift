@@ -926,6 +926,8 @@ actor NoteIndex {
             func readNext() {
                 guard let meta = queue.next() else { return }
                 group.addTask {
+                    // An encrypted note is indexed by its name alone, and its file is not read (M42.3).
+                    if meta.id.isEncrypted { return (IndexedNote(meta: meta, text: ""), []) }
                     guard let data = try? Data(contentsOf: root.appendingPathComponent(meta.id.relativePath)) else {
                         return meta.isPlaceholder ? (IndexedNote(meta: meta, text: ""), []) : nil
                     }
