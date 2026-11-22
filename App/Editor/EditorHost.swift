@@ -119,7 +119,8 @@ final class EditorContainerView: UIView {}
 /// load takes 160 to 220 ms on this Mac.
 @MainActor final class EditorHost: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, EditorChannel {
     let container = EditorContainerView()
-    let webView: WKWebView
+    private(set) var webView: WKWebView
+    private let configuration: WKWebViewConfiguration
     #if PERF_PROBES
     /// The editor's WebContent process, read through WebKit's `_webProcessIdentifier`, or 0.
     var webProcessIdentifier: Int32 {
@@ -258,6 +259,41 @@ final class EditorContainerView: UIView {}
         return page.url ?? URL(fileURLWithPath: "/")
     }()
 
+    /// Puts a web view in the container, filling it, with this host as its navigation delegate.
+    private func attach(_ view: WKWebView) {
+        view.navigationDelegate = self
+        #if os(macOS)
+        view.setValue(false, forKey: "drawsBackground")
+        #else
+        view.isOpaque = false
+        view.backgroundColor = .clear
+        #endif
+        view.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.topAnchor.constraint(equalTo: container.topAnchor),
+            view.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            view.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            view.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        ])
+    }
+
+    /// A new web view, with its own process, in place of one whose page stopped answering, where its
+    /// process cannot be ended, as on the phone (M38.F3). Loading the page again in the hung process
+    /// brings nothing back.
+    private func replaceWebView() {
+        onPageGone?()
+        webView.navigationDelegate = nil
+        webView.removeFromSuperview()
+        let fresh = WKWebView(frame: .zero, configuration: configuration)
+        webView = fresh
+        attach(fresh)
+        loadedBundleHash = nil
+        reloading = true
+        watchdog?.reset()
+        fresh.load(URLRequest(url: page))
+    }
+
     /// The page stopped answering, such as under an HTML block whose script never yields (M38.F1). The
     /// app is told first, so it can hold the open note's scripts, and then the page's process is ended,
     /// which loads the page again through `webViewWebContentProcessDidTerminate`.
@@ -271,7 +307,7 @@ final class EditorContainerView: UIView {}
             return
         }
         #endif
-        webViewWebContentProcessDidTerminate(webView)
+        replaceWebView()
     }
 
     /// The page is gone with its process, so it is not ready until it loads again and says so.
@@ -312,30 +348,20 @@ final class EditorContainerView: UIView {}
         configuration.setURLSchemeHandler(NoteFileSchemeHandler(root: { notes?() }), forURLScheme: NoteFileResource.scheme)
         var plugins: (() -> Set<String>)?
         configuration.setURLSchemeHandler(PluginSchemeHandler(web: webRoot, root: { notes?() }, on: { plugins?() ?? [] }), forURLScheme: PluginResource.scheme)
+        self.configuration = configuration
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         notes = { [weak self] in self?.notesRoot }
         plugins = { [weak self] in self?.pluginsOn() ?? [] }
-        webView.navigationDelegate = self
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "margin")
         #if os(macOS)
-        webView.setValue(false, forKey: "drawsBackground")
         container.setAccessibilityIdentifier("EditorHost")
         container.setAccessibilityLabel("Note editor")
         #else
-        webView.isOpaque = false
-        webView.backgroundColor = .clear
         container.accessibilityIdentifier = "EditorHost"
         container.accessibilityLabel = "Note editor"
         #endif
-        webView.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(webView)
-        NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: container.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            webView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-        ])
+        attach(webView)
         webView.load(URLRequest(url: page))
         let watchdog = PageWatchdog(timing: watch, ping: { [weak self] in
             _ = try? await self?.webView.callAsyncJavaScript("return 1", contentWorld: .page)

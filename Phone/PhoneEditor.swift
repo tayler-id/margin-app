@@ -48,12 +48,29 @@ final class PhoneEditor {
         if configured { try await host.send(.setSettings(SetSettings(settings: pageSettings))) }
     }
 
-    init(webRoot: URL, settings: AppSettings = AppSettings(defaults: UserDefaults.standard)) {
+    init(webRoot: URL, settings: AppSettings = AppSettings(defaults: UserDefaults.standard), watch: PageWatchdog.Timing = .standard) {
         self.settings = settings
-        host = EditorHost(webRoot: webRoot)
+        host = EditorHost(webRoot: webRoot, watch: watch)
         host.onSave = { [weak self] save in
             await self?.save(save) ?? SaveResult(outcome: .failed, reason: "Margin closed the note first.")
         }
+        // M38.F3: a block that stopped the page holds the note's blocks, and the new page opens it again.
+        host.onHung = { [weak self] in
+            if let note = self?.openNote { self?.heldNotes.insert(note) }
+        }
+        host.onReloaded = { [weak self] in
+            Task { await self?.reopen() }
+        }
+    }
+
+    /// Notes whose HTML blocks draw without their scripts until the app opens again (M38.F3).
+    private(set) var heldNotes: Set<NoteID> = []
+
+    /// The page loaded again with nothing in it, so it gets its settings and the open note once more.
+    private func reopen() async {
+        configured = false
+        guard let store, let id = openNote else { return }
+        try? await open(id, in: store)
     }
 
     private var configured = false
@@ -73,7 +90,7 @@ final class PhoneEditor {
         epoch += 1
         self.store = store
         openNote = id
-        let left = try await host.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason)))
+        let left = try await host.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason, holdScripts: heldNotes.contains(id) ? true : nil)))
         // Text typed after the flush was still the note before's when the page took this one.
         if let previous, previous != id, let left, !(left is NSNull), let data = try? JSONSerialization.data(withJSONObject: left),
            let typed = try? JSONDecoder().decode(FlushResult.self, from: data), typed.id == previous {
