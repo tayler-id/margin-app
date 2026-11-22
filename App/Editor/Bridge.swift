@@ -699,6 +699,9 @@ struct RenderedHTML: Codable, Equatable, Sendable {
     var text: String = ""
     /// The note for PDF and Print when its conditional sections differ from the HTML's (M24.48).
     var print: String? = nil
+    /// The document Export… as HTML writes when it differs from `html`, which a note's HTML blocks
+    /// make it do: each block a sandboxed frame that runs in a browser (M38.4).
+    var file: String? = nil
 }
 
 /// The page's answer to renderDiagram (M24.14): one diagram as an SVG that stands alone in a file,

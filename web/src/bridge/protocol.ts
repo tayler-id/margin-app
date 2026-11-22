@@ -1156,6 +1156,8 @@ export interface RenderedHTML {
   text: string;
   /** The note for PDF and Print when its conditional sections differ from the HTML's (M24.48). */
   print?: string;
+  /** The document Export as HTML writes when it differs from `html`, as a note's HTML blocks make it: each block a sandboxed frame that runs in a browser (M38.4). */
+  file?: string;
 }
 
 export function decodeRenderedHTML(json: unknown): RenderedHTML {

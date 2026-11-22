@@ -57,6 +57,20 @@ export function plainText(text: string, profile: ProfileName): string {
     return found;
   };
 
+  /** HTML's words: script and style text is code, and a line that held only tags or code goes with them. */
+  const wordsOfHTML = (from: number, to: number) => {
+    const block = text.slice(from, to);
+    const kept = block.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, (code) => code.replace(/[^\n]/g, "")).replace(/<[^>]*>/g, "");
+    const keptLines = kept.split("\n");
+    let at = from;
+    block.split("\n").forEach((line, index) => {
+      const left = keptLines[index] ?? "";
+      if (left.trim() === "" && line.trim() !== "") drop(at, at + line.length + 1);
+      else if (left !== line) cut(at, at + line.length, left);
+      at += line.length + 1;
+    });
+  };
+
   const tree = editorParser(profile).parse(text);
   const definitions = new Map<string, string>();
   tree.iterate({
@@ -130,18 +144,16 @@ export function plainText(text: string, profile: ProfileName): string {
           case "HTMLTag":
             cut(node.from, node.to);
             return false;
-          case "HTMLBlock": {
-            // Script and style text is code, and a line that held only tags or code goes with them.
-            const block = text.slice(node.from, node.to);
-            const kept = block.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, (code) => code.replace(/[^\n]/g, "")).replace(/<[^>]*>/g, "");
-            const keptLines = kept.split("\n");
-            let at = node.from;
-            block.split("\n").forEach((line, index) => {
-              const left = keptLines[index] ?? "";
-              if (left.trim() === "" && line.trim() !== "") drop(at, at + line.length + 1);
-              else if (left !== line) cut(at, at + line.length, left);
-              at += line.length + 1;
-            });
+          case "HTMLBlock":
+            wordsOfHTML(node.from, node.to);
+            return false;
+          case "FencedCode": {
+            // M38.4: a {=html} block is HTML a frame draws, so it gives its words as an HTML block does.
+            const info = node.node.getChild("CodeInfo");
+            const code = node.node.getChild("CodeText");
+            if (info === null || text.slice(info.from, info.to).trim() !== "{=html}") return true;
+            for (const mark of childrenOf(node, "CodeMark")) drop(mark.from, mark.to);
+            if (code !== null) wordsOfHTML(code.from, code.to);
             return false;
           }
           case "TableDelimiter": {

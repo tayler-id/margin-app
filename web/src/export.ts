@@ -13,6 +13,8 @@ import { markDirections } from "./preview/direction";
 import { tableCaptions } from "./preview/table-caption";
 import { noteLanguage } from "./editor/a11y-check";
 import { type BlockStyle, type TaggedDocument, taggedBlocks } from "./tagged";
+import { exportFrameDocument, exportSizing } from "./preview/html-blocks";
+import { sanitize } from "./preview/sanitize";
 
 // Black on white in any appearance, as print is. Math shows as MathML, which needs no fonts, so
 // KaTeX's HTML half is hidden. The tokens come after the preview's styles, which set their own.
@@ -55,6 +57,31 @@ async function renderedNote(noteId: string, text: string, profile: Profile, dire
   return { holder, title: titleOf(noteId).title, lang: noteLanguage(text, navigator.language || "en") };
 }
 
+/**
+ * M38.4: each HTML block as its markup, sanitized as raw HTML is in the preview, for every export but
+ * the HTML file: PDF and print run no scripts, and rich text keeps no frame.
+ */
+function staticBlocks(root: Element): void {
+  for (const block of root.querySelectorAll<HTMLElement>(".html-block")) {
+    block.innerHTML = sanitize(decodeURIComponent(block.dataset.html ?? ""));
+    block.removeAttribute("data-html");
+  }
+}
+
+/** M38.4: each HTML block as a sandboxed frame whose document carries the block and its own policy, for Export as HTML. */
+function liveBlocks(root: Element): void {
+  for (const block of root.querySelectorAll<HTMLElement>(".html-block")) {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
+    frame.className = "html-frame";
+    frame.title = "HTML block";
+    frame.setAttribute("style", "display: block; width: 100%; height: 150px; border: 0");
+    frame.setAttribute("srcdoc", exportFrameDocument(decodeURIComponent(block.dataset.html ?? "")));
+    block.replaceChildren(frame);
+    block.removeAttribute("data-html");
+  }
+}
+
 const pixels = (value: string) => Number.parseFloat(value) || 0;
 const hex = (color: string) => {
   const parts = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(color);
@@ -86,6 +113,7 @@ function styleOf(element: Element): BlockStyle {
  */
 export async function renderTagged(noteId: string, text: string, profile: Profile, css: string): Promise<TaggedDocument> {
   const { holder, title, lang } = await renderedNote(noteId, text, profile, "auto");
+  staticBlocks(holder);
   forFormat(holder, "pdf");
   const host = document.createElement("div");
   host.style.cssText = "position: absolute; left: -10000px; top: 0; width: 46em; visibility: hidden";
@@ -108,8 +136,11 @@ export async function renderTagged(noteId: string, text: string, profile: Profil
 
 export async function renderDocument(noteId: string, text: string, profile: Profile, direction: TextDirection = "auto"): Promise<RenderedHTML> {
   const { holder, title, lang } = await renderedNote(noteId, text, profile, direction);
-  const page = (body: Element) =>
-    `<!doctype html><html lang="${escapeText(lang)}" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style></head><body><article class="preview"${direction === "auto" ? "" : ` dir="${direction}"`}>${body.innerHTML}</article></body></html>`;
+  const page = (body: Element, script = "") =>
+    `<!doctype html><html lang="${escapeText(lang)}" data-export><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(title)}</title><style>${exportStyles}</style>${script}</head><body><article class="preview"${direction === "auto" ? "" : ` dir="${direction}"`}>${body.innerHTML}</article></body></html>`;
+  // M38.4: Export as HTML gets a file of its own, whose blocks run in a browser, and every other export their markup.
+  const file = holder.querySelector(".html-block") ? (holder.cloneNode(true) as Element) : null;
+  staticBlocks(holder);
   // M24.48: each format keeps its own conditional sections, and PDF and Print get a copy of their own.
   const conditional = holder.querySelector(".conditional") !== null;
   const print = holder.cloneNode(true) as Element;
@@ -118,6 +149,11 @@ export async function renderDocument(noteId: string, text: string, profile: Prof
   if (conditional) {
     forFormat(print, "pdf");
     rendered.print = page(print);
+  }
+  if (file) {
+    forFormat(file, "html");
+    liveBlocks(file);
+    rendered.file = page(file, exportSizing);
   }
   return rendered;
 }

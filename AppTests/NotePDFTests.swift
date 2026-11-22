@@ -51,6 +51,20 @@ final class NotePDFTests: XCTestCase {
         XCTAssertFalse(html.contains("Paper only."))
     }
 
+    /// M38.4: a note with HTML blocks sends a file of its own, with live frames, which Export… as HTML
+    /// writes, and the PDF and rich text keep the document without them.
+    func testExportAsHTMLWritesTheFileWithLiveFramesAndThePDFKeepsTheMarkup() async throws {
+        await model.open(plan)
+        let page = { (body: String) in "<!doctype html><html><head><title>Plan</title></head><body><article class=\"preview\">\(body)</article></body></html>" }
+        editor.renderReply = RenderedHTML(title: "Plan", html: page("<p>Markup only.</p>"), text: "Plan", file: page("<iframe class=\"html-frame\"></iframe><p>Live frame.</p>"))
+        let html = try await model.noteHTML()
+        XCTAssertTrue(html.contains("Live frame."), html)
+        XCTAssertFalse(html.contains("Markup only."), html)
+        let text = try firstPage(try await model.notePDF())
+        XCTAssertTrue(text.contains("Markup only."), text)
+        XCTAssertFalse(text.contains("Live frame."), text)
+    }
+
     func testTheOpenNotesFooterPropertyFillsInFromItsProperties() async throws {
         await model.open(plan)
         let pdf = try await model.notePDF()

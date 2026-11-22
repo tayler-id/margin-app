@@ -56,17 +56,8 @@ function lookCSS(look: FrameLook): string {
   ].join("\n");
 }
 
-/**
- * Reports the document's height whenever it changes, scrolls a #id link inside the frame, and asks
- * the page to open any other link the user clicks. A block's script can post a link too, so the
- * prelude holds a key the page made for this frame, takes its own script element out before the
- * block is read, and sends the key only for a click the user made, which a script cannot dispatch.
- */
-const prelude = (key: string) => `(() => {
-  document.currentScript?.remove();
-  const key = ${JSON.stringify(key)};
-  const host = parent;
-  const post = (message) => host.postMessage(message, "*");
+/** Reports the document's height to the page whenever it changes. Run inside a prelude that defines `post`. */
+const measure = `
   let last = -1;
   const measure = () => {
     const height = Math.ceil(Math.max(document.documentElement.getBoundingClientRect().height, document.body ? document.body.scrollHeight : 0));
@@ -79,7 +70,19 @@ const prelude = (key: string) => `(() => {
     if (document.body) new ResizeObserver(measure).observe(document.body);
     measure();
   });
-  addEventListener("load", measure);
+  addEventListener("load", measure);`;
+
+/**
+ * Reports the document's height whenever it changes, scrolls a #id link inside the frame, and asks
+ * the page to open any other link the user clicks. A block's script can post a link too, so the
+ * prelude holds a key the page made for this frame, takes its own script element out before the
+ * block is read, and sends the key only for a click the user made, which a script cannot dispatch.
+ */
+const prelude = (key: string) => `(() => {
+  document.currentScript?.remove();
+  const key = ${JSON.stringify(key)};
+  const host = parent;
+  const post = (message) => host.postMessage(message, "*");${measure}
   document.addEventListener("click", (event) => {
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
     if (!link || event.defaultPrevented) return;
@@ -95,6 +98,29 @@ export function frameDocument(html: string, look: FrameLook, key = ""): string {
   const style = ownLook(html) ? "" : `<style>${lookCSS(look)}</style>`;
   return `<!doctype html><meta charset="utf-8">${style}<script>${prelude(key)}</script>${html}`;
 }
+
+/** What a block in an exported file loads: nothing from the network, and scripts and styles from the block itself. */
+export const exportFramePolicy = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:";
+
+/** An export is black on white in any appearance, so its blocks take that look. */
+const exportLook: FrameLook = { font: '15px/1.55 -apple-system, "Helvetica Neue", sans-serif', color: "#000", link: "#000", code: '13px ui-monospace, Menlo, monospace', scheme: "light" };
+
+/**
+ * M38.4: a block's document in an exported HTML file, which a browser runs with no Margin around it:
+ * its own policy, links that open in a new tab, the export's look unless the block brings its own,
+ * and a script that reports its height to the file's own.
+ */
+export function exportFrameDocument(html: string): string {
+  const style = ownLook(html) ? "" : `<style>${lookCSS(exportLook)}</style>`;
+  const report = `(() => {
+  const host = parent;
+  const post = (message) => host.postMessage(message, "*");${measure}
+})();`;
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${exportFramePolicy}"><base target="_blank">${style}<script>${report}</script>${html}`;
+}
+
+/** The exported file's own script, which sizes each block's frame to the height it reports. */
+export const exportSizing = `<script>addEventListener("message", (event) => { for (const frame of document.querySelectorAll("iframe.html-frame")) if (frame.contentWindow === event.source && typeof event.data?.marginHeight === "number") frame.style.height = Math.min(Math.max(0, Math.ceil(event.data.marginHeight)), ${tallest}) + "px"; });</script>`;
 
 /** The preview's type and colors, read when a frame is made. */
 export function lookOf(preview: Element): FrameLook {

@@ -985,7 +985,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let inlined = HTMLDocument.inlineImages(page, root: store.root)
             return self.settings.remoteImages ? inlined : HTMLDocument.blockingRemoteImages(inlined)
         }
-        return RenderedHTML(title: rendered.title, html: ready(rendered.html), text: rendered.text, print: rendered.print.map(ready))
+        return RenderedHTML(title: rendered.title, html: ready(rendered.html), text: rendered.text, print: rendered.print.map(ready), file: rendered.file.map(ready))
     }
 
     /// The day ${today} writes on a PDF page. Tests fix it.
@@ -995,7 +995,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func noteHTML(of drawn: RenderedHTML? = nil) async throws -> String {
         guard let id = openNote else { throw ExportError.nothingOpen }
         let rendered = if let drawn { drawn } else { try await renderedHTML() }
-        return HTMLDocument.templated(rendered.html, css: await pageMarks(for: id, title: rendered.title).css)
+        // M38.4: a note's HTML blocks run in the exported file, and only there.
+        return HTMLDocument.templated(rendered.file ?? rendered.html, css: await pageMarks(for: id, title: rendered.title).css)
     }
 
     /// Export… as PDF and ⌘P (M24.33): the open note's pages, with the header and footer its
