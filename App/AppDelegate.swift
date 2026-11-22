@@ -1078,6 +1078,15 @@ import OSLog
         }
     }
 
+    /// Encrypt Note and Decrypt Note act on the open note, the one whose text the page holds (M42.31).
+    @objc func encryptNote(_ sender: Any?) {
+        Task { await model.encryptOpenNote() }
+    }
+
+    @objc func decryptNote(_ sender: Any?) {
+        Task { await model.decryptOpenNote() }
+    }
+
     /// ⌥⌘P: pins or unpins the selected note, or the open one when no row is selected.
     @objc func togglePinNote(_ sender: Any?) {
         guard let id = list.selectedNote ?? model.openNote else { return }
@@ -1527,6 +1536,8 @@ extension AppDelegate: NSMenuItemValidation {
         if menuItem.action == #selector(toggleFocusMode(_:)) { menuItem.state = settings.focusMode ? .on : .off }
         if menuItem.action == #selector(toggleTypewriter(_:)) { menuItem.state = settings.typewriter ? .on : .off }
         if menuItem.action == #selector(toggleAuthorship(_:)) { menuItem.state = showsAuthorship ? .on : .off }
+        if menuItem.action == #selector(encryptNote(_:)) { return model.openNote.map { !$0.isEncrypted } == true }
+        if menuItem.action == #selector(decryptNote(_:)) { return model.openNote?.isEncrypted == true }
         if menuItem.action == #selector(togglePinNote(_:)) {
             let id = list.selectedNote ?? model.openNote
             menuItem.title = id.map(model.pinned.contains) == true ? "Unpin Note" : "Pin Note"

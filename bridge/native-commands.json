@@ -294,6 +294,24 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.encryptNote",
+    "place" : "panel",
+    "title" : "Encrypt Note"
+  },
+  {
+    "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.decryptNote",
+    "place" : "panel",
+    "title" : "Decrypt Note"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "Enter",
         "mods" : [

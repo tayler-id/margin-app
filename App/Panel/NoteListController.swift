@@ -512,6 +512,7 @@ import AppKit
         cell.title.stringValue = meta.title
         cell.time.stringValue = RelativeTime.format(meta.modified, now: now())
         cell.pin.isHidden = !pinned.contains(id)
+        cell.lock.isHidden = !id.isEncrypted
         if let loaded = snippets[id], loaded.modified == meta.modified {
             cell.showDetail(folder: meta.folder, snippet: loaded.snippet)
         } else {
@@ -789,6 +790,10 @@ final class NoteCellView: NSTableCellView {
     let detail = NSTextField(labelWithString: "")
     /// A 9-point pin.fill in tertiaryLabelColor before the time on a pinned row (U5).
     let pin = NSImageView()
+    /// The same glyph as the pin, lock.fill, on an encrypted note's row, between the pin and the time (M42.31).
+    let lock = NSImageView()
+    /// The pin and the lock, where a hidden one takes no room.
+    private let glyphs = NSStackView()
 
     var isSelectedRow = false {
         didSet { title.font = .systemFont(ofSize: 13, weight: isSelectedRow ? .semibold : .medium) }
@@ -815,13 +820,21 @@ final class NoteCellView: NSTableCellView {
         pin.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .regular)
         pin.contentTintColor = .tertiaryLabelColor
         pin.isHidden = true
+        lock.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Encrypted")
+        lock.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .regular)
+        lock.contentTintColor = .tertiaryLabelColor
+        lock.isHidden = true
+        glyphs.orientation = .horizontal
+        glyphs.spacing = 3
+        glyphs.addArrangedSubview(pin)
+        glyphs.addArrangedSubview(lock)
         title.lineBreakMode = .byTruncatingTail
         title.maximumNumberOfLines = 1
         title.cell?.truncatesLastVisibleLine = true
         detail.cell?.wraps = true
         detail.maximumNumberOfLines = 2
         detail.cell?.truncatesLastVisibleLine = true
-        for view in [title, time, detail, pin] {
+        for view in [title, time, detail, glyphs] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -833,8 +846,8 @@ final class NoteCellView: NSTableCellView {
             title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             time.firstBaselineAnchor.constraint(equalTo: title.firstBaselineAnchor),
             time.leadingAnchor.constraint(greaterThanOrEqualTo: title.trailingAnchor, constant: 8),
-            pin.trailingAnchor.constraint(equalTo: time.leadingAnchor, constant: -4),
-            pin.centerYAnchor.constraint(equalTo: time.centerYAnchor),
+            glyphs.trailingAnchor.constraint(equalTo: time.leadingAnchor, constant: -4),
+            glyphs.centerYAnchor.constraint(equalTo: time.centerYAnchor),
             time.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             detail.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 3),
             detail.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),

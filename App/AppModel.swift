@@ -840,6 +840,174 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return try decodeReply(FlushResult.self, from: reply)
     }
 
+    /// Where this Mac keeps its key for encrypted notes, a stand-in under XCTest so no test reaches
+    /// the Keychain (M42.31).
+    var encryptionKeys: any EncryptionKeyStore = AppModel.testRoot == nil ? KeychainEncryptionKeys() : MemoryEncryptionKeys()
+
+    /// The key once it unlocked, for the rest of the session (D60).
+    private var unlockedKey: Age.Identity?
+
+    /// What an encrypted note held when Margin last read or wrote it, since each encryption gives
+    /// new bytes and only the plaintext says whether a save changed anything.
+    private struct Unsealed {
+        let text: String
+        let shape: TextShape
+    }
+
+    private var unsealed: [NoteID: Unsealed] = [:]
+
+    static let encryptedRefusal = "This note is encrypted, so it stays out of AI."
+
+    private func unlock() async throws -> Age.Identity {
+        if let unlockedKey { return unlockedKey }
+        guard let key = try await encryptionKeys.identity() else { throw EncryptionKeyMissing() }
+        unlockedKey = key
+        return key
+    }
+
+    /// The key to encrypt with, made the first time this Mac encrypts a note.
+    private func keyForEncrypting() async throws -> Age.Identity {
+        if let unlockedKey { return unlockedKey }
+        var key = try await encryptionKeys.identity()
+        if key == nil { key = try await encryptionKeys.make() }
+        guard let key else { throw EncryptionKeyMissing() }
+        unlockedKey = key
+        return key
+    }
+
+    private func unsealedNote(_ id: NoteID, in store: NoteStore) async throws -> LoadedNote {
+        let sealed = try await store.readEncrypted(id)
+        let decoded = TextCodec.decode(try Age.decrypt(sealed.data, with: [try await unlock()]))
+        unsealed[id] = Unsealed(text: decoded.text, shape: decoded.shape)
+        return LoadedNote(meta: sealed.meta, text: decoded.text, shape: decoded.shape, diskDigest: sealed.digest, readOnlyReason: decoded.readOnlyReason)
+    }
+
+    /// The editor's text for any note, through the key for an encrypted one.
+    private func editorRead(_ id: NoteID, in store: NoteStore) async throws -> LoadedNote {
+        id.isEncrypted ? try await unsealedNote(id, in: store) : try await store.read(id)
+    }
+
+    /// A save's write, sealed for this Mac's key when the note is encrypted.
+    private func editorWrite(_ id: NoteID, text: String, version: Int, in store: NoteStore) async throws -> NoteStore.SaveOutcome {
+        guard id.isEncrypted else { return try await store.write(id, text: text, version: version, at: now()) }
+        let last = unsealed[id]
+        if let last, text.utf8.elementsEqual(last.text.utf8) { return try await store.writeEncrypted(id, sealed: nil, version: version, at: now()) }
+        guard let recipient = try await unlock().recipient else { throw EncryptionKeyMissing() }
+        let shape = last?.shape ?? TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true)
+        let outcome = try await store.writeEncrypted(id, sealed: Age.encrypt(TextCodec.encode(text, as: shape), to: recipient), version: version, at: now())
+        if case .written = outcome { unsealed[id] = Unsealed(text: text, shape: shape) }
+        return outcome
+    }
+
+    /// Why an encrypted note did not open, or did not change, in a sentence for the notice.
+    private func sealProblem(_ error: any Error, _ id: NoteID, doing verb: String) -> String {
+        let name = Self.title(of: id)
+        if error is EncryptionKeyMissing { return error.localizedDescription }
+        if (error as? CocoaError)?.code == .userCancelled { return "Margin did not \(verb) \"\(name)\", since its key stayed locked." }
+        if case Age.Failure.noMatch = error { return "This Mac's key does not open \"\(name)\"." }
+        if error is Age.Failure { return "\"\(name)\" is not an age file Margin can read." }
+        return "Margin could not \(verb) \"\(name)\". \(error.localizedDescription)"
+    }
+
+    /// Encrypt Note (D61): the note's bytes go into `<name>.md.age` for this Mac's key, and once
+    /// that file opens to the same bytes, the plain file and its snapshots are deleted, not put in
+    /// the Trash, which would keep the words in the clear.
+    func encryptOpenNote() async {
+        guard let store, let id = openNote, !id.isEncrypted, downloading == nil, !openNoteDeleted else { return }
+        let name = Self.title(of: id)
+        if await flush()?.outcome == .failed {
+            await notify("Margin could not save \"\(name)\", so it left the note as it is.")
+            return
+        }
+        let sealedID = NoteID(relativePath: (id.relativePath as NSString).deletingPathExtension + ".md.age")
+        var made = false
+        do {
+            let note = try await store.read(id)
+            guard note.readOnlyReason == nil else {
+                await notify("\"\(name)\" is open read-only, so Margin left it as it is.")
+                return
+            }
+            let key = try await keyForEncrypting()
+            guard let recipient = key.recipient else { throw EncryptionKeyMissing() }
+            let plain = TextCodec.encode(note.text, as: note.shape)
+            guard try await store.writeNewNote(sealedID, bytes: Age.encrypt(plain, to: recipient)) else {
+                await notify("A note named \((sealedID.relativePath as NSString).lastPathComponent) is already here, so Margin left \"\(name)\" as it is.")
+                return
+            }
+            made = true
+            guard try Age.decrypt(try await store.readEncrypted(sealedID).data, with: [key]) == plain else { throw CocoaError(.fileWriteUnknown) }
+            unsealed[sealedID] = Unsealed(text: note.text, shape: note.shape)
+            try await store.erase(id)
+        } catch {
+            if made { try? await store.erase(sealedID) }
+            log.error("could not encrypt \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            await notify(sealProblem(error, id, doing: "encrypt"))
+            return
+        }
+        log.notice("encrypted \(id.relativePath, privacy: .public)")
+        await replaced(id, with: sealedID, in: store)
+        do {
+            try await store.forgetSnapshots(of: id)
+        } catch {
+            log.error("could not delete the snapshots of \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            await notify("Margin encrypted \"\(name)\" but could not delete its earlier snapshots. \(error.localizedDescription)")
+        }
+    }
+
+    /// Decrypt Note: the plaintext goes into `<name>.md`, and once it reads back the same, the age
+    /// file is deleted.
+    func decryptOpenNote() async {
+        guard let store, let id = openNote, id.isEncrypted, downloading == nil, !openNoteDeleted else { return }
+        let name = Self.title(of: id)
+        if await flush()?.outcome == .failed {
+            await notify("Margin could not save \"\(name)\", so it left the note as it is.")
+            return
+        }
+        let plainID = NoteID(relativePath: String(id.relativePath.dropLast(".age".count)))
+        var made = false
+        do {
+            let note = try await unsealedNote(id, in: store)
+            let plain = TextCodec.encode(note.text, as: note.shape)
+            guard try await store.writeNewNote(plainID, bytes: plain) else {
+                await notify("A note named \((plainID.relativePath as NSString).lastPathComponent) is already here, so Margin left \"\(name)\" as it is.")
+                return
+            }
+            made = true
+            guard try await store.read(plainID).text.utf8.elementsEqual(note.text.utf8) else { throw CocoaError(.fileWriteUnknown) }
+            try await store.erase(id)
+            try? await store.forgetSnapshots(of: id)
+            unsealed[id] = nil
+        } catch {
+            if made { try? await store.erase(plainID) }
+            log.error("could not decrypt \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
+            await notify(sealProblem(error, id, doing: "decrypt"))
+            return
+        }
+        log.notice("decrypted \(id.relativePath, privacy: .public)")
+        await replaced(id, with: plainID, in: store)
+    }
+
+    /// The open note now lives in `new`, a file Margin wrote with the same text, and `id` is gone,
+    /// so everything that named it follows as a rename does.
+    private func replaced(_ id: NoteID, with new: NoteID, in store: NoteStore) async {
+        if definitionsNote == id.relativePath { settings.calcDefinitions = new.relativePath }
+        history.moved(id, to: new)
+        await store.moveAuthorship(from: id, to: new)
+        if let at = pinned.firstIndex(of: id) {
+            pinned[at] = new
+            savePins()
+        }
+        let wasOpen = openNote == id
+        if wasOpen {
+            openNote = new
+            movedFrom = id
+        }
+        _ = try? await editor.send(.noteMoved(NoteMoved(from: id, to: new)))
+        if wasOpen { onOpened?(new) }
+        await apply(FolderEvents(paths: [id, new].map { store.root.appendingPathComponent($0.relativePath).path }, rescan: false), from: store)
+        await rememberPinInodes(store)
+    }
+
     func open(_ id: NoteID, at offset: Int? = nil) async {
         guard let store else { return }
         let previous = openNote
@@ -848,7 +1016,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return
         }
         do {
-            let note = try await store.read(id)
+            let note = try await editorRead(id, in: store)
             if openNote != nil, await flush()?.outcome == .failed {
                 log.error("kept \(self.openNote?.relativePath ?? "", privacy: .public) open, because text typed during the read could not be written")
                 return
@@ -888,6 +1056,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             _ = try? await editor.send(.openDocument(OpenDocument(id: missing.id, epoch: epoch, text: "", profile: settings.defaultProfile, readOnly: banner)))
             if missing.refused { downloadWatch?.cancel() } else { watchDownload(missing.id, in: store) }
             onOpened?(missing.id)
+        } catch let failure where id.isEncrypted {
+            log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: failure), privacy: .public)")
+            await notify(sealProblem(failure, id, doing: "open"))
         } catch {
             log.error("could not open \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
         }
@@ -919,7 +1090,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Writes what the page gave back of the note it let go, as a save would, though that note is no longer the open one.
     private func writeLeft(_ typed: FlushResult, to store: NoteStore) async {
         do {
-            if case .written(_, let copy) = try await store.write(typed.id, text: typed.text, version: typed.version, at: now()) {
+            if case .written(_, let copy) = try await editorWrite(typed.id, text: typed.text, version: typed.version, in: store) {
                 log.notice("saved \(typed.id.relativePath, privacy: .public) version \(typed.version), typed as another note opened")
                 await refreshPinInodes(of: [typed.id], store: store)
                 if let copy { await keptDiskVersion(of: typed.id, as: copy) }
@@ -947,7 +1118,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     private static func title(of id: NoteID) -> String {
-        ((id.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
+        let name = (id.relativePath as NSString).lastPathComponent
+        return id.isEncrypted ? String(name.dropLast(".md.age".count)) : (name as NSString).deletingPathExtension
     }
 
     /// Where the first heading that holds every word of a # search starts, in the editor's UTF-16
@@ -1572,6 +1744,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// counts at once, so the flush comes first.
     func aiPreparation(for chosen: NoteID? = nil) async -> AIPreparation {
         guard let folder, let store, let id = chosen ?? openNote else { return .refused("Open a note first.") }
+        guard !id.isEncrypted else { return .refused(Self.encryptedRefusal) }
         await flush()
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
         guard let note = try? await store.peek(id) else { return .refused("Margin could not read this note.") }
@@ -1919,6 +2092,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             var reason: String?
             var folderNotes: [AIContextNote] = []
             for id in ids {
+                if id.isEncrypted {
+                    row.keptOut += 1
+                    reason = reason ?? Self.encryptedRefusal
+                    continue
+                }
                 guard let note = try? await store.peek(id) else { continue }
                 if let refusal = workspace.refusal(note: id, text: note.text) {
                     row.keptOut += 1
@@ -2736,7 +2914,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func reopen() async {
         guard let id = openNote, let store else { return }
         do {
-            let note = try await store.read(id)
+            let note = try await editorRead(id, in: store)
             epoch += 1
             let authorship = await store.authorship(of: id)
             try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason, authorship: authorship, holdScripts: holdsScripts(id))))
@@ -3302,7 +3480,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         defer { savesInFlight -= 1 }
         await reached(.saving)
         do {
-            switch try await store.write(id, text: save.text, version: save.version, at: now()) {
+            switch try await editorWrite(id, text: save.text, version: save.version, in: store) {
             case .written(_, let copy):
                 log.notice("saved \(id.relativePath, privacy: .public) version \(save.version)")
                 await refreshPinInodes(of: [id], store: store)
@@ -3495,11 +3673,24 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 if restored { _ = try? await editor.send(.markRestored(MarkRestored(id: id))) }
                 return
             }
-            let reply = try await editor.send(.applyExternalText(ApplyExternalText(id: id, text: external.text)))
+            var text = external.text
+            var opened: Unsealed?
+            if id.isEncrypted {
+                // Not adopted, so the next save keeps the version this key cannot open as a conflict copy.
+                guard let key = try? await unlock(), let plain = try? Age.decrypt(external.data, with: [key]) else {
+                    await notify("\"\(Self.title(of: id))\" changed on disk, and this Mac's key does not open the new version.")
+                    return
+                }
+                let decoded = TextCodec.decode(plain)
+                (text, opened) = (decoded.text, Unsealed(text: decoded.text, shape: decoded.shape))
+                guard openNote == id, epoch == opening else { return }
+            }
+            let reply = try await editor.send(.applyExternalText(ApplyExternalText(id: id, text: text)))
             guard openNote == id, epoch == opening else { return }
             let result = try decodeReply(ApplyResult.self, from: reply ?? NSNull())
             if result.applied {
                 await store.adopt(external, for: id)
+                if let opened { unsealed[id] = opened }
             } else if result.reason == .unsaved {
                 let copy = try await store.keep(external, of: id, at: now())
                 await flush()
@@ -3861,7 +4052,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return NotePeek(problem: "Margin has no such snapshot of this note.")
         }
         let url = store.root.appendingPathComponent(request.id.relativePath, isDirectory: true).appendingPathComponent(request.name)
-        guard let data = try? Data(contentsOf: url) else { return NotePeek(problem: "Margin could not read that snapshot.") }
+        guard var data = try? Data(contentsOf: url) else { return NotePeek(problem: "Margin could not read that snapshot.") }
+        // A snapshot of an encrypted note is its age file (D61), and the open note unlocked the key.
+        if request.id.isEncrypted {
+            guard let unlockedKey, let plain = try? Age.decrypt(data, with: [unlockedKey]) else { return NotePeek(problem: "This Mac's key does not open that snapshot.") }
+            data = plain
+        }
         let decoded = TextCodec.decode(data)
         return decoded.readOnlyReason == nil ? NotePeek(text: decoded.text) : NotePeek(problem: "That snapshot is not text Margin can read.")
     }
@@ -4023,6 +4219,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         lastAcross = []
         agentEpoch += 1
         noteWrites = []
+        unsealed = [:]
         lastBulk = []
         // A note at the same path in another folder is another note (M16.F2).
         history = History()

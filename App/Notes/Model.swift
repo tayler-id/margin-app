@@ -16,6 +16,13 @@ struct EncryptedNote: LocalizedError {
     var errorDescription: String? { "This note is encrypted." }
 }
 
+/// An encrypted note's age file as it is on disk, for the editor's open to decrypt (M42.31).
+struct SealedNote: Sendable {
+    let meta: NoteMeta
+    let data: Data
+    let digest: Digest
+}
+
 extension NoteID: Codable {
     init(from decoder: Decoder) throws {
         relativePath = try decoder.singleValueContainer().decode(String.self)

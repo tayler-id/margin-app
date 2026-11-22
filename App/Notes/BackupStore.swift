@@ -99,7 +99,8 @@ actor BackupStore {
         guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]) else { return [] }
         let base = folder.standardizedFileURL.path + "/"
         var found: [(path: String, state: BackupNoteState)] = []
-        for case let url as URL in walk where extensions.contains(url.pathExtension.lowercased()) {
+        // An encrypted note, `<name>.md.age`, is a note too (M42.31).
+        for case let url as URL in walk where extensions.contains(url.pathExtension.lowercased()) || url.lastPathComponent.lowercased().hasSuffix(".md.age") {
             guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else { continue }
             let path = String(url.standardizedFileURL.path.dropFirst(base.count))
             let now = source.appendingPathComponent(path)
@@ -123,8 +124,9 @@ actor BackupStore {
             return path
         }
         if (try? Data(contentsOf: target)) == (try? Data(contentsOf: copy)) { return nil }
-        let stem = (path as NSString).deletingPathExtension
-        let ext = (path as NSString).pathExtension
+        let encrypted = NoteID(relativePath: path).isEncrypted
+        let stem = encrypted ? String(path.dropLast(".md.age".count)) : (path as NSString).deletingPathExtension
+        let ext = encrypted ? "md.age" : (path as NSString).pathExtension
         var beside = "\(stem) (backup \(label)).\(ext)"
         var count = 2
         while FileManager.default.fileExists(atPath: source.appendingPathComponent(beside).path) {

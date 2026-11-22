@@ -48,6 +48,7 @@ extension NoteStore {
 
     /// Writes a new note, never over one that exists. Nil when one does.
     func createNote(_ id: NoteID, text: String) throws -> AcrossUndo? {
+        guard !id.isEncrypted else { throw EncryptedNote(id: id) }
         let file = try url(for: id)
         guard !FileManager.default.fileExists(atPath: file.path) else { return nil }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

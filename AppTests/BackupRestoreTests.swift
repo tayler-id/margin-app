@@ -34,6 +34,18 @@ final class BackupRestoreTests: XCTestCase {
         XCTAssertEqual(notes.map(\.state), [.changed, .same, .gone])
     }
 
+    /// M42.31: an encrypted note lists in a backup and comes back beside itself still encrypted.
+    func testAnEncryptedNoteListsAndRestoresUnderItsOwnName() async throws {
+        for (path, text) in ["Notes/Vault.md.age": "age now\n", "Backups/2026-11-14 10.30.00/Vault.md.age": "age then\n"] {
+            try Data(text.utf8).write(to: base.appendingPathComponent(path))
+        }
+        let notes = try await store.notes(in: backup, extensions: ["md"])
+        XCTAssertEqual(notes.map(\.path), ["Plan.md", "Same.md", "Vault.md.age", "Work/Gone.md"])
+        let changed = try await store.restore("Vault.md.age", from: backup, label: "2026-11-14 10.30")
+        XCTAssertEqual(changed, "Vault (backup 2026-11-14 10.30).md.age")
+        XCTAssertEqual(try String(contentsOf: source.appendingPathComponent("Vault (backup 2026-11-14 10.30).md.age"), encoding: .utf8), "age then\n")
+    }
+
     func testARestoreNeverOverwrites() async throws {
         let gone = try await store.restore("Work/Gone.md", from: backup, label: "2026-11-14 10.30")
         XCTAssertEqual(gone, "Work/Gone.md")

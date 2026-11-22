@@ -148,6 +148,9 @@ targets:
       - path: App/Export/PDFPages.swift
       - path: App/Export/InlinedImages.swift
       - path: App/Database/DatabaseTypes.swift
+      # The store checks that only an age file goes under a `.md.age` name (M42.31). The phone opens
+      # no encrypted note, so the key store stays on the Mac.
+      - path: App/Crypto/Age.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin.phone

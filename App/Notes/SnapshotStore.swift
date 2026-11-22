@@ -80,6 +80,13 @@ struct SnapshotStore: Sendable {
         return count
     }
 
+    /// Deletes the note's snapshot folder, which holds nothing but its snapshots.
+    func forget(_ id: NoteID) throws {
+        let folder = root.appendingPathComponent(id.relativePath, isDirectory: true)
+        guard FileManager.default.fileExists(atPath: folder.path) else { return }
+        try FileManager.default.removeItem(at: folder)
+    }
+
     func snapshots(of id: NoteID) throws -> [URL] {
         let folder = root.appendingPathComponent(id.relativePath, isDirectory: true)
         guard FileManager.default.fileExists(atPath: folder.path) else { return [] }

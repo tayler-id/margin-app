@@ -70,6 +70,12 @@ enum Age {
     private static let armorBegin = "-----BEGIN AGE ENCRYPTED FILE-----"
     private static let armorEnd = "-----END AGE ENCRYPTED FILE-----"
 
+    /// Whether the bytes begin as an age file does, binary or armored, so a store can refuse to put
+    /// anything else under a `.md.age` name (M42.31).
+    static func isFile(_ data: Data) -> Bool {
+        data.starts(with: version) || data.starts(with: Data(armorBegin.utf8))
+    }
+
     // MARK: Encrypting
 
     static func encrypt(_ plaintext: Data, to recipient: Recipient, armored: Bool = true) throws -> Data {

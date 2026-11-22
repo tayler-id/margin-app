@@ -18,6 +18,13 @@ final class PageWatchdogTests: XCTestCase {
         let back = expectation(description: "the page loaded again")
         host.onHung = { hung.fulfill() }
         host.onReloaded = { back.fulfill() }
+        // The host outlives the test, and its watchdog would go on asking the page, so a later test on
+        // a busy Mac saw it fulfill this test's expectation again and XCTest stopped the run.
+        defer {
+            host.watching = { false }
+            host.onHung = nil
+            host.onReloaded = nil
+        }
         _ = try await host.webView.callAsyncJavaScript("setTimeout(() => { for (;;) {} }, 100); return 1", contentWorld: .page)
         await fulfillment(of: [hung, back], timeout: 20, enforceOrder: true)
         let answer = try await host.webView.callAsyncJavaScript("return 6 * 7", contentWorld: .page)

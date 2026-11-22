@@ -54,8 +54,9 @@ actor NoteStore {
         let stamp = formatter.string(from: date)
         let file = id.relativePath as NSString
         let folder = file.deletingLastPathComponent
-        let title = (file.lastPathComponent as NSString).deletingPathExtension
-        let ext = file.pathExtension.isEmpty ? "md" : file.pathExtension
+        // A copy of an encrypted note stays one, "Plan (conflict …).md.age", so it lists and stays sealed.
+        let title = id.isEncrypted ? String(file.lastPathComponent.dropLast(".md.age".count)) : (file.lastPathComponent as NSString).deletingPathExtension
+        let ext = id.isEncrypted ? "md.age" : file.pathExtension.isEmpty ? "md" : file.pathExtension
         for number in 1...999 {
             let name = "\(title) (conflict \(stamp)\(number == 1 ? "" : " \(number)")).\(ext)"
             let copy = NoteID(relativePath: folder.isEmpty ? name : folder + "/" + name)
@@ -103,7 +104,8 @@ actor NoteStore {
     /// Takes an outside edit as the note's base, once the editor shows it or a conflict copy holds it.
     func adopt(_ external: ExternalText, for id: NoteID) {
         guard let current = known[id] else { return }
-        known[id] = Known(text: external.text, shape: external.shape, version: current.version, readOnly: external.readOnlyReason != nil, digest: external.digest, inode: external.inode)
+        // An age file is not text, and whether its note opens read-only is the plaintext's to say.
+        known[id] = Known(text: external.text, shape: external.shape, version: current.version, readOnly: !id.isEncrypted && external.readOnlyReason != nil, digest: external.digest, inode: external.inode)
     }
 
     /// Writes an outside edit to a conflict copy and adopts it in one step, so no save can land
@@ -286,17 +288,17 @@ actor NoteStore {
     /// the read, and decodes them with TextCodec.
     func read(_ id: NoteID) throws -> LoadedNote {
         guard !id.isEncrypted else { throw EncryptedNote(id: id) }
-        return try load(id)
+        return try load(id).note
     }
 
-    /// An encrypted note's file as it is on disk, which only the editor's open and save read, and the
+    /// An encrypted note's age file as it is on disk, which only the editor's open reads, and the
     /// base a save checks against (M42.3).
-    func readEncrypted(_ id: NoteID) throws -> LoadedNote {
-        guard id.isEncrypted else { return try read(id) }
-        return try load(id)
+    func readEncrypted(_ id: NoteID) throws -> SealedNote {
+        let (note, data) = try load(id)
+        return SealedNote(meta: note.meta, data: data, digest: note.diskDigest)
     }
 
-    private func load(_ id: NoteID) throws -> LoadedNote {
+    private func load(_ id: NoteID) throws -> (note: LoadedNote, data: Data) {
         departed.remove(id)
         let url = try url(for: id)
         // Newer iCloud Drive keeps a note in the cloud as a dataless file where older iCloud Drive left a placeholder.
@@ -315,8 +317,8 @@ actor NoteStore {
         let data = try coordinatedRead(url)
         let decoded = TextCodec.decode(data)
         let values = try url.resourceValues(forKeys: [.contentModificationDateKey, .creationDateKey, .fileSizeKey])
-        known[id] = Known(text: decoded.text, shape: decoded.shape, version: 0, readOnly: decoded.readOnlyReason != nil, digest: TextCodec.digest(data), inode: inode(of: url))
-        return LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason)
+        known[id] = Known(text: decoded.text, shape: decoded.shape, version: 0, readOnly: !id.isEncrypted && decoded.readOnlyReason != nil, digest: TextCodec.digest(data), inode: inode(of: url))
+        return (LoadedNote(meta: Self.meta(id, values), text: decoded.text, shape: decoded.shape, diskDigest: TextCodec.digest(data), readOnlyReason: decoded.readOnlyReason), data)
     }
 
     /// A note's text for any reader but the editor. `known` stands for what the editor holds, so
@@ -577,7 +579,7 @@ actor NoteStore {
         let mentions = [title, title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title]
         var updates: [LinkUpdate] = []
         // Only the notes the index says may name the old title are read, so a save waits behind fewer reads (M3-P2-6).
-        for meta in after where !meta.isPlaceholder && candidates?.contains(meta.id) != false {
+        for meta in after where !meta.isPlaceholder && !meta.id.isEncrypted && candidates?.contains(meta.id) != false {
             guard let url = try? url(for: meta.id), let data = try? coordinatedRead(url) else { continue }
             let decoded = TextCodec.decode(data)
             guard decoded.readOnlyReason == nil, mentions.contains(where: { decoded.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
@@ -596,7 +598,7 @@ actor NoteStore {
         let title = ((target.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
         let mentions = [title, title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title]
         var updates: [LinkUpdate] = []
-        for meta in notes where !meta.isPlaceholder && meta.id != skipped {
+        for meta in notes where !meta.isPlaceholder && !meta.id.isEncrypted && meta.id != skipped {
             guard let url = try? url(for: meta.id), let data = try? coordinatedRead(url) else { continue }
             let decoded = TextCodec.decode(data)
             guard decoded.readOnlyReason == nil, mentions.contains(where: { decoded.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
@@ -614,7 +616,7 @@ actor NoteStore {
         let title = ((origin.relativePath as NSString).lastPathComponent as NSString).deletingPathExtension
         let mentions = [title, title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? title]
         var updates: [LinkUpdate] = []
-        for meta in notes where !meta.isPlaceholder && meta.id != skipped && meta.id != new {
+        for meta in notes where !meta.isPlaceholder && !meta.id.isEncrypted && meta.id != skipped && meta.id != new {
             guard let url = try? url(for: meta.id), let data = try? coordinatedRead(url) else { continue }
             let decoded = TextCodec.decode(data)
             guard decoded.readOnlyReason == nil, mentions.contains(where: { decoded.text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) else { continue }
@@ -630,6 +632,7 @@ actor NoteStore {
     /// reload, after a snapshot of the old text. Returns false without writing when the note
     /// changed on disk since the update was read.
     func apply(_ update: LinkUpdate) throws -> Bool {
+        guard !update.note.isEncrypted else { throw EncryptedNote(id: update.note) }
         let url = try url(for: update.note)
         let disk = try coordinatedRead(url)
         guard TextCodec.digest(disk) == update.digest else { return false }
@@ -659,17 +662,37 @@ actor NoteStore {
     }
 
     func write(_ id: NoteID, text: String, version: Int, at date: Date = Date()) throws -> SaveOutcome {
+        // Only sealed bytes reach an encrypted note, through writeEncrypted (M42.31).
+        guard !id.isEncrypted else { throw EncryptedNote(id: id) }
+        return try save(id, text: text, sealed: nil, version: version, at: date)
+    }
+
+    /// Writes an encrypted note's new age file under a save's checks. Nil `sealed` is a save of the
+    /// text the file already holds, which moves only the version, since each encryption gives new
+    /// bytes and the plaintext is the caller's to compare (M42.31).
+    func writeEncrypted(_ id: NoteID, sealed: Data?, version: Int, at date: Date = Date()) throws -> SaveOutcome {
+        guard id.isEncrypted, sealed.map(Age.isFile) != false else { throw EncryptedNote(id: id) }
+        return try save(id, text: nil, sealed: sealed, version: version, at: date)
+    }
+
+    private func save(_ id: NoteID, text: String?, sealed: Data?, version: Int, at date: Date) throws -> SaveOutcome {
         if departed.contains(id) { return .stale }
         let url = try url(for: id)
         let current = known[id] ?? Known(text: nil, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true), version: 0, readOnly: false)
         if current.readOnly { return .readOnly }
         if version <= current.version { return .stale }
-        // Bytes, not String ==, which calls "e" plus U+0301 equal to "é" and would drop that edit.
-        if let last = current.text, text.utf8.elementsEqual(last.utf8) {
+        let same: Bool
+        if let text, let last = current.text {
+            // Bytes, not String ==, which calls "e" plus U+0301 equal to "é" and would drop that edit.
+            same = text.utf8.elementsEqual(last.utf8)
+        } else {
+            same = text == nil && sealed == nil
+        }
+        if same {
             known[id]?.version = version
             return .unchanged
         }
-        let data = TextCodec.encode(text, as: current.shape)
+        let data = sealed ?? TextCodec.encode(text ?? "", as: current.shape)
         var copy: NoteID?
         if FileManager.default.fileExists(atPath: url.path) {
             // The watcher can deliver an outside edit after this save, so the disk is checked here.
@@ -686,8 +709,35 @@ actor NoteStore {
             }
         }
         try replace(url, with: data)
-        known[id] = Known(text: text, shape: current.shape, version: version, readOnly: false, digest: TextCodec.digest(data), inode: inode(of: url))
+        known[id] = Known(text: text ?? TextCodec.decode(data).text, shape: current.shape, version: version, readOnly: false, digest: TextCodec.digest(data), inode: inode(of: url))
         return .written(TextCodec.digest(data), conflictCopy: copy)
+    }
+
+    /// Writes a note's first bytes, or returns false and writes nothing when its name is taken. An
+    /// encrypted note takes only an age file (M42.31).
+    func writeNewNote(_ id: NoteID, bytes: Data) throws -> Bool {
+        guard !id.isEncrypted || Age.isFile(bytes) else { throw EncryptedNote(id: id) }
+        return try writeNew(url(for: id), with: bytes)
+    }
+
+    /// Deletes a note for good once Encrypt Note or Decrypt Note has written its new file, since the
+    /// Trash would keep the words in the clear (M42.31).
+    func erase(_ id: NoteID) throws {
+        let url = try url(for: id)
+        var coordination: NSError?
+        var outcome: Result<Void, any Error> = .success(())
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forDeleting, error: &coordination) { url in
+            outcome = Result { try FileManager.default.removeItem(at: url) }
+        }
+        if let coordination { throw coordination }
+        try outcome.get()
+        known[id] = nil
+        departed.insert(id)
+    }
+
+    /// Deletes every snapshot of a note, as Encrypt Note does with the ones that hold its words in the clear.
+    func forgetSnapshots(of id: NoteID) throws {
+        try snapshots?.forget(id)
     }
 
     /// The file for `id`. Ids arrive from the page, and an empty one names the root itself, which

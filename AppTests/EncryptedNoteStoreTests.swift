@@ -40,7 +40,7 @@ final class EncryptedNoteStoreTests: XCTestCase {
             XCTAssertEqual(error.localizedDescription, "This note is encrypted.")
         }
         let own = try await store.readEncrypted(plan.id)
-        XCTAssertEqual(own.text, armored)
+        XCTAssertEqual(own.data, Data(armored.utf8))
     }
 
     func testTheIndexAndTheWatchersReaderGiveAnEncryptedNoteNoWords() async throws {
