@@ -12,7 +12,7 @@ const quoteMark = /^ {0,3}> ?/;
 
 interface Scan {
   /** Each fence's inside with its language, in note offsets. */
-  fences: { from: number; to: number; language: string }[];
+  fences: { from: number; to: number; language: string; words: string[] }[];
   /** The quote marks on the lines inside a quoted fence, which `readable` turns to spaces. */
   marks: { from: number; to: number }[];
 }
@@ -30,7 +30,7 @@ function scan(note: string): Scan {
   const fences: Scan["fences"] = [];
   const marks: Scan["marks"] = [];
   let at = frontMatterEnd(note);
-  let fence: { marker: string; size: number; from: number; language: string; indent: number; quoted: boolean } | undefined;
+  let fence: { marker: string; size: number; from: number; language: string; words: string[]; indent: number; quoted: boolean } | undefined;
   let listContent: number | undefined;
   while (at <= note.length) {
     const newline = note.indexOf("\n", at);
@@ -40,7 +40,7 @@ function scan(note: string): Scan {
     const quote = quoteMark.exec(line)?.[0] ?? "";
     const body = line.slice(quote.length);
     if (fence?.quoted && quote === "") {
-      fences.push({ from: fence.from, to: at, language: fence.language });
+      fences.push({ from: fence.from, to: at, language: fence.language, words: fence.words });
       fence = undefined;
     }
     if (fence) {
@@ -50,7 +50,7 @@ function scan(note: string): Scan {
       // The first character settles almost every line, and this runs on all of them.
       const closes = trimmed[0] === fence.marker && leading <= fence.indent + 3 && trimmed.length >= fence.size && [...trimmed].every((character) => character === fence?.marker);
       if (closes) {
-        fences.push({ from: fence.from, to: at, language: fence.language });
+        fences.push({ from: fence.from, to: at, language: fence.language, words: fence.words });
         fence = undefined;
       }
     } else {
@@ -63,7 +63,8 @@ function scan(note: string): Scan {
       const info = (match?.[2] ?? "").trim();
       const placed = spaces <= 3 || (listContent !== undefined && spaces >= listContent && spaces - listContent <= 3);
       if (run && placed && !(run.startsWith("`") && info.includes("`"))) {
-        fence = { marker: run[0] ?? "`", size: run.length, from: Math.min(next, note.length), language: info.split(/\s+/)[0]?.toLowerCase() ?? "", indent: prefix, quoted: quote !== "" };
+        const words = info === "" ? [] : info.toLowerCase().split(/\s+/);
+        fence = { marker: run[0] ?? "`", size: run.length, from: Math.min(next, note.length), language: words[0] ?? "", words, indent: prefix, quoted: quote !== "" };
       }
       if (item) listContent = (item[1]?.length ?? 0) + (item[2]?.length ?? 0);
       else if (body.trim() !== "" && spaces < (listContent ?? 0)) listContent = undefined;
@@ -71,7 +72,7 @@ function scan(note: string): Scan {
     if (newline === -1) break;
     at = next;
   }
-  if (fence) fences.push({ from: fence.from, to: note.length, language: fence.language });
+  if (fence) fences.push({ from: fence.from, to: note.length, language: fence.language, words: fence.words });
   const found = { fences, marks };
   last = { note, scan: found };
   return found;
@@ -80,6 +81,11 @@ function scan(note: string): Scan {
 /** The note's ` ```sql ` blocks, in order. A fence with no close runs to the end of the note, as CommonMark has it. */
 export function sqlBlocks(note: string): SqlBlock[] {
   return fencedBlocks(note, "sql");
+}
+
+/** Every fence's inside with the words of its info string, lowercased, in note offsets (M35.3). */
+export function allFences(note: string): { from: number; to: number; words: string[] }[] {
+  return scan(note).fences.map(({ from, to, words }) => ({ from, to, words }));
 }
 
 /** The inside of each fence whose info string starts with `language`, in note offsets. */

@@ -395,6 +395,9 @@ export type WebToNative =
   /** Switch Workspace… (M34.3): the list, and a switch to one by its path. */
   | { type: "listWorkspaces" }
   | { type: "switchWorkspace"; path: string }
+  /** Run in a code block (M35.3): the run's number, which stopCode names, the runner and the text. */
+  | { type: "runCode"; run: number; language: CodeLanguage; text: string }
+  | { type: "stopCode"; run: number }
   | { type: "openTask"; id: NoteId; line: number; text: string }
   /** Export Section… (M24.321): the caret's section and its Markdown bundle, named for its heading. */
   | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
@@ -1019,6 +1022,10 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, name: r.string("name") });
     case "switchWorkspace":
       return r.done({ type, path: r.string("path") });
+    case "runCode":
+      return r.done({ type, run: r.wholeNumber("run"), language: r.oneOf("language", ["python", "javascript", "zsh", "bash", "swift"] as const), text: r.string("text") });
+    case "stopCode":
+      return r.done({ type, run: r.wholeNumber("run") });
     case "readSnapshot":
       return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
@@ -1292,6 +1299,24 @@ export interface LayoutEntry {
 }
 
 export type PageLayout = { tabs: string[]; current: number; reference: string | null } | { problem: string };
+
+/** The runners a code block may name (M35.3), after the fence's word is read. */
+export type CodeLanguage = "python" | "javascript" | "zsh" | "bash" | "swift";
+
+/** The reply to runCode: the program's output with its exit status or how it was stopped, or why it did not run. */
+export type CodeReply =
+  | { stdout: string; stderr: string; status?: number; stopped?: "user" | "clock"; stdoutCut: boolean; stderrCut: boolean; ms: number }
+  | { problem: string };
+
+export function decodeCodeReply(json: unknown): CodeReply {
+  if (!isFields(json)) throw new BridgeError("runCode reply must be an object");
+  const r = new Reader(json, "runCode reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  const out = { stdout: r.string("stdout"), stderr: r.string("stderr"), stdoutCut: r.boolean("stdoutCut"), stderrCut: r.boolean("stderrCut"), ms: r.wholeNumber("ms") };
+  const status = r.has("status") ? r.wholeNumber("status") : undefined;
+  const stopped = r.has("stopped") ? r.oneOf("stopped", ["user", "clock"] as const) : undefined;
+  return r.done({ ...out, ...(status === undefined ? {} : { status }), ...(stopped === undefined ? {} : { stopped }) });
+}
 
 /** One workspace as Switch Workspace… lists it (M34.3). `place` is the path with the home folder as ~. */
 export interface WorkspaceEntry {

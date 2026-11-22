@@ -83,6 +83,27 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return renamed
     }
 
+    /// Runs code blocks (M35.3). Tests give it limits of their own.
+    var codeRunner = CodeRunner()
+
+    /// Runs a code block's text for the page, which names the run and its runner (M35.3).
+    func runCode(_ request: RunCode) async -> CodeReply {
+        guard let language = CodeLanguage(rawValue: request.language) else { return CodeReply(problem: "Margin runs Python, JavaScript, shell and Swift blocks.") }
+        do {
+            let out = try await codeRunner.run(request.text, in: language, run: request.run)
+            return CodeReply(stdout: out.stdout, stderr: out.stderr, status: out.status, stopped: out.stoppedBy, stdoutCut: out.stdoutCut, stderrCut: out.stderrCut, ms: out.milliseconds)
+        } catch let missing as CodeRunner.Missing {
+            return CodeReply(problem: missing.sentence)
+        } catch {
+            log.error("could not run a \(language.rawValue, privacy: .public) block: \(String(describing: error), privacy: .public)")
+            return CodeReply(problem: "Margin could not run this.")
+        }
+    }
+
+    func stopCode(_ request: StopCode) async {
+        await codeRunner.stop(request.run)
+    }
+
     /// Saves the open note, opens the workspace's folder and the note last open there, and answers
     /// with why it did not (M34.3).
     func switchWorkspace(_ path: String) async -> String? {

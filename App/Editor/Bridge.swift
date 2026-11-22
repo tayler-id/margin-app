@@ -1116,6 +1116,29 @@ struct ShowAgentFile: Codable, Equatable, Sendable {
 /// Asks native for the layouts saved for this notes folder (M24.60).
 struct ListLayouts: Codable, Equatable, Sendable {}
 
+/// Run in a code block (M35.3): the run's number, which Stop names, the runner's name and the block's text.
+struct RunCode: Codable, Equatable, Sendable {
+    var run: Int
+    var language: String
+    var text: String
+}
+
+struct StopCode: Codable, Equatable, Sendable {
+    var run: Int
+}
+
+/// The reply to runCode: the program's output, or why it did not run.
+struct CodeReply: Codable, Equatable, Sendable {
+    var stdout: String?
+    var stderr: String?
+    var status: Int32?
+    var stopped: CodeOutput.Stop?
+    var stdoutCut: Bool?
+    var stderrCut: Bool?
+    var ms: Int?
+    var problem: String?
+}
+
 /// Switch Workspace… (M34.3) asks for the list and for a switch.
 struct ListWorkspaces: Codable, Equatable, Sendable {}
 
@@ -1230,6 +1253,8 @@ enum WebToNative: Equatable, Sendable {
     case listLayouts
     case listWorkspaces
     case switchWorkspace(SwitchWorkspace)
+    case runCode(RunCode)
+    case stopCode(StopCode)
     case saveLayout(SaveLayout)
     case loadLayout(LoadLayout)
     case deleteLayout(DeleteLayout)
@@ -1742,6 +1767,8 @@ extension WebToNative: Codable {
             _ = try decodeStrict(ListWorkspaces.self, from: decoder, envelope: ["type"])
             self = .listWorkspaces
         case "switchWorkspace": self = .switchWorkspace(try decodeStrict(SwitchWorkspace.self, from: decoder, envelope: ["type"]))
+        case "runCode": self = .runCode(try decodeStrict(RunCode.self, from: decoder, envelope: ["type"]))
+        case "stopCode": self = .stopCode(try decodeStrict(StopCode.self, from: decoder, envelope: ["type"]))
         case "saveLayout": self = .saveLayout(try decodeStrict(SaveLayout.self, from: decoder, envelope: ["type"]))
         case "loadLayout": self = .loadLayout(try decodeStrict(LoadLayout.self, from: decoder, envelope: ["type"]))
         case "deleteLayout": self = .deleteLayout(try decodeStrict(DeleteLayout.self, from: decoder, envelope: ["type"]))
@@ -1836,6 +1863,8 @@ extension WebToNative: Codable {
         case .listLayouts: "listLayouts"
         case .listWorkspaces: "listWorkspaces"
         case .switchWorkspace: "switchWorkspace"
+        case .runCode: "runCode"
+        case .stopCode: "stopCode"
         case .saveLayout: "saveLayout"
         case .loadLayout: "loadLayout"
         case .deleteLayout: "deleteLayout"
@@ -1940,6 +1969,8 @@ extension WebToNative: Codable {
         case .showAgentFile(let payload): try payload.encode(to: encoder)
         case .saveLayout(let payload): try payload.encode(to: encoder)
         case .switchWorkspace(let payload): try payload.encode(to: encoder)
+        case .runCode(let payload): try payload.encode(to: encoder)
+        case .stopCode(let payload): try payload.encode(to: encoder)
         case .loadLayout(let payload): try payload.encode(to: encoder)
         case .deleteLayout(let payload): try payload.encode(to: encoder)
         case .agentDone(let payload): try payload.encode(to: encoder)

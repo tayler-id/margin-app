@@ -10,7 +10,7 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeTaskList, decodeWorkspaceList, decodeWorkspaceSwitched } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeTaskList, decodeWorkspaceList, decodeWorkspaceSwitched, decodeCodeReply } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
@@ -41,6 +41,8 @@ import { connectSchema } from "./editor/import-schema";
 import { connectQuery, runSqlBlock } from "./editor/query";
 import { connectHeadingRename } from "./editor/heading-rename";
 import { connectResults, queryResults } from "./editor/query-results";
+import { codeRun, connectCode } from "./editor/code-run";
+import { connectCodeResults } from "./editor/code-results";
 import { schemaCheck, schemaDefault } from "./editor/schema";
 import { schemaSource, snippetTables } from "./editor/schema-complete";
 import { namingStated, schemaConfig, schemaConfigFrom, setSchemaConfig, statedNaming } from "./schema/config";
@@ -814,6 +816,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       schemaNames,
       abbreviations,
       queryResults,
+      codeRun,
       answerColumn,
       imagesUnderLines,
       hideSlot.of(hideFor()),
@@ -924,6 +927,12 @@ connectAgentContext({
   noteId: () => current.id,
   notice: (text) => showToast(text),
 });
+connectCode({
+  run: async (run, language, text) => decodeCodeReply(await post({ type: "runCode", run, language, text })),
+  noteId: () => current.id,
+  focus: () => view.focus(),
+});
+connectCodeResults((run) => void post({ type: "stopCode", run }));
 connectWorkspaces({
   list: async () => decodeWorkspaceList(await post({ type: "listWorkspaces" })),
   switchTo: async (path) => decodeWorkspaceSwitched(await post({ type: "switchWorkspace", path })),

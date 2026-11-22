@@ -485,6 +485,8 @@ import OSLog
             })
         }
         editor.onSwitchWorkspace = { [model] path in WorkspaceSwitched(problem: await model.switchWorkspace(path)) }
+        editor.onRunCode = { [model] request in await model.runCode(request) }
+        editor.onStopCode = { [model] request in await model.stopCode(request) }
         // M14.13: the definitions note is any note in the notes folder.
         settingsWindow.model.chooseDefinitions = { [model, settingsWindow] in
             let open = NSOpenPanel()

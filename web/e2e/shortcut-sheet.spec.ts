@@ -29,7 +29,7 @@ const editorGroups: [string, string[]][] = [
       "Move section down⌥⌘↓",
       "Move block up⌃⇧⌘↑",
       "Move block down⌃⇧⌘↓",
-      "Run SQL block⇧⌘↩",
+      "Run block⇧⌘↩",
     ],
   ],
   ["Lists", ["Continue a list or quote↩", "Remove a list, quote or heading mark⌫", "Nest a list itemTab", "Unnest a list item⇧Tab"]],

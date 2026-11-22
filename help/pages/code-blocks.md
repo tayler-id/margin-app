@@ -83,6 +83,18 @@ Code you copy from a chat app or a developer tool [pastes](formatting.md#paste-f
 
 With AI on, Explain describes the code block at the caret. See [AI in a note](ai.md#explain-code-or-an-equation).
 
+## Run a code block
+
+A block in Python, JavaScript, a shell or Swift has Run at the end of its first line. Click it, or put the caret in the block and press ⇧⌘↩. Fences named `python` or `py`, `javascript` or `js`, `zsh`, `shell`, `bash` or `sh`, and `swift` run.
+
+The first run in a note asks first, and names what the code may do. It runs on this Mac, it can read your files, it can write only in a temporary folder that Margin deletes after the run, and it cannot reach the network, not even this Mac's own. After you choose Run, other blocks in that note run without asking until you quit Margin.
+
+The output shows under the block, with standard error under Errors, and the line above it says how the run ended, such as Exit 0 · 84 ms. It never goes into the note. Close takes it away, and running the block again replaces it. A run stops after 10 seconds, and Esc stops it sooner, along with anything it started. Each stream keeps its first 256 KB.
+
+JavaScript runs in JavaScriptCore, which comes with macOS and has no `fetch`. Python and Swift need the Command Line Tools or Xcode. Without them, the result says so: run `xcode-select --install` in Terminal.
+
+Margin never runs a block on its own, from the preview, or from an AI reply.
+
 ## Run SQL
 
 A ` ```sql ` block can hold a database schema or queries you run against a database. See [SQL schema blocks](schema-blocks.md) and [Database connections](databases.md).

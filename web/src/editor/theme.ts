@@ -202,6 +202,10 @@ export const theme = EditorView.theme({
   ".cm-query-null": { color: faint },
   ".cm-query-run": { marginLeft: "10px", padding: "0 8px", font: "11px -apple-system, sans-serif", color: dimmed, backgroundColor: "transparent", border: "1px solid var(--hairline)", borderRadius: "4px", cursor: "default" },
   ".cm-query-run:hover": { color: label, backgroundColor: "var(--chosen)" },
+  ".cm-code-section": { borderTop: "1px solid var(--hairline)" },
+  ".cm-code-kicker": { padding: "4px 8px 0", font: "600 10px -apple-system, sans-serif", letterSpacing: "0.04em", textTransform: "uppercase", color: faint },
+  ".cm-code-out, .cm-code-err": { margin: "0", padding: "2px 8px 6px", maxHeight: "300px", overflow: "auto", fontFamily: monospaced, fontSize: "12px", whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: label },
+  ".cm-code-cut": { margin: "0", padding: "4px 8px", borderTop: "1px solid var(--hairline)", color: faint },
   // Line numbers, when Settings turns them on. CodeMirror's own gutter is a light grey bar with a border.
   ".cm-placeholder": { color: faint },
   ".cm-gutters": { backgroundColor: "transparent", color: dimmed, border: "none" },

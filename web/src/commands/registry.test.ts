@@ -82,7 +82,7 @@ const before: readonly (readonly [string | undefined, string, string, string, bo
   ["Mod-Alt-ArrowDown", "⌥⌘↓", "Move section down", "Blocks"],
   ["Ctrl-Mod-Shift-ArrowUp", "⌃⇧⌘↑", "Move block up", "Blocks"],
   ["Ctrl-Mod-Shift-ArrowDown", "⌃⇧⌘↓", "Move block down", "Blocks"],
-  ["Mod-Shift-Enter", "⇧⌘↩", "Run SQL block", "Blocks", false],
+  ["Mod-Shift-Enter", "⇧⌘↩", "Run block", "Blocks", false],
   ["Mod-f", "⌘F", "Find", "Find"],
   ["Mod-Alt-f", "⌥⌘F", "Find and replace", "Find"],
   ["Mod-g", "⌘G", "Find next", "Find"],

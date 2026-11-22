@@ -117,7 +117,7 @@ These keys work while the [search field](find-and-create.md#search-your-notes) h
 | ⌥⌘↓ | Move section down | `editor.moveSectionDown` |
 | ⌃⇧⌘↑ | Move block up | `editor.moveBlockUp` |
 | ⌃⇧⌘↓ | Move block down | `editor.moveBlockDown` |
-| ⇧⌘↩ | Run SQL block | `editor.runQuery` |
+| ⇧⌘↩ | Run block | `editor.runQuery` |
 
 ## Lists
 

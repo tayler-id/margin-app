@@ -1,0 +1,141 @@
+import { StateEffect, StateField } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, WidgetType, type Command, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import type { CodeLanguage, CodeReply } from "../bridge/protocol";
+import { allFences } from "../schema/blocks";
+import { codeResults, finishCodeResult, startCodeResult } from "./code-results";
+import { askToRunCode } from "./run-sheet";
+
+export { codeLine } from "./code-results";
+
+// M35.3: ⌘⇧↩ or Run in a code block runs it on this Mac, after asking once a note in a session.
+
+/** The fence words Margin runs, each by the runner native starts. */
+const runners: Record<string, CodeLanguage> = { python: "python", py: "python", javascript: "javascript", js: "javascript", zsh: "zsh", shell: "zsh", bash: "bash", sh: "bash", swift: "swift" };
+
+const titles: Record<CodeLanguage, string> = { python: "Python", javascript: "JavaScript", zsh: "shell", bash: "shell", swift: "Swift" };
+
+export interface CodeBlock {
+  from: number;
+  to: number;
+  language: CodeLanguage;
+  /** A block with `test` after its language, such as ` ```python test ` (M35.4). */
+  test: boolean;
+}
+
+/** The note's blocks in a language Margin runs, in order. */
+export function codeBlocks(note: string): CodeBlock[] {
+  return allFences(note).flatMap(({ from, to, words }) => {
+    const language = runners[words[0] ?? ""];
+    return language ? [{ from, to, language, test: words.slice(1).includes("test") }] : [];
+  });
+}
+
+export interface CodeHost {
+  run(run: number, language: CodeLanguage, text: string): Promise<CodeReply>;
+  /** The open note, which the sheet asks about once a session. */
+  noteId(): string;
+  focus(): void;
+}
+
+let host: CodeHost | undefined;
+const allowed = new Set<string>();
+
+export function connectCode(next: CodeHost): void {
+  host = next;
+}
+
+async function run(view: EditorView, note: string, block: CodeBlock, on: CodeHost): Promise<void> {
+  const id = on.noteId();
+  if (!allowed.has(id)) {
+    if (!(await askToRunCode(titles[block.language], on.focus))) return;
+    allowed.add(id);
+  }
+  // Under the closing fence, or at the end of a note whose block never closes.
+  const number = startCodeResult(view, view.state.doc.lineAt(Math.min(block.to, view.state.doc.length)).to, block.from);
+  const reply = await on.run(number, block.language, note.slice(block.from, block.to)).catch((): CodeReply => ({ problem: "Margin could not run this." }));
+  finishCodeResult(view, number, reply);
+}
+
+/**
+ * ⌘⇧↩ in a code block in a language Margin runs, and the block's Run button. The one place a run
+ * starts, so nothing runs on open, from the preview, or from an AI reply.
+ */
+export const runCodeBlock: Command = (view: EditorView) => {
+  if (!host) return false;
+  const note = view.state.doc.toString();
+  const caret = view.state.selection.main.head;
+  const block = codeBlocks(note).find(({ from, to }) => from <= caret && caret <= to);
+  if (!block) return false;
+  void run(view, note, block, host);
+  return true;
+};
+
+/** A block's Run, at the end of its opening fence. It puts the caret in the block and runs it. */
+class RunButton extends WidgetType {
+  constructor(readonly body: number) {
+    super();
+  }
+
+  override eq(other: RunButton): boolean {
+    return other.body === this.body;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cm-query-run";
+    button.textContent = "Run";
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => {
+      view.dispatch({ selection: { anchor: this.body } });
+      runCodeBlock(view);
+    });
+    return button;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+const setButtons = StateEffect.define<readonly number[]>();
+
+const buttons = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(setButtons)) {
+        const length = transaction.state.doc.length;
+        return Decoration.set(effect.value.filter((body) => body > 0 && body <= length).map((body) => Decoration.widget({ widget: new RunButton(body), side: 1 }).range(body - 1)), true);
+      }
+    }
+    return transaction.docChanged ? value.map(transaction.changes) : value;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
+/** Finds the blocks a while after typing stops, so a keystroke never waits on a scan of the note. */
+const finder = ViewPlugin.fromClass(
+  class {
+    timer: ReturnType<typeof setTimeout> | undefined;
+
+    constructor(view: EditorView) {
+      this.schedule(view);
+    }
+
+    update(update: ViewUpdate): void {
+      if (update.docChanged) this.schedule(update.view);
+    }
+
+    schedule(view: EditorView): void {
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => view.dispatch({ effects: setButtons.of(codeBlocks(view.state.doc.toString()).map(({ from }) => from)) }), 300);
+    }
+
+    destroy(): void {
+      clearTimeout(this.timer);
+    }
+  },
+);
+
+export const codeRun = [buttons, finder, codeResults];

@@ -132,6 +132,8 @@ final class BridgeFixtureTests: XCTestCase {
             "showAgentFile": .showAgentFile(ShowAgentFile(path: ".claude/agents/reviewer.md")),
             "listLayouts": .listLayouts,
             "listWorkspaces": .listWorkspaces,
+            "runCode": .runCode(RunCode(run: 3, language: "python", text: "print(6 * 7)\n")),
+            "stopCode": .stopCode(StopCode(run: 3)),
             "switchWorkspace": .switchWorkspace(SwitchWorkspace(path: "/Users/someone/Work")),
             "saveLayout": .saveLayout(SaveLayout(name: "Writing", tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md")),
             "loadLayout": .loadLayout(LoadLayout(name: "Writing")),
@@ -195,7 +197,7 @@ final class BridgeFixtureTests: XCTestCase {
     }
 
     func testReplyFixtures() throws {
-        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiComplete", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatFind", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "describeImage", "describeImage-problem", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "imageToDescribe", "imageToDescribe-problem", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "listWorkspaces", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "recognizeText", "recognizeText-problem", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "switchWorkspace", "switchWorkspace-problem", "taggedDocument", "writeNote", "writeNote-refused"])
+        XCTAssertEqual(try names(in: "replies"), ["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiComplete", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatFind", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "describeImage", "describeImage-problem", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "imageToDescribe", "imageToDescribe-problem", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "listWorkspaces", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "recognizeText", "recognizeText-problem", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runCode", "runCode-problem", "runCode-stopped", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "switchWorkspace", "switchWorkspace-problem", "taggedDocument", "writeNote", "writeNote-refused"])
         try assertFixture("replies/markdownBundle.json", decodesTo: MarkdownBundle(title: "Trip", text: "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n", images: [
             BundleImage(path: "Journal/map.png", name: "map.png"), BundleImage(path: "photos/beach day.png", name: "beach day.png"),
         ]))
@@ -266,6 +268,9 @@ final class BridgeFixtureTests: XCTestCase {
             WorkspaceEntry(path: "/Volumes/Stick/Notes", name: "Stick", place: "/Volumes/Stick/Notes", missing: true, current: false),
         ]))
         try assertFixture("replies/switchWorkspace.json", decodesTo: WorkspaceSwitched())
+        try assertFixture("replies/runCode.json", decodesTo: CodeReply(stdout: "42\n", stderr: "", status: 0, stdoutCut: false, stderrCut: false, ms: 84))
+        try assertFixture("replies/runCode-stopped.json", decodesTo: CodeReply(stdout: "", stderr: "", stopped: .clock, stdoutCut: false, stderrCut: false, ms: 10012))
+        try assertFixture("replies/runCode-problem.json", decodesTo: CodeReply(problem: "Python needs the Command Line Tools. Run xcode-select --install in Terminal."))
         try assertFixture("replies/switchWorkspace-problem.json", decodesTo: WorkspaceSwitched(problem: "Margin can't find Stick. Connect its drive, or remove it in Settings."))
         try assertFixture("replies/loadLayout.json", decodesTo: PageLayout(tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md"))
         try assertFixture("replies/loadLayout-problem.json", decodesTo: PageLayout(problem: "No layout is saved as Writing."))

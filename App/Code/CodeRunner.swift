@@ -46,7 +46,7 @@ struct CodeOutput: Equatable, Sendable {
     var stderrCut = false
     var milliseconds = 0
 
-    enum Stop: String, Equatable, Sendable { case user, clock }
+    enum Stop: String, Codable, Equatable, Sendable { case user, clock }
 }
 
 /// Where each interpreter lives on this Mac. Python and Swift come with the Command Line Tools or

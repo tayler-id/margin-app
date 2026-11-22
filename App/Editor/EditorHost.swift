@@ -174,6 +174,9 @@ final class EditorContainerView: NSView {
     /// Switch Workspace… (M34.3).
     var onListWorkspaces: (() async -> WorkspaceList)?
     var onSwitchWorkspace: ((String) async -> WorkspaceSwitched)?
+    /// Run in a code block (M35.3).
+    var onRunCode: ((RunCode) async -> CodeReply)?
+    var onStopCode: ((StopCode) async -> Void)?
     var onOpenTask: ((OpenTask) async -> Void)?
     /// Export Section… (M24.321).
     var onExportSection: ((ExportSection) async -> Void)?
@@ -393,6 +396,11 @@ final class EditorContainerView: NSView {
             case .listWorkspaces:
                 let reply = await onListWorkspaces?() ?? WorkspaceList(workspaces: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .runCode(let request):
+                let reply = await onRunCode?(request) ?? CodeReply(problem: "Margin could not run this.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .stopCode(let request):
+                await onStopCode?(request)
             case .switchWorkspace(let request):
                 let reply = await onSwitchWorkspace?(request.path) ?? WorkspaceSwitched(problem: "Margin could not switch workspaces.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
