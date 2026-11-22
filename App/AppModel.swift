@@ -859,20 +859,37 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     static let encryptedRefusal = "This note is encrypted, so it stays out of AI."
 
     private func unlock() async throws -> [Age.Identity] {
-        if let unlockedKeys { return unlockedKeys }
-        let keys = try await encryptionKeys.identities()
+        let keys = try await loadKeys(making: false)
         guard !keys.isEmpty else { throw EncryptionKeyMissing() }
-        unlockedKeys = keys
         return keys
     }
 
     /// The key to encrypt with, this Mac's own, made the first time this Mac encrypts a note.
     private func keyForEncrypting() async throws -> Age.Identity {
-        if let own = unlockedKeys?.first { return own }
-        var keys = try await encryptionKeys.identities()
-        if keys.isEmpty { keys = [try await encryptionKeys.make()] }
-        unlockedKeys = keys
-        return keys[0]
+        try await loadKeys(making: true)[0]
+    }
+
+    /// The read, or the first key's making, that callers at the same time share (M42.F1).
+    private var keysLoading: (making: Bool, task: Task<[Age.Identity], any Error>)?
+
+    /// The keys, read once however many callers ask at the same time, so one prompt serves them all
+    /// and two first encryptions cannot each make a key, the second writing over the first.
+    private func loadKeys(making: Bool) async throws -> [Age.Identity] {
+        if let unlockedKeys, !unlockedKeys.isEmpty { return unlockedKeys }
+        if let keysLoading, keysLoading.making || !making {
+            let keys = try await keysLoading.task.value
+            if !keys.isEmpty || !making { return keys }
+        }
+        let store = encryptionKeys
+        let task = Task { () async throws -> [Age.Identity] in
+            let keys = try await store.identities()
+            return keys.isEmpty && making ? [try await store.make()] : keys
+        }
+        keysLoading = (making, task)
+        defer { if keysLoading?.task == task { keysLoading = nil } }
+        let keys = try await task.value
+        if !keys.isEmpty { unlockedKeys = keys }
+        return keys
     }
 
     private func unsealedNote(_ id: NoteID, in store: NoteStore) async throws -> LoadedNote {
@@ -1057,6 +1074,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             epoch += 1
         }
         unlockedKeys = nil
+        keysLoading = nil
         unsealed = [:]
         log.notice("locked encrypted notes")
     }

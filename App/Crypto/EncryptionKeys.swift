@@ -74,7 +74,10 @@ struct KeychainEncryptionKeys: EncryptionKeyStore {
         return found
     }
 
+    /// A key the item already holds comes back, after the prompt, rather than a new one written over
+    /// it, which would leave every note sealed for the old key unopenable (M42.F1).
     func make() async throws -> Age.Identity {
+        if try calls.read() != nil, let kept = try await identities().first { return kept }
         let identity = Age.Identity.generate()
         try calls.write(Data((identity.encoded + "\n").utf8))
         return identity
@@ -162,6 +165,7 @@ final class MemoryEncryptionKeys: EncryptionKeyStore, @unchecked Sendable {
 
     func make() async throws -> Age.Identity {
         lock.withLock {
+            if let first = kept.first { return first }
             let made = Age.Identity.generate()
             kept = [made]
             return made

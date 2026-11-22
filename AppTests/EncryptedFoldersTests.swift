@@ -162,6 +162,51 @@ final class EncryptedFoldersTests: XCTestCase {
         XCTAssertFalse(exists("Work/Summary.md"))
     }
 
+    /// A key store as slow as Touch ID, whose `make` writes over whatever it held, as the Keychain
+    /// store's update did before M42.F1.
+    private final class SlowKeys: EncryptionKeyStore, @unchecked Sendable {
+        private let lock = NSLock()
+        private var kept: [Age.Identity] = []
+        private var made = 0
+        var makes: Int { lock.withLock { made } }
+        var keys: [Age.Identity] { lock.withLock { kept } }
+
+        func identities() async throws -> [Age.Identity] {
+            try await Task.sleep(for: .milliseconds(30))
+            return lock.withLock { kept }
+        }
+
+        func make() async throws -> Age.Identity {
+            try await Task.sleep(for: .milliseconds(30))
+            return lock.withLock {
+                made += 1
+                let key = Age.Identity.generate()
+                kept = [key]
+                return key
+            }
+        }
+
+        func add(_ added: [Age.Identity]) async throws {}
+    }
+
+    /// M42-P1-1: two first encryptions at once each made a key, and the second replaced the first, so
+    /// the note sealed for the first could never open again.
+    func testTwoFirstEncryptionsAtOnceShareOneKey() async throws {
+        let slow = SlowKeys()
+        model.encryptionKeys = slow
+        try Data().write(to: root.appendingPathComponent("Work/.encrypted"))
+        let model: AppModel = self.model
+        async let one = model.create(title: "One", in: "Work")
+        async let two = model.create(title: "Two", in: "Work")
+        let made = await [one, two]
+        XCTAssertEqual(made, [NoteID(relativePath: "Work/One.md.age"), NoteID(relativePath: "Work/Two.md.age")])
+        XCTAssertEqual(slow.makes, 1)
+        for path in ["Work/One.md.age", "Work/Two.md.age"] {
+            let file = try Data(contentsOf: root.appendingPathComponent(path))
+            XCTAssertNoThrow(try Age.decrypt(file, with: slow.keys), "\(path) opens with the key the store kept")
+        }
+    }
+
     func testTheNoteMenuEncryptsAFolder() throws {
         let note = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Note" }?.submenu)
         XCTAssertEqual(note.items.first { $0.action == #selector(AppDelegate.encryptFolder(_:)) }?.title, "Encrypt Folder…")

@@ -74,6 +74,16 @@ final class EncryptionKeysTests: XCTestCase {
         XCTAssertEqual(found.map(\.encoded), [own.encoded, other.encoded])
     }
 
+    /// M42-P1-1: a second `make` keeps the key the item already holds, after the prompt.
+    func testMakingAKeyWhenOneIsKeptGivesTheKeptOne() async throws {
+        let fake = Fake()
+        let first = try await store(fake).make()
+        let second = try await store(fake).make()
+        XCTAssertEqual(second.encoded, first.encoded)
+        XCTAssertEqual(fake.item, Data((first.encoded + "\n").utf8))
+        XCTAssertEqual(fake.reasons, ["open your encrypted notes"], "handing out a kept key asks first")
+    }
+
     func testAKeyFileReadsAsAgeKeygenWritesIt() throws {
         let one = Age.Identity.generate()
         let two = Age.Identity.generate()
