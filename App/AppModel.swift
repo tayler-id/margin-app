@@ -844,8 +844,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// the Keychain (M42.31).
     var encryptionKeys: any EncryptionKeyStore = AppModel.testRoot == nil ? KeychainEncryptionKeys() : MemoryEncryptionKeys()
 
-    /// The key once it unlocked, for the rest of the session (D60).
-    private var unlockedKey: Age.Identity?
+    /// The keys once they unlocked, this Mac's own first, until Lock Encrypted Notes (D60).
+    private var unlockedKeys: [Age.Identity]?
 
     /// What an encrypted note held when Margin last read or wrote it, since each encryption gives
     /// new bytes and only the plaintext says whether a save changed anything.
@@ -858,26 +858,26 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     static let encryptedRefusal = "This note is encrypted, so it stays out of AI."
 
-    private func unlock() async throws -> Age.Identity {
-        if let unlockedKey { return unlockedKey }
-        guard let key = try await encryptionKeys.identity() else { throw EncryptionKeyMissing() }
-        unlockedKey = key
-        return key
+    private func unlock() async throws -> [Age.Identity] {
+        if let unlockedKeys { return unlockedKeys }
+        let keys = try await encryptionKeys.identities()
+        guard !keys.isEmpty else { throw EncryptionKeyMissing() }
+        unlockedKeys = keys
+        return keys
     }
 
-    /// The key to encrypt with, made the first time this Mac encrypts a note.
+    /// The key to encrypt with, this Mac's own, made the first time this Mac encrypts a note.
     private func keyForEncrypting() async throws -> Age.Identity {
-        if let unlockedKey { return unlockedKey }
-        var key = try await encryptionKeys.identity()
-        if key == nil { key = try await encryptionKeys.make() }
-        guard let key else { throw EncryptionKeyMissing() }
-        unlockedKey = key
-        return key
+        if let own = unlockedKeys?.first { return own }
+        var keys = try await encryptionKeys.identities()
+        if keys.isEmpty { keys = [try await encryptionKeys.make()] }
+        unlockedKeys = keys
+        return keys[0]
     }
 
     private func unsealedNote(_ id: NoteID, in store: NoteStore) async throws -> LoadedNote {
         let sealed = try await store.readEncrypted(id)
-        let decoded = TextCodec.decode(try Age.decrypt(sealed.data, with: [try await unlock()]))
+        let decoded = TextCodec.decode(try Age.decrypt(sealed.data, with: try await unlock()))
         unsealed[id] = Unsealed(text: decoded.text, shape: decoded.shape)
         return LoadedNote(meta: sealed.meta, text: decoded.text, shape: decoded.shape, diskDigest: sealed.digest, readOnlyReason: decoded.readOnlyReason)
     }
@@ -892,7 +892,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard id.isEncrypted else { return try await store.write(id, text: text, version: version, at: now()) }
         let last = unsealed[id]
         if let last, text.utf8.elementsEqual(last.text.utf8) { return try await store.writeEncrypted(id, sealed: nil, version: version, at: now()) }
-        guard let recipient = try await unlock().recipient else { throw EncryptionKeyMissing() }
+        guard let recipient = try await keyForEncrypting().recipient else { throw EncryptionKeyMissing() }
         let shape = last?.shape ?? TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: true)
         let outcome = try await store.writeEncrypted(id, sealed: Age.encrypt(TextCodec.encode(text, as: shape), to: recipient), version: version, at: now())
         if case .written = outcome { unsealed[id] = Unsealed(text: text, shape: shape) }
@@ -972,6 +972,95 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return sealedID
     }
 
+    /// Whether the keys are unlocked, which Lock Encrypted Notes undoes.
+    var encryptedNotesUnlocked: Bool { unlockedKeys != nil }
+
+    /// Export Encryption Key… (M42.5): this Mac's keys as an age identity file only its owner can
+    /// read, after Touch ID or the password, so another Mac opens the same notes.
+    func exportEncryptionKey(to file: URL) async {
+        let keys: [Age.Identity]
+        do {
+            keys = try await unlock()
+        } catch is EncryptionKeyMissing {
+            await notify("This Mac has no key for encrypted notes yet. Encrypt a note to make one.")
+            return
+        } catch {
+            await notify((error as? CocoaError)?.code == .userCancelled ? "Margin did not export the key, since it stayed locked." : "Margin could not export the key. \(error.localizedDescription)")
+            return
+        }
+        do {
+            try Self.writePrivately(Data(AgeKeyFile.text(for: keys, exported: now()).utf8), to: file)
+        } catch {
+            log.error("could not export the key: \(String(describing: error), privacy: .public)")
+            await notify("Margin could not export the key. \(error.localizedDescription)")
+            return
+        }
+        log.notice("exported \(keys.count) keys for encrypted notes")
+        await notify("Exported \(keys.count == 1 ? "the key" : "\(keys.count) keys") to \(file.lastPathComponent). Anyone with that file can read your encrypted notes.")
+    }
+
+    /// Writes `data` beside `file` as a file only its owner can read, then swaps it in, so the key
+    /// never sits on disk where another user could read it.
+    private static func writePrivately(_ data: Data, to file: URL) throws {
+        let temporary = file.deletingLastPathComponent().appendingPathComponent(".\(file.lastPathComponent).margin-\(UUID().uuidString)")
+        guard FileManager.default.createFile(atPath: temporary.path, contents: data, attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: file.path]) }
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        if FileManager.default.fileExists(atPath: file.path) {
+            _ = try FileManager.default.replaceItemAt(file, withItemAt: temporary)
+        } else {
+            try FileManager.default.moveItem(at: temporary, to: file)
+        }
+    }
+
+    /// Import Encryption Key… (M42.5): the keys an age identity file holds join this Mac's, after
+    /// its own, so the notes encrypted for them open here and new notes stay encrypted for this Mac.
+    func importEncryptionKey(from file: URL) async {
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else {
+            await notify("Margin could not read \(file.lastPathComponent).")
+            return
+        }
+        let found = AgeKeyFile.identities(in: text)
+        guard !found.isEmpty else {
+            await notify("That file holds no age key, such as a line that starts AGE-SECRET-KEY-1.")
+            return
+        }
+        do {
+            let here = try await encryptionKeys.identities()
+            let new = found.filter { key in !here.contains { $0.encoded == key.encoded } }
+            guard !new.isEmpty else {
+                await notify(found.count == 1 ? "This Mac already has that key." : "This Mac already has those keys.")
+                return
+            }
+            try await encryptionKeys.add(new)
+            unlockedKeys = here + new
+            log.notice("imported \(new.count) keys for encrypted notes")
+            await notify(new.count == 1 ? "Imported 1 key. Notes encrypted for it open on this Mac now." : "Imported \(new.count) keys. Notes encrypted for them open on this Mac now.")
+        } catch {
+            await notify((error as? CocoaError)?.code == .userCancelled ? "Margin did not import the key, since this Mac's key stayed locked." : "Margin could not import the key. \(error.localizedDescription)")
+        }
+    }
+
+    /// Lock Encrypted Notes (D60), and the Mac sleeping or locking its screen: the open encrypted note
+    /// is saved and closed, and the keys and every plaintext Margin kept are forgotten until Touch ID or
+    /// the password unlocks them again.
+    func lockEncryptedNotes() async {
+        if let id = openNote, id.isEncrypted {
+            if await flush()?.outcome == .failed {
+                await notify("Margin could not save \"\(Self.title(of: id))\", so it kept the note open and its key unlocked.")
+                return
+            }
+            if let left = try? await requestClose(id) {
+                _ = await save(Save(id: left.id, epoch: left.epoch, version: left.version, text: left.text, authorship: left.authorship))
+            }
+            openNote = nil
+            movedFrom = nil
+            epoch += 1
+        }
+        unlockedKeys = nil
+        unsealed = [:]
+        log.notice("locked encrypted notes")
+    }
+
     /// The folder `id` sits in, as a path from the root.
     private static func folder(of id: NoteID) -> String {
         (id.relativePath as NSString).deletingLastPathComponent
@@ -1038,7 +1127,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// sealed as soon as it is listed while the key is unlocked. With the key locked it waits for its
     /// open, which asks, so no event puts a prompt on screen (M42.4).
     private func sealArrivals(in store: NoteStore) async {
-        guard unlockedKey != nil, !sealingArrivals else { return }
+        guard unlockedKeys != nil, !sealingArrivals else { return }
         var encrypted: [String: Bool] = [:]
         let waiting = notes.filter { meta in
             guard !meta.isPlaceholder, !meta.id.isEncrypted else { return false }
@@ -3794,7 +3883,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             var opened: Unsealed?
             if id.isEncrypted {
                 // Not adopted, so the next save keeps the version this key cannot open as a conflict copy.
-                guard let key = try? await unlock(), let plain = try? Age.decrypt(external.data, with: [key]) else {
+                guard let keys = try? await unlock(), let plain = try? Age.decrypt(external.data, with: keys) else {
                     await notify("\"\(Self.title(of: id))\" changed on disk, and this Mac's key does not open the new version.")
                     return
                 }
@@ -4172,7 +4261,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard var data = try? Data(contentsOf: url) else { return NotePeek(problem: "Margin could not read that snapshot.") }
         // A snapshot of an encrypted note is its age file (D61), and the open note unlocked the key.
         if request.id.isEncrypted {
-            guard let unlockedKey, let plain = try? Age.decrypt(data, with: [unlockedKey]) else { return NotePeek(problem: "This Mac's key does not open that snapshot.") }
+            guard let unlockedKeys, let plain = try? Age.decrypt(data, with: unlockedKeys) else { return NotePeek(problem: "This Mac's key does not open that snapshot.") }
             data = plain
         }
         let decoded = TextCodec.decode(data)

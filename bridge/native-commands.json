@@ -321,6 +321,33 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.lockEncryptedNotes",
+    "place" : "panel",
+    "title" : "Lock Encrypted Notes"
+  },
+  {
+    "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.exportEncryptionKey",
+    "place" : "panel",
+    "title" : "Export Encryption Key…"
+  },
+  {
+    "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.importEncryptionKey",
+    "place" : "panel",
+    "title" : "Import Encryption Key…"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "Enter",
         "mods" : [

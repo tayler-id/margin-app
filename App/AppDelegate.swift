@@ -151,6 +151,7 @@ import OSLog
         startAgents()
         startDatabases()
         startHotkey()
+        lockEncryptedNotesWithTheMac()
         // Runs a quit left going end, and their folders go. A test or isolated run leaves another Margin's runs alone.
         if !isolated { Task.detached { CodeRunner.sweepLeftovers(in: FileManager.default.temporaryDirectory) } }
         let statusMenu = StatusMenu.make(target: self)
@@ -1097,6 +1098,48 @@ import OSLog
         }
     }
 
+    @objc func lockEncryptedNotes(_ sender: Any?) {
+        Task { await model.lockEncryptedNotes() }
+    }
+
+    /// Export Encryption Key… says what the file gives before it asks where to put it (D60).
+    @objc func exportEncryptionKey(_ sender: Any?) {
+        let alert = NSAlert()
+        alert.messageText = "Export the key for encrypted notes?"
+        alert.informativeText = "Anyone with the file can read every note encrypted with this key. Keep it somewhere only you can open, such as a password manager, and import it on your other Mac."
+        alert.addButton(withTitle: "Export…")
+        alert.addButton(withTitle: "Cancel")
+        Task {
+            guard await alert.answer(over: panel.panel) == .alertFirstButtonReturn else { return }
+            let save = NSSavePanel()
+            save.nameFieldStringValue = "Margin key.txt"
+            save.message = "Margin writes the key as an age identity file, which the age tool reads too."
+            guard await save.beginSheetModal(for: panel.panel) == .OK, let file = save.url else { return }
+            await model.exportEncryptionKey(to: file)
+        }
+    }
+
+    @objc func importEncryptionKey(_ sender: Any?) {
+        let open = NSOpenPanel()
+        open.canChooseDirectories = false
+        open.allowsMultipleSelection = false
+        open.message = "Choose an age identity file, such as one Export Encryption Key… wrote on another Mac."
+        Task {
+            guard await open.beginSheetModal(for: panel.panel) == .OK, let file = open.url else { return }
+            await model.importEncryptionKey(from: file)
+        }
+    }
+
+    /// The keys lock when the Mac sleeps or its screen locks (D60).
+    private func lockEncryptedNotesWithTheMac() {
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lockEncryptedNotes(nil) }
+        }
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lockEncryptedNotes(nil) }
+        }
+    }
+
     @objc func decryptNote(_ sender: Any?) {
         Task { await model.decryptOpenNote() }
     }
@@ -1553,6 +1596,7 @@ extension AppDelegate: NSMenuItemValidation {
         if menuItem.action == #selector(encryptNote(_:)) { return model.openNote.map { !$0.isEncrypted } == true }
         if menuItem.action == #selector(decryptNote(_:)) { return model.openNote?.isEncrypted == true }
         if menuItem.action == #selector(encryptFolder(_:)) { return model.folderToEncrypt != nil }
+        if menuItem.action == #selector(lockEncryptedNotes(_:)) { return model.encryptedNotesUnlocked }
         if menuItem.action == #selector(togglePinNote(_:)) {
             let id = list.selectedNote ?? model.openNote
             menuItem.title = id.map(model.pinned.contains) == true ? "Unpin Note" : "Pin Note"

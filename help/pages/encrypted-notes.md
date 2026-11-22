@@ -41,9 +41,25 @@ To stop encrypting new notes in a folder, delete its `.encrypted` file in Finder
 
 ## Open an encrypted note
 
-Choose it in the list as you would any note. The first time in a session, Margin asks for Touch ID or your password. It keeps the key unlocked until Margin quits, so the next encrypted note opens without asking.
+Choose it in the list as you would any note. The first time in a session, Margin asks for Touch ID or your password. It keeps the key unlocked until you lock it, the Mac sleeps or locks its screen, or Margin quits, so the next encrypted note opens without asking.
 
 If the key stays locked, or this Mac has no key, or the note was encrypted with another key, the note stays closed and Margin says which.
+
+## Lock encrypted notes
+
+Choose Note > Lock Encrypted Notes. Margin saves the open encrypted note, closes it, and forgets the key and every decrypted word it held. The next encrypted note you open asks for Touch ID or your password again. Margin does the same when the Mac sleeps or locks its screen.
+
+## Use your key on another Mac
+
+Each Mac makes its own key the first time it encrypts a note. To open the same notes on a second Mac, move the key there:
+
+1. On the first Mac, choose Note > Export Encryption Key…, read the warning, choose Export…, and save the file. If the key is locked, Margin asks for Touch ID or your password first.
+2. Move the file to the other Mac somewhere only you can open, such as a password manager or AirDrop.
+3. On the other Mac, choose Note > Import Encryption Key… and choose the file.
+
+The file is an age identity file, which the `age` tool reads as well: `age -d -i "Margin key.txt" Plan.md.age`. Anyone with it can read every note encrypted with that key, so delete the copy you moved once it is imported.
+
+Import the key before the other Mac encrypts a note of its own, and it becomes that Mac's key, so both Macs encrypt new notes for the same key. If the other Mac already made a key, the imported one joins it: notes encrypted for either open there, its new notes are encrypted for its own key, and the first Mac needs that key imported too before it opens them.
 
 ## Decrypt a note
 
@@ -72,7 +88,7 @@ If the new version was encrypted with a key this Mac does not have, Margin says 
 ## Good to know
 
 - Margin's hourly [backups](safety.md#backups), Time Machine and any sync service keep the copies they made before you encrypted the note. Encrypting a note does not reach into them.
-- The key stays on this Mac. iCloud Keychain does not sync the login keychain.
+- The key stays on this Mac until you export it. iCloud Keychain does not sync the login keychain.
 
 ## See also
 
