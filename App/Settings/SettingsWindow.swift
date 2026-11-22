@@ -510,6 +510,8 @@ import SwiftUI
     private(set) var launchAtLogin = false
     /// Why launch at login could not change.
     var launchAtLoginProblem: String?
+    /// Why the panel's hotkey was refused, when a workspace has it (M34.4).
+    var hotkeyProblem: String?
     @ObservationIgnored var onLaunchAtLoginChange: (Bool) -> Void = { _ in }
 
     func setLaunchAtLogin(_ on: Bool) {
@@ -581,6 +583,13 @@ import SwiftUI
     private(set) var workspaces: [WorkspaceRow] = []
     @ObservationIgnored var onRenameWorkspace: (String, String) -> Void = { _, _ in }
     @ObservationIgnored var onRemoveWorkspace: (String) -> Void = { _ in }
+    /// Why the last workspace hotkey was refused (M34.4).
+    private(set) var workspaceHotkeyProblem: String?
+    @ObservationIgnored var onWorkspaceHotkeyChange: (String, KeyboardShortcuts.Shortcut?) -> String? = { _, _ in nil }
+
+    func setWorkspaceHotkey(_ shortcut: KeyboardShortcuts.Shortcut?, for path: String) {
+        workspaceHotkeyProblem = onWorkspaceHotkeyChange(path, shortcut)
+    }
 
     func show(workspaces rows: [WorkspaceRow]) {
         workspaces = rows
@@ -807,6 +816,11 @@ struct SettingsView: View {
                     .accessibilityIdentifier("ShowInDock")
                 Toggle("Check for updates once a day", isOn: Binding(get: { model.checksDaily }, set: { model.setChecksDaily($0) }))
                     .accessibilityIdentifier("ChecksDaily")
+                if let problem = model.hotkeyProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.primary)
+                        .accessibilityIdentifier("HotkeyProblem")
+                }
                 if let problem = model.launchAtLoginProblem {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.primary)

@@ -37,6 +37,8 @@ The open workspace has a checkmark. Choosing another saves the open note, opens 
 
 Each folder keeps its own pins, layouts, snapshots, backups and search index, and its `.margin` rules. Settings such as the font and the AI provider are the same in every workspace.
 
+To jump straight to a workspace from any app, give it a hotkey in Settings, Shortcuts, under Workspaces. Pressing it brings Margin's window to the front in that workspace. Margin refuses a hotkey that the window's own hotkey or another workspace already has, and says which.
+
 To rename a workspace or take it off the list, open Settings, General. Remove leaves the folder and its notes where they are. A folder Margin cannot find, such as one on a drive that is not connected, shows Missing, and choosing it says so and keeps you where you are.
 
 To sync notes between Macs, choose a folder that a sync service already syncs, such as one in iCloud Drive. Margin has no sync service of its own.

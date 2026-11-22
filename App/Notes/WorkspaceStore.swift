@@ -1,4 +1,5 @@
 import Foundation
+import KeyboardShortcuts
 import OSLog
 
 /// A notes folder Margin remembers (M34, D45), by its path and a name that starts as the folder's.
@@ -7,6 +8,8 @@ struct Workspace: Codable, Equatable, Sendable {
     var name: String
     /// The note last open in the folder (M34.3), which a switch opens again.
     var lastNote: String?
+    /// The global hotkey that brings Margin forward in this workspace (M34.4).
+    var hotkey: KeyboardShortcuts.Shortcut?
 }
 
 /// A workspace as Settings and the menus show it.
@@ -15,6 +18,7 @@ struct WorkspaceRow: Equatable, Sendable {
     var name: String
     var missing: Bool
     var current: Bool
+    var hotkey: KeyboardShortcuts.Shortcut? = nil
 }
 
 /// Every folder chosen as the notes folder, newest first and each once. A normal run keeps them in
@@ -94,12 +98,37 @@ struct WorkspaceRow: Equatable, Sendable {
         return contents.workspaces.first { $0.path == path }?.lastNote.map(NoteID.init(relativePath:))
     }
 
+    /// Sets or clears the workspace's hotkey, and answers with why it refused one the panel's hotkey
+    /// or another workspace already has.
+    func setHotkey(_ shortcut: KeyboardShortcuts.Shortcut?, for path: String, panel: KeyboardShortcuts.Shortcut?) -> String? {
+        guard let index = contents.workspaces.firstIndex(where: { $0.path == path }) else { return "Margin has no workspace at \((path as NSString).abbreviatingWithTildeInPath)." }
+        if let shortcut {
+            if shortcut == panel { return "\(shortcut.description) already shows or hides Margin." }
+            if let other = opener(of: shortcut, besides: path) { return "\(shortcut.description) already opens \(other)." }
+        }
+        guard contents.workspaces[index].hotkey != shortcut else { return nil }
+        contents.workspaces[index].hotkey = shortcut
+        write()
+        return nil
+    }
+
+    /// Why the panel's hotkey may not be `shortcut`, when a workspace has it.
+    func panelRefusal(_ shortcut: KeyboardShortcuts.Shortcut?) -> String? {
+        guard let shortcut, let other = opener(of: shortcut) else { return nil }
+        return "\(shortcut.description) already opens \(other)."
+    }
+
+    /// The name of the workspace other than `path` whose hotkey is `shortcut`.
+    func opener(of shortcut: KeyboardShortcuts.Shortcut, besides path: String? = nil) -> String? {
+        contents.workspaces.first { $0.path != path && $0.hotkey == shortcut }?.name
+    }
+
     func rows(current: URL?) -> [WorkspaceRow] {
         let open = current.map(Self.path)
         return contents.workspaces.map { workspace in
             var directory: ObjCBool = false
             let present = FileManager.default.fileExists(atPath: workspace.path, isDirectory: &directory) && directory.boolValue
-            return WorkspaceRow(path: workspace.path, name: workspace.name, missing: !present, current: workspace.path == open)
+            return WorkspaceRow(path: workspace.path, name: workspace.name, missing: !present, current: workspace.path == open, hotkey: workspace.hotkey)
         }
     }
 

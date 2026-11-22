@@ -2,6 +2,7 @@ import AppKit
 import CryptoKit
 import Foundation
 import ImageIO
+import KeyboardShortcuts
 import OSLog
 
 private let log = Logger(subsystem: "com.tayler.margin", category: "model")
@@ -90,6 +91,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         } catch {
             return NotesFolderProblem.sentence(for: error, folder: URL(fileURLWithPath: path, isDirectory: true))
         }
+    }
+
+    /// Sets or clears a workspace's hotkey, refusing one the panel's hotkey or another workspace has (M34.4).
+    func setWorkspaceHotkey(_ shortcut: KeyboardShortcuts.Shortcut?, for path: String) -> String? {
+        workspaces.setHotkey(shortcut, for: path, panel: settings.hotkey)
     }
 
     /// Keeps the open folder, which would join the list again on the next launch.

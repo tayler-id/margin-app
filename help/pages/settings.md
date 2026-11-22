@@ -82,6 +82,8 @@ Naming conventions and column groups for SQL live in `.margin/schema.json` in yo
 
 The Shortcuts pane lists every command you can bind, by group, with a filter. Click a command's keys to record a new chord. See [Keyboard shortcuts](keyboard-shortcuts.md#change-a-shortcut).
 
+Workspaces comes first, with a hotkey recorder for each notes folder Margin remembers. A hotkey works from any app and brings Margin's window to the front in that workspace. See [Work in several folders](notes-folder.md#work-in-several-folders).
+
 ## Menus
 
 The Menus pane arranges two things:

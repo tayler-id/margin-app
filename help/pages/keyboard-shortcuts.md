@@ -16,6 +16,7 @@ A key that macOS's text system already uses inside a text view keeps its macOS m
 | Keys | Command |
 | --- | --- |
 | ⌃⌥N | Open Margin's window, or bring it to the front, from any app. [Change it in Settings](panel.md#change-the-global-shortcut). |
+| Your choice | Bring Margin's window to the front in one workspace, from any app. Set one for each workspace in Settings, Shortcuts. See [Work in several folders](notes-folder.md#work-in-several-folders). |
 
 ## Note
 

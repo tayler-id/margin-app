@@ -1,4 +1,5 @@
 import AppKit
+import KeyboardShortcuts
 import SwiftUI
 
 extension KeyChord {
@@ -140,6 +141,28 @@ struct ShortcutsPane: View {
             .padding(.bottom, 10)
             Divider()
             Form {
+                if !workspaces.isEmpty {
+                    Section {
+                        ForEach(workspaces, id: \.path) { row in
+                            LabeledContent(row.name) {
+                                KeyboardShortcuts.Recorder(shortcut: Binding(get: { row.hotkey }, set: { model.setWorkspaceHotkey($0, for: row.path) }))
+                                    .accessibilityLabel("Open \(row.name)")
+                                    .accessibilityIdentifier("WorkspaceHotkey-\(row.name)")
+                            }
+                        }
+                        if let problem = model.workspaceHotkeyProblem {
+                            Label(problem, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.primary)
+                                .accessibilityIdentifier("WorkspaceHotkeyProblem")
+                        }
+                    } header: {
+                        Text("Workspaces")
+                    } footer: {
+                        Text("Each works from any app, and brings Margin's window to the front in that workspace.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 if !warnings.isEmpty {
                     Section {
                         ForEach(warnings, id: \.self) { warning in
@@ -162,6 +185,12 @@ struct ShortcutsPane: View {
             .formStyle(.grouped)
         }
         .frame(height: 560)
+    }
+
+    /// The workspaces whose names hold the filter's text.
+    private var workspaces: [WorkspaceRow] {
+        let words = filter.trimmingCharacters(in: .whitespaces)
+        return words.isEmpty ? model.workspaces : model.workspaces.filter { $0.name.localizedCaseInsensitiveContains(words) }
     }
 
     private var warnings: [String] {

@@ -19,6 +19,8 @@ import OSLog
     /// The panel probe's hook, so Debug and Release share one status item click handler.
     private var willToggleFromStatusItem: (() -> Void)?
     private lazy var hotkey = Hotkey { [weak self] in self?.panel.show() }
+    /// Each workspace's hotkey, which brings the window forward in that workspace (M34.4).
+    private lazy var workspaceHotkeys = WorkspaceHotkeys { [weak self] path in self?.switchWorkspace(to: path, showing: true) }
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
     private(set) var statusMenu: NSMenu?
@@ -472,9 +474,10 @@ import OSLog
             settingsWindow.model.show(workspaces: model.workspaceRows)
             model.onResultsChanged?()
         }
-        settingsWindow.model.onRemoveWorkspace = { [model, settingsWindow] path in
+        settingsWindow.model.onRemoveWorkspace = { [weak self, model, settingsWindow] path in
             model.removeWorkspace(path)
             settingsWindow.model.show(workspaces: model.workspaceRows)
+            self?.workspaceHotkeys.listen(to: model.workspaceRows)
             model.onResultsChanged?()
         }
         list.onWorkspace = { [weak self] path in self?.switchWorkspace(to: path, showing: false) }
@@ -546,13 +549,26 @@ import OSLog
         settingsWindow.model.onShowInDockChange = { [weak self] on in self?.dock.set(on) }
         settingsWindow.model.onChecksDailyChange = { [weak self] on in self?.updates.checksDaily = on }
         settingsWindow.model.show(hotkey: settings.hotkey)
-        settingsWindow.model.onHotkeyChange = { [weak self] shortcut in
+        settingsWindow.model.onWorkspaceHotkeyChange = { [weak self, model, settingsWindow] path, shortcut in
+            let problem = model.setWorkspaceHotkey(shortcut, for: path)
+            settingsWindow.model.show(workspaces: model.workspaceRows)
+            self?.workspaceHotkeys.listen(to: model.workspaceRows)
+            return problem
+        }
+        settingsWindow.model.onHotkeyChange = { [weak self, model, settingsWindow] shortcut in
+            if let problem = model.workspaces.panelRefusal(shortcut) {
+                settingsWindow.model.show(hotkey: self?.settings.hotkey)
+                settingsWindow.model.hotkeyProblem = problem
+                return
+            }
+            settingsWindow.model.hotkeyProblem = nil
             self?.settings.hotkey = shortcut
             self?.hotkey.listen(to: shortcut)
             if self?.panel.emptyFolder != nil { self?.showEmptyFolder(true) }
         }
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         hotkey.listen(to: settings.hotkey)
+        workspaceHotkeys.listen(to: model.workspaceRows)
     }
 
     private func askForFolder(suggesting suggested: URL) {
