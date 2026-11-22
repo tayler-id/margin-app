@@ -196,12 +196,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let index = index
         let isDataless = isDataless
         let pages = LinkedPDFPages()
-        return { note, text in
+        return { note, text, rules in
             let folder = root.standardizedFileURL.resolvingSymlinksInPath().path
             var found: [SectionStore.Attachment] = []
             var seen = Set<String>()
             for (_, target) in await index.resolvedLinks(in: text, of: note) {
-                guard case .file(let path) = target, path.lowercased().hasSuffix(".pdf"), seen.insert(path).inserted else { continue }
+                // M50.F2: a PDF in a folder the rules exclude stays out, as a note there would.
+                guard case .file(let path) = target, path.lowercased().hasSuffix(".pdf"), seen.insert(path).inserted, rules.refusal(note: NoteID(relativePath: path), text: "") == nil else { continue }
                 let file = root.appendingPathComponent(path).standardizedFileURL
                 guard file.resolvingSymlinksInPath().path.hasPrefix(folder + "/"), !isDataless(file),
                       let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]), let size = values.fileSize else { continue }
@@ -1525,7 +1526,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let index = index
         return NotesRetrieval.Sources(
             sections: sections, semantic: settings.semanticSearch ? semantic : nil, notes: notes.filter { !$0.isPlaceholder }.map(\.id),
-            neighbourhood: { await index.neighbourhood(of: $0) }, properties: { await index.allProperties }
+            neighbourhood: { await index.neighbourhood(of: $0) }, properties: { await index.allProperties },
+            text: { [store] id in
+                guard let store else { return nil }
+                return (try? await store.peek(id))?.text
+            }
         )
     }
 
@@ -1585,18 +1590,24 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private func toolProperty(_ key: String, _ value: String) async -> [NoteID] {
         guard let sectionStore else { return [] }
         let wanted = value.lowercased()
-        let matching = await index.allProperties.filter { entry in
-            if key.lowercased() == "tags" { return entry.properties.tags.contains { $0.lowercased() == wanted } }
-            switch entry.properties.properties[key] {
+        let holds: (NoteProperties) -> Bool = { properties in
+            if key.lowercased() == "tags" { return properties.tags.contains { $0.lowercased() == wanted } }
+            switch properties.properties[key] {
             case .text(let text), .date(let text): return text.lowercased() == wanted
             case .number(let number): return String(number) == value || (number.rounded() == number && String(Int(number)) == value)
             case .bool(let flag): return String(flag) == wanted
             case .list(let values): return values.contains { if case .text(let text) = $0 { text.lowercased() == wanted } else { false } }
             case nil: return false
             }
-        }.map(\.note)
-        let held = await sectionStore.holds(matching)
-        return held.sorted { $0.relativePath < $1.relativePath }
+        }
+        // The index reads the whole text, so each match is read again without its protected passages (M50.F2).
+        let matching = await index.allProperties.filter { holds($0.properties) }.map(\.note)
+        let sources = retrievalSources(sectionStore)
+        var kept: [NoteID] = []
+        for note in await sectionStore.holds(matching) {
+            if let properties = await NotesRetrieval.open(note, from: sources), holds(properties) { kept.append(note) }
+        }
+        return kept.sorted { $0.relativePath < $1.relativePath }
     }
 
     /// "How many" answered from the index, among the notes AI may read (M50.8).

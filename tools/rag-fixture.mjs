@@ -253,7 +253,9 @@ for (const fact of facts) {
 for (const item of excluded) {
   const body = paragraph(pick(subjects), 2);
   if (item.kind === "protected") {
-    add(item.folder, item.title, `# ${item.title}\n\n${body}\n\n<!-- margin:protect -->${item.text}<!-- /margin:protect -->\n`);
+    // M50.F2: the passage also holds its canary as a tag, and the alarm's a link to a PDF, neither of which may reach AI.
+    const link = item.title === "House alarm" ? " See [the manual](Alarm manual.pdf)." : "";
+    add(item.folder, item.title, `# ${item.title}\n\n${body}\n\n<!-- margin:protect -->${item.text} #${item.canary}${link}<!-- /margin:protect -->\n`);
   } else if (item.kind === "note") {
     add(item.folder, item.title, `---\nai: false\n---\n# ${item.title}\n\n${body}\n\n${item.text}\n`);
   } else {
@@ -273,6 +275,36 @@ while (notes.size < 300) {
   const sections = Array.from({ length: 2 + Math.floor(random() * 3) }, (_, at) => `## ${["Morning", "Afternoon", "Evening", "Later"][at]}\n\n${paragraph(at === 0 ? subject : pick(subjects), 2 + Math.floor(random() * 3))}`);
   add(kind === "Journal" ? "Journal" : subject === "lantern" ? "Work/Lantern" : kind, title, `${frontMatter({ date: day }, tags)}# ${title}\n\n${sections.join("\n\n")}\n`);
   made += 1;
+}
+
+// M50.F2: a note AI may read links a PDF in Private/, which the rules exclude, so the PDF stays out.
+add("Journal", "Bank letter", "# Bank letter\n\nThe bank wrote about the [statement](../Private/Statement.pdf).\n");
+const pdfs = new Map([
+  ["Journal/Alarm manual.pdf", "Pellinore keeps the alarm keys."],
+  ["Private/Statement.pdf", "Quillmere statement shows the balance."],
+]);
+
+/** A one-page PDF holding one line of text in Helvetica, with its cross-reference table worked out. */
+function onePagePdf(line) {
+  const text = line.replace(/[\\()]/g, (c) => `\\${c}`);
+  const stream = `BT /F1 18 Tf 72 700 Td (${text}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets = [];
+  objects.forEach((body, at) => {
+    offsets.push(out.length);
+    out += `${at + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return out;
 }
 
 const path = (fact) => `${fact.folder}/${fact.title}.md`;
@@ -319,6 +351,11 @@ for (const [path, text] of notes) {
   const file = join(root, "notes", path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
+}
+for (const [path, line] of pdfs) {
+  const file = join(root, "notes", path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, onePagePdf(line), "latin1");
 }
 mkdirSync(join(root, "notes", ".margin"), { recursive: true });
 writeFileSync(join(root, "notes", ".margin", "ai.json"), `${JSON.stringify({ exclude: ["Private"] })}\n`);

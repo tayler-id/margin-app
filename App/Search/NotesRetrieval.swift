@@ -30,6 +30,15 @@ enum NotesRetrieval {
         var neighbourhood: @Sendable ([NoteID]) async -> [NoteID: Set<NoteID>] = { _ in [:] }
         /// Every note listed with its properties and tags, for the question's dates and values (M50.8).
         var properties: @Sendable () async -> [(note: NoteID, properties: NoteProperties)] = { [] }
+        /// A note's text as it is now. The index reads properties from the whole text, so a count reads
+        /// each candidate again without its protected passages (M50.F2).
+        var text: @Sendable (NoteID) async -> String? = { _ in nil }
+    }
+
+    /// A note's properties and tags from its text as it is now, its protected passages taken out.
+    static func open(_ note: NoteID, from sources: Sources) async -> NoteProperties? {
+        guard let text = await sources.text(note) else { return nil }
+        return NoteProperties.read(AskPassages.withoutProtected(text))
     }
 
     /// "How many" answered from the index: the notes AI may read that hold every word of the question
@@ -37,13 +46,20 @@ enum NotesRetrieval {
     static func count(_ question: String, from sources: Sources) async -> String? {
         let filters = QuestionFilters(question)
         guard filters.counts else { return nil }
-        let all = await sources.properties()
+        // The index finds the candidates, and each that AI may read is checked again from its text as it is now.
+        let candidates = await sources.properties().filter { entry in
+            !filters.values(in: entry.properties).isEmpty || (!filters.dates.isEmpty && QuestionFilters.date(of: entry.properties).map(filters.matches) == true)
+        }.map(\.note)
+        let allowed = await sources.sections.holds(candidates)
+        var all: [(note: NoteID, properties: NoteProperties)] = []
+        for note in candidates where allowed.contains(note) {
+            if let properties = await open(note, from: sources) { all.append((note, properties)) }
+        }
         let wanted = filters.words.filter { word in all.contains { filters.values(in: $0.properties).contains(word) } }
         guard !wanted.isEmpty || !filters.dates.isEmpty else { return nil }
-        let matching = all.filter { entry in
+        let held = all.filter { entry in
             Set(wanted).isSubset(of: filters.values(in: entry.properties)) && (filters.dates.isEmpty || QuestionFilters.date(of: entry.properties).map(filters.matches) == true)
         }.map(\.note)
-        let held = await sources.sections.holds(matching)
         let named = described(wanted, filters.dates)
         return "Counted from the index: \(held.count == 1 ? "1 note" : "\(held.count) notes") AI may read match \(named)."
     }

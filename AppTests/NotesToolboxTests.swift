@@ -151,4 +151,16 @@ final class NotesToolboxTests: XCTestCase {
         try write(".margin/ai.json", #"{"reads": {"rounds": 0}}"#)
         XCTAssertEqual(AIWorkspace.read(root: root).problem, ".margin/ai.json needs reads to give rounds and words as whole numbers above 0.")
     }
+
+    // M50.F2: a tag inside a protected passage is no tag AI may see.
+    func testATagInsideAProtectedPassageIsNoTagAIMaySee() async throws {
+        try write("Lease.md", "# Lease\n\nThe boathouse lease.\n<!-- margin:protect -->The insurer is Wexmoor. #wexmoor<!-- /margin:protect -->\n")
+        let model = try await model()
+        let made = await model.notesToolbox()
+        let box = try XCTUnwrap(made).box
+        let found = await call(box, "find_by_property", #"{"key":"tags","value":"wexmoor"}"#)
+        XCTAssertEqual(found, "No note AI may read has tags: wexmoor.")
+        let counted = await model.chatCount("How many notes are tagged wexmoor?")
+        XCTAssertNil(counted)
+    }
 }

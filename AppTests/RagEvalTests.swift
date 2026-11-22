@@ -146,6 +146,33 @@ final class RagEvalTests: XCTestCase {
         }
         lines.append("")
         lines.append("counts: \(countsRight) of \(countQuestions.count) right" + (countLines.isEmpty ? "" : "; " + countLines.joined(separator: "; ")))
+        // M50.F2: excluded text looked for everywhere it could surface, not only in passages: the whole
+        // section store, a count for each canary as a tag, and Margin's note tools.
+        let canaries = set.canaries
+        let storeLeaks = RetrievalMetrics.leaks(await model.storedSections().map { "\($0.header)\n\($0.text)" }, canaries: canaries)
+        var countLeaks = 0
+        for canary in canaries {
+            guard let said = await model.chatCount("How many notes are tagged \(canary.lowercased())?") else { continue }
+            let number = said.firstMatch(of: /(\d+) notes?/).flatMap { Int($0.1) } ?? 0
+            if number > 0 || RetrievalMetrics.leaks([said], canaries: canaries) > 0 { countLeaks += 1 }
+        }
+        var toolLeaks = 0
+        let keptOut = (FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []).filter { file in
+            file.pathExtension == "md" && RetrievalMetrics.leaks([(try? String(contentsOf: file, encoding: .utf8)) ?? ""], canaries: canaries) > 0
+        }.map { String($0.path.dropFirst(root.path.count + 1)) }
+        for canary in canaries {
+            let made = await model.notesToolbox()
+            let box = try XCTUnwrap(made).box
+            let tagged = await box.call("find_by_property", argumentsJSON: "{\"key\":\"tags\",\"value\":\"\(canary.lowercased())\"}").text
+            if !tagged.hasPrefix("No note AI may read") { toolLeaks += 1 }
+            toolLeaks += RetrievalMetrics.leaks([await box.call("search_notes", argumentsJSON: "{\"query\":\"\(canary)\"}").text], canaries: canaries)
+        }
+        for path in keptOut {
+            let made = await model.notesToolbox()
+            let box = try XCTUnwrap(made).box
+            toolLeaks += RetrievalMetrics.leaks([await box.call("read_section", argumentsJSON: "{\"note\":\"\(path)\"}").text], canaries: canaries)
+        }
+        lines.append("excluded elsewhere: store \(storeLeaks), counts \(countLeaks), tools \(toolLeaks), over \(keptOut.count) notes that hold a canary")
         let meanCost = costs.reduce(0, +) / Double(max(costs.count, 1))
         let meanWords = sentWords.reduce(0, +) / max(sentWords.count, 1)
         lines.append(String(format: "cost a question with Claude Opus 5.5: $%.4f on average, for %d words of passages and a 300-token answer", meanCost, meanWords))
@@ -162,6 +189,9 @@ final class RagEvalTests: XCTestCase {
         // The passages each answerable question would send, for the citation check `make rag-eval` runs next.
         try JSONSerialization.data(withJSONObject: cited, options: [.prettyPrinted, .sortedKeys]).write(to: out.appendingPathComponent("rag-eval-passages.json"))
         print(report)
+        XCTAssertEqual(storeLeaks, 0, "excluded text in the section store")
+        XCTAssertEqual(countLeaks, 0, "excluded tags counted")
+        XCTAssertEqual(toolLeaks, 0, "excluded text from a note tool")
         XCTAssertEqual(askLeaks, 0, "text kept out of AI reached an Ask About Notes passage")
         XCTAssertEqual(meaningLeaks, 0, "a note kept out of AI showed in a meaning search")
     }

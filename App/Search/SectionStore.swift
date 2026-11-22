@@ -39,8 +39,9 @@ actor SectionStore {
         let stamp: String
     }
 
-    /// The pages of the PDFs a note links, read off the actor for a note the rules let in.
-    typealias Attachments = @Sendable (NoteID, String) async -> [Attachment]
+    /// The pages of the PDFs a note links, read off the actor for a note the rules let in, from its
+    /// text with protected passages taken out, under the folder's rules.
+    typealias Attachments = @Sendable (NoteID, String, AIWorkspace) async -> [Attachment]
 
     /// A note cut into what the store keeps, or nothing when the rules keep it out.
     private struct Cut: Sendable {
@@ -92,7 +93,7 @@ actor SectionStore {
     /// and empties the log.
     private var purged = false
 
-    init(file: URL, attachments: @escaping Attachments = { _, _ in [] }) throws {
+    init(file: URL, attachments: @escaping Attachments = { _, _, _ in [] }) throws {
         self.attachments = attachments
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         var opened: OpaquePointer?
@@ -213,7 +214,7 @@ actor SectionStore {
 
     /// The note's linked PDFs' pages, read only for a note the rules let in.
     private static func pages(_ note: NoteID, text: String, rules: AIWorkspace, from attachments: Attachments) async -> [Attachment] {
-        rules.refusal(note: note, text: text) == nil ? await attachments(note, text) : []
+        rules.refusal(note: note, text: text) == nil ? await attachments(note, AskPassages.withoutProtected(text), rules) : []
     }
 
     private func begin() {

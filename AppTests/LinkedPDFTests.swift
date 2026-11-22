@@ -113,12 +113,32 @@ final class LinkedPDFTests: XCTestCase {
             var all: [String] { lock.withLock { notes } }
         }
         let asked = Asked()
-        let store = try SectionStore(file: retrieval.appendingPathComponent("asked.sqlite")) { note, _ in
+        let store = try SectionStore(file: retrieval.appendingPathComponent("asked.sqlite")) { note, _, _ in
             asked.add(note.relativePath)
             return []
         }
         let texts = ["Secret.md": "---\nai: false\n---\n![[Private.pdf]]\n", "Harbour.md": "![[Report.pdf]]\n"]
         await store.fill(texts.keys.sorted().map(NoteID.init(relativePath:)), rules: AIWorkspace()) { texts[$0.relativePath] }
         XCTAssertEqual(asked.all, ["Harbour.md"])
+    }
+
+    // M50.F2: a link inside a protected passage, and a PDF in a folder the rules exclude, are not read.
+    func testAPDFLinkedFromInsideAProtectedPassageIsNotRead() async throws {
+        try write("Alarm.md", "# Alarm\n\nThe alarm.\n<!-- margin:protect -->See [the manual](Manual.pdf).<!-- /margin:protect -->\n")
+        try pdf("Manual.pdf", ["Pellinore keeps the alarm keys."])
+        let model = try await model()
+        let stored = await model.storedSections().map(\.text).joined()
+        XCTAssertFalse(stored.contains("Pellinore"), stored)
+    }
+
+    func testAPDFInAFolderTheRulesExcludeIsNotRead() async throws {
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Private"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent(".margin"), withIntermediateDirectories: true)
+        try write(".margin/ai.json", #"{"exclude": ["Private"]}"#)
+        try write("Letter.md", "# Letter\n\nSee [the statement](Private/Statement.pdf).\n")
+        try pdf("Private/Statement.pdf", ["Quillmere holds the balance."])
+        let model = try await model()
+        let stored = await model.storedSections().map(\.text).joined()
+        XCTAssertFalse(stored.contains("Quillmere"), stored)
     }
 }
