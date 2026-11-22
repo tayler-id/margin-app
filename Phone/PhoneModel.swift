@@ -13,9 +13,19 @@ final class PhoneModel {
     private var scoped: URL?
     private(set) var shown: [NoteMeta] = []
     private(set) var folderName: String?
+    /// A line for the user, such as that a note is still downloading from iCloud.
+    private(set) var notice: String?
+    /// Counts the folder's changes, so a screen waiting on a download tries again when one arrives.
+    private(set) var revision = 0
+    private let makeStore: (URL) -> NoteStore
+    private var presenter: FolderPresenter?
+    /// The editor a note was last shown in, told when another device changes that note.
+    private weak var editor: PhoneEditor?
+    private var query = ""
 
-    init(access: FolderAccess) {
+    init(access: FolderAccess, makeStore: @escaping (URL) -> NoteStore = { NoteStore(root: $0) }) {
         self.access = access
+        self.makeStore = makeStore
     }
 
     /// Opens the folder kept from an earlier launch, if any. A Debug build launched with
@@ -38,22 +48,67 @@ final class PhoneModel {
     }
 
     func open(_ folder: URL) async throws {
+        if let presenter { NSFileCoordinator.removeFilePresenter(presenter) }
+        presenter = nil
         scoped?.stopAccessingSecurityScopedResource()
         // A folder from the picker reads only inside its security scope. A folder the app owns needs none.
         scoped = folder.startAccessingSecurityScopedResource() ? folder : nil
-        let store = NoteStore(root: folder)
+        let store = makeStore(folder)
         let metas = try await store.scan()
         await index.build(root: folder, notes: metas)
         self.store = store
         all = metas.sorted { $0.modified != $1.modified ? $0.modified > $1.modified : $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         shown = all
         folderName = folder.lastPathComponent
+        let presenter = FolderPresenter(folder: folder) { [weak self] url in
+            Task { @MainActor in await self?.changed(url) }
+        }
+        NSFileCoordinator.addFilePresenter(presenter)
+        self.presenter = presenter
     }
 
-    /// Opens a listed note in the editor page.
-    func show(_ note: NoteMeta, in editor: PhoneEditor) async throws {
+    /// A file in the folder changed, here or on another device: the list and the index follow it, and
+    /// the open note takes an outside edit.
+    private func changed(_ url: URL) async {
         guard let store else { return }
-        try await editor.open(note.id, in: store)
+        defer { revision += 1 }
+        let changes = await store.changes(at: [url.path])
+        for note in changes.updated {
+            await index.update(note.meta, text: note.text)
+            keep(note.meta)
+        }
+        changes.waiting.forEach(keep)
+        for path in changes.gone {
+            let id = NoteID(relativePath: path)
+            await index.remove(id)
+            all.removeAll { $0.id == id }
+        }
+        all.sort { $0.modified != $1.modified ? $0.modified > $1.modified : $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        await search(query)
+        if let editor, let open = editor.openNote, changes.updated.contains(where: { $0.meta.id == open }) {
+            await editor.outsideChange()
+        }
+    }
+
+    private func keep(_ meta: NoteMeta) {
+        all.removeAll { $0.id == meta.id }
+        all.append(meta)
+    }
+
+    /// Opens a listed note in the editor page, and says whether it opened.
+    @discardableResult
+    func show(_ note: NoteMeta, in editor: PhoneEditor) async throws -> Bool {
+        guard let store else { return false }
+        self.editor = editor
+        do {
+            try await editor.open(note.id, in: store)
+        } catch is NotDownloaded {
+            // The store asked iCloud for it, and the folder presenter hears it arrive.
+            notice = "\(note.title) is downloading from iCloud. It opens when it arrives."
+            return false
+        }
+        notice = nil
+        return true
     }
 
     #if DEBUG
@@ -65,6 +120,7 @@ final class PhoneModel {
 
     /// Filters the list through the index, or shows every note for an empty search.
     func search(_ text: String) async {
+        query = text
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
             shown = all
             return

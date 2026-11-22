@@ -14,6 +14,9 @@ struct NoteScreen: View {
     let note: NoteMeta
     let model: PhoneModel
     let editor: PhoneEditor
+    @State private var opened = false
+    /// Why the note has not opened, such as that iCloud is still sending it.
+    @State private var waiting: String?
 
     var body: some View {
         EditorView(host: editor.host)
@@ -30,7 +33,22 @@ struct NoteScreen: View {
                     Button("Link", systemImage: "link") { run(.link) }
                 }
             }
-            .task { try? await model.show(note, in: editor) }
+            .overlay {
+                if let waiting {
+                    ContentUnavailableView("Downloading", systemImage: "icloud.and.arrow.down", description: Text(waiting))
+                        .background(.background)
+                }
+            }
+            // Tries again at each change in the folder until the note has arrived and opened.
+            .task(id: model.revision) {
+                guard !opened else { return }
+                if (try? await model.show(note, in: editor)) == true {
+                    opened = true
+                    waiting = nil
+                } else {
+                    waiting = model.notice
+                }
+            }
             .onDisappear { Task { _ = await editor.flush() } }
     }
 

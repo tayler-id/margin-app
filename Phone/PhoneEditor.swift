@@ -21,6 +21,8 @@ final class PhoneEditor {
     let host: EditorHost
     private var store: NoteStore?
     private(set) var openNote: NoteID?
+    /// How many outside edits of the open note reached the page.
+    private(set) var outsideChanges = 0
     /// Counts openings, so a save from an earlier opening of the same note is dropped.
     private var epoch = 0
 
@@ -63,6 +65,25 @@ final class PhoneEditor {
             }
         } catch {
             return SaveResult(outcome: .failed, reason: error.localizedDescription)
+        }
+    }
+
+    /// Another device changed the open note. As the Mac does, the page takes the outside text when it
+    /// holds nothing unsaved, and the store adopts it. Otherwise the outside text goes to a conflict copy
+    /// and the page's text is saved. The phone's own save reads as no change.
+    func outsideChange() async {
+        guard let store, let id = openNote else { return }
+        let opening = epoch
+        guard let external = try? await store.readOutsideEdit(id), openNote == id, epoch == opening else { return }
+        guard let reply = try? await host.send(.applyExternalText(ApplyExternalText(id: id, text: external.text))),
+              let data = try? JSONSerialization.data(withJSONObject: reply),
+              let result = try? JSONDecoder().decode(ApplyResult.self, from: data), openNote == id, epoch == opening else { return }
+        if result.applied {
+            await store.adopt(external, for: id)
+            outsideChanges += 1
+        } else if result.reason == .unsaved {
+            _ = try? await store.keep(external, of: id, at: Date())
+            _ = await flush()
         }
     }
 
