@@ -1,0 +1,180 @@
+import Darwin
+import XCTest
+@testable import Margin
+
+/// M35.2: a block runs in the Mac's own interpreter under sandbox-exec, with no network and writes
+/// only in a temporary folder of its own.
+final class CodeRunnerTests: XCTestCase {
+    private var base: URL!
+
+    override func setUp() async throws {
+        base = FileManager.default.temporaryDirectory.appendingPathComponent("CodeRunnerTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: base)
+    }
+
+    private func runner(limit: Duration = .seconds(30), cap: Int = CodeRunner.cap) -> CodeRunner {
+        CodeRunner(limit: limit, cap: cap, base: base)
+    }
+
+    func testABlockRunsInEachLanguage() async throws {
+        let runner = runner()
+        let python = try await runner.run("print(6 * 7)", in: .python, run: 1)
+        XCTAssertEqual([python.stdout, python.stderr], ["42\n", ""])
+        XCTAssertEqual(python.status, 0)
+        let javascript = try await runner.run("print(6 * 7, typeof fetch)", in: .javascript, run: 2)
+        XCTAssertEqual(javascript.stdout, "42 undefined\n", "jsc, which has no fetch")
+        let zsh = try await runner.run("echo $((6 * 7)) $ZSH_NAME", in: .zsh, run: 3)
+        XCTAssertEqual(zsh.stdout, "42 zsh\n")
+        let bash = try await runner.run("echo $((6 * 7)) ${BASH_VERSION%%.*}", in: .bash, run: 4)
+        XCTAssertEqual(bash.stdout, "42 3\n", "macOS's own bash")
+        let swift = try await runner.run("print(6 * 7)", in: .swift, run: 5)
+        XCTAssertEqual([swift.stdout, swift.stderr], ["42\n", ""])
+    }
+
+    func testStandardErrorAndTheExitStatusComeBack() async throws {
+        let out = try await runner().run("import sys\nsys.stderr.write('bad\\n')\nsys.exit(3)", in: .python, run: 1)
+        XCTAssertEqual(out, CodeOutput(stdout: "", stderr: "bad\n", status: 3, stoppedBy: nil, milliseconds: out.milliseconds))
+    }
+
+    /// The sandbox denies every network call, a listener on this Mac's own address included.
+    func testAConnectToAListenerOnThisMacIsRefused() async throws {
+        let listener = socket(AF_INET, SOCK_STREAM, 0)
+        defer { close(listener) }
+        var address = sockaddr_in(sin_len: UInt8(MemoryLayout<sockaddr_in>.size), sin_family: sa_family_t(AF_INET), sin_port: 0, sin_addr: in_addr(s_addr: inet_addr("127.0.0.1")), sin_zero: (0, 0, 0, 0, 0, 0, 0, 0))
+        let bound = withUnsafePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(listener, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+        XCTAssertEqual(bound, 0)
+        XCTAssertEqual(Darwin.listen(listener, 1), 0)
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(listener, $0, &length) } }
+        let port = Int(UInt16(bigEndian: address.sin_port))
+        let code = "import socket\ns = socket.socket()\ntry:\n    s.connect(('127.0.0.1', \(port)))\n    print('connected')\nexcept OSError as e:\n    print('refused', e.errno)"
+        let out = try await runner().run(code, in: .python, run: 1)
+        XCTAssertEqual(out.stdout, "refused 1\n", "EPERM from the sandbox")
+    }
+
+    func testAWriteOutsideTheWorkFolderFails() async throws {
+        let outside = base.appendingPathComponent("outside.txt")
+        let out = try await runner().run("echo x > '\(outside.path)'\necho $?", in: .zsh, run: 1)
+        XCTAssertEqual(out.stdout, "1\n")
+        XCTAssertTrue(out.stderr.contains("operation not permitted"), out.stderr)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outside.path))
+    }
+
+    /// The program starts in its own folder, which is its home and its temporary folder, and the
+    /// folder goes when the run ends.
+    func testTheWorkFolderIsTheProgramsHomeAndGoesAfterTheRun() async throws {
+        let out = try await runner().run("touch made.txt && ls && echo $HOME && echo $TMPDIR && echo $PATH && pwd -P", in: .zsh, run: 1)
+        let lines = out.stdout.split(separator: "\n").map(String.init)
+        XCTAssertEqual(lines.count, 5, out.stdout)
+        guard lines.count == 5 else { return }
+        XCTAssertEqual(lines[0...0], ["made.txt"] as ArraySlice, "only what the program made")
+        XCTAssertEqual(lines[3], "/usr/bin:/bin:/usr/sbin:/sbin")
+        // pwd -P names /private/var where HOME says /var, and the folder is gone by now, so neither resolves.
+        XCTAssertTrue(lines[4].hasSuffix(lines[1]), "the program starts in its home: \(lines[4]) and \(lines[1])")
+        XCTAssertEqual(lines[2], lines[1] + "/")
+        XCTAssertTrue(lines[1].hasPrefix(base.path), lines[1])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: lines[1]), "the folder went after the run")
+    }
+
+    func testALoopStopsAtTheLimit() async throws {
+        let out = try await runner(limit: .milliseconds(500)).run("while true; do :; done", in: .zsh, run: 1)
+        XCTAssertEqual(out.stoppedBy, .clock)
+        XCTAssertNil(out.status)
+        XCTAssertLessThan(out.milliseconds, 5_000)
+    }
+
+    func testAFloodIsCutAtTheCap() async throws {
+        let out = try await runner(cap: 1_000).run("print('x' * 100000)", in: .python, run: 1)
+        XCTAssertEqual(out.stdout.count, 1_000)
+        XCTAssertEqual([out.stdoutCut, out.stderrCut], [true, false])
+        XCTAssertEqual(out.status, 0, "the program ran to its end")
+    }
+
+    /// Stop ends the run and the processes it started.
+    func testStopEndsTheRunAndItsChildren() async throws {
+        let runner = runner()
+        // A number made now, so no other process on this Mac names the same sleep.
+        let marker = "31.\(Int.random(in: 100_000...999_999))"
+        let running = Task { try await runner.run("sleep \(marker) &\nwait", in: .zsh, run: 7) }
+        try await Task.sleep(for: .milliseconds(700))
+        await runner.stop(7)
+        let out = try await running.value
+        XCTAssertEqual(out.stoppedBy, .user)
+        XCTAssertNil(out.status)
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(try Self.processes(matching: "sleep \(marker)"), "", "no sleep is left")
+    }
+
+    /// A child the program leaves running ends with the run, and does not hold the result open.
+    func testAChildLeftBehindEndsWithTheRun() async throws {
+        let started = ContinuousClock.now
+        let marker = "31.\(Int.random(in: 100_000...999_999))"
+        let out = try await runner().run("sleep \(marker) &\necho started", in: .zsh, run: 1)
+        XCTAssertEqual([out.stdout, "\(out.status ?? -1)"], ["started\n", "0"])
+        XCTAssertLessThan(started.duration(to: .now), .seconds(5), "the result came back when the program ended")
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(try Self.processes(matching: "sleep \(marker)"), "", "no sleep is left")
+    }
+
+    /// Without the Command Line Tools, /usr/bin/python3 and /usr/bin/swift ask macOS to install them,
+    /// so Margin says how to get them and never looks at the shims.
+    func testAMissingInterpreterSaysHowToGetItAndStartsNoShim() async throws {
+        let asked = Asked()
+        let tools = CodeTools(developerFolder: { nil }, exists: { path in
+            asked.add(path)
+            return path.hasPrefix("/System/")
+        })
+        let runner = CodeRunner(tools: tools, base: base)
+        do {
+            _ = try await runner.run("print(1)", in: .python, run: 1)
+            XCTFail("it ran")
+        } catch let missing as CodeRunner.Missing {
+            XCTAssertEqual(missing.sentence, "Python needs the Command Line Tools. Run xcode-select --install in Terminal.")
+        }
+        do {
+            _ = try await runner.run("print(1)", in: .swift, run: 2)
+            XCTFail("it ran")
+        } catch let missing as CodeRunner.Missing {
+            XCTAssertEqual(missing.sentence, "Swift needs the Command Line Tools or Xcode. Run xcode-select --install in Terminal.")
+        }
+        XCTAssertFalse(asked.paths.contains { $0.hasPrefix("/usr/bin/") }, "\(asked.paths)")
+        let javascript = try await runner.run("print(1)", in: .javascript, run: 3)
+        XCTAssertEqual(javascript.stdout, "1\n", "jsc needs no tools")
+    }
+
+    func testAFenceNamesItsLanguage() {
+        XCTAssertEqual(["python", "py", "JavaScript", "js", "zsh", "shell", "bash", "sh", "swift", "ruby", "sql"].map { CodeLanguage(fence: $0) }, [.python, .python, .javascript, .javascript, .zsh, .zsh, .bash, .bash, .swift, nil, nil])
+    }
+
+    private static func processes(matching text: String) throws -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        process.arguments = ["-f", text]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try process.run()
+        process.waitUntilExit()
+        return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    }
+}
+
+private final class Asked: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [String] = []
+
+    func add(_ path: String) {
+        lock.lock()
+        list.append(path)
+        lock.unlock()
+    }
+
+    var paths: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return list
+    }
+}
