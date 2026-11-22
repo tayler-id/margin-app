@@ -585,6 +585,16 @@ A fenced block whose language is `python`, `py`, `javascript`, `js`, `sh`, `bash
 
 **SSH tunnels (D48).** A connection may name an SSH host, which waits for the owner's word on the network rule.
 
+### Code review beyond SQL (M36, D49 to D52)
+
+**ORM models (D49).** A ` ```prisma ` block, a ` ```ruby ` block holding Rails `create_table` calls, and a ` ```python ` block holding Django `models.Model` classes or SQLAlchemy classes with `__tablename__` read into the schema model beside ` ```sql ` blocks, as `table`, `index` and `enum` statements with the block's offsets, so the schema check, Review, the diagram, Compare with Database and the data dictionary read them. Each reader maps its ORM's types to the note's dialect, adds the primary key an ORM makes on its own, Django's `id` and Rails' `id` unless `id: false`, and turns a relation into a foreign key on its column. A Django model's table is its name in lower case, since a block holds no app label, unless `Meta.db_table` names one. What a reader cannot place, such as a field type it does not know, marks the line as the schema check marks a statement it cannot read.
+
+**Connected repositories (D50).** Settings, General lists the open workspace's repositories by name and folder, kept with the workspace in `workspaces.json`, with Add Repository… and Remove. Native reads a repository's files for the page and has no call that writes one, and refuses a path that climbs out of the folder. A Markdown link to `repo:Name/path/file.ts#L10-L20` opens the file in the app macOS opens it with. Insert Snippet from Repository…, in the palette, picks a file in a repository and asks for its lines, such as 10-20, and puts them under the caret in a fenced block whose info string is the file's language, `origin=Name/path#L10-L20` and `sha=` with the first 12 hex digits of the lines' SHA-256. A link to an issue or an API definition is an ordinary link or a `repo:` link to the definition's file.
+
+**Affected docs (D51).** Affected Docs…, in the palette, lists by note each snippet whose lines in its repository no longer hash to its `sha`, each snippet whose file or lines are gone, and each `repo:` link whose file is gone. Enter opens the note at the snippet. Update Snippet proposes the current lines and hash as a reviewed change.
+
+**SQL in code (D52).** Tree-sitter grammars compiled to WebAssembly, bundled with the page and loaded through `margin-app`, parse TypeScript, JavaScript, Python, Go and Ruby blocks. Each string literal that reads as SQL, by its first word and the lexer, becomes a `query` statement at the string's offsets, and Review's query rules run over it and mark it as in a ` ```sql ` block. Nothing is fetched, and a block in a language with no grammar is left alone.
+
 ### Out of scope for v1
 
 Accounts, a sync service, collaboration, an iPhone app, encryption, WYSIWYG editing with no source view, and a detached document window. Hiding marks away from the caret is in scope, since the caret's line always shows the source. Sync comes from whatever folder the user picks. Version history beyond Margin's local snapshots comes from Time Machine or git.
