@@ -26,21 +26,40 @@ final class PhoneEditor {
     /// Counts openings, so a save from an earlier opening of the same note is dropped.
     private var epoch = 0
 
-    init(webRoot: URL) {
+    let settings: AppSettings
+
+    /// Gives the phone its own starting values before the first read: 17-point type, as iOS sets its body text.
+    static func prepare(_ defaults: UserDefaults) {
+        defaults.register(defaults: ["fontSize": 17.0])
+    }
+
+    /// The settings the page gets: the user's, kept in the Mac's own `AppSettings`, and that the phone
+    /// runs no code block or SQL block (D55).
+    var pageSettings: EditorSettings {
+        var page = settings.editor
+        page.runsCode = false
+        return page
+    }
+
+    /// Keeps a setting the user changed and sends the page the new settings.
+    func apply(_ setting: AppSettings.EditorSetting) async throws {
+        settings.apply(setting)
+        if configured { try await host.send(.setSettings(SetSettings(settings: pageSettings))) }
+    }
+
+    init(webRoot: URL, settings: AppSettings = AppSettings(defaults: UserDefaults.standard)) {
+        self.settings = settings
         host = EditorHost(webRoot: webRoot)
         host.onSave = { [weak self] save in
             await self?.save(save) ?? SaveResult(outcome: .failed, reason: "Margin closed the note first.")
         }
     }
 
-    /// What the phone's page is told before its first note: the default flavor and type, and that the
-    /// phone runs no code block or SQL block (D55).
-    static let settings = EditorSettings(profile: .all, fontFamily: .system, fontSize: 17, maxLineWidth: nil, lineNumbers: false, spellCheck: true, remoteImages: false, hideSyntax: false, runsCode: false)
     private var configured = false
 
     func open(_ id: NoteID, in store: NoteStore) async throws {
         if !configured {
-            try await host.send(.setSettings(SetSettings(settings: Self.settings)))
+            try await host.send(.setSettings(SetSettings(settings: pageSettings)))
             configured = true
         }
         let note = try await store.read(id)

@@ -136,8 +136,8 @@ perf: ## Release build, every perf probe, rewrites docs/perf.md
 phone: ## The iPhone app (M37): builds it and runs its tests on the iOS simulator, which shows no window
 	tools/phone.sh
 
-phone-shot: ## A picture of the iPhone app on a headless simulator, NAME=<name> APPEARANCE=light|dark NOTE=<path>, into docs/evidence/shots/
-	tools/phone-shot.sh "$(NAME)" "$(or $(APPEARANCE),light)" "$(NOTE)"
+phone-shot: ## A picture of the iPhone app on a headless simulator, NAME=<name> APPEARANCE=light|dark NOTE=<path> SETTINGS=1, into docs/evidence/shots/
+	tools/phone-shot.sh "$(NAME)" "$(or $(APPEARANCE),light)" "$(NOTE)" "$(SETTINGS)"
 
 perf-page: ## The page's own probes in headless WebKit, no screen, with ONLY=<file>.perf.ts to run one
 	$(MAKE) --no-print-directory web

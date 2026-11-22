@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var picking = false
     @State private var query = ""
     @State private var path: [NoteMeta] = []
+    @State private var setting = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -46,7 +47,9 @@ struct ContentView: View {
                 if model.folderName != nil {
                     Button("Folder", systemImage: "folder") { picking = true }
                 }
+                Button("Settings", systemImage: "gearshape") { setting = true }
             }
+            .sheet(isPresented: $setting) { SettingsScreen(editor: editor) }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
                 guard case .success(let folder) = result else { return }
                 Task { try? await model.pick(folder) }
@@ -56,6 +59,8 @@ struct ContentView: View {
             await model.start()
             #if DEBUG
             if let note = model.launchNote { path = [note] }
+            // `make phone-shot SETTINGS=1` shows the settings.
+            if UserDefaults.standard.bool(forKey: "MarginPhoneOpenSettings") { setting = true }
             #endif
         }
         // Leaving the app saves what the page holds, as leaving a note does.
