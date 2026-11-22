@@ -373,6 +373,7 @@ actor NoteStore {
     /// returns its id. A taken name gets the first free number: "Groceries 2.md". The note is
     /// empty unless an import gives it `text` (M24.10).
     func create(title: String, in folder: String = "", text: String = "") throws -> NoteID {
+        guard !isEncryptedFolder(folder) else { throw EncryptedFolder(folder: folder) }
         try FileManager.default.createDirectory(at: folder.isEmpty ? root : root.appendingPathComponent(folder), withIntermediateDirectories: true)
         // A file that appears after the name is chosen keeps its bytes, and the note takes the next free name (M3-P2-2).
         for _ in 1...999 {
@@ -385,6 +386,44 @@ actor NoteStore {
             return id
         }
         throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: root.appendingPathComponent(folder).path])
+    }
+
+    /// A new encrypted note, `<title>.md.age`, holding the age file the caller sealed, named as
+    /// `create` names a note (M42.4).
+    func createEncrypted(title: String, in folder: String = "", sealed: Data) throws -> NoteID {
+        guard Age.isFile(sealed) else { throw EncryptedNote(id: NoteID(relativePath: folder)) }
+        try FileManager.default.createDirectory(at: folder.isEmpty ? root : root.appendingPathComponent(folder), withIntermediateDirectories: true)
+        for _ in 1...999 {
+            let file = try freeName(NoteName.clean(title), in: folder, extension: "md.age")
+            let id = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
+            let url = try url(for: id)
+            named(url)
+            guard try writeNew(url, with: sealed) else { continue }
+            departed.remove(id)
+            return id
+        }
+        throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: root.appendingPathComponent(folder).path])
+    }
+
+    /// The file that makes a folder, and each folder below it, keep its notes encrypted (M42.4, D61).
+    static let encryptedMarker = ".encrypted"
+
+    /// Whether `folder`, a path from the root, or a folder above it holds `.encrypted`.
+    nonisolated func isEncryptedFolder(_ folder: String) -> Bool {
+        var parts = folder.split(separator: "/").map(String.init)
+        while true {
+            let here = parts.isEmpty ? root : root.appendingPathComponent(parts.joined(separator: "/"), isDirectory: true)
+            if FileManager.default.fileExists(atPath: here.appendingPathComponent(Self.encryptedMarker).path) { return true }
+            guard !parts.isEmpty else { return false }
+            parts.removeLast()
+        }
+    }
+
+    /// Writes `.encrypted` in `folder`, saying what it does to anyone who finds it.
+    func markEncrypted(_ folder: String) throws {
+        let url = (folder.isEmpty ? root : root.appendingPathComponent(folder, isDirectory: true)).appendingPathComponent(Self.encryptedMarker)
+        guard !FileManager.default.fileExists(atPath: url.path) else { return }
+        try replace(url, with: Data("Margin keeps each note in this folder, and in the folders inside it, encrypted.\n".utf8))
     }
 
     /// The file name `create` would give a note titled `title` in `folder` now, numbered when taken (M24.18).
@@ -450,10 +489,13 @@ actor NoteStore {
         let directory = folder.isEmpty ? root : root.appendingPathComponent(folder)
         var taken = Set(try FileManager.default.contentsOfDirectory(atPath: directory.path).map { $0.lowercased() })
         if let except { taken.remove(except.lowercased()) }
+        // `Plan.md` and `Plan.md.age` would both be titled Plan, so each takes the other's name too.
+        let other = ext == "md" ? "md.age" : ext == "md.age" ? "md" : nil
         for number in 1...999 {
-            let file = (number == 1 ? name : "\(name) \(number)") + "." + ext
-            let key = file.lowercased()
-            if !taken.contains(key), !taken.contains(".\(key).icloud") { return file }
+            let stem = number == 1 ? name : "\(name) \(number)"
+            let file = stem + "." + ext
+            let names = [file] + (other.map { [stem + "." + $0] } ?? [])
+            if !names.contains(where: { taken.contains($0.lowercased()) || taken.contains(".\($0.lowercased()).icloud") }) { return file }
         }
         throw CocoaError(.fileWriteFileExists, userInfo: [NSFilePathErrorKey: directory.appendingPathComponent(name + "." + ext).path])
     }
@@ -504,7 +546,8 @@ actor NoteStore {
         let source = try url(for: id)
         let path = id.relativePath as NSString
         let folder = path.deletingLastPathComponent
-        let file = try freeName(NoteName.clean(title), in: folder, except: path.lastPathComponent)
+        // An encrypted note keeps its `.md.age`, or its age file would sit under a plain note's name (M42.4).
+        let file = try freeName(NoteName.clean(title), in: folder, extension: id.isEncrypted ? "md.age" : "md", except: path.lastPathComponent)
         guard file != path.lastPathComponent else { return id }
         let renamed = NoteID(relativePath: folder.isEmpty ? file : folder + "/" + file)
         try move(source, to: try url(for: renamed))
@@ -717,6 +760,8 @@ actor NoteStore {
     /// encrypted note takes only an age file (M42.31).
     func writeNewNote(_ id: NoteID, bytes: Data) throws -> Bool {
         guard !id.isEncrypted || Age.isFile(bytes) else { throw EncryptedNote(id: id) }
+        let folder = (id.relativePath as NSString).deletingLastPathComponent
+        guard id.isEncrypted || !isEncryptedFolder(folder) else { throw EncryptedFolder(folder: folder) }
         return try writeNew(url(for: id), with: bytes)
     }
 

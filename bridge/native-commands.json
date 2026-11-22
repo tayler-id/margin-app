@@ -312,6 +312,15 @@
   },
   {
     "defaultKeys" : [
+
+    ],
+    "group" : "Note",
+    "id" : "native.encryptFolder",
+    "place" : "panel",
+    "title" : "Encrypt Folder…"
+  },
+  {
+    "defaultKeys" : [
       {
         "key" : "Enter",
         "mods" : [

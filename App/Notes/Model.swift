@@ -16,6 +16,12 @@ struct EncryptedNote: LocalizedError {
     var errorDescription: String? { "This note is encrypted." }
 }
 
+/// Why a plain note was not made in a folder that keeps its notes encrypted (M42.4).
+struct EncryptedFolder: LocalizedError {
+    let folder: String
+    var errorDescription: String? { "\(folder.isEmpty ? "The notes folder" : folder) keeps its notes encrypted, so Margin made no plain note there." }
+}
+
 /// An encrypted note's age file as it is on disk, for the editor's open to decrypt (M42.31).
 struct SealedNote: Sendable {
     let meta: NoteMeta

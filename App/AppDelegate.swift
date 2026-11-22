@@ -1083,6 +1083,20 @@ import OSLog
         Task { await model.encryptOpenNote() }
     }
 
+    /// Encrypt Folder… asks first, since it seals every note in the folder and below it (M42.4).
+    @objc func encryptFolder(_ sender: Any?) {
+        guard let folder = model.folderToEncrypt else { return }
+        let alert = NSAlert()
+        alert.messageText = "Encrypt the notes in \(folder)?"
+        alert.informativeText = "Margin writes each note in \(folder), and in the folders inside it, as an age file for this Mac's key, then deletes the plain files and their snapshots. New notes there are encrypted too."
+        alert.addButton(withTitle: "Encrypt")
+        alert.addButton(withTitle: "Cancel")
+        Task {
+            guard await alert.answer(over: panel.panel) == .alertFirstButtonReturn else { return }
+            await model.encryptFolder(folder)
+        }
+    }
+
     @objc func decryptNote(_ sender: Any?) {
         Task { await model.decryptOpenNote() }
     }
@@ -1538,6 +1552,7 @@ extension AppDelegate: NSMenuItemValidation {
         if menuItem.action == #selector(toggleAuthorship(_:)) { menuItem.state = showsAuthorship ? .on : .off }
         if menuItem.action == #selector(encryptNote(_:)) { return model.openNote.map { !$0.isEncrypted } == true }
         if menuItem.action == #selector(decryptNote(_:)) { return model.openNote?.isEncrypted == true }
+        if menuItem.action == #selector(encryptFolder(_:)) { return model.folderToEncrypt != nil }
         if menuItem.action == #selector(togglePinNote(_:)) {
             let id = list.selectedNote ?? model.openNote
             menuItem.title = id.map(model.pinned.contains) == true ? "Unpin Note" : "Pin Note"

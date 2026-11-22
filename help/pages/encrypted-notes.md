@@ -22,6 +22,23 @@ The first note you encrypt makes this Mac's key. Margin keeps it in your login k
 
 If a note named `Plan.md.age` is already in the folder, Margin leaves both files as they are and says so.
 
+## Encrypt a folder
+
+An encrypted folder keeps every note in it, and in the folders inside it, encrypted.
+
+1. Choose the folder in the folder list, or open a note in it.
+2. Choose Note > Encrypt Folder…, then Encrypt.
+
+Margin writes a file named `.encrypted` in the folder, then encrypts each note in it as Encrypt Note does, and says how many, such as "Encrypted 12 notes in Work." A note iCloud has not downloaded yet is encrypted when it opens.
+
+From then on:
+
+- A note you make in the folder, or save there from Chat, an import or Move Section to New Note…, is encrypted from its first byte.
+- A note that Finder or another app puts in the folder is encrypted as soon as Margin lists it, while the key is unlocked. With the key locked, it is encrypted when you open it.
+- Decrypt Note leaves a note in the folder encrypted, and AI across notes writes no new note there.
+
+To stop encrypting new notes in a folder, delete its `.encrypted` file in Finder, where ⇧⌘. shows hidden files. The notes already in it stay encrypted until you decrypt each one.
+
 ## Open an encrypted note
 
 Choose it in the list as you would any note. The first time in a session, Margin asks for Touch ID or your password. It keeps the key unlocked until Margin quits, so the next encrypted note opens without asking.

@@ -203,6 +203,21 @@ final class EncryptedNotesTests: XCTestCase {
         XCTAssertEqual(model.notes.map(\.id.relativePath).sorted(), ["A.md", "Plan.md"])
     }
 
+    /// Found in M42.4: a rename took the store's default extension, so `Plan.md.age` became `Draft.md`,
+    /// a plain note, and the next save wrote the words in the clear.
+    func testRenamingAnEncryptedNoteKeepsItEncrypted() async throws {
+        await model.open(plan)
+        let renamed = await model.rename(plan, to: "Draft")
+        XCTAssertEqual(renamed?.to, NoteID(relativePath: "Draft.md.age"))
+        XCTAssertFalse(exists("Draft.md"))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Draft.md.age"))
+        let saved = await model.save(Save(id: NoteID(relativePath: "Draft.md.age"), epoch: model.epoch, version: 1, text: "# Draft\n\nThe harbour wall.\n"))
+        XCTAssertEqual(saved, SaveResult(outcome: .written))
+        XCTAssertEqual(try opened("Draft.md.age"), "# Draft\n\nThe harbour wall.\n")
+        let same = await model.save(Save(id: NoteID(relativePath: "Draft.md.age"), epoch: model.epoch, version: 2, text: "# Draft\n\nThe harbour wall.\n"))
+        XCTAssertEqual(same, SaveResult(outcome: .unchanged))
+    }
+
     func testAIAndChatKeepAnEncryptedNoteOut() async throws {
         await model.open(plan)
         let prepared = await model.aiPreparation()

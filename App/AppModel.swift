@@ -909,30 +909,48 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return "Margin could not \(verb) \"\(name)\". \(error.localizedDescription)"
     }
 
-    /// Encrypt Note (D61): the note's bytes go into `<name>.md.age` for this Mac's key, and once
-    /// that file opens to the same bytes, the plain file and its snapshots are deleted, not put in
-    /// the Trash, which would keep the words in the clear.
+    /// Encrypt Note (D61): the open note goes into `<name>.md.age`, with what the page held saved first.
     func encryptOpenNote() async {
         guard let store, let id = openNote, !id.isEncrypted, downloading == nil, !openNoteDeleted else { return }
-        let name = Self.title(of: id)
         if await flush()?.outcome == .failed {
-            await notify("Margin could not save \"\(name)\", so it left the note as it is.")
+            await notify("Margin could not save \"\(Self.title(of: id))\", so it left the note as it is.")
             return
         }
+        do {
+            try await seal(id, in: store)
+        } catch {
+            await notify(sealRefusal(error, id))
+        }
+    }
+
+    private struct NameTaken: Error {
+        let name: String
+    }
+
+    private struct OpensReadOnly: Error {}
+
+    private func sealRefusal(_ error: any Error, _ id: NoteID) -> String {
+        let name = Self.title(of: id)
+        if let taken = error as? NameTaken { return "A note named \(taken.name) is already here, so Margin left \"\(name)\" as it is." }
+        if error is OpensReadOnly { return "\"\(name)\" is open read-only, so Margin left it as it is." }
+        return sealProblem(error, id, doing: "encrypt")
+    }
+
+    /// Writes a plain note's bytes into `<name>.md.age` for this Mac's key, and once that file opens
+    /// to the same bytes, deletes the plain file and its snapshots for good, since the Trash would
+    /// keep the words in the clear. Everything that named the note follows it to the new name.
+    @discardableResult
+    private func seal(_ id: NoteID, in store: NoteStore) async throws -> NoteID {
         let sealedID = NoteID(relativePath: (id.relativePath as NSString).deletingPathExtension + ".md.age")
         var made = false
         do {
             let note = try await store.read(id)
-            guard note.readOnlyReason == nil else {
-                await notify("\"\(name)\" is open read-only, so Margin left it as it is.")
-                return
-            }
+            guard note.readOnlyReason == nil else { throw OpensReadOnly() }
             let key = try await keyForEncrypting()
             guard let recipient = key.recipient else { throw EncryptionKeyMissing() }
             let plain = TextCodec.encode(note.text, as: note.shape)
             guard try await store.writeNewNote(sealedID, bytes: Age.encrypt(plain, to: recipient)) else {
-                await notify("A note named \((sealedID.relativePath as NSString).lastPathComponent) is already here, so Margin left \"\(name)\" as it is.")
-                return
+                throw NameTaken(name: (sealedID.relativePath as NSString).lastPathComponent)
             }
             made = true
             guard try Age.decrypt(try await store.readEncrypted(sealedID).data, with: [key]) == plain else { throw CocoaError(.fileWriteUnknown) }
@@ -941,8 +959,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         } catch {
             if made { try? await store.erase(sealedID) }
             log.error("could not encrypt \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
-            await notify(sealProblem(error, id, doing: "encrypt"))
-            return
+            throw error
         }
         log.notice("encrypted \(id.relativePath, privacy: .public)")
         await replaced(id, with: sealedID, in: store)
@@ -950,7 +967,93 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             try await store.forgetSnapshots(of: id)
         } catch {
             log.error("could not delete the snapshots of \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
-            await notify("Margin encrypted \"\(name)\" but could not delete its earlier snapshots. \(error.localizedDescription)")
+            await notify("Margin encrypted \"\(Self.title(of: id))\" but could not delete its earlier snapshots. \(error.localizedDescription)")
+        }
+        return sealedID
+    }
+
+    /// The folder `id` sits in, as a path from the root.
+    private static func folder(of id: NoteID) -> String {
+        (id.relativePath as NSString).deletingLastPathComponent
+    }
+
+    /// The folder Encrypt Folder… would encrypt: the one chosen in the folder list, or else the open
+    /// note's, never the notes folder itself, and nil once it keeps its notes encrypted (M42.4).
+    var folderToEncrypt: String? {
+        guard let store, let folder = scope ?? openNote.map(Self.folder(of:)), !folder.isEmpty, !store.isEncryptedFolder(folder) else { return nil }
+        return folder
+    }
+
+    /// Encrypt Folder (M42.4): `.encrypted` goes in the folder, then each note in it and in the
+    /// folders inside it is sealed as Encrypt Note seals one.
+    func encryptFolder(_ folder: String) async {
+        guard let store, !folder.isEmpty else { return }
+        if await flush()?.outcome == .failed {
+            await notify("Margin could not save the open note, so it left \(folder) as it is.")
+            return
+        }
+        do {
+            _ = try await keyForEncrypting()
+            try await store.markEncrypted(folder)
+        } catch {
+            log.error("could not encrypt the folder \(folder, privacy: .public): \(String(describing: error), privacy: .public)")
+            await notify((error as? CocoaError)?.code == .userCancelled ? "Margin did not encrypt \(folder), since its key stayed locked." : "Margin could not encrypt \(folder). \(error.localizedDescription)")
+            return
+        }
+        let inside = notes.filter { meta in
+            let at = Self.folder(of: meta.id)
+            return !meta.id.isEncrypted && (at == folder || at.hasPrefix(folder + "/"))
+        }.map(\.id).sorted { $0.relativePath < $1.relativePath }
+        var sealed = 0
+        var left: [String] = []
+        // Each seal's folder event would seal the rest of the folder under this loop.
+        sealingArrivals = true
+        defer { sealingArrivals = false }
+        for id in inside {
+            do {
+                try await seal(id, in: store)
+                sealed += 1
+            } catch {
+                left.append(Self.title(of: id))
+            }
+        }
+        let done = "Encrypted \(sealed) \(sealed == 1 ? "note" : "notes") in \(folder)."
+        await notify(left.isEmpty ? done : done + " Margin could not encrypt \(left.joined(separator: ", ")) yet, and will when \(left.count == 1 ? "it opens" : "each opens").")
+    }
+
+    /// A new note in `folder`, sealed for this Mac's key from its first byte when the folder keeps its
+    /// notes encrypted (M42.4).
+    private func makeNote(title: String, in folder: String, text: String, store: NoteStore) async throws -> NoteID {
+        guard store.isEncryptedFolder(folder) else { return try await store.create(title: title, in: folder, text: text) }
+        let key = try await keyForEncrypting()
+        guard let recipient = key.recipient else { throw EncryptionKeyMissing() }
+        let id = try await store.createEncrypted(title: title, in: folder, sealed: Age.encrypt(Data(text.utf8), to: recipient))
+        unsealed[id] = Unsealed(text: text, shape: TextShape(encoding: .utf8, hasBOM: false, lineEnding: .lf, endsWithNewline: text.isEmpty || text.hasSuffix("\n")))
+        return id
+    }
+
+    private var sealingArrivals = false
+
+    /// A plain note in an encrypted folder, such as one Finder moved in or another Mac wrote, is
+    /// sealed as soon as it is listed while the key is unlocked. With the key locked it waits for its
+    /// open, which asks, so no event puts a prompt on screen (M42.4).
+    private func sealArrivals(in store: NoteStore) async {
+        guard unlockedKey != nil, !sealingArrivals else { return }
+        var encrypted: [String: Bool] = [:]
+        let waiting = notes.filter { meta in
+            guard !meta.isPlaceholder, !meta.id.isEncrypted else { return false }
+            let at = Self.folder(of: meta.id)
+            if let known = encrypted[at] { return known }
+            let found = store.isEncryptedFolder(at)
+            encrypted[at] = found
+            return found
+        }.map(\.id)
+        guard !waiting.isEmpty else { return }
+        sealingArrivals = true
+        defer { sealingArrivals = false }
+        for id in waiting {
+            if id == openNote, await flush()?.outcome == .failed { continue }
+            _ = try? await seal(id, in: store)
         }
     }
 
@@ -1013,6 +1116,16 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let previous = openNote
         if openNote != nil, await flush()?.outcome == .failed {
             log.error("kept \(self.openNote?.relativePath ?? "", privacy: .public) open, because its unsaved text could not be written")
+            return
+        }
+        // A plain note in a folder that keeps its notes encrypted is sealed before it opens (M42.4).
+        if !id.isEncrypted, store.isEncryptedFolder(Self.folder(of: id)), !sealingArrivals {
+            do {
+                let sealed = try await seal(id, in: store)
+                await open(sealed, at: offset)
+            } catch {
+                await notify(sealRefusal(error, id))
+            }
             return
         }
         do {
@@ -1267,7 +1380,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard let store else { throw IntentProblem(Self.noFolder) }
         let id: NoteID
         do {
-            id = try await store.create(title: title, text: text)
+            id = try await makeNote(title: title, in: "", text: text, store: store)
         } catch {
             throw IntentProblem("Margin could not create \"\(title)\". \(error.localizedDescription)")
         }
@@ -2059,7 +2172,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let turns = chat.turns.map { "**\($0.role == .user ? "You" : "Margin"):**\n\n\($0.text.trimmingCharacters(in: .whitespacesAndNewlines))" }
         let text = "# \(chat.title)\n\n" + turns.joined(separator: "\n\n") + "\n"
         do {
-            let id = try await store.create(title: chat.title, in: scope ?? "", text: text)
+            let id = try await makeNote(title: chat.title, in: scope ?? "", text: text, store: store)
             await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
             return ChatSaved(title: Self.title(of: id))
         } catch {
@@ -2138,8 +2251,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let name = edit.id.relativePath
             // A proposed note has no bytes to check, so it only ever lands on an empty path.
             if edit.digest.isEmpty {
+                let folder = Self.folder(of: edit.id)
                 if let reason = workspace.refusal(note: edit.id, text: edit.text) {
                     held.append(AcrossHeld(id: edit.id, reason: reason))
+                } else if store.isEncryptedFolder(folder) {
+                    held.append(AcrossHeld(id: edit.id, reason: "\(folder.isEmpty ? "The notes folder" : folder) keeps its notes encrypted, so AI writes no note there."))
                 } else if let undo = try? await store.createNote(edit.id, text: edit.text) {
                     written.append(undo)
                 } else {
@@ -2766,7 +2882,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let original = ImportReport.link(fromFolder: folder, to: try await store.keepOriginal(url))
             text = ImportReport.callout(file: url.lastPathComponent, original: original, document: document, pageLosses: converted.losses) + "\n\n" + markdown + "\n"
         }
-        let id = try await store.create(title: url.deletingPathExtension().lastPathComponent, in: folder, text: text)
+        let id = try await makeNote(title: url.deletingPathExtension().lastPathComponent, in: folder, text: text, store: store)
         await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
         await open(id)
         return id
@@ -2802,7 +2918,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 let link = ImportReport.link(fromFolder: into, to: try await store.keepOriginal(note.resources[index].file))
                 markdown = markdown.replacingOccurrences(of: "(margin-import:\(index))", with: "(\(link))").replacingOccurrences(of: "(margin-file:\(index))", with: "(\(link))")
             }
-            let id = try await store.create(title: note.title, in: into, text: EvernoteExport.finished(markdown, tags: note.tags) + "\n")
+            let id = try await makeNote(title: note.title, in: into, text: EvernoteExport.finished(markdown, tags: note.tags) + "\n", store: store)
             if let date = note.updated ?? note.created { try await store.setModified(id, date) }
             written += 1
             images += prepared.images.count
@@ -2996,7 +3112,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func create(title: String, in folder: String? = nil, template: String? = nil) async -> NoteID? {
         guard let store else { return nil }
         do {
-            let id = try await store.create(title: title, in: folder ?? scope ?? "")
+            let id = try await makeNote(title: title, in: folder ?? scope ?? "", text: "", store: store)
             await apply(FolderEvents(paths: [store.root.appendingPathComponent(id.relativePath).path], rescan: false), from: store)
             await open(id)
             if let template { _ = try? await editor.send(.runCommand(RunCommand(name: "insertTemplate", text: template))) }
@@ -3117,6 +3233,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return nil
         }
         guard renamed != id else { return nil }
+        if let kept = unsealed.removeValue(forKey: id) { unsealed[renamed] = kept }
         if definitionsNote == id.relativePath { settings.calcDefinitions = renamed.relativePath }
         history.moved(id, to: renamed)
         log.notice("renamed \(id.relativePath, privacy: .public) to \(renamed.relativePath, privacy: .public)")
@@ -3235,7 +3352,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let body = SectionMove.outward(request.body, origin: origin, moved: request.headings, among: listed(planned))
         let new: NoteID
         do {
-            new = try await store.create(title: heading, in: folder, text: body)
+            new = try await makeNote(title: heading, in: folder, text: body, store: store)
         } catch {
             log.error("could not write the moved section: \(String(describing: error), privacy: .public)")
             _ = try? await editor.send(.notice(Notice(text: "Margin could not write the new note, so the section stayed where it was.")))
@@ -4199,6 +4316,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         // The list holds what came and went only now, after notesChanged told the page (M41.13).
         await updateSpotlight()
         await search(query)
+        await sealArrivals(in: store)
     }
 
     private func use(_ folder: URL) async {

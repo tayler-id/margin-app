@@ -1,0 +1,169 @@
+import XCTest
+@testable import Margin
+
+/// M42.4: a folder that holds a `.encrypted` file keeps its notes encrypted. Encrypt Folder writes
+/// the file and seals each note in it and below it, a note made in it is sealed from its first byte,
+/// and a plain note that turns up in it is sealed when it arrives with the key unlocked, or when it opens.
+@MainActor
+final class EncryptedFoldersTests: XCTestCase {
+    private var root: URL!
+    private var editor: FakeEditor!
+    private var model: AppModel!
+    private var identity: Age.Identity!
+    private var keys: MemoryEncryptionKeys!
+
+    override func setUp() async throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("EncryptedFoldersTests-\(UUID().uuidString)")
+        for (path, text) in ["A.md": "alpha\n", "Work/Plan.md": "# Plan\n\nThe harbour wall.\n", "Work/Deep/Notes.md": "# Notes\n\nLamps at dusk.\n", "Home/List.md": "# List\n\nBread.\n"] {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: path == "A.md" ? 2_000 : 1_000)], ofItemAtPath: url.path)
+        }
+        identity = Age.Identity.generate()
+        editor = FakeEditor()
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "EncryptedFoldersTests-\(UUID().uuidString)"))
+        model = AppModel(editor: editor, settings: AppSettings(defaults: defaults))
+        model.startDownload = { _ in }
+        model.trashItem = NoteStoreTests.trash(into: root.appendingPathExtension("trash"))
+        model.snapshotsBase = root.appendingPathExtension("snapshots")
+        keys = MemoryEncryptionKeys(identity)
+        model.encryptionKeys = keys
+        try await model.choose(root, remember: false)
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "A.md"))
+        await model.stopWatching()
+        editor.sent = []
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: root)
+        try? FileManager.default.removeItem(at: root.appendingPathExtension("snapshots"))
+        try? FileManager.default.removeItem(at: root.appendingPathExtension("trash"))
+    }
+
+    private func exists(_ path: String) -> Bool {
+        FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path)
+    }
+
+    private func opened(_ path: String) throws -> String {
+        String(decoding: try Age.decrypt(Data(contentsOf: root.appendingPathComponent(path)), with: [identity]), as: UTF8.self)
+    }
+
+    private var notices: [String] { editor.sent.compactMap { if case .notice(let notice) = $0 { notice.text } else { nil } } }
+
+    private var listed: [String] { model.notes.map(\.id.relativePath).sorted() }
+
+    func testEncryptFolderMarksItAndSealsEachNoteInItAndBelowIt() async throws {
+        await model.encryptFolder("Work")
+        XCTAssertTrue(exists("Work/.encrypted"))
+        XCTAssertEqual(try opened("Work/Plan.md.age"), "# Plan\n\nThe harbour wall.\n")
+        XCTAssertEqual(try opened("Work/Deep/Notes.md.age"), "# Notes\n\nLamps at dusk.\n")
+        XCTAssertFalse(exists("Work/Plan.md"))
+        XCTAssertFalse(exists("Work/Deep/Notes.md"))
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Home/List.md"), encoding: .utf8), "# List\n\nBread.\n", "a folder beside it stays as it was")
+        XCTAssertEqual(listed, ["A.md", "Home/List.md", "Work/Deep/Notes.md.age", "Work/Plan.md.age"])
+        XCTAssertEqual(notices, ["Encrypted 2 notes in Work."])
+        let found = await model.index.search("harbour")
+        XCTAssertEqual(found.map(\.id.relativePath), [])
+    }
+
+    func testEncryptFolderSealsTheOpenNoteWithWhatThePageHeld() async throws {
+        await model.open(NoteID(relativePath: "Work/Plan.md"))
+        editor.flushReply = FlushResult(id: NoteID(relativePath: "Work/Plan.md"), epoch: model.epoch, version: 1, text: "# Plan\n\nTyped here.\n")
+        await model.encryptFolder("Work")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Work/Plan.md.age"))
+        XCTAssertEqual(try opened("Work/Plan.md.age"), "# Plan\n\nTyped here.\n")
+        XCTAssertTrue(editor.sent.contains(.noteMoved(NoteMoved(from: NoteID(relativePath: "Work/Plan.md"), to: NoteID(relativePath: "Work/Plan.md.age")))))
+    }
+
+    func testALockedKeyLeavesTheFolderAsItWas() async throws {
+        keys.refuse(true)
+        await model.encryptFolder("Work")
+        XCTAssertFalse(exists("Work/.encrypted"))
+        XCTAssertTrue(exists("Work/Plan.md"))
+        XCTAssertFalse(exists("Work/Plan.md.age"))
+        XCTAssertEqual(notices, ["Margin did not encrypt Work, since its key stayed locked."])
+    }
+
+    func testANoteMadeInAnEncryptedFolderIsSealedFromItsFirstByte() async throws {
+        await model.encryptFolder("Work")
+        editor.sent = []
+        let made = await model.create(title: "Fresh", in: "Work")
+        XCTAssertEqual(made, NoteID(relativePath: "Work/Fresh.md.age"))
+        XCTAssertFalse(exists("Work/Fresh.md"))
+        XCTAssertEqual(try opened("Work/Fresh.md.age"), "")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Work/Fresh.md.age"))
+        let saved = await model.save(Save(id: NoteID(relativePath: "Work/Fresh.md.age"), epoch: model.epoch, version: 1, text: "Fresh words.\n"))
+        XCTAssertEqual(saved, SaveResult(outcome: .written))
+        XCTAssertEqual(try opened("Work/Fresh.md.age"), "Fresh words.\n")
+        await model.setScope("Work")
+        let chat = await model.saveChat(Chat(id: UUID(), title: "Asked", updated: .distantPast, turns: [ChatTurn(role: .user, text: "How deep?"), ChatTurn(role: .assistant, text: "Four metres.")]))
+        XCTAssertEqual(chat, ChatSaved(title: "Asked"))
+        XCTAssertEqual(try opened("Work/Asked.md.age"), "# Asked\n\n**You:**\n\nHow deep?\n\n**Margin:**\n\nFour metres.\n", "Save Chat as Note seals it too")
+        XCTAssertFalse(exists("Work/Asked.md"))
+    }
+
+    func testTheStoreMakesNoPlainNoteInAnEncryptedFolder() async throws {
+        await model.encryptFolder("Work")
+        let store = try XCTUnwrap(model.store)
+        do {
+            _ = try await store.create(title: "Leak", in: "Work/Deep", text: "the harbour wall in the clear\n")
+            XCTFail("the store made a plain note in an encrypted folder")
+        } catch {
+            XCTAssertEqual(error.localizedDescription, "Work/Deep keeps its notes encrypted, so Margin made no plain note there.")
+        }
+        XCTAssertFalse(exists("Work/Deep/Leak.md"))
+    }
+
+    func testDecryptNoteLeavesANoteInAnEncryptedFolderEncrypted() async throws {
+        await model.encryptFolder("Work")
+        await model.open(NoteID(relativePath: "Work/Plan.md.age"))
+        editor.sent = []
+        await model.decryptOpenNote()
+        XCTAssertTrue(exists("Work/Plan.md.age"))
+        XCTAssertFalse(exists("Work/Plan.md"))
+        XCTAssertEqual(notices, ["Margin could not decrypt \"Plan\". Work keeps its notes encrypted, so Margin made no plain note there."])
+    }
+
+    func testANoteMovedInWhileTheKeyIsUnlockedIsSealedOnArrival() async throws {
+        await model.encryptFolder("Work")
+        try FileManager.default.moveItem(at: root.appendingPathComponent("Home/List.md"), to: root.appendingPathComponent("Work/List.md"))
+        await model.apply(FolderEvents(paths: ["Home/List.md", "Work/List.md"].map { root.appendingPathComponent($0).path }, rescan: false))
+        XCTAssertFalse(exists("Work/List.md"))
+        XCTAssertEqual(try opened("Work/List.md.age"), "# List\n\nBread.\n")
+        XCTAssertEqual(listed, ["A.md", "Work/Deep/Notes.md.age", "Work/List.md.age", "Work/Plan.md.age"])
+    }
+
+    func testAPlainNoteInAnEncryptedFolderIsSealedWhenItOpensWhileTheKeyWasLocked() async throws {
+        try Data().write(to: root.appendingPathComponent("Work/.encrypted"))
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Work/.encrypted").path, root.appendingPathComponent("Work/Plan.md").path], rescan: false))
+        XCTAssertTrue(exists("Work/Plan.md"), "no key was unlocked, so nothing asked for it")
+        XCTAssertEqual(keys.asks, 0)
+        await model.open(NoteID(relativePath: "Work/Plan.md"))
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "Work/Plan.md.age"))
+        XCTAssertFalse(exists("Work/Plan.md"))
+        let shown = editor.sent.compactMap { if case .openDocument(let open) = $0 { open } else { nil } }.last
+        XCTAssertEqual(shown?.id, NoteID(relativePath: "Work/Plan.md.age"))
+        XCTAssertEqual(shown?.text, "# Plan\n\nThe harbour wall.\n")
+    }
+
+    func testAPlainNoteAndAnEncryptedOneNeverShareATitle() async throws {
+        try Data(try Age.encrypt(Data("x\n".utf8), to: XCTUnwrap(identity.recipient))).write(to: root.appendingPathComponent("Vault.md.age"))
+        let store = try XCTUnwrap(model.store)
+        let made = try await store.create(title: "Vault")
+        XCTAssertEqual(made, NoteID(relativePath: "Vault 2.md"))
+    }
+
+    func testAIAcrossNotesWritesNoNewNoteInAnEncryptedFolder() async throws {
+        await model.encryptFolder("Work")
+        let result = await model.applyAcross([AcrossEdit(id: NoteID(relativePath: "Work/Summary.md"), digest: "", text: "A summary.\n")])
+        XCTAssertEqual(result.applied, [])
+        XCTAssertEqual(result.held.map(\.reason), ["Work keeps its notes encrypted, so AI writes no note there."])
+        XCTAssertFalse(exists("Work/Summary.md"))
+    }
+
+    func testTheNoteMenuEncryptsAFolder() throws {
+        let note = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Note" }?.submenu)
+        XCTAssertEqual(note.items.first { $0.action == #selector(AppDelegate.encryptFolder(_:)) }?.title, "Encrypt Folder…")
+    }
+}

@@ -49,6 +49,7 @@ import AppKit
         note.addItem(withTitle: "Note Health", action: #selector(AppDelegate.showNoteHealth(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Encrypt Note", action: #selector(AppDelegate.encryptNote(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Decrypt Note", action: #selector(AppDelegate.decryptNote(_:)), keyEquivalent: "")
+        note.addItem(withTitle: "Encrypt Folder…", action: #selector(AppDelegate.encryptFolder(_:)), keyEquivalent: "")
         note.addItem(withTitle: "Create Note from Search", action: #selector(AppDelegate.createFromSearch(_:)), keyEquivalent: "\r")
         note.addItem(.separator())
         note.addItem(withTitle: "Share…", action: #selector(AppDelegate.shareNote(_:)), keyEquivalent: "")
