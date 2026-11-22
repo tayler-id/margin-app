@@ -16,6 +16,7 @@ final class RagEvalTests: XCTestCase {
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: root)
         try? FileManager.default.removeItem(at: root.appendingPathExtension("semantic.plist"))
+        try? FileManager.default.removeItem(at: root.appendingPathExtension("retrieval"))
     }
 
     private func model(_ folder: URL) async throws -> AppModel {
@@ -25,8 +26,11 @@ final class RagEvalTests: XCTestCase {
         model.startDownload = { _ in }
         model.snapshotsBase = folder.appendingPathExtension("snapshots")
         model.backupsBase = folder.appendingPathExtension("backups")
+        // M50.4: Ask About Notes searches the section store, as it does with AI on in the app.
+        model.retrievalFolder = folder.appendingPathExtension("retrieval")
         try await model.choose(folder, remember: false)
         await model.stopWatching()
+        await model.sectionBuild?.value
         return model
     }
 

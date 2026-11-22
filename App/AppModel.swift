@@ -1381,6 +1381,13 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         guard let folder, let store else { return AskNotes(passages: [], context: []) }
         await flush()
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        // A hosted model reads as much as Claude. The on-device model needs one small window.
+        let words = settings.aiChoice == .claude || settings.aiChoice.hosted != nil ? 6000 : 1100
+        let context = workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? []
+        if let sectionStore {
+            let passages = await askedSections(question, in: sectionStore, workspace: workspace, room: words, store: store)
+            return AskNotes(passages: passages, context: AIPreparation.ready(context).reply.context)
+        }
         let terms = AskPassages.terms(of: question)
         var hits: [NoteID: Int] = [:]
         var order: [NoteID] = []
@@ -1391,8 +1398,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
         }
         let ranked = order.enumerated().sorted { (hits[$0.element] ?? 0, $1.offset) > (hits[$1.element] ?? 0, $0.offset) }.map(\.element)
-        // A hosted model reads as much as Claude. The on-device model needs one small window.
-        var room = settings.aiChoice == .claude || settings.aiChoice.hosted != nil ? 6000 : 1100
+        var room = words
         var passages: [AskPassage] = []
         for id in ranked where room > 0 && passages.count < 8 {
             guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil,
@@ -1400,8 +1406,27 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             room -= found.text.split(whereSeparator: \.isWhitespace).count
             passages.append(AskPassage(id: id, heading: found.heading, text: found.text))
         }
-        let context = workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? []
         return AskNotes(passages: passages, context: AIPreparation.ready(context).reply.context)
+    }
+
+    /// M50.4: the best section of each note by BM25 over the section store, best first. The open
+    /// note goes in as it is now, since a question can follow typing before any file event does,
+    /// and each note's rules are checked again against its text as it is now.
+    private func askedSections(_ question: String, in sections: SectionStore, workspace: AIWorkspace, room: Int, store: NoteStore) async -> [AskPassage] {
+        await sectionBuild?.value
+        if let open = openNote, let note = try? await store.peek(open) { await sections.update(open, text: note.text, rules: workspace) }
+        var room = room
+        var passages: [AskPassage] = []
+        var seen = Set<String>()
+        for hit in await sections.search(question) where room > 0 && passages.count < 8 {
+            guard seen.insert(hit.note).inserted else { continue }
+            let id = NoteID(relativePath: hit.note)
+            guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil else { continue }
+            let text = AskPassages.firstWords(of: hit.text, min(600, room))
+            room -= text.split(whereSeparator: \.isWhitespace).count
+            passages.append(AskPassage(id: id, heading: hit.heading, text: text))
+        }
+        return passages
     }
 
     /// The chosen notes as they stand, for a change across notes. Each is checked against the

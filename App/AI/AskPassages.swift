@@ -65,7 +65,7 @@ enum AskPassages {
     }
 
     /// Up to the end of its `count`th word, so what the model reads stays a run of the note's own text.
-    private static func firstWords(of text: String, _ count: Int) -> String {
+    static func firstWords(of text: String, _ count: Int) -> String {
         var seen = 0
         var inWord = false
         for index in text.indices {

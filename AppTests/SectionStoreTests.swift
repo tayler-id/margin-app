@@ -44,7 +44,12 @@ final class SectionStoreTests: XCTestCase {
     private func onDisk(_ word: String) throws -> Bool {
         let files = try FileManager.default.contentsOfDirectory(at: retrieval, includingPropertiesForKeys: nil)
         guard !files.isEmpty else { throw NoStore() }
-        return try files.contains { try Data(contentsOf: $0).range(of: Data(word.utf8)) != nil }
+        // The FTS5 index keeps each word folded to lower case and stemmed, so its first six letters are looked for too.
+        let stem = String(word.lowercased().prefix(6))
+        return try files.contains { file in
+            let data = try Data(contentsOf: file)
+            return data.range(of: Data(word.utf8)) != nil || data.range(of: Data(stem.utf8)) != nil
+        }
     }
 
     private func notes(_ model: AppModel) async -> [String] {
@@ -98,10 +103,14 @@ final class SectionStoreTests: XCTestCase {
         let model = try await model()
         let before = await notes(model)
         XCTAssertEqual(before, ["Pier.md"])
+        let asked = await model.askNotes("Who measured Harrowgate's pier?").passages.map(\.id.relativePath)
+        XCTAssertEqual(asked, ["Pier.md"])
         try write("Pier.md", "---\nai: false\n---\n# Pier\n\nHarrowgate measured the north pier.\n")
         await model.apply(FolderEvents(paths: [root.appendingPathComponent("Pier.md").path], rescan: false))
         let after = await notes(model)
         XCTAssertEqual(after, [])
+        let askedAfter = await model.askNotes("Who measured Harrowgate's pier?").passages
+        XCTAssertEqual(askedAfter, [])
         XCTAssertEqual(try onDisk("Harrowgate"), false)
     }
 
@@ -135,5 +144,76 @@ final class SectionStoreTests: XCTestCase {
         XCTAssertEqual(stored, [
             SectionStore.Section(note: "Harbour.md", heading: "Harbour", text: "# Harbour\n\nThe harbour opens at six.", hash: "7f337ec286f7d58f4eb7da48d64e73ecbcee5745cf7efc8c19ec93bcc9a912bd"),
         ])
+    }
+
+    // M50.4: BM25 over the sections, with the title and headings weighted.
+    private static let ranked: [String: String] = [
+        "Pier.md": "Forty metres of new boards went down.",
+        "Harbour.md": "The pier, the pier wall and the pier lamps.",
+        "Log.md": "## Decking\n\nBoards came on Tuesday.",
+        "Diary.md": "Decking, decking and more decking talk today.",
+    ]
+
+    private func rankedStore() async throws -> SectionStore {
+        let store = try SectionStore(file: retrieval.appendingPathComponent("ranked.sqlite"))
+        let texts = Self.ranked
+        await store.fill(texts.keys.sorted().map(NoteID.init(relativePath:)), rules: AIWorkspace()) { texts[$0.relativePath] }
+        return store
+    }
+
+    func testATitleOutweighsAWordThreeTimesInABody() async throws {
+        let hits = try await rankedStore().search("pier")
+        XCTAssertEqual(hits.map(\.note), ["Pier.md", "Harbour.md"])
+    }
+
+    func testAHeadingOutweighsAWordThreeTimesInAParagraph() async throws {
+        let hits = try await rankedStore().search("decking")
+        XCTAssertEqual(hits, [
+            SectionStore.Hit(note: "Log.md", heading: "Decking", text: "## Decking\n\nBoards came on Tuesday."),
+            SectionStore.Hit(note: "Diary.md", heading: nil, text: "Decking, decking and more decking talk today."),
+        ])
+    }
+
+    func testAWordFindsItsOtherEndings() async throws {
+        let hits = try await rankedStore().search("decked")
+        XCTAssertEqual(hits.map(\.note), ["Log.md", "Diary.md"])
+    }
+
+    func testAQuestionsPunctuationNeverRunsAsSearchSyntax() async throws {
+        let hits = try await rankedStore().search("pier\" OR * NEAR(")
+        XCTAssertEqual(hits.map(\.note), ["Pier.md", "Harbour.md"])
+    }
+
+    func testAskAboutNotesRanksFromTheStore() async throws {
+        for (path, text) in Self.ranked { try write(path, text) }
+        let model = try await model()
+        let found = await model.askNotes("What got decked?").passages
+        XCTAssertEqual(found, [
+            AskPassage(id: NoteID(relativePath: "Log.md"), heading: "Decking", text: "## Decking\n\nBoards came on Tuesday."),
+            AskPassage(id: NoteID(relativePath: "Diary.md"), heading: nil, text: "Decking, decking and more decking talk today."),
+        ])
+    }
+
+    /// The note is not the open one, which a question reads as it is now anyway.
+    func testANoteMarkedAIFalseOnDiskStaysOutBeforeItsFileEvent() async throws {
+        try write("Pier.md", "# Pier\n\nHarrowgate measured the north pier.\n")
+        try write("Open.md", "# Open\n\nThe note on screen.\n")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: root.appendingPathComponent("Pier.md").path)
+        let model = try await model()
+        let before = await model.askNotes("Who measured Harrowgate's pier?").passages.map(\.id.relativePath)
+        XCTAssertEqual(before, ["Pier.md"])
+        try write("Pier.md", "---\nai: false\n---\n# Pier\n\nHarrowgate measured the north pier.\n")
+        let found = await model.askNotes("Who measured Harrowgate's pier?").passages
+        XCTAssertEqual(found, [])
+    }
+
+    /// No file event reaches a test, as none may yet when a question follows typing at once.
+    func testAskAboutNotesReadsTheOpenNoteAsItIsNow() async throws {
+        try write("Pier.md", "# Pier\n\nThe north pier.\n")
+        let model = try await model()
+        await model.open(NoteID(relativePath: "Pier.md"))
+        try write("Pier.md", "# Pier\n\nThe north pier has a lighthouse.\n")
+        let found = await model.askNotes("Where is the lighthouse?").passages.map(\.id.relativePath)
+        XCTAssertEqual(found, ["Pier.md"])
     }
 }

@@ -70,6 +70,15 @@ final class SearchPerfTests: XCTestCase {
         await store.fill(ids, rules: AIWorkspace.read(root: corpus)) { id in (try? await notes.peek(id))?.text }
         let unchanged = (ContinuousClock.now - again) / .milliseconds(1)
         let sections = await store.sections()
+        // M50.4: a note the rules take out rewrites the FTS5 index, so its words leave the file.
+        let first = try XCTUnwrap(ids.first)
+        let purging = ContinuousClock.now
+        await store.update(first, text: "---\nai: false\n---\nKept out.", rules: AIWorkspace.read(root: corpus))
+        let purge = (ContinuousClock.now - purging) / .milliseconds(1)
+        let searching = ContinuousClock.now
+        let hits = await store.search("release roadmap groceries")
+        let search = (ContinuousClock.now - searching) / .milliseconds(1)
+        XCTAssertFalse(hits.isEmpty)
         XCTAssertEqual(ids.count, 5000)
         XCTAssertEqual(Set(sections.map(\.note)).count, 5000)
         let bytes = try FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int ?? 0
@@ -78,7 +87,7 @@ final class SearchPerfTests: XCTestCase {
             "value": elapsed,
             "unit": "ms",
             "stat": "total",
-            "detail": ["notes": ids.count, "sections": sections.count, "longestMainQueueGapMs": longestGap, "unchangedRefillMs": unchanged, "fileBytes": bytes],
+            "detail": ["notes": ids.count, "sections": sections.count, "longestMainQueueGapMs": longestGap, "unchangedRefillMs": unchanged, "fileBytes": bytes, "purgeMs": purge, "searchMs": search],
         ], to: "section-build.json", in: output)
     }
 
