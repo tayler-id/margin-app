@@ -172,7 +172,7 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   chatClose: { type: "chatClose", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11" },
   chatSend: { type: "chatSend", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: "Journal/Café.md", text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"], webSearch: true, passages: [{ note: "Harbour/Pier.md", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 }], count: true, notes: true },
   chatAdd: { type: "chatAdd", paths: ["Harbour/", "Journal/Private.md"] },
-  chatFind: { type: "chatFind", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", question: "And when was it built?" },
+  chatFind: { type: "chatFind", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", question: "And when was it built?", excluding: ["Harbour/Pier.md"] },
   chatList: { type: "chatList" },
   chatOpen: { type: "chatOpen", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11" },
   chatSave: { type: "chatSave", chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11" },
@@ -262,6 +262,7 @@ describe("bridge fixtures", () => {
     expect(decodeChatAdded(fixture("replies/chatAdd.json"))).toEqual([
       { path: "Harbour/", words: 412, notes: 3, keptOut: 1 },
       { path: "Journal/Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI." },
+      { path: "Journal/", words: 6000, notes: 140, keptOut: 0, searched: true },
     ]);
     expect(decodeChatList(fixture("replies/chatList.json"))).toEqual([{ id: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", title: "How deep is the harbour?" }]);
     expect(decodeChatOpened(fixture("replies/chatOpen.json"))).toEqual([{ role: "user", text: "How deep is the harbour?" }, { role: "assistant", text: "Four metres.", notes: ["Harbour/Pier.md"], sources: [{ title: "Pier - Wikipedia", url: "https://en.wikipedia.org/wiki/Pier" }] }]);

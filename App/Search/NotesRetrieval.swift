@@ -86,7 +86,10 @@ enum NotesRetrieval {
         return prose.map { ($0.heading, $0.text, $0.hash) }
     }
 
-    static func passages(for question: String, from sources: Sources, rules: AIWorkspace, room: Int, read: @Sendable (NoteID) async -> String?) async -> [Found] {
+    /// `inside` keeps the search to the notes it passes, such as a folder's (M50.10), and `excluding`
+    /// leaves out notes an answer already had, for Search Harder.
+    static func passages(for question: String, from sources: Sources, rules: AIWorkspace, room: Int, inside: (@Sendable (NoteID) -> Bool)? = nil, excluding: Set<NoteID> = [], read: @Sendable (NoteID) async -> String?) async -> [Found] {
+        let wanted: (NoteID) -> Bool = { note in !excluding.contains(note) && inside?(note) != false }
         var best: [NoteID: SectionStore.Hit] = [:]
         var keyword: [NoteID] = []
         for hit in await sources.sections.search(question) {
@@ -113,7 +116,7 @@ enum NotesRetrieval {
         let linked = expanded(seeds: seeds, neighbourhood: neighbourhood, allowed: allowed).filter { !listed.contains($0) }
         var room = room
         var passages: [Found] = []
-        for id in fused + linked where room > 0 && passages.count < 8 {
+        for id in (fused + linked).filter(wanted) where room > 0 && passages.count < 8 {
             guard let text = await read(id), rules.refusal(note: id, text: text) == nil else { continue }
             let chosen: (heading: String?, text: String, hash: String)?
             if let hit = best[id] { chosen = (hit.heading, hit.text, hit.hash) } else { chosen = await section(of: id, heading: headings[id], in: sources.sections) }

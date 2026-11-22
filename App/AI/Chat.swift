@@ -20,7 +20,7 @@ struct Chat: Codable, Equatable, Sendable {
 
     /// A change is asked for in Aider's search and replace form, which names the exact text it
     /// replaces, so Apply puts it in one place or says why it cannot (M41.5).
-    static let instructions = "You answer questions about the user's Markdown notes in a chat. Use the notes given, and say when they do not answer it. After each claim from a note, cite it as [[Note#Heading]] followed by a short exact quote in double quotes. To suggest a change to the open note, write a line <<<<<<< SEARCH, then the note's text exactly as it is now, then a line =======, then the text as it should read, then a line >>>>>>> REPLACE. Quote enough of the note that its text appears there only once."
+    static let instructions = "You answer questions about the user's Markdown notes in a chat. Use the notes given, and when they do not hold the answer, say exactly \"The notes given do not say.\" After each claim from a note, cite it as [[Note#Heading]] followed by a short exact quote in double quotes. To suggest a change to the open note, write a line <<<<<<< SEARCH, then the note's text exactly as it is now, then a line =======, then the text as it should read, then a line >>>>>>> REPLACE. Quote enough of the note that its text appears there only once."
 }
 
 /// Which earlier turns go with a turn on this Mac, whose model reads 4,096 tokens a session.

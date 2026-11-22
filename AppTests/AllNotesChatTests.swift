@@ -77,6 +77,44 @@ final class AllNotesChatTests: XCTestCase {
         XCTAssertEqual(found.reduce(0) { $0 + $1.words }, 1100)
     }
 
+    // M50.10: a folder too big for the room is searched for each question.
+    private func bigFolder() throws {
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Big"), withIntermediateDirectories: true)
+        let words = (1...600).map { "word\($0)" }.joined(separator: " ")
+        for name in ["One", "Two", "Three"] { try write("Big/\(name).md", "# \(name)\n\nThe pier \(words)\n") }
+        try write("Outside.md", "# Outside\n\nThe pier, the pier, the pier.\n")
+    }
+
+    func testAFolderTooBigForTheRoomIsSearchedForEachQuestion() async throws {
+        try bigFolder()
+        let model = try await model()
+        let added = await model.chatAdditions(["Big/"])
+        XCTAssertEqual(added.rows, [ChatAddition(path: "Big/", words: 1100, notes: 3, keptOut: 0, searched: true)])
+        XCTAssertEqual(added.notes, [])
+        let going = await model.chatPassages(for: ChatSend(chat: "c", note: nil, text: "", question: "Where is the pier?", adds: ["Big/"]))
+        XCTAssertFalse(going.isEmpty)
+        XCTAssertTrue(going.allSatisfy { $0.note?.relativePath.hasPrefix("Big/") == true }, "\(going.map(\.title))")
+        XCTAssertLessThanOrEqual(going.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count }, 1100)
+    }
+
+    func testAFolderThatFitsGoesWhole() async throws {
+        try harbourAndPier()
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Small"), withIntermediateDirectories: true)
+        try write("Small/Tide.md", "High tide at six.\n")
+        let model = try await model()
+        let added = await model.chatAdditions(["Small/"])
+        XCTAssertEqual(added.rows, [ChatAddition(path: "Small/", words: 4, notes: 1, keptOut: 0)])
+        XCTAssertEqual(added.notes.map(\.title), ["Small/Tide.md"])
+    }
+
+    /// Search Harder asks again without the notes the answer that missed already had.
+    func testSearchHarderLeavesOutTheNotesTheAnswerHad() async throws {
+        try harbourAndPier()
+        let model = try await model()
+        let found = await model.chatFind("How long is the pier?", earlier: [], excluding: ["Pier.md"]).map(\.note)
+        XCTAssertEqual(found, ["Harbour.md"])
+    }
+
     func testAPassageGoesAsTheStoreHoldsIt() async throws {
         try harbourAndPier()
         let model = try await model()

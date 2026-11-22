@@ -850,6 +850,8 @@ struct ChatSend: Codable, Equatable, Sendable {
 struct ChatFind: Codable, Equatable, Sendable {
     var chat: String
     var question: String
+    /// Notes the answer that missed already had, which Search Harder leaves out (M50.10).
+    var excluding: [String]? = nil
 }
 
 /// A passage All notes would send: its note, its heading, the hash of its section in the section
@@ -896,6 +898,9 @@ struct ChatAddition: Codable, Equatable, Sendable {
     var notes: Int
     var keptOut: Int
     var problem: String?
+    /// The folder holds more words than the provider's room, so each question searches it and
+    /// `words` is the most that goes (M50.10).
+    var searched: Bool? = nil
 }
 
 /// The reply to chatAdd, a row for each path in the order asked.

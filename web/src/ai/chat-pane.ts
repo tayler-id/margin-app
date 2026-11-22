@@ -1,7 +1,7 @@
 import type { AIClaudeState, AIContextRow, AIFinishRow, AIPage, AIPrepared, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, WebToNative } from "../bridge/protocol";
 import { type ChatPassage, type ChatReads, decodeChatAdded, decodeChatFound, decodeChatList, decodeChatOpened, decodeChatSaved, decodeNoteListResult, type ChatTurn } from "../bridge/protocol";
 import { plural } from "./across";
-import { additionDetail, additionRows, allNotes, countRows, answerParts, asked, atChoices, atWord, called, chatAsking, choiceLabel, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, passageRows, passagesLine, passageTitle, placeChange, received, released, searched, toolsListed, turnSources, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, allNotes, countRows, missed, answerParts, asked, atChoices, atWord, called, chatAsking, choiceLabel, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, passageRows, passagesLine, passageTitle, placeChange, received, released, searched, toolsListed, turnSources, withdrawn, withoutAt } from "./chat";
 
 // M41.3: the chat pane beside the editor (SPEC "Chat"). Answers are drawn as text, never as markup,
 // with their citations as links and their suggested changes as blocks with Apply (M41.5).
@@ -58,6 +58,8 @@ export class ChatPane {
   private counted: string | null = null;
   /** What the turn may read with Margin's note tools, when the model takes tools (M50.9). */
   private reads: ChatReads | null = null;
+  /** The notes the answer that missed already had, which Search Harder's search leaves out (M50.10). */
+  private excluding: string[] | null = null;
   /** The line for the question that waits, worked out again when a passage leaves the list. */
   private line_: (() => string | null) | null = null;
   /** The open note the list's Remove took off. It stays home until another note opens or a chat starts. */
@@ -225,7 +227,9 @@ export class ChatPane {
       // M50.7: native finds what the question would send, and the list shows it before anything goes.
       this.view = held(this.view, message.question, null);
       this.render();
-      const found = decodeChatFound(await this.host.post({ type: "chatFind", chat: message.chat, question: message.question }));
+      const excluding = this.excluding;
+      this.excluding = null;
+      const found = decodeChatFound(await this.host.post({ type: "chatFind", chat: message.chat, question: message.question, ...(excluding === null ? {} : { excluding }) }));
       if (this.view.id !== message.chat || this.view.asked !== message.question) return;
       this.passages = found.passages;
       this.counted = found.count ?? null;
@@ -628,6 +632,10 @@ export class ChatPane {
       return { kind: "text", text };
     });
     body.append(...trimmed.map((part) => this.part(part, waiting)));
+    // M50.10: the newest answer that says the notes do not hold it can ask again, wider.
+    if (missed(turn.text) && this.view.asked === null && this.view.turns.at(-1) === turn) {
+      row.append(this.button("Search Harder", () => void this.harder(turn)));
+    }
     if (turn.sources && turn.sources.length > 0) {
       const sources = document.createElement("div");
       sources.className = "chat-sources";
@@ -638,6 +646,17 @@ export class ChatPane {
       row.append(sources);
     }
     return row;
+  }
+
+  /** Asks the question again across all notes, without the notes the answer that missed had. */
+  private async harder(turn: ChatTurn): Promise<void> {
+    const at = this.view.turns.indexOf(turn);
+    const question = this.view.turns.slice(0, at).reverse().find(({ role }) => role === "user")?.text;
+    if (question === undefined) return;
+    if (!this.additions.some(({ path }) => path === allNotes)) this.additions = [...this.additions, { path: allNotes, words: 0, notes: 0, keptOut: 0 }];
+    this.excluding = [...(turn.notes ?? [])];
+    this.field.value = question;
+    await this.send();
   }
 
   /** One web search: its query and the pages it read, or why none came (M41.20). */

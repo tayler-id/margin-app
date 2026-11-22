@@ -151,6 +151,7 @@ export function noteWords(text: string): number {
 export function additionDetail(row: ChatAddition): string {
   if (row.path === allNotes) return "Finds passages for each question";
   if (row.problem !== undefined) return row.problem;
+  if (row.searched === true) return `Up to ${plural(row.words, "word")} found for each question, from ${plural(row.notes, "note")}`;
   const from = row.path.endsWith("/") ? ` from ${plural(row.notes, "note")}` : "";
   return `${plural(row.words, "word")}${from}${row.keptOut > 0 ? `, ${row.keptOut.toLocaleString("en-US")} kept out of AI` : ""}`;
 }
@@ -176,6 +177,14 @@ export function passageTitle({ note, heading }: ChatPassage): string {
 /** The passages All notes found, as Claude's line names and counts them. */
 export function passageRows(passages: readonly ChatPassage[]): AIContextRow[] {
   return passages.map((passage) => ({ title: passageTitle(passage), words: passage.words, bytes: 0 }));
+}
+
+/** The sentence Chat's instructions ask for when the notes given do not hold the answer (M50.10). */
+export const notFound = "The notes given do not say.";
+
+/** Whether an answer says the notes given do not hold it, which offers Search Harder. */
+export function missed(answer: string): boolean {
+  return answer.toLowerCase().includes(notFound.slice(0, -1).toLowerCase());
 }
 
 /** All notes' count from the index, as Claude's line names and counts it (M50.8). */

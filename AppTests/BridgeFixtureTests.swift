@@ -138,7 +138,7 @@ final class BridgeFixtureTests: XCTestCase {
             "chatClose": .chatClose(ChatClose(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11")),
             "chatSend": .chatSend(ChatSend(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", note: cafe, text: "Forty metres from the wall to the last post.\n", question: "How deep is the harbour?", adds: ["Harbour/", "Journal/Tides.md"], webSearch: true, passages: [ChatPassageRef(note: "Harbour/Pier.md", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9)], count: true, notes: true)),
             "chatAdd": .chatAdd(ChatAdd(paths: ["Harbour/", "Journal/Private.md"])),
-            "chatFind": .chatFind(ChatFind(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", question: "And when was it built?")),
+            "chatFind": .chatFind(ChatFind(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11", question: "And when was it built?", excluding: ["Harbour/Pier.md"])),
             "chatList": .chatList,
             "chatOpen": .chatOpen(ChatOpen(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11")),
             "chatSave": .chatSave(ChatSave(chat: "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11")),
@@ -204,6 +204,7 @@ final class BridgeFixtureTests: XCTestCase {
         try assertFixture("replies/chatAdd.json", decodesTo: ChatAdded(rows: [
             ChatAddition(path: "Harbour/", words: 412, notes: 3, keptOut: 1),
             ChatAddition(path: "Journal/Private.md", words: 0, notes: 0, keptOut: 1, problem: "This note says ai: false, so it stays out of AI."),
+            ChatAddition(path: "Journal/", words: 6000, notes: 140, keptOut: 0, searched: true),
         ]))
         try assertFixture("replies/chatFind.json", decodesTo: ChatFound(passages: [
             ChatPassage(note: "Harbour/Pier.md", heading: "Pier", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9),

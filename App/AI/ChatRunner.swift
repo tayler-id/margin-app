@@ -16,7 +16,7 @@ import Foundation
     private let prepare: (NoteID?, [String]) async -> AIPreparation
     /// The passages All notes found, read again from the section store (M50.7), and its count from
     /// the index when the list still holds it (M50.8).
-    private let passages: ([ChatPassageRef], _ question: String, _ count: Bool) async -> [AIContextNote]
+    private let passages: (ChatSend) async -> [AIContextNote]
     /// Margin's note tools for a turn whose list holds All notes, and the rounds they may take (M50.9).
     private let notesTools: (ChatSend) async -> (box: NotesToolbox, rounds: Int)?
     private let now: () -> Date
@@ -34,7 +34,7 @@ import Foundation
     static let toolRounds = 8
     private var tasks: [String: Task<Void, Never>] = [:]
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, passages: @escaping ([ChatPassageRef], String, Bool) async -> [AIContextNote] = { _, _, _ in [] }, notesTools: @escaping (ChatSend) async -> (box: NotesToolbox, rounds: Int)? = { _ in nil }, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }, log: AILog = AILog(file: nil), describe: @escaping () -> (name: String, model: String?, rates: AIRates?) = { ("", nil, nil) }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, passages: @escaping (ChatSend) async -> [AIContextNote] = { _ in [] }, notesTools: @escaping (ChatSend) async -> (box: NotesToolbox, rounds: Int)? = { _ in nil }, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }, log: AILog = AILog(file: nil), describe: @escaping () -> (name: String, model: String?, rates: AIRates?) = { ("", nil, nil) }) {
         self.provider = provider
         self.send = send
         self.store = store
@@ -98,7 +98,7 @@ import Foundation
         case .refused(let reason): return await done(turn.chat, .failed(reason), nil)
         case .ready(let notes): context = notes
         }
-        context += await passages(turn.passages ?? [], turn.question, turn.count == true)
+        context += await passages(turn)
         if let note = turn.note, !turn.text.isEmpty { context.append(AIContextNote(title: note.relativePath, text: turn.text, note: note)) }
         let notes = context.compactMap(\.note).map(\.relativePath)
         if let reason = await provider.availability() { return await done(turn.chat, .failed(reason.sentence), nil) }

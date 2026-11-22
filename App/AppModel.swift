@@ -1412,11 +1412,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// M50.4 to M50.6: the fused search over the section store, Find by meaning when it is on, and
     /// the notes' titles. The open note goes in as it is now, since a question can follow typing
     /// before any file event does.
-    private func retrieved(_ question: String, in sections: SectionStore, workspace: AIWorkspace, room: Int, store: NoteStore) async -> [NotesRetrieval.Found] {
+    private func retrieved(_ question: String, in sections: SectionStore, workspace: AIWorkspace, room: Int, store: NoteStore, inside: (@Sendable (NoteID) -> Bool)? = nil, excluding: Set<NoteID> = []) async -> [NotesRetrieval.Found] {
         await sectionBuild?.value
         if let open = openNote, let note = try? await store.peek(open) { await sections.update(open, text: note.text, rules: workspace) }
         let sources = retrievalSources(sections)
-        return await NotesRetrieval.passages(for: question, from: sources, rules: workspace, room: room) { id in (try? await store.peek(id))?.text }
+        return await NotesRetrieval.passages(for: question, from: sources, rules: workspace, room: room, inside: inside, excluding: excluding) { id in (try? await store.peek(id))?.text }
     }
 
     /// The chosen notes as they stand, for a change across notes. Each is checked against the
@@ -1466,11 +1466,31 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     /// Chat's All notes row (M50.7): the passages this question would send, searched with the last
     /// two questions before it, packed to the provider's room.
+    /// What a turn sends besides its list's notes: the passages it names, the count it keeps, and a
+    /// search of each `@` folder too big for the room, inside that folder (M50.10).
+    func chatPassages(for turn: ChatSend) async -> [AIContextNote] {
+        var going = turn.count == true ? await chatPassages(turn.passages ?? [], question: turn.question) : await chatPassages(turn.passages ?? [])
+        let searched = (await chatAdditions(turn.adds ?? []).rows).filter { $0.searched == true }.map(\.path)
+        guard !searched.isEmpty, let folder, let store, let sectionStore else { return going }
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        let room = askRoom / searched.count
+        for path in searched {
+            let found = await retrieved(turn.question, in: sectionStore, workspace: workspace, room: room, store: store, inside: { $0.relativePath.hasPrefix(path) })
+            going += found.map { passage in AIContextNote(title: passage.heading.map { "\(passage.id.relativePath) › \($0)" } ?? passage.id.relativePath, text: passage.text, note: passage.id) }
+        }
+        return going
+    }
+
     func chatFind(_ question: String, earlier: [String]) async -> [ChatPassage] {
+        await chatFind(question, earlier: earlier, excluding: [])
+    }
+
+    /// `excluding` leaves out notes the answer that missed already had, for Search Harder (M50.10).
+    func chatFind(_ question: String, earlier: [String], excluding: [String]) async -> [ChatPassage] {
         guard let folder, let store, let sectionStore else { return [] }
         await flush()
         let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
-        let found = await retrieved(NotesRetrieval.query(question, earlier: earlier), in: sectionStore, workspace: workspace, room: askRoom, store: store)
+        let found = await retrieved(NotesRetrieval.query(question, earlier: earlier), in: sectionStore, workspace: workspace, room: askRoom, store: store, excluding: Set(excluding.map(NoteID.init(relativePath:))))
         return found.map { ChatPassage(note: $0.id.relativePath, heading: $0.heading, hash: $0.hash, words: $0.text.split(whereSeparator: \.isWhitespace).count) }
     }
 
@@ -1650,6 +1670,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
             var row = ChatAddition(path: path, words: 0, notes: 0, keptOut: 0)
             var reason: String?
+            var folderNotes: [AIContextNote] = []
             for id in ids {
                 guard let note = try? await store.peek(id) else { continue }
                 if let refusal = workspace.refusal(note: id, text: note.text) {
@@ -1660,8 +1681,15 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 let text = AskPassages.withoutProtected(note.text)
                 row.words += text.split(whereSeparator: \.isWhitespace).count
                 row.notes += 1
+                folderNotes.append(AIContextNote(title: id.relativePath, text: text, note: id))
+            }
+            // M50.10: a folder too big for the provider's room is searched for each question instead.
+            if isFolder, ChatRouter.folder(words: row.words, room: askRoom) == .searched {
+                row.words = askRoom
+                row.searched = true
+            } else {
                 // A note named twice, alone and in its folder, goes once.
-                if sent.insert(id).inserted { going.append(AIContextNote(title: id.relativePath, text: text, note: id)) }
+                for note in folderNotes where note.note.map({ sent.insert($0).inserted }) == true { going.append(note) }
             }
             if row.notes == 0 {
                 row.problem = isFolder

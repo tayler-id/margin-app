@@ -475,3 +475,17 @@ test("with Claude, All notes' line says how many more words of notes the model m
   expect((turn as { notes?: boolean }).notes).toBe(true);
 });
 
+// M50.10: an answer that says the notes do not hold it can ask again across all notes, without the notes it had.
+test("Search Harder asks the question again across all notes, leaving out the notes the answer had", async ({ page }) => {
+  await open(page, { noteIds: listed, chatFound: found });
+  await field(page).fill("How deep is the harbour?");
+  await page.keyboard.press("Enter");
+  const [turn] = await chatSends(page);
+  await receive(page, { type: "chatText", chat: turn?.chat, text: "The notes given do not say." });
+  await receive(page, { type: "chatDone", chat: turn?.chat, finish: { kind: "done" }, notes: ["Pier.md"] });
+  await pane(page).getByRole("button", { name: "Search Harder" }).click();
+  const finds = (await sent(page)).filter((message) => (message as { type: string }).type === "chatFind");
+  expect(finds).toEqual([{ type: "chatFind", chat: turn?.chat, question: "How deep is the harbour?", excluding: ["Pier.md"] }]);
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove", "All notesFinds passages for each questionRemove", "Pier.md › Pier9 wordsRemove", "Harbour.md7 wordsRemove"]);
+});
+

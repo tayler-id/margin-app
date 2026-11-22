@@ -164,7 +164,7 @@ final class ChatRunnerTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    private func runner(onDevice: Bool = false, ai: Bool = true, prepare: @escaping (NoteID?, [String]) async -> AIPreparation = { _, _ in .ready([]) }, passages: @escaping ([ChatPassageRef], String, Bool) async -> [AIContextNote] = { _, _, _ in [] }) -> ChatRunner {
+    private func runner(onDevice: Bool = false, ai: Bool = true, prepare: @escaping (NoteID?, [String]) async -> AIPreparation = { _, _ in .ready([]) }, passages: @escaping (ChatSend) async -> [AIContextNote] = { _ in [] }) -> ChatRunner {
         ChatRunner(
             provider: { [provider] in ai ? provider : nil },
             send: { [weak self] in self?.sent.append($0) },
@@ -195,8 +195,9 @@ final class ChatRunnerTests: XCTestCase {
     /// M50.7: the passages All notes found go after what the list adds, and their notes check the answer's quotes.
     func testATurnSendsThePassagesAllNotesFound() async throws {
         let asked = LockedList<String>()
-        let chats = runner(prepare: { _, _ in .ready([AIContextNote(title: "Harbour/", text: "words of Harbour/")]) }, passages: { refs, question, count in
-            asked.append(refs.map { "\($0.note) \($0.words)" }.joined(separator: ", ") + " for \(question), count \(count)")
+        let chats = runner(prepare: { _, _ in .ready([AIContextNote(title: "Harbour/", text: "words of Harbour/")]) }, passages: { turn in
+            let refs = turn.passages ?? []
+            asked.append(refs.map { "\($0.note) \($0.words)" }.joined(separator: ", ") + " for \(turn.question), count \(turn.count == true)")
             return refs.map { AIContextNote(title: "\($0.note) › Tides", text: "text of \($0.note)", note: NoteID(relativePath: $0.note)) }
         })
         await chats.send(ChatSend(chat: chat.uuidString, note: nil, text: "", question: "When is high tide?", adds: ["Harbour/"], passages: [ChatPassageRef(note: "Tides.md", hash: "abc", words: 12)], count: true))
@@ -236,7 +237,7 @@ final class ChatRunnerTests: XCTestCase {
 
     /// M41.5: the instructions ask for citations and changes in the forms the pane reads.
     func testTheInstructionsAskForCitationsAndChangesInTheFormsThePaneReads() {
-        XCTAssertEqual(Chat.instructions, "You answer questions about the user's Markdown notes in a chat. Use the notes given, and say when they do not answer it. After each claim from a note, cite it as [[Note#Heading]] followed by a short exact quote in double quotes. To suggest a change to the open note, write a line <<<<<<< SEARCH, then the note's text exactly as it is now, then a line =======, then the text as it should read, then a line >>>>>>> REPLACE. Quote enough of the note that its text appears there only once.")
+        XCTAssertEqual(Chat.instructions, "You answer questions about the user's Markdown notes in a chat. Use the notes given, and when they do not hold the answer, say exactly \"The notes given do not say.\" After each claim from a note, cite it as [[Note#Heading]] followed by a short exact quote in double quotes. To suggest a change to the open note, write a line <<<<<<< SEARCH, then the note's text exactly as it is now, then a line =======, then the text as it should read, then a line >>>>>>> REPLACE. Quote enough of the note that its text appears there only once.")
     }
 
     func testASecondTurnSendsTheFirstAsHistory() async throws {

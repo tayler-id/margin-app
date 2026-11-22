@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { additionDetail, additionRows, allNotes, answerParts, asked, atChoices, atWord, chatAsking, choiceLabel, finished, held, newChat, noteWords, opened, outgoing, passageRows, passagesLine, placeChange, received, released, turnSources, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, allNotes, answerParts, missed, notFound, asked, atChoices, atWord, chatAsking, choiceLabel, finished, held, newChat, noteWords, opened, outgoing, passageRows, passagesLine, placeChange, received, released, turnSources, withdrawn, withoutAt } from "./chat";
 
 const id = "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11";
 
@@ -233,5 +233,16 @@ test("with the note tools the line says how much more the model may read, before
   expect(chatAsking(newChat("c"), "", "", [], "under $0.01", "OpenAI", false, { rounds: 1, words: 500 })).toBe(
     "OpenAI gets this question, 0 words, and may read up to 500 more words of your notes in up to 1 round, an estimated cost of under $0.01, before thinking.",
   );
+});
+
+test("a folder too big for the room says each question searches it (M50.10)", () => {
+  expect(additionDetail({ path: "Journal/", words: 6000, notes: 140, keptOut: 0, searched: true })).toBe("Up to 6,000 words found for each question, from 140 notes");
+});
+
+test("an answer that says the notes given do not say it offers Search Harder", () => {
+  expect(notFound).toBe("The notes given do not say.");
+  expect(missed("The notes given do not say.")).toBe(true);
+  expect(missed("The notes given do not say how deep it is.")).toBe(true);
+  expect(missed("Four metres. [[Pier]] \"forty metres\"")).toBe(false);
 });
 

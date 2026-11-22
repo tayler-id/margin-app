@@ -82,11 +82,20 @@ final class RagEvalTests: XCTestCase {
         var meaning: [(ranked: [String], relevant: Set<String>)] = []
         var askLeaks = 0
         var cited: [[String: Any]] = []
+        // M50.10: what each answerable question's turn costs with Claude, the passages, instructions
+        // and question read as input and a 300-token answer as output.
+        var costs: [Double] = []
+        var sentWords: [Int] = []
         var meaningLeaks = 0
         var types: [String: (ask: [(ranked: [String], relevant: Set<String>)], meaning: [(ranked: [String], relevant: Set<String>)])] = [:]
         for question in set.questions {
             let relevant = Set(question.relevant)
             let passages = await model.askNotes(question.question).passages
+            if !question.relevant.isEmpty {
+                let input = ([Chat.instructions, question.question] + passages.map { "\($0.id.relativePath):\n\($0.text)" }).joined(separator: "\n\n")
+                costs.append(AIPrices.cost(AIUsage(input: OnDeviceProvider.estimate(input), output: 300, cacheRead: 0), model: .opus))
+                sentWords.append(passages.reduce(0) { $0 + $1.text.split(whereSeparator: \.isWhitespace).count })
+            }
             if let answer = question.answer {
                 cited.append(["id": question.id, "relevant": question.relevant, "answer": answer, "passages": passages.map { ["id": $0.id.relativePath, "heading": $0.heading ?? "", "text": $0.text] }])
             }
@@ -131,6 +140,9 @@ final class RagEvalTests: XCTestCase {
         }
         lines.append("")
         lines.append("counts: \(countsRight) of \(countQuestions.count) right" + (countLines.isEmpty ? "" : "; " + countLines.joined(separator: "; ")))
+        let meanCost = costs.reduce(0, +) / Double(max(costs.count, 1))
+        let meanWords = sentWords.reduce(0, +) / max(sentWords.count, 1)
+        lines.append(String(format: "cost a question with Claude Opus 5.5: $%.4f on average, for %d words of passages and a 300-token answer", meanCost, meanWords))
         let report = lines.joined(separator: "\n") + "\n"
         let out = repo.appendingPathComponent("build")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)

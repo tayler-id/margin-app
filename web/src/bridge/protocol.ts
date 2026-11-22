@@ -403,7 +403,7 @@ export type WebToNative =
   | { type: "chatClose"; chat: string }
   /** The notes or folders `@` picked, a folder's path ending in a slash, answered with a row each as they would go (M41.4). */
   | { type: "chatAdd"; paths: string[] }
-  | { type: "chatFind"; chat: string; question: string }
+  | { type: "chatFind"; chat: string; question: string; excluding?: string[] }
   /** Save Chat as Note (M41.5): native writes the chat's saved turns as a note. */
   | { type: "chatSave"; chat: string }
   /** Recognize Text (M41.6): the image or PDF the note links at the caret, by the path its link names. */
@@ -977,7 +977,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "chatAdd":
       return r.done({ type, paths: r.strings("paths") });
     case "chatFind":
-      return r.done({ type, chat: r.string("chat"), question: r.string("question") });
+      return r.done({ type, chat: r.string("chat"), question: r.string("question"), ...(r.has("excluding") ? { excluding: r.strings("excluding") } : {}) });
     case "chatSave":
       return r.done({ type, chat: r.string("chat") });
     case "aiComplete":
@@ -1632,6 +1632,8 @@ export interface ChatAddition {
   notes: number;
   keptOut: number;
   problem?: string;
+  /** More words than the room, so each question searches the folder (M50.10). */
+  searched?: boolean;
 }
 
 export function decodeChatAdded(json: unknown): ChatAddition[] {
@@ -1639,7 +1641,7 @@ export function decodeChatAdded(json: unknown): ChatAddition[] {
   const r = new Reader(json, "chatAdd reply");
   return r.done({
     rows: r.objects("rows", (row) =>
-      row.done({ path: row.string("path"), words: row.wholeNumber("words"), notes: row.wholeNumber("notes"), keptOut: row.wholeNumber("keptOut"), ...(row.has("problem") ? { problem: row.string("problem") } : {}) }),
+      row.done({ path: row.string("path"), words: row.wholeNumber("words"), notes: row.wholeNumber("notes"), keptOut: row.wholeNumber("keptOut"), ...(row.has("problem") ? { problem: row.string("problem") } : {}), ...(row.has("searched") ? { searched: row.boolean("searched") } : {}) }),
     ),
   }).rows;
 }
