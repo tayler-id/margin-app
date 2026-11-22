@@ -16,6 +16,9 @@ struct EncryptedNote: LocalizedError {
     var errorDescription: String? { "This note is encrypted." }
 }
 
+/// A file changed on disk between Margin reading it and taking it away, so Margin kept it (M42.F2).
+struct ChangedMeanwhile: Error {}
+
 /// Why a plain note was not made in a folder that keeps its notes encrypted (M42.4).
 struct EncryptedFolder: LocalizedError {
     let folder: String

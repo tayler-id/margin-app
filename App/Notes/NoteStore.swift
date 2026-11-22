@@ -767,12 +767,17 @@ actor NoteStore {
 
     /// Deletes a note for good once Encrypt Note or Decrypt Note has written its new file, since the
     /// Trash would keep the words in the clear (M42.31).
-    func erase(_ id: NoteID) throws {
+    /// With `digest`, only while the file still holds the bytes that hash to it, so an edit that
+    /// landed after the caller read it is kept (M42.F2).
+    func erase(_ id: NoteID, ifStill digest: Digest? = nil) throws {
         let url = try url(for: id)
         var coordination: NSError?
         var outcome: Result<Void, any Error> = .success(())
         NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forDeleting, error: &coordination) { url in
-            outcome = Result { try FileManager.default.removeItem(at: url) }
+            outcome = Result {
+                if let digest, TextCodec.digest(try Data(contentsOf: url)) != digest { throw ChangedMeanwhile() }
+                try FileManager.default.removeItem(at: url)
+            }
         }
         if let coordination { throw coordination }
         try outcome.get()

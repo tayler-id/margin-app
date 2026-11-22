@@ -640,7 +640,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     private(set) var notesShown = 0
 
     /// The awaits in a delivery where the user can open another note or switch folders.
-    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving, headingLinksRead, sectionLinksRead, linksRead }
+    enum DeliveryStep: Sendable { case indexed, lookedForRename, readOutsideEdit, rescanned, folderScanned, saving, headingLinksRead, sectionLinksRead, linksRead, sealed }
     /// Runs at each DeliveryStep, so a test can act as the user there.
     var whileDelivering: (@MainActor (DeliveryStep) async -> Void)?
 
@@ -919,6 +919,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Why an encrypted note did not open, or did not change, in a sentence for the notice.
     private func sealProblem(_ error: any Error, _ id: NoteID, doing verb: String) -> String {
         let name = Self.title(of: id)
+        if error is ChangedMeanwhile { return "\"\(name)\" changed on disk meanwhile, so Margin left it as it is." }
         if error is EncryptionKeyMissing { return error.localizedDescription }
         if (error as? CocoaError)?.code == .userCancelled { return "Margin did not \(verb) \"\(name)\", since its key stayed locked." }
         if case Age.Failure.noMatch = error { return "This Mac's key does not open \"\(name)\"." }
@@ -959,6 +960,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     @discardableResult
     private func seal(_ id: NoteID, in store: NoteStore) async throws -> NoteID {
         let sealedID = NoteID(relativePath: (id.relativePath as NSString).deletingPathExtension + ".md.age")
+        sealingNow.insert(id)
+        defer { sealingNow.remove(id) }
         var made = false
         do {
             let note = try await store.read(id)
@@ -972,7 +975,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             made = true
             guard try Age.decrypt(try await store.readEncrypted(sealedID).data, with: [key]) == plain else { throw CocoaError(.fileWriteUnknown) }
             unsealed[sealedID] = Unsealed(text: note.text, shape: note.shape)
-            try await store.erase(id)
+            await reached(.sealed)
+            try await store.erase(id, ifStill: note.diskDigest)
         } catch {
             if made { try? await store.erase(sealedID) }
             log.error("could not encrypt \(id.relativePath, privacy: .public): \(String(describing: error), privacy: .public)")
@@ -1141,6 +1145,26 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
 
     private var sealingArrivals = false
 
+    /// How long, in seconds, a plain note's file in an encrypted folder must be still before it is
+    /// sealed, so a copy still being written is not sealed half done (M42.F2).
+    var arrivalSettle: TimeInterval = 2
+
+    /// The notes being sealed or decrypted, whose saves wait for the new file.
+    private var sealingNow: Set<NoteID> = []
+
+    private var arrivalRetry: Task<Void, Never>?
+
+    private func retryArrivals(in store: NoteStore) {
+        guard arrivalRetry == nil else { return }
+        let wait = arrivalSettle
+        arrivalRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard let self, self.store === store else { return }
+            self.arrivalRetry = nil
+            await self.sealArrivals(in: store)
+        }
+    }
+
     /// A plain note in an encrypted folder, such as one Finder moved in or another Mac wrote, is
     /// sealed as soon as it is listed while the key is unlocked. With the key locked it waits for its
     /// open, which asks, so no event puts a prompt on screen (M42.4).
@@ -1155,10 +1179,16 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             encrypted[at] = found
             return found
         }.map(\.id)
-        guard !waiting.isEmpty else { return }
+        let settled = now().addingTimeInterval(-arrivalSettle)
+        let still = waiting.filter { id in
+            guard let url = try? store.url(for: id), let changed = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date else { return false }
+            return changed <= settled
+        }
+        if still.count < waiting.count { retryArrivals(in: store) }
+        guard !still.isEmpty else { return }
         sealingArrivals = true
         defer { sealingArrivals = false }
-        for id in waiting {
+        for id in still {
             if id == openNote, await flush()?.outcome == .failed { continue }
             _ = try? await seal(id, in: store)
         }
@@ -1174,6 +1204,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return
         }
         let plainID = NoteID(relativePath: String(id.relativePath.dropLast(".age".count)))
+        sealingNow.insert(id)
+        defer { sealingNow.remove(id) }
         var made = false
         do {
             let note = try await unsealedNote(id, in: store)
@@ -1184,7 +1216,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
             made = true
             guard try await store.read(plainID).text.utf8.elementsEqual(note.text.utf8) else { throw CocoaError(.fileWriteUnknown) }
-            try await store.erase(id)
+            await reached(.sealed)
+            try await store.erase(id, ifStill: note.diskDigest)
             try? await store.forgetSnapshots(of: id)
             unsealed[id] = nil
         } catch {
@@ -3696,6 +3729,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     @discardableResult
     func save(_ save: Save) async -> SaveResult {
         guard let store else { return SaveResult(outcome: .failed, reason: "Margin has no notes folder yet.") }
+        // A save for a note being sealed or decrypted waits for the new file, since the page counts
+        // a stale save as saved and would drop its text (M42.F2).
+        while sealingNow.contains(save.id) { try? await Task.sleep(for: .milliseconds(10)) }
         guard let id = openNote, save.id == id || save.id == movedFrom, save.epoch == epoch else {
             log.error("dropped a save for \(save.id.relativePath, privacy: .public) from epoch \(save.epoch), which is not the open note's epoch \(self.epoch)")
             return SaveResult(outcome: .stale)

@@ -207,6 +207,81 @@ final class EncryptedFoldersTests: XCTestCase {
         }
     }
 
+    @MainActor private final class Late {
+        var task: Task<SaveResult, Never>?
+    }
+
+    // MARK: M42.F2
+
+    /// M42-P2-4: an edit from another app that lands while Encrypt Note writes the age file is not
+    /// erased with the old file.
+    func testAnOutsideEditLandingMidSealIsKept() async throws {
+        await model.open(NoteID(relativePath: "Home/List.md"))
+        editor.sent = []
+        model.whileDelivering = { step in
+            guard step == .sealed else { return }
+            self.model.whileDelivering = nil
+            try? Data("# List\n\nBread and milk, from the other Mac.\n".utf8).write(to: self.root.appendingPathComponent("Home/List.md"))
+        }
+        await model.encryptOpenNote()
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Home/List.md"), encoding: .utf8), "# List\n\nBread and milk, from the other Mac.\n")
+        XCTAssertFalse(exists("Home/List.md.age"), "the age file of the older text is taken away again")
+        XCTAssertEqual(notices, ["\"List\" changed on disk meanwhile, so Margin left it as it is."])
+    }
+
+    /// M42-P2-4 for Decrypt Note: an edit to the age file that lands meanwhile is not erased.
+    func testAnOutsideEditToTheAgeFileLandingMidDecryptIsKept() async throws {
+        await model.encryptFolder("Work")
+        try FileManager.default.removeItem(at: root.appendingPathComponent("Work/.encrypted"))
+        await model.open(NoteID(relativePath: "Work/Plan.md.age"))
+        editor.sent = []
+        let newer = try Age.encrypt(Data("# Plan\n\nRebuilt on the other Mac.\n".utf8), to: XCTUnwrap(identity.recipient))
+        model.whileDelivering = { step in
+            guard step == .sealed else { return }
+            self.model.whileDelivering = nil
+            try? newer.write(to: self.root.appendingPathComponent("Work/Plan.md.age"))
+        }
+        await model.decryptOpenNote()
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent("Work/Plan.md.age")), newer)
+        XCTAssertFalse(exists("Work/Plan.md"))
+        XCTAssertEqual(notices, ["\"Plan\" changed on disk meanwhile, so Margin left it as it is."])
+    }
+
+    /// M42-P2-5: the page counts a stale save as saved, so a save that arrives mid-seal for the old
+    /// name has to land in the new file.
+    func testASaveArrivingMidSealLandsInTheAgeFile() async throws {
+        await model.open(NoteID(relativePath: "Home/List.md"))
+        let epoch = model.epoch
+        let late = Late()
+        model.whileDelivering = { step in
+            guard step == .sealed else { return }
+            self.model.whileDelivering = nil
+            late.task = Task { await self.model.save(Save(id: NoteID(relativePath: "Home/List.md"), epoch: epoch, version: 1, text: "# List\n\nTyped mid seal.\n")) }
+        }
+        await model.encryptOpenNote()
+        let saved = await late.task?.value
+        XCTAssertEqual(saved, SaveResult(outcome: .written))
+        XCTAssertEqual(try opened("Home/List.md.age"), "# List\n\nTyped mid seal.\n")
+        XCTAssertFalse(exists("Home/List.md"))
+    }
+
+    /// M42-P2-3: a note still being written into an encrypted folder is left until its file has been
+    /// still for `arrivalSettle` seconds, then sealed whole.
+    func testANoteStillBeingWrittenIsSealedOnlyOnceItSettles() async throws {
+        await model.encryptFolder("Work")
+        model.arrivalSettle = 0.3
+        let file = root.appendingPathComponent("Work/Copy.md")
+        try Data("# Copy\n\nThe first half".utf8).write(to: file)
+        await model.apply(FolderEvents(paths: [file.path], rescan: false))
+        XCTAssertTrue(exists("Work/Copy.md"), "a file written just now is left alone")
+        try Data("# Copy\n\nThe first half and the second.\n".utf8).write(to: file)
+        await model.apply(FolderEvents(paths: [file.path], rescan: false))
+        XCTAssertTrue(exists("Work/Copy.md"))
+        try await Task.sleep(for: .milliseconds(1500))
+        XCTAssertFalse(exists("Work/Copy.md"), "sealed once it settled, without another event")
+        XCTAssertEqual(try opened("Work/Copy.md.age"), "# Copy\n\nThe first half and the second.\n")
+    }
+
     func testTheNoteMenuEncryptsAFolder() throws {
         let note = try XCTUnwrap(MainMenu.make().items.first { $0.submenu?.title == "Note" }?.submenu)
         XCTAssertEqual(note.items.first { $0.action == #selector(AppDelegate.encryptFolder(_:)) }?.title, "Encrypt Folder…")
