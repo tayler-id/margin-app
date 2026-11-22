@@ -8,6 +8,8 @@ enum FolderExport {
         var notes: Int
         var files: Int
         var leftOut: Int
+        /// Encrypted notes an HTML export left out, since a page would hold their words (M42.F4).
+        var sealed = 0
     }
 
     enum Format: Sendable { case markdown, html }
@@ -115,7 +117,8 @@ enum FolderExport {
         let notes = outcome.notes == 1 ? "1 note" : "\(outcome.notes) notes"
         let files = outcome.files == 1 ? "1 file" : "\(outcome.files) files"
         let left = outcome.leftOut == 0 ? "" : " Left out \(outcome.leftOut) that iCloud has not put on this Mac."
-        return "Exported \(notes) and \(files).\(left)"
+        let sealed = outcome.sealed == 0 ? "" : outcome.sealed == 1 ? " Left out 1 encrypted note." : " Left out \(outcome.sealed) encrypted notes."
+        return "Exported \(notes) and \(files).\(left)\(sealed)"
     }
 
     /// Copies `notes` and then `assets`, paths in `root`, into `folder`. A path with a hidden part,

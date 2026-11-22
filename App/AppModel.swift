@@ -1806,9 +1806,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     func noteTaggedPDF(title: String) async throws -> Data {
-        guard let store, let id = openNote else { throw ExportError.nothingOpen }
+        guard let id = openNote else { throw ExportError.nothingOpen }
         let marks = await pageMarks(for: id, title: title)
-        return try await taggedPDF(id: id, text: try await store.peek(id).text, title: nil, marks: marks)
+        return try await taggedPDF(id: id, text: try await exportText(of: id), title: nil, marks: marks)
+    }
+
+    /// A note's text for an export, which writes an encrypted note's words, since the user asked for
+    /// them, read through the key (D61, M42.F4). Any other note is read as a search reads it.
+    private func exportText(of id: NoteID) async throws -> String {
+        guard let store else { throw ExportError.nothingOpen }
+        guard id.isEncrypted else { return try await store.peek(id).text }
+        if let kept = unsealed[id] { return kept.text }
+        return try await editorRead(id, in: store).text
     }
 
     /// The page's block list for `text`, with `title` in place of the page's when given, drawn with tags.
@@ -1835,7 +1844,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// note is saved so its front matter holds the last keystrokes. A section is titled by its heading.
     func pageMarks(for id: NoteID, title: String, section: Bool = false) async -> PageMarks {
         if id == openNote { _ = await flush() }
-        let text = (try? await store?.peek(id).text) ?? ""
+        let text = (try? await exportText(of: id)) ?? ""
         let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.dash)
         var marks = PageMarks.of(note: text, title: title, header: settings.pdfHeader, footer: settings.pdfFooter, today: today().formatted(day), cover: settings.pdfCover, section: section)
         // A template still in iCloud waits on its download, so the read runs off the main actor.
@@ -1849,7 +1858,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func markdownSource() async throws -> String {
         guard let store, let id = openNote else { throw ExportError.nothingOpen }
         _ = await flush()
-        return try await store.read(id).text
+        return id.isEncrypted ? try await exportText(of: id) : try await store.read(id).text
     }
 
     /// Export as Markdown (M15.3): the open note's text with its images pointed at `attachments/`.
@@ -4135,7 +4144,10 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         var pages: [(path: String, title: String, html: String)] = []
         // Export Listed Notes… (M24.32) passes the notes the list shows, and a link to any other leads nowhere.
         let listed = only.map { only in notes.filter { only.contains($0.id) } } ?? notes
-        for meta in listed.sorted(by: { $0.id.relativePath < $1.id.relativePath }) where !meta.isPlaceholder {
+        // A folder export keeps an encrypted note sealed: the HTML leaves it out and says so, and the
+        // Markdown copy carries its age file as it is (D61, M42.F4).
+        let sealed = listed.filter { $0.id.isEncrypted && !$0.isPlaceholder }.count
+        for meta in listed.sorted(by: { $0.id.relativePath < $1.id.relativePath }) where !meta.isPlaceholder && !meta.id.isEncrypted {
             guard let note = try? await store.peek(meta.id) else { continue }
             for (_, target) in await index.resolvedLinks(in: note.text, of: meta.id) {
                 if case .file(let path) = target { assets.insert(path) }
@@ -4156,7 +4168,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let built = pages
             let held = listed.filter(\.isPlaceholder).count
             let title = folder.lastPathComponent
-            return try await Task.detached { try FolderExport.writeSite(pages: built, assets: named, leftOut: held, title: title, from: folder, to: destination, trash: trash) }.value
+            var outcome = try await Task.detached { try FolderExport.writeSite(pages: built, assets: named, leftOut: held, title: title, from: folder, to: destination, trash: trash) }.value
+            outcome.sealed = sealed
+            return outcome
         }
         return try await Task.detached { try FolderExport.write(notes: paths, assets: named, from: folder, to: destination, trash: trash) }.value
     }

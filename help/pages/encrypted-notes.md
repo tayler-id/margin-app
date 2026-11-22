@@ -80,7 +80,7 @@ While a note is encrypted, Margin keeps its words to itself:
 - Its links are not read for backlinks.
 - A snapshot of it holds its age file, never its words.
 
-Export and Print still write the note's words, since you asked for them. Share offers its words and its age file.
+Export, Print and Copy as Markdown still write the open note's words, since you asked for them. Share offers its words and its age file. Export Notes Folder… keeps each encrypted note sealed. An HTML export leaves it out and says how many, and a Markdown export copies its age file as it is.
 
 ## When another app changes it
 

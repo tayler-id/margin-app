@@ -218,6 +218,50 @@ final class EncryptedNotesTests: XCTestCase {
         XCTAssertEqual(same, SaveResult(outcome: .unchanged))
     }
 
+    // MARK: M42.F4
+
+    /// M42-P2-7: the spec says an export writes an encrypted note's words, since the user asked for
+    /// them, and Copy as Markdown, Tagged PDF and the PDF's page marks threw "This note is encrypted."
+    func testCopyAsMarkdownTaggedPDFAndPageMarksReadAnOpenEncryptedNote() async throws {
+        let text = "---\nauthor: Ann Lee\n---\n# Harbour\n\nThe wall.\n"
+        try sealed(text).write(to: root.appendingPathComponent("Harbour.md.age"))
+        await model.apply(FolderEvents(paths: [root.appendingPathComponent("Harbour.md.age").path], rescan: false))
+        let harbour = NoteID(relativePath: "Harbour.md.age")
+        await model.open(harbour)
+        let copied = try await model.markdownSource()
+        XCTAssertEqual(copied, text)
+        let marks = await model.pageMarks(for: harbour, title: "Harbour")
+        XCTAssertEqual(marks.values["author"], "Ann Lee")
+        editor.sent = []
+        _ = try? await model.noteTaggedPDF(title: "Harbour")
+        let asked = editor.sent.compactMap { if case .taggedDocument(let request) = $0 { request.text } else { nil } }
+        XCTAssertEqual(asked, [text])
+    }
+
+    /// M42-P2-7: a folder export leaves an encrypted note out of its HTML pages and says so, and the
+    /// Markdown export copies its age file as it is, so it stays encrypted.
+    func testAFolderExportKeepsEncryptedNotesSealedAndSaysSo() async throws {
+        let site = root.appendingPathExtension("site")
+        let copy = root.appendingPathExtension("copy")
+        defer {
+            try? FileManager.default.removeItem(at: site)
+            try? FileManager.default.removeItem(at: copy)
+        }
+        // The page echoes each note's text, so a page drawn from an encrypted note would hold its words.
+        editor.renderNoteReply = { request in RenderedHTML(title: request.id.relativePath, html: "<p>\(request.text)</p>", text: request.text) }
+        let html = try await model.exportFolder(to: site, format: .html)
+        XCTAssertEqual(html.notes, 1)
+        XCTAssertEqual(html.sealed, 1)
+        XCTAssertEqual(FolderExport.words(html), "Exported 1 note and 0 files. Left out 1 encrypted note.")
+        let pages = FileManager.default.enumerator(at: site, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL } ?? []
+        XCTAssertFalse(pages.isEmpty)
+        for page in pages where !page.hasDirectoryPath {
+            XCTAssertFalse(String(decoding: try Data(contentsOf: page), as: UTF8.self).contains("harbour wall"), "\(page.lastPathComponent) holds the encrypted note's words")
+        }
+        _ = try await model.exportFolder(to: copy, format: .markdown)
+        XCTAssertEqual(try Data(contentsOf: copy.appendingPathComponent("Plan.md.age")), try Data(contentsOf: root.appendingPathComponent("Plan.md.age")))
+    }
+
     func testAIAndChatKeepAnEncryptedNoteOut() async throws {
         await model.open(plan)
         let prepared = await model.aiPreparation()
