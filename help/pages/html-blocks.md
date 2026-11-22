@@ -40,7 +40,7 @@ Do one of these:
 Each block runs in a frame of its own, sandboxed so that it shares no origin with Margin's page. So a block cannot:
 
 - read or change the note it sits in, your other notes, or Margin's page;
-- reach Margin itself, its settings or its files;
+- reach Margin itself or its settings, or read your files. It can show an image from your notes folder by its `margin-file:///` address, as the preview does, and cannot read what the image holds;
 - keep anything in storage;
 - load anything from the network. A library from a CDN or a web font is left out, and the block shows without it. Put a script inline, and an image in as a `data:` URL;
 - open a link unless you click it.
@@ -48,6 +48,10 @@ Each block runs in a frame of its own, sandboxed so that it shares no origin wit
 ## Edit a block
 
 With [Markdown marks hidden](editor.md#hide-markdown-marks), a block's lines hide while the caret is outside them, and you see only what it draws. To change it, click `</>` above its top right, which puts the caret on the first line of its HTML. With marks shown, the HTML stays above what it draws. When you stop typing, the block draws again.
+
+## If a block stops Margin answering
+
+A block whose script never stops, such as a loop with no way out, would keep Margin from answering, since a block's scripts run beside Margin's own. While Margin's window shows, Margin notices within a few seconds, loads its page again and opens the note with its blocks drawn as their markup, with a line that says so. They run again the next time Margin opens, so fix the block's script before you quit Margin.
 
 ## Export a note with HTML blocks
 

@@ -83,13 +83,25 @@ const prelude = (key: string) => `(() => {
   const key = ${JSON.stringify(key)};
   const host = parent;
   const post = (message) => host.postMessage(message, "*");${measure}
+  // The block's scripts run after this and can replace any method or getter on a prototype, so the
+  // ones that read a click and its link are kept now (M38.F2). An event's isTrusted is its own.
+  const targetOf = Object.getOwnPropertyDescriptor(Event.prototype, "target").get;
+  const closest = Element.prototype.closest;
+  const attribute = Element.prototype.getAttribute;
+  const hrefOf = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, "href").get;
+  const prevented = Object.getOwnPropertyDescriptor(Event.prototype, "defaultPrevented").get;
+  const prevent = Event.prototype.preventDefault;
+  const call = Function.prototype.call.bind(Function.prototype.call);
   document.addEventListener("click", (event) => {
-    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-    if (!link || event.defaultPrevented) return;
-    event.preventDefault();
-    const href = link.getAttribute("href") || "";
+    let link = null;
+    try {
+      link = call(closest, call(targetOf, event), "a[href]");
+    } catch {}
+    if (!link || call(prevented, event)) return;
+    call(prevent, event);
+    const href = call(attribute, link, "href") || "";
     if (href.startsWith("#")) document.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView();
-    else if (event.isTrusted) post({ marginLink: link.href, key });
+    else if (event.isTrusted) post({ marginLink: call(hrefOf, link), key });
   });
 })();`;
 

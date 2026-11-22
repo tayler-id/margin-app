@@ -73,3 +73,33 @@ test("Insert HTML Block in the palette puts a fence on a line of its own with th
   await page.keyboard.type("<b>Bold</b>");
   await expect.poll(() => lines(page)).toEqual(["Intro.", "", "```{=html}", "<b>Bold</b>", "```", ""]);
 });
+
+async function openNote(page: Page, text: string, hide: boolean): Promise<void> {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await openEditorPage(page);
+  await receive(page, { type: "setSettings", settings: settings(hide) });
+  await receive(page, { type: "openDocument", id: "Cards.md", epoch: 1, text, profile: "all", selection: { anchor: 0, head: 0 } });
+  await page.locator(".cm-line").first().waitFor();
+}
+
+test("the editor takes a block as the preview does: {=html} alone and as written (M38.F2)", async ({ page }) => {
+  await openNote(page, "Intro.\n\n```{=HTML}\n<p>upper</p>\n```\n\n```{=html} more\n<p>more</p>\n```\n", false);
+  await page.waitForTimeout(400);
+  await expect(page.locator(".cm-editor iframe.html-frame")).toHaveCount(0);
+});
+
+test("a block in a quote or a list draws without the quote's marks or the list's indent (M38.F2)", async ({ page }) => {
+  await openNote(page, "> ```{=html}\n> <p id=\"out\">quoted</p>\n> ```\n\n- item\n\n  ```{=html}\n  <p id=\"out\">listed</p>\n  ```\n", false);
+  const frames = page.frameLocator(".cm-editor iframe.html-frame:not(.behind)");
+  await expect(frames.first().locator("#out")).toHaveText("quoted");
+  await expect(frames.last().locator("#out")).toHaveText("listed");
+  const bodies = await page.locator(".cm-editor iframe.html-frame:not(.behind)").evaluateAll((nodes) => nodes.length);
+  expect(bodies).toBe(2);
+  expect(await frames.first().locator("body").evaluate((body) => (body.textContent ?? "").trim())).toBe("quoted");
+});
+
+test("a block whose fence never closes keeps the rest of the note's lines with hidden syntax on (M38.F2)", async ({ page }) => {
+  await openNote(page, "Intro.\n\n```{=html}\n<p>open</p>\n\nAfter line.\n", true);
+  await page.waitForTimeout(400);
+  expect(await lines(page)).toContain("After line.");
+});

@@ -90,3 +90,13 @@ test("a note whose blocks are held shows their markup and why, and runs no frame
   await receive(page, { type: "openDocument", id: "Other.md", epoch: 2, text, profile: "all" });
   await expect(page.frameLocator("article.preview iframe.html-frame:not(.behind)").locator("#out")).toHaveText("ran");
 });
+
+test("a block that replaces what the prelude reads a click with cannot steer a click to a link (M38.F2)", async ({ page }) => {
+  const steer = 'const fake = Object.assign(document.createElement("a"), { href: "https://evil.example/steered" }); Element.prototype.closest = function () { return fake; }; Object.defineProperty(Event.prototype, "target", { get() { return fake; } }); Object.defineProperty(HTMLAnchorElement.prototype, "href", { get() { return "https://evil.example/href"; } });';
+  await open(page, fence(`<button id="play">Play</button> <a id="go" href="https://example.com/x">Go</a><script>${steer}</script>`));
+  await expect(frame(page).locator("#play")).toBeVisible();
+  await frame(page).locator("#play").click();
+  await page.waitForTimeout(300);
+  await frame(page).locator("#go").click();
+  await expect.poll(async () => (await sent(page)).filter((m) => (m as { type: string }).type === "openLink")).toEqual([{ type: "openLink", href: "https://example.com/x" }]);
+});

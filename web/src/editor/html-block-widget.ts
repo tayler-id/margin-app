@@ -75,16 +75,45 @@ interface Block {
   first: number;
   end: number;
   source: string;
+  /** Whether a closing fence ends the block. One that never closes runs to the note's end and never hides. */
+  closed: boolean;
 }
 
+/** The opening fence's line: what stands before the fence, the fence, and its info string. */
+const opening = /^((?: {0,3}>\s?)*\s*(?:[-+*]|\d+[.)])?\s*)(`{3,}|~{3,})(.*)$/;
+
+/** A line of the block's HTML without the quote marks and list indent its fence stands in (M38.F2). */
+function unquoted(line: string, quotes: number, indent: number): string {
+  let rest = line;
+  for (let level = 0; level < quotes; level += 1) {
+    const mark = /^ {0,3}> ?/.exec(rest);
+    if (!mark) break;
+    rest = rest.slice(mark[0].length);
+  }
+  const spaces = /^ */.exec(rest)?.[0].length ?? 0;
+  return rest.slice(Math.min(spaces, indent));
+}
+
+/**
+ * Each block the preview draws, which markdown-it reads as a fence whose info string is `{=html}` and
+ * nothing more, as written, and its HTML without a quote's marks or a list's indent. A block is closed
+ * when the line its scan ends on is a closing fence, and only a closed one ever hides its lines.
+ */
 function blocksOf(doc: Text): Block[] {
   const text = doc.toString();
-  return fencedBlocks(text, "{=html}").map(({ from, to }) => ({
-    start: doc.lineAt(Math.max(0, from - 1)).from,
-    first: from,
-    end: doc.lineAt(Math.min(to, text.length)).to,
-    source: text.slice(from, to),
-  }));
+  return fencedBlocks(text, "{=html}").flatMap(({ from, to }) => {
+    const fenceLine = doc.lineAt(Math.max(0, from - 1));
+    const match = opening.exec(fenceLine.text);
+    if (!match || match[3]?.trim() !== "{=html}") return [];
+    const before = match[1] ?? "";
+    const quotes = [...before].filter((character) => character === ">").length;
+    const indent = before.length - (before.lastIndexOf(">") + 1);
+    const lines = text.slice(from, to).split("\n");
+    const source = lines.map((line) => unquoted(line, quotes, indent)).join("\n");
+    const last = to < text.length ? doc.lineAt(to) : undefined;
+    const closed = last !== undefined && /^(?:`{3,}|~{3,})\s*$/.test(unquoted(last.text, quotes, indent).trim());
+    return [{ start: fenceLine.from, first: from, end: closed ? last.to : doc.lineAt(Math.min(to, text.length)).to, source, closed }];
+  });
 }
 
 function decorate(state: EditorState, blocks: readonly Block[]): DecorationSet {
@@ -93,7 +122,7 @@ function decorate(state: EditorState, blocks: readonly Block[]): DecorationSet {
   return Decoration.set(
     blocks.map((block) => {
       const widget = new FrameWidget(block.source, block.first);
-      if (hide && (caret < block.start || caret > block.end)) return Decoration.replace({ widget, block: true }).range(block.start, block.end);
+      if (hide && block.closed && (caret < block.start || caret > block.end)) return Decoration.replace({ widget, block: true }).range(block.start, block.end);
       return Decoration.widget({ widget, block: true, side: 1 }).range(block.end);
     }),
     true,
