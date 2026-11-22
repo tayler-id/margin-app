@@ -1,4 +1,4 @@
-import type { ChatPassage, AIContextRow, AIFinishRow, AIPage, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, ChatTurn, WebToNative } from "../bridge/protocol";
+import type { ChatPassage, ChatReads, AIContextRow, AIFinishRow, AIPage, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, ChatTurn, WebToNative } from "../bridge/protocol";
 import { plural } from "./across";
 import { type AnswerPart, type AskSource, readAnswer } from "./answer";
 import { withoutProtected } from "./protect";
@@ -57,13 +57,15 @@ export function withdrawn(view: ChatView): ChatView {
  * Claude's line before a turn leaves the Mac, worded as Ask About Notes words it: what goes, its words
  * and the cost. Null when only the typed question goes and it is short, as a short selection asks nothing.
  */
-export function chatAsking(view: ChatView, note: string, text: string, context: readonly AIContextRow[], cost: string, provider = "Claude", searches = false): string | null {
+export function chatAsking(view: ChatView, note: string, text: string, context: readonly AIContextRow[], cost: string, provider = "Claude", searches = false, reads?: ChatReads): string | null {
   const count = (words: string) => words.split(/\s+/).filter(Boolean).length;
   const words = count(text) + view.turns.reduce((sum, turn) => sum + count(turn.text), 0) + context.reduce((sum, row) => sum + row.words, 0);
   const going = [...(note === "" ? [] : ["this note"]), ...(view.turns.length === 0 ? [] : [plural(view.turns.length, "earlier turn")]), ...context.map(({ title }) => title)];
-  if (going.length === 0 && words <= longQuestion) return null;
+  if (going.length === 0 && words <= longQuestion && reads === undefined) return null;
   const named = going.length === 0 ? "this question" : new Intl.ListFormat("en-US").format(going);
-  return `${provider} gets ${named}, ${words.toLocaleString("en-US")} words${searches ? ", and up to 5 web searches" : ""}, an estimated cost of ${cost}, before thinking.`;
+  // M50.9: the note tools' cap, which the estimate counts as read in full.
+  const reading = reads === undefined ? "" : `, and may read up to ${reads.words.toLocaleString("en-US")} more words of your notes in up to ${plural(reads.rounds, "round")}`;
+  return `${provider} gets ${named}, ${words.toLocaleString("en-US")} words${reading}${searches ? ", and up to 5 web searches" : ""}, an estimated cost of ${cost}, before thinking.`;
 }
 
 /** The tools the chat may call, once its servers have started (M41.21). */

@@ -9,6 +9,15 @@ struct AIWorkspace: Equatable, Sendable {
     /// The notes folder the rules were read from.
     var root: URL?
 
+    /// How much a chat turn may read with Margin's note tools (M50.9).
+    struct Reads: Equatable, Sendable {
+        var rounds: Int
+        var words: Int
+    }
+
+    /// Five rounds and 8,000 words a turn unless `.margin/ai.json` says otherwise.
+    var reads = Reads(rounds: 5, words: 8000)
+
     /// Whether the note's path inside the folder runs through a symbolic link.
     private static func throughLink(_ path: String, in root: URL) -> Bool {
         let file = root.resolvingSymlinksInPath().appendingPathComponent(path).standardizedFileURL
@@ -17,7 +26,7 @@ struct AIWorkspace: Equatable, Sendable {
 
     /// Two readings hold the same rules whatever folder each was read from.
     static func == (lhs: AIWorkspace, rhs: AIWorkspace) -> Bool {
-        lhs.instructions == rhs.instructions && lhs.excluded == rhs.excluded && lhs.problem == rhs.problem
+        lhs.instructions == rhs.instructions && lhs.excluded == rhs.excluded && lhs.problem == rhs.problem && lhs.reads == rhs.reads
     }
     /// Why `.margin/ai.json` could not be read. The file may be all that keeps a note out, so
     /// every run stops until it reads.
@@ -37,6 +46,7 @@ struct AIWorkspace: Equatable, Sendable {
         case .success(let rules):
             workspace.excluded = rules.excluded
             workspace.models = rules.models
+            workspace.reads = rules.reads
         case .failure(let problem): workspace.problem = problem.sentence
         }
         return workspace
@@ -44,13 +54,13 @@ struct AIWorkspace: Equatable, Sendable {
 
     private struct Problem: Error { let sentence: String }
 
-    private static func rules(in file: URL) -> Result<(excluded: [String], models: [String: String]), Problem> {
+    private static func rules(in file: URL) -> Result<(excluded: [String], models: [String: String], reads: Reads), Problem> {
         guard let data = try? Data(contentsOf: file) else { return .failure(Problem(sentence: ".margin/ai.json could not be read.")) }
         guard let json = try? JSONSerialization.jsonObject(with: data) else { return .failure(Problem(sentence: ".margin/ai.json is not valid JSON.")) }
         let list = Problem(sentence: ".margin/ai.json needs exclude to be a list of folders.")
         guard let fields = json as? [String: Any] else { return .failure(list) }
         // A misspelled key would otherwise let the folder it names reach AI.
-        if let unknown = fields.keys.sorted().first(where: { $0 != "exclude" && $0 != "models" }) {
+        if let unknown = fields.keys.sorted().first(where: { !["exclude", "models", "reads"].contains($0) }) {
             return .failure(Problem(sentence: ".margin/ai.json has a field Margin does not know: \(unknown)."))
         }
         var models: [String: String] = [:]
@@ -60,9 +70,17 @@ struct AIWorkspace: Equatable, Sendable {
             }
             models = named
         }
-        guard let value = fields["exclude"] else { return .success(([], models)) }
+        var reads = Reads(rounds: 5, words: 8000)
+        if let value = fields["reads"] {
+            guard let given = value as? [String: Any], let rounds = given["rounds"] as? Int, let words = given["words"] as? Int, rounds > 0, words > 0,
+                  !(given["rounds"] is Bool), !(given["words"] is Bool) else {
+                return .failure(Problem(sentence: ".margin/ai.json needs reads to give rounds and words as whole numbers above 0."))
+            }
+            reads = Reads(rounds: rounds, words: words)
+        }
+        guard let value = fields["exclude"] else { return .success(([], models, reads)) }
         guard let folders = value as? [String] else { return .failure(list) }
-        return .success((folders.map(tidy).filter { !$0.isEmpty }, models))
+        return .success((folders.map(tidy).filter { !$0.isEmpty }, models, reads))
     }
 
     private static func tidy(_ path: String) -> String {

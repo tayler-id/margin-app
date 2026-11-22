@@ -1484,6 +1484,76 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         )
     }
 
+    /// Margin's note tools for one chat turn (M50.9), for a provider that takes tools, with the
+    /// rounds and words the folder's `.margin/ai.json` allows. Each read checks the folder's rules
+    /// against the note's text as it is now.
+    func notesToolbox() async -> (box: NotesToolbox, rounds: Int)? {
+        guard settings.aiChoice == .claude || settings.aiChoice.hosted != nil || settings.aiChoice == .local, let folder, let sectionStore else { return nil }
+        await sectionBuild?.value
+        let reads = await Task.detached { AIWorkspace.read(root: folder) }.value.reads
+        // The toolbox lives for one turn, so holding the model costs nothing.
+        let notes = NotesToolbox.Notes(
+            search: { [self] query in await toolSearch(query) },
+            section: { [self] note, heading in await toolSection(note, heading: heading) },
+            links: { [self] note in await toolLinks(note) },
+            property: { [self] key, value in await toolProperty(key, value) }
+        )
+        _ = sectionStore
+        return (NotesToolbox(notes: notes, words: reads.words), reads.rounds)
+    }
+
+    /// What All notes' turn may read with the note tools, or nothing when the provider takes no tools.
+    func chatReads() async -> ChatReads? {
+        guard let reads = await notesToolbox() else { return nil }
+        let words = await Task.detached { [folder] in folder.map { AIWorkspace.read(root: $0).reads.words } ?? 0 }.value
+        return ChatReads(rounds: reads.rounds, words: words)
+    }
+
+    /// The rules as they are now, and whether they let `note` into AI as its text is now.
+    private func readable(_ note: NoteID) async -> (workspace: AIWorkspace, text: String)? {
+        guard let folder, let store, notes.contains(where: { $0.id == note && !$0.isPlaceholder }) else { return nil }
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        guard let text = (try? await store.peek(note))?.text, workspace.refusal(note: note, text: text) == nil else { return nil }
+        return (workspace, text)
+    }
+
+    private func toolSearch(_ query: String) async -> [NotesRetrieval.Found] {
+        guard let folder, let store, let sectionStore else { return [] }
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        return await retrieved(query, in: sectionStore, workspace: workspace, room: 1500, store: store)
+    }
+
+    private func toolSection(_ note: NoteID, heading: String?) async -> (heading: String?, text: String)? {
+        guard let sectionStore, await readable(note) != nil else { return nil }
+        let stored = await sectionStore.sections(of: note)
+        let chosen = heading.map { wanted in stored.first { $0.heading?.caseInsensitiveCompare(wanted) == .orderedSame } } ?? stored.first { !$0.text.hasPrefix("---") && !$0.text.hasPrefix("+++") } ?? stored.first
+        return chosen.map { ($0.heading, $0.text) }
+    }
+
+    private func toolLinks(_ note: NoteID) async -> [NoteID]? {
+        guard let sectionStore, await readable(note) != nil else { return nil }
+        let linked = await index.neighbourhood(of: [note])[note] ?? []
+        let held = await sectionStore.holds(Array(linked))
+        return held.sorted { $0.relativePath < $1.relativePath }
+    }
+
+    private func toolProperty(_ key: String, _ value: String) async -> [NoteID] {
+        guard let sectionStore else { return [] }
+        let wanted = value.lowercased()
+        let matching = await index.allProperties.filter { entry in
+            if key.lowercased() == "tags" { return entry.properties.tags.contains { $0.lowercased() == wanted } }
+            switch entry.properties.properties[key] {
+            case .text(let text), .date(let text): return text.lowercased() == wanted
+            case .number(let number): return String(number) == value || (number.rounded() == number && String(Int(number)) == value)
+            case .bool(let flag): return String(flag) == wanted
+            case .list(let values): return values.contains { if case .text(let text) = $0 { text.lowercased() == wanted } else { false } }
+            case nil: return false
+            }
+        }.map(\.note)
+        let held = await sectionStore.holds(matching)
+        return held.sorted { $0.relativePath < $1.relativePath }
+    }
+
     /// "How many" answered from the index, among the notes AI may read (M50.8).
     func chatCount(_ question: String) async -> String? {
         guard let sectionStore else { return nil }

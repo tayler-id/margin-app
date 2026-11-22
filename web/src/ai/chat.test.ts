@@ -226,3 +226,12 @@ test("with Claude the line names each passage and counts its words", () => {
   expect(chatAsking(newChat("c"), "", "", passageRows(passages), "under $0.01")).toBe("Claude gets Pier.md › Pier and Harbour.md, 16 words, an estimated cost of under $0.01, before thinking.");
 });
 
+test("with the note tools the line says how much more the model may read, before anything goes (M50.9)", () => {
+  expect(chatAsking(newChat("c"), "", "", passageRows(passages), "under $0.05", "Claude", false, { rounds: 5, words: 8000 })).toBe(
+    "Claude gets Pier.md › Pier and Harbour.md, 16 words, and may read up to 8,000 more words of your notes in up to 5 rounds, an estimated cost of under $0.05, before thinking.",
+  );
+  expect(chatAsking(newChat("c"), "", "", [], "under $0.01", "OpenAI", false, { rounds: 1, words: 500 })).toBe(
+    "OpenAI gets this question, 0 words, and may read up to 500 more words of your notes in up to 1 round, an estimated cost of under $0.01, before thinking.",
+  );
+});
+

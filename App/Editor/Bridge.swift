@@ -842,6 +842,8 @@ struct ChatSend: Codable, Equatable, Sendable {
     var passages: [ChatPassageRef]? = nil
     /// The list still held All notes' count from the index, which native works out again (M50.8).
     var count: Bool? = nil
+    /// The list holds All notes, so a model that takes tools may search and read the notes (M50.9).
+    var notes: Bool? = nil
 }
 
 /// Chat's All notes row asks what this question would send (M50.7).
@@ -863,6 +865,14 @@ struct ChatPassage: Codable, Equatable, Sendable {
 struct ChatFound: Codable, Equatable, Sendable {
     var passages: [ChatPassage]
     var count: String? = nil
+    /// What the model may read with Margin's note tools, when the provider takes tools (M50.9).
+    var reads: ChatReads? = nil
+}
+
+/// The rounds and words of notes a turn may read with Margin's note tools.
+struct ChatReads: Codable, Equatable, Sendable {
+    var rounds: Int
+    var words: Int
 }
 
 /// A passage a turn sends, named by its note, its section's hash and its words. Native reads the

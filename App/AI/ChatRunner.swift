@@ -17,6 +17,8 @@ import Foundation
     /// The passages All notes found, read again from the section store (M50.7), and its count from
     /// the index when the list still holds it (M50.8).
     private let passages: ([ChatPassageRef], _ question: String, _ count: Bool) async -> [AIContextNote]
+    /// Margin's note tools for a turn whose list holds All notes, and the rounds they may take (M50.9).
+    private let notesTools: (ChatSend) async -> (box: NotesToolbox, rounds: Int)?
     private let now: () -> Date
     /// Whether Claude is chosen, so a turn may search the web (M41.20).
     private let searches: () -> Bool
@@ -32,13 +34,14 @@ import Foundation
     static let toolRounds = 8
     private var tasks: [String: Task<Void, Never>] = [:]
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, passages: @escaping ([ChatPassageRef], String, Bool) async -> [AIContextNote] = { _, _, _ in [] }, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }, log: AILog = AILog(file: nil), describe: @escaping () -> (name: String, model: String?, rates: AIRates?) = { ("", nil, nil) }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, passages: @escaping ([ChatPassageRef], String, Bool) async -> [AIContextNote] = { _, _, _ in [] }, notesTools: @escaping (ChatSend) async -> (box: NotesToolbox, rounds: Int)? = { _ in nil }, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }, log: AILog = AILog(file: nil), describe: @escaping () -> (name: String, model: String?, rates: AIRates?) = { ("", nil, nil) }) {
         self.provider = provider
         self.send = send
         self.store = store
         self.onDevice = onDevice
         self.prepare = prepare
         self.passages = passages
+        self.notesTools = notesTools
         self.now = now
         self.searches = searches
         makeToolbox = toolbox
@@ -103,14 +106,30 @@ import Foundation
         var request = AIRequest(instructions: Chat.instructions, context: context, task: turn.question, text: "", format: nil)
         request.webSearch = turn.webSearch == true && searches()
         var catalog: [String: ChatToolRow] = [:]
+        var boxes: [String: any ChatToolbox] = [:]
+        var listed: [(row: ChatToolRow, tool: AITool)] = []
         if searches(), let box = toolboxes[turn.chat] ?? makeToolbox() {
             toolboxes[turn.chat] = box
-            let listed = await box.tools()
-            if !listed.isEmpty {
-                request.tools = listed.map(\.tool)
-                for entry in listed { catalog[entry.tool.name] = entry.row }
-                await send(.chatTools(ChatTools(chat: turn.chat, tools: listed.map(\.row))))
+            for entry in await box.tools() {
+                listed.append(entry)
+                boxes[entry.tool.name] = box
             }
+        }
+        // M50.9: a list that holds All notes lets a model that takes tools search and read the notes.
+        var rounds = Self.toolRounds
+        var reading = false
+        if turn.notes == true, let notes = await notesTools(turn) {
+            rounds = min(rounds, notes.rounds)
+            reading = true
+            for entry in await notes.box.tools() {
+                listed.append(entry)
+                boxes[entry.tool.name] = notes.box
+            }
+        }
+        if !listed.isEmpty {
+            request.tools = listed.map(\.tool)
+            for entry in listed { catalog[entry.tool.name] = entry.row }
+            await send(.chatTools(ChatTools(chat: turn.chat, tools: listed.map(\.row))))
         }
         var leftOut: String?
         if onDevice() {
@@ -132,7 +151,7 @@ import Foundation
             // Set until a round asks for no more calls, so a turn that never stops calling ends as failed.
             var ranOut = true
             do {
-                for _ in 0..<Self.toolRounds {
+                for _ in 0..<rounds {
                     var uses: [AIToolUse] = []
                     var said = ""
                     request.exchanges = exchanges
@@ -155,19 +174,27 @@ import Foundation
                         }
                     }
                     // M41.21: the turn goes on while the model calls tools, each round's results going back with it.
-                    guard let self, !Task.isCancelled, case .done = finish, !uses.isEmpty, let box = self.toolboxes[turn.chat] else {
+                    guard let self, !Task.isCancelled, case .done = finish, !uses.isEmpty, !boxes.isEmpty else {
                         ranOut = false
                         break
                     }
                     var results: [AIToolResult] = []
-                    for use in uses { results.append(await self.run(use, row: catalog[use.name], box: box, chat: turn.chat)) }
+                    for use in uses {
+                        guard let box = boxes[use.name] else {
+                            results.append(AIToolResult(id: use.id, text: "Margin has no tool named \(use.name).", isError: true))
+                            continue
+                        }
+                        results.append(await self.run(use, row: catalog[use.name], box: box, chat: turn.chat))
+                    }
                     exchanges.append(AIToolExchange(text: said, uses: uses, results: results))
                 }
             } catch {
                 finish = .failed(error.localizedDescription)
             }
             guard let self, !Task.isCancelled else { return }
-            if ranOut, case .done = finish { finish = .failed("Claude asked for more than eight rounds of tool calls, so Margin stopped this answer.") }
+            if ranOut, case .done = finish {
+                finish = .failed(reading ? "The model asked for more than \(rounds) rounds of reads in your notes, so Margin stopped this answer." : "Claude asked for more than eight rounds of tool calls, so Margin stopped this answer.")
+            }
             self.record(used, finish)
             if case .done = finish, !answer.isEmpty {
                 var saved = chat

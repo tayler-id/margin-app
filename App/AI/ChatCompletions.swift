@@ -29,6 +29,8 @@ struct ChatCompletionsReply {
     private var usage: AIUsage?
     private var stop: String?
     private var finished = false
+    /// The calls a round asks for, by their place in the reply, each built from its pieces (M50.9).
+    private var calls: [Int: (id: String, name: String, arguments: String)] = [:]
 
     init(name: String) {
         self.name = name
@@ -38,7 +40,8 @@ struct ChatCompletionsReply {
         guard !finished else { return [] }
         if event.data == "[DONE]" {
             finished = true
-            return [.finished(finish, usage)]
+            let uses = calls.keys.sorted().compactMap { calls[$0] }.map { AIEvent.toolUse(AIToolUse(id: $0.id, name: $0.name, input: $0.arguments)) }
+            return uses + [.finished(finish, usage)]
         }
         guard let json = (try? JSONSerialization.jsonObject(with: Data(event.data.utf8))) as? [String: Any] else { return [] }
         if let error = json["error"] as? [String: Any] {
@@ -51,7 +54,17 @@ struct ChatCompletionsReply {
         }
         guard let choice = (json["choices"] as? [[String: Any]])?.first else { return [] }
         if let reason = choice["finish_reason"] as? String { stop = reason }
-        guard let text = (choice["delta"] as? [String: Any])?["content"] as? String, !text.isEmpty else { return [] }
+        let delta = choice["delta"] as? [String: Any]
+        for piece in delta?["tool_calls"] as? [[String: Any]] ?? [] {
+            let at = piece["index"] as? Int ?? 0
+            var call = calls[at] ?? ("", "", "")
+            if let id = piece["id"] as? String { call.id = id }
+            let function = piece["function"] as? [String: Any]
+            if let name = function?["name"] as? String { call.name += name }
+            if let arguments = function?["arguments"] as? String { call.arguments += arguments }
+            calls[at] = call
+        }
+        guard let text = delta?["content"] as? String, !text.isEmpty else { return [] }
         return [.text(text)]
     }
 
@@ -134,10 +147,22 @@ struct ChatCompletionsProvider: AIProvider {
         let notes = request.context.map { "\($0.title):\n\($0.text)\n\n" }.joined()
         let asked = [request.text, request.task].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let earlier = request.history.map { ["role": $0.role.rawValue, "content": $0.text] }
+        // M50.9: each round of tool calls goes back as the assistant's calls, then one message a result.
+        let rounds: [[String: Any]] = request.exchanges.flatMap { exchange -> [[String: Any]] in
+            let calls: [[String: Any]] = exchange.uses.map { ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.input]] }
+            let said: Any = exchange.text.isEmpty ? NSNull() : exchange.text
+            return [["role": "assistant", "content": said, "tool_calls": calls]] + exchange.results.map { ["role": "tool", "tool_call_id": $0.id, "content": $0.text] }
+        }
         var body: [String: Any] = [
             "model": request.model ?? model, "stream": true, "stream_options": ["include_usage": true],
-            "messages": [["role": "system", "content": request.instructions]] + earlier + [["role": "user", "content": notes + asked]],
+            "messages": [["role": "system", "content": request.instructions]] + earlier + [["role": "user", "content": notes + asked]] + rounds,
         ]
+        if !request.tools.isEmpty {
+            body["tools"] = request.tools.map { tool -> [String: Any] in
+                let schema = (try? JSONSerialization.jsonObject(with: Data(tool.schema.utf8))) ?? ["type": "object"]
+                return ["type": "function", "function": ["name": tool.name, "description": tool.description, "parameters": schema]]
+            }
+        }
         if let format = request.format {
             body["response_format"] = ["type": "json_schema", "json_schema": ["name": format == .checks ? "checks" : "findings", "strict": true, "schema": format.schema]]
         }

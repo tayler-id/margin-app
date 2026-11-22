@@ -462,3 +462,16 @@ test("All notes lists a count from the index as a row, and the turn says to send
   expect((second as { count?: boolean }).count).toBeUndefined();
 });
 
+// M50.9: with a model that takes tools, the line says how much more it may read, and the turn says so.
+test("with Claude, All notes' line says how many more words of notes the model may read, and the turn lets it", async ({ page }) => {
+  await open(page, { noteIds: listed, chatFound: { ...found, reads: { rounds: 5, words: 8000 } }, aiPrepared: { context: [] } }, true);
+  await field(page).pressSequentially("@all");
+  await page.keyboard.press("Enter");
+  await field(page).pressSequentially("How long is the pier?");
+  await page.keyboard.press("Enter");
+  await expect(pane(page).locator(".chat-asking-text")).toHaveText(/^Claude gets this note, Pier\.md › Pier, and Harbour\.md, 28 words, and may read up to 8,000 more words of your notes in up to 5 rounds, an estimated cost of .+, before thinking\.$/);
+  await pane(page).getByRole("button", { name: "Send", exact: true }).click();
+  const [turn] = await chatSends(page);
+  expect((turn as { notes?: boolean }).notes).toBe(true);
+});
+
