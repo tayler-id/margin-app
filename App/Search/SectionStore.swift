@@ -59,6 +59,8 @@ actor SectionStore {
         let hash: String
         /// Nil when the rules keep the note out.
         let pieces: [Piece]?
+        /// The text marks a protected passage, so replacing the note's rows rewrites the index (M50.F3).
+        var protects = false
     }
 
     /// In `user_version`. A file of another format is emptied and filled again. 2 adds the FTS5
@@ -181,7 +183,7 @@ actor SectionStore {
 
     private static let digits = Array("0123456789abcdef".utf8)
 
-    private static func hash(_ text: String) -> String {
+    static func hash(_ text: String) -> String {
         var hex: [UInt8] = []
         hex.reserveCapacity(64)
         for byte in SHA256.hash(data: Data(text.utf8)) {
@@ -209,7 +211,7 @@ actor SectionStore {
             let heading = "\(page.name), page \(page.page)"
             pieces.append(Cut.Piece(heading: heading, header: SectionHeader.text(title: title, SectionHeader.Parts(path: [heading], labels: labels)), path: heading, labels: labels, text: page.text, hash: hash(page.text)))
         }
-        return Cut(note: note, hash: noteFormat + hash(text + pages.map { "\n\($0.name)\u{0}\($0.stamp)" }.joined()), pieces: pieces)
+        return Cut(note: note, hash: noteFormat + hash(text + pages.map { "\n\($0.name)\u{0}\($0.stamp)" }.joined()), pieces: pieces, protects: text.contains("margin:protect"))
     }
 
     /// The note's linked PDFs' pages, read only for a note the rules let in.
@@ -265,6 +267,8 @@ actor SectionStore {
         }
         guard stored != cut.hash else { return }
         begin()
+        // M50.F3: a passage that became protected leaves the old rows' words in the index's pages.
+        if stored != nil, cut.protects { purged = true }
         drop([cut.note])
         query("INSERT INTO notes (path, hash) VALUES (?, ?)", [cut.note.relativePath, cut.hash])
         let title = SectionHeader.title(of: cut.note)
@@ -319,10 +323,18 @@ actor SectionStore {
         }
     }
 
+    /// The newest update each note started, so one that a newer overtook while it read its PDFs drops (M50.F3).
+    private var started: [NoteID: Int] = [:]
+    private var updates = 0
+
     /// A note's text changed on disk.
     func update(_ note: NoteID, text: String, rules: AIWorkspace) async {
         changed.insert(note)
+        updates += 1
+        let mine = updates
+        started[note] = mine
         let pages = await Self.pages(note, text: text, rules: rules, from: attachments)
+        guard started[note] == mine else { return }
         apply(Self.cut(note, text: text, rules: rules, pages: pages))
     }
 

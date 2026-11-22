@@ -163,4 +163,28 @@ final class NotesToolboxTests: XCTestCase {
         let counted = await model.chatCount("How many notes are tagged wexmoor?")
         XCTAssertNil(counted)
     }
+
+    // M50.F3: what goes is cut from the note as it is now, and a wrong heading says so.
+    func testAReadIsCutFromTheNoteAsItIsNow() async throws {
+        try write("Open.md", "# Open\n\nThe note on screen.\n")
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: root.appendingPathComponent("Pier.md").path)
+        let model = try await model()
+        let made = await model.notesToolbox()
+        let box = try XCTUnwrap(made).box
+        // No file event comes, so the store still holds the length.
+        try write("Pier.md", "# Pier\n\nThe north pier is <!-- margin:protect -->212 metres<!-- /margin:protect --> long.\n")
+        let read = await call(box, "read_section", #"{"note":"Pier.md","heading":"Pier"}"#)
+        XCTAssertEqual(read, "[[Pier.md#Pier]]\n# Pier\n\nThe north pier is (protected) long.")
+        let wrong = await call(box, "read_section", #"{"note":"Pier.md","heading":"Nowhere"}"#)
+        XCTAssertEqual(wrong, "Pier.md has no section headed Nowhere.")
+    }
+
+    func testTheFoldersRoundsHoldPastEight() async throws {
+        try write(".margin/ai.json", #"{"reads": {"rounds": 10, "words": 100000}}"#)
+        let model = try await model()
+        let asking = (1...12).map { [use("call_\($0)", "search_notes", #"{"query":"pier"}"#), AIEvent.finished(.done, nil)] }
+        let provider = RoundsProvider(rounds: asking)
+        await runner(model, provider).send(ChatSend(chat: chat.uuidString, note: nil, text: "", question: "Where?", notes: true))
+        XCTAssertEqual(provider.requests.count, 10)
+    }
 }

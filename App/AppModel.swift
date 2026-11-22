@@ -141,6 +141,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Where the section store lives (M50.3). Nil keeps none, so a test that sets no folder writes nothing.
     var retrievalFolder: URL?
     private(set) var sectionBuild: Task<Void, Never>?
+    /// The second fill, which reads linked PDFs' scanned pages with Vision after the first (M50.F3).
+    private(set) var sectionScan: Task<Void, Never>?
+    private var scanSwitch = PDFScanSwitch()
     private var sectionStore: SectionStore?
 
     func storedSections() async -> [SectionStore.Section] {
@@ -157,6 +160,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         sectionBuild?.cancel()
         await sectionBuild?.value
         sectionBuild = nil
+        sectionScan?.cancel()
+        await sectionScan?.value
+        sectionScan = nil
         await sectionStore?.close()
         sectionStore = nil
         if let retrievalFolder { SectionStore.deleteFiles(in: retrievalFolder) }
@@ -172,8 +178,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let attachments = linkedPDFs(root: folder)
         let previous = sectionBuild
         previous?.cancel()
+        // A scan pass reads the rules it began with, so it stops before a new fill purges by the rules now.
+        let scanning = sectionScan
+        scanning?.cancel()
         sectionBuild = Task.detached(priority: .utility) { [weak self] in
             await previous?.value
+            await scanning?.value
             if Task.isCancelled { return }
             var opened: SectionStore?
             if existing == nil {
@@ -187,6 +197,19 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             guard let sections = await self?.adopt(existing ?? opened, for: folder) else { return }
             let rules = AIWorkspace.read(root: folder)
             await sections.fill(ids, rules: rules) { id in (try? await store.peek(id))?.text }
+            await self?.scanLater(sections, ids: ids, folder: folder, store: store)
+        }
+    }
+
+    /// After the first fill, a second at background priority reads linked PDFs' scanned pages with
+    /// Vision, so a question waits only for the first (M50.F3).
+    private func scanLater(_ sections: SectionStore, ids: [NoteID], folder: URL, store: NoteStore) {
+        guard !scanSwitch.on, scanSwitch.needed, self.folder == folder else { return }
+        let scanning = scanSwitch
+        sectionScan = Task.detached(priority: .background) {
+            scanning.on = true
+            if Task.isCancelled { return }
+            await sections.fill(ids, rules: AIWorkspace.read(root: folder)) { id in (try? await store.peek(id))?.text }
         }
     }
 
@@ -196,6 +219,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let index = index
         let isDataless = isDataless
         let pages = LinkedPDFPages()
+        let scanning = scanSwitch
         return { note, text, rules in
             let folder = root.standardizedFileURL.resolvingSymlinksInPath().path
             var found: [SectionStore.Attachment] = []
@@ -206,8 +230,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
                 let file = root.appendingPathComponent(path).standardizedFileURL
                 guard file.resolvingSymlinksInPath().path.hasPrefix(folder + "/"), !isDataless(file),
                       let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]), let size = values.fileSize else { continue }
-                let stamp = "\(values.contentModificationDate?.timeIntervalSince1970 ?? 0):\(size)"
-                for (at, text) in await pages.read(file, stamp: stamp).enumerated() {
+                let scan = scanning.on
+                let stamp = "\(values.contentModificationDate?.timeIntervalSince1970 ?? 0):\(size)\(scan ? ":scan" : "")"
+                let read = await pages.read(file, stamp: stamp, scan: scan)
+                if !scan, read.contains("") { scanning.needed = true }
+                for (at, text) in read.enumerated() {
                     found.append(SectionStore.Attachment(name: file.lastPathComponent, page: at + 1, text: text, stamp: stamp))
                 }
             }
@@ -327,10 +354,11 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             // The path alone settles a kept-out folder, so those go before the first note is read.
             await index.keep(only: Set(ids.filter { workspace.refusal(note: $0, text: "") == nil }))
             await self?.refreshRelated()
+            await index.beginBuild()
             for id in ids {
                 if Task.isCancelled { return }
                 guard let note = try? await store.peek(id) else { continue }
-                if workspace.refusal(note: id, text: note.text) == nil { await index.add(id, text: note.text) } else { await index.remove(id) }
+                if workspace.refusal(note: id, text: note.text) == nil { await index.add(id, text: note.text, fromBuild: true) } else { await index.remove(id) }
             }
             await index.save()
             await self?.refreshRelated()
@@ -1573,11 +1601,18 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return await retrieved(query, in: sectionStore, workspace: workspace, room: 1500, store: store)
     }
 
-    private func toolSection(_ note: NoteID, heading: String?) async -> (heading: String?, text: String)? {
-        guard let sectionStore, await readable(note) != nil else { return nil }
-        let stored = await sectionStore.sections(of: note)
-        let chosen = heading.map { wanted in stored.first { $0.heading?.caseInsensitiveCompare(wanted) == .orderedSame } } ?? stored.first { !$0.text.hasPrefix("---") && !$0.text.hasPrefix("+++") } ?? stored.first
-        return chosen.map { ($0.heading, $0.text) }
+    /// One section, cut from the note as it is now, or a linked PDF's page from the store (M50.F3).
+    private func toolSection(_ note: NoteID, heading: String?) async -> NotesToolbox.Read {
+        guard let sectionStore, let readable = await readable(note) else { return .noNote }
+        let open = AskPassages.sections(of: AskPassages.withoutProtected(readable.text)).filter { !$0.text.isEmpty }.map { (heading: $0.heading, text: $0.text) }
+        let pages = await sectionStore.sections(of: note).filter { $0.heading?.range(of: #", page \d+$"#, options: .regularExpression) != nil }.map { (heading: $0.heading, text: $0.text) }
+        let all = open + pages
+        guard let heading else {
+            guard let first = all.first(where: { !$0.text.hasPrefix("---") && !$0.text.hasPrefix("+++") }) ?? all.first else { return .noHeading("") }
+            return .section(heading: first.heading, text: first.text)
+        }
+        guard let match = all.first(where: { $0.heading?.caseInsensitiveCompare(heading) == .orderedSame }) else { return .noHeading(heading) }
+        return .section(heading: match.heading, text: match.text)
     }
 
     private func toolLinks(_ note: NoteID) async -> [NoteID]? {
@@ -1634,8 +1669,12 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         var going: [AIContextNote] = []
         for ref in refs {
             let id = NoteID(relativePath: ref.note)
-            guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil,
-                  let section = await sectionStore.sections(of: id).first(where: { $0.hash == ref.hash }) else { continue }
+            guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil else { continue }
+            // M50.F3: the section is found in the note as it is now, or a PDF page in the store, by its hash.
+            let open = AskPassages.sections(of: AskPassages.withoutProtected(note.text)).filter { !$0.text.isEmpty }
+            let now = open.first { SectionStore.hash($0.text) == ref.hash }.map { (heading: $0.heading, text: $0.text) }
+            let page = await sectionStore.sections(of: id).first { $0.hash == ref.hash && $0.heading?.range(of: #", page \d+$"#, options: .regularExpression) != nil }.map { (heading: $0.heading, text: $0.text) }
+            guard let section = now ?? page else { continue }
             going.append(AIContextNote(title: section.heading.map { "\(ref.note) › \($0)" } ?? ref.note, text: AskPassages.firstWords(of: section.text, max(1, ref.words)), note: id))
         }
         return going
@@ -3803,6 +3842,9 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         semanticBuild?.cancel()
         semantic = nil
         sectionBuild?.cancel()
+        sectionScan?.cancel()
+        sectionScan = nil
+        scanSwitch = PDFScanSwitch()
         sectionStore = nil
         clearRelated()
         notesListed = false

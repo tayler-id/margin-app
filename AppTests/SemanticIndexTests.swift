@@ -56,6 +56,16 @@ final class SemanticIndexTests: XCTestCase {
         XCTAssertEqual(embedder.calls, ["Plan > Pricing · #money\n\n## Pricing\n\nTiers start at nine."])
     }
 
+    /// M50.F3: a change that takes a note out of AI while the build reads it wins over the build's older text.
+    func testABuildSkipsANoteAChangeWroteMeanwhile() async {
+        let semantic = index()
+        await semantic.beginBuild()
+        await semantic.remove(plan)
+        await semantic.add(plan, text: "Pricing tiers start at nine.\n", fromBuild: true)
+        let found = await semantic.search("pricing tiers")
+        XCTAssertEqual(found, [])
+    }
+
     func testAnEmptyIndexFindsNothing() async {
         let found = await index().search("pricing")
         XCTAssertEqual(found, [])

@@ -8,9 +8,16 @@ actor NotesToolbox: ChatToolbox {
     /// How the tools reach the notes, each checking the folder's rules against the text as it is now.
     struct Notes: Sendable {
         var search: @Sendable (String) async -> [NotesRetrieval.Found]
-        var section: @Sendable (NoteID, String?) async -> (heading: String?, text: String)?
+        var section: @Sendable (NoteID, String?) async -> Read
         var links: @Sendable (NoteID) async -> [NoteID]?
         var property: @Sendable (String, String) async -> [NoteID]
+    }
+
+    /// What a read found: a section, a note that holds no section by that heading, or no note it may read.
+    enum Read: Sendable {
+        case section(heading: String?, text: String)
+        case noHeading(String)
+        case noNote
     }
 
     static let server = "Margin"
@@ -55,10 +62,10 @@ actor NotesToolbox: ChatToolbox {
             text = found.isEmpty ? "No note AI may read matched that search." : found.map { "\(Self.cited($0.id, $0.heading))\n\($0.text)" }.joined(separator: "\n\n")
         case "read_section":
             let path = given["note"] as? String ?? ""
-            if let section = await notes.section(NoteID(relativePath: path), given["heading"] as? String) {
-                text = "\(Self.cited(NoteID(relativePath: path), section.heading))\n\(section.text)"
-            } else {
-                text = Self.noNote(path)
+            switch await notes.section(NoteID(relativePath: path), given["heading"] as? String) {
+            case .section(let heading, let section): text = "\(Self.cited(NoteID(relativePath: path), heading))\n\(section)"
+            case .noHeading(let heading): text = heading.isEmpty ? "\(path) has no section with text." : "\(path) has no section headed \(heading)."
+            case .noNote: text = Self.noNote(path)
             }
         case "links":
             let path = given["note"] as? String ?? ""

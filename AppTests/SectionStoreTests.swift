@@ -234,4 +234,28 @@ final class SectionStoreTests: XCTestCase {
         let found = await model.askNotes("Where is the lighthouse?").passages.map(\.id.relativePath)
         XCTAssertEqual(found, ["Pier.md"])
     }
+
+    // M50.F3: a passage that becomes protected leaves no copy on disk, and updates apply in order.
+    func testAPassageThatBecomesProtectedLeavesNoCopyOnDisk() async throws {
+        let store = try SectionStore(file: retrieval.appendingPathComponent("protect.sqlite"))
+        let pier = NoteID(relativePath: "Pier.md")
+        await store.update(pier, text: "# Pier\n\nHarrowgate measured the north pier.\n", rules: AIWorkspace())
+        await store.update(pier, text: "# Pier\n\n<!-- margin:protect -->Harrowgate<!-- /margin:protect --> measured the north pier.\n", rules: AIWorkspace())
+        XCTAssertEqual(try onDisk("Harrowgate"), false)
+    }
+
+    func testTwoUpdatesOfOneNoteApplyInTheOrderTheyStarted() async throws {
+        // The older text's PDF read is slow, so without an order it would land last.
+        let store = try SectionStore(file: retrieval.appendingPathComponent("order.sqlite")) { _, text, _ in
+            if text.contains("older") { try? await Task.sleep(for: .milliseconds(300)) }
+            return []
+        }
+        let pier = NoteID(relativePath: "Pier.md")
+        async let older: Void = store.update(pier, text: "# Pier\n\nThe older text.\n", rules: AIWorkspace())
+        try await Task.sleep(for: .milliseconds(50))
+        await store.update(pier, text: "# Pier\n\nThe newer text.\n", rules: AIWorkspace())
+        await older
+        let stored = await store.sections().map(\.text)
+        XCTAssertEqual(stored, ["# Pier\n\nThe newer text."])
+    }
 }

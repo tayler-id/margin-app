@@ -83,7 +83,8 @@ enum RecognizeText {
     /// With more than one page, each starts with its number in bold.
     /// Each page of a PDF as text, from PDFKit, or from Vision for a scanned page, up to `mostPages`.
     /// A page with neither is an empty string, so each keeps its number (M50.11).
-    static func pages(_ file: URL) async throws -> [String] {
+    /// With `scan` false a scanned page is an empty string, so a first pass never waits for Vision (M50.F3).
+    static func pages(_ file: URL, scan: Bool = true) async throws -> [String] {
         guard let document = PDFDocument(url: file) else { throw Unreadable(errorDescription: "Margin could not open \(file.lastPathComponent) as a PDF.") }
         var pages: [String] = []
         for index in 0..<min(document.pageCount, mostPages) {
@@ -96,7 +97,7 @@ enum RecognizeText {
             let text = lines.joined(separator: "\n").replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty {
                 pages.append(text)
-            } else if let image = drawn(page) {
+            } else if scan, let image = drawn(page) {
                 pages.append(markdown(try await blocks(in: image)))
             } else {
                 pages.append("")

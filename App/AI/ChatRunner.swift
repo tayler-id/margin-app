@@ -119,7 +119,8 @@ import Foundation
         var rounds = Self.toolRounds
         var reading = false
         if turn.notes == true, let notes = await notesTools(turn) {
-            rounds = min(rounds, notes.rounds)
+            // M50.F3: the folder's rounds, which the Send bar shows, hold even past the MCP limit of eight.
+            rounds = notes.rounds
             reading = true
             for entry in await notes.box.tools() {
                 listed.append(entry)

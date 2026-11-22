@@ -141,4 +141,45 @@ final class LinkedPDFTests: XCTestCase {
         let stored = await model.storedSections().map(\.text).joined()
         XCTAssertFalse(stored.contains("Quillmere"), stored)
     }
+
+    /// M50.F3: the page cache keeps the 64 files read last.
+    func testThePageCacheKeepsTheFilesReadLast() async throws {
+        let cache = LinkedPDFPages()
+        for number in 1...70 {
+            let file = root.appendingPathComponent("\(number).pdf")
+            try pdf("\(number).pdf", ["Page of \(number)."])
+            _ = await cache.read(file, stamp: "1", scan: false)
+        }
+        let kept = await cache.count
+        XCTAssertEqual(kept, 64)
+    }
+
+    /// M50.F3: a scanned page waits for its own pass, so a question never waits for Vision.
+    func testAScannedPageIsReadInALaterPass() async throws {
+        try write("Survey.md", "# Survey\n\nSee [the scan](Scan.pdf).\n")
+        var box = CGRect(x: 0, y: 0, width: 600, height: 450)
+        let context = try XCTUnwrap(CGContext(root.appendingPathComponent("Scan.pdf") as CFURL, mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        ("Typed page." as NSString).draw(at: NSPoint(x: 40, y: 380), withAttributes: [.font: NSFont.systemFont(ofSize: 18)])
+        NSGraphicsContext.current = nil
+        context.endPDFPage()
+        context.beginPDFPage(nil)
+        let image = try XCTUnwrap(CGContext(data: nil, width: 1200, height: 900, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        image.setFillColor(CGColor(gray: 1, alpha: 1))
+        image.fill(CGRect(x: 0, y: 0, width: 1200, height: 900))
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: image, flipped: false)
+        ("Harbour scan notes" as NSString).draw(at: NSPoint(x: 80, y: 600), withAttributes: [.font: NSFont.systemFont(ofSize: 64), .foregroundColor: NSColor.black])
+        NSGraphicsContext.current = nil
+        context.draw(try XCTUnwrap(image.makeImage()), in: box)
+        context.endPDFPage()
+        context.closePDF()
+        let model = try await model()
+        let first = await model.storedSections().map(\.text).joined(separator: "\n")
+        XCTAssertTrue(first.contains("Typed page."), first)
+        XCTAssertFalse(first.contains("scan notes"), first)
+        await model.sectionScan?.value
+        let later = await model.storedSections().map(\.text).joined(separator: "\n")
+        XCTAssertTrue(later.lowercased().contains("harbour scan notes"), later)
+    }
 }

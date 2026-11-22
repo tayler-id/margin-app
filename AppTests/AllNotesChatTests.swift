@@ -115,6 +115,20 @@ final class AllNotesChatTests: XCTestCase {
         XCTAssertEqual(found, ["Harbour.md"])
     }
 
+    /// M50.F3: a passage the store holds from before a protect marker sends the note as it is now.
+    func testWhatGoesIsCutFromTheNoteAsItIsNow() async throws {
+        try harbourAndPier()
+        try write("Open.md", "# Open\n\nOn screen.\n")
+        let model = try await model()
+        try write("Pier.md", "# Pier\n\nThe north pier is <!-- margin:protect -->212 metres<!-- /margin:protect --> long.\n")
+        let going = await model.chatPassages([ChatPassageRef(note: "Pier.md", hash: Self.pierHash, words: 9)])
+        XCTAssertEqual(going, [])
+        let found = await model.chatFind("How long is the north pier?", earlier: [])
+        let pier = try XCTUnwrap(found.first { $0.note == "Pier.md" })
+        let sent = await model.chatPassages([ChatPassageRef(note: pier.note, hash: pier.hash, words: pier.words)])
+        XCTAssertEqual(sent.map(\.text), ["# Pier\n\nThe north pier is (protected) long."])
+    }
+
     func testAPassageGoesAsTheStoreHoldsIt() async throws {
         try harbourAndPier()
         let model = try await model()

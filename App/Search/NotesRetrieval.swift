@@ -81,6 +81,16 @@ enum NotesRetrieval {
         return scores.filter { !hits.contains($0.key) && $0.value > 0 }.sorted { ($0.value, $1.key.relativePath) > ($1.value, $0.key.relativePath) }.map(\.key)
     }
 
+    /// The section of `text` as it is now that matches a stored one: the same text, else the same
+    /// heading, else none. A PDF page is not in the note's text, so it goes as stored (M50.F3).
+    static func current(_ stored: (heading: String?, text: String, hash: String), in text: String) -> (heading: String?, text: String, hash: String)? {
+        if stored.heading?.range(of: #", page \d+$"#, options: .regularExpression) != nil, !text.contains(stored.text) { return stored }
+        let sections = AskPassages.sections(of: AskPassages.withoutProtected(text)).filter { !$0.text.isEmpty }
+        if sections.contains(where: { $0.text == stored.text }) { return stored }
+        guard let same = sections.first(where: { $0.heading == stored.heading }) else { return nil }
+        return (same.heading, same.text, SectionStore.hash(same.text))
+    }
+
     /// Notes whose title holds the most of the question's words, then the shortest title, then by path.
     static func titleMatches(_ question: String, in notes: [NoteID], limit: Int = 20) -> [NoteID] {
         let terms = AskPassages.terms(of: question)
@@ -134,9 +144,10 @@ enum NotesRetrieval {
         var passages: [Found] = []
         for id in (fused + linked).filter(wanted) where room > 0 && passages.count < 8 {
             guard let text = await read(id), rules.refusal(note: id, text: text) == nil else { continue }
-            let chosen: (heading: String?, text: String, hash: String)?
-            if let hit = best[id] { chosen = (hit.heading, hit.text, hit.hash) } else { chosen = await section(of: id, heading: headings[id], in: sources.sections) }
-            guard let chosen else { continue }
+            let found: (heading: String?, text: String, hash: String)?
+            if let hit = best[id] { found = (hit.heading, hit.text, hit.hash) } else { found = await section(of: id, heading: headings[id], in: sources.sections) }
+            // M50.F3: what goes is the note's section as it is now, in case the store is a file event behind.
+            guard let found, let chosen = current(found, in: text) else { continue }
             let cut = AskPassages.firstWords(of: chosen.text, min(600, room))
             room -= cut.split(whereSeparator: \.isWhitespace).count
             passages.append(Found(id: id, heading: chosen.heading, text: cut, hash: chosen.hash))

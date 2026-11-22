@@ -127,7 +127,14 @@ final class SearchPerfTests: XCTestCase {
         for id in ids {
             if let text = try? await notes.peek(id).text { await semantic.add(id, text: text) }
         }
-        let sources = NotesRetrieval.Sources(sections: sections, semantic: semantic, notes: ids)
+        // M50.F3: the graph step and the properties read as Ask About Notes runs them.
+        let index = NoteIndex()
+        await index.build(root: corpus, notes: try await notes.scan())
+        let sources = NotesRetrieval.Sources(
+            sections: sections, semantic: semantic, notes: ids,
+            neighbourhood: { await index.neighbourhood(of: $0) }, properties: { await index.allProperties },
+            text: { id in (try? await notes.peek(id))?.text }
+        )
         var retrieval: [Double] = []
         var embedding: [Double] = []
         for _ in 0..<5 {

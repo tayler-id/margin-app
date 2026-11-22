@@ -108,7 +108,13 @@ actor SemanticIndex {
         }.joined(separator: "\n")
     }
 
+    /// A change's add.
     func add(_ note: NoteID, text: String) {
+        changed.insert(note)
+        insert(note, text: text)
+    }
+
+    private func insert(_ note: NoteID, text: String) {
         let hash = Self.hash(text)
         guard entries[note]?.hash != hash else { return }
         let open = AskPassages.withoutProtected(text)
@@ -125,7 +131,21 @@ actor SemanticIndex {
         entries[note] = passages.isEmpty ? nil : Entry(hash: hash, passages: passages)
     }
 
+    /// Notes a change wrote while a build was reading, which the build leaves as the change put them (M50.F3).
+    private var changed: Set<NoteID> = []
+
+    func beginBuild() {
+        changed = []
+    }
+
+    /// A build's add, which a change since the build began overrules.
+    func add(_ note: NoteID, text: String, fromBuild: Bool) {
+        guard !fromBuild || !changed.contains(note) else { return }
+        insert(note, text: text)
+    }
+
     func remove(_ note: NoteID) {
+        changed.insert(note)
         entries[note] = nil
     }
 
