@@ -81,6 +81,7 @@ import OSLog
         model.pins = PinStore(file: isolated ? nil : PinStore.standardFile)
         pluginSwitches = PluginSwitches.forRun(isolated: isolated)
         model.layouts = LayoutStore(file: isolated ? nil : LayoutStore.standardFile)
+        model.workspaces = WorkspaceStore(file: isolated ? nil : WorkspaceStore.standardFile)
         // An isolated run gets a file of its own, so the Shortcuts pane works in the e2e suite.
         model.bindingsFile = isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/keybindings.json") : KeyBindingsFile.standardFile
         model.retrievalFolder = isolated ? FileManager.default.temporaryDirectory.appendingPathComponent("margin-\(getpid())/Retrieval") : URL.applicationSupportDirectory.appendingPathComponent("Margin/Retrieval")
@@ -449,6 +450,7 @@ import OSLog
             editor.notesRoot = model.folder
             settingsWindow.model.folder = model.folder
             settingsWindow.model.folderProblem = nil
+            settingsWindow.model.show(workspaces: model.workspaceRows)
             self?.showPlugins()
             Task {
                 await self?.sendPlugins()
@@ -458,6 +460,14 @@ import OSLog
         }
         settingsWindow.model.chooseFolder = { [weak self] in
             if let folder = self?.pickFolder() { self?.choose(folder, remember: true) }
+        }
+        settingsWindow.model.onRenameWorkspace = { [model, settingsWindow] path, name in
+            model.renameWorkspace(path, to: name)
+            settingsWindow.model.show(workspaces: model.workspaceRows)
+        }
+        settingsWindow.model.onRemoveWorkspace = { [model, settingsWindow] path in
+            model.removeWorkspace(path)
+            settingsWindow.model.show(workspaces: model.workspaceRows)
         }
         // M14.13: the definitions note is any note in the notes folder.
         settingsWindow.model.chooseDefinitions = { [model, settingsWindow] in
@@ -943,6 +953,8 @@ import OSLog
         settingsWindow.model.show(semanticSearch: settings.semanticSearch)
         settingsWindow.model.show(complete: settings.completeAsYouType)
         showPlugins()
+        // A folder may have gone or come back since the list was last shown.
+        settingsWindow.model.show(workspaces: model.workspaceRows)
         settingsWindow.show()
     }
 

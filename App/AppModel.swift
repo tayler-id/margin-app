@@ -64,6 +64,21 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     var pins = PinStore(file: nil)
     /// Saved layouts (M24.60), in memory until AppDelegate gives the file.
     var layouts = LayoutStore(file: nil)
+    /// The notes folders chosen so far (M34.2), in memory until AppDelegate gives the file.
+    var workspaces = WorkspaceStore(file: nil)
+
+    var workspaceRows: [WorkspaceRow] { workspaces.rows(current: folder) }
+
+    @discardableResult func renameWorkspace(_ path: String, to name: String) -> Bool {
+        workspaces.rename(path, to: name)
+    }
+
+    /// Keeps the open folder, which would join the list again on the next launch.
+    @discardableResult func removeWorkspace(_ path: String) -> Bool {
+        guard path != folder.map(WorkspaceStore.path) else { return false }
+        workspaces.remove(path)
+        return true
+    }
     /// The panel's part of a layout, and the way to put one back, which AppDelegate gives.
     var panelLayout: () -> PanelLayout = { PanelLayout(listShown: true, foldersShown: false, width: 760, height: 540) }
     var applyPanelLayout: (PanelLayout) -> Void = { _ in }
@@ -3829,6 +3844,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         )
         self.store = store
         self.folder = folder
+        workspaces.opened(folder)
         // A definitions note saved before M14.F4 recorded no folder, and belongs to the first one opened.
         if settings.calcDefinitions != nil, settings.calcDefinitionsFolder == nil { settings.calcDefinitionsFolder = PinStore.key(for: folder) }
         lastAcross = []

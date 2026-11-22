@@ -577,6 +577,29 @@ import SwiftUI
         onClearDefinitions()
     }
 
+    /// The notes folders chosen so far (M34.2), newest first.
+    private(set) var workspaces: [WorkspaceRow] = []
+    @ObservationIgnored var onRenameWorkspace: (String, String) -> Void = { _, _ in }
+    @ObservationIgnored var onRemoveWorkspace: (String) -> Void = { _ in }
+
+    func show(workspaces rows: [WorkspaceRow]) {
+        workspaces = rows
+    }
+
+    func renameWorkspace(_ path: String, to name: String) {
+        onRenameWorkspace(path, name)
+    }
+
+    func removeWorkspace(_ path: String) {
+        onRemoveWorkspace(path)
+    }
+
+    /// The line under a workspace's name: its path with the home folder as ~, after Missing when it is gone.
+    func workspaceDetail(_ row: WorkspaceRow) -> String {
+        let path = (row.path as NSString).abbreviatingWithTildeInPath
+        return row.missing ? "Missing · \(path)" : path
+    }
+
     /// The folder's path with the home folder written as ~.
     var folderPath: String {
         folder.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? ""
@@ -647,6 +670,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("FolderProblem")
                 }
             }
+            if !model.workspaces.isEmpty { WorkspacesSection(model: model) }
             Section("Editor") {
                 Picker("Default flavor", selection: setting(\.profile, { .profile($0) })) {
                     ForEach(Self.flavors, id: \.profile) { Text($0.name).tag($0.profile) }
@@ -795,6 +819,59 @@ struct SettingsView: View {
 }
 
 /// A PDF page's header or footer (M24.33), taken when the user presses Return or leaves the field.
+/// M34.2: each folder chosen as the notes folder, with Rename and Remove. The open one shows a
+/// checkmark and cannot be removed.
+private struct WorkspacesSection: View {
+    let model: SettingsModel
+    @State private var renaming: WorkspaceRow?
+    @State private var draft = ""
+
+    var body: some View {
+        Section("Workspaces") {
+            ForEach(model.workspaces, id: \.path) { row in
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark")
+                        .font(.caption.weight(.semibold))
+                        .opacity(row.current ? 1 : 0)
+                        .accessibilityHidden(!row.current)
+                        .accessibilityLabel("Open now")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.name)
+                            .fontWeight(row.current ? .semibold : .regular)
+                            .lineLimit(1)
+                        Text(model.workspaceDetail(row))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Rename…") {
+                        draft = row.name
+                        renaming = row
+                    }
+                    .accessibilityIdentifier("RenameWorkspace")
+                    Button("Remove") { model.removeWorkspace(row.path) }
+                        .disabled(row.current)
+                        .accessibilityIdentifier("RemoveWorkspace")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("Workspace-\(row.name)")
+            }
+        }
+        .alert("Rename Workspace", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $draft)
+            Button("Rename") {
+                if let row = renaming { model.renameWorkspace(row.path, to: draft) }
+            }
+            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Margin's menus show this name. The folder keeps its own.")
+        }
+    }
+}
+
 private struct PageMarkField: View {
     let label: String
     let text: String
