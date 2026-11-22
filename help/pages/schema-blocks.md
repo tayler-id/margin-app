@@ -17,14 +17,17 @@ Margin reads `CREATE TABLE`, `CREATE INDEX`, `ALTER TABLE ... ADD`, `CREATE TYPE
 
 To start from a template, choose Schema, Data dictionary, Migration plan or Decision record in the slash menu. See [Slash menu, snippets and templates](slash-menu.md#insert-a-template).
 
-## Use Prisma or Rails models
+## Use ORM models
 
-Margin reads a ` ```prisma ` block, and a ` ```ruby ` block of Rails `create_table` calls as `db/schema.rb` writes them, as a schema too. The schema check, Review, the diagram, Compare with Database and the data dictionary read their tables beside any ` ```sql ` block in the note.
+Margin reads a ` ```prisma ` block, a ` ```ruby ` block of Rails `create_table` calls as `db/schema.rb` writes them, and a ` ```python ` block of Django models or SQLAlchemy classes as a schema too. The schema check, Review, the diagram, Compare with Database and the data dictionary read their tables beside any ` ```sql ` block in the note.
 
 - **Prisma.** Each `model` is a table, named by `@@map` when it has one. A field's `?` makes its column nullable, `@id`, `@unique`, `@@id`, `@@unique` and `@@index` make keys and indexes, `@default` gives the default, `@db.VarChar(255)` and the other `@db.` types give the column's type, and a `@relation` with `fields` and `references` is a foreign key. Each `enum` is an enum type.
 - **Rails.** Each `create_table` is a table with the bigint `id` Rails adds, unless it says `id: false`. `null: false`, `default:`, `limit:`, `precision:` and `scale:` carry over, `t.index` is an index, and `add_foreign_key "posts", "users"` is a foreign key on `user_id`.
 
-A line Margin cannot read, such as a Prisma `Unsupported(...)` field, gets the Not checked mark, and the rest of the block still reads.
+- **Django.** Each `models.Model` class is a table, named by `Meta.db_table` or else by the model's name in lower case, since a block has no app label. Django's own `id` comes first unless a field says `primary_key=True`. `null=True`, `unique=True`, `db_index=True`, `default=` and `db_column=` carry over, a `ForeignKey` is a `_id` column with its foreign key and `on_delete`, and `Meta.unique_together` and `Meta.indexes` are a unique constraint and indexes.
+- **SQLAlchemy.** Each class with `__tablename__` is a table, in the `Column(...)` form or the `Mapped[...]` and `mapped_column(...)` form. A `Column` may be null unless it says `nullable=False` or is the primary key, and a `Mapped` one may be null when its type is `Optional[...]` or `... | None`. `ForeignKey("users.id", ondelete=...)` is a foreign key, and `index=True` an index.
+
+A Python or Ruby block with no model is code, and reads as no schema. A line Margin cannot read, such as a Prisma `Unsupported(...)` field or a Django field type it does not know, gets the Not checked mark, and the rest of the block still reads.
 
 ## Choose the dialect
 

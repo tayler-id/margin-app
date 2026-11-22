@@ -146,3 +146,103 @@ test("Review runs on a Prisma note, and finds a foreign key with no index at its
   const findings = reviewNote(note, defaultDialect, {});
   expect(findings.map(({ rule, span }) => `${rule} ${note.slice(span.from, span.to)}`)).toEqual(["foreign-key-no-index team   Team @relation(fields: [teamId], references: [id])"]);
 });
+
+// M36.3: Django and SQLAlchemy models read into the schema model (D49).
+
+const django = `from django.db import models
+
+class Author(models.Model):
+    name = models.CharField(max_length=100)
+    email = models.EmailField(unique=True)
+    bio = models.TextField(null=True, blank=True)
+
+    def __str__(self):
+        return self.name
+
+class Book(models.Model):
+    title = models.CharField(max_length=200, db_index=True)
+    author = models.ForeignKey(
+        Author,
+        on_delete=models.CASCADE,
+    )
+    price = models.DecimalField(max_digits=8, decimal_places=2)
+    published = models.DateField(null=True)
+    in_print = models.BooleanField(default=True)
+    tags = models.ArrayField(models.CharField(max_length=20))
+
+    class Meta:
+        db_table = "books"
+        unique_together = [("title", "author")]
+`;
+
+test("Django models read into tables with Django's own id, keys and indexes", () => {
+  expect(summary(parseSchema(fence("python", django), defaultDialect))).toEqual([
+    "table author",
+    "  id bigint not null",
+    "  name character varying(100) not null",
+    "  email character varying(254) not null",
+    "  bio text",
+    "  primary key (id)",
+    "  unique (email)",
+    "table books",
+    "  id bigint not null",
+    "  title character varying(200) not null",
+    "  author_id bigint not null",
+    "  price numeric(8, 2) not null",
+    "  published date",
+    "  in_print boolean not null default true",
+    "  primary key (id)",
+    "  foreign key (author_id) references author (id) on delete cascade",
+    "  unique (title, author_id)",
+    "index  on books (title)",
+    "not read: Margin cannot read the Django field type ArrayField.",
+  ]);
+});
+
+const sqlalchemy = `from typing import Optional
+from sqlalchemy import Column, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+class Base(DeclarativeBase):
+    pass
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(Integer, primary_key=True)
+    name = Column(String(50), nullable=False)
+    bio = Column(Text)
+
+class Post(Base):
+    __tablename__ = "posts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(200), index=True)
+    summary: Mapped[Optional[str]]
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    slug: Mapped[str] = mapped_column(unique=True)
+`;
+
+test("SQLAlchemy models read in the Column form and the Mapped form", () => {
+  expect(summary(parseSchema(fence("python", sqlalchemy), defaultDialect))).toEqual([
+    "table users",
+    "  id integer not null",
+    "  name character varying(50) not null",
+    "  bio text",
+    "  primary key (id)",
+    "table posts",
+    "  id integer not null",
+    "  title character varying(200) not null",
+    "  summary character varying",
+    "  user_id integer not null",
+    "  slug character varying not null",
+    "  primary key (id)",
+    "  foreign key (user_id) references users (id) on delete cascade",
+    "  unique (slug)",
+    "index  on posts (title)",
+  ]);
+});
+
+test("a Python block with no model reads as no schema, a plain class and an abstract base included", () => {
+  expect(summary(parseSchema(fence("python", "def square(n):\n    return n * n\n"), defaultDialect))).toEqual([]);
+  const plain = "class Point:\n    x = Column(Integer)\n\nclass Base(DeclarativeBase):\n    __abstract__ = True\n    id = Column(Integer, primary_key=True)\n\nclass Shape(Base):\n    __tablename__ = \"shapes\"\n    sides = Column(Integer)\n";
+  expect(summary(parseSchema(fence("python", plain), defaultDialect))).toEqual(["table shapes", "  sides integer"]);
+});
