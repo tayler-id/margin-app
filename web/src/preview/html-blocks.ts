@@ -156,33 +156,36 @@ function swap(frame: HTMLIFrameElement): void {
 }
 
 /**
- * Gives each HTML block under `root` a frame showing its text. A block whose text changed is drawn
- * again in a frame behind the one shown, `delayMs` after its last change, and the two swap once
- * the new one has drawn, so an edit neither flashes nor jumps.
+ * Gives an HTML block a frame showing its text. A block whose text changed is drawn again in a frame
+ * behind the one shown, `delayMs` after its last change, and the two swap once the new one has
+ * drawn, so an edit neither flashes nor jumps.
  */
-export function drawHTMLBlocks(root: ParentNode, look: () => FrameLook, delayMs = 250): void {
-  for (const block of root.querySelectorAll<HTMLElement>(".html-block")) {
-    const source = block.dataset.html ?? "";
-    const frames = [...block.querySelectorAll<HTMLIFrameElement>(":scope > iframe.html-frame")];
-    const shown = frames.find((frame) => !frame.classList.contains("behind"));
-    if (!shown) {
-      if (frames.length === 0) makeFrame(block, source, look(), false);
-      continue;
-    }
-    clearTimeout(waiting.get(block));
-    if (shown.dataset.source === source) {
-      for (const frame of frames) if (frame !== shown) frame.remove();
-      continue;
-    }
-    waiting.set(
-      block,
-      window.setTimeout(() => {
-        if (block.dataset.html !== source) return;
-        for (const frame of block.querySelectorAll(":scope > iframe.html-frame.behind")) frame.remove();
-        makeFrame(block, source, look(), true);
-      }, delayMs),
-    );
+export function drawHTMLBlock(block: HTMLElement, look: () => FrameLook, delayMs = 250): void {
+  const source = block.dataset.html ?? "";
+  const frames = [...block.querySelectorAll<HTMLIFrameElement>(":scope > iframe.html-frame")];
+  const shown = frames.find((frame) => !frame.classList.contains("behind"));
+  if (!shown) {
+    if (frames.length === 0) makeFrame(block, source, look(), false);
+    return;
   }
+  clearTimeout(waiting.get(block));
+  if (shown.dataset.source === source) {
+    for (const frame of frames) if (frame !== shown) frame.remove();
+    return;
+  }
+  waiting.set(
+    block,
+    window.setTimeout(() => {
+      if (block.dataset.html !== source) return;
+      for (const frame of block.querySelectorAll(":scope > iframe.html-frame.behind")) frame.remove();
+      makeFrame(block, source, look(), true);
+    }, delayMs),
+  );
+}
+
+/** Gives each HTML block under `root` its frame. */
+export function drawHTMLBlocks(root: ParentNode, look: () => FrameLook, delayMs = 250): void {
+  for (const block of root.querySelectorAll<HTMLElement>(".html-block")) drawHTMLBlock(block, look, delayMs);
 }
 
 /**

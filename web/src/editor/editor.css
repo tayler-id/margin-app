@@ -2647,3 +2647,29 @@ pre.cheat-gives {
   gap: 6px;
   margin-top: 4px;
 }
+
+/* M38.3: an HTML block's frame in the editor, the measure's width, with Edit HTML above its top right
+   in secondary text, which puts the caret in the block's source. */
+.cm-html-block {
+  position: relative;
+  padding: 22px 0 8px;
+}
+
+/* A row of its own above the frame, so it never covers what the block draws. */
+.cm-html-edit {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  z-index: 1;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--secondary-label);
+  font: 11px var(--mono);
+  cursor: pointer;
+}
+
+.cm-html-edit:hover {
+  background: var(--hover-surface, color-mix(in srgb, currentColor 8%, transparent));
+}

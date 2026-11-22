@@ -79,6 +79,7 @@ import { growing } from "./editor/grow";
 import { connectPreviewJump } from "./editor/preview-jump";
 import { connectReview, review } from "./editor/review";
 import { baseViews, setWholeBase } from "./editor/base-widget";
+import { hideHTMLBlockLines, htmlBlockFrames, setEditorFrameLook } from "./editor/html-block-widget";
 import { connectBases, redrawBases, renderBases } from "./bases/view";
 import { type EmbedHost, redrawEmbeds, renderEmbeds } from "./preview/embeds";
 import { answerColumn, configureAnswers, footerTotal, sheetFor } from "./editor/answers";
@@ -641,7 +642,7 @@ const sqlSlot = new Compartment();
 const gutterFor = () => (prefs.lineNumbers ? lineNumbers() : []);
 const spellFor = () => EditorView.contentAttributes.of({ spellcheck: prefs.spellCheck ? "true" : "false" });
 // M33.1: Edit Without Marks takes hidden syntax a step further, so it does nothing while hidden syntax is off.
-const hideFor = () => (prefs.hideSyntax ? (prefs.editWithoutMarks ? [hiddenSyntax, withoutMarks] : hiddenSyntax) : []);
+const hideFor = () => (prefs.hideSyntax ? (prefs.editWithoutMarks ? [hiddenSyntax, withoutMarks, hideHTMLBlockLines.of(true)] : [hiddenSyntax, hideHTMLBlockLines.of(true)]) : []);
 const focusFor = () => (prefs.focusMode ? focusMode : []);
 const typewriterFor = () => (prefs.typewriter ? typewriter : []);
 const imagesFor = () => remoteImagesOn.of(prefs.remoteImages);
@@ -754,6 +755,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       growing,
       dragHandle,
       baseViews,
+      htmlBlockFrames,
       noteWrites,
       // An image on the clipboard wins over a URL that came with it.
       images,
@@ -1083,6 +1085,8 @@ connectPreviewJump({
 previewHovers(preview, linkPreview);
 routeCodeCopies(preview, (text) => void post({ type: "copyText", text }));
 // M38.2: a link the user clicks in an HTML block's frame opens as a preview link does.
+// M38.3: the editor's frames take the preview's look too.
+setEditorFrameLook(() => lookOf(preview));
 listenToFrames(window, (href) => void post({ type: "openLink", href }).catch((error: unknown) => console.error("openLink failed", error)));
 routePreviewClicks(preview, {
   // M24.3: the caret goes to the word in the source. In split mode the editor is there to take it,

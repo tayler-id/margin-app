@@ -5,33 +5,63 @@ import { percentile, record } from "./results";
 
 const megabyte = markdownNote(1024 * 1024);
 
-async function openMegabyteNoteWithCaretInTheMiddle(page: Page, hideSyntax: boolean, editWithoutMarks = false, complete = false): Promise<void> {
+/**
+ * M38.3: the 1 MB note with ten HTML cards, each with a style, a button and a script, at the blank
+ * lines nearest its middle, and a caret on the blank line above the card nearest the middle, outside
+ * every block.
+ */
+function withHTMLBlocks(note: string, count: number): { text: string; caret: number } {
+  if (count === 0) return { text: note, caret: Math.floor(note.length / 2) };
+  const card = (n: number) => `\`\`\`{=html}\n<style>.card { padding: 8px 12px; border-radius: 8px; background: #f2f2f2; }</style>\n<div class="card"><b>Card ${n}</b> <button>Count</button> <span>0</span></div>\n<script>const span = document.querySelector("span"); document.querySelector("button").onclick = () => (span.textContent = String(Number(span.textContent) + 1));</script>\n\`\`\`\n\n`;
+  const middle = Math.floor(note.length / 2);
+  const places: number[] = [];
+  for (let at = note.lastIndexOf("\n\n", middle); places.length < count / 2 && at > 0; at = note.lastIndexOf("\n\n", at - 1)) places.push(at + 2);
+  for (let at = note.indexOf("\n\n", middle); places.length < count && at > 0; at = note.indexOf("\n\n", at + 2)) places.push(at + 2);
+  const nearest = places[0] ?? 0;
+  let text = "";
+  let last = 0;
+  let caret = 0;
+  for (const [n, at] of [...places].sort((a, b) => a - b).entries()) {
+    text += note.slice(last, at);
+    if (at === nearest) caret = text.length - 1;
+    text += card(n + 1);
+    last = at;
+  }
+  return { text: text + note.slice(last), caret };
+}
+
+async function openMegabyteNoteWithCaretInTheMiddle(page: Page, hideSyntax: boolean, editWithoutMarks = false, complete = false, htmlBlocks = 0): Promise<void> {
   await openEditorPage(page);
   await receive(page, { type: "setSettings", settings: { profile: "github", fontFamily: "system", fontSize: 15, lineNumbers: false, spellCheck: false, remoteImages: false, hideSyntax, editWithoutMarks } });
   // M41.11: with Complete as I Type on, every keystroke restarts its 600 ms pause.
   if (complete) await receive(page, { type: "setAI", enabled: true, complete: true });
-  const middle = Math.floor(megabyte.length / 2);
-  await receive(page, { type: "openDocument", epoch: 1, id: "Big.md", text: megabyte, profile: "github", selection: { anchor: middle, head: middle } });
+  const { text, caret } = withHTMLBlocks(megabyte, htmlBlocks);
+  await receive(page, { type: "openDocument", epoch: 1, id: "Big.md", text, profile: "github", selection: { anchor: caret, head: caret } });
   await page.locator(".cm-cursorLayer, .cm-content").first().waitFor();
   const box = await page.locator(".cm-scroller").boundingBox();
   if (!box) throw new Error("no editor scroller");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // A click in the middle could land on a card's frame, which takes the keys as a frame should, so a run with cards gives the editor the keys at its caret.
+  if (htmlBlocks > 0) await receive(page, { type: "runCommand", name: "focus" });
+  else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   // A probe that thinks hidden syntax is on and measures it off would pass for the wrong reason.
   const drawn = await page.locator(".cm-content").evaluate((node) => node.textContent ?? "");
   const shown = /\*\*|\[[^\]]*\]\(/.test(drawn.split("\n")[0] ?? "");
   if (!hideSyntax && !shown) throw new Error("no marks in view, so this note cannot tell the two runs apart");
+  // The frames near the caret have drawn before typing starts, so a run with blocks measures them.
+  if (htmlBlocks > 0) await expect.poll(() => page.locator(".cm-editor iframe.html-frame").evaluateAll((frames) => frames.filter((frame) => frame.getBoundingClientRect().height > 0).length), { timeout: 30_000 }).toBeGreaterThan(0);
 }
 
 // Hidden syntax rebuilds its decorations on every caret move, so both settings stay measured.
-for (const [hideSyntax, editWithoutMarks, suffix, label, complete] of [
-  [false, false, "", "", false],
-  [true, false, "-hidden", ", hidden syntax on", false],
-  [true, true, "-without-marks", ", Edit Without Marks on", false],
-  [false, false, "-complete", ", Complete as I Type on", true],
+for (const [hideSyntax, editWithoutMarks, suffix, label, complete, htmlBlocks] of [
+  [false, false, "", "", false, 0],
+  [true, false, "-hidden", ", hidden syntax on", false, 0],
+  [true, true, "-without-marks", ", Edit Without Marks on", false, 0],
+  [false, false, "-complete", ", Complete as I Type on", true, 0],
+  [true, false, "-html", ", 10 HTML blocks, hidden syntax on", false, 10],
 ] as const) {
 test(`keystroke handling in a 1 MB note${label}`, async ({ page }) => {
   test.setTimeout(180_000);
-  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax, editWithoutMarks, complete);
+  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax, editWithoutMarks, complete, htmlBlocks);
   await page.evaluate(() => {
     // Busy time per keystroke: from keydown until CodeMirror's DOM, style and layout are
     // updated, plus the frame work in the next animation frame. Idle time waiting for that
@@ -91,7 +121,7 @@ test(`keystroke handling in a 1 MB note${label}`, async ({ page }) => {
 
 test(`long tasks while typing for 60 s${label}`, async ({ page }) => {
   test.setTimeout(180_000);
-  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax, editWithoutMarks, complete);
+  await openMegabyteNoteWithCaretInTheMiddle(page, hideSyntax, editWithoutMarks, complete, htmlBlocks);
   await page.waitForTimeout(1000);
   await page.evaluate(() => {
     // WebKit has no longtask entries, so a 4 ms timer heartbeat measures how long the main
