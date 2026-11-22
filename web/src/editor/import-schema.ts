@@ -29,7 +29,7 @@ async function finish(view: EditorView, run: number, note: string, connection: s
   if (!reply.sql) return view.dispatch({ effects: endProposal.of({ run, finish: { kind: "failed", reason: "This database has no tables." } }) });
   view.dispatch({ effects: [growProposal.of({ run, text: importedBlock(reply.sql) }), endProposal.of({ run, finish: { kind: "done" } })] });
   if (reply.engine === "sqlite" && on.dialectOf(note).id !== "sqlite") on.notice("Add sql: sqlite to the front matter, so the check reads SQLite's types.");
-  if (reply.engine === "mysql") on.notice("Margin's schema check does not read MySQL yet, so it leaves this block unchecked.");
+  if (reply.engine === "mysql" && on.dialectOf(note).id !== "mysql") on.notice("Add sql: mysql to the front matter, so the check reads MySQL's types.");
 }
 
 /**

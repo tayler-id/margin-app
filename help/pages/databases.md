@@ -84,11 +84,11 @@ Margin requires an encrypted connection to PostgreSQL and MySQL unless the host 
 
 Put the caret where the schema should go, press ⇧⌘P and choose Import Schema. Margin reads the connection's tables, constraints and indexes, read-only, and proposes them as one ` ```sql ` block below the caret. Only Accept changes the note.
 
-Margin cannot check MySQL schemas yet, so an imported MySQL block stays unchecked and says so.
+A MySQL schema arrives as MySQL writes it, with backtick names, `AUTO_INCREMENT` and its keys inside each table. Add `sql: mysql` to the note's front matter so the check reads it as MySQL, and Margin says so when the note lacks it.
 
 ## Compare a note with the database
 
-Press ⇧⌘P and choose Compare with Database. Margin reads the connection's schema and lists, above the note, each table, column and index the note declares that the server lacks, and each column whose type differs. A table only the server has is listed apart, since a note may hold part of a schema. Choose a row to select that text in the note. Compare with Database does not work with MySQL connections yet.
+Press ⇧⌘P and choose Compare with Database. Margin reads the connection's schema and lists, above the note, each table, column and index the note declares that the server lacks, and each column whose type differs. A table only the server has is listed apart, since a note may hold part of a schema. Choose a row to select that text in the note. A MySQL server's keys inside each table count as its indexes. Add `sql: mysql` to the note so its own keys count the same way.
 
 ## Read table sizes and plans
 

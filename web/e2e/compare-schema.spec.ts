@@ -79,9 +79,28 @@ test("a SQLite server's types are read as SQLite's own", async ({ page }) => {
   await expect(list(page).getByRole("option")).toContainText("notes.body is text here and BLOB on local");
 });
 
-// M27.9: the schema check reads PostgreSQL and SQLite, so a MySQL server would look as if it held no tables.
-test("a MySQL server is not compared, and the notice says why", async ({ page }) => {
-  await compare(page, note, { sql: "CREATE TABLE `books` (\n  `id` int NOT NULL\n) ENGINE=InnoDB;\n", engine: "mysql" });
-  await expect(toast(page)).toHaveText("Margin's schema check does not read MySQL yet, so it cannot compare this note with local.");
-  await expect(list(page)).toHaveCount(0);
+// M51.2: the schema check reads MySQL, so a MySQL server is compared as MySQL, its KEY lines as its indexes.
+const mysqlNote = "---\nconnection: local\nsql: mysql\n---\n\n```sql\nCREATE TABLE `books` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `title` varchar(200) NOT NULL,\n  `isbn` varchar(13) DEFAULT NULL,\n  PRIMARY KEY (`id`),\n  KEY `books_title` (`title`)\n) ENGINE=InnoDB;\n```\n";
+const mysqlServer = "CREATE TABLE `authors` (\n  `id` int NOT NULL,\n  PRIMARY KEY (`id`)\n) ENGINE=InnoDB;\nCREATE TABLE `books` (\n  `id` int NOT NULL AUTO_INCREMENT,\n  `title` varchar(100) NOT NULL,\n  PRIMARY KEY (`id`),\n  KEY `books_id` (`id`)\n) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n";
+
+test("a MySQL server is compared as MySQL: a missing column, a changed type, a missing key and a table only there", async ({ page }) => {
+  await compare(page, mysqlNote, { sql: mysqlServer, engine: "mysql" });
+  const rows = list(page).getByRole("option");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(0)).toContainText("books.title is varchar(200) here and varchar(100) on local");
+  await expect(rows.nth(1)).toContainText("local has no column books.isbn");
+  await expect(rows.nth(2)).toContainText("local has no index books_title");
+  await expect(rows.nth(3)).toContainText("authors is only on local");
+  await expect(toast(page)).toHaveCount(0);
+});
+
+test("a MySQL server compared with a note not checked as MySQL is still read as MySQL, and the note is told to add sql: mysql", async ({ page }) => {
+  // The note's index is a CREATE INDEX any dialect reads. It matches the server's KEY line only when the server is read as MySQL.
+  const plain = "---\nconnection: local\n---\n\n```sql\nCREATE TABLE books (id int NOT NULL, title varchar(200) NOT NULL);\nCREATE INDEX books_title ON books (title);\n```\n";
+  const server = "CREATE TABLE `authors` (\n  `id` int NOT NULL\n) ENGINE=InnoDB;\nCREATE TABLE `books` (\n  `id` int NOT NULL,\n  `title` varchar(200) NOT NULL,\n  KEY `books_title` (`title`)\n) ENGINE=InnoDB;\n";
+  await compare(page, plain, { sql: server, engine: "mysql" });
+  await expect(toast(page)).toHaveText("Add sql: mysql to the front matter, so the check reads MySQL's types.");
+  const rows = list(page).getByRole("option");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText("authors is only on local");
 });

@@ -4,6 +4,7 @@ import type { SchemaReply } from "../bridge/protocol";
 import { connectionOf } from "../flavors/front-matter";
 import { sqlBlocks } from "../schema/blocks";
 import { compareSchemas } from "../schema/compare";
+import { mysqlDialect } from "../schema/dialects";
 import { importedBlock } from "../schema/import";
 import { parseSchema } from "../schema/parse";
 import { schemaHost } from "./import-schema";
@@ -64,12 +65,13 @@ async function compare(view: EditorView, connection: string): Promise<void> {
   if (!on) return;
   const reply = await on.schema(connection).catch((): SchemaReply => ({ failure: "Margin could not read this schema." }));
   if (reply.failure !== undefined) return on.notice(reply.failure);
-  // The parser reads no MySQL table, so every table in the note would look missing from the server.
-  if (reply.engine === "mysql") return on.notice(`Margin's schema check does not read MySQL yet, so it cannot compare this note with ${connection}.`);
   // Read the note after the reply, as the user may have typed while the server answered.
   const note = view.state.doc.toString();
   const dialect = on.dialectOf(note);
-  const { findings, serverOnly } = compareSchemas(parseSchema(note, dialect), parseSchema(importedBlock(reply.sql ?? ""), dialect), connection);
+  // A MySQL server's SHOW CREATE TABLE holds its keys inside each table, which only a MySQL reading takes as indexes (M51.2).
+  const server = reply.engine === "mysql" ? mysqlDialect : dialect;
+  if (reply.engine === "mysql" && dialect.id !== "mysql") on.notice("Add sql: mysql to the front matter, so the check reads MySQL's types.");
+  const { findings, serverOnly } = compareSchemas(parseSchema(note, dialect), parseSchema(importedBlock(reply.sql ?? ""), server), connection);
   const rows: Row[] = [
     ...findings.map(({ rule, title, explanation, span }) => ({ text: title, kicker: rule === "server-type" ? "Type" : "Missing", detail: explanation, place: { from: span.from, to: span.to } })),
     ...serverOnly.map((table) => ({ text: `${table} is only on ${connection}`, kicker: "Only on the server", detail: "The note does not name this table." })),

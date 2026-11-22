@@ -196,8 +196,10 @@ test("a result follows text typed above it", async ({ page }) => {
 test("a value in a result can be selected, so it can be copied", async ({ page }) => {
   await open(page);
   await run(page);
-  // The result settles over a few frames, and on a loaded run a box read at once can move before the
-  // drag starts, which then lands on the fence. So the drag waits for two reads that agree.
+  // The schema check draws the block's Run button 400 ms after the note opens, and on a loaded run that
+  // can come after the cell was measured and move it, so the drag landed on the fence. The drag waits
+  // for the button, then for two reads of the cell's box that agree.
+  await page.locator(".cm-query-run").first().waitFor();
   const cell = result(page).locator("td", { hasText: "First" });
   let box = await cell.boundingBox();
   await expect(async () => {
