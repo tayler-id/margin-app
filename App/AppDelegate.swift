@@ -22,6 +22,8 @@ import OSLog
     let sleepGate = SystemSleepGate()
     private var statusItem: StatusItemController?
     private(set) var statusMenu: NSMenu?
+    /// Fills the status item's Workspace submenu each time it opens (M34.3).
+    private var workspaceFiller: WorkspaceMenu.Filler?
     /// Off in a test or an isolated run, so neither reaches Sparkle's feed (M39.8).
     private let checksForUpdates: Bool
     /// A test or an isolated run, which opens no window at launch (M40.5).
@@ -147,6 +149,10 @@ import OSLog
         startHotkey()
         let statusMenu = StatusMenu.make(target: self)
         self.statusMenu = statusMenu
+        let filler = WorkspaceMenu.Filler { [model] in model.workspaceRows }
+        filler.target = self
+        statusMenu.items.first { $0.title == "Workspace" }?.submenu?.delegate = filler
+        workspaceFiller = filler
         updates.onChange = { [weak self] offer in
             guard let self, let menu = self.statusMenu else { return }
             StatusMenu.show(offer, in: menu, target: self)
@@ -464,11 +470,21 @@ import OSLog
         settingsWindow.model.onRenameWorkspace = { [model, settingsWindow] path, name in
             model.renameWorkspace(path, to: name)
             settingsWindow.model.show(workspaces: model.workspaceRows)
+            model.onResultsChanged?()
         }
         settingsWindow.model.onRemoveWorkspace = { [model, settingsWindow] path in
             model.removeWorkspace(path)
             settingsWindow.model.show(workspaces: model.workspaceRows)
+            model.onResultsChanged?()
         }
+        list.onWorkspace = { [weak self] path in self?.switchWorkspace(to: path, showing: false) }
+        list.onAddWorkspace = { [weak self] in self?.addWorkspace(nil) }
+        editor.onListWorkspaces = { [model] in
+            WorkspaceList(workspaces: model.workspaceRows.map {
+                WorkspaceEntry(path: $0.path, name: $0.name, place: ($0.path as NSString).abbreviatingWithTildeInPath, missing: $0.missing, current: $0.current)
+            })
+        }
+        editor.onSwitchWorkspace = { [model] path in WorkspaceSwitched(problem: await model.switchWorkspace(path)) }
         // M14.13: the definitions note is any note in the notes folder.
         settingsWindow.model.chooseDefinitions = { [model, settingsWindow] in
             let open = NSOpenPanel()
@@ -495,6 +511,7 @@ import OSLog
             model.openInFinder = write
             settingsWindow.model.openInFinder = write
         }
+        if isolated { for folder in launchOptions.workspaces.reversed() { model.workspaces.opened(folder) } }
         model.start(override: launchOptions.notesRoot, askEvenIfSaved: launchOptions.firstRun)
         #elseif PERF_PROBES
         // The probes point Perf builds at their own folders, never at the user's notes.
@@ -933,6 +950,27 @@ import OSLog
         if !panel.isOpen { panel.open() }
         list.beginNewNote(in: panel.searchField, template: template)
         panel.focusSearch()
+    }
+
+    /// A workspace chosen in the status item's menu (M34.3).
+    @objc func switchWorkspace(_ sender: Any?) {
+        guard let path = (sender as? NSMenuItem)?.representedObject as? String else { return }
+        switchWorkspace(to: path, showing: true)
+    }
+
+    /// Switches, and says why in the panel when it did not. A choice from the status item's menu
+    /// opens the panel, since nothing else shows the switch.
+    private func switchWorkspace(to path: String, showing: Bool) {
+        Task { [model, panel] in
+            let problem = await model.switchWorkspace(path)
+            if showing { panel.show() }
+            if let problem { panel.showToast(problem, action: "OK") { [panel] in panel.hideToast() } }
+        }
+    }
+
+    /// Add Workspace…: picks a folder and opens it as the notes folder, which adds it to the list.
+    @objc func addWorkspace(_ sender: Any?) {
+        if let folder = pickFolder() { choose(folder, remember: true) }
     }
 
     /// ⌘,. The panel floats above other windows, so an unpinned one closes and leaves Settings in view.

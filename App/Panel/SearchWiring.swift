@@ -65,7 +65,7 @@ import AppKit
             if let passage = await model?.semanticSnippet(meta.id) { return Snippet(text: passage, highlights: []) }
             return await store?.snippet(meta.id, query: query)
         }
-        list.showFolders(model.folders, scope: model.scope, root: model.folder, searches: model.savedSearches, search: model.savedSearch)
+        list.showFolders(model.folders, scope: model.scope, root: model.folder, searches: model.savedSearches, search: model.savedSearch, workspaces: model.workspaceRows)
         folders?.show(model.folders, scope: model.scope)
         list.pinned = Set(model.pinned)
         list.show(model.results, query: model.query, total: model.notesListed ? model.scopedTotal : nil, problem: model.searchProblem?.words)

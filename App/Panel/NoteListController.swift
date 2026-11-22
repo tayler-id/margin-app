@@ -91,6 +91,9 @@ import AppKit
     /// Called with the chosen folder, or nil for All Notes.
     var onScope: ((String?) -> Void)?
     var onSavedSearch: ((NoteID) -> Void)?
+    /// A workspace chosen in the folder menu, by its path, and Add Workspace… (M34.3).
+    var onWorkspace: ((String) -> Void)?
+    var onAddWorkspace: (() -> Void)?
     /// Called when the notes folder turns empty or stops being empty.
     var onEmptyFolder: ((Bool) -> Void)?
     /// "No notes", centered in the list while the folder holds none (U12).
@@ -168,6 +171,9 @@ import AppKit
     static let headerHeight: CGFloat = 30
     let footer = ListFooter()
     private static let showFolderItem = NSUserInterfaceItemIdentifier("ShowNotesFolder")
+    private static let workspaceItem = NSUserInterfaceItemIdentifier("Workspace")
+    private static let addWorkspaceItem = NSUserInterfaceItemIdentifier("AddWorkspace")
+    private var menuWorkspaces: [WorkspaceRow] = []
     /// The folders and subtitle the menu was built from, so an unchanged list keeps its menu.
     private var menuFolders: [String]?
     private var menuSubtitle: String?
@@ -214,12 +220,13 @@ import AppKit
 
     /// All Notes, with the notes folder as its subtitle and the home folder written as ~, then each
     /// folder, then Show Notes Folder in Finder.
-    func showFolders(_ folders: [String], scope: String?, root: URL?, searches: [SavedSearch] = [], search: NoteID? = nil) {
+    func showFolders(_ folders: [String], scope: String?, root: URL?, searches: [SavedSearch] = [], search: NoteID? = nil, workspaces: [WorkspaceRow] = []) {
         let subtitle = root.map { ($0.path as NSString).abbreviatingWithTildeInPath }
-        if menuFolders != folders || menuSubtitle != subtitle || menuSearches != searches {
+        if menuFolders != folders || menuSubtitle != subtitle || menuSearches != searches || menuWorkspaces != workspaces {
             menuFolders = folders
             menuSubtitle = subtitle
             menuSearches = searches
+            menuWorkspaces = workspaces
             scopeButton.removeAllItems()
             scopeButton.addItem(withTitle: "All Notes")
             scopeButton.lastItem?.subtitle = subtitle
@@ -237,6 +244,21 @@ import AppKit
                     scopeButton.menu?.addItem(item)
                 }
             }
+            if !workspaces.isEmpty {
+                scopeButton.menu?.addItem(.separator())
+                scopeButton.menu?.addItem(.sectionHeader(title: "Workspaces"))
+                for row in workspaces {
+                    let item = NSMenuItem(title: row.name, action: nil, keyEquivalent: "")
+                    item.identifier = Self.workspaceItem
+                    item.representedObject = row.path
+                    item.toolTip = (row.path as NSString).abbreviatingWithTildeInPath
+                    if row.missing { item.subtitle = "Missing" }
+                    scopeButton.menu?.addItem(item)
+                }
+                let add = NSMenuItem(title: "Add Workspace…", action: nil, keyEquivalent: "")
+                add.identifier = Self.addWorkspaceItem
+                scopeButton.menu?.addItem(add)
+            }
             scopeButton.menu?.addItem(.separator())
             scopeButton.addItem(withTitle: "Show Notes Folder in Finder")
             scopeButton.lastItem?.identifier = Self.showFolderItem
@@ -244,9 +266,25 @@ import AppKit
         let chosen = search.flatMap { id in scopeButton.itemArray.firstIndex { ($0.representedObject as? NoteID) == id } }
         scopeIndex = chosen ?? scope.flatMap { folders.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
         scopeButton.selectItem(at: scopeIndex)
+        checkWorkspace()
+    }
+
+    /// The pop-up checks only the item it shows, so the open workspace's check is put back after each selection.
+    private func checkWorkspace() {
+        let open = menuWorkspaces.first(where: \.current)?.path
+        for item in scopeButton.itemArray where item.identifier == Self.workspaceItem {
+            item.state = item.representedObject as? String == open ? .on : .off
+        }
     }
 
     @objc func scopeChosen(_ sender: NSPopUpButton) {
+        let chosen = sender.selectedItem
+        if chosen?.identifier == Self.workspaceItem || chosen?.identifier == Self.addWorkspaceItem {
+            sender.selectItem(at: scopeIndex)
+            checkWorkspace()
+            if let path = chosen?.representedObject as? String { onWorkspace?(path) } else { onAddWorkspace?() }
+            return
+        }
         if sender.selectedItem?.identifier == Self.showFolderItem {
             sender.selectItem(at: scopeIndex)
             onShowFolder?()

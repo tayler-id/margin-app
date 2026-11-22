@@ -31,6 +31,13 @@ final class LaunchOptionsTests: XCTestCase {
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginNotesRoot"]).notesRoot)
     }
 
+    func testEachWorkspaceFlagNamesAFolderInOrder() {
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginWorkspace", "/tmp/Work", "-MarginWorkspace", "/tmp/Stick", "-MarginWorkspace"]).workspaces, [
+            URL(fileURLWithPath: "/tmp/Work", isDirectory: true), URL(fileURLWithPath: "/tmp/Stick", isDirectory: true),
+        ])
+        XCTAssertEqual(LaunchOptions(arguments: ["Margin"]).workspaces, [])
+    }
+
     func testPanelWidthComesFromTheArgumentAfterTheFlag() {
         XCTAssertEqual(LaunchOptions(arguments: ["Margin", "-MarginPanelWidth", "480"]).panelWidth, 480)
         XCTAssertNil(LaunchOptions(arguments: ["Margin", "-MarginPanelWidth", "wide"]).panelWidth)

@@ -16,6 +16,7 @@ Settings that belong to one notes folder, such as which plugins are on and which
 | Setting | What it does | At first |
 | --- | --- | --- |
 | Notes folder | The folder Margin reads. Choose… picks another, and Show in Finder opens it. | Chosen on first run |
+| Workspaces | Every folder chosen as the notes folder. Rename… names one, and Remove takes it off the list and leaves its notes. See [Work in several folders](notes-folder.md#work-in-several-folders). | The notes folder |
 | Attachments folder name | Where pasted images and imported originals go | `attachments` |
 | Extra file extensions | Also lists `.mdx`, `.rmd`, `.qmd` or `.txt` files | Off |
 

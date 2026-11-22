@@ -73,6 +73,25 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         workspaces.rename(path, to: name)
     }
 
+    /// Saves the open note, opens the workspace's folder and the note last open there, and answers
+    /// with why it did not (M34.3).
+    func switchWorkspace(_ path: String) async -> String? {
+        let place = (path as NSString).abbreviatingWithTildeInPath
+        guard let row = workspaceRows.first(where: { $0.path == path }) else { return "Margin has no workspace at \(place)." }
+        if row.current { return nil }
+        // choose() makes a folder that is not there, which would put an empty one where a drive's was.
+        if row.missing { return "Margin can't find \(row.name) at \(place). Connect its drive, or remove it in Settings." }
+        let here = workspaceRows.first(where: \.current)?.name ?? folder?.lastPathComponent ?? "this workspace"
+        do {
+            try await choose(URL(fileURLWithPath: path, isDirectory: true), remember: true)
+            return nil
+        } catch FolderSwitchError.unsaved {
+            return "The open note's changes could not be saved, so Margin stayed in \(here)."
+        } catch {
+            return NotesFolderProblem.sentence(for: error, folder: URL(fileURLWithPath: path, isDirectory: true))
+        }
+    }
+
     /// Keeps the open folder, which would join the list again on the next launch.
     @discardableResult func removeWorkspace(_ path: String) -> Bool {
         guard path != folder.map(WorkspaceStore.path) else { return false }
@@ -716,6 +735,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             }
             if let previous, previous != id { await dropIfBlank(previous, in: store) }
             notesShown += 1
+            if let folder { workspaces.noted(id, in: folder) }
             log.notice("opened \(id.relativePath, privacy: .public)")
             backlinksSent = nil
             await sendBacklinks()
@@ -3898,7 +3918,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             notesListed = true
             await loadPins(for: folder, store: store)
             await search(query)
-            if let recent = notes.max(by: { $0.modified < $1.modified }) { await open(recent.id) }
+            let last = workspaces.lastNote(in: folder).flatMap { id in notes.first { $0.id == id } }
+            if let first = last ?? notes.max(by: { $0.modified < $1.modified }) { await open(first.id) }
             await index.build(root: folder, notes: notes)
             await notesChanged()
             // The page drops the last folder's definitions when this one has none.

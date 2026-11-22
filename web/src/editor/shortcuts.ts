@@ -34,6 +34,7 @@ import { checkAgentFiles } from "./agent-check";
 import { agentContext } from "./agent-context";
 import { checkAccessibility } from "./a11y-check";
 import { layoutList, saveLayout } from "./layouts";
+import { workspaceList } from "./workspaces";
 import { formatDocument } from "./format-document";
 import { expandSelection, shrinkSelection } from "./grow";
 import { showInPreview } from "./preview-jump";
@@ -173,6 +174,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.checkAccessibility": { run: checkAccessibility },
   "editor.layouts": { run: layoutList },
   "editor.saveLayout": { run: saveLayout },
+  "editor.workspaces": { run: workspaceList },
   "editor.lineBreaks": { run: showLineBreaks },
   "editor.compareFlavors": { run: showFlavors },
   "editor.imageText": { run: editImageText },

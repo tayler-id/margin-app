@@ -61,6 +61,8 @@ struct LaunchOptions: Equatable, Sendable {
     var runQuery: String?
     /// Where each query's row count goes as it reaches the page, so the memory probe knows a result showed.
     var queryLog: URL?
+    /// Folders an isolated run lists as workspaces before its notes folder, in the order given, for the e2e suite (M34.3).
+    var workspaces: [URL] = []
 
     init(arguments: [String]) {
         if let flag = arguments.firstIndex(of: "-MarginNotesRoot"), arguments.indices.contains(flag + 1) {
@@ -76,6 +78,7 @@ struct LaunchOptions: Equatable, Sendable {
             panelProbeOutput = URL(fileURLWithPath: arguments[flag + 1])
         }
         firstRun = arguments.contains("-MarginFirstRun")
+        workspaces = arguments.indices.dropLast().filter { arguments[$0] == "-MarginWorkspace" }.map { URL(fileURLWithPath: arguments[$0 + 1], isDirectory: true) }
         showPanel = arguments.contains("-MarginShowPanel")
         showMarks = arguments.contains("-MarginShowMarks")
         withoutMarks = arguments.contains("-MarginWithoutMarks")

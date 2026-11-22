@@ -171,6 +171,9 @@ final class EditorContainerView: NSView {
     var onSaveLayout: ((SaveLayout) async -> LayoutSaved)?
     var onLoadLayout: ((String) async -> PageLayout)?
     var onDeleteLayout: ((String) async -> Void)?
+    /// Switch Workspace… (M34.3).
+    var onListWorkspaces: (() async -> WorkspaceList)?
+    var onSwitchWorkspace: ((String) async -> WorkspaceSwitched)?
     var onOpenTask: ((OpenTask) async -> Void)?
     /// Export Section… (M24.321).
     var onExportSection: ((ExportSection) async -> Void)?
@@ -387,6 +390,12 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .deleteLayout(let request):
                 await onDeleteLayout?(request.name)
+            case .listWorkspaces:
+                let reply = await onListWorkspaces?() ?? WorkspaceList(workspaces: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .switchWorkspace(let request):
+                let reply = await onSwitchWorkspace?(request.path) ?? WorkspaceSwitched(problem: "Margin could not switch workspaces.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .openTask(let request):
                 await onOpenTask?(request)
             case .exportSection(let request):

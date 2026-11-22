@@ -392,6 +392,9 @@ export type WebToNative =
   | { type: "saveLayout"; name: string; tabs: string[]; current: number; reference?: string }
   | { type: "loadLayout"; name: string }
   | { type: "deleteLayout"; name: string }
+  /** Switch Workspace… (M34.3): the list, and a switch to one by its path. */
+  | { type: "listWorkspaces" }
+  | { type: "switchWorkspace"; path: string }
   | { type: "openTask"; id: NoteId; line: number; text: string }
   /** Export Section… (M24.321): the caret's section and its Markdown bundle, named for its heading. */
   | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
@@ -1014,6 +1017,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "loadLayout":
     case "deleteLayout":
       return r.done({ type, name: r.string("name") });
+    case "switchWorkspace":
+      return r.done({ type, path: r.string("path") });
     case "readSnapshot":
       return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
@@ -1032,6 +1037,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "listTasks":
     case "readAgentFiles":
     case "listLayouts":
+    case "listWorkspaces":
     case "listBackups":
     case "readClipboard":
     case "aiPrepare":
@@ -1286,6 +1292,31 @@ export interface LayoutEntry {
 }
 
 export type PageLayout = { tabs: string[]; current: number; reference: string | null } | { problem: string };
+
+/** One workspace as Switch Workspace… lists it (M34.3). `place` is the path with the home folder as ~. */
+export interface WorkspaceEntry {
+  path: string;
+  name: string;
+  place: string;
+  missing: boolean;
+  current: boolean;
+}
+
+/** The reply to listWorkspaces, newest first. */
+export function decodeWorkspaceList(json: unknown): WorkspaceEntry[] {
+  if (!isFields(json)) throw new BridgeError("listWorkspaces reply must be an object");
+  const r = new Reader(json, "listWorkspaces reply");
+  return r.done({
+    workspaces: r.objects("workspaces", (entry) => ({ path: entry.string("path"), name: entry.string("name"), place: entry.string("place"), missing: entry.boolean("missing"), current: entry.boolean("current") })),
+  }).workspaces;
+}
+
+/** The reply to switchWorkspace: why the switch did not happen, or null when it did. */
+export function decodeWorkspaceSwitched(json: unknown): string | null {
+  if (!isFields(json)) throw new BridgeError("switchWorkspace reply must be an object");
+  const r = new Reader(json, "switchWorkspace reply");
+  return r.done({ problem: r.has("problem") ? r.string("problem") : null }).problem;
+}
 
 /** The reply to listLayouts: the layouts saved for this notes folder, by name (M24.60). */
 export function decodeLayoutList(json: unknown): LayoutEntry[] {

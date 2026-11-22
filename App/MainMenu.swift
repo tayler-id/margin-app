@@ -10,6 +10,7 @@ import AppKit
         app.addItem(withTitle: "About Margin", action: #selector(AppDelegate.showAbout(_:)), keyEquivalent: "")
         app.addItem(.separator())
         app.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")
+        app.addItem(withTitle: "Add Workspace…", action: #selector(AppDelegate.addWorkspace(_:)), keyEquivalent: "")
         app.addItem(withTitle: "Check for Updates…", action: #selector(AppDelegate.checkForUpdates(_:)), keyEquivalent: "")
         app.addItem(withTitle: "Open Schema Settings", action: #selector(AppDelegate.openSchemaSettings(_:)), keyEquivalent: "")
         app.addItem(.separator())
@@ -130,6 +131,42 @@ import AppKit
     }
 }
 
+/// The workspaces as the status item's menu and the folder menu list them (M34.3).
+@MainActor enum WorkspaceMenu {
+    /// Each workspace, the open one checked and a missing one marked, then Add Workspace….
+    static func items(_ rows: [WorkspaceRow], target: AnyObject?) -> [NSMenuItem] {
+        var items = rows.map { row in
+            let item = NSMenuItem(title: row.name, action: #selector(AppDelegate.switchWorkspace(_:)), keyEquivalent: "")
+            item.target = target
+            item.representedObject = row.path
+            item.state = row.current ? .on : .off
+            item.toolTip = (row.path as NSString).abbreviatingWithTildeInPath
+            if row.missing { item.subtitle = "Missing" }
+            return item
+        }
+        items.append(.separator())
+        let add = NSMenuItem(title: "Add Workspace…", action: #selector(AppDelegate.addWorkspace(_:)), keyEquivalent: "")
+        add.target = target
+        items.append(add)
+        return items
+    }
+
+    /// Fills a submenu each time it opens.
+    final class Filler: NSObject, NSMenuDelegate {
+        private let rows: () -> [WorkspaceRow]
+        weak var target: AnyObject?
+
+        init(rows: @escaping () -> [WorkspaceRow]) {
+            self.rows = rows
+        }
+
+        func menuNeedsUpdate(_ menu: NSMenu) {
+            menu.removeAllItems()
+            for item in WorkspaceMenu.items(rows(), target: target) { menu.addItem(item) }
+        }
+    }
+}
+
 /// The status item's right-click menu.
 @MainActor enum StatusMenu {
     static func make(target: AnyObject?) -> NSMenu {
@@ -158,6 +195,9 @@ import AppKit
             menu.addItem(item)
         }
         menu.addItem(withTitle: "Quit Margin", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let workspace = NSMenuItem(title: "Workspace", action: nil, keyEquivalent: "")
+        workspace.submenu = NSMenu(title: "Workspace")
+        menu.insertItem(workspace, at: 2)
         return menu
     }
 

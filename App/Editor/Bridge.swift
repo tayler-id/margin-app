@@ -472,6 +472,25 @@ struct LayoutEntry: Codable, Equatable, Sendable {
     var mode: EditorMode
 }
 
+/// One workspace as Switch Workspace… lists it: its path, name, path with the home folder as ~, and state.
+struct WorkspaceEntry: Codable, Equatable, Sendable {
+    var path: String
+    var name: String
+    var place: String
+    var missing: Bool
+    var current: Bool
+}
+
+/// The reply to listWorkspaces, newest first.
+struct WorkspaceList: Codable, Equatable, Sendable {
+    var workspaces: [WorkspaceEntry]
+}
+
+/// The reply to switchWorkspace: why the switch did not happen, or nothing when it did.
+struct WorkspaceSwitched: Codable, Equatable, Sendable {
+    var problem: String?
+}
+
 /// The reply to listLayouts, by name.
 struct LayoutList: Codable, Equatable, Sendable {
     var layouts: [LayoutEntry]
@@ -1097,6 +1116,13 @@ struct ShowAgentFile: Codable, Equatable, Sendable {
 /// Asks native for the layouts saved for this notes folder (M24.60).
 struct ListLayouts: Codable, Equatable, Sendable {}
 
+/// Switch Workspace… (M34.3) asks for the list and for a switch.
+struct ListWorkspaces: Codable, Equatable, Sendable {}
+
+struct SwitchWorkspace: Codable, Equatable, Sendable {
+    var path: String
+}
+
 /// Save Layout… (M24.60): the page's tabs, which is current, and the reference note, to which
 /// native adds the panel's columns and size and the mode.
 struct SaveLayout: Codable, Equatable, Sendable {
@@ -1202,6 +1228,8 @@ enum WebToNative: Equatable, Sendable {
     case readAgentFiles
     case showAgentFile(ShowAgentFile)
     case listLayouts
+    case listWorkspaces
+    case switchWorkspace(SwitchWorkspace)
     case saveLayout(SaveLayout)
     case loadLayout(LoadLayout)
     case deleteLayout(DeleteLayout)
@@ -1710,6 +1738,10 @@ extension WebToNative: Codable {
         case "listLayouts":
             _ = try decodeStrict(ListLayouts.self, from: decoder, envelope: ["type"])
             self = .listLayouts
+        case "listWorkspaces":
+            _ = try decodeStrict(ListWorkspaces.self, from: decoder, envelope: ["type"])
+            self = .listWorkspaces
+        case "switchWorkspace": self = .switchWorkspace(try decodeStrict(SwitchWorkspace.self, from: decoder, envelope: ["type"]))
         case "saveLayout": self = .saveLayout(try decodeStrict(SaveLayout.self, from: decoder, envelope: ["type"]))
         case "loadLayout": self = .loadLayout(try decodeStrict(LoadLayout.self, from: decoder, envelope: ["type"]))
         case "deleteLayout": self = .deleteLayout(try decodeStrict(DeleteLayout.self, from: decoder, envelope: ["type"]))
@@ -1802,6 +1834,8 @@ extension WebToNative: Codable {
         case .readAgentFiles: "readAgentFiles"
         case .showAgentFile: "showAgentFile"
         case .listLayouts: "listLayouts"
+        case .listWorkspaces: "listWorkspaces"
+        case .switchWorkspace: "switchWorkspace"
         case .saveLayout: "saveLayout"
         case .loadLayout: "loadLayout"
         case .deleteLayout: "deleteLayout"
@@ -1902,9 +1936,10 @@ extension WebToNative: Codable {
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList, .newBlankNote: break
+        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listWorkspaces, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList, .newBlankNote: break
         case .showAgentFile(let payload): try payload.encode(to: encoder)
         case .saveLayout(let payload): try payload.encode(to: encoder)
+        case .switchWorkspace(let payload): try payload.encode(to: encoder)
         case .loadLayout(let payload): try payload.encode(to: encoder)
         case .deleteLayout(let payload): try payload.encode(to: encoder)
         case .agentDone(let payload): try payload.encode(to: encoder)

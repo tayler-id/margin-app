@@ -114,6 +114,7 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.unpinReference" as CommandId, title: "Unpin Reference Note", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.layouts" as CommandId, title: "Layouts…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.saveLayout" as CommandId, title: "Save Layout…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
+  { id: "editor.workspaces" as CommandId, title: "Switch Workspace…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.browseBackups" as CommandId, title: "Browse Backups…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.openTasks" as CommandId, title: "Open Tasks…", place: "editor", owner: "web", group: "View", defaultKeys: [] },
   { id: "editor.cheatSheetSchema" as CommandId, title: "Schema Abbreviations Cheat Sheet", place: "editor", owner: "web", group: "View", defaultKeys: [] },

@@ -5,6 +5,8 @@ import OSLog
 struct Workspace: Codable, Equatable, Sendable {
     var path: String
     var name: String
+    /// The note last open in the folder (M34.3), which a switch opens again.
+    var lastNote: String?
 }
 
 /// A workspace as Settings and the menus show it.
@@ -77,6 +79,19 @@ struct WorkspaceRow: Equatable, Sendable {
         guard contents.workspaces.contains(where: { $0.path == path }) else { return }
         contents.workspaces.removeAll { $0.path == path }
         write()
+    }
+
+    /// Keeps the note open in the folder, writing only when it changed.
+    func noted(_ note: NoteID, in folder: URL) {
+        let path = Self.path(of: folder)
+        guard let index = contents.workspaces.firstIndex(where: { $0.path == path }), contents.workspaces[index].lastNote != note.relativePath else { return }
+        contents.workspaces[index].lastNote = note.relativePath
+        write()
+    }
+
+    func lastNote(in folder: URL) -> NoteID? {
+        let path = Self.path(of: folder)
+        return contents.workspaces.first { $0.path == path }?.lastNote.map(NoteID.init(relativePath:))
     }
 
     func rows(current: URL?) -> [WorkspaceRow] {

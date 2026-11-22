@@ -25,6 +25,20 @@ An empty folder shows "No notes yet" with three hints: the panel hotkey, ⌘/ fo
 
 Click Show in Finder beside it to open the folder. You can also open it from the status item's menu with Open Notes Folder in Finder, or from the end of the [folder menu](manage-notes.md#scope-the-list-to-a-folder) above the note list with Show Notes Folder in Finder.
 
+## Work in several folders
+
+Each folder you choose as the notes folder becomes a workspace, and Margin remembers it. Switch between them from any of these:
+
+- The Workspace submenu in the status item's menu.
+- The Workspaces section of the [folder menu](manage-notes.md#scope-the-list-to-a-folder) above the note list.
+- Switch Workspace… in the palette. The list opens on the workspace you were in before this one, so Return goes back to it.
+
+The open workspace has a checkmark. Choosing another saves the open note, opens that folder and opens the note you last had open there. Add Workspace…, in each of those menus and in the Margin menu, picks a folder and opens it.
+
+Each folder keeps its own pins, layouts, snapshots, backups and search index, and its `.margin` rules. Settings such as the font and the AI provider are the same in every workspace.
+
+To rename a workspace or take it off the list, open Settings, General. Remove leaves the folder and its notes where they are. A folder Margin cannot find, such as one on a drive that is not connected, shows Missing, and choosing it says so and keeps you where you are.
+
 To sync notes between Macs, choose a folder that a sync service already syncs, such as one in iCloud Drive. Margin has no sync service of its own.
 
 ## Which files Margin lists
