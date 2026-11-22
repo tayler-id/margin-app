@@ -40,6 +40,7 @@ Margin never sends:
 
 - A note kept out of AI by `.margin/ai.json` or `ai: false`.
 - A passage between `<!-- margin:protect -->` and `<!-- /margin:protect -->`. It goes as a placeholder.
+- An [encrypted note](encrypted-notes.md). AI commands and Chat refuse it, and coding agents cannot read it.
 
 The AI log records the time, provider, model, scope, tokens and cost of each run, never the text. See [AI in a note](ai.md).
 
@@ -63,7 +64,7 @@ Besides your notes, their attachments and the `.margin` folder, Margin keeps its
 | `Semantic/` | What Find by meaning learned about each section |
 | `agent.sock` | The connection for coding agents, only while Agents is on |
 
-Passwords for database connections and your Claude key live in the macOS Keychain.
+Passwords for database connections, the keys for your AI providers, and the key for [encrypted notes](encrypted-notes.md) live in the macOS Keychain.
 
 To remove everything Margin keeps outside your notes, see [Install Margin](install.md#uninstall-margin).
 

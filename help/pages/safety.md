@@ -46,6 +46,8 @@ A note that iCloud has not downloaded to this Mac still shows in the list under 
 
 Each time Margin saves a note, it checks the note's newest snapshot. If that is more than 10 minutes old, Margin copies the version on disk into `~/Library/Application Support/Margin/Snapshots/` before writing. Margin keeps snapshots for 7 days, separately for each notes folder.
 
+A snapshot of an [encrypted note](encrypted-notes.md) holds its age file, never its words, and opens through the key like the note.
+
 To see the files, choose Browse Snapshots… from the [status item's menu](panel.md#use-the-status-items-menu). Finder opens the snapshot folder.
 
 ## Compare a note with a snapshot
