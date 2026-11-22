@@ -6,6 +6,7 @@ import { defaultDialect, mysqlDialect, parseDialect } from "./dialects";
 import type { SchemaModel } from "./model";
 import { parseSchema } from "./parse";
 import { checkSchema } from "./rules/index";
+import { compareSchemas } from "./compare";
 
 // M51.1: Margin reads the SQL MySQL writes, from SHOW CREATE TABLE and from mysqldump.
 
@@ -100,4 +101,20 @@ test("in PostgreSQL a column may still be named key or index, since only a MySQL
   const model = parseSchema(fence("CREATE TABLE t (key varchar(10) NOT NULL, index int);"), defaultDialect);
   expect(shape(model)).toEqual(["table t"]);
   expect(columns(model, "t")).toEqual(["key varchar(10) not null", "index int"]);
+});
+
+// M51.F1: MySQL keeps an index's name per table, where PostgreSQL keeps it per schema.
+test("keys named alike on two MySQL tables, or named like their table, check clean, and a second key of one name on one table does not", () => {
+  const alike = "CREATE TABLE `a` (`id` int NOT NULL, `uid` int, PRIMARY KEY (`id`), KEY `uid` (`uid`), KEY `a` (`id`));\nCREATE TABLE `b` (`id` int NOT NULL, `uid` int, PRIMARY KEY (`id`), KEY `uid` (`uid`));";
+  expect(checkSchema(parseSchema(fence(alike), mysqlDialect)).map(({ title }) => title)).toEqual([]);
+  const twice = "CREATE TABLE `a` (`id` int, KEY `k` (`id`), KEY `k` (`id`));";
+  expect(checkSchema(parseSchema(fence(twice), mysqlDialect)).map(({ title, explanation }) => [title, explanation])).toEqual([["a already has an index k", "MySQL refuses a second index of this name on one table."]]);
+  const pg = "CREATE TABLE a (id int);\nCREATE TABLE b (id int);\nCREATE INDEX uid ON a (id);\nCREATE INDEX uid ON b (id);";
+  expect(checkSchema(parseSchema(fence(pg), defaultDialect)).map(({ title, explanation }) => [title, explanation])).toEqual([["uid is already an index", "PostgreSQL refuses a second object of this name."]]);
+});
+
+test("Compare with Database matches a MySQL key by its table and name, so another table's key of that name hides nothing", () => {
+  const note = parseSchema(fence("CREATE TABLE `a` (`id` int, KEY `uid` (`id`));\nCREATE TABLE `b` (`id` int, KEY `uid` (`id`));"), mysqlDialect);
+  const server = parseSchema(fence("CREATE TABLE `a` (`id` int, KEY `uid` (`id`));\nCREATE TABLE `b` (`id` int);"), mysqlDialect);
+  expect(compareSchemas(note, server, "local").findings.map(({ title }) => title)).toEqual(["local has no index uid on b"]);
 });

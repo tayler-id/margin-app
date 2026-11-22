@@ -46,11 +46,15 @@ export function compareSchemas(note: SchemaModel, server: SchemaModel, connectio
     }
   }
   const serverIndexes = indexesOf(server);
-  const names = new Set(serverIndexes.flatMap(({ name }) => (name ? [name.key] : [])));
+  // A MySQL index's name is its table's alone, so two tables may each hold a key of one name (M51.F1).
+  const perTable = server.dialect.id === "mysql";
+  const nameOf = (index: Index): string | undefined => (index.name ? (perTable ? `${index.table.key}.${index.name.key}` : index.name.key) : undefined);
+  const names = new Set(serverIndexes.flatMap((index) => nameOf(index) ?? []));
   const shapes = new Set(serverIndexes.map(shapeOf));
   for (const index of indexesOf(note)) {
-    if (index.name ? names.has(index.name.key) : shapes.has(shapeOf(index))) continue;
-    const named = index.name ? index.name.name : `on ${shapeOf(index)}`;
+    const name = nameOf(index);
+    if (name ? names.has(name) : shapes.has(shapeOf(index))) continue;
+    const named = index.name ? `${index.name.name}${perTable ? ` on ${index.table.name}` : ""}` : `on ${shapeOf(index)}`;
     found("server-missing-index", "reference", `${connection} has no index ${named}`, "The server holds no index of this name.", index.name?.span ?? index.span);
   }
   const serverOnly = [...server.tables].filter(([key]) => !note.tables.has(key)).map(([, table]) => table.name);

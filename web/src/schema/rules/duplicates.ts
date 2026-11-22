@@ -3,8 +3,8 @@ import type { Finding, Rule } from "./rule";
 
 const article = (word: string): string => (word === "index" ? "an" : "a");
 
-function finding(title: string, span: Span): Finding {
-  return { rule: "duplicate-name", severity: "error", evidence: "structural", category: "name", title, explanation: "PostgreSQL refuses a second object of this name.", span };
+function finding(title: string, span: Span, explanation = "PostgreSQL refuses a second object of this name."): Finding {
+  return { rule: "duplicate-name", severity: "error", evidence: "structural", category: "name", title, explanation, span };
 }
 
 /** An index lives in its table's schema, whatever its own name says. */
@@ -19,6 +19,9 @@ export const duplicateName: Rule = {
     const found: Finding[] = [];
     // A table takes a name as a relation and as a row type, an index as a relation, and an enum as a type.
     const relations = new Map<NameKey, string>();
+    // MySQL keeps an index's name per table, apart from its tables' names (M51.F1).
+    const mysql = model.dialect.id === "mysql";
+    const tableIndexes = new Set<string>();
     const types = new Map<NameKey, string>();
     const constraintNames = new Map<NameKey, Set<NameKey>>();
     const claim = (place: Map<NameKey, string>, key: NameKey, kind: string, name: string, span: Span): boolean => {
@@ -52,6 +55,11 @@ export const duplicateName: Rule = {
         constraintNames.delete(key);
         names(one.table, one.table.constraints);
         columns(name, one.table.columns);
+      } else if (one.kind === "index" && one.index.name && mysql) {
+        const { name, key, span } = one.index.name;
+        const place = `${one.index.table.key}\u0000${key}`;
+        if (tableIndexes.has(place)) found.push(finding(`${one.index.table.name} already has an index ${name}`, span, "MySQL refuses a second index of this name on one table."));
+        tableIndexes.add(place);
       } else if (one.kind === "index" && one.index.name) {
         const { name, key, span } = one.index.name;
         const place = indexKey(key, one.index.table.key);
