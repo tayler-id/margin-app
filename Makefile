@@ -69,9 +69,11 @@ help-look: ## Renders Margin Help headless into build/help-look/, no window on s
 	mkdir -p build/help-look
 	cd web && HELP_LOOK_NAME=$(or $(NAME),help) HELP_LOOK_PAGE=$(or $(PAGE),install) HELP_LOOK_APPEARANCE='$(APPEARANCE)' HELP_LOOK_WIDTHS='$(WIDTHS)' HELP_LOOK_SEARCH='$(SEARCH)' HELP_LOOK_OUT=$(abspath build/help-look) npx playwright test --config=playwright.look.config.ts e2e/help.look.ts
 
-unit: ## Swift unit tests only, with ONLY=<Class> or ONLY=<Class>/<test> to narrow them and REPEAT=<n> to run them n times
+comma := ,
+
+unit: ## Swift unit tests only, with ONLY=<Class>, ONLY=<Class>/<test> or a comma list of them to narrow them and REPEAT=<n> to run them n times
 	xcodegen generate --quiet
-	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests$(if $(ONLY),/$(ONLY))$(if $(REPEAT), -test-iterations $(REPEAT)) $(TEST_LIMITS)
+	$(XCODEBUILD) -configuration Debug test $(if $(ONLY),$(foreach only,$(subst $(comma), ,$(ONLY)),-only-testing:AppTests/$(only)),-only-testing:AppTests)$(if $(REPEAT), -test-iterations $(REPEAT)) $(TEST_LIMITS)
 
 agent-live: ## The real app, helper, claude and codex against a temp folder, status item only, one small question to each agent
 	tools/agent-live.sh

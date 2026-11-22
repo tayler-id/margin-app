@@ -95,7 +95,8 @@ final class RelatedIndexTests: XCTestCase {
         let semantic = SemanticIndex(embedder: embedder, file: file)
         await semantic.load()
         await semantic.add(NoteID(relativePath: "List.md"), text: text)
-        XCTAssertEqual(embedder.calls, [text.trimmingCharacters(in: .newlines)])
+        // M50.5 puts the section's header, here the title alone, before the text it embeds.
+        XCTAssertEqual(embedder.calls, ["List\n\n" + text.trimmingCharacters(in: .newlines)])
         let found = await semantic.related(to: "design", leavingOut: [])
         XCTAssertEqual(found.first?.snippet, "The Design of Everyday Things")
     }

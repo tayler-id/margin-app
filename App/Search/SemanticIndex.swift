@@ -87,8 +87,8 @@ actor SemanticIndex {
     var count: Int { entries.values.reduce(0) { $0 + $1.passages.count } }
 
     /// Goes before each note's hash, so an entry saved by an earlier format is embedded again.
-    /// 2 is M41.F2's plain passages.
-    private static let format = "2"
+    /// 2 is M41.F2's plain passages, 3 M50.5's headers.
+    private static let format = "3"
 
     private static func hash(_ text: String) -> String {
         format + ":" + SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -111,10 +111,14 @@ actor SemanticIndex {
     func add(_ note: NoteID, text: String) {
         let hash = Self.hash(text)
         guard entries[note]?.hash != hash else { return }
-        let sections = AskPassages.sections(of: AskPassages.withoutProtected(text)).filter { !$0.text.isEmpty }.prefix(Self.sectionsPerNote)
+        let open = AskPassages.withoutProtected(text)
+        let all = AskPassages.sections(of: open)
+        let headers = SectionHeader.headers(of: all, title: SectionHeader.title(of: note), properties: NoteProperties.read(open))
+        let sections = zip(all, headers).filter { !$0.0.text.isEmpty }.prefix(Self.sectionsPerNote)
         var passages: [Passage] = []
-        for section in sections {
-            guard let snippet = Snippet.make(body: Self.plain(section.text), query: "")?.text, !snippet.isEmpty, let vector = try? embedder.vector(for: section.text) else { continue }
+        for (section, header) in sections {
+            // M50.5: the header gives the vector the title, headings and tags the section sits under.
+            guard let snippet = Snippet.make(body: Self.plain(section.text), query: "")?.text, !snippet.isEmpty, let vector = try? embedder.vector(for: header + "\n\n" + section.text) else { continue }
             let level = section.text.prefix { $0 == "#" }.count
             passages.append(Passage(snippet: snippet, heading: level >= 2 ? section.heading ?? "" : "", vector: vector))
         }

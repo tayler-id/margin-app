@@ -57,15 +57,15 @@ final class SectionStoreTests: XCTestCase {
     }
 
     func testOnlyWhatTheRulesLetInGetsARow() async throws {
-        try write("Pier.md", "# Pier\n\nThe north pier is 212 metres long.\n\n## Decking\n\nThe last forty metres need new boards.\n<!-- margin:protect -->Wexmoor holds the key.<!-- /margin:protect -->\n")
+        try write("Pier.md", "# Pier\n\nThe north pier is 212 metres long.\n\n## Decking\n\nThe last forty metres need new boards.\n<!-- margin:protect -->Wexmoor holds the key. #Wexmoor<!-- /margin:protect -->\n")
         try write("Secret.md", "---\nai: false\n---\n# Secret\n\nEmbersley wrote the code down.\n")
         try write("Private/Bank.md", "# Bank\n\nQuillmere holds the account.\n")
         try write(".margin/ai.json", #"{"exclude": ["Private"]}"#)
         let model = try await model()
         let stored = await model.storedSections()
         XCTAssertEqual(stored, [
-            SectionStore.Section(note: "Pier.md", heading: "Pier", text: "# Pier\n\nThe north pier is 212 metres long.", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11"),
-            SectionStore.Section(note: "Pier.md", heading: "Decking", text: "## Decking\n\nThe last forty metres need new boards.\n(protected)", hash: "24d991c67261e063156ed36b86ac3969723642a5c7bce89c73e2a37929d30085"),
+            SectionStore.Section(note: "Pier.md", heading: "Pier", header: "Pier", text: "# Pier\n\nThe north pier is 212 metres long.", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11"),
+            SectionStore.Section(note: "Pier.md", heading: "Decking", header: "Pier > Decking", text: "## Decking\n\nThe last forty metres need new boards.\n(protected)", hash: "24d991c67261e063156ed36b86ac3969723642a5c7bce89c73e2a37929d30085"),
         ])
         XCTAssertTrue(try onDisk("212 metres"), "the file holds no section at all, so the checks below prove nothing")
         XCTAssertEqual(try ["Wexmoor", "Embersley", "Quillmere"].filter(onDisk), [])
@@ -142,7 +142,7 @@ final class SectionStoreTests: XCTestCase {
         }
         let stored = await store.sections()
         XCTAssertEqual(stored, [
-            SectionStore.Section(note: "Harbour.md", heading: "Harbour", text: "# Harbour\n\nThe harbour opens at six.", hash: "7f337ec286f7d58f4eb7da48d64e73ecbcee5745cf7efc8c19ec93bcc9a912bd"),
+            SectionStore.Section(note: "Harbour.md", heading: "Harbour", header: "Harbour", text: "# Harbour\n\nThe harbour opens at six.", hash: "7f337ec286f7d58f4eb7da48d64e73ecbcee5745cf7efc8c19ec93bcc9a912bd"),
         ])
     }
 
@@ -192,6 +192,24 @@ final class SectionStoreTests: XCTestCase {
             AskPassage(id: NoteID(relativePath: "Log.md"), heading: "Decking", text: "## Decking\n\nBoards came on Tuesday."),
             AskPassage(id: NoteID(relativePath: "Diary.md"), heading: nil, text: "Decking, decking and more decking talk today."),
         ])
+    }
+
+    // M50.5: the header's tags and heading path are searched too.
+    /// The tag sits in the front matter's own section, so only the header puts it beside the text that answers.
+    func testANotesTagLiftsTheSectionThatAnswers() async throws {
+        let store = try SectionStore(file: retrieval.appendingPathComponent("tags.sqlite"))
+        let texts = ["Pier.md": "---\ntags: [survey]\n---\n# Pier\n\nForty metres of new decking.\n", "Harbour.md": "Decking talk at the harbour, decking and decking.\n"]
+        await store.fill(texts.keys.sorted().map(NoteID.init(relativePath:)), rules: AIWorkspace()) { texts[$0.relativePath] }
+        let hits = await store.search("survey decking")
+        XCTAssertEqual(hits.first, SectionStore.Hit(note: "Pier.md", heading: "Pier", text: "# Pier\n\nForty metres of new decking."))
+    }
+
+    func testAHeadingAboveASectionFindsIt() async throws {
+        let store = try SectionStore(file: retrieval.appendingPathComponent("path.sqlite"))
+        let texts = ["Plan.md": "# Plan\n\n## Pricing\n\n### Tiers\n\nNine and nineteen.\n", "Other.md": "Nothing here.\n"]
+        await store.fill(texts.keys.sorted().map(NoteID.init(relativePath:)), rules: AIWorkspace()) { texts[$0.relativePath] }
+        let hits = await store.search("pricing nineteen")
+        XCTAssertEqual(hits.first, SectionStore.Hit(note: "Plan.md", heading: "Tiers", text: "### Tiers\n\nNine and nineteen."))
     }
 
     /// The note is not the open one, which a question reads as it is now anyway.

@@ -10,6 +10,8 @@ actor SectionStore {
     struct Section: Equatable, Sendable {
         let note: String
         let heading: String?
+        /// The title, heading path, tags and date that go before the text when it is indexed (M50.5).
+        let header: String
         let text: String
         /// SHA-256 of the section's text, so later stages can skip a section that has not changed.
         let hash: String
@@ -30,6 +32,10 @@ actor SectionStore {
     private struct Cut: Sendable {
         struct Piece: Sendable {
             let heading: String?
+            let header: String
+            /// The header's headings and its tags and date, which the index weighs apart.
+            let path: String
+            let labels: String
             let text: String
             let hash: String
         }
@@ -40,8 +46,9 @@ actor SectionStore {
         let pieces: [Piece]?
     }
 
-    /// In `user_version`. A file of another format is emptied and filled again. 2 adds the FTS5 index (M50.4).
-    private static let format: Int32 = 2
+    /// In `user_version`. A file of another format is emptied and filled again. 2 adds the FTS5
+    /// index (M50.4), 3 each section's header (M50.5).
+    private static let format: Int32 = 3
 
     /// Before each note's hash, so a note cut by an older format is cut again.
     private static let noteFormat = "1:"
@@ -84,9 +91,9 @@ actor SectionStore {
             try Self.run(opened, """
             DROP TABLE IF EXISTS sections_fts; DROP TABLE IF EXISTS sections; DROP TABLE IF EXISTS notes;
             CREATE TABLE notes (path TEXT PRIMARY KEY, hash TEXT NOT NULL);
-            CREATE TABLE sections (id INTEGER PRIMARY KEY, note TEXT NOT NULL, ordinal INTEGER NOT NULL, heading TEXT, body TEXT NOT NULL, hash TEXT NOT NULL);
+            CREATE TABLE sections (id INTEGER PRIMARY KEY, note TEXT NOT NULL, ordinal INTEGER NOT NULL, heading TEXT, header TEXT NOT NULL, body TEXT NOT NULL, hash TEXT NOT NULL);
             CREATE UNIQUE INDEX sections_by_note ON sections (note, ordinal);
-            CREATE VIRTUAL TABLE sections_fts USING fts5(title, heading, body, content='', contentless_delete=1, tokenize='porter unicode61 remove_diacritics 2');
+            CREATE VIRTUAL TABLE sections_fts USING fts5(title, heading, labels, body, content='', contentless_delete=1, tokenize='porter unicode61 remove_diacritics 2');
             PRAGMA user_version = \(Self.format);
             """)
         }
@@ -167,11 +174,16 @@ actor SectionStore {
         return String(decoding: hex, as: UTF8.self)
     }
 
-    /// Cuts a note off the actor, so a fill cuts many at once.
+    /// Cuts a note off the actor, so a fill cuts many at once. The headers come from the text with
+    /// its protected passages taken out, so a tag inside one never reaches a header.
     private static func cut(_ note: NoteID, text: String, rules: AIWorkspace) -> Cut {
         guard rules.refusal(note: note, text: text) == nil else { return Cut(note: note, hash: "", pieces: nil) }
-        let pieces = AskPassages.sections(of: AskPassages.withoutProtected(text)).filter { !$0.text.isEmpty }.map {
-            Cut.Piece(heading: $0.heading, text: $0.text, hash: hash($0.text))
+        let open = AskPassages.withoutProtected(text)
+        let sections = AskPassages.sections(of: open)
+        let title = SectionHeader.title(of: note)
+        let parts = SectionHeader.parts(of: sections, title: title, properties: NoteProperties.read(open))
+        let pieces = zip(sections, parts).filter { !$0.0.text.isEmpty }.map { section, part in
+            Cut.Piece(heading: section.heading, header: SectionHeader.text(title: title, part), path: part.path.joined(separator: " "), labels: part.labels, text: section.text, hash: hash(section.text))
         }
         return Cut(note: note, hash: noteFormat + hash(text), pieces: pieces)
     }
@@ -226,10 +238,11 @@ actor SectionStore {
         begin()
         drop([cut.note])
         query("INSERT INTO notes (path, hash) VALUES (?, ?)", [cut.note.relativePath, cut.hash])
+        let title = SectionHeader.title(of: cut.note)
         for (ordinal, piece) in pieces.enumerated() {
-            query("INSERT INTO sections (note, ordinal, heading, body, hash) VALUES (?, ?, ?, ?, ?)", [cut.note.relativePath, String(ordinal), piece.heading, piece.text, piece.hash])
+            query("INSERT INTO sections (note, ordinal, heading, header, body, hash) VALUES (?, ?, ?, ?, ?, ?)", [cut.note.relativePath, String(ordinal), piece.heading, piece.header, piece.text, piece.hash])
+            query("INSERT INTO sections_fts (rowid, title, heading, labels, body) VALUES (last_insert_rowid(), ?, ?, ?, ?)", [title, piece.path, piece.labels, piece.text])
         }
-        query("INSERT INTO sections_fts (rowid, title, heading, body) SELECT id, ?, heading, body FROM sections WHERE note = ?", [Self.title(of: cut.note), cut.note.relativePath])
         end()
     }
 
@@ -291,16 +304,10 @@ actor SectionStore {
         end()
     }
 
-    /// The file's name without its extension, which is the note's title in the list.
-    private static func title(of note: NoteID) -> String {
-        let name = note.relativePath.split(separator: "/").last.map(String.init) ?? note.relativePath
-        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return name }
-        return String(name[..<dot])
-    }
-
-    /// Title, heading and body weights for FTS5's `bm25()`. A word in the title says most about
-    /// what a note is for, a heading names its section, and the body counts once (M50.4).
-    static let weights = (title: 10.0, heading: 4.0, body: 1.0)
+    /// Weights for FTS5's `bm25()`. A word in the title says most about what a note is for, the
+    /// headings down to a section and the note's tags and date name it, and the body counts once
+    /// (M50.4, M50.5).
+    static let weights = (title: 10.0, heading: 4.0, labels: 4.0, body: 1.0)
 
     /// The sections that hold the question's words, best first by BM25 with the title and
     /// headings weighted. Each word is one quoted term, so nothing a user types runs as FTS5 syntax.
@@ -310,7 +317,7 @@ actor SectionStore {
         let match = terms.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: " OR ")
         var found: [Hit] = []
         let weights = Self.weights
-        query("SELECT s.note, s.heading, s.body FROM sections_fts JOIN sections s ON s.id = sections_fts.rowid WHERE sections_fts MATCH ? ORDER BY bm25(sections_fts, \(weights.title), \(weights.heading), \(weights.body)), s.note, s.ordinal LIMIT \(limit)", [match]) { statement in
+        query("SELECT s.note, s.heading, s.body FROM sections_fts JOIN sections s ON s.id = sections_fts.rowid WHERE sections_fts MATCH ? ORDER BY bm25(sections_fts, \(weights.title), \(weights.heading), \(weights.labels), \(weights.body)), s.note, s.ordinal LIMIT \(limit)", [match]) { statement in
             found.append(Hit(note: Self.text(statement, 0) ?? "", heading: Self.text(statement, 1), text: Self.text(statement, 2) ?? ""))
         }
         return found
@@ -319,8 +326,8 @@ actor SectionStore {
     /// Every section, by note and then by its place in the note.
     func sections() -> [Section] {
         var found: [Section] = []
-        query("SELECT note, heading, body, hash FROM sections ORDER BY note, ordinal") { statement in
-            found.append(Section(note: Self.text(statement, 0) ?? "", heading: Self.text(statement, 1), text: Self.text(statement, 2) ?? "", hash: Self.text(statement, 3) ?? ""))
+        query("SELECT note, heading, header, body, hash FROM sections ORDER BY note, ordinal") { statement in
+            found.append(Section(note: Self.text(statement, 0) ?? "", heading: Self.text(statement, 1), header: Self.text(statement, 2) ?? "", text: Self.text(statement, 3) ?? "", hash: Self.text(statement, 4) ?? ""))
         }
         return found
     }

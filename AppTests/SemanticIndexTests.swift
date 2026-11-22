@@ -48,6 +48,14 @@ final class SemanticIndexTests: XCTestCase {
         XCTAssertEqual(found.count, 2)
     }
 
+    /// M50.5: the header gives a section the title, headings and tags it sits under.
+    func testEachSectionIsEmbeddedWithItsHeaderFirst() async {
+        let embedder = WordEmbedder()
+        await index(embedder).add(plan, text: "---\ntags: [money]\n---\n# Plan\n\n## Pricing\n\nTiers start at nine.\n")
+        // A section with no prose, such as the front matter or a heading alone, gets no passage and is not embedded.
+        XCTAssertEqual(embedder.calls, ["Plan > Pricing · #money\n\n## Pricing\n\nTiers start at nine."])
+    }
+
     func testAnEmptyIndexFindsNothing() async {
         let found = await index().search("pricing")
         XCTAssertEqual(found, [])
