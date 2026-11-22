@@ -91,6 +91,67 @@ final class SearchPerfTests: XCTestCase {
         ], to: "section-build.json", in: output)
     }
 
+    /// Words hashed into a vector as long as the on-device model's, so Find by meaning's index of
+    /// 5,000 notes builds in seconds. The model itself is timed on each question apart.
+    private struct HashEmbedder: TextEmbedder {
+        let dimension: Int
+        func vector(for text: String) throws -> [Float] {
+            var vector = [Float](repeating: 0, count: dimension)
+            for word in text.lowercased().split(whereSeparator: { !$0.isLetter }) {
+                vector[word.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) % dimension }] += 1
+            }
+            let length = sqrt(vector.reduce(0) { $0 + $1 * $1 })
+            return length == 0 ? vector : vector.map { $0 / length }
+        }
+    }
+
+    static let questions = ["What is on the release roadmap?", "groceries for the weekend", "notes on the margin plan", "where did I buy oat milk",
+                            "journal about the weekend trip", "café opening hours", "ideas for the garden", "what did we decide about sync",
+                            "focus list for the draft", "river walk with the panel"]
+
+    /// M50.6: one question's retrieval before the model starts, BM25, Find by meaning and titles fused,
+    /// each passage's note read and its rules checked, as Ask About Notes runs it.
+    @MainActor
+    func testRetrieval() async throws {
+        let (corpus, output) = try environment()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("margin-perf-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let notes = NoteStore(root: corpus)
+        let ids = try await notes.scan().filter { !$0.isPlaceholder }.map(\.id)
+        let rules = AIWorkspace.read(root: corpus)
+        let sections = try SectionStore(file: folder.appendingPathComponent("sections.sqlite"))
+        await sections.fill(ids, rules: rules) { id in (try? await notes.peek(id))?.text }
+        let model = ContextualEmbedder()
+        let dimension = try model.vector(for: "warm").count
+        let semantic = SemanticIndex(embedder: HashEmbedder(dimension: dimension), file: nil)
+        for id in ids {
+            if let text = try? await notes.peek(id).text { await semantic.add(id, text: text) }
+        }
+        let sources = NotesRetrieval.Sources(sections: sections, semantic: semantic, notes: ids)
+        var retrieval: [Double] = []
+        var embedding: [Double] = []
+        for _ in 0..<5 {
+            for question in Self.questions {
+                let start = ContinuousClock.now
+                let passages = await NotesRetrieval.passages(for: question, from: sources, rules: rules, room: 6000) { id in (try? await notes.peek(id))?.text }
+                retrieval.append((ContinuousClock.now - start) / .milliseconds(1))
+                XCTAssertFalse(passages.isEmpty, question)
+                let embedded = ContinuousClock.now
+                _ = try model.vector(for: question)
+                embedding.append((ContinuousClock.now - embedded) / .milliseconds(1))
+            }
+        }
+        func p95(_ values: [Double]) -> Double { values.sorted()[Int((Double(values.count) * 0.95).rounded(.up)) - 1] }
+        try write([
+            "metric": "Retrieval for a question, 5,000-note corpus",
+            "value": p95(retrieval) + p95(embedding),
+            "unit": "ms",
+            "stat": "p95",
+            "note": "retrieval \(Int(p95(retrieval).rounded())) ms p95 plus the on-device model's question vector \(Int(p95(embedding).rounded())) ms p95",
+            "detail": ["questions": retrieval.count, "retrievalP95Ms": p95(retrieval), "retrievalP50Ms": retrieval.sorted()[retrieval.count / 2], "embeddingP95Ms": p95(embedding), "dimension": dimension, "notes": ids.count],
+        ], to: "retrieval.json", in: output)
+    }
+
     /// Patterns the way a search field takes them, each reading every note's text (M24.191).
     static let patterns: [String] = ["/\\d{4}-\\d{2}/", "/oat milk/", "/re(lease|lay)/", "/^#+ /", "/[a-z]+ing\\b/", "/xyzzy/"]
 

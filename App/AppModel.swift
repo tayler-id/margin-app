@@ -1409,24 +1409,14 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return AskNotes(passages: passages, context: AIPreparation.ready(context).reply.context)
     }
 
-    /// M50.4: the best section of each note by BM25 over the section store, best first. The open
-    /// note goes in as it is now, since a question can follow typing before any file event does,
-    /// and each note's rules are checked again against its text as it is now.
+    /// M50.4 to M50.6: the fused search over the section store, Find by meaning when it is on, and
+    /// the notes' titles. The open note goes in as it is now, since a question can follow typing
+    /// before any file event does.
     private func askedSections(_ question: String, in sections: SectionStore, workspace: AIWorkspace, room: Int, store: NoteStore) async -> [AskPassage] {
         await sectionBuild?.value
         if let open = openNote, let note = try? await store.peek(open) { await sections.update(open, text: note.text, rules: workspace) }
-        var room = room
-        var passages: [AskPassage] = []
-        var seen = Set<String>()
-        for hit in await sections.search(question) where room > 0 && passages.count < 8 {
-            guard seen.insert(hit.note).inserted else { continue }
-            let id = NoteID(relativePath: hit.note)
-            guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil else { continue }
-            let text = AskPassages.firstWords(of: hit.text, min(600, room))
-            room -= text.split(whereSeparator: \.isWhitespace).count
-            passages.append(AskPassage(id: id, heading: hit.heading, text: text))
-        }
-        return passages
+        let sources = NotesRetrieval.Sources(sections: sections, semantic: settings.semanticSearch ? semantic : nil, notes: notes.filter { !$0.isPlaceholder }.map(\.id))
+        return await NotesRetrieval.passages(for: question, from: sources, rules: workspace, room: room) { id in (try? await store.peek(id))?.text }
     }
 
     /// The chosen notes as they stand, for a change across notes. Each is checked against the

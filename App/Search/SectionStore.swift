@@ -323,6 +323,15 @@ actor SectionStore {
         return found
     }
 
+    /// One note's sections, in their order in the note.
+    func sections(of note: NoteID) -> [Section] {
+        var found: [Section] = []
+        query("SELECT note, heading, header, body, hash FROM sections WHERE note = ? ORDER BY ordinal", [note.relativePath]) { statement in
+            found.append(Section(note: Self.text(statement, 0) ?? "", heading: Self.text(statement, 1), header: Self.text(statement, 2) ?? "", text: Self.text(statement, 3) ?? "", hash: Self.text(statement, 4) ?? ""))
+        }
+        return found
+    }
+
     /// Every section, by note and then by its place in the note.
     func sections() -> [Section] {
         var found: [Section] = []

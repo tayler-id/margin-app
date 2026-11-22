@@ -138,14 +138,25 @@ actor SemanticIndex {
         zip(a, b).reduce(0) { $0 + $1.0 * $1.1 }
     }
 
+    /// Each note's closest passage to the query, closest first.
+    private func closest(_ query: String, limit: Int) -> [(note: NoteID, passage: Passage)] {
+        guard let vector = try? embedder.vector(for: query) else { return [] }
+        let best = entries.compactMap { note, entry -> (note: NoteID, passage: Passage, score: Float)? in
+            let scored = entry.passages.map { (passage: $0, score: Self.closeness(vector, $0.vector)) }
+            return scored.max { $0.score < $1.score }.map { (note, $0.passage, $0.score) }
+        }
+        return best.sorted { ($0.score, $1.note.relativePath) > ($1.score, $0.note.relativePath) }.prefix(limit).map { ($0.note, $0.passage) }
+    }
+
     /// The notes nearest the query, each at its best passage.
     func search(_ query: String, limit: Int = 20) -> [Match] {
-        guard let vector = try? embedder.vector(for: query) else { return [] }
-        let best = entries.compactMap { note, entry -> (match: Match, score: Float)? in
-            let scored = entry.passages.map { (passage: $0, score: Self.closeness(vector, $0.vector)) }
-            return scored.max { $0.score < $1.score }.map { (Match(note: note, snippet: $0.passage.snippet), $0.score) }
-        }
-        return best.sorted { ($0.score, $1.match.note.relativePath) > ($1.score, $0.match.note.relativePath) }.prefix(limit).map(\.match)
+        closest(query, limit: limit).map { Match(note: $0.note, snippet: $0.passage.snippet) }
+    }
+
+    /// The notes nearest the query with the heading of each one's closest passage, nil when that
+    /// passage is a note's first-level section, for the fused search (M50.6).
+    func nearest(_ query: String, limit: Int = 20) -> [(note: NoteID, heading: String?)] {
+        closest(query, limit: limit).map { ($0.note, $0.passage.heading.isEmpty ? nil : $0.passage.heading) }
     }
 
     /// The notes whose passages lie closest to `section`, each at its closest passage, closest
