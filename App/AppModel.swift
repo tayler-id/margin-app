@@ -118,7 +118,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     func readRepoLines(_ request: ReadRepoLines) -> RepoLines {
         guard let repository = repositories.first(where: { $0.name == request.repository }) else { return RepoLines(problem: "This workspace has no repository named \(request.repository).") }
         guard let file = RepositoryRead.file(in: repository, path: request.path) else { return RepoLines(problem: "Margin reads only files inside \(repository.name).") }
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return RepoLines(problem: "Margin cannot read \(request.path) as text.") }
+        guard !RepositoryRead.isTooLarge(file) else { return RepoLines(problem: "\(request.path) is over 10 MB, so Margin does not read it.") }
+        guard let text = RepositoryRead.text(of: file) else { return RepoLines(problem: "Margin cannot read \(request.path) as text.") }
         guard request.from <= request.to, let lines = RepositoryRead.lines(of: text, request.from...request.to) else { return RepoLines(problem: "\(request.path) has \(RepositoryRead.lineCount(of: text)) lines.") }
         return RepoLines(text: lines, sha: RepositoryRead.sha(lines))
     }
@@ -126,7 +127,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Affected Docs… (D51): the snippets and `repo:` links of every note whose source changed or went.
     func affectedDocs() async -> AffectedDocs {
         guard let store else { return AffectedDocs(rows: []) }
-        return AffectedDocs(rows: await AffectedScan.rows(among: notes, store: store, repositories: repositories))
+        return AffectedDocs(rows: await AffectedScan.rows(among: notes, marked: Set(await index.notes(of: .repository)), store: store, repositories: repositories))
     }
 
     /// Opens a note from Affected Docs… with the caret at its snippet or link, found again by the line's

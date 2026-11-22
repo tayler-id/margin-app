@@ -531,9 +531,13 @@ function tablesOf(statements: readonly Statement[]): ReadonlyMap<NameKey, Table>
 }
 
 /** All of a note's ` ```sql ` blocks, as one schema in note order (SPEC "Schema blocks"). */
-export function parseSchema(note: string, dialect: Dialect): SchemaModel {
+/**
+ * The note's statements and tables. `code` adds the SQL strings of its code blocks, which only Review
+ * reads, since they hold queries and no schema, and parsing a long block took the live check 33 ms (M36.F4).
+ */
+export function parseSchema(note: string, dialect: Dialect, options: { code?: boolean } = {}): SchemaModel {
   const text = readable(note);
   // ORM blocks and the SQL strings of code blocks read into the same statements as sql blocks, in note order (M36.2, M36.6).
-  const statements = [...sqlBlocks(note).flatMap(({ from, to }) => parseStatements(text, from, to)), ...ormStatements(note, dialect), ...codeStatements(note)].sort((a, b) => a.span.from - b.span.from);
+  const statements = [...sqlBlocks(note).flatMap(({ from, to }) => parseStatements(text, from, to)), ...ormStatements(note, dialect), ...(options.code ? codeStatements(note) : [])].sort((a, b) => a.span.from - b.span.from);
   return { dialect, statements, tables: tablesOf(statements) };
 }

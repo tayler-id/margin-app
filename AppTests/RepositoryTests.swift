@@ -45,6 +45,33 @@ final class RepositoryTests: XCTestCase {
         XCTAssertNil(RepositoryRead.file(in: repository, path: "src/gone.ts"))
     }
 
+    /// M36-P2.3: a linked folder that leaves, an escaped `..`, and a sibling whose name starts with the repository's.
+    func testAReadRefusesALinkedFolderAnEscapedClimbAndASiblingThatSharesTheName() throws {
+        try FileManager.default.createSymbolicLink(atPath: api.appendingPathComponent("out").path, withDestinationPath: "..")
+        let sibling = base.appendingPathComponent("api-evil")
+        try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+        try Data("key\n".utf8).write(to: sibling.appendingPathComponent("key.txt"))
+        let repository = Repository(name: "api", path: api.path)
+        XCTAssertNil(RepositoryRead.file(in: repository, path: "out/secret.txt"), "a folder link out of the repository")
+        XCTAssertNil(RepositoryRead.file(in: repository, path: "../api-evil/key.txt"), "a sibling whose name starts with api")
+        XCTAssertNil(RepositoryReference(parsing: "api/%2e%2e/secret.txt").flatMap { RepositoryRead.file(in: repository, path: $0.path) }, "an escaped climb")
+        XCTAssertEqual(RepositoryRead.file(in: repository, path: "src/user.ts")?.lastPathComponent, "user.ts")
+    }
+
+    /// M36.F4: a file past 10 MB is not read, for a snippet or for Affected Docs.
+    func testAFileOverTenMegabytesIsNotRead() async throws {
+        let big = api.appendingPathComponent("src/huge.sql")
+        FileManager.default.createFile(atPath: big.path, contents: nil)
+        let handle = try FileHandle(forWritingTo: big)
+        try handle.truncate(atOffset: 10 * 1024 * 1024 + 1)
+        try handle.close()
+        let (model, _) = try await model()
+        // Only the problem is compared, so a failure does not print ten megabytes of the file.
+        XCTAssertEqual(model.readRepoLines(ReadRepoLines(repository: "api", path: "src/huge.sql", from: 1, to: 1)).problem, "src/huge.sql is over 10 MB, so Margin does not read it.")
+        XCTAssertNil(RepositoryRead.text(of: big))
+        XCTAssertEqual(RepositoryRead.text(of: api.appendingPathComponent("src/user.ts")), "a\nb\nc\nd\n")
+    }
+
     func testLinesAndTheirHash() {
         XCTAssertEqual(RepositoryRead.lines(of: "a\nb\nc\nd\n", 2...3), "b\nc")
         XCTAssertEqual(RepositoryRead.lines(of: "a\nb\nc\nd\n", nil), "a\nb\nc\nd")
@@ -61,6 +88,8 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(store.addRepository(api, to: notes), "api is already a repository of this workspace.")
         XCTAssertEqual(WorkspaceStore(file: file).repositories(in: notes), [Repository(name: "api", path: WorkspaceStore.path(of: api))])
         XCTAssertEqual(store.repositories(in: base.appendingPathComponent("Work")), [])
+        // M36.F4: the disk's top has no name an origin can hold.
+        XCTAssertEqual(store.addRepository(URL(fileURLWithPath: "/"), to: notes), "Choose a folder on the disk, not the disk itself.")
         store.removeRepository(named: "api", from: notes)
         XCTAssertEqual(WorkspaceStore(file: file).repositories(in: notes), [])
     }

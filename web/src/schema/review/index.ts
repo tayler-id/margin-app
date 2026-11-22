@@ -53,7 +53,7 @@ function outsideSql(note: string, model: SchemaModel, findings: readonly ReviewF
  * go before the note's, and the plans it gave (M23.8).
  */
 export function reviewedNote(note: string, fallback: Dialect, naming: ReviewInput["naming"], live: Live = {}): Reviewed {
-  const model = parseSchema(note, sqlOf(note, fallback).dialect);
+  const model = parseSchema(note, sqlOf(note, fallback).dialect, { code: true });
   // The query rules lex the note, so a code string's interpolations and escapes reach them blanked.
   const all = reviewSchema({ note: codeReadable(note), model, naming, workload: workloadOf(note), ...live });
   const findings = outsideSql(note, model, all.filter((finding) => !dismissed(note, model, finding)));

@@ -143,11 +143,13 @@ describe("with the grammars loaded", () => {
     }
   });
 
-  test("the schema model holds a code block's queries in note order beside the sql blocks", () => {
+  test("Review's schema model holds a code block's queries in note order beside the sql blocks, and the live check's leaves them out", () => {
     const note =
       '```sql\nCREATE TABLE users (id int PRIMARY KEY);\n```\n\n```py\nq = "SELECT id FROM users"\n```\n';
     expect(
-      parseSchema(note, defaultDialect).statements.map((one) => one.kind),
+      parseSchema(note, defaultDialect, { code: true }).statements.map((one) => one.kind),
     ).toEqual(["table", "query"]);
+    // M36.F4: the check marks schema problems, which a query has none of, and parsing a long block on each keystroke took 33 ms.
+    expect(parseSchema(note, defaultDialect).statements.map((one) => one.kind)).toEqual(["table"]);
   });
 });

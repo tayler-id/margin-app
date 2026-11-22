@@ -11,6 +11,7 @@ struct NoteKinds: OptionSet, Sendable, Hashable {
     static let openTasks = NoteKinds(rawValue: 8)
     static let code = NoteKinds(rawValue: 16)
     static let links = NoteKinds(rawValue: 32)
+    static let repository = NoteKinds(rawValue: 64)
 
     init(rawValue: UInt8) { self.rawValue = rawValue }
 
@@ -31,6 +32,8 @@ struct NoteKinds: OptionSet, Sendable, Hashable {
                 if fence == 0 {
                     fence = first
                     kinds.insert(.code)
+                    // A snippet's fence records where its lines came from (M36.5), which Affected Docs… reads.
+                    if text[start..<end].contains("origin=") { kinds.insert(.repository) }
                 } else if fence == first {
                     fence = 0
                 }
@@ -94,6 +97,7 @@ struct NoteKinds: OptionSet, Sendable, Hashable {
     /// A link's target: an image when it is one and shown, a file when it names a file that is not
     /// a note, and a link when it names a note. A web or mail address names nothing in the folder.
     private static func kind(of target: String, embedded: Bool) -> NoteKinds {
+        if target.lowercased().hasPrefix("repo:") { return .repository }
         let path = target.prefix { $0 != "#" && $0 != "?" }
         let ext = (String(path) as NSString).pathExtension.lowercased()
         if target.contains("://") || target.lowercased().hasPrefix("mailto:") || path.isEmpty {

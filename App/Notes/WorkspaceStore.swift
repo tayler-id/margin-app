@@ -173,6 +173,8 @@ struct WorkspaceRow: Equatable, Sendable {
         guard let index = contents.workspaces.firstIndex(where: { $0.path == path }) else { return "Margin has no workspace at \((path as NSString).abbreviatingWithTildeInPath)." }
         var list = contents.workspaces[index].repositories ?? []
         let repositoryPath = Self.path(of: folder)
+        // An origin names a repository before its first slash, so the disk's top, named /, has no name it can hold.
+        if repositoryPath == "/" { return "Choose a folder on the disk, not the disk itself." }
         if let same = list.first(where: { $0.path == repositoryPath }) { return "\(same.name) is already a repository of this workspace." }
         let base = folder.standardizedFileURL.lastPathComponent
         var name = base

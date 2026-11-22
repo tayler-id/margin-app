@@ -5,6 +5,13 @@ import XCTest
 /// M24.211: `kind:` filters the search field by what a note holds, from the set Bear's search
 /// help names: images, files, attachments, tasks, todo, done, code and links.
 final class SearchKindFilterTests: XCTestCase {
+    /// M36.F4: Affected Docs… reads only the notes the index marks as naming a repository.
+    func testASnippetOrARepoLinkMarksTheNoteAsNamingARepository() {
+        XCTAssertEqual(NoteKinds(text: "See [the model](repo:api/src/user.ts#L2).\n"), [.repository])
+        XCTAssertEqual(NoteKinds(text: "```ts origin=api/a.ts#L1-L2 sha=0123456789ab\nx\n```\n"), [.code, .repository])
+        XCTAssertEqual(NoteKinds(text: "```ts\nconst origin=1\n```\nThe [paper](paper.pdf).\n"), [.code, .files])
+    }
+
     func testEachKindReadsFromTheTextOutsideFencedCode() {
         XCTAssertEqual(NoteKinds(text: "plain words\n"), [])
         XCTAssertEqual(NoteKinds(text: "![a cat](cat.png)\n"), [.images])

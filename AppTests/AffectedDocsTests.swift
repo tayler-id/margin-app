@@ -36,6 +36,8 @@ final class AffectedDocsTests: XCTestCase {
     func testASnippetsOriginAndHashAreFoundWithTheirLine() {
         XCTAssertEqual(SnippetScan.snippets(in: "# T\n\n~~~ts origin=api/a.ts#L1-L2 sha=0123456789ab\nx\n~~~\n```py\nprint(1)\n```\n"), [FoundSnippet(origin: "api/a.ts#L1-L2", sha: "0123456789ab", line: 3)])
         XCTAssertEqual(SnippetScan.links(in: "One [a](repo:api/a.ts)\n\nTwo [b](repo:api/b%20c.md#L2) [c](https://x.org)\n```md\n[d](repo:api/in-code.ts)\n```\n"), [FoundLink(target: "api/a.ts", line: 1), FoundLink(target: "api/b%20c.md#L2", line: 3)])
+        // M36.F4: a link written as inline code is text about a link, not one.
+        XCTAssertEqual(SnippetScan.links(in: "Write `[x](repo:api/x.ts)` or ``[y](repo:api/y.ts)``, then [z](repo:api/z.ts).\n"), [FoundLink(target: "api/z.ts", line: 1)])
     }
 
     /// Lines move after the list was read, so Enter finds the line by its text, the copy nearest the line it had.

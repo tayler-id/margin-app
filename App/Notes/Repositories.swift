@@ -78,6 +78,19 @@ enum RepositoryRead {
         lines(of: text, nil).map { $0.isEmpty ? 0 : $0.components(separatedBy: "\n").count } ?? 0
     }
 
+    /// The most of a file Margin reads for a snippet or for Affected Docs…, 10 MB, past any source file
+    /// a snippet quotes and short of a dump or a build product that would fill memory (M36.F4).
+    static let largest = 10 * 1024 * 1024
+
+    static func isTooLarge(_ file: URL) -> Bool {
+        ((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) > largest
+    }
+
+    /// The file's text, or nil when it is past `largest` or is not UTF-8.
+    static func text(of file: URL) -> String? {
+        isTooLarge(file) ? nil : try? String(contentsOf: file, encoding: .utf8)
+    }
+
     /// The first 12 hex digits of the text's SHA-256, which a snippet records (D50).
     static func sha(_ text: String) -> String {
         String(SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined().prefix(12))
@@ -109,12 +122,36 @@ enum SnippetScan {
         }
     }
 
-    /// Each Markdown link to `repo:` outside fenced code, in order.
+    /// Each Markdown link to `repo:` outside fenced code and inline code, in order.
     static func links(in text: String) -> [FoundLink] {
         rows(in: text).flatMap { row -> [FoundLink] in
             guard !row.inside, row.opens == nil else { return [] }
-            return row.text.matches(of: /\]\(repo:([^)\s]+)\)/).map { FoundLink(target: String($0.1), line: row.number) }
+            return withoutCodeSpans(row.text).matches(of: /\]\(repo:([^)\s]+)\)/).map { FoundLink(target: String($0.1), line: row.number) }
         }
+    }
+
+    /// The line with each inline code span blanked: a run of backticks up to the next run of the same length.
+    static func withoutCodeSpans(_ line: Substring) -> String {
+        var out = ""
+        var rest = line[...]
+        while let open = rest.firstIndex(of: "`") {
+            let run = rest[open...].prefix { $0 == "`" }
+            out += rest[..<open]
+            var search = run.endIndex
+            var closed: Range<Substring.Index>?
+            while closed == nil, let next = rest[search...].firstIndex(of: "`") {
+                let candidate = rest[next...].prefix { $0 == "`" }
+                if candidate.count == run.count { closed = next..<candidate.endIndex } else { search = candidate.endIndex }
+            }
+            guard let closed else {
+                out += run
+                rest = rest[run.endIndex...]
+                continue
+            }
+            out += String(repeating: " ", count: rest[open..<closed.upperBound].count)
+            rest = rest[closed.upperBound...]
+        }
+        return out + rest
     }
 
     /// The line counted from 1 that holds the text exactly, nearest `line`, as the page counts offsets
@@ -165,15 +202,17 @@ enum SnippetScan {
 /// Affected Docs… (M36.5, D51): each snippet whose source changed or went and each `repo:` link
 /// whose file went, read from the notes and the repositories, writing neither.
 enum AffectedScan {
-    static func rows(among notes: [NoteMeta], store: NoteStore, repositories: [Repository]) async -> [AffectedRow] {
-        let ordered = notes.sorted { $0.id.relativePath.localizedStandardCompare($1.id.relativePath) == .orderedAscending }
-        var files: [String: String?] = [:]
-        let read = { (repository: Repository, path: String) -> String? in
+    /// `marked` holds the notes the index marks as naming a repository, the only ones read (M36.F4).
+    static func rows(among notes: [NoteMeta], marked: Set<NoteID>, store: NoteStore, repositories: [Repository]) async -> [AffectedRow] {
+        let ordered = notes.filter { marked.contains($0.id) }.sorted { $0.id.relativePath.localizedStandardCompare($1.id.relativePath) == .orderedAscending }
+        enum Source { case gone, unread, text(String) }
+        var files: [String: Source] = [:]
+        let read = { (repository: Repository, path: String) -> Source in
             let key = repository.name + "/" + path
             if let held = files[key] { return held }
-            let text = RepositoryRead.file(in: repository, path: path).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-            files[key] = text
-            return text
+            let source: Source = RepositoryRead.file(in: repository, path: path).map { file in RepositoryRead.text(of: file).map { .text($0) } ?? .unread } ?? .gone
+            files[key] = source
+            return source
         }
         var found: [AffectedRow] = []
         for meta in ordered {
@@ -190,8 +229,9 @@ enum AffectedScan {
                     add(snippet.line, .repository, snippet.origin)
                     continue
                 }
-                guard let file = read(repository, reference.path) else {
-                    add(snippet.line, .gone, snippet.origin)
+                // A file past the size limit, or not text, is there but unread, so it is neither changed nor gone.
+                guard case .text(let file) = read(repository, reference.path) else {
+                    if case .gone = read(repository, reference.path) { add(snippet.line, .gone, snippet.origin) }
                     continue
                 }
                 guard let current = RepositoryRead.lines(of: file, reference.lines) else {
@@ -206,7 +246,7 @@ enum AffectedScan {
                     add(link.line, .repository, link.target)
                     continue
                 }
-                if read(repository, reference.path) == nil { add(link.line, .link, link.target) }
+                if case .gone = read(repository, reference.path) { add(link.line, .link, link.target) }
             }
             found += rows.sorted { $0.line < $1.line }
         }

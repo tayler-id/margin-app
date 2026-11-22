@@ -77,3 +77,27 @@ test("a repo: link keeps its address in the preview and a click asks native to o
   await link.click();
   await expect.poll(() => sent(page, "openLink")).toEqual([{ type: "openLink", href: "repo:api/src/user.ts#L2-L3" }]);
 });
+
+// M36-P2.4: the editor follows a repo: link on ⌘-click as the preview does on a click.
+test("⌘-click on a repo: link in the editor asks native to open it", async ({ page }) => {
+  await open(page, "See [the user model](repo:api/src/user.ts#L2-L3).\n", {});
+  const point = await page.evaluate(() => {
+    const root = document.querySelector(".cm-content");
+    if (!root) throw new Error("no editor content");
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.textContent?.indexOf("user model") ?? -1;
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + 1);
+      const box = range.getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }
+    throw new Error("no text node holds user model");
+  });
+  await page.keyboard.down("Meta");
+  await page.mouse.click(point.x, point.y);
+  await page.keyboard.up("Meta");
+  await expect.poll(() => sent(page, "openLink")).toEqual([{ type: "openLink", href: "repo:api/src/user.ts#L2-L3" }]);
+});
