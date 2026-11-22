@@ -39,6 +39,26 @@ A wikilink can point at a heading, `[[Plan#Budget]]`, or show other text, `[[Pla
 
 Press ⌘[ to go back to the note you came from.
 
+## Link to code in a repository
+
+A repository is a folder of code you connect to a workspace in Settings, General, under Repositories, with Add Repository…. Margin reads its files and never writes to them.
+
+Write a link to a file in it as `repo:` and then the repository's name and the file's path, with lines if you want them:
+
+```markdown
+See [the user model](repo:api/src/user.ts#L10-L20).
+```
+
+Clicking the link opens the file in the app macOS opens it with. A link that leaves the repository's folder, through `..` or a link inside it, goes nowhere. A link to an issue or an API page is an ordinary web link.
+
+To copy code into the note, choose Insert Snippet from Repository… in the palette, pick a repository and a file, and type the lines, such as `10-20`. The snippet arrives as a code block that records where it came from and a hash of its lines:
+
+````markdown
+```ts origin=api/src/user.ts#L10-L20 sha=6c516cfc306e
+...
+```
+````
+
 ## Preview a linked note
 
 In the editor, hold ⌘ and rest the pointer on a link to another note. In the preview, rest the pointer on the link for a moment. A popover shows the linked note, or the section a heading link names, and scrolls on its own.

@@ -1116,6 +1116,42 @@ struct ShowAgentFile: Codable, Equatable, Sendable {
 /// Asks native for the layouts saved for this notes folder (M24.60).
 struct ListLayouts: Codable, Equatable, Sendable {}
 
+/// Insert Snippet from Repository… (M36.4): a file's lines in a repository of the open workspace.
+struct ReadRepoLines: Codable, Equatable, Sendable {
+    var repository: String
+    var path: String
+    var from: Int
+    var to: Int
+}
+
+struct PickRepoFile: Codable, Equatable, Sendable {
+    var repository: String
+}
+
+struct ListRepositories: Codable, Equatable, Sendable {}
+
+/// The reply to readRepoLines: the lines and the first 12 hex digits of their SHA-256, or why not.
+struct RepoLines: Codable, Equatable, Sendable {
+    var text: String?
+    var sha: String?
+    var problem: String?
+}
+
+/// The reply to pickRepoFile: the path of the file the user picked in the repository, or none.
+struct RepoFilePicked: Codable, Equatable, Sendable {
+    var path: String?
+    var problem: String?
+}
+
+struct RepositoryEntry: Codable, Equatable, Sendable {
+    var name: String
+}
+
+/// The reply to listRepositories: the open workspace's repositories.
+struct RepositoryList: Codable, Equatable, Sendable {
+    var repositories: [RepositoryEntry]
+}
+
 /// Run in a code block (M35.3): the run's number, which Stop names, the runner's name and the block's text.
 struct RunCode: Codable, Equatable, Sendable {
     var run: Int
@@ -1255,6 +1291,9 @@ enum WebToNative: Equatable, Sendable {
     case switchWorkspace(SwitchWorkspace)
     case runCode(RunCode)
     case stopCode(StopCode)
+    case listRepositories
+    case pickRepoFile(PickRepoFile)
+    case readRepoLines(ReadRepoLines)
     case saveLayout(SaveLayout)
     case loadLayout(LoadLayout)
     case deleteLayout(DeleteLayout)
@@ -1769,6 +1808,11 @@ extension WebToNative: Codable {
         case "switchWorkspace": self = .switchWorkspace(try decodeStrict(SwitchWorkspace.self, from: decoder, envelope: ["type"]))
         case "runCode": self = .runCode(try decodeStrict(RunCode.self, from: decoder, envelope: ["type"]))
         case "stopCode": self = .stopCode(try decodeStrict(StopCode.self, from: decoder, envelope: ["type"]))
+        case "listRepositories":
+            _ = try decodeStrict(ListRepositories.self, from: decoder, envelope: ["type"])
+            self = .listRepositories
+        case "pickRepoFile": self = .pickRepoFile(try decodeStrict(PickRepoFile.self, from: decoder, envelope: ["type"]))
+        case "readRepoLines": self = .readRepoLines(try decodeStrict(ReadRepoLines.self, from: decoder, envelope: ["type"]))
         case "saveLayout": self = .saveLayout(try decodeStrict(SaveLayout.self, from: decoder, envelope: ["type"]))
         case "loadLayout": self = .loadLayout(try decodeStrict(LoadLayout.self, from: decoder, envelope: ["type"]))
         case "deleteLayout": self = .deleteLayout(try decodeStrict(DeleteLayout.self, from: decoder, envelope: ["type"]))
@@ -1865,6 +1909,9 @@ extension WebToNative: Codable {
         case .switchWorkspace: "switchWorkspace"
         case .runCode: "runCode"
         case .stopCode: "stopCode"
+        case .listRepositories: "listRepositories"
+        case .pickRepoFile: "pickRepoFile"
+        case .readRepoLines: "readRepoLines"
         case .saveLayout: "saveLayout"
         case .loadLayout: "loadLayout"
         case .deleteLayout: "deleteLayout"
@@ -1965,12 +2012,14 @@ extension WebToNative: Codable {
         case .mergeNote(let payload): try payload.encode(to: encoder)
         case .renameSchemaName(let payload): try payload.encode(to: encoder)
         case .perf(let payload): try payload.encode(to: encoder)
-        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listWorkspaces, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList, .newBlankNote: break
+        case .listNotes, .listTasks, .readAgentFiles, .listLayouts, .listWorkspaces, .listRepositories, .listBackups, .readClipboard, .aiPrepare, .aiAcrossUndo, .aiDependsRead, .chatList, .newBlankNote: break
         case .showAgentFile(let payload): try payload.encode(to: encoder)
         case .saveLayout(let payload): try payload.encode(to: encoder)
         case .switchWorkspace(let payload): try payload.encode(to: encoder)
         case .runCode(let payload): try payload.encode(to: encoder)
         case .stopCode(let payload): try payload.encode(to: encoder)
+        case .pickRepoFile(let payload): try payload.encode(to: encoder)
+        case .readRepoLines(let payload): try payload.encode(to: encoder)
         case .loadLayout(let payload): try payload.encode(to: encoder)
         case .deleteLayout(let payload): try payload.encode(to: encoder)
         case .agentDone(let payload): try payload.encode(to: encoder)

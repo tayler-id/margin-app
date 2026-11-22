@@ -5,7 +5,7 @@ import {
   decodeFlushResult,
   decodeAcrossNotes, decodeAcrossResult, decodeAIPrepared, decodeAskNotes, decodeQueryReply,
   decodeSchemaReply,
-  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, TargetProblem, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodeWorkspaceList, decodeWorkspaceSwitched, decodeCodeReply, decodeChatAdded, decodeChatFound, decodeChatList, decodeChatOpened, decodeChatSaved, decodeTextRecognized, decodeAICompletion, decodeImageToDescribe, decodeImageDescribed, decodePageLayout, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
+  decodeBaseRows, decodeLinkPeek, decodeNotePeek, decodeNoteRead, decodeNoteWritten, decodeQueryTarget, TargetProblem, decodeDependsRows, decodeNoteListResult, decodeTaskList, decodeEditorConfigs, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodeWorkspaceList, decodeWorkspaceSwitched, decodeCodeReply, decodeRepositoryList, decodeRepoFilePicked, decodeRepoLines, decodeChatAdded, decodeChatFound, decodeChatList, decodeChatOpened, decodeChatSaved, decodeTextRecognized, decodeAICompletion, decodeImageToDescribe, decodeImageDescribed, decodePageLayout, decodeSnapshotList, decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeClipboardResult,
   decodeMacroSaved,
   decodeMarkdownBundle,
   decodeRenderedDiagram,
@@ -157,6 +157,9 @@ const webToNative: { [T in WebToNative["type"]]: Extract<WebToNative, { type: T 
   listLayouts: { type: "listLayouts" },
   listWorkspaces: { type: "listWorkspaces" },
   runCode: { type: "runCode", run: 3, language: "python", text: "print(6 * 7)\n" },
+  listRepositories: { type: "listRepositories" },
+  pickRepoFile: { type: "pickRepoFile", repository: "api" },
+  readRepoLines: { type: "readRepoLines", repository: "api", path: "src/user.ts", from: 2, to: 3 },
   stopCode: { type: "stopCode", run: 3 },
   switchWorkspace: { type: "switchWorkspace", path: "/Users/someone/Work" },
   saveLayout: { type: "saveLayout", name: "Writing", tabs: ["Pier.md", "Trip/Plan.md"], current: 1, reference: "Draft.md" },
@@ -260,6 +263,11 @@ describe("bridge fixtures", () => {
       { path: "/Volumes/Stick/Notes", name: "Stick", place: "/Volumes/Stick/Notes", missing: true, current: false },
     ]);
     expect(decodeWorkspaceSwitched(fixture("replies/switchWorkspace.json"))).toBeNull();
+    expect(decodeRepositoryList(fixture("replies/listRepositories.json"))).toEqual(["api", "web"]);
+    expect(decodeRepoFilePicked(fixture("replies/pickRepoFile.json"))).toEqual({ path: "src/user.ts" });
+    expect(decodeRepoFilePicked(fixture("replies/pickRepoFile-cancelled.json"))).toEqual({});
+    expect(decodeRepoLines(fixture("replies/readRepoLines.json"))).toEqual({ text: "b\nc", sha: "6c516cfc306e" });
+    expect(decodeRepoLines(fixture("replies/readRepoLines-problem.json"))).toEqual({ problem: "src/user.ts has 4 lines." });
     expect(decodeCodeReply(fixture("replies/runCode.json"))).toEqual({ stdout: "42\n", stderr: "", status: 0, stdoutCut: false, stderrCut: false, ms: 84 });
     expect(decodeCodeReply(fixture("replies/runCode-stopped.json"))).toEqual({ stdout: "", stderr: "", stopped: "clock", stdoutCut: false, stderrCut: false, ms: 10012 });
     expect(decodeCodeReply(fixture("replies/runCode-problem.json"))).toEqual({ problem: "Python needs the Command Line Tools. Run xcode-select --install in Terminal." });
@@ -355,7 +363,7 @@ describe("bridge fixtures", () => {
       ],
     });
     expect(() => decodeMarkdownBundle({ title: "Trip", text: "", images: [{ path: "a.png" }] })).toThrow();
-    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiComplete", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatFind", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "describeImage", "describeImage-problem", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "imageToDescribe", "imageToDescribe-problem", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listSnapshots", "listTasks", "listWorkspaces", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readValeFiles", "readValeFiles-missing", "recognizeText", "recognizeText-problem", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runCode", "runCode-problem", "runCode-stopped", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "switchWorkspace", "switchWorkspace-problem", "taggedDocument", "writeNote", "writeNote-refused"]);
+    expect(fixtureNames("replies")).toEqual(["aiAcrossRead", "aiAcrossResult", "aiAskRead", "aiComplete", "aiDependsRead", "aiPrepare", "aiPrepare-refused", "applyExternalText", "applyExternalText-refused", "bindings", "chatAdd", "chatFind", "chatList", "chatOpen", "chatSave", "chatSave-problem", "convertDocument", "describeImage", "describeImage-problem", "evaluateBase", "evaluateBase-unreadable", "flush", "flush-empty", "imageToDescribe", "imageToDescribe-problem", "importSchema", "importSchema-failed", "listBackupNotes", "listBackupNotes-unknown", "listBackups", "listLayouts", "listNotes", "listRepositories", "listSnapshots", "listTasks", "listWorkspaces", "loadLayout", "loadLayout-problem", "markdownBundle", "moveSection", "pasteImage", "peekLink", "peekLink-missing", "peekNote", "peekNote-gone", "pickRepoFile", "pickRepoFile-cancelled", "planSchemaRename", "queryTarget", "queryTarget-missing", "queryTarget-problem", "readAgentFiles", "readBaseFilter", "readBaseFilter-every", "readBaseFilter-problem", "readClipboard", "readEditorConfigs", "readNote", "readNote-refused", "readProjectFile", "readProjectFile-missing", "readProjectFile-refused", "readRepoLines", "readRepoLines-problem", "readValeFiles", "readValeFiles-missing", "recognizeText", "recognizeText-problem", "renameHeading", "renameSchemaName", "renderDiagram", "renderHTML", "restoreFromBackup", "restoreFromBackup-failed", "runCode", "runCode-problem", "runCode-stopped", "runQuery", "runQuery-failed", "save", "save-failed", "saveLayout", "saveMacro", "saveMacro-cancelled", "saveMacro-refused", "switchWorkspace", "switchWorkspace-problem", "taggedDocument", "writeNote", "writeNote-refused"]);
   });
 });
 

@@ -10,7 +10,7 @@ import { SaveScheduler } from "./editor/autosave";
 import { minimalChange } from "./editor/external";
 import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
-import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeTaskList, decodeWorkspaceList, decodeWorkspaceSwitched, decodeCodeReply } from "./bridge/protocol";
+import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeTaskList, decodeWorkspaceList, decodeWorkspaceSwitched, decodeCodeReply, decodeRepositoryList, decodeRepoFilePicked, decodeRepoLines } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
@@ -133,6 +133,7 @@ import { agentContextList, connectAgentContext } from "./editor/agent-context";
 import { accessibilityList, connectAccessibility } from "./editor/a11y-check";
 import { connectLayouts, layoutPanels } from "./editor/layouts";
 import { connectWorkspaces, workspacePanels } from "./editor/workspaces";
+import { connectRepoSnippets, repoSnippetPanels } from "./editor/repo-snippet";
 import { comparisonPanels, connectCompare } from "./editor/compare-snapshot";
 import { inlineImages, remoteImagesOn } from "./editor/inline-images";
 import { insertImageLink } from "./editor/insert-image";
@@ -793,6 +794,7 @@ function stateFor(text: string, selection?: { anchor: number; head: number }, re
       accessibilityList,
       layoutPanels,
       workspacePanels,
+      repoSnippetPanels,
       codeLanguagePicker,
       lineEnds(() => profiles[activeProfile].includes("breaks")),
       flavorList(() => activeProfile),
@@ -933,6 +935,21 @@ connectCode({
   focus: () => view.focus(),
 });
 connectCodeResults((run) => void post({ type: "stopCode", run }));
+connectRepoSnippets({
+  list: async () => decodeRepositoryList(await post({ type: "listRepositories" })),
+  pick: async (repository) => decodeRepoFilePicked(await post({ type: "pickRepoFile", repository })),
+  read: async (repository, path, from, to) => decodeRepoLines(await post({ type: "readRepoLines", repository, path, from, to })),
+  ask: (question, answer) =>
+    askInPalette(
+      question,
+      (text) => {
+        view.focus();
+        answer(text);
+      },
+      () => view.focus(),
+    ),
+  notice: (text) => showToast(text),
+});
 connectWorkspaces({
   list: async () => decodeWorkspaceList(await post({ type: "listWorkspaces" })),
   switchTo: async (path) => decodeWorkspaceSwitched(await post({ type: "switchWorkspace", path })),

@@ -583,6 +583,25 @@ import SwiftUI
     private(set) var workspaces: [WorkspaceRow] = []
     @ObservationIgnored var onRenameWorkspace: (String, String) -> Void = { _, _ in }
     @ObservationIgnored var onRemoveWorkspace: (String) -> Void = { _ in }
+    /// The open workspace's repositories (M36.4), and why the last one was not added.
+    private(set) var repositories: [Repository] = []
+    private(set) var repositoryProblem: String?
+    @ObservationIgnored var onAddRepository: () -> Void = {}
+    @ObservationIgnored var onRemoveRepository: (String) -> Void = { _ in }
+
+    func show(repositories list: [Repository], problem: String?) {
+        repositories = list
+        repositoryProblem = problem
+    }
+
+    func addRepository() {
+        onAddRepository()
+    }
+
+    func removeRepository(_ name: String) {
+        onRemoveRepository(name)
+    }
+
     /// Why the last workspace hotkey was refused (M34.4).
     private(set) var workspaceHotkeyProblem: String?
     @ObservationIgnored var onWorkspaceHotkeyChange: (String, KeyboardShortcuts.Shortcut?) -> String? = { _, _ in nil }
@@ -682,6 +701,7 @@ struct SettingsView: View {
                 }
             }
             if !model.workspaces.isEmpty { WorkspacesSection(model: model) }
+            if model.folder != nil { RepositoriesSection(model: model) }
             Section("Editor") {
                 Picker("Default flavor", selection: setting(\.profile, { .profile($0) })) {
                     ForEach(Self.flavors, id: \.profile) { Text($0.name).tag($0.profile) }
@@ -831,6 +851,47 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// M36.4: the open workspace's repositories, which Margin reads and never writes.
+private struct RepositoriesSection: View {
+    let model: SettingsModel
+
+    var body: some View {
+        Section {
+            ForEach(model.repositories, id: \.name) { repository in
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(repository.name)
+                            .lineLimit(1)
+                        Text((repository.path as NSString).abbreviatingWithTildeInPath)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Remove") { model.removeRepository(repository.name) }
+                        .accessibilityIdentifier("RemoveRepository")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("Repository-\(repository.name)")
+            }
+            Button("Add Repository…") { model.addRepository() }
+                .accessibilityIdentifier("AddRepository")
+            if let problem = model.repositoryProblem {
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.primary)
+                    .accessibilityIdentifier("RepositoryProblem")
+            }
+        } header: {
+            Text("Repositories")
+        } footer: {
+            Text("Margin reads these folders for repo: links and snippets in this workspace, and never writes to them.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
 

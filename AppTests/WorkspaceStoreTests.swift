@@ -210,6 +210,7 @@ final class WorkspaceListTests: XCTestCase {
                 WorkspaceRow(path: NSHomeDirectory() + "/Work/Notes", name: "Work", missing: false, current: false),
                 WorkspaceRow(path: "/Volumes/Stick/Notes", name: "Stick", missing: true, current: false),
             ])
+            settings.show(repositories: [Repository(name: "api", path: NSHomeDirectory() + "/code/api"), Repository(name: "web", path: NSHomeDirectory() + "/code/web")], problem: nil)
             let hosting = NSHostingView(rootView: SettingsView(model: settings))
             hosting.appearance = NSAppearance(named: appearance)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 640), styleMask: [.titled], backing: .buffered, defer: false)

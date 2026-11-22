@@ -177,6 +177,10 @@ final class EditorContainerView: NSView {
     /// Run in a code block (M35.3).
     var onRunCode: ((RunCode) async -> CodeReply)?
     var onStopCode: ((StopCode) async -> Void)?
+    /// Insert Snippet from Repository… (M36.4).
+    var onListRepositories: (() async -> RepositoryList)?
+    var onPickRepoFile: ((PickRepoFile) async -> RepoFilePicked)?
+    var onReadRepoLines: ((ReadRepoLines) async -> RepoLines)?
     var onOpenTask: ((OpenTask) async -> Void)?
     /// Export Section… (M24.321).
     var onExportSection: ((ExportSection) async -> Void)?
@@ -401,6 +405,15 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .stopCode(let request):
                 await onStopCode?(request)
+            case .listRepositories:
+                let reply = await onListRepositories?() ?? RepositoryList(repositories: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .pickRepoFile(let request):
+                let reply = await onPickRepoFile?(request) ?? RepoFilePicked()
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .readRepoLines(let request):
+                let reply = await onReadRepoLines?(request) ?? RepoLines(problem: "Margin could not read the repository.")
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .switchWorkspace(let request):
                 let reply = await onSwitchWorkspace?(request.path) ?? WorkspaceSwitched(problem: "Margin could not switch workspaces.")
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)

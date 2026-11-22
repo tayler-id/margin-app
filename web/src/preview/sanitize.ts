@@ -8,7 +8,7 @@ import DOMPurify, { type Config } from "dompurify";
 const config: Config = {
   FORBID_TAGS: ["style", "form", "iframe", "object", "embed", "base", "meta", "link", "frame", "frameset", "textarea", "select", "option", "button", "use"],
   FORBID_ATTR: ["style"],
-  ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|xmpp|margin-file):|#|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
+  ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|xmpp|margin-file|repo):|#|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
 };
 
 // DOMPurify drops any id that names a document property, against DOM clobbering, which took the

@@ -475,6 +475,7 @@ import OSLog
         }
         model.onWorkspacesChanged = { [weak self, model, settingsWindow] in
             settingsWindow.model.show(workspaces: model.workspaceRows)
+            settingsWindow.model.show(repositories: model.repositories, problem: nil)
             model.onResultsChanged?()
             self?.workspaceHotkeys.listen(to: model.workspaceRows)
         }
@@ -490,6 +491,29 @@ import OSLog
         }
         editor.onSwitchWorkspace = { [model] path in WorkspaceSwitched(problem: await model.switchWorkspace(path)) }
         editor.onRunCode = { [model] request in await model.runCode(request) }
+        editor.onListRepositories = { [model] in model.repositoryList() }
+        editor.onPickRepoFile = { [model] request in model.pickRepoFile(request) }
+        editor.onReadRepoLines = { [model] request in model.readRepoLines(request) }
+        model.pickFile = { root in
+            let open = NSOpenPanel()
+            open.canChooseFiles = true
+            open.canChooseDirectories = false
+            open.directoryURL = root
+            open.prompt = "Use File"
+            NSApp.activate()
+            return open.runModal() == .OK ? open.url : nil
+        }
+        settingsWindow.model.onAddRepository = { [model, settingsWindow] in
+            let open = NSOpenPanel()
+            open.canChooseFiles = false
+            open.canChooseDirectories = true
+            open.prompt = "Add Repository"
+            NSApp.activate()
+            guard open.runModal() == .OK, let url = open.url else { return }
+            let problem = model.addRepository(url)
+            settingsWindow.model.show(repositories: model.repositories, problem: problem)
+        }
+        settingsWindow.model.onRemoveRepository = { [model] name in model.removeRepository(named: name) }
         editor.onStopCode = { [model] request in await model.stopCode(request) }
         // M14.13: the definitions note is any note in the notes folder.
         settingsWindow.model.chooseDefinitions = { [model, settingsWindow] in

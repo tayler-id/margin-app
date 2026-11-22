@@ -10,6 +10,8 @@ struct Workspace: Codable, Equatable, Sendable {
     var lastNote: String?
     /// The global hotkey that brings Margin forward in this workspace (M34.4).
     var hotkey: KeyboardShortcuts.Shortcut?
+    /// Folders of code this workspace reads from (M36.4).
+    var repositories: [Repository]?
 }
 
 /// A workspace as Settings and the menus show it.
@@ -156,6 +158,40 @@ struct WorkspaceRow: Equatable, Sendable {
     /// The name of the workspace other than `path` whose hotkey is `shortcut`.
     func opener(of shortcut: KeyboardShortcuts.Shortcut, besides path: String? = nil) -> String? {
         contents.workspaces.first { $0.path != path && $0.hotkey == shortcut }?.name
+    }
+
+    /// The workspace's repositories, in the order they were added (M36.4).
+    func repositories(in folder: URL) -> [Repository] {
+        let path = Self.path(of: folder)
+        return contents.workspaces.first { $0.path == path }?.repositories ?? []
+    }
+
+    /// Adds a repository by its folder's name, numbered when the name is taken, and refuses a folder
+    /// the workspace already has.
+    func addRepository(_ folder: URL, to workspace: URL) -> String? {
+        let path = Self.path(of: workspace)
+        guard let index = contents.workspaces.firstIndex(where: { $0.path == path }) else { return "Margin has no workspace at \((path as NSString).abbreviatingWithTildeInPath)." }
+        var list = contents.workspaces[index].repositories ?? []
+        let repositoryPath = Self.path(of: folder)
+        if let same = list.first(where: { $0.path == repositoryPath }) { return "\(same.name) is already a repository of this workspace." }
+        let base = folder.standardizedFileURL.lastPathComponent
+        var name = base
+        var number = 2
+        while list.contains(where: { $0.name == name }) {
+            name = "\(base) \(number)"
+            number += 1
+        }
+        list.append(Repository(name: name, path: repositoryPath))
+        contents.workspaces[index].repositories = list
+        write()
+        return nil
+    }
+
+    func removeRepository(named name: String, from workspace: URL) {
+        let path = Self.path(of: workspace)
+        guard let index = contents.workspaces.firstIndex(where: { $0.path == path }) else { return }
+        contents.workspaces[index].repositories = contents.workspaces[index].repositories?.filter { $0.name != name }
+        write()
     }
 
     func rows(current: URL?) -> [WorkspaceRow] {

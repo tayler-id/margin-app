@@ -83,6 +83,55 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         return renamed
     }
 
+    /// The open workspace's repositories (M36.4).
+    var repositories: [Repository] { folder.map(workspaces.repositories(in:)) ?? [] }
+
+    func addRepository(_ url: URL) -> String? {
+        guard let folder else { return "Choose a notes folder first." }
+        let problem = workspaces.addRepository(url, to: folder)
+        if problem == nil { onWorkspacesChanged() }
+        return problem
+    }
+
+    func removeRepository(named name: String) {
+        guard let folder else { return }
+        workspaces.removeRepository(named: name, from: folder)
+        onWorkspacesChanged()
+    }
+
+    func repositoryList() -> RepositoryList {
+        RepositoryList(repositories: repositories.map { RepositoryEntry(name: $0.name) })
+    }
+
+    /// Picks a file in a repository with the open panel, which AppDelegate gives. Tests replace it.
+    var pickFile: @MainActor (URL) -> URL? = { _ in nil }
+
+    /// The open panel can wander out of the repository, so the file it gives is checked as a link is.
+    func pickRepoFile(_ request: PickRepoFile) -> RepoFilePicked {
+        guard let repository = repositories.first(where: { $0.name == request.repository }) else { return RepoFilePicked(problem: "This workspace has no repository named \(request.repository).") }
+        guard let picked = pickFile(URL(fileURLWithPath: repository.path, isDirectory: true)) else { return RepoFilePicked() }
+        guard let root = RepositoryRead.real(repository.path), let file = RepositoryRead.real(picked.path), file.hasPrefix(root + "/") else { return RepoFilePicked(problem: "Margin reads only files inside \(repository.name).") }
+        return RepoFilePicked(path: String(file.dropFirst(root.count + 1)))
+    }
+
+    /// A file's lines in a repository of the open workspace, with their hash, for a snippet (D50).
+    func readRepoLines(_ request: ReadRepoLines) -> RepoLines {
+        guard let repository = repositories.first(where: { $0.name == request.repository }) else { return RepoLines(problem: "This workspace has no repository named \(request.repository).") }
+        guard let file = RepositoryRead.file(in: repository, path: request.path) else { return RepoLines(problem: "Margin reads only files inside \(repository.name).") }
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return RepoLines(problem: "Margin cannot read \(request.path) as text.") }
+        guard request.from <= request.to, let lines = RepositoryRead.lines(of: text, request.from...request.to) else { return RepoLines(problem: "\(request.path) has \(RepositoryRead.lineCount(of: text)) lines.") }
+        return RepoLines(text: lines, sha: RepositoryRead.sha(lines))
+    }
+
+    /// Opens a `repo:` link's file in the app macOS opens it with, and nothing outside the repository.
+    private func openRepoLink(_ target: String) {
+        guard let reference = RepositoryReference(parsing: target), let repository = repositories.first(where: { $0.name == reference.repository }), let file = RepositoryRead.file(in: repository, path: reference.path) else {
+            log.notice("a repo link went nowhere")
+            return
+        }
+        openExternally(file)
+    }
+
     /// Runs code blocks (M35.3). Tests give it limits of their own.
     var codeRunner = CodeRunner()
 
@@ -2695,6 +2744,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Follows a link clicked in the preview, as ⌘-click in the editor does. A note link opens only
     /// a note the index knows.
     func openLink(_ href: String) async {
+        if href.lowercased().hasPrefix("repo:") { return openRepoLink(String(href.dropFirst(5))) }
         switch LinkRoute.decide(href, from: openNote, extensions: settings.extensions) {
         case .external(let url):
             openExternally(url)

@@ -398,6 +398,10 @@ export type WebToNative =
   /** Run in a code block (M35.3): the run's number, which stopCode names, the runner and the text. */
   | { type: "runCode"; run: number; language: CodeLanguage; text: string }
   | { type: "stopCode"; run: number }
+  /** Insert Snippet from Repository… (M36.4): the open workspace's repositories, a file picked in one, and its lines. */
+  | { type: "listRepositories" }
+  | { type: "pickRepoFile"; repository: string }
+  | { type: "readRepoLines"; repository: string; path: string; from: number; to: number }
   | { type: "openTask"; id: NoteId; line: number; text: string }
   /** Export Section… (M24.321): the caret's section and its Markdown bundle, named for its heading. */
   | { type: "exportSection"; id: NoteId; text: string; bundle: MarkdownBundle }
@@ -1026,6 +1030,10 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, run: r.wholeNumber("run"), language: r.oneOf("language", ["python", "javascript", "zsh", "bash", "swift"] as const), text: r.string("text") });
     case "stopCode":
       return r.done({ type, run: r.wholeNumber("run") });
+    case "pickRepoFile":
+      return r.done({ type, repository: r.string("repository") });
+    case "readRepoLines":
+      return r.done({ type, repository: r.string("repository"), path: r.string("path"), from: r.wholeNumber("from"), to: r.wholeNumber("to") });
     case "readSnapshot":
       return r.done({ type, id: r.string("id"), name: r.string("name") });
     case "pasteImage":
@@ -1045,6 +1053,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
     case "readAgentFiles":
     case "listLayouts":
     case "listWorkspaces":
+    case "listRepositories":
     case "listBackups":
     case "readClipboard":
     case "aiPrepare":
@@ -1299,6 +1308,30 @@ export interface LayoutEntry {
 }
 
 export type PageLayout = { tabs: string[]; current: number; reference: string | null } | { problem: string };
+
+/** The reply to listRepositories: the open workspace's repositories by name. */
+export function decodeRepositoryList(json: unknown): string[] {
+  if (!isFields(json)) throw new BridgeError("listRepositories reply must be an object");
+  const r = new Reader(json, "listRepositories reply");
+  return r.done({ repositories: r.objects("repositories", (entry) => entry.string("name")) }).repositories;
+}
+
+/** The reply to pickRepoFile: the file's path in the repository, nothing when the panel was cancelled, or why not. */
+export function decodeRepoFilePicked(json: unknown): { path?: string; problem?: string } {
+  if (!isFields(json)) throw new BridgeError("pickRepoFile reply must be an object");
+  const r = new Reader(json, "pickRepoFile reply");
+  const path = r.has("path") ? r.string("path") : undefined;
+  const problem = r.has("problem") ? r.string("problem") : undefined;
+  return r.done({ ...(path === undefined ? {} : { path }), ...(problem === undefined ? {} : { problem }) });
+}
+
+/** The reply to readRepoLines: the lines and their hash, or why not. */
+export function decodeRepoLines(json: unknown): { text: string; sha: string } | { problem: string } {
+  if (!isFields(json)) throw new BridgeError("readRepoLines reply must be an object");
+  const r = new Reader(json, "readRepoLines reply");
+  if (r.has("problem")) return r.done({ problem: r.string("problem") });
+  return r.done({ text: r.string("text"), sha: r.string("sha") });
+}
 
 /** The runners a code block may name (M35.3), after the fence's word is read. */
 export type CodeLanguage = "python" | "javascript" | "zsh" | "bash" | "swift";
