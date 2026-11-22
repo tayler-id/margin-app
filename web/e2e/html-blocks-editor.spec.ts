@@ -62,3 +62,14 @@ test("the frame stays live while the note is typed in above it, and the note kee
   expect((await lines(page)).join("\n")).toContain("Intro line. More.");
   expect((await lines(page)).join("\n")).toContain('<p id="out">waiting</p>');
 });
+
+test("Insert HTML Block in the palette puts a fence on a line of its own with the caret inside (M38.5)", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await openEditorPage(page);
+  await receive(page, { type: "openDocument", id: "Cards.md", epoch: 1, text: "Intro.\n", profile: "all", selection: { anchor: 6, head: 6 } });
+  await page.locator(".cm-line").first().waitFor();
+  await receive(page, { type: "runCommand", name: "focus" });
+  await receive(page, { type: "runCommand", name: "editor.insertHTMLBlock" });
+  await page.keyboard.type("<b>Bold</b>");
+  await expect.poll(() => lines(page)).toEqual(["Intro.", "", "```{=html}", "<b>Bold</b>", "```", ""]);
+});

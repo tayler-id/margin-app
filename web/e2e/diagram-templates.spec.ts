@@ -37,7 +37,7 @@ async function pick(page: Page, query: string, first: string): Promise<void> {
   await page.keyboard.press("Enter");
 }
 
-const blocks = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "SQL block", "Mermaid diagram", "Callout"];
+const blocks = ["Heading 1", "Heading 2", "Heading 3", "Bullet list", "Numbered list", "Task", "Quote", "Code block", "Table", "Divider", "Image", "Math block", "Calc block", "SQL block", "HTML block", "Mermaid diagram", "Callout"];
 const templates = ["Meeting notes", "Spec", "Research", "Journal", "Article", "Schema", "Data dictionary", "Migration plan", "Decision record"];
 const diagrams = ["Flowchart", "Sequence diagram", "State diagram", "Entity relationship diagram"];
 

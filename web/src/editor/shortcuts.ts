@@ -59,6 +59,7 @@ import { setCodeLanguage } from "./code-language";
 import { moveSection } from "./move-section";
 import { exportSection } from "./export-section";
 import { startPresentation } from "./slides";
+import { insertHTMLBlock } from "./slash";
 import { enterInTable } from "./tables";
 import { templateCommand } from "./template-commands";
 import { pluginCommandOf, runPluginCommand } from "../plugins/commands";
@@ -176,6 +177,7 @@ const runs: Readonly<Record<string, Pick<Shortcut, "run" | "preventDefault">>> =
   "editor.layouts": { run: layoutList },
   "editor.saveLayout": { run: saveLayout },
   "editor.workspaces": { run: workspaceList },
+  "editor.insertHTMLBlock": { run: insertHTMLBlock },
   "editor.insertRepoSnippet": { run: insertRepoSnippet },
   "editor.updateSnippet": { run: updateSnippet },
   "editor.affectedDocs": { run: affectedDocs },

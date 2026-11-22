@@ -108,6 +108,7 @@ export const structureCommands: readonly CommandSpec[] = [
   { id: "editor.demoteSection" as CommandId, title: "Demote Section", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.setCodeLanguage" as CommandId, title: "Set Code Language…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.exportSection" as CommandId, title: "Export Section…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
+  { id: "editor.insertHTMLBlock" as CommandId, title: "Insert HTML Block", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.insertRepoSnippet" as CommandId, title: "Insert Snippet from Repository…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.updateSnippet" as CommandId, title: "Update Snippet", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },
   { id: "editor.affectedDocs" as CommandId, title: "Affected Docs…", place: "editor", owner: "web", group: "Blocks", defaultKeys: [] },

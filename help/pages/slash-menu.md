@@ -19,7 +19,7 @@ In Margin 0.1.7 and later, press ⇧⌘P and choose Slash Menu Cheat Sheet for e
 
 Press Esc to close the menu and keep what you typed. The menu does not open in code, front matter or math.
 
-The menu lists Heading 1, Heading 2, Heading 3, Bullet list, Numbered list, Task, Quote, Code block, Table, Divider, Image, Math block, [Calc block](calc.md#start-a-calculation), SQL block, [Mermaid diagram](preview.md#draw-diagrams) and Callout. Rows with a key show it at the right. Callout and Mermaid diagram appear only in [flavors](flavors.md) that draw them. Under them come diagram templates, then your snippets, then templates, and rows that [plugins](plugins.md#use-a-plugin) add. With AI on, the menu also has a row for the AI commands.
+The menu lists Heading 1, Heading 2, Heading 3, Bullet list, Numbered list, Task, Quote, Code block, Table, Divider, Image, Math block, [Calc block](calc.md#start-a-calculation), SQL block, [HTML block](html-blocks.md#add-an-html-block), [Mermaid diagram](preview.md#draw-diagrams) and Callout. Rows with a key show it at the right. Callout and Mermaid diagram appear only in [flavors](flavors.md) that draw them. Under them come diagram templates, then your snippets, then templates, and rows that [plugins](plugins.md#use-a-plugin) add. With AI on, the menu also has a row for the AI commands.
 
 ## Insert a diagram template
 

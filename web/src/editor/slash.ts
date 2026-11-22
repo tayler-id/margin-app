@@ -55,6 +55,8 @@ export const slashItems: readonly SlashItem[] = [
   { title: "Math block", before: "$$\n", after: "\n$$" },
   { title: "Calc block", body: "```calc\n$0\n```" },
   { title: "SQL block", body: "```sql\n$0\n```" },
+  // M38.5: Pandoc's raw HTML block, which draws as the page it makes (D56).
+  { title: "HTML block", body: "```{=html}\n$0\n```" },
   { title: "Mermaid diagram", needs: ["mermaid"], before: "```mermaid\n", after: "\n```" },
   { title: "Callout", needs: ["callouts", "githubAlerts"], before: "> [!NOTE]\n> " },
   { title: "AI…", ai: true, before: "" },
@@ -197,3 +199,15 @@ export const slashKeycaps = {
     return keys;
   },
 };
+
+/** M38.5: Insert HTML Block in the palette, which puts the slash menu's HTML block at the caret, on a line of its own. */
+export function insertHTMLBlock(view: EditorView): boolean {
+  const item = slashItems.find(({ title }) => title === "HTML block");
+  if (!item || view.state.readOnly) return false;
+  const { head } = view.state.selection.main;
+  const line = view.state.doc.lineAt(head);
+  const parts = slashParts(item, view.state.sliceDoc(line.from, head));
+  if (!parts) return false;
+  putSnippet(view, parts, head, head);
+  return true;
+}

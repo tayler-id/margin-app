@@ -110,3 +110,4 @@ A ` ```sql ` block can hold a database schema or queries you run against a datab
 - [SQL schema blocks](schema-blocks.md), for what Margin reads and checks in a sql block
 - [Math in notes](calc.md), for calc blocks, which show an answer beside each line
 - [Plugins, macros and hooks](plugins.md), to draw a fenced block of your own language
+- [HTML blocks](html-blocks.md), to draw HTML in a note rather than show it as code

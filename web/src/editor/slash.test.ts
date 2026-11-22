@@ -27,6 +27,7 @@ test("the rows come in the spec's order", () => {
     "Math block",
     "Calc block",
     "SQL block",
+    "HTML block",
     "Mermaid diagram",
     "Callout",
   ]);
@@ -81,6 +82,12 @@ for (const [title, insert, typedAt] of [
     expect(slashInsert(item(title), "")).toEqual({ insert, caret: typedAt });
   });
 }
+
+test("HTML block opens a {=html} fence with the caret inside, on a line of its own (M38.5)", () => {
+  expect(slashInsert(item("HTML block"), "")).toEqual({ insert: "```{=html}\n\n```", caret: 11 });
+  expect(slashInsert(item("HTML block"), "Some words ")).toEqual({ insert: "\n\n```{=html}\n\n```", caret: 13 });
+  expect(titles("html")).toEqual(["HTML block"]);
+});
 
 test("SQL block opens a sql fence with the caret inside", () => {
   expect(slashInsert(item("SQL block"), "")).toEqual({ insert: "```sql\n\n```", caret: 7 });
