@@ -129,6 +129,12 @@ final class RagEvalTests: XCTestCase {
             let pair = types[type] ?? ([], [])
             lines.append(type.padding(toLength: 16, withPad: " ", startingAt: 0) + String(format: " %8.3f %8.3f", RetrievalMetrics.scores(pair.ask).recall10, RetrievalMetrics.scores(pair.meaning).recall10))
         }
+        lines.append("")
+        lines.append("nDCG@10 by type        ask  meaning")
+        for type in types.keys.sorted() where types[type]?.ask.contains(where: { !$0.relevant.isEmpty }) == true {
+            let pair = types[type] ?? ([], [])
+            lines.append(type.padding(toLength: 16, withPad: " ", startingAt: 0) + String(format: " %8.3f %8.3f", RetrievalMetrics.scores(pair.ask).ndcg10, RetrievalMetrics.scores(pair.meaning).ndcg10))
+        }
         // M50.8: each "how many" question's count from the index against the fixture's.
         var countLines: [String] = []
         var countsRight = 0
@@ -158,5 +164,62 @@ final class RagEvalTests: XCTestCase {
         print(report)
         XCTAssertEqual(askLeaks, 0, "text kept out of AI reached an Ask About Notes passage")
         XCTAssertEqual(meaningLeaks, 0, "a note kept out of AI showed in a meaning search")
+    }
+
+    /// M50.12's probe: whether per-note summaries from the on-device model, embedded and fused with
+    /// Ask About Notes' order, raise the question set's scores. Runs only with RAG_SUMMARIES=1.
+    func testSummariesProbe() async throws {
+        guard ProcessInfo.processInfo.environment["RAG_SUMMARIES"] == "1" else { throw XCTSkip("the summaries probe runs by hand") }
+        let set = try JSONDecoder().decode(QuestionSet.self, from: Data(contentsOf: repo.appendingPathComponent("tools/rag-fixture/questions.json")))
+        try FileManager.default.copyItem(at: repo.appendingPathComponent("tools/rag-fixture/notes"), to: root)
+        let model = try await model(root)
+        model.semanticFile = root.appendingPathExtension("semantic.plist")
+        await model.setSemanticSearch(true)
+        await model.semanticBuild?.value
+        let provider = OnDeviceProvider(backend: .system)
+        let embedder = ContextualEmbedder()
+        let workspace = AIWorkspace.read(root: root)
+        let started = Date()
+        var vectors: [(note: String, vector: [Float])] = []
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }.filter { $0.pathExtension == "md" } ?? []
+        for file in files {
+            let path = String(file.path.dropFirst(root.path.count + 1))
+            let text = try String(contentsOf: file, encoding: .utf8)
+            guard workspace.refusal(note: NoteID(relativePath: path), text: text) == nil else { continue }
+            let body = AskPassages.firstWords(of: AskPassages.withoutProtected(text), 600)
+            var summary = ""
+            for try await event in provider.stream(AIRequest(instructions: "Summarize the note in two sentences: what it is about and what it records.", context: [], task: "Summarize this note.", text: body, format: nil)) {
+                if case .text(let piece) = event { summary += piece }
+            }
+            if let vector = try? embedder.vector(for: "\(SectionHeader.title(of: NoteID(relativePath: path))). \(summary)") { vectors.append((path, vector)) }
+        }
+        let seconds = Date().timeIntervalSince(started)
+        var plain: [(ranked: [String], relevant: Set<String>)] = []
+        var fused: [(ranked: [String], relevant: Set<String>)] = []
+        var byType: [String: (plain: [(ranked: [String], relevant: Set<String>)], fused: [(ranked: [String], relevant: Set<String>)])] = [:]
+        for question in set.questions where !question.relevant.isEmpty {
+            let asked = await model.askNotes(question.question).passages.map(\.id.relativePath)
+            var seen = Set<String>()
+            let order = asked.filter { seen.insert($0).inserted }
+            let query = try embedder.vector(for: question.question)
+            let summaries = vectors.map { ($0.note, zip($0.vector, query).reduce(Float(0)) { $0 + $1.0 * $1.1 }) }.sorted { $0.1 > $1.1 }.prefix(20).map(\.0)
+            let both = Array(Fusion.fuse([order, summaries]).prefix(8))
+            let relevant = Set(question.relevant)
+            plain.append((order, relevant))
+            fused.append((both, relevant))
+            byType[question.type, default: ([], [])].plain.append((order, relevant))
+            byType[question.type, default: ([], [])].fused.append((both, relevant))
+        }
+        var lines = [String(format: "summaries probe: %d notes summarized in %.0f s", vectors.count, seconds)]
+        let a = RetrievalMetrics.scores(plain), b = RetrievalMetrics.scores(fused)
+        lines.append(String(format: "ask alone      recall@10 %.3f MRR %.3f nDCG@10 %.3f", a.recall10, a.mrr, a.ndcg10))
+        lines.append(String(format: "with summaries recall@10 %.3f MRR %.3f nDCG@10 %.3f", b.recall10, b.mrr, b.ndcg10))
+        for type in byType.keys.sorted() {
+            let pair = byType[type] ?? ([], [])
+            lines.append(type.padding(toLength: 12, withPad: " ", startingAt: 0) + String(format: " nDCG@10 %.3f -> %.3f", RetrievalMetrics.scores(pair.plain).ndcg10, RetrievalMetrics.scores(pair.fused).ndcg10))
+        }
+        let report = lines.joined(separator: "\n") + "\n"
+        try Data(report.utf8).write(to: repo.appendingPathComponent("build/rag-summaries.txt"))
+        print(report)
     }
 }
