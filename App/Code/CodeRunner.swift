@@ -123,7 +123,9 @@ actor CodeRunner {
         self.base = base
     }
 
-    /// The profile: everything a program does on this Mac, apart from the network and writes outside its folder.
+    /// The profile: everything a program does on this Mac, apart from the network, writes outside its
+    /// folder, and any Mach service, since a service such as LaunchServices, the resolver or the
+    /// pasteboard does the work outside the sandbox (M35.F1).
     static func profile(work: URL) -> String {
         // Foundation's resolvingSymlinksInPath turns /private/var back into /var, which the kernel
         // never sees, so the profile takes realpath's answer.
@@ -136,6 +138,7 @@ actor CodeRunner {
         (version 1)
         (allow default)
         (deny network*)
+        (deny mach-lookup)
         (deny file-write*)
         (allow file-write* (subpath "\(folder)") (literal "/dev/null") (literal "/dev/dtracehelper"))
         """
@@ -155,9 +158,11 @@ actor CodeRunner {
         var arguments = ["/usr/bin/sandbox-exec", "-p", Self.profile(work: work)] + interpreter
         if language == .swift { arguments += ["-module-cache-path", work.appendingPathComponent(".cache").path] }
         arguments.append(file.path)
-        let environment = ["HOME=\(work.path)", "TMPDIR=\(work.path)/", "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LANG=en_US.UTF-8"]
+        // Every process the run starts carries the token, so the run can end one that left its process group.
+        let token = UUID().uuidString
+        let environment = ["HOME=\(work.path)", "TMPDIR=\(work.path)/", "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LANG=en_US.UTF-8", "MARGIN_RUN=\(token)"]
         let started = ContinuousClock.now
-        let child = try Spawned(arguments: arguments, environment: environment, folder: work, cap: cap)
+        let child = try Spawned(arguments: arguments, environment: environment, folder: work, cap: cap, token: token)
         running[run] = child
         let clock = Task { [limit] in
             try await Task.sleep(for: limit)

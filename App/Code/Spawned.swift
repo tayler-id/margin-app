@@ -3,16 +3,20 @@ import Foundation
 
 /// A process started with `posix_spawn` in a process group of its own, so a stop ends it and every
 /// process it started. Its output streams are read to the end on threads of their own, keeping the
-/// first `cap` bytes, so a program that writes a flood never blocks on a full pipe (M35.2).
+/// first `cap` bytes, so a program that writes a flood never blocks on a full pipe (M35.2). A child
+/// that calls setsid leaves the group, so each end of the run also kills every process whose
+/// environment holds the run's token (M35.F1).
 final class Spawned: @unchecked Sendable {
     let pid: pid_t
+    private let token: String
     let stdout: Capture
     let stderr: Capture
     private let lock = NSLock()
     private var killedFlag = false
     private var byUser = false
 
-    init(arguments: [String], environment: [String], folder: URL, cap: Int) throws {
+    init(arguments: [String], environment: [String], folder: URL, cap: Int, token: String) throws {
+        self.token = token
         var out: [Int32] = [0, 0]
         var err: [Int32] = [0, 0]
         guard pipe(&out) == 0, pipe(&err) == 0 else { throw POSIXError(.EMFILE) }
@@ -61,29 +65,85 @@ final class Spawned: @unchecked Sendable {
                 done.resume(returning: exited ? (raw >> 8) & 0xff : 128 + (raw & 0x7f))
             }
         }
-        // A child the program left behind may hold the pipes open, so the group ends with it.
-        Darwin.kill(-pid, SIGKILL)
-        await stdout.finished()
-        await stderr.finished()
+        // A child the program left behind may hold the pipes open, so it ends with the program.
+        end()
+        // One that escaped even the sweep, by an exec with no environment, still cannot hold the result.
+        _ = await withTaskGroup(of: Bool.self) { group in
+            group.addTask { [stdout, stderr] in
+                await stdout.finished()
+                await stderr.finished()
+                return true
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(1))
+                return false
+            }
+            let first = await group.next() ?? false
+            // The group waits for every child before it returns, so the readers are let go first.
+            if !first {
+                stdout.abandon()
+                stderr.abandon()
+            }
+            group.cancelAll()
+            return first
+        }
         return status
+    }
+
+    /// Kills the process group and then every process of this user whose environment holds the
+    /// token, until none is left or three sweeps have passed.
+    private func end() {
+        Darwin.kill(-pid, SIGKILL)
+        for _ in 0..<3 {
+            let left = Self.processes(holding: "MARGIN_RUN=\(token)")
+            if left.isEmpty { return }
+            for one in left { Darwin.kill(one, SIGKILL) }
+        }
+    }
+
+    /// The user's processes whose arguments or starting environment hold `marker`.
+    static func processes(holding marker: String) -> [pid_t] {
+        let needle = Array(marker.utf8)
+        let me = getpid()
+        return userProcesses().filter { $0 > 0 && $0 != me && startingWords(of: $0).firstRange(of: needle) != nil }
+    }
+
+    private static func userProcesses() -> [pid_t] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(bitPattern: getuid())]
+        var size = 0
+        guard sysctl(&mib, 4, nil, &size, nil, 0) == 0 else { return [] }
+        size += size / 4
+        var found = [kinfo_proc](repeating: kinfo_proc(), count: size / MemoryLayout<kinfo_proc>.stride)
+        guard sysctl(&mib, 4, &found, &size, nil, 0) == 0 else { return [] }
+        return found.prefix(size / MemoryLayout<kinfo_proc>.stride).map(\.kp_proc.p_pid)
+    }
+
+    /// The process's path, arguments and environment as exec gave them, from KERN_PROCARGS2.
+    private static func startingWords(of pid: pid_t) -> [UInt8] {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return [] }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return [] }
+        return Array(buffer.prefix(size))
     }
 
     var killed: Bool { lock.withLock { killedFlag } }
     var killedByUser: Bool { lock.withLock { byUser } }
 
-    /// Ends the process group, as the clock does.
+    /// Ends the run, as the clock does.
     func kill() {
         lock.withLock { killedFlag = true }
-        Darwin.kill(-pid, SIGKILL)
+        end()
     }
 
-    /// Ends the process group for the user's Stop.
+    /// Ends the run for the user's Stop.
     func stopByUser() {
         lock.withLock {
             killedFlag = true
             byUser = true
         }
-        Darwin.kill(-pid, SIGKILL)
+        end()
     }
 
     /// One output stream, read to its end, keeping the first `cap` bytes.
@@ -92,12 +152,19 @@ final class Spawned: @unchecked Sendable {
         private var data = Data()
         private var cut = false
         private var done = false
+        private var abandoned = false
         private var waiters: [CheckedContinuation<Void, Never>] = []
 
         init(fd: Int32, cap: Int) {
             Thread.detachNewThread { [self] in
                 var buffer = [UInt8](repeating: 0, count: 65536)
-                while true {
+                var ready = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                // A poll with a timeout, so a stream the run gave up on stops being read.
+                while !lock.withLock({ abandoned }) {
+                    let answered = poll(&ready, 1, 100)
+                    if answered < 0, errno == EINTR { continue }
+                    if answered < 0 { break }
+                    if answered == 0 { continue }
                     let count = read(fd, &buffer, buffer.count)
                     if count < 0, errno == EINTR { continue }
                     if count <= 0 { break }
@@ -115,6 +182,11 @@ final class Spawned: @unchecked Sendable {
                 }
                 waiting.forEach { $0.resume() }
             }
+        }
+
+        /// Stops reading a stream that a process outside the run still holds open.
+        func abandon() {
+            lock.withLock { abandoned = true }
         }
 
         func finished() async {

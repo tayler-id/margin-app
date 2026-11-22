@@ -56,6 +56,99 @@ final class CodeRunnerTests: XCTestCase {
         XCTAssertEqual(out.stdout, "refused 1\n", "EPERM from the sandbox")
     }
 
+    /// M35.F1: a block cannot hand work to a process outside the sandbox. LaunchServices would open
+    /// Terminal on a script, the resolver would send a name out by DNS, and preferences, the
+    /// pasteboard and Apple Events write outside the work folder. A refused lookup answers 1100.
+    func testTheProgramReachesNoServiceOutsideTheSandbox() async throws {
+        let code = """
+        import ctypes
+        lib = ctypes.CDLL(None)
+        port = ctypes.c_uint.in_dll(lib, "bootstrap_port")
+        out = ctypes.c_uint(0)
+        for name in ["com.apple.coreservices.launchservicesd", "com.apple.dnssd.service", "com.apple.cfprefsd.daemon", "com.apple.cfprefsd.agent", "com.apple.pasteboard.1", "com.apple.coreservices.appleevents", "com.apple.system.opendirectoryd.libinfo"]:
+            print(name, lib.bootstrap_look_up(port.value, name.encode(), ctypes.byref(out)))
+        """
+        let out = try await runner().run(code, in: .python, run: 1)
+        XCTAssertEqual(out.stdout, """
+        com.apple.coreservices.launchservicesd 1100
+        com.apple.dnssd.service 1100
+        com.apple.cfprefsd.daemon 1100
+        com.apple.cfprefsd.agent 1100
+        com.apple.pasteboard.1 1100
+        com.apple.coreservices.appleevents 1100
+        com.apple.system.opendirectoryd.libinfo 1100
+
+        """)
+    }
+
+    /// A child that calls setsid leaves the process group, so a group kill misses it.
+    private static let escaper = """
+    import os, sys, time
+    pid = os.fork()
+    if pid == 0:
+        os.setsid()
+        CLOSE
+        while True:
+            time.sleep(0.05)
+    print(pid, flush=True)
+    WAIT
+    """
+
+    private static func alive(_ pid: pid_t) -> Bool {
+        kill(pid, 0) == 0
+    }
+
+    /// M35.F1: the run ends a child that left the group, and comes back though the child held its output.
+    func testAChildThatLeavesTheGroupEndsWithTheRun() async throws {
+        let started = ContinuousClock.now
+        let code = Self.escaper.replacingOccurrences(of: "CLOSE", with: "pass").replacingOccurrences(of: "WAIT", with: "")
+        let out = try await runner().run(code, in: .python, run: 1)
+        XCTAssertLessThan(started.duration(to: .now), .seconds(5), "the result came back while the child held the output")
+        let pid = try XCTUnwrap(pid_t(out.stdout.trimmingCharacters(in: .whitespacesAndNewlines)), out.stdout)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(Self.alive(pid), "the child that called setsid is gone")
+    }
+
+    func testAChildThatLeavesTheGroupAndClosesItsOutputEndsWithTheRun() async throws {
+        let code = Self.escaper.replacingOccurrences(of: "CLOSE", with: "os.close(1); os.close(2)").replacingOccurrences(of: "WAIT", with: "")
+        let out = try await runner().run(code, in: .python, run: 1)
+        let pid = try XCTUnwrap(pid_t(out.stdout.trimmingCharacters(in: .whitespacesAndNewlines)), out.stdout)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(Self.alive(pid), "the child that called setsid is gone")
+    }
+
+    /// M35.F1: a child that leaves the group and then drops its environment escapes the sweep, so the
+    /// result stops waiting on its output after a second. The sandbox still holds it.
+    func testAChildOutsideTheSweepCannotHoldTheResult() async throws {
+        let started = ContinuousClock.now
+        let code = """
+        import os
+        pid = os.fork()
+        if pid == 0:
+            os.setsid()
+            os.execve("/bin/sleep", ["sleep", "20"], {})
+        print(pid, flush=True)
+        """
+        let out = try await runner().run(code, in: .python, run: 1)
+        let pid = try XCTUnwrap(pid_t(out.stdout.trimmingCharacters(in: .whitespacesAndNewlines)), out.stdout)
+        defer { kill(pid, SIGKILL) }
+        XCTAssertEqual(out.status, 0)
+        XCTAssertLessThan(started.duration(to: .now), .seconds(5), "the result came back though the sleep holds the output")
+    }
+
+    func testStopEndsAChildThatLeftTheGroup() async throws {
+        let runner = runner()
+        let code = Self.escaper.replacingOccurrences(of: "CLOSE", with: "os.close(1); os.close(2)").replacingOccurrences(of: "WAIT", with: "time.sleep(30)")
+        let running = Task { try await runner.run(code, in: .python, run: 4) }
+        try await Task.sleep(for: .milliseconds(800))
+        await runner.stop(4)
+        let out = try await running.value
+        XCTAssertEqual(out.stoppedBy, .user)
+        let pid = try XCTUnwrap(pid_t(out.stdout.trimmingCharacters(in: .whitespacesAndNewlines)), out.stdout)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(Self.alive(pid), "Stop ended the child that called setsid")
+    }
+
     func testAWriteOutsideTheWorkFolderFails() async throws {
         let outside = base.appendingPathComponent("outside.txt")
         let out = try await runner().run("echo x > '\(outside.path)'\necho $?", in: .zsh, run: 1)
