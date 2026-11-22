@@ -8,6 +8,16 @@ test("a snippet is a fence in the file's language with its origin and hash", () 
   expect(snippetFence({ repository: "my api", path: "lib/My File.py", from: 4, to: 4, text: "x = 1", sha: "0123456789ab" })).toBe("```python origin=my%20api/lib/My%20File.py#L4-L4 sha=0123456789ab\nx = 1\n```");
 });
 
+// M36.F3: encodeURI keeps a # and reads a % as an escape, so each part of the path is escaped on its own.
+test("a # or a % in a file's name is escaped in the origin and reads back from the fence", () => {
+  const hash = snippetFence({ repository: "api", path: "src/page#1.ts", from: 3, to: 5, text: "a\nb\nc", sha: "0123456789ab" });
+  expect(hash).toBe("```ts origin=api/src/page%231.ts#L3-L5 sha=0123456789ab\na\nb\nc\n```");
+  expect(snippetAt(hash, 40)?.origin).toEqual({ repository: "api", path: "src/page#1.ts", from: 3, to: 5 });
+  const percent = snippetFence({ repository: "my api", path: "lib/100%.txt", from: 1, to: 1, text: "x", sha: "0123456789ab" });
+  expect(percent).toBe("```text origin=my%20api/lib/100%25.txt#L1-L1 sha=0123456789ab\nx\n```");
+  expect(snippetAt(percent, 40)?.origin).toEqual({ repository: "my api", path: "lib/100%.txt", from: 1, to: 1 });
+});
+
 test("a file's language comes from its extension, and an unknown one is text", () => {
   expect(["src/user.ts", "app.py", "model.rb", "main.go", "schema.prisma", "q.sql", "Makefile", "notes.weird"].map(languageOf)).toEqual(["ts", "python", "ruby", "go", "prisma", "sql", "text", "text"]);
 });

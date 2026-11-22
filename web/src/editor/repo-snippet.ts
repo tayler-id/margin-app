@@ -30,9 +30,17 @@ export function languageOf(path: string): string {
   return dot <= 0 ? "text" : (languages[name.slice(dot + 1).toLowerCase()] ?? "text");
 }
 
+/**
+ * The repository and path as an origin writes them, each part escaped on its own, so a `#` or a `%`
+ * in a name reads back once and a slash still parts the folders (M36.F3).
+ */
+function originPath(repository: string, path: string): string {
+  return [repository, ...path.split("/")].map(encodeURIComponent).join("/");
+}
+
 /** The snippet as a fence: its language, `origin=` with the repository, path and lines, and `sha=`. */
 export function snippetFence({ repository, path, from, to, text, sha }: Snippet): string {
-  const where = `${encodeURI(repository)}/${encodeURI(path)}#L${from}-L${to}`;
+  const where = `${originPath(repository, path)}#L${from}-L${to}`;
   return `\`\`\`${languageOf(path)} origin=${where} sha=${sha}\n${text}\n\`\`\``;
 }
 
@@ -275,7 +283,7 @@ export const updateSnippet: Command = (view) => {
     // The note may have changed while native read, so the fence is found again where the caret is.
     const now = snippetAt(view.state.doc.toString(), view.state.selection.main.head);
     if (now === undefined || now.open !== block.open) return current.notice("The snippet changed while Margin read its source. Run Update Snippet again.");
-    const refused = current.propose(now.from, now.to, updatedSnippet(now, lines), `${encodeURI(repository)}/${encodeURI(path)}#L${from}-L${to}`);
+    const refused = current.propose(now.from, now.to, updatedSnippet(now, lines), `${originPath(repository, path)}#L${from}-L${to}`);
     if (refused !== null) current.notice(refused);
   });
   return true;

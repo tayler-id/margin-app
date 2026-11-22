@@ -28,6 +28,9 @@ final class RepositoryTests: XCTestCase {
         XCTAssertEqual(RepositoryReference(parsing: "api/src/user.ts#L4"), RepositoryReference(repository: "api", path: "src/user.ts", lines: 4...4))
         XCTAssertEqual(RepositoryReference(parsing: "api/src/user.ts"), RepositoryReference(repository: "api", path: "src/user.ts", lines: nil))
         XCTAssertEqual(RepositoryReference(parsing: "api/My%20File.md"), RepositoryReference(repository: "api", path: "My File.md", lines: nil))
+        // M36.F3: the page escapes a # and a % in a name, and native reads them back once.
+        XCTAssertEqual(RepositoryReference(parsing: "api/src/page%231.ts#L3-L5"), RepositoryReference(repository: "api", path: "src/page#1.ts", lines: 3...5))
+        XCTAssertEqual(RepositoryReference(parsing: "my%20api/lib/100%25.txt#L1-L1"), RepositoryReference(repository: "my api", path: "lib/100%.txt", lines: 1...1))
         XCTAssertNil(RepositoryReference(parsing: "api"), "a repository with no file")
         XCTAssertNil(RepositoryReference(parsing: "api/src/user.ts#L3-L2"), "lines that run backward")
     }
