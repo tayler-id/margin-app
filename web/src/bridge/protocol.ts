@@ -398,11 +398,12 @@ export type WebToNative =
   /** The open note's section at the caret, 500 ms after the caret moves to another one, for the Related list (M41.2). */
   | { type: "caretSection"; id: NoteId; text: string }
   /** A chat turn: the open note's text, its protected passages already placeholders, and the question (M41.3). */
-  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[]; webSearch?: boolean }
+  | { type: "chatSend"; chat: string; note?: NoteId; text: string; question: string; adds?: string[]; webSearch?: boolean; passages?: ChatPassageRef[] }
   | { type: "chatToolAnswer"; chat: string; id: string; allow: boolean }
   | { type: "chatClose"; chat: string }
   /** The notes or folders `@` picked, a folder's path ending in a slash, answered with a row each as they would go (M41.4). */
   | { type: "chatAdd"; paths: string[] }
+  | { type: "chatFind"; chat: string; question: string }
   /** Save Chat as Note (M41.5): native writes the chat's saved turns as a note. */
   | { type: "chatSave"; chat: string }
   /** Recognize Text (M41.6): the image or PDF the note links at the caret, by the path its link names. */
@@ -964,6 +965,7 @@ export function decodeWebToNative(json: unknown): WebToNative {
       if (r.has("note")) decoded.note = r.string("note");
       if (r.has("adds")) decoded.adds = r.strings("adds");
       if (r.has("webSearch")) decoded.webSearch = r.boolean("webSearch");
+      if (r.has("passages")) decoded.passages = r.objects("passages", (passage) => passage.done({ note: passage.string("note"), hash: passage.string("hash"), words: passage.wholeNumber("words") }));
       return r.done(decoded);
     }
     case "chatToolAnswer":
@@ -972,6 +974,8 @@ export function decodeWebToNative(json: unknown): WebToNative {
       return r.done({ type, chat: r.string("chat") });
     case "chatAdd":
       return r.done({ type, paths: r.strings("paths") });
+    case "chatFind":
+      return r.done({ type, chat: r.string("chat"), question: r.string("question") });
     case "chatSave":
       return r.done({ type, chat: r.string("chat") });
     case "aiComplete":
@@ -1636,6 +1640,31 @@ export function decodeChatAdded(json: unknown): ChatAddition[] {
       row.done({ path: row.string("path"), words: row.wholeNumber("words"), notes: row.wholeNumber("notes"), keptOut: row.wholeNumber("keptOut"), ...(row.has("problem") ? { problem: row.string("problem") } : {}) }),
     ),
   }).rows;
+}
+
+/** A passage Chat's All notes row would send (M50.7): its note, heading, section hash and the words that go. */
+export interface ChatPassage {
+  note: string;
+  heading?: string;
+  hash: string;
+  words: number;
+}
+
+/** A passage a turn sends, which native reads again from the section store. */
+export interface ChatPassageRef {
+  note: string;
+  hash: string;
+  words: number;
+}
+
+export function decodeChatFound(json: unknown): ChatPassage[] {
+  if (!isFields(json)) throw new BridgeError("chatFind reply must be an object");
+  const r = new Reader(json, "chatFind reply");
+  return r.done({
+    passages: r.objects("passages", (passage) =>
+      passage.done({ note: passage.string("note"), ...(passage.has("heading") ? { heading: passage.string("heading") } : {}), hash: passage.string("hash"), words: passage.wholeNumber("words") }),
+    ),
+  }).passages;
 }
 
 /** The reply to chatOpen: the chat's turns, none for a chat native does not have. */

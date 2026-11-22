@@ -14,6 +14,8 @@ import Foundation
     private let onDevice: () -> Bool
     /// The folder's rules for a turn: the open note, unless the list left it out, and the notes and folders the list adds.
     private let prepare: (NoteID?, [String]) async -> AIPreparation
+    /// The passages All notes found, read again from the section store (M50.7).
+    private let passages: ([ChatPassageRef]) async -> [AIContextNote]
     private let now: () -> Date
     /// Whether Claude is chosen, so a turn may search the web (M41.20).
     private let searches: () -> Bool
@@ -29,12 +31,13 @@ import Foundation
     static let toolRounds = 8
     private var tasks: [String: Task<Void, Never>] = [:]
 
-    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }, log: AILog = AILog(file: nil), describe: @escaping () -> (name: String, model: String?, rates: AIRates?) = { ("", nil, nil) }) {
+    init(provider: @escaping () -> (any AIProvider)?, send: @escaping (NativeToWeb) async -> Void, store: ChatStore, onDevice: @escaping () -> Bool, prepare: @escaping (NoteID?, [String]) async -> AIPreparation, passages: @escaping ([ChatPassageRef]) async -> [AIContextNote] = { _ in [] }, now: @escaping () -> Date = Date.init, searches: @escaping () -> Bool = { false }, toolbox: @escaping () -> (any ChatToolbox)? = { nil }, log: AILog = AILog(file: nil), describe: @escaping () -> (name: String, model: String?, rates: AIRates?) = { ("", nil, nil) }) {
         self.provider = provider
         self.send = send
         self.store = store
         self.onDevice = onDevice
         self.prepare = prepare
+        self.passages = passages
         self.now = now
         self.searches = searches
         makeToolbox = toolbox
@@ -91,6 +94,7 @@ import Foundation
         case .refused(let reason): return await done(turn.chat, .failed(reason), nil)
         case .ready(let notes): context = notes
         }
+        context += await passages(turn.passages ?? [])
         if let note = turn.note, !turn.text.isEmpty { context.append(AIContextNote(title: note.relativePath, text: turn.text, note: note)) }
         let notes = context.compactMap(\.note).map(\.relativePath)
         if let reason = await provider.availability() { return await done(turn.chat, .failed(reason.sentence), nil) }

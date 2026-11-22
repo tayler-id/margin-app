@@ -169,8 +169,8 @@ final class SectionStoreTests: XCTestCase {
     func testAHeadingOutweighsAWordThreeTimesInAParagraph() async throws {
         let hits = try await rankedStore().search("decking")
         XCTAssertEqual(hits, [
-            SectionStore.Hit(note: "Log.md", heading: "Decking", text: "## Decking\n\nBoards came on Tuesday."),
-            SectionStore.Hit(note: "Diary.md", heading: nil, text: "Decking, decking and more decking talk today."),
+            SectionStore.Hit(note: "Log.md", heading: "Decking", text: "## Decking\n\nBoards came on Tuesday.", hash: "38f5e2915ba95aab27bdc793522f3600aa4dcd034cf43306057517d04b6ac0da"),
+            SectionStore.Hit(note: "Diary.md", heading: nil, text: "Decking, decking and more decking talk today.", hash: "972567284273f015a9cb9ddaac78126439cde0eacfa00b013ec82e831a1eb665"),
         ])
     }
 
@@ -201,7 +201,7 @@ final class SectionStoreTests: XCTestCase {
         let texts = ["Pier.md": "---\ntags: [survey]\n---\n# Pier\n\nForty metres of new decking.\n", "Harbour.md": "Decking talk at the harbour, decking and decking.\n"]
         await store.fill(texts.keys.sorted().map(NoteID.init(relativePath:)), rules: AIWorkspace()) { texts[$0.relativePath] }
         let hits = await store.search("survey decking")
-        XCTAssertEqual(hits.first, SectionStore.Hit(note: "Pier.md", heading: "Pier", text: "# Pier\n\nForty metres of new decking."))
+        XCTAssertEqual(hits.first, SectionStore.Hit(note: "Pier.md", heading: "Pier", text: "# Pier\n\nForty metres of new decking.", hash: "5fe51090806c6e0a3f44199cb137bc72be1890b05e41e5a71c4b06f139b2dc46"))
     }
 
     func testAHeadingAboveASectionFindsIt() async throws {
@@ -209,7 +209,7 @@ final class SectionStoreTests: XCTestCase {
         let texts = ["Plan.md": "# Plan\n\n## Pricing\n\n### Tiers\n\nNine and nineteen.\n", "Other.md": "Nothing here.\n"]
         await store.fill(texts.keys.sorted().map(NoteID.init(relativePath:)), rules: AIWorkspace()) { texts[$0.relativePath] }
         let hits = await store.search("pricing nineteen")
-        XCTAssertEqual(hits.first, SectionStore.Hit(note: "Plan.md", heading: "Tiers", text: "### Tiers\n\nNine and nineteen."))
+        XCTAssertEqual(hits.first, SectionStore.Hit(note: "Plan.md", heading: "Tiers", text: "### Tiers\n\nNine and nineteen.", hash: "4b42dd889ac209f052b54d32b3657255c2c3b25c4ac40c28c0fd87e9d2f18abe"))
     }
 
     /// The note is not the open one, which a question reads as it is now anyway.

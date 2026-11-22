@@ -1,0 +1,104 @@
+import XCTest
+@testable import Margin
+
+/// M50.7: Chat's All notes row finds passages for each question across the folder.
+@MainActor
+final class AllNotesChatTests: XCTestCase {
+    private var base: URL!
+    private var root: URL { base.appendingPathComponent("Notes") }
+    private let storage = MemorySettings()
+    private let pier = NoteID(relativePath: "Pier.md")
+    private static let pierSection = "# Pier\n\nThe north pier is 212 metres long."
+    private static let pierHash = "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11"
+
+    override func setUp() async throws {
+        base = FileManager.default.temporaryDirectory.appendingPathComponent("AllNotesChatTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() async throws {
+        try? FileManager.default.removeItem(at: base)
+    }
+
+    private func write(_ path: String, _ text: String) throws {
+        try Data(text.utf8).write(to: root.appendingPathComponent(path))
+    }
+
+    private func model(_ choice: AIChoice = .onDevice) async throws -> AppModel {
+        AppSettings(defaults: storage).aiChoice = choice
+        let model = AppModel(editor: FakeEditor(), settings: AppSettings(defaults: storage))
+        model.startDownload = { _ in }
+        model.snapshotsBase = base.appendingPathComponent("snapshots")
+        model.backupsBase = base.appendingPathComponent("backups")
+        model.retrievalFolder = base.appendingPathComponent("Retrieval")
+        try await model.choose(root, remember: false)
+        await model.stopWatching()
+        await model.sectionBuild?.value
+        return model
+    }
+
+    private func harbourAndPier() throws {
+        try write("Pier.md", "# Pier\n\nThe north pier is 212 metres long.\n")
+        try write("Harbour.md", "# Harbour\n\nBoats moor by the pier.\n")
+    }
+
+    func testAllNotesFindsAPassageANoteWithEachsHashAndWords() async throws {
+        try harbourAndPier()
+        let model = try await model()
+        let found = await model.chatFind("How long is the pier?", earlier: [])
+        XCTAssertEqual(found, [
+            ChatPassage(note: "Pier.md", heading: "Pier", hash: Self.pierHash, words: 9),
+            ChatPassage(note: "Harbour.md", heading: "Harbour", hash: "92c411a317272a4cede969cc1f395c19f64cb2f83225f9a27ef58fbff60d6741", words: 7),
+        ])
+    }
+
+    /// "And when was it built?" holds no word a note holds, and the question before it names the pier.
+    func testAFollowUpSearchesWithTheLastQuestionsFirst() async throws {
+        try harbourAndPier()
+        let model = try await model()
+        let alone = await model.chatFind("And when was it built?", earlier: [])
+        XCTAssertEqual(alone, [])
+        let followed = await model.chatFind("And when was it built?", earlier: ["Where do the boats go?", "Tell me about the north pier."])
+        XCTAssertEqual(followed.first?.note, "Pier.md")
+    }
+
+    func testOnlyTheLastTwoQuestionsComeAlong() async throws {
+        try harbourAndPier()
+        let model = try await model()
+        let found = await model.chatFind("And when was it built?", earlier: ["Tell me about the north pier.", "Which kitchen?", "Which garden?"])
+        XCTAssertEqual(found, [])
+    }
+
+    func testOnThisMacThePassagesFillOneWindow() async throws {
+        let long = (1...3000).map { "pier\($0)" }.joined(separator: " ")
+        for name in ["Long1.md", "Long2.md", "Long3.md"] { try write(name, "pier \(long)\n") }
+        let model = try await model()
+        let found = await model.chatFind("pier", earlier: [])
+        XCTAssertEqual(found.reduce(0) { $0 + $1.words }, 1100)
+    }
+
+    func testAPassageGoesAsTheStoreHoldsIt() async throws {
+        try harbourAndPier()
+        let model = try await model()
+        let going = await model.chatPassages([ChatPassageRef(note: "Pier.md", hash: Self.pierHash, words: 9)])
+        XCTAssertEqual(going, [AIContextNote(title: "Pier.md › Pier", text: Self.pierSection, note: pier)])
+    }
+
+    func testAPassageCutToItsWordsGoesCut() async throws {
+        try harbourAndPier()
+        let model = try await model()
+        let going = await model.chatPassages([ChatPassageRef(note: "Pier.md", hash: Self.pierHash, words: 4)])
+        XCTAssertEqual(going.map(\.text), ["# Pier\n\nThe north"])
+    }
+
+    /// The page names passages, and native reads each again, so a changed section or a note kept out since sends nothing.
+    func testAPassageWhoseSectionChangedOrWhoseNoteIsKeptOutGoesNot() async throws {
+        try harbourAndPier()
+        let model = try await model()
+        let stale = await model.chatPassages([ChatPassageRef(note: "Pier.md", hash: String(repeating: "0", count: 64), words: 9)])
+        XCTAssertEqual(stale, [])
+        try write("Pier.md", "---\nai: false\n---\n# Pier\n\nThe north pier is 212 metres long.\n")
+        let kept = await model.chatPassages([ChatPassageRef(note: "Pier.md", hash: Self.pierHash, words: 9)])
+        XCTAssertEqual(kept, [])
+    }
+}

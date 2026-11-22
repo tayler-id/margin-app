@@ -400,3 +400,44 @@ test("Save as Note says why when native could not save it", async ({ page }) => 
   await pane(page).getByRole("button", { name: "Save as Note" }).click();
   await expect(pane(page).locator(".chat-line")).toHaveText("This chat has no turns to save yet.");
 });
+
+// M50.7: All notes finds passages for each question, listed before Send.
+
+const found = {
+  passages: [
+    { note: "Pier.md", heading: "Pier", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 },
+    { note: "Harbour.md", hash: "92c411a317272a4cede969cc1f395c19f64cb2f83225f9a27ef58fbff60d6741", words: 7 },
+  ],
+};
+
+test("All notes finds passages for the question, each a row Remove takes off, and the turn sends the rest", async ({ page }) => {
+  await open(page, { noteIds: listed, chatFound: found });
+  await field(page).pressSequentially("@");
+  await expect(choices(page).first()).toHaveText("All notes");
+  await page.keyboard.press("Enter");
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove", "All notesFinds passages for each questionRemove"]);
+  await field(page).pressSequentially("How long is the pier?");
+  await page.keyboard.press("Enter");
+  await expect(pane(page).locator(".chat-asking-text")).toHaveText("2 passages from your notes go along, 16 words. Nothing leaves this Mac.");
+  const finds = (await sent(page)).filter((message) => (message as { type: string }).type === "chatFind");
+  expect(finds).toEqual([{ type: "chatFind", chat: (finds[0] as { chat: string }).chat, question: "How long is the pier?" }]);
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove", "All notesFinds passages for each questionRemove", "Pier.md › Pier9 wordsRemove", "Harbour.md7 wordsRemove"]);
+  await pane(page).getByRole("button", { name: "Remove Harbour.md" }).click();
+  await expect(pane(page).locator(".chat-asking-text")).toHaveText("1 passage from your notes goes along, 9 words. Nothing leaves this Mac.");
+  expect(await chatSends(page)).toEqual([]);
+  await pane(page).getByRole("button", { name: "Send", exact: true }).click();
+  const [turn] = await chatSends(page);
+  expect(turn).toEqual({ type: "chatSend", chat: turn?.chat, note: "Pier.md", text: note.replace(/<!-- margin:protect -->.*<!-- \/margin:protect -->/, "(protected)"), question: "How long is the pier?", passages: [{ note: "Pier.md", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 }] });
+  await expect(going(page)).toHaveText(["Pier.md12 wordsRemove", "All notesFinds passages for each questionRemove"]);
+});
+
+test("with Claude, the line names the passages All notes found and counts their words with the note", async ({ page }) => {
+  await open(page, { noteIds: listed, chatFound: found, aiPrepared: { context: [] } }, true);
+  await field(page).pressSequentially("@all");
+  await page.keyboard.press("Enter");
+  await field(page).pressSequentially("How long is the pier?");
+  await page.keyboard.press("Enter");
+  await expect(pane(page).locator(".chat-asking-text")).toHaveText("Claude gets this note, Pier.md › Pier, and Harbour.md, 28 words, an estimated cost of under $0.01, before thinking.");
+  expect(await chatSends(page)).toEqual([]);
+});
+

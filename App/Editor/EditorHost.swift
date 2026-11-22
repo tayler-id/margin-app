@@ -141,6 +141,7 @@ final class EditorContainerView: NSView {
     var onChatOpen: ((String) -> ChatOpened)?
     /// What each note or folder `@` picked would send, as the folder's rules let it (M41.4).
     var onChatAdd: ((ChatAdd) async -> ChatAdded)?
+    var onChatFind: ((ChatFind) async -> ChatFound)?
     var onChatSave: ((String) async -> ChatSaved)?
     var onRecognizeText: ((RecognizeTextRequest) async -> TextRecognized)?
     var onImageToDescribe: ((ImageRequest) async -> ImageToDescribe)?
@@ -348,6 +349,9 @@ final class EditorContainerView: NSView {
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .chatAdd(let add):
                 let reply = await onChatAdd?(add) ?? ChatAdded(rows: [])
+                return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
+            case .chatFind(let find):
+                let reply = await onChatFind?(find) ?? ChatFound(passages: [])
                 return (try JSONSerialization.jsonObject(with: JSONEncoder().encode(reply)), nil)
             case .chatSave(let save):
                 let reply = await onChatSave?(save.chat) ?? ChatSaved(problem: "Margin could not save that chat.")

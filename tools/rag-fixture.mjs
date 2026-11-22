@@ -292,7 +292,10 @@ for (const fact of facts) {
       relevant = facts.filter((each) => each.tags.includes(fact.tags[1]) && each.folder === fact.folder).map(path);
       heading = undefined;
     }
-    questions.push({ id: `q${questions.length + 1}`, type, question, relevant: [...new Set(relevant)].sort(), ...(heading === undefined ? {} : { heading }) });
+    // M50.7: the sentence that answers a question one note answers, which an answer would quote.
+    const source = label.answer === undefined ? fact : facts.find((each) => path(each) === label.answer);
+    const answer = relevant.length === 1 && heading !== undefined && source !== undefined ? source.text.split(/(?<=\.)\s/)[0] : undefined;
+    questions.push({ id: `q${questions.length + 1}`, type, question, relevant: [...new Set(relevant)].sort(), ...(heading === undefined ? {} : { heading }), ...(answer === undefined ? {} : { answer }) });
   }
 }
 for (const item of excluded) questions.push({ id: `q${questions.length + 1}`, type: "excluded", question: item.question, relevant: [] });

@@ -1385,8 +1385,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         let words = settings.aiChoice == .claude || settings.aiChoice.hosted != nil ? 6000 : 1100
         let context = workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? []
         if let sectionStore {
-            let passages = await askedSections(question, in: sectionStore, workspace: workspace, room: words, store: store)
-            return AskNotes(passages: passages, context: AIPreparation.ready(context).reply.context)
+            let found = await retrieved(question, in: sectionStore, workspace: workspace, room: words, store: store)
+            return AskNotes(passages: found.map(\.passage), context: AIPreparation.ready(context).reply.context)
         }
         let terms = AskPassages.terms(of: question)
         var hits: [NoteID: Int] = [:]
@@ -1412,7 +1412,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// M50.4 to M50.6: the fused search over the section store, Find by meaning when it is on, and
     /// the notes' titles. The open note goes in as it is now, since a question can follow typing
     /// before any file event does.
-    private func askedSections(_ question: String, in sections: SectionStore, workspace: AIWorkspace, room: Int, store: NoteStore) async -> [AskPassage] {
+    private func retrieved(_ question: String, in sections: SectionStore, workspace: AIWorkspace, room: Int, store: NoteStore) async -> [NotesRetrieval.Found] {
         await sectionBuild?.value
         if let open = openNote, let note = try? await store.peek(open) { await sections.update(open, text: note.text, rules: workspace) }
         let sources = NotesRetrieval.Sources(sections: sections, semantic: settings.semanticSearch ? semantic : nil, notes: notes.filter { !$0.isPlaceholder }.map(\.id))
@@ -1457,6 +1457,38 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             context = workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? []
         }
         return .ready(context + (await chatAdditions(adds).notes))
+    }
+
+    /// The words a turn may send: a hosted model reads as much as Claude, and the on-device model one small window.
+    private var askRoom: Int {
+        settings.aiChoice == .claude || settings.aiChoice.hosted != nil ? 6000 : 1100
+    }
+
+    /// Chat's All notes row (M50.7): the passages this question would send, searched with the last
+    /// two questions before it, packed to the provider's room.
+    func chatFind(_ question: String, earlier: [String]) async -> [ChatPassage] {
+        guard let folder, let store, let sectionStore else { return [] }
+        await flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        let found = await retrieved(NotesRetrieval.query(question, earlier: earlier), in: sectionStore, workspace: workspace, room: askRoom, store: store)
+        return found.map { ChatPassage(note: $0.id.relativePath, heading: $0.heading, hash: $0.hash, words: $0.text.split(whereSeparator: \.isWhitespace).count) }
+    }
+
+    /// The passages a turn names, each read again from the section store by its hash and cut to its
+    /// words, from notes the folder's rules let through as their text is now. A section that changed
+    /// since the list showed it sends nothing.
+    func chatPassages(_ refs: [ChatPassageRef]) async -> [AIContextNote] {
+        guard let folder, let store, let sectionStore, !refs.isEmpty else { return [] }
+        await flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        var going: [AIContextNote] = []
+        for ref in refs {
+            let id = NoteID(relativePath: ref.note)
+            guard let note = try? await store.peek(id), workspace.refusal(note: id, text: note.text) == nil,
+                  let section = await sectionStore.sections(of: id).first(where: { $0.hash == ref.hash }) else { continue }
+            going.append(AIContextNote(title: section.heading.map { "\(ref.note) › \($0)" } ?? ref.note, text: AskPassages.firstWords(of: section.text, max(1, ref.words)), note: id))
+        }
+        return going
     }
 
     /// The kinds of file Recognize Text reads, by extension.

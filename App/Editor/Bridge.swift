@@ -838,6 +838,36 @@ struct ChatSend: Codable, Equatable, Sendable {
     var adds: [String]? = nil
     /// Chat's Web Search switch was on, which counts only with Claude (M41.20).
     var webSearch: Bool? = nil
+    /// The passages All notes found that the list still held at Send, which native reads again (M50.7).
+    var passages: [ChatPassageRef]? = nil
+}
+
+/// Chat's All notes row asks what this question would send (M50.7).
+struct ChatFind: Codable, Equatable, Sendable {
+    var chat: String
+    var question: String
+}
+
+/// A passage All notes would send: its note, its heading, the hash of its section in the section
+/// store, and the words that go, which the provider's budget may cut short of the section.
+struct ChatPassage: Codable, Equatable, Sendable {
+    var note: String
+    var heading: String?
+    var hash: String
+    var words: Int
+}
+
+/// The reply to chatFind, best first.
+struct ChatFound: Codable, Equatable, Sendable {
+    var passages: [ChatPassage]
+}
+
+/// A passage a turn sends, named by its note, its section's hash and its words. Native reads the
+/// section again from the store and checks the note's rules, so the page decides nothing that leaves.
+struct ChatPassageRef: Codable, Equatable, Sendable {
+    var note: String
+    var hash: String
+    var words: Int
 }
 
 /// `@` in the chat field picked these notes or folders, a folder's path ending in a slash (M41.4).
@@ -1167,6 +1197,8 @@ enum WebToNative: Equatable, Sendable {
     case chatList
     case chatOpen(ChatOpen)
     case chatAdd(ChatAdd)
+    /// Chat's All notes row asks what a question would send (M50.7).
+    case chatFind(ChatFind)
     case chatSave(ChatSave)
     case recognizeText(RecognizeTextRequest)
     case imageToDescribe(ImageRequest)
@@ -1674,6 +1706,7 @@ extension WebToNative: Codable {
             self = .chatList
         case "chatOpen": self = .chatOpen(try decodeStrict(ChatOpen.self, from: decoder, envelope: ["type"]))
         case "chatAdd": self = .chatAdd(try decodeStrict(ChatAdd.self, from: decoder, envelope: ["type"]))
+        case "chatFind": self = .chatFind(try decodeStrict(ChatFind.self, from: decoder, envelope: ["type"]))
         case "chatSave": self = .chatSave(try decodeStrict(ChatSave.self, from: decoder, envelope: ["type"]))
         case "recognizeText": self = .recognizeText(try decodeStrict(RecognizeTextRequest.self, from: decoder, envelope: ["type"]))
         case "imageToDescribe": self = .imageToDescribe(try decodeStrict(ImageRequest.self, from: decoder, envelope: ["type"]))
@@ -1763,6 +1796,7 @@ extension WebToNative: Codable {
         case .chatList: "chatList"
         case .chatOpen: "chatOpen"
         case .chatAdd: "chatAdd"
+        case .chatFind: "chatFind"
         case .chatSave: "chatSave"
         case .recognizeText: "recognizeText"
         case .imageToDescribe: "imageToDescribe"
@@ -1831,6 +1865,7 @@ extension WebToNative: Codable {
         case .chatClose(let payload): try payload.encode(to: encoder)
         case .chatOpen(let payload): try payload.encode(to: encoder)
         case .chatAdd(let payload): try payload.encode(to: encoder)
+        case .chatFind(let payload): try payload.encode(to: encoder)
         case .chatSave(let payload): try payload.encode(to: encoder)
         case .recognizeText(let payload): try payload.encode(to: encoder)
         case .imageToDescribe(let payload), .describeImage(let payload): try payload.encode(to: encoder)

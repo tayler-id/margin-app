@@ -59,6 +59,8 @@ final class RagEvalTests: XCTestCase {
             var type: String
             var question: String
             var relevant: [String]
+            /// The sentence that answers it, which an answer would quote (M50.7).
+            var answer: String?
         }
         var canaries: [String]
         var questions: [Question]
@@ -77,11 +79,15 @@ final class RagEvalTests: XCTestCase {
         var ask: [(ranked: [String], relevant: Set<String>)] = []
         var meaning: [(ranked: [String], relevant: Set<String>)] = []
         var askLeaks = 0
+        var cited: [[String: Any]] = []
         var meaningLeaks = 0
         var types: [String: (ask: [(ranked: [String], relevant: Set<String>)], meaning: [(ranked: [String], relevant: Set<String>)])] = [:]
         for question in set.questions {
             let relevant = Set(question.relevant)
             let passages = await model.askNotes(question.question).passages
+            if let answer = question.answer {
+                cited.append(["id": question.id, "relevant": question.relevant, "answer": answer, "passages": passages.map { ["id": $0.id.relativePath, "heading": $0.heading ?? "", "text": $0.text] }])
+            }
             var seen = Set<String>()
             let askRanked = passages.map(\.id.relativePath).filter { seen.insert($0).inserted }
             askLeaks += RetrievalMetrics.leaks(passages.map(\.text), canaries: set.canaries)
@@ -122,6 +128,8 @@ final class RagEvalTests: XCTestCase {
             "meaning": ["recall5": meaningScores.recall5, "recall10": meaningScores.recall10, "recall20": meaningScores.recall20, "mrr": meaningScores.mrr, "ndcg10": meaningScores.ndcg10, "excluded": meaningLeaks],
         ]
         try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys]).write(to: out.appendingPathComponent("rag-eval.json"))
+        // The passages each answerable question would send, for the citation check `make rag-eval` runs next.
+        try JSONSerialization.data(withJSONObject: cited, options: [.prettyPrinted, .sortedKeys]).write(to: out.appendingPathComponent("rag-eval-passages.json"))
         print(report)
         XCTAssertEqual(askLeaks, 0, "text kept out of AI reached an Ask About Notes passage")
         XCTAssertEqual(meaningLeaks, 0, "a note kept out of AI showed in a meaning search")

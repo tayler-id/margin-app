@@ -87,10 +87,13 @@ AI_LIVE_SOURCES = App/AI/AIProvider.swift App/AI/AISplitter.swift App/AI/OnDevic
 rag-fixture: ## Writes the M50.2 question set's 300 notes and labeled questions into tools/rag-fixture from its seed
 	node tools/rag-fixture.mjs
 
-rag-eval: ## Runs the M50.2 question set over Ask About Notes' search and ? search on this Mac, and prints recall@5, @10 and @20, MRR, nDCG@10 and excluded text into build/rag-eval.txt
+rag-eval: ## Runs the M50.2 question set over Ask About Notes' search and ? search on this Mac, prints recall@5, @10 and @20, MRR, nDCG@10 and excluded text into build/rag-eval.txt, then checks each answer's citation against the passages that would go
 	mkdir -p build
 	TEST_RUNNER_RAG_EVAL=1 $(XCODEBUILD) -configuration Debug test -only-testing:AppTests/RagEvalTests/testTheQuestionSet $(TEST_LIMITS) > build/rag-eval.log 2>&1 || (tail -30 build/rag-eval.log; exit 1)
 	cat build/rag-eval.txt
+	rm -f build/rag-citations.txt
+	cd web && RAG_EVAL=1 npx vitest run src/ai/rag-citations.test.ts > ../build/rag-citations.log 2>&1 || (tail -30 ../build/rag-citations.log; exit 1)
+	cat build/rag-citations.txt
 
 ai-live: ## One real call to the on-device model, to Claude, OpenAI, Gemini or OpenRouter when its key's variable is set, such as OPENROUTER_API_KEY, which spends money, and to Ollama or LM Studio when one runs
 	mkdir -p build/ai-live

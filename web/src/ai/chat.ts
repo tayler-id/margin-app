@@ -1,4 +1,4 @@
-import type { AIContextRow, AIFinishRow, AIPage, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, ChatTurn, WebToNative } from "../bridge/protocol";
+import type { ChatPassage, AIContextRow, AIFinishRow, AIPage, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, ChatTurn, WebToNative } from "../bridge/protocol";
 import { plural } from "./across";
 import { type AnswerPart, type AskSource, readAnswer } from "./answer";
 import { withoutProtected } from "./protect";
@@ -122,6 +122,7 @@ export function atChoices(ids: readonly string[], query: string, taken: readonly
     for (let end = 1; end < parts.length; end += 1) folders.add(`${parts.slice(0, end).join("/")}/`);
   }
   const wanted = query.toLowerCase();
+  const all = !taken.includes(allNotes) && "all notes".startsWith(wanted) ? [allNotes] : [];
   const name = (path: string) => (path.endsWith("/") ? (path.slice(0, -1).split("/").pop() ?? "") : (path.split("/").pop() ?? "").replace(/\.[^.]+$/, "")).toLowerCase();
   const ranked = [...folders, ...ids].flatMap((path) => {
     if (taken.includes(path)) return [];
@@ -129,7 +130,7 @@ export function atChoices(ids: readonly string[], query: string, taken: readonly
     return path.toLowerCase().includes(wanted) ? [{ path, rank: 1 }] : [];
   });
   ranked.sort((a, b) => a.rank - b.rank || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return ranked.slice(0, 8).map(({ path }) => path);
+  return [...all, ...ranked.map(({ path }) => path)].slice(0, 8);
 }
 
 /** The field once the `@` word's note or folder joined the list. */
@@ -146,6 +147,7 @@ export function noteWords(text: string): number {
 
 /** What a row of the list says beside its name: why nothing goes, or the words that go and from how many notes. */
 export function additionDetail(row: ChatAddition): string {
+  if (row.path === allNotes) return "Finds passages for each question";
   if (row.problem !== undefined) return row.problem;
   const from = row.path.endsWith("/") ? ` from ${plural(row.notes, "note")}` : "";
   return `${plural(row.words, "word")}${from}${row.keptOut > 0 ? `, ${row.keptOut.toLocaleString("en-US")} kept out of AI` : ""}`;
@@ -154,6 +156,31 @@ export function additionDetail(row: ChatAddition): string {
 /** The list's rows as Claude's line names and counts them: each that sends a note. */
 export function additionRows(additions: readonly ChatAddition[]): AIContextRow[] {
   return additions.filter(({ notes }) => notes > 0).map(({ path, words }) => ({ title: path, words, bytes: 0 }));
+}
+
+/** The list's All notes row (M50.7). No note's path is one character with no extension, so it names no note. */
+export const allNotes = "*";
+
+/** What a choice of the `@` list shows. */
+export function choiceLabel(path: string): string {
+  return path === allNotes ? "All notes" : path;
+}
+
+/** A passage as the list and the line name it: its note, and its heading when it has one. */
+export function passageTitle({ note, heading }: ChatPassage): string {
+  return heading === undefined ? note : `${note} › ${heading}`;
+}
+
+/** The passages All notes found, as Claude's line names and counts them. */
+export function passageRows(passages: readonly ChatPassage[]): AIContextRow[] {
+  return passages.map((passage) => ({ title: passageTitle(passage), words: passage.words, bytes: 0 }));
+}
+
+/** On this Mac, what the line says goes along with a question All notes searched for. */
+export function passagesLine(passages: readonly ChatPassage[]): string {
+  if (passages.length === 0) return "All notes found no passage for this question, so it goes without one.";
+  const words = passages.reduce((sum, { words }) => sum + words, 0);
+  return `${plural(passages.length, "passage")} from your notes ${passages.length === 1 ? "goes" : "go"} along, ${words.toLocaleString("en-US")} words. Nothing leaves this Mac.`;
 }
 
 /** The message a turn sends, with the open note's protected passages as placeholders, or null for an empty question. */

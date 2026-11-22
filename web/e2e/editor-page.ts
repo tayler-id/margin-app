@@ -26,10 +26,10 @@ const types: Record<string, string> = {
  */
 export async function openEditorPage(
   page: Page,
-  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number; chatList?: unknown; chatOpened?: unknown; chatAdded?: Record<string, unknown>; peeks?: Record<string, string>; chatSaved?: unknown } = {},
+  options: { rejectSaves?: boolean; saveReplies?: unknown[]; holdSaves?: boolean; noteIds?: string[]; imageReplies?: unknown[]; imageDelayMs?: number; aiPrepared?: unknown; schemaReply?: unknown; headingReplies?: unknown[]; headingDelayMs?: number; clipboard?: string; clipboardDelayMs?: number; renameNotes?: { id: string; text: string }[]; renameDelayMs?: number; chatList?: unknown; chatOpened?: unknown; chatAdded?: Record<string, unknown>; chatFound?: unknown; peeks?: Record<string, string>; chatSaved?: unknown } = {},
 ): Promise<void> {
   await page.addInitScript(
-    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs, chatList, chatOpened, chatAdded, peeks, chatSaved }) => {
+    ({ rejectSaves, saveReplies, holdSaves, noteIds, imageReplies, imageDelayMs, aiPrepared, schemaReply, headingReplies, headingDelayMs, clipboard, clipboardDelayMs, renameNotes, renameDelayMs, chatList, chatOpened, chatAdded, chatFound, peeks, chatSaved }) => {
       const sent: unknown[] = [];
       const planned: unknown[] = [];
       const postMessage = (message: { type: string }) => {
@@ -49,6 +49,8 @@ export async function openEditorPage(
           return Promise.resolve(text === undefined ? { problem: `Margin could not read ${id}.` } : { text });
         }
         // Native's row for each path `@` picked, from `chatAdded` by path.
+        // M50.7: the passages All notes finds for a question.
+        if (message.type === "chatFind") return Promise.resolve(chatFound);
         if (message.type === "chatAdd") {
           const { paths } = message as unknown as { paths: string[] };
           return Promise.resolve({ rows: paths.map((path) => chatAdded[path] ?? { path, words: 0, notes: 0, keptOut: 0, problem: "Margin has no such note." }) });
@@ -100,6 +102,7 @@ export async function openEditorPage(
       chatList: options.chatList ?? { chats: [] },
       chatOpened: options.chatOpened ?? { turns: [] },
       chatAdded: options.chatAdded ?? {},
+      chatFound: options.chatFound ?? { passages: [] },
       peeks: options.peeks ?? {},
       chatSaved: options.chatSaved ?? { title: "Untitled" },
     },

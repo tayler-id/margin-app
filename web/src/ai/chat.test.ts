@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { additionDetail, additionRows, answerParts, asked, atChoices, atWord, chatAsking, finished, held, newChat, noteWords, opened, outgoing, placeChange, received, released, turnSources, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, allNotes, answerParts, asked, atChoices, atWord, chatAsking, choiceLabel, finished, held, newChat, noteWords, opened, outgoing, passageRows, passagesLine, placeChange, received, released, turnSources, withdrawn, withoutAt } from "./chat";
 
 const id = "6F1C2A8E-0B5B-4C55-9A3E-7D2C1B0A9F11";
 
@@ -187,3 +187,42 @@ test("a finished answer keeps the notes native says went with it", () => {
   const view = finished(received(asked(newChat(id), "How long?"), "Forty metres."), { kind: "done" }, undefined, ["Pier.md"]);
   expect(view.turns).toEqual([{ role: "user", text: "How long?" }, { role: "assistant", text: "Forty metres.", notes: ["Pier.md"] }]);
 });
+
+// M50.7: Chat's All notes row.
+const passages = [
+  { note: "Pier.md", heading: "Pier", hash: "a538a10fe2b4d57613d631cd29e7f278a0c4389541d1e508afe29a8a1177ab11", words: 9 },
+  { note: "Harbour.md", hash: "92c411a317272a4cede969cc1f395c19f64cb2f83225f9a27ef58fbff60d6741", words: 7 },
+];
+
+test("@ offers All notes first while what follows it could start those words, and once only", () => {
+  expect(atChoices(["Pier.md", "Harbour/Tides.md"], "", [])).toEqual([allNotes, "Harbour/", "Harbour/Tides.md", "Pier.md"]);
+  expect(atChoices(["Pier.md", "Harbour/Tides.md"], "all n", [])).toEqual([allNotes]);
+  expect(atChoices(["Pier.md", "Harbour/Tides.md"], "har", [])).toEqual(["Harbour/", "Harbour/Tides.md"]);
+  expect(atChoices(["Pier.md"], "", [allNotes])).toEqual(["Pier.md"]);
+  expect(choiceLabel(allNotes)).toBe("All notes");
+  expect(choiceLabel("Harbour/")).toBe("Harbour/");
+});
+
+test("the All notes row says what it does, and adds no note of its own to the line's count", () => {
+  const row = { path: allNotes, words: 0, notes: 0, keptOut: 0 };
+  expect(additionDetail(row)).toBe("Finds passages for each question");
+  expect(additionRows([row])).toEqual([]);
+});
+
+test("each passage is a row the line counts, named by its note and heading", () => {
+  expect(passageRows(passages)).toEqual([
+    { title: "Pier.md › Pier", words: 9, bytes: 0 },
+    { title: "Harbour.md", words: 7, bytes: 0 },
+  ]);
+});
+
+test("on this Mac the line counts the passages and their words", () => {
+  expect(passagesLine(passages)).toBe("2 passages from your notes go along, 16 words. Nothing leaves this Mac.");
+  expect(passagesLine(passages.slice(0, 1))).toBe("1 passage from your notes goes along, 9 words. Nothing leaves this Mac.");
+  expect(passagesLine([])).toBe("All notes found no passage for this question, so it goes without one.");
+});
+
+test("with Claude the line names each passage and counts its words", () => {
+  expect(chatAsking(newChat("c"), "", "", passageRows(passages), "under $0.01")).toBe("Claude gets Pier.md › Pier and Harbour.md, 16 words, an estimated cost of under $0.01, before thinking.");
+});
+

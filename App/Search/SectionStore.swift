@@ -22,6 +22,8 @@ actor SectionStore {
         let note: String
         let heading: String?
         let text: String
+        /// The section's hash, which names it when a chat sends it (M50.7).
+        let hash: String
     }
 
     struct Failure: Error, CustomStringConvertible {
@@ -317,8 +319,8 @@ actor SectionStore {
         let match = terms.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: " OR ")
         var found: [Hit] = []
         let weights = Self.weights
-        query("SELECT s.note, s.heading, s.body FROM sections_fts JOIN sections s ON s.id = sections_fts.rowid WHERE sections_fts MATCH ? ORDER BY bm25(sections_fts, \(weights.title), \(weights.heading), \(weights.labels), \(weights.body)), s.note, s.ordinal LIMIT \(limit)", [match]) { statement in
-            found.append(Hit(note: Self.text(statement, 0) ?? "", heading: Self.text(statement, 1), text: Self.text(statement, 2) ?? ""))
+        query("SELECT s.note, s.heading, s.body, s.hash FROM sections_fts JOIN sections s ON s.id = sections_fts.rowid WHERE sections_fts MATCH ? ORDER BY bm25(sections_fts, \(weights.title), \(weights.heading), \(weights.labels), \(weights.body)), s.note, s.ordinal LIMIT \(limit)", [match]) { statement in
+            found.append(Hit(note: Self.text(statement, 0) ?? "", heading: Self.text(statement, 1), text: Self.text(statement, 2) ?? "", hash: Self.text(statement, 3) ?? ""))
         }
         return found
     }

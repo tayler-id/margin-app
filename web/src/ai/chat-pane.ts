@@ -1,7 +1,7 @@
 import type { AIClaudeState, AIContextRow, AIFinishRow, AIPage, AIPrepared, ChatAddition, ChatCallRow, ChatSearchRow, ChatToolRow, WebToNative } from "../bridge/protocol";
-import { decodeChatAdded, decodeChatList, decodeChatOpened, decodeChatSaved, decodeNoteListResult, type ChatTurn } from "../bridge/protocol";
+import { type ChatPassage, decodeChatAdded, decodeChatFound, decodeChatList, decodeChatOpened, decodeChatSaved, decodeNoteListResult, type ChatTurn } from "../bridge/protocol";
 import { plural } from "./across";
-import { additionDetail, additionRows, answerParts, asked, atChoices, atWord, called, chatAsking, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, placeChange, received, released, searched, toolsListed, turnSources, withdrawn, withoutAt } from "./chat";
+import { additionDetail, additionRows, allNotes, answerParts, asked, atChoices, atWord, called, chatAsking, choiceLabel, type ChatPart, type ChatView, finished, held, newChat, noteWords, opened, outgoing, passageRows, passagesLine, passageTitle, placeChange, received, released, searched, toolsListed, turnSources, withdrawn, withoutAt } from "./chat";
 
 // M41.3: the chat pane beside the editor (SPEC "Chat"). Answers are drawn as text, never as markup,
 // with their citations as links and their suggested changes as blocks with Apply (M41.5).
@@ -52,6 +52,10 @@ export class ChatPane {
   private readonly choices = document.createElement("div");
   /** The notes and folders `@` added to this chat, as native last counted them. */
   private additions: ChatAddition[] = [];
+  /** The passages All notes found for the question that waits, each a row Remove takes off (M50.7). */
+  private passages: ChatPassage[] = [];
+  /** The line for the question that waits, worked out again when a passage leaves the list. */
+  private line_: (() => string | null) | null = null;
   /** The open note the list's Remove took off. It stays home until another note opens or a chat starts. */
   private kept: string | null = null;
   /** The `@` word being completed, the notes and folders it may become, and the one Return picks. */
@@ -190,6 +194,8 @@ export class ChatPane {
     void this.host.post({ type: "chatClose", chat: this.view.id });
     this.pending = null;
     this.additions = [];
+    this.passages = [];
+    this.line_ = null;
     this.kept = null;
     this.closeChoices();
     this.view = newChat(chatId());
@@ -202,46 +208,86 @@ export class ChatPane {
     if (this.view.asked !== null) return;
     const open = this.host.note();
     const id = this.kept === open.id ? "" : open.id;
-    const built = outgoing(this.view.id, id, open.text, this.field.value, this.additions.map(({ path }) => path));
+    const everywhere = this.additions.some(({ path }) => path === allNotes);
+    const built = outgoing(this.view.id, id, open.text, this.field.value, this.additions.map(({ path }) => path).filter((path) => path !== allNotes));
     if (!built) return;
     this.field.value = "";
     const claude = this.host.claude();
     const searches = this.searching && claude !== undefined;
     const message = searches ? { ...built, webSearch: true } : built;
+    if (everywhere) {
+      // M50.7: native finds what the question would send, and the list shows it before anything goes.
+      this.view = held(this.view, message.question, null);
+      this.render();
+      const found = decodeChatFound(await this.host.post({ type: "chatFind", chat: message.chat, question: message.question }));
+      if (this.view.id !== message.chat || this.view.asked !== message.question) return;
+      this.passages = found;
+    }
     if (claude) {
       // Before Claude gets the note, the user sees what goes and what it costs, as with every run.
       this.view = held(this.view, message.question, null);
       this.render();
       const { context: rules, refusal } = await this.host.prepare();
       if (this.view.id !== message.chat || this.view.asked !== message.question) return;
-      const context = [...rules, ...additionRows(this.additions)];
-      const sentence = refusal === undefined ? chatAsking(this.view, id, message.text, context, this.host.estimate([message.text, ...this.view.turns.map((turn) => turn.text)].join("\n"), message.question, context, claude, 1, searches ? 5 : 0), claude.provider, searches) : null;
-      if (sentence !== null) {
-        this.pending = message;
-        this.view = held(this.view, message.question, sentence);
-        this.render();
-        return;
+      if (refusal === undefined) {
+        this.line_ = () => {
+          const context = [...rules, ...additionRows(this.additions), ...passageRows(this.passages)];
+          return chatAsking(this.view, id, message.text, context, this.host.estimate([message.text, ...this.view.turns.map((turn) => turn.text)].join("\n"), message.question, context, claude, 1, searches ? 5 : 0), claude.provider, searches);
+        };
+        const sentence = this.line_();
+        if (sentence !== null) {
+          this.pending = message;
+          this.view = held(this.view, message.question, sentence);
+          this.render();
+          return;
+        }
       }
+    } else if (everywhere) {
+      this.line_ = () => passagesLine(this.passages);
+      this.pending = message;
+      this.view = held(this.view, message.question, this.line_());
+      this.render();
+      return;
     }
+    const going = this.withPassages(message);
     this.view = asked(this.view, message.question);
     this.render();
-    void this.host.post(message);
+    void this.host.post(going);
+  }
+
+  /** The turn with the passages the list still holds, which native reads again before any goes. */
+  private withPassages(message: Extract<WebToNative, { type: "chatSend" }>): Extract<WebToNative, { type: "chatSend" }> {
+    const passages = this.passages.map(({ note, hash, words }) => ({ note, hash, words }));
+    this.passages = [];
+    this.line_ = null;
+    return passages.length === 0 ? message : { ...message, passages };
+  }
+
+  /** A passage left the list while its question waits, so the line counts what goes now. */
+  private recount(): void {
+    const line = this.line_?.() ?? null;
+    if (this.pending === null || this.view.asked === null || line === null) return;
+    this.view = held(this.view, this.view.asked, line);
+    this.render();
   }
 
   private release(): void {
     const message = this.pending;
     if (message === null || message.chat !== this.view.id) return;
     this.pending = null;
+    const going = this.withPassages(message);
     this.view = released(this.view);
     this.render();
     this.field.focus();
-    void this.host.post(message);
+    void this.host.post(going);
   }
 
   private withdraw(): void {
     const message = this.pending;
     if (message === null) return;
     this.pending = null;
+    this.passages = [];
+    this.line_ = null;
     this.view = withdrawn(this.view);
     this.field.value = message.question;
     this.render();
@@ -389,6 +435,8 @@ export class ChatPane {
     const turns = decodeChatOpened(await this.host.post({ type: "chatOpen", chat: id }));
     this.pending = null;
     this.additions = [];
+    this.passages = [];
+    this.line_ = null;
     this.kept = null;
     this.closeChoices();
     this.view = opened(id, turns);
@@ -424,9 +472,16 @@ export class ChatPane {
       }));
     }
     for (const addition of this.additions) {
-      rows.push(this.goingRow(addition.path, additionDetail(addition), () => {
+      rows.push(this.goingRow(choiceLabel(addition.path), additionDetail(addition), () => {
         this.additions = this.additions.filter((each) => each !== addition);
         this.renderGoing();
+      }));
+    }
+    for (const passage of this.passages) {
+      rows.push(this.goingRow(passageTitle(passage), plural(passage.words, "word"), () => {
+        this.passages = this.passages.filter((each) => each !== passage);
+        this.renderGoing();
+        this.recount();
       }));
     }
     this.goingList.replaceChildren(...rows);
@@ -472,7 +527,7 @@ export class ChatPane {
         option.className = "chat-choice";
         option.setAttribute("role", "option");
         option.setAttribute("aria-selected", String(index === this.active));
-        option.textContent = path;
+        option.textContent = choiceLabel(path);
         // Pressing keeps the field focused, so the pick lands where the caret was.
         option.addEventListener("mousedown", (event) => {
           event.preventDefault();
@@ -499,6 +554,11 @@ export class ChatPane {
     this.field.value = withoutAt(this.field.value, at);
     this.field.setSelectionRange(at.start, at.start);
     this.closeChoices();
+    if (path === allNotes) {
+      // Native finds All notes' passages when a question is sent, so there is nothing to count yet.
+      this.additions = [...this.additions.filter((each) => each.path !== allNotes), { path: allNotes, words: 0, notes: 0, keptOut: 0 }];
+      return this.renderGoing();
+    }
     const chat = this.view.id;
     const rows = decodeChatAdded(await this.host.post({ type: "chatAdd", paths: [path] }));
     if (chat !== this.view.id) return;
