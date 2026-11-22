@@ -129,6 +129,8 @@ struct OpenDocument: Codable, Equatable, Sendable {
     /// Why the note is read-only, shown as a banner. Nil when it can be edited.
     var readOnly: String?
     var authorship: [AuthorshipSpan]?
+    /// The note's HTML blocks draw without their scripts, since one stopped the page answering (M38.F1).
+    var holdScripts: Bool?
 }
 
 struct ApplyExternalText: Codable, Equatable, Sendable {

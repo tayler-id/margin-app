@@ -864,7 +864,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             let terms = search.terms.filter { !$0.isPattern }.map(\.text)
             let authorship = await store.authorship(of: id)
             let heading = search.headingsOnly ? Self.heading(in: note.text, holding: search) : nil
-            let left = try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: (offset ?? heading).map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship)))
+            let left = try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, selection: (offset ?? heading).map { TextSelection(anchor: $0, head: $0) }, highlightTerms: terms.isEmpty ? nil : terms, readOnly: note.readOnlyReason, authorship: authorship, holdScripts: holdsScripts(id))))
             // Text typed after the second flush was still the note before's when the page took this one (M10-P2-2).
             if let previous, previous != id, let left, !(left is NSNull), let typed = try? decodeReply(FlushResult.self, from: left), typed.id == previous {
                 await writeLeft(typed, to: store)
@@ -2720,13 +2720,26 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     }
 
     /// Shows the open note again under a new opening, read from disk, after the page reloaded.
+    /// Notes whose HTML blocks draw without their scripts until Margin opens again (M38.F1).
+    private(set) var heldNotes: Set<NoteID> = []
+
+    /// The open note's HTML blocks draw without their scripts until Margin opens again, since one
+    /// stopped the page answering (M38.F1).
+    func holdScriptsOfOpenNote() {
+        if let openNote { heldNotes.insert(openNote) }
+    }
+
+    private func holdsScripts(_ id: NoteID) -> Bool? {
+        heldNotes.contains(id) ? true : nil
+    }
+
     func reopen() async {
         guard let id = openNote, let store else { return }
         do {
             let note = try await store.read(id)
             epoch += 1
             let authorship = await store.authorship(of: id)
-            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason, authorship: authorship)))
+            try await editor.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason, authorship: authorship, holdScripts: holdsScripts(id))))
             // A reloaded page starts in edit mode.
             if mode != .edit { _ = try? await editor.send(.setMode(SetMode(mode: mode))) }
             backlinksSent = nil

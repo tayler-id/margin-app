@@ -2058,6 +2058,23 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(pageMessages.last, .openDocument(OpenDocument(id: NoteID(relativePath: "A.md"), epoch: before + 1, text: "alpha on disk\n", profile: .all)))
     }
 
+    /// M38.F1: a note open when the page stopped answering opens with its HTML blocks held, on the
+    /// reload and every later time until Margin opens again, and another note opens as before.
+    func testANoteOpenWhenThePageHungOpensWithItsScriptsHeld() async throws {
+        await model.open(NoteID(relativePath: "A.md"))
+        model.holdScriptsOfOpenNote()
+        editor.sent = []
+        await model.reopen()
+        guard case .openDocument(let reopened) = pageMessages.last else { return XCTFail("no openDocument") }
+        XCTAssertEqual(reopened.holdScripts, true)
+        await model.open(NoteID(relativePath: "B.md"))
+        guard case .openDocument(let other) = pageMessages.last(where: { if case .openDocument = $0 { true } else { false } }) else { return XCTFail("no openDocument") }
+        XCTAssertNil(other.holdScripts)
+        await model.open(NoteID(relativePath: "A.md"))
+        guard case .openDocument(let again) = pageMessages.last(where: { if case .openDocument = $0 { true } else { false } }) else { return XCTFail("no openDocument") }
+        XCTAssertEqual(again.holdScripts, true)
+    }
+
     func testSettingTheModeTellsThePageAndAReloadedPageGetsItBack() async throws {
         await model.open(NoteID(relativePath: "A.md"))
         editor.sent = []

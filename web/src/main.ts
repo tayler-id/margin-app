@@ -117,7 +117,7 @@ import { createMarkdown } from "./flavors/profiles";
 import { BlockRenderer, blockLine, isBlockMark, reconcile } from "./preview/blocks";
 import { diagramFile } from "./preview/diagram-file";
 import { fillFromCache, highlightCode, renderMath, renderMermaid, trimCache } from "./preview/post-render";
-import { drawHTMLBlocks, listenToFrames, lookOf } from "./preview/html-blocks";
+import { drawHTMLBlocks, holdScripts, listenToFrames, lookOf } from "./preview/html-blocks";
 import { placeInSource, routePreviewClicks, taskToggle } from "./preview/clicks";
 import { editorLine, lineAt, offsetAt, previewAnchors, scrollEditorTo, ScrollSync } from "./preview/scroll-sync";
 import { tableDefinition } from "./schema/er";
@@ -1239,6 +1239,8 @@ connect((message: NativeToWeb) => {
       backlinks.clear();
       setWholeBase(message.id.toLowerCase().endsWith(".base"));
       fallbackProfile = message.profile;
+      // M38.F1: a note whose HTML block stopped the page answering draws its blocks without their scripts.
+      holdScripts(message.holdScripts === true, sanitize);
       activeProfile = profileOf(message.text, message.profile);
       activeDirection = directionOfNote(message.text);
       failedVersion = undefined;

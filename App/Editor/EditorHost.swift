@@ -245,6 +245,11 @@ final class EditorContainerView: UIView {}
     /// The plugins turned on for the notes folder, which margin-plugin:// serves and frames may load (M32.3).
     var pluginsOn: () -> Set<String> = { [] }
     private var reloading = false
+    /// Called when the page stopped answering, before its process is ended and the page loaded again (M38.F1).
+    var onHung: (() -> Void)?
+    /// Whether the watchdog asks the page for answers, such as while Margin's window shows.
+    var watching: () -> Bool = { true }
+    private var watchdog: PageWatchdog?
     private let page: URL = {
         var page = URLComponents()
         page.scheme = WebResource.scheme
@@ -253,8 +258,25 @@ final class EditorContainerView: UIView {}
         return page.url ?? URL(fileURLWithPath: "/")
     }()
 
+    /// The page stopped answering, such as under an HTML block whose script never yields (M38.F1). The
+    /// app is told first, so it can hold the open note's scripts, and then the page's process is ended,
+    /// which loads the page again through `webViewWebContentProcessDidTerminate`.
+    private func pageHung() {
+        log.error("the editor page stopped answering; ending its process")
+        onHung?()
+        #if os(macOS)
+        let pid = (webView.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value ?? 0
+        if webView.responds(to: NSSelectorFromString("_webProcessIdentifier")), pid > 0 {
+            kill(pid, SIGKILL)
+            return
+        }
+        #endif
+        webViewWebContentProcessDidTerminate(webView)
+    }
+
     /// The page is gone with its process, so it is not ready until it loads again and says so.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        watchdog?.reset()
         log.error("the editor's web content process died; reloading the page")
         onPageGone?()
         loadedBundleHash = nil
@@ -281,7 +303,7 @@ final class EditorContainerView: UIView {}
         }
     }
 
-    init(webRoot: URL, remoteImages: Bool = true) {
+    init(webRoot: URL, remoteImages: Bool = true, watch: PageWatchdog.Timing = .standard) {
         let configuration = WKWebViewConfiguration()
         scheme = AppSchemeHandler(root: webRoot)
         scheme.remoteImages = remoteImages
@@ -315,6 +337,14 @@ final class EditorContainerView: UIView {}
             webView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
         ])
         webView.load(URLRequest(url: page))
+        let watchdog = PageWatchdog(timing: watch, ping: { [weak self] in
+            _ = try? await self?.webView.callAsyncJavaScript("return 1", contentWorld: .page)
+        }, watching: { [weak self] in
+            guard let self, self.loadedBundleHash != nil else { return false }
+            return self.watching()
+        }, hung: { [weak self] in self?.pageHung() })
+        self.watchdog = watchdog
+        watchdog.start()
     }
 
     func reload(remoteImages: Bool) {

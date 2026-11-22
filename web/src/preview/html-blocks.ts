@@ -181,12 +181,46 @@ function swap(frame: HTMLIFrameElement): void {
   frame.classList.remove("behind");
 }
 
+let held = false;
+let clean: (html: string) => string = () => "";
+
+/**
+ * Whether the open note's blocks draw without their scripts, since one stopped the page answering
+ * (M38.F1), and the preview's sanitizer for their markup, which the page passes in so that this module,
+ * which the flavors load, needs no DOM.
+ */
+export function holdScripts(hold: boolean, sanitize: (html: string) => string): void {
+  held = hold;
+  clean = sanitize;
+}
+
+/** What a held block says, under its markup. */
+export const heldLine = "Margin stopped this note's HTML blocks from running, since one kept Margin from answering. They run again when Margin opens next.";
+
+/** A held block shows its markup as raw HTML shows, sanitized, with a line that says why, and no frame. */
+function drawHeld(block: HTMLElement): void {
+  for (const frame of block.querySelectorAll(":scope > iframe.html-frame")) frame.remove();
+  const source = block.dataset.html ?? "";
+  if (block.querySelector(":scope > .html-held")?.getAttribute("data-source") === source) return;
+  block.querySelector(":scope > .html-held")?.remove();
+  const shown = document.createElement("div");
+  shown.className = "html-held";
+  shown.setAttribute("data-source", source);
+  shown.innerHTML = clean(decodeURIComponent(source));
+  const line = document.createElement("p");
+  line.className = "html-held-line";
+  line.textContent = heldLine;
+  shown.append(line);
+  block.append(shown);
+}
+
 /**
  * Gives an HTML block a frame showing its text. A block whose text changed is drawn again in a frame
  * behind the one shown, `delayMs` after its last change, and the two swap once the new one has
  * drawn, so an edit neither flashes nor jumps.
  */
 export function drawHTMLBlock(block: HTMLElement, look: () => FrameLook, delayMs = 250): void {
+  if (held) return drawHeld(block);
   const source = block.dataset.html ?? "";
   const frames = [...block.querySelectorAll<HTMLIFrameElement>(":scope > iframe.html-frame")];
   const shown = frames.find((frame) => !frame.classList.contains("behind"));

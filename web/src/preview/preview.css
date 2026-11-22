@@ -600,8 +600,16 @@
   visibility: hidden;
 }
 
-.html-block:has(> iframe.html-frame) > pre {
+.html-block:has(> iframe.html-frame) > pre,
+.html-block:has(> .html-held) > pre {
   display: none;
+}
+
+/* M38.F1: a held block's line, in secondary text under its markup. */
+.html-held-line {
+  margin: 4px 0 0;
+  color: var(--secondary-label);
+  font-size: 0.857em;
 }
 
 .preview .html-block > pre {

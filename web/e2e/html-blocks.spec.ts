@@ -66,3 +66,27 @@ test("an edit to a block keeps the frame shown until the new one has drawn, then
   await expect(page.locator("article.preview iframe.html-frame")).toHaveCount(1);
   await expect(page.locator('article.preview iframe.html-frame[data-mark="first"]')).toHaveCount(0);
 });
+
+test("a block whose place becomes a callout or raw HTML takes its frame away (M38.F1)", async ({ page }) => {
+  for (const after of ["> [!NOTE]\n> hi\n", "<div>raw</div>\n"]) {
+    await open(page, fence('<p id="out">alive</p><script>setInterval(() => {}, 1000)</script>'));
+    await expect(frame(page).locator("#out")).toHaveText("alive");
+    await receive(page, { type: "applyExternalText", id: "Cards.md", text: after });
+    await expect(page.locator("article.preview iframe.html-frame")).toHaveCount(0);
+  }
+});
+
+test("a note whose blocks are held shows their markup and why, and runs no frame, in the preview and the editor (M38.F1)", async ({ page }) => {
+  await openEditorPage(page);
+  const text = "Intro.\n\n" + fence('<p id="out">waiting</p><script>document.getElementById("out").textContent = "ran"</script>');
+  await receive(page, { type: "openDocument", id: "Cards.md", epoch: 1, text, profile: "all", holdScripts: true });
+  await receive(page, { type: "setMode", mode: "split" });
+  const line = "Margin stopped this note's HTML blocks from running, since one kept Margin from answering. They run again when Margin opens next.";
+  await expect(page.locator("article.preview .html-held p#out")).toHaveText("waiting");
+  await expect(page.locator("article.preview .html-held-line")).toHaveText(line);
+  await expect(page.locator(".cm-editor .html-held-line")).toHaveText(line);
+  await expect(page.locator("iframe.html-frame")).toHaveCount(0);
+  // Another note opened without the hold runs its blocks.
+  await receive(page, { type: "openDocument", id: "Other.md", epoch: 2, text, profile: "all" });
+  await expect(page.frameLocator("article.preview iframe.html-frame:not(.behind)").locator("#out")).toHaveText("ran");
+});

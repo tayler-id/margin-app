@@ -304,6 +304,11 @@ export function reconcile(root: Element, blocks: readonly Block[], build: (html:
       // An HTML block's frame stays through the morph, so an edit draws it again behind the one shown (M38.2).
       const morphed = Idiomorph.morph(element, replacement, { morphStyle: "outerHTML", callbacks: { beforeNodeRemoved: keepsFrame } });
       if (!Array.isArray(morphed)) throw new Error("idiomorph deferred a morph without head handling");
+      // A frame kept through the morph goes when its place is no longer an HTML block, such as one turned into a callout (M38.F1).
+      for (const node of morphed) {
+        if (!(node instanceof Element)) continue;
+        for (const frame of node.querySelectorAll("iframe.html-frame")) if (!frame.parentElement?.matches(".html-block[data-html]")) frame.remove();
+      }
       sequence.push(old.mark, ...old.nodes.flatMap((node) => (node === element ? morphed : [node])));
       continue;
     }

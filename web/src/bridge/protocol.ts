@@ -293,6 +293,8 @@ export type NativeToWeb =
       /** Why the note is read-only, shown as a banner. Absent when it can be edited. */
       readOnly?: string;
       authorship?: AuthorshipSpan[];
+      /** The note's HTML blocks draw without their scripts, since one stopped the page answering (M38.F1). */
+      holdScripts?: boolean;
     }
   | { type: "applyExternalText"; id: NoteId; text: string }
   | { type: "flush" }
@@ -790,6 +792,7 @@ export function decodeNativeToWeb(json: unknown): NativeToWeb {
       if (r.has("highlightTerms")) decoded.highlightTerms = r.strings("highlightTerms");
       if (r.has("readOnly")) decoded.readOnly = r.string("readOnly");
       if (r.has("authorship")) decoded.authorship = r.objects("authorship", authorshipSpan);
+      if (r.has("holdScripts")) decoded.holdScripts = r.boolean("holdScripts");
       return r.done(decoded);
     }
     case "applyExternalText":

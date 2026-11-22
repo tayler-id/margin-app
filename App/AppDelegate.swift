@@ -323,6 +323,9 @@ import OSLog
             }
         }
         editor.onSave = { [model] save in await model.save(save) }
+        // M38.F1: an HTML block that stopped the page answering keeps its scripts held after the reload.
+        editor.onHung = { [model] in model.holdScriptsOfOpenNote() }
+        editor.watching = { [weak self] in self?.panel.isOpen ?? false }
         editor.onReloaded = { [weak self, model] in
             Task {
                 await model.sendSettings()
