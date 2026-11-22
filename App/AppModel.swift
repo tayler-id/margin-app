@@ -77,6 +77,19 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Saves the open note, opens the workspace's folder and the note last open there, and answers
     /// with why it did not (M34.3).
     func switchWorkspace(_ path: String) async -> String? {
+        // A switch asked for during another waits for it, so the one asked for last wins (M34.F1).
+        let previous = switching
+        let next = Task { @MainActor [weak self] () -> String? in
+            _ = await previous?.value
+            return await self?.switchNow(path)
+        }
+        switching = next
+        return await next.value
+    }
+
+    private var switching: Task<String?, Never>?
+
+    private func switchNow(_ path: String) async -> String? {
         let place = (path as NSString).abbreviatingWithTildeInPath
         guard let row = workspaceRows.first(where: { $0.path == path }) else { return "Margin has no workspace at \(place)." }
         if row.current { return nil }

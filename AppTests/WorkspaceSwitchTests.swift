@@ -114,6 +114,22 @@ final class WorkspaceSwitchTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: notes.path), "the switch did not make an empty folder in its place")
     }
 
+    /// M34.F1: a switch asked for while another is saving the open note waits for it, so two quick
+    /// presses end in the workspace pressed last.
+    func testASecondSwitchWaitsForTheFirstAndEndsLast() async throws {
+        let model = try await model()
+        var second: Task<String?, Never>?
+        editor.whileFlushing = { [self] in
+            second = Task { await model.switchWorkspace(self.path(self.work)) }
+        }
+        let first = await model.switchWorkspace(path(notes))
+        let then = await second?.value
+        await model.stopWatching()
+        XCTAssertEqual([first, then], [nil, nil])
+        XCTAssertEqual(model.folder.map(WorkspaceStore.path), path(work), "the workspace asked for last")
+        XCTAssertEqual(model.openNote, NoteID(relativePath: "D.md"))
+    }
+
     func testTheOpenWorkspaceSwitchesToNothing() async throws {
         let model = try await model()
         editor.sent = []

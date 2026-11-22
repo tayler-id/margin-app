@@ -70,6 +70,22 @@ final class WorkspaceStoreTests: XCTestCase {
         ])
     }
 
+    /// M34.F1: a file macOS will not let Margin read holds names, last notes and hotkeys, so the
+    /// session keeps its list in memory and writes nothing over it.
+    func testAFileThatCannotBeReadIsNeverWrittenOver() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let kept = Data(#"{"version":1,"workspaces":[{"name":"Personal","path":"/Users/someone/Notes"}]}"#.utf8)
+        try kept.write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path) }
+        let store = WorkspaceStore(file: file)
+        store.opened(folder("Work"))
+        XCTAssertEqual(store.workspaces.map(\.name), ["Work"], "the session still lists the folder it opened")
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        XCTAssertEqual(String(decoding: try Data(contentsOf: file), as: UTF8.self), String(decoding: kept, as: UTF8.self))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.appendingPathExtension("bad").path), "a file that reads is not set aside")
+    }
+
     func testAFileThatDoesNotReadIsMovedAsideAndTheListStartsEmpty() throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: file)

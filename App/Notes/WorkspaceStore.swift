@@ -36,16 +36,25 @@ struct WorkspaceRow: Equatable, Sendable {
 
     let file: URL?
     private var contents: Contents
+    /// Off when the file is there and macOS would not let Margin read it, so the list it holds is
+    /// never written over (M34.F1).
+    private var writes = true
 
     init(file: URL?) {
         self.file = file
-        contents = file.flatMap(Self.read) ?? Contents()
+        contents = Contents()
+        guard let file, FileManager.default.fileExists(atPath: file.path) else { return }
+        guard let data = try? Data(contentsOf: file) else {
+            writes = false
+            Logger(subsystem: "com.tayler.margin", category: "workspaces").error("could not read the workspaces file, so this run keeps its list in memory")
+            return
+        }
+        contents = Self.decode(data, from: file) ?? Contents()
     }
 
     /// A file that does not decode holds the user's names, so it moves to workspaces.json.bad and the
     /// next save cannot overwrite it.
-    private static func read(_ file: URL) -> Contents? {
-        guard let data = try? Data(contentsOf: file) else { return nil }
+    private static func decode(_ data: Data, from file: URL) -> Contents? {
         do {
             return try JSONDecoder().decode(Contents.self, from: data)
         } catch {
@@ -133,7 +142,7 @@ struct WorkspaceRow: Equatable, Sendable {
     }
 
     private func write() {
-        guard let file else { return }
+        guard let file, writes else { return }
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             let encoder = JSONEncoder()
