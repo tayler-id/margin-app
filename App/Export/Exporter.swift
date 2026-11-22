@@ -47,15 +47,8 @@ enum HTMLDocument {
     }
 }
 
-/// Letter pages for a note's PDF.
-enum PDFPages {
-    static let page = CGSize(width: 612, height: 792)
-    static let margin: CGFloat = 36
-    static var content: CGSize { content(margin: margin) }
-
-    /// The page's text area inside `margin` on every side (M24.332).
-    static func content(margin: CGFloat) -> CGSize { CGSize(width: page.width - 2 * margin, height: page.height - 2 * margin) }
-
+/// How a note's PDF is cut into pages and drawn, beside the page sizes in PDFPages.swift.
+extension PDFPages {
     /// Where each page starts and how tall its slice is, in points from the top. A page ends at
     /// the last block boundary in `breaks` that fits, unless that leaves it under a quarter full,
     /// so a block taller than a page is cut at the page's foot.

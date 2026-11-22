@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import CryptoKit
 import Foundation
 import UniformTypeIdentifiers
@@ -267,6 +269,7 @@ enum RepoOpening: Equatable, Sendable {
     case reveal
 }
 
+#if os(macOS)
 extension LaunchServices {
     static let system = LaunchServices(
         defaultApp: { NSWorkspace.shared.urlForApplication(toOpen: $0) },
@@ -274,6 +277,7 @@ extension LaunchServices {
         plainTextApp: { NSWorkspace.shared.urlForApplication(toOpen: .plainText) }
     )
 }
+#endif
 
 enum RepoOpen {
     /// Types whose app runs them when it opens them, besides apps and executables.

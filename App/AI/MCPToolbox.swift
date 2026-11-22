@@ -1,19 +1,5 @@
 import Foundation
 
-/// An MCP server the user added in Settings, by its name and command line (M41.21).
-struct MCPServerConfig: Codable, Equatable, Sendable {
-    var name: String
-    var command: String
-}
-
-/// The tools one chat may call, by the names the model calls them by.
-protocol ChatToolbox: Sendable {
-    /// Starts the servers the first time, and answers each tool with its row and its definition.
-    func tools() async -> [(row: ChatToolRow, tool: AITool)]
-    func call(_ name: String, argumentsJSON: String) async -> MCPCallResult
-    func stop() async
-}
-
 /// The user's MCP servers for one chat, started on its first turn and stopped when it closes. A
 /// server that will not start leaves the others working.
 actor MCPToolbox: ChatToolbox {

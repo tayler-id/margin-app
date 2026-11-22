@@ -1,5 +1,7 @@
 import Foundation
+#if os(macOS)
 import KeyboardShortcuts
+#endif
 
 /// Where settings live: UserDefaults for the app, memory for tests and runs with their own notes folder.
 protocol SettingsStorage: AnyObject {
@@ -293,7 +295,7 @@ final class MemorySettings: SettingsStorage {
 
     /// The editor and preview text size in points, 14 until the user changes it.
     var fontSize: Double {
-        get { defaults.object(forKey: "fontSize") as? Double ?? AppModel.defaultFontSize }
+        get { defaults.object(forKey: "fontSize") as? Double ?? Self.defaultFontSize }
         set { defaults.set(newValue, forKey: "fontSize") }
     }
 
@@ -380,6 +382,7 @@ final class MemorySettings: SettingsStorage {
         }
     }
 
+    #if os(macOS)
     /// The global shortcut that toggles the panel, ⌃⌥N until the user changes it. Nil means off.
     var hotkey: KeyboardShortcuts.Shortcut? {
         get {
@@ -399,6 +402,10 @@ final class MemorySettings: SettingsStorage {
     }
 
     static let defaultHotkey = KeyboardShortcuts.Shortcut(.n, modifiers: [.control, .option])
+    #endif
+
+    /// The editor's text size until the user changes it, the same on the Mac and the phone.
+    static let defaultFontSize = 15.0
 
     var notesRootPath: String? {
         get { defaults.string(forKey: "notesRoot") }

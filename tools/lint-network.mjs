@@ -66,7 +66,7 @@ export function lint(files) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-  const paths = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "App", "Helper"], { cwd: root, encoding: "utf8" })
+  const paths = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "App", "Helper", "Phone"], { cwd: root, encoding: "utf8" })
     .split("\n")
     .filter((path) => /\.(swift|m|mm|c|h)$/.test(path));
   const problems = lint(paths.map((path) => ({ path, text: readFileSync(join(root, path), "utf8") })));

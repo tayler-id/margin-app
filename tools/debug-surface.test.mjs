@@ -17,9 +17,13 @@ function swiftFiles(dir) {
   );
 }
 
-/** Evaluates a compilation condition such as `DEBUG || PERF_PROBES` with the given flags set. */
+/**
+ * Evaluates a compilation condition such as `DEBUG || PERF_PROBES` with the given flags set. The build
+ * judged is the Mac's, so `os(macOS)` holds and any other `os(...)` does not (M37.2).
+ */
 export function evaluate(condition, flags) {
-  const expression = condition.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (name) => (name === "true" || name === "false" ? name : flags.has(name) ? "true" : "false"));
+  const platform = condition.replace(/\bos\(\s*(\w+)\s*\)/g, (_, name) => (name === "macOS" ? "true" : "false"));
+  const expression = platform.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (name) => (name === "true" || name === "false" ? name : flags.has(name) ? "true" : "false"));
   if (!/^[\strufalse|&!()]*$/.test(expression)) throw new Error(`cannot read the condition ${condition}`);
   return Function(`return (${expression});`)();
 }
@@ -112,4 +116,8 @@ test("only a Debug build registers the margin URL scheme", () => {
   assert.equal(adds.length, 1, "one step adds the scheme");
   assert.match(adds[0].script, /\[ "\$CONFIGURATION" = Debug \] \|\| exit 0/);
   assert.match(adds[0].script, /CFBundleURLSchemes:0 string margin/);
+});
+
+test("a platform condition reads as the Mac's build: os(macOS) holds and os(iOS) does not (M37.2)", () => {
+  assert.deepEqual([evaluate("os(macOS)", new Set()), evaluate("os(iOS)", new Set()), evaluate("os(macOS) && DEBUG", new Set(["DEBUG"])), evaluate("!os(macOS)", new Set())], [true, false, true, false]);
 });

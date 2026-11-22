@@ -3,6 +3,8 @@ options:
   bundleIdPrefix: com.tayler
   deploymentTarget:
     macOS: "26.0"
+    # The on-device model counts tokens from iOS 26.4, which the phone app needs (M37.2).
+    iOS: "26.4"
   createIntermediateGroups: true
 configs:
   Debug: debug
@@ -114,6 +116,53 @@ targets:
         Perf:
           CODE_SIGN_IDENTITY: "-"
           ENABLE_HARDENED_RUNTIME: NO
+  # M37: the iPhone app, which compiles the Mac's note store, index and front matter from the same files (D53).
+  MarginPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: Phone
+      - path: App/Notes
+        # Workspaces and their hotkeys stay on the Mac (D55), and FSEvents is the Mac's alone (M37.5 watches by NSFilePresenter).
+        excludes: [WorkspaceStore.swift, FolderWatcher.swift]
+      - path: App/Search
+      # The phone speaks the same bridge to the same page (D53), whose messages name these folders' types.
+      - path: App/Editor/Bridge.swift
+      - path: App/AI
+        # MCP servers run as processes, which iOS does not start (D55).
+        excludes: [MCPClient.swift, MCPToolbox.swift]
+      - path: App/Bases
+      - path: App/Plugins
+      - path: App/Code/CodeTypes.swift
+      - path: App/Import/ImportLoss.swift
+      - path: App/Settings/AppSettings.swift
+      - path: App/Settings/NoteMenu.swift
+      - path: App/Settings/FormatBar.swift
+      - path: App/Settings/AttachmentsFolder.swift
+      - path: App/Export/ExportTemplates.swift
+      - path: App/Export/PDFPages.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin.phone
+        PRODUCT_NAME: MarginPhone
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Margin
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+  MarginPhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PhoneTests]
+    dependencies:
+      - target: MarginPhone
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
   AppTests:
     type: bundle.unit-test
     platform: macOS
@@ -179,3 +228,11 @@ schemes:
     test:
       config: Debug
       targets: [AppTests, AppPerfTests, AppDatabaseTests, AppUITests]
+  MarginPhone:
+    build:
+      targets:
+        MarginPhone: all
+        MarginPhoneTests: [test]
+    test:
+      config: Debug
+      targets: [MarginPhoneTests]

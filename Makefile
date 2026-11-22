@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release package notarize cask perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live pg-keywords calc rates install
+.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release package notarize cask perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live pg-keywords calc rates install phone
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -132,6 +132,9 @@ perf: ## Release build, every perf probe, rewrites docs/perf.md
 	tools/perf-search.sh
 	tools/perf-app.sh
 	node tools/perf-report.mjs --require-all
+
+phone: ## The iPhone app (M37): builds it and runs its tests on the iOS simulator, which shows no window
+	tools/phone.sh
 
 perf-page: ## The page's own probes in headless WebKit, no screen, with ONLY=<file>.perf.ts to run one
 	$(MAKE) --no-print-directory web

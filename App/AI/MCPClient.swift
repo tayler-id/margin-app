@@ -1,25 +1,5 @@
 import Foundation
 
-/// A tool an MCP server offers (M41.21): its name, what it says it does, its input schema as JSON,
-/// and whether its annotations say it only reads.
-struct MCPTool: Equatable, Sendable {
-    var name: String
-    var description: String
-    var schema: String
-    var readOnly: Bool
-}
-
-/// What a call gave back: its text, and whether the server called it an error.
-struct MCPCallResult: Equatable, Sendable {
-    var text: String
-    var isError: Bool
-}
-
-struct MCPError: LocalizedError, Equatable {
-    let reason: String
-    var errorDescription: String? { reason }
-}
-
 /// Splits a child's stdout into lines as bytes arrive, on whatever queue the pipe calls back on.
 private final class LineReader: @unchecked Sendable {
     private let lock = NSLock()

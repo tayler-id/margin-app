@@ -1,17 +1,6 @@
 import AppKit
 
 /// One thing an import could not carry into Markdown, and in how many places (M24.10).
-struct ImportLoss: Equatable, Sendable, Codable {
-    enum Kind: String, Codable, CaseIterable, Sendable {
-        case color, highlight, underline, raised, alignment, mergedCells, embedded, images
-        /// What only Margin's own reading of a Word file can see (M24.101).
-        case comments, trackedChanges, headersFooters
-    }
-
-    var kind: Kind
-    var places: Int
-}
-
 /// An image a document held, to be written into the attachments folder.
 struct ImportedImage: Equatable, Sendable {
     var data: Data
