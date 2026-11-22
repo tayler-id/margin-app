@@ -4,11 +4,14 @@ import UniformTypeIdentifiers
 /// The phone's first screen: the notes folder's list with a search, or a way to pick the folder (M37.3).
 struct ContentView: View {
     @State var model: PhoneModel
+    let editor: PhoneEditor
     @State private var picking = false
     @State private var query = ""
+    @State private var path: [NoteMeta] = []
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if model.folderName == nil {
                     ContentUnavailableView {
@@ -20,12 +23,17 @@ struct ContentView: View {
                     }
                 } else {
                     List(model.shown) { note in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(note.title)
-                            if !note.folder.isEmpty {
-                                Text(note.folder).font(.caption).foregroundStyle(.secondary)
+                        NavigationLink(value: note) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(note.title)
+                                if !note.folder.isEmpty {
+                                    Text(note.folder).font(.caption).foregroundStyle(.secondary)
+                                }
                             }
                         }
+                    }
+                    .navigationDestination(for: NoteMeta.self) { note in
+                        NoteScreen(note: note, model: model, editor: editor)
                     }
                     .searchable(text: $query, prompt: "Search notes")
                     .onChange(of: query) { _, text in
@@ -44,6 +52,15 @@ struct ContentView: View {
                 Task { try? await model.pick(folder) }
             }
         }
-        .task { await model.start() }
+        .task {
+            await model.start()
+            #if DEBUG
+            if let note = model.launchNote { path = [note] }
+            #endif
+        }
+        // Leaving the app saves what the page holds, as leaving a note does.
+        .onChange(of: phase) { _, now in
+            if now != .active { Task { _ = await editor.flush() } }
+        }
     }
 }

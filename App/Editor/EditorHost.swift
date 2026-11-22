@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import OSLog
 import WebKit
 
@@ -82,7 +86,7 @@ final class NoteFileSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 
     nonisolated private static func image(at file: URL) -> Data? {
-        guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= HTMLDocument.largestInlinedImage else { return nil }
+        guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= InlinedImages.largest else { return nil }
         return try? Data(contentsOf: file)
     }
 }
@@ -97,10 +101,15 @@ final class NoteFileSchemeHandler: NSObject, WKURLSchemeHandler {
 
 /// In Debug builds accessibility exposes the loaded bundle hash here, so the e2e suite can compare
 /// it with App/Resources/Web/bundle-hash.txt and fail on a stale bundle.
+#if os(macOS)
 final class EditorContainerView: NSView {
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .group }
 }
+#else
+/// The phone's holder for the one web view (M37.4), which UIKit draws as a group of its own.
+final class EditorContainerView: UIView {}
+#endif
 
 /// Owns the one WKWebView, created and loaded at launch and never torn down, because a cold
 /// load takes 160 to 220 ms on this Mac.
@@ -257,7 +266,11 @@ final class EditorContainerView: NSView {
             decisionHandler(.cancel)
         case .openExternally(let url):
             decisionHandler(.cancel)
+            #if os(macOS)
             NSWorkspace.shared.open(url)
+            #else
+            UIApplication.shared.open(url)
+            #endif
         case .openNote(let path):
             decisionHandler(.cancel)
             onOpenNote?(path)
@@ -279,10 +292,17 @@ final class EditorContainerView: NSView {
         plugins = { [weak self] in self?.pluginsOn() ?? [] }
         webView.navigationDelegate = self
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "margin")
+        #if os(macOS)
         webView.setValue(false, forKey: "drawsBackground")
-        webView.translatesAutoresizingMaskIntoConstraints = false
         container.setAccessibilityIdentifier("EditorHost")
         container.setAccessibilityLabel("Note editor")
+        #else
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        container.accessibilityIdentifier = "EditorHost"
+        container.accessibilityLabel = "Note editor"
+        #endif
+        webView.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(webView)
         NSLayoutConstraint.activate([
             webView.topAnchor.constraint(equalTo: container.topAnchor),
@@ -322,8 +342,10 @@ final class EditorContainerView: NSView {
                 }
                 loadedBundleHash = ready.bundleHash
                 // The e2e suite reads the hash here. VoiceOver would read it aloud, so Release leaves it out.
-                #if DEBUG
+                #if DEBUG && os(macOS)
                 container.setAccessibilityValue(ready.bundleHash)
+                #elseif DEBUG
+                container.accessibilityValue = ready.bundleHash
                 #endif
                 log.notice("ready bundleHash=\(ready.bundleHash, privacy: .public)")
                 readyWaiters.forEach { $0.resume() }

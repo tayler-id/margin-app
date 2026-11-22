@@ -12,6 +12,7 @@ import { findInNote, openFind } from "./editor/find";
 import { followLinks } from "./editor/follow";
 import { decodeBackupList, decodeBackupNotes, decodeBackupRestored, decodeEditorConfigs, decodeLinkPeek, decodeProjectFile, decodeValeFiles, decodeAgentFiles, decodeLayoutList, decodeLayoutSaved, decodePageLayout, decodeSnapshotList, decodeTaskList, decodeWorkspaceList, decodeWorkspaceSwitched, decodeCodeReply, decodeRepositoryList, decodeRepoFilePicked, decodeRepoLines, decodeAffectedDocs } from "./bridge/protocol";
 import { connectTasks, taskList } from "./editor/task-list";
+import { setRunsCode } from "./editor/device";
 import { connectSnapshots, snapshotList } from "./editor/restore-section";
 import { backupLists, connectBackups } from "./editor/backup-list";
 import { codeLanguagePicker, connectCodeLanguages } from "./editor/code-language";
@@ -1546,6 +1547,7 @@ connect((message: NativeToWeb) => {
       return null;
     case "setSettings": {
       const { settings } = message;
+      setRunsCode(settings.runsCode ?? true);
       const root = document.documentElement;
       root.style.setProperty("--text-size", `${settings.fontSize}px`);
       if (settings.fontFamily === "system") delete root.dataset.font;

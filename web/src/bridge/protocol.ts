@@ -198,6 +198,8 @@ export interface EditorSettings {
   hideSyntax: boolean;
   /** Edit Without Marks: with hidden syntax on, the caret's line hides its marks too (M33.1). Absent is off. */
   editWithoutMarks?: boolean;
+  /** False on a device that runs no code block or SQL block, the phone (M37.4). Absent means it does. */
+  runsCode?: boolean;
   /** Focus Mode: the editor dims every block but the caret's and hides its footer (M17.1). */
   focusMode: boolean;
   /** Typewriter scrolling: the caret's line stays at the middle of the editor (M17.2). */
@@ -763,6 +765,7 @@ function settings(r: Reader): EditorSettings {
   if (r.has("maxLineWidth")) decoded.maxLineWidth = r.wholeNumber("maxLineWidth");
   if (r.has("calcPlaces")) decoded.calcPlaces = r.wholeNumber("calcPlaces");
   if (r.has("editWithoutMarks")) decoded.editWithoutMarks = r.boolean("editWithoutMarks");
+  if (r.has("runsCode")) decoded.runsCode = r.boolean("runsCode");
   if (r.has("textDirection")) decoded.textDirection = r.oneOf("textDirection", textDirections);
   if (r.has("theme")) decoded.theme = r.oneOf("theme", themes);
   return r.done(decoded);

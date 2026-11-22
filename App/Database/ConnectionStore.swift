@@ -1,10 +1,5 @@
 import Foundation
 
-enum DatabaseEngine: String, Codable, CaseIterable, Sendable { case sqlite, postgresql, mysql }
-
-/// Named so it does not collide with SwiftUI's `Environment`.
-enum DatabaseEnvironment: String, Codable, CaseIterable, Sendable { case development, test, production }
-
 /// A connection, with no secret in it. A password lives only in `ConnectionPasswords`.
 struct Connection: Codable, Equatable, Identifiable, Sendable {
     let id: UUID

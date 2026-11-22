@@ -6,6 +6,7 @@ import { defaultDialect, type Dialect } from "../schema/dialects";
 import type { SchemaModel, Statement } from "../schema/model";
 import { parseSchema } from "../schema/parse";
 import { checkSchema } from "../schema/rules";
+import { runsCode } from "./device";
 import { runSqlBlock } from "./query";
 
 export interface SchemaMark {
@@ -104,7 +105,7 @@ class RunButton extends WidgetType {
 
 /** The start of each block's body, when the note names a connection to run it on. */
 function runnableBlocks(note: string): number[] {
-  return connectionOf(note) ? sqlBlocks(note).map(({ from }) => from) : [];
+  return runsCode() && connectionOf(note) ? sqlBlocks(note).map(({ from }) => from) : [];
 }
 
 function decorate(state: EditorView["state"], found: readonly SchemaMark[], runnable: readonly number[]): Decorated {

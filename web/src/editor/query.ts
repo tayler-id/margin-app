@@ -7,6 +7,7 @@ import { planRun, sqlToRun, type QueryTarget } from "../schema/run-plan";
 import { finishResult, startResult } from "./query-results";
 import { askToRun } from "./run-sheet";
 import { runCodeBlock } from "./code-run";
+import { runsCode } from "./device";
 
 export interface QueryHost {
   target(connection: string): Promise<QueryTarget | null>;
@@ -50,7 +51,7 @@ async function runSql(view: EditorView, note: string, sql: string, caret: number
  * nothing runs on open, from the preview, or from an AI reply. In a code block it runs the code.
  */
 export const runSqlBlock: Command = (view: EditorView) => {
-  if (!host) return false;
+  if (!host || !runsCode()) return false;
   const { from, to } = view.state.selection.main;
   const note = view.state.doc.toString();
   const sql = sqlToRun(note, from, to);

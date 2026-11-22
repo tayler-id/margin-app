@@ -50,6 +50,19 @@ final class PhoneModel {
         folderName = folder.lastPathComponent
     }
 
+    /// Opens a listed note in the editor page.
+    func show(_ note: NoteMeta, in editor: PhoneEditor) async throws {
+        guard let store else { return }
+        try await editor.open(note.id, in: store)
+    }
+
+    #if DEBUG
+    /// The note a Debug build opens at launch with `-MarginPhoneOpenNote <path>`, for `make phone-shot NOTE=`.
+    var launchNote: NoteMeta? {
+        UserDefaults.standard.string(forKey: "MarginPhoneOpenNote").flatMap { path in all.first { $0.id.relativePath == path } }
+    }
+    #endif
+
     /// Filters the list through the index, or shows every note for an empty search.
     func search(_ text: String) async {
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {

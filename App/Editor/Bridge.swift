@@ -76,6 +76,9 @@ struct EditorSettings: Codable, Equatable, Sendable {
     var calcPlaces: Int?
     /// The direction of notes whose front matter names none (M24.351).
     var textDirection = TextDirection.auto
+    /// False on the phone, which runs no code block or SQL block (M37.4, D55). Nil, which the Mac
+    /// sends by leaving it out, means it does.
+    var runsCode: Bool?
     /// The colors of the editor, the preview and the slides (M24.37).
     var theme = Theme.standard
 }

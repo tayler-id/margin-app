@@ -126,8 +126,13 @@ targets:
         # Workspaces and their hotkeys stay on the Mac (D55), and FSEvents is the Mac's alone (M37.5 watches by NSFilePresenter).
         excludes: [WorkspaceStore.swift, FolderWatcher.swift]
       - path: App/Search
-      # The phone speaks the same bridge to the same page (D53), whose messages name these folders' types.
-      - path: App/Editor/Bridge.swift
+      # The phone speaks the same bridge to the same page through the same host (D53, M37.4), and its
+      # messages name these folders' types.
+      - path: App/Editor
+      - path: App/Resources/Web
+        type: folder
+        buildPhase: resources
+        optional: true
       - path: App/AI
         # MCP servers run as processes, which iOS does not start (D55).
         excludes: [MCPClient.swift, MCPToolbox.swift]
@@ -141,6 +146,8 @@ targets:
       - path: App/Settings/AttachmentsFolder.swift
       - path: App/Export/ExportTemplates.swift
       - path: App/Export/PDFPages.swift
+      - path: App/Export/InlinedImages.swift
+      - path: App/Database/DatabaseTypes.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin.phone

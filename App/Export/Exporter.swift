@@ -7,7 +7,7 @@ enum HTMLDocument {
     /// Each margin-file image becomes a data URL read from `root`, through the same guard the
     /// preview's scheme handler uses, so a path that leaves the notes folder or a missing file stays as written.
     /// Images larger than this stay as links, so one photo cannot make a document of hundreds of megabytes.
-    static let largestInlinedImage = 20_000_000
+    static let largestInlinedImage = InlinedImages.largest
 
     static func inlineImages(_ html: String, root: URL) -> String {
         guard let pattern = try? NSRegularExpression(pattern: #"src=(["'])(margin-file:///[^"']*)\1"#) else { return html }

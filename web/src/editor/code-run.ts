@@ -5,6 +5,7 @@ import { allFences } from "../schema/blocks";
 import { codeResults, finishCodeResult, startCodeResult } from "./code-results";
 import { askToRunCode } from "./run-sheet";
 import { runners, titles } from "./code-languages";
+import { runsCode } from "./device";
 
 export { codeLine } from "./code-results";
 
@@ -152,7 +153,7 @@ const finder = ViewPlugin.fromClass(
 
     schedule(view: EditorView): void {
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => view.dispatch({ effects: setButtons.of(codeBlocks(view.state.doc.toString()).map(({ from }) => from)) }), 300);
+      this.timer = setTimeout(() => view.dispatch({ effects: setButtons.of(runsCode() ? codeBlocks(view.state.doc.toString()).map(({ from }) => from) : []) }), 300);
     }
 
     destroy(): void {

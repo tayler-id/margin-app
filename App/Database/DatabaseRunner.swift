@@ -1,35 +1,5 @@
 import Foundation
 
-struct QueryTargetInfo: Codable, Equatable, Sendable {
-    var name: String
-    var engine: DatabaseEngine
-    var environment: DatabaseEnvironment
-    var allowWrites: Bool
-}
-
-/// The reply to queryTarget. No target means no connection of that name on this Mac.
-struct QueryTargetReply: Codable, Equatable, Sendable {
-    var target: QueryTargetInfo?
-    /// Why native could not look the connection up, as when connections.json is damaged.
-    var problem: String?
-}
-
-/// The reply to runQuery.
-struct QueryReply: Codable, Equatable, Sendable {
-    var columns: [String] = []
-    var rows: [[String?]] = []
-    var truncated = false
-    var affected: Int?
-    var failure: String?
-}
-
-/// The reply to importSchema: the connection's tables and indexes as DDL, or why not.
-struct SchemaReply: Codable, Equatable, Sendable {
-    var sql: String?
-    var engine: DatabaseEngine?
-    var failure: String?
-}
-
 /// Runs what a note asks, and only when the user pressed Run (SPEC "Databases").
 @MainActor final class DatabaseRunner {
     private static let rowCap = 1000
