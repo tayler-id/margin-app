@@ -195,13 +195,13 @@ function nullsClause(cursor: Cursor): { nullsNotDistinct?: true; nullsNotDistinc
 
 function constraintTail(cursor: Cursor): void {
   for (;;) {
-    if (cursor.accept("NOT", "VALID") || cursor.accept("NO", "INHERIT") || cursor.accept("NOT", "DEFERRABLE") || cursor.accept("DEFERRABLE")) continue;
+    if (cursor.accept("NOT", "VALID") || cursor.accept("NO", "INHERIT") || cursor.accept("NOT", "DEFERRABLE") || cursor.accept("DEFERRABLE") || cursor.accept("NOT", "ENFORCED") || cursor.accept("ENFORCED")) continue;
     if (cursor.accept("INITIALLY")) cursor.next();
     else return;
   }
 }
 
-function tableConstraint(cursor: Cursor): Constraint {
+function tableConstraint(cursor: Cursor, mysql = false): Constraint {
   const from = cursor.peek()?.from ?? 0;
   const name = cursor.accept("CONSTRAINT") ? cursor.name() : undefined;
   const named = name ? { name } : {};
@@ -211,10 +211,13 @@ function tableConstraint(cursor: Cursor): Constraint {
     return { kind: "primaryKey", ...named, columns, span: { from, to: cursor.lastEnd } };
   }
   if (cursor.accept("UNIQUE")) {
+    // MySQL writes CONSTRAINT x UNIQUE KEY with the index's own name, which then names it (M51.F2).
+    const keyed = mysql && (cursor.accept("KEY") || cursor.accept("INDEX"));
+    const own = keyed && !cursor.isPunct("(") ? cursor.name() : undefined;
     const nulls = nullsClause(cursor);
     const columns = cursor.list();
     constraintTail(cursor);
-    return { kind: "unique", ...named, columns, ...nulls, span: { from, to: cursor.lastEnd } };
+    return { kind: "unique", ...(own ? { name: own } : named), columns, ...nulls, span: { from, to: cursor.lastEnd } };
   }
   if (cursor.accept("CHECK")) {
     const expression = cursor.group().text;
@@ -237,12 +240,32 @@ const twoWordTypes: readonly (readonly [string, string])[] = [
   ["BIT", "VARYING"],
 ];
 
+/** The parts of a type's parameters, split at commas outside quotes, so enum('a,b', 'c') holds two values. */
+function topLevelParts(text: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let quote = "";
+  for (let at = 0; at < text.length; at += 1) {
+    const character = text[at];
+    if (quote) {
+      if (character === quote && text[at + 1] === quote) at += 1;
+      else if (character === quote) quote = "";
+    } else if (character === "'" || character === '"') quote = character;
+    else if (character === ",") {
+      parts.push(text.slice(start, at).trim());
+      start = at + 1;
+    }
+  }
+  parts.push(text.slice(start).trim());
+  return parts;
+}
+
 function columnType(cursor: Cursor): { type: string; params: string[]; span: Span } {
   const from = cursor.peek()?.from;
   if (from === undefined) throw new Unread("A column has no type.");
   const pair = twoWordTypes.find(([first, second]) => cursor.accept(first, second));
   let type = pair ? pair.join(" ").toLowerCase() : cursor.name().name;
-  const params = cursor.isPunct("(") ? cursor.group().text.split(",").map((part) => part.trim()) : [];
+  const params = cursor.isPunct("(") ? topLevelParts(cursor.group().text) : [];
   if (cursor.accept("WITH", "TIME", "ZONE")) type += " with time zone";
   else if (cursor.accept("WITHOUT", "TIME", "ZONE")) type += " without time zone";
   while (cursor.acceptPunct("[")) {
@@ -333,7 +356,7 @@ function inlineIndex(cursor: Cursor, table: NameRef): Statement {
   if (cursor.accept("USING")) cursor.next();
   cursor.expectPunct("(");
   const parts: IndexPart[] = [];
-  do parts.push(indexPart(cursor));
+  do parts.push(indexPart(cursor, true));
   while (cursor.acceptPunct(","));
   cursor.expectPunct(")");
   // USING BTREE, COMMENT '...' and VISIBLE change nothing Margin checks.
@@ -359,7 +382,7 @@ function createTable(cursor: Cursor, span: Span, mysql: boolean): Statement[] {
   while (!cursor.isPunct(")")) {
     if (cursor.done) throw new Unread("A ( is never closed.");
     if (mysql && atInlineIndex(cursor)) indexes.push(inlineIndex(cursor, self));
-    else if (atTableConstraint(cursor)) constraints.push(tableConstraint(cursor));
+    else if (atTableConstraint(cursor)) constraints.push(tableConstraint(cursor, mysql));
     else if (cursor.isWord("LIKE")) throw new Unread("A table copied with LIKE.");
     else columns.push(column(cursor, constraints));
     if (!cursor.acceptPunct(",")) break;
@@ -375,14 +398,16 @@ function createTable(cursor: Cursor, span: Span, mysql: boolean): Statement[] {
 const indexTail = new Set(["ASC", "DESC", "NULLS", "FIRST", "LAST"]);
 
 /** One entry of an index's list. A plain name, perhaps with an order, is a column, and anything else an expression. */
-function indexPart(cursor: Cursor): IndexPart {
+function indexPart(cursor: Cursor, prefixes = false): IndexPart {
   const from = cursor.peek()?.from ?? 0;
   const start = cursor.at;
   const text = cursor.until(atElementEnd);
   const span = { from, to: cursor.lastEnd };
   const first = cursor.tokens[start];
   const second = cursor.tokens[start + 1];
-  const plain = first && (first.kind === "word" || first.kind === "quoted") && (cursor.at === start + 1 || indexTail.has(second?.upper ?? ""));
+  // MySQL indexes the first characters of a column as name(10), which names the column (M51.F2).
+  const prefixed = prefixes && second?.text === "(" && cursor.tokens[start + 2]?.kind === "number" && cursor.tokens[start + 3]?.text === ")" && (cursor.at === start + 4 || indexTail.has(cursor.tokens[start + 4]?.upper ?? ""));
+  const plain = first && (first.kind === "word" || first.kind === "quoted") && (cursor.at === start + 1 || indexTail.has(second?.upper ?? "") || prefixed);
   return plain ? { text, span, column: { name: first.text, key: keyOf([first]), span: { from: first.from, to: first.to } } } : { text, span };
 }
 
@@ -531,7 +556,7 @@ function remark(source: string, from: number, to: number): Statement[] {
  * sits inside parens, so one missing ) costs one statement and not the rest of the block.
  */
 export function parseStatements(source: string, from = 0, to = source.length, mysql = false): Statement[] {
-  const tokens = lex(source, from, to);
+  const tokens = lex(source, from, to, undefined, mysql);
   const found: Statement[] = [];
   let start = 0;
   let covered = from;

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { sqlOf } from "../flavors/front-matter";
-import { defaultDialect, mysqlDialect, parseDialect } from "./dialects";
+import { defaultDialect, mysqlDialect, parseDialect, sqliteDialect } from "./dialects";
 import type { SchemaModel } from "./model";
 import { parseSchema } from "./parse";
 import { checkSchema } from "./rules/index";
@@ -117,4 +117,35 @@ test("Compare with Database matches a MySQL key by its table and name, so anothe
   const note = parseSchema(fence("CREATE TABLE `a` (`id` int, KEY `uid` (`id`));\nCREATE TABLE `b` (`id` int, KEY `uid` (`id`));"), mysqlDialect);
   const server = parseSchema(fence("CREATE TABLE `a` (`id` int, KEY `uid` (`id`));\nCREATE TABLE `b` (`id` int);"), mysqlDialect);
   expect(compareSchemas(note, server, "local").findings.map(({ title }) => title)).toEqual(["local has no index uid on b"]);
+});
+
+// M51.F2: what the critic found the reader and Compare still got wrong.
+test("a key part with a prefix length names its column, so a misspelt one is found", () => {
+  const model = parseSchema(fence("CREATE TABLE `t` (`name` varchar(100), KEY `n` (`name`(10)), KEY `m` (`nme`(3)));"), mysqlDialect);
+  const parts = model.statements.flatMap((one) => (one.kind === "index" ? one.index.parts.map((part) => part.column?.name ?? `(${part.text})`) : []));
+  expect(parts).toEqual(["name", "nme"]);
+  expect(checkSchema(model).map(({ title }) => title)).toEqual(["t has no column nme"]);
+});
+
+test("DEFAULT NULL reads as the default NULL in PostgreSQL and SQLite too", () => {
+  for (const dialect of [defaultDialect, sqliteDialect]) expect(parseSchema(fence("CREATE TABLE t (a int DEFAULT NULL);"), dialect).tables.get("t" as never)?.columns[0]?.default).toBe("NULL");
+});
+
+test("a MySQL note reads CONSTRAINT x UNIQUE KEY, CHECK ... ENFORCED and a backslash in a string", () => {
+  const model = parseSchema(
+    fence("CREATE TABLE `t` (\n  `id` int CHECK (`id` > 0) NOT ENFORCED,\n  `a` int COMMENT 'it\\'s',\n  CONSTRAINT `x` UNIQUE KEY (`id`),\n  CONSTRAINT `y` UNIQUE KEY `u2` (`a`),\n  CONSTRAINT `c` CHECK (`a` < 9) ENFORCED\n);\nINSERT INTO `t` VALUES (1, 'x\\';y');"),
+    mysqlDialect,
+  );
+  expect(shape(model)).toEqual(["table t", "query"]);
+  expect(model.tables.get("t" as never)?.constraints.map((one) => `${one.kind} ${one.name?.name ?? ""}`.trim())).toEqual(["check", "unique x", "unique u2", "check c"]);
+});
+
+test("an ENUM value with a comma stays one value", () => {
+  for (const dialect of [mysqlDialect, defaultDialect]) expect(parseSchema(fence("CREATE TABLE t (e enum('a,b', 'c'));"), dialect).tables.get("t" as never)?.columns[0]?.params).toEqual(["'a,b'", "'c'"]);
+});
+
+test("Compare with Database tells int from int unsigned", () => {
+  const note = parseSchema(fence("CREATE TABLE `t` (`id` int NOT NULL);"), mysqlDialect);
+  const server = parseSchema(fence("CREATE TABLE `t` (`id` int unsigned NOT NULL);"), mysqlDialect);
+  expect(compareSchemas(note, server, "local").findings.map(({ title }) => title)).toEqual(["t.id is int here and int unsigned on local"]);
 });

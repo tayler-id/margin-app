@@ -10,10 +10,13 @@ export interface Comparison {
   serverOnly: readonly string[];
 }
 
-const written = ({ type, params }: Column): string => (params.length > 0 ? `${type}(${params.join(",")})` : type);
+/** MySQL keeps `unsigned` beside the type, in the column's extra words, and it changes what the column holds (M51.F2). */
+const unsigned = ({ extra }: Column): boolean => /\bunsigned\b/i.test(extra ?? "");
 
-/** Types compare by their canonical name and size, so `int4` and `integer` are one type. */
-const sameType = (a: Column, b: Column): boolean => canonicalType(a.type) === canonicalType(b.type) && a.params.join(",").toLowerCase() === b.params.join(",").toLowerCase();
+const written = (column: Column): string => `${column.params.length > 0 ? `${column.type}(${column.params.join(",")})` : column.type}${unsigned(column) ? " unsigned" : ""}`;
+
+/** Types compare by their canonical name, size and sign, so `int4` and `integer` are one type and `int unsigned` another. */
+const sameType = (a: Column, b: Column): boolean => canonicalType(a.type) === canonicalType(b.type) && a.params.join(",").toLowerCase() === b.params.join(",").toLowerCase() && unsigned(a) === unsigned(b);
 
 const indexesOf = (model: SchemaModel): Index[] => model.statements.flatMap((one) => (one.kind === "index" ? [one.index] : []));
 

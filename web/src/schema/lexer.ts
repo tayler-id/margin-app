@@ -45,7 +45,8 @@ function stringPrefix(source: string, at: number, end: number): number {
  * `ended.comment` is set when `end` falls inside a comment, which only this reading can tell from
  * two hyphens in a string.
  */
-export function lex(source: string, start = 0, end = source.length, ended?: { comment: boolean }): Token[] {
+/** `mysql` reads a backslash in a string as an escape, as MySQL does unless NO_BACKSLASH_ESCAPES is set (M51.F2). */
+export function lex(source: string, start = 0, end = source.length, ended?: { comment: boolean }, mysql = false): Token[] {
   const tokens: Token[] = [];
   let at = start;
   while (at < end) {
@@ -72,7 +73,7 @@ export function lex(source: string, start = 0, end = source.length, ended?: { co
       }
       if (depth > 0 && ended) ended.comment = true;
     } else if (character === "'") {
-      const found = quoted(source, at, end, "'", false);
+      const found = quoted(source, at, end, "'", mysql);
       tokens.push({ kind: "string", text: source.slice(at, found.end), from: at, to: found.end, open: !found.closed });
       at = found.end;
     } else if (character === '"') {
