@@ -146,6 +146,23 @@ final class CodeRunnerTests: XCTestCase {
         XCTAssertEqual(javascript.stdout, "1\n", "jsc needs no tools")
     }
 
+    /// M35.4: a test block's program is the code and then its tests, and the exit status is the verdict.
+    func testATestProgramPassesOrFailsByItsExitStatus() async throws {
+        let runner = runner()
+        let square = "def square(n):\n    return n * n\n"
+        let passed = try await runner.run(square + "assert square(3) == 9\n", in: .python, run: 1)
+        XCTAssertEqual(passed.status, 0)
+        let failed = try await runner.run(square + "assert square(3) == 10, 'square(3) is not 10'\n", in: .python, run: 2)
+        XCTAssertEqual(failed.status, 1)
+        XCTAssertTrue(failed.stderr.contains("AssertionError: square(3) is not 10"), failed.stderr)
+        let js = "function square(n) { return n * n; }\n"
+        let jsPassed = try await runner.run(js + "if (square(3) !== 9) throw new Error('square(3) is ' + square(3));\n", in: .javascript, run: 3)
+        XCTAssertEqual(jsPassed.status, 0)
+        let jsFailed = try await runner.run(js + "if (square(3) !== 10) throw new Error('square(3) is ' + square(3));\n", in: .javascript, run: 4)
+        XCTAssertEqual(jsFailed.status, 3, "jsc ends an uncaught exception with 3")
+        XCTAssertTrue((jsFailed.stdout + jsFailed.stderr).contains("Error: square(3) is 9"), jsFailed.stdout + jsFailed.stderr)
+    }
+
     func testAFenceNamesItsLanguage() {
         XCTAssertEqual(["python", "py", "JavaScript", "js", "zsh", "shell", "bash", "sh", "swift", "ruby", "sql"].map { CodeLanguage(fence: $0) }, [.python, .python, .javascript, .javascript, .zsh, .zsh, .bash, .bash, .swift, nil, nil])
     }

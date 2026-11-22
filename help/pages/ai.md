@@ -53,6 +53,7 @@ A command reads the selection if there is one, otherwise the caret's section, ot
 | Pull Action Items | Lists a meeting's action items |
 | Draft from Template… | Pours the text into a template |
 | Explain | Explains the code block or equation at the caret |
+| Write Tests for Block | Proposes tests for the code block at the caret, in a test block below it. See [Run a code block](code-blocks.md#write-tests-for-a-block) |
 
 For commands that work across several notes, such as Ask About Notes and Review Draft, see [AI across notes](ai-across-notes.md).
 

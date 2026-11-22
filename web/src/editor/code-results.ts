@@ -11,12 +11,15 @@ export function connectCodeResults(stop: (run: number) => void): void {
 }
 
 /** The line over a run: its exit status and time, how it was stopped, or why it did not run. */
-export function codeLine(reply: CodeReply): string {
+/** A test block's run reads Passed or Failed by its exit status (M35.4). */
+export function codeLine(reply: CodeReply, test = false): string {
   if ("problem" in reply) return reply.problem;
   if (reply.stopped === "clock") return `Stopped after ${Math.round(reply.ms / 1000)} s`;
   const time = reply.ms < 1000 ? `${reply.ms} ms` : `${(reply.ms / 1000).toFixed(1)} s`;
   if (reply.stopped === "user") return `Stopped · ${time}`;
-  return `Exit ${reply.status ?? 0} · ${time}`;
+  const exit = `Exit ${reply.status ?? 0} · ${time}`;
+  if (!test) return exit;
+  return reply.status === 0 ? `Passed · ${time}` : `Failed · ${exit}`;
 }
 
 interface Held {
@@ -24,6 +27,8 @@ interface Held {
   id: number;
   /** The start of the block's body, so a second run replaces this one. */
   block: number;
+  /** A test block's run, which reads Passed or Failed. */
+  test: boolean;
   /** Nil while the run goes on. */
   reply?: CodeReply;
 }
@@ -68,7 +73,7 @@ class Result extends WidgetType {
     root.setAttribute("aria-label", "Code result");
     block.append(root);
     const head = element("div", "cm-query-head");
-    head.append(element("span", "cm-query-line", reply ? codeLine(reply) : "Running. Esc stops it."));
+    head.append(element("span", "cm-query-line", reply ? codeLine(reply, held.test) : "Running. Esc stops it."));
     root.append(head);
     if (!reply) return block;
     const close = element("button", "cm-query-button", "Close");
@@ -121,10 +126,10 @@ const results = StateField.define<DecorationSet>({
 let nextRun = 1;
 
 /** Puts "Running" under a block, and answers the run's number, which its reply lands with. */
-export function startCodeResult(view: EditorView, at: number, block: number): number {
+export function startCodeResult(view: EditorView, at: number, block: number, test = false): number {
   const id = nextRun;
   nextRun += 1;
-  view.dispatch({ effects: place.of({ at, held: { id, block } }) });
+  view.dispatch({ effects: place.of({ at, held: { id, block, test } }) });
   return id;
 }
 

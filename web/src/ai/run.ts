@@ -133,7 +133,7 @@ async function start(view: EditorView, command: string, detail?: string, read?: 
   const heading = shape?.heading;
   const landings = {
     over: shape?.check ? { flagsOf: reshapedChanges } : shape?.fills ? { flagsOf: (base: string, insert: string) => filledChanges(base, insert, `${text}\n${detail ?? ""}`) } : {},
-    below: { ...under, ...(heading === undefined ? {} : { frame: (reply: string) => under.frame(`## ${heading}\n\n${reply}`) }), flagsOf: (_base: string, insert: string) => addedDetails(text, insert) },
+    below: { ...under, ...(heading === undefined ? {} : { frame: (reply: string) => under.frame(`## ${heading}\n\n${reply}`) }), flagsOf: shape?.checkedByRun ? () => [] : (_base: string, insert: string) => addedDetails(text, insert) },
     title: { ...titleLanding(doc), flagsOf: () => [] },
     popover: { ...below(doc, to), flagsOf: () => [], popover: true },
     list: { from: span?.to ?? view.state.selection.main.head, to: span?.to ?? view.state.selection.main.head, frame: () => "", popover: true, onDone: done ?? (command === "ai.checkAgainst" ? showChecks : showFindings), ...(shape?.waiting === undefined ? {} : { waiting: shape.waiting }) },

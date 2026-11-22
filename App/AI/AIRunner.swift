@@ -5,7 +5,7 @@ enum AICommand {
     static let instructions = "You edit Markdown notes. Return only the edited text, with no preamble and no quotes around it. Keep the Markdown, the numbers, the names and the links unless the task changes them."
 
     /// The built-in commands \`request(for:)\` knows.
-    static let commands = ["ai.rewrite", "ai.shorten", "ai.expand", "ai.fixGrammar", "ai.changeTone", "ai.changeReadingLevel", "ai.translate", "ai.across", "ai.ask", "ai.reviewDraft", "ai.checkAgainst", "ai.outline", "ai.summarize", "ai.notesToDraft", "ai.draftFromTemplate", "ai.suggestHeadings", "ai.suggestTitle", "ai.proseToTable", "ai.proseToChecklist", "ai.actionItems", "ai.meetingNotes", "ai.proseToDiagram", "ai.explain", "ai.explainFinding", "ai.proposeFix", "ai.fillProperty"]
+    static let commands = ["ai.rewrite", "ai.shorten", "ai.expand", "ai.fixGrammar", "ai.changeTone", "ai.changeReadingLevel", "ai.translate", "ai.across", "ai.ask", "ai.reviewDraft", "ai.checkAgainst", "ai.outline", "ai.summarize", "ai.notesToDraft", "ai.draftFromTemplate", "ai.suggestHeadings", "ai.suggestTitle", "ai.proseToTable", "ai.proseToChecklist", "ai.actionItems", "ai.meetingNotes", "ai.proseToDiagram", "ai.explain", "ai.writeTests", "ai.explainFinding", "ai.proposeFix", "ai.fillProperty"]
 
     /// The bytes native's instructions and the longest built-in task add to a run, so the page's
     /// estimate counts them and errs high rather than low (M25-P3-2). The page counts a run's detail.
@@ -54,6 +54,8 @@ enum AICommand {
         case "ai.meetingNotes": task = "Turn this meeting transcript into meeting notes under three level 2 headings, in this order: ## Summary, with a short paragraph of what was discussed; ## Decisions, with a bullet list of what was decided; ## Action items, with a Markdown task list, one - [ ] item a line, and the person who owns an item and its due date in parentheses when the transcript names them. Write None. under a heading the transcript gives nothing for. Leave the transcript's times out. Return only the notes."
         case "ai.proseToDiagram": task = "Draw this as a Mermaid diagram. Return only one fenced mermaid code block."
         case "ai.explain": task = "Explain what this code or equation does, in a few plain sentences."
+        // M35.4: the page runs the code and then the tests as one program, so the exit status is the verdict.
+        case "ai.writeTests": task = "Write tests for this code, in the language its fence names. They run after the code in one program, so call its functions and names directly, and do not import or repeat the code. A failed check must end the program with a non-zero exit status: use assert in Python, throw an Error in JavaScript, test and exit 1 in a shell, and precondition in Swift. Return only one fenced code block whose info string is the code's language and then test, such as ```python test."
         // Review hands a finding over as the detail: its title and its rule's own explanation (M23.7).
         case "ai.explainFinding": task = detail.isEmpty ? nil : "A review of this SQL found: \(detail) Explain in a few plain sentences why that matters for this SQL and what could be done about it. Write plain text only, with no Markdown, no code block and no rewritten SQL."
         case "ai.proposeFix": task = detail.isEmpty ? nil : "A review of this SQL found: \(detail) Rewrite the SQL so that this no longer holds, and change nothing else. Return only the SQL, with no code fence around it."

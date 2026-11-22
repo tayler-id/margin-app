@@ -26,6 +26,7 @@ export const aiCommands: readonly CommandSpec[] = [
   row("meetingNotes", "Meeting Notes from Transcript"),
   row("proseToDiagram", "Prose to Diagram"),
   row("explain", "Explain"),
+  row("writeTests", "Write Tests for Block"),
   row("reviewDraft", "Review Draft"),
   row("checkAgainst", "Check Against…"),
   row("ask", "Ask About Notes…"),
@@ -59,6 +60,11 @@ export interface AIShape {
   heading?: string;
   /** What the run says when the reply is empty, in place of "Did not parse" (M24.49). */
   empty?: string;
+  /**
+   * The reply's new names and numbers are claims that running it checks, such as a test's expected
+   * values (M35.4), so none is flagged for a second look.
+   */
+  checkedByRun?: true;
   /** Text the command reads only when it holds a transcript's times, as Transcribe Audio… writes them (M41.9). */
   needs?: "transcript";
 }
@@ -75,6 +81,7 @@ export const aiShapes: Readonly<Record<string, AIShape>> = {
   "ai.meetingNotes": { reads: "selectionOrNote", lands: "below", check: "meetingNotes", needs: "transcript" },
   "ai.proseToDiagram": { lands: "below", check: "mermaid" },
   "ai.explain": { reads: "block", lands: "popover" },
+  "ai.writeTests": { reads: "block", lands: "below", check: "testBlock", checkedByRun: true },
   "ai.reviewDraft": { reads: "note", lands: "list" },
   "ai.checkAgainst": { reads: "note", lands: "list" },
   // Review's two (M23.7). Each reads the statement Review selects. One answers into Review's list, and one is a proposal over the statement.

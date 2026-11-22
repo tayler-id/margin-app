@@ -85,6 +85,7 @@ final class AIRunnerTests: XCTestCase {
             ("ai.meetingNotes", nil, "Turn this meeting transcript into meeting notes under three level 2 headings, in this order: ## Summary, with a short paragraph of what was discussed; ## Decisions, with a bullet list of what was decided; ## Action items, with a Markdown task list, one - [ ] item a line, and the person who owns an item and its due date in parentheses when the transcript names them. Write None. under a heading the transcript gives nothing for. Leave the transcript's times out. Return only the notes."),
             ("ai.proseToDiagram", nil, "Draw this as a Mermaid diagram. Return only one fenced mermaid code block."),
             ("ai.explain", nil, "Explain what this code or equation does, in a few plain sentences."),
+            ("ai.writeTests", nil, "Write tests for this code, in the language its fence names. They run after the code in one program, so call its functions and names directly, and do not import or repeat the code. A failed check must end the program with a non-zero exit status: use assert in Python, throw an Error in JavaScript, test and exit 1 in a shell, and precondition in Swift. Return only one fenced code block whose info string is the code's language and then test, such as ```python test."),
             ("ai.shorten", nil, "Make this shorter."),
             ("ai.expand", nil, "Expand this with more detail."),
             ("ai.fixGrammar", nil, "Fix the spelling and grammar."),

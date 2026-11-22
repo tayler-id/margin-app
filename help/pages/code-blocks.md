@@ -95,6 +95,12 @@ JavaScript runs in JavaScriptCore, which comes with macOS and has no `fetch`. Py
 
 Margin never runs a block on its own, from the preview, or from an AI reply.
 
+## Write tests for a block
+
+With AI on, put the caret in a Python, JavaScript, shell or Swift block, press ⌘J and choose Write Tests for Block. The tests arrive as a proposal of a block under it, such as ` ```python test `, and the note changes only when you accept it. A note kept out of AI sends nothing, and a protected passage goes as a placeholder, as for every AI command.
+
+Run a test block as any other, with its Run button or ⇧⌘↩. Margin runs the nearest block of the same language above it and then the tests, as one program, so the tests call its functions directly. The line over the output reads Passed when the program ends with exit status 0, and Failed with the status otherwise. The test values are not flagged as new numbers, since the run checks them.
+
 ## Run SQL
 
 A ` ```sql ` block can hold a database schema or queries you run against a database. See [SQL schema blocks](schema-blocks.md) and [Database connections](databases.md).

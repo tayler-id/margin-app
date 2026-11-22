@@ -4,15 +4,12 @@ import type { CodeLanguage, CodeReply } from "../bridge/protocol";
 import { allFences } from "../schema/blocks";
 import { codeResults, finishCodeResult, startCodeResult } from "./code-results";
 import { askToRunCode } from "./run-sheet";
+import { runners, titles } from "./code-languages";
 
 export { codeLine } from "./code-results";
 
 // M35.3: ⌘⇧↩ or Run in a code block runs it on this Mac, after asking once a note in a session.
 
-/** The fence words Margin runs, each by the runner native starts. */
-const runners: Record<string, CodeLanguage> = { python: "python", py: "python", javascript: "javascript", js: "javascript", zsh: "zsh", shell: "zsh", bash: "bash", sh: "bash", swift: "swift" };
-
-const titles: Record<CodeLanguage, string> = { python: "Python", javascript: "JavaScript", zsh: "shell", bash: "shell", swift: "Swift" };
 
 export interface CodeBlock {
   from: number;
@@ -28,6 +25,18 @@ export function codeBlocks(note: string): CodeBlock[] {
     const language = runners[words[0] ?? ""];
     return language ? [{ from, to, language, test: words.slice(1).includes("test") }] : [];
   });
+}
+
+/**
+ * A test block's program (M35.4): the nearest block of its runner above it that is not a test, and
+ * then the tests, so the tests reach the code they test.
+ */
+export function testProgram(note: string, block: CodeBlock): { text: string } | { problem: string } {
+  const source = codeBlocks(note).filter((one) => one.to <= block.from && one.language === block.language && !one.test).at(-1);
+  const title = titles[block.language].replace(/^\w/, (first) => first.toUpperCase());
+  if (!source) return { problem: `A ${title} test block runs the ${title} block above it, and there is none.` };
+  const code = note.slice(source.from, source.to);
+  return { text: `${code}${code.endsWith("\n") ? "" : "\n"}${note.slice(block.from, block.to)}` };
 }
 
 export interface CodeHost {
@@ -51,8 +60,10 @@ async function run(view: EditorView, note: string, block: CodeBlock, on: CodeHos
     allowed.add(id);
   }
   // Under the closing fence, or at the end of a note whose block never closes.
-  const number = startCodeResult(view, view.state.doc.lineAt(Math.min(block.to, view.state.doc.length)).to, block.from);
-  const reply = await on.run(number, block.language, note.slice(block.from, block.to)).catch((): CodeReply => ({ problem: "Margin could not run this." }));
+  const number = startCodeResult(view, view.state.doc.lineAt(Math.min(block.to, view.state.doc.length)).to, block.from, block.test);
+  const program = block.test ? testProgram(note, block) : { text: note.slice(block.from, block.to) };
+  if ("problem" in program) return finishCodeResult(view, number, program);
+  const reply = await on.run(number, block.language, program.text).catch((): CodeReply => ({ problem: "Margin could not run this." }));
   finishCodeResult(view, number, reply);
 }
 

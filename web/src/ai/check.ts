@@ -1,7 +1,8 @@
 import type { MarkdownIt } from "markdown-it";
 import { createMarkdown } from "../flavors/profiles";
+import { runners } from "../editor/code-languages";
 
-export type AICheck = "table" | "checklist" | "mermaid" | "meetingNotes";
+export type AICheck = "table" | "checklist" | "mermaid" | "meetingNotes" | "testBlock";
 
 type LoadMermaid = () => Promise<{ default: { parse(text: string): Promise<unknown> } }>;
 
@@ -30,6 +31,12 @@ function isMeetingNotes(reply: string): boolean {
   return headings.join("|") === "h2 Summary|h2 Decisions|h2 Action items";
 }
 
+/** One fenced block in a language Margin runs, with test after the language (M35.4), and nothing else. */
+function isTestBlock(reply: string): boolean {
+  const fence = /^```([A-Za-z]+)[ \t]+test[ \t]*\n[\s\S]*\n```$/.exec(reply.trim());
+  return fence !== null && runners[fence[1]?.toLowerCase() ?? ""] !== undefined && !reply.trim().slice(3, -3).includes("\n```");
+}
+
 async function isDiagram(reply: string, load: LoadMermaid): Promise<boolean> {
   const source = /^```mermaid[ \t]*\n([\s\S]*?)\n```$/.exec(reply.trim())?.[1];
   if (source === undefined) return false;
@@ -46,5 +53,6 @@ async function isDiagram(reply: string, load: LoadMermaid): Promise<boolean> {
 export async function parses(check: AICheck, reply: string, load: LoadMermaid = () => import("mermaid")): Promise<boolean> {
   if (check === "table") return isTable(reply);
   if (check === "meetingNotes") return isMeetingNotes(reply);
+  if (check === "testBlock") return isTestBlock(reply);
   return check === "checklist" ? isChecklist(reply) : isDiagram(reply, load);
 }
