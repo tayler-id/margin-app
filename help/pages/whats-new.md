@@ -7,9 +7,11 @@ summary: Each version of Margin, what it added and what it fixed, newest first.
 
 # What's new in Margin
 
-Each version Margin has published, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
+Each version of Margin, newest first. The first section is the next version, which is built and not published yet. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
 
-## 0.1.10, 2026-11-20
+## 0.1.10, not published yet
+
+Margin 0.1.9, published on 2026-11-21, is the newest version you can download. What follows is built and waits for the next release.
 
 ### New
 
