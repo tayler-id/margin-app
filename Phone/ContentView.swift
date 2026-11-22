@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @State var model: PhoneModel
     let editor: PhoneEditor
+    let ai: PhoneAI
     @State private var picking = false
     @State private var query = ""
     @State private var path: [NoteMeta] = []
@@ -34,7 +35,7 @@ struct ContentView: View {
                         }
                     }
                     .navigationDestination(for: NoteMeta.self) { note in
-                        NoteScreen(note: note, model: model, editor: editor)
+                        NoteScreen(note: note, model: model, editor: editor, ai: ai)
                     }
                     .searchable(text: $query, prompt: "Search notes")
                     .onChange(of: query) { _, text in
@@ -49,7 +50,7 @@ struct ContentView: View {
                 }
                 Button("Settings", systemImage: "gearshape") { setting = true }
             }
-            .sheet(isPresented: $setting) { SettingsScreen(editor: editor) }
+            .sheet(isPresented: $setting) { SettingsScreen(editor: editor, ai: ai) }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
                 guard case .success(let folder) = result else { return }
                 Task { try? await model.pick(folder) }

@@ -11,6 +11,7 @@ final class PhoneModel {
     private var all: [NoteMeta] = []
     /// The folder whose security scope is open, closed when another takes its place.
     private var scoped: URL?
+    private var folder: URL?
     private(set) var shown: [NoteMeta] = []
     private(set) var folderName: String?
     /// A line for the user, such as that a note is still downloading from iCloud.
@@ -60,6 +61,7 @@ final class PhoneModel {
         all = metas.sorted { $0.modified != $1.modified ? $0.modified > $1.modified : $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         shown = all
         folderName = folder.lastPathComponent
+        self.folder = folder
         let presenter = FolderPresenter(folder: folder) { [weak self] url in
             Task { @MainActor in await self?.changed(url) }
         }
@@ -109,6 +111,17 @@ final class PhoneModel {
         }
         notice = nil
         return true
+    }
+
+    /// What an AI command may send, as the Mac's `aiPreparation` decides: the open note after its
+    /// unsaved text is written, refused when the folder's AI rules keep it out (M37.8).
+    func aiPreparation(for chosen: NoteID?) async -> AIPreparation {
+        guard let folder, let store, let id = chosen ?? editor?.openNote else { return .refused("Open a note first.") }
+        _ = await editor?.flush()
+        let workspace = await Task.detached { AIWorkspace.read(root: folder) }.value
+        guard let note = try? await store.peek(id) else { return .refused("Margin could not read this note.") }
+        if let reason = workspace.refusal(note: id, text: note.text) { return .refused(reason) }
+        return .ready(workspace.instructions.map { [AIContextNote(title: "Project instructions", text: $0)] } ?? [])
     }
 
     #if DEBUG

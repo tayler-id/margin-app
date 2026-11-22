@@ -5,15 +5,21 @@ import SwiftUI
 struct MarginPhoneApp: App {
     /// The editor page loads at launch and stays, since a cold load takes a noticeable moment.
     @State private var editor: PhoneEditor
+    @State private var model: PhoneModel
+    @State private var ai: PhoneAI
 
     init() {
         PhoneEditor.prepare(.standard)
-        _editor = State(initialValue: PhoneEditor(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL))
+        let editor = PhoneEditor(webRoot: Bundle.main.resourceURL?.appendingPathComponent("Web") ?? Bundle.main.bundleURL)
+        let model = PhoneModel(access: FolderAccess(defaults: .standard))
+        _editor = State(initialValue: editor)
+        _model = State(initialValue: model)
+        _ai = State(initialValue: PhoneAI(editor: editor, model: model, settings: editor.settings))
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView(model: PhoneModel(access: FolderAccess(defaults: .standard)), editor: editor)
+            ContentView(model: model, editor: editor, ai: ai)
         }
     }
 }

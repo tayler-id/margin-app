@@ -14,6 +14,7 @@ struct NoteScreen: View {
     let note: NoteMeta
     let model: PhoneModel
     let editor: PhoneEditor
+    let ai: PhoneAI
     @State private var opened = false
     /// Why the note has not opened, such as that iCloud is still sending it.
     @State private var waiting: String?
@@ -31,6 +32,11 @@ struct NoteScreen: View {
                     Button("Task", systemImage: "checklist") { run(.task) }
                     Spacer()
                     Button("Link", systemImage: "link") { run(.link) }
+                    // The phone has no ⌘J, so the bar opens the page's AI list while AI is on (M37.8).
+                    if ai.isOn {
+                        Spacer()
+                        Button("AI", systemImage: "sparkles") { Task { try? await editor.openAI() } }
+                    }
                 }
             }
             .overlay {

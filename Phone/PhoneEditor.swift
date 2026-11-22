@@ -56,10 +56,13 @@ final class PhoneEditor {
     }
 
     private var configured = false
+    /// What the page is told of AI before its first note. Off until `PhoneAI` says otherwise (M37.8).
+    var aiState: () -> SetAI = { SetAI(enabled: false) }
 
     func open(_ id: NoteID, in store: NoteStore) async throws {
         if !configured {
             try await host.send(.setSettings(SetSettings(settings: pageSettings)))
+            try await host.send(.setAI(aiState()))
             configured = true
         }
         let note = try await store.read(id)
@@ -71,6 +74,11 @@ final class PhoneEditor {
 
     func run(_ action: Action) async throws {
         try await host.send(.runCommand(RunCommand(name: action.command)))
+    }
+
+    /// Opens the page's list of AI commands, which the phone reaches by the bar and not by a key (M37.8).
+    func openAI() async throws {
+        try await host.send(.runCommand(RunCommand(name: "ai.menu")))
     }
 
     func save(_ save: Save) async -> SaveResult {

@@ -4,6 +4,10 @@ import SwiftUI
 /// in the Mac's own `AppSettings` and sent to the page as each one changes.
 struct SettingsScreen: View {
     let editor: PhoneEditor
+    let ai: PhoneAI
+    @State private var aiOn: Bool
+    /// Why the on-device model cannot run here, read when the screen opens.
+    @State private var unavailable: String?
     @Environment(\.dismiss) private var dismiss
     @State private var theme: Theme
     @State private var size: Double
@@ -13,8 +17,10 @@ struct SettingsScreen: View {
     /// The flavors in the order the Mac's Settings lists them.
     private static let flavors: [(Profile, String)] = [(.all, "All extensions"), (.commonmark, "CommonMark"), (.github, "GitHub"), (.obsidian, "Obsidian"), (.pandoc, "Pandoc"), (.multimarkdown, "MultiMarkdown")]
 
-    init(editor: PhoneEditor) {
+    init(editor: PhoneEditor, ai: PhoneAI) {
         self.editor = editor
+        self.ai = ai
+        _aiOn = State(initialValue: ai.isOn)
         _theme = State(initialValue: editor.settings.theme)
         _size = State(initialValue: editor.settings.fontSize)
         _flavor = State(initialValue: editor.settings.defaultProfile)
@@ -40,7 +46,16 @@ struct SettingsScreen: View {
                 } footer: {
                     Text("A note whose front matter names a flavor keeps its own.")
                 }
+                Section {
+                    Toggle("AI on this device", isOn: $aiOn)
+                } header: {
+                    Text("AI")
+                } footer: {
+                    Text(unavailable ?? "Apple's on-device model runs each AI command, and nothing leaves the phone. A note or folder your AI rules keep out is never sent.")
+                }
             }
+            .task { unavailable = await ai.unavailable() }
+            .onChange(of: aiOn) { _, value in Task { await ai.set(value) } }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
