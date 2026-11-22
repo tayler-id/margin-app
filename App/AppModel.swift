@@ -94,6 +94,8 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
             return CodeReply(stdout: out.stdout, stderr: out.stderr, status: out.status, stopped: out.stoppedBy, stdoutCut: out.stdoutCut, stderrCut: out.stderrCut, ms: out.milliseconds)
         } catch let missing as CodeRunner.Missing {
             return CodeReply(problem: missing.sentence)
+        } catch let busy as CodeRunner.Busy {
+            return CodeReply(problem: busy.sentence)
         } catch {
             log.error("could not run a \(language.rawValue, privacy: .public) block: \(String(describing: error), privacy: .public)")
             return CodeReply(problem: "Margin could not run this.")

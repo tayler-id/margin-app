@@ -4,19 +4,19 @@ import Foundation
 /// A process started with `posix_spawn` in a process group of its own, so a stop ends it and every
 /// process it started. Its output streams are read to the end on threads of their own, keeping the
 /// first `cap` bytes, so a program that writes a flood never blocks on a full pipe (M35.2). A child
-/// that calls setsid leaves the group, so each end of the run also kills every process whose
-/// environment holds the run's token (M35.F1).
+/// that calls setsid leaves the group, so each end of the run also kills every process whose sandbox
+/// allows the lookup of the run's own Mach name `name`, which every child keeps (M35.F1, M35.F2).
 final class Spawned: @unchecked Sendable {
     let pid: pid_t
-    private let token: String
+    private let name: String
     let stdout: Capture
     let stderr: Capture
     private let lock = NSLock()
     private var killedFlag = false
     private var byUser = false
 
-    init(arguments: [String], environment: [String], folder: URL, cap: Int, token: String) throws {
-        self.token = token
+    init(arguments: [String], environment: [String], folder: URL, cap: Int, name: String) throws {
+        self.name = name
         var out: [Int32] = [0, 0]
         var err: [Int32] = [0, 0]
         guard pipe(&out) == 0, pipe(&err) == 0 else { throw POSIXError(.EMFILE) }
@@ -90,42 +90,41 @@ final class Spawned: @unchecked Sendable {
         return status
     }
 
-    /// Kills the process group and then every process of this user whose environment holds the
-    /// token, until none is left or three sweeps have passed.
+    /// Kills the process group and then every process of this user that runs in the run's sandbox,
+    /// until none is left or three sweeps have passed.
     private func end() {
         Darwin.kill(-pid, SIGKILL)
         for _ in 0..<3 {
-            let left = Self.processes(holding: "MARGIN_RUN=\(token)")
+            let left = Self.processes(allowing: name)
             if left.isEmpty { return }
             for one in left { Darwin.kill(one, SIGKILL) }
         }
     }
 
-    /// The user's processes whose arguments or starting environment hold `marker`.
-    static func processes(holding marker: String) -> [pid_t] {
-        let needle = Array(marker.utf8)
+    /// The user's sandboxed processes whose sandbox allows the lookup of `name`. macOS hides the
+    /// starting environment of its own binaries, so the sandbox, which no child can shed, marks them.
+    static func processes(allowing name: String) -> [pid_t] {
         let me = getpid()
-        return userProcesses().filter { $0 > 0 && $0 != me && startingWords(of: $0).firstRange(of: needle) != nil }
+        return userProcesses().map(\.kp_proc.p_pid).filter { $0 > 1 && $0 != me && runs(in: name, $0) }
     }
 
-    private static func userProcesses() -> [pid_t] {
+    /// Those that launchd holds, whose parent is gone, so no Margin running now is waiting on them.
+    static func orphans(allowing name: String) -> [pid_t] {
+        userProcesses().filter { $0.kp_eproc.e_ppid == 1 }.map(\.kp_proc.p_pid).filter { $0 > 1 && runs(in: name, $0) }
+    }
+
+    private static func runs(in name: String, _ pid: pid_t) -> Bool {
+        margin_sandboxed(pid) == 1 && margin_sandbox_allows_lookup(pid, name) == 0
+    }
+
+    private static func userProcesses() -> [kinfo_proc] {
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(bitPattern: getuid())]
         var size = 0
         guard sysctl(&mib, 4, nil, &size, nil, 0) == 0 else { return [] }
         size += size / 4
         var found = [kinfo_proc](repeating: kinfo_proc(), count: size / MemoryLayout<kinfo_proc>.stride)
         guard sysctl(&mib, 4, &found, &size, nil, 0) == 0 else { return [] }
-        return found.prefix(size / MemoryLayout<kinfo_proc>.stride).map(\.kp_proc.p_pid)
-    }
-
-    /// The process's path, arguments and environment as exec gave them, from KERN_PROCARGS2.
-    private static func startingWords(of pid: pid_t) -> [UInt8] {
-        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
-        var size = 0
-        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return [] }
-        var buffer = [UInt8](repeating: 0, count: size)
-        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return [] }
-        return Array(buffer.prefix(size))
+        return Array(found.prefix(size / MemoryLayout<kinfo_proc>.stride))
     }
 
     var killed: Bool { lock.withLock { killedFlag } }

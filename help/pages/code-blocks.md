@@ -89,9 +89,9 @@ A block in Python, JavaScript, a shell or Swift has Run at the end of its first 
 
 The first run in a note asks first, and names what the code may do. It runs on this Mac, it can read your files, it can write only in a temporary folder that Margin deletes after the run, and it cannot reach the network, not even this Mac's own. After you choose Run, other blocks in that note run without asking until you quit Margin.
 
-The output shows under the block, with standard error under Errors, and the line above it says how the run ended, such as Exit 0 · 84 ms. It never goes into the note. Close takes it away, and running the block again replaces it. A run stops after 10 seconds, and Esc stops it sooner, along with anything it started. Each stream keeps its first 256 KB.
+The output shows under the block, with standard error under Errors, and the line above it says how the run ended, such as Exit 0 · 84 ms. It never goes into the note. Close takes it away, and running the block again replaces it. A run stops after 10 seconds, and Esc stops it sooner, along with anything it started. Each stream keeps its first 256 KB, and at most four blocks run at once. Quitting Margin ends every run. Code that asks for the user's name gets the number macOS keeps for you, such as 501, since the run cannot reach the directory service.
 
-JavaScript runs in JavaScriptCore, which comes with macOS and has no `fetch`. Python and Swift need the Command Line Tools or Xcode. Without them, the result says so: run `xcode-select --install` in Terminal.
+JavaScript runs in JavaScriptCore, which comes with macOS and has no `fetch`. Python and Swift need the Command Line Tools or Xcode. Without them, the result says so. Run `xcode-select --install` in Terminal to get them.
 
 Margin never runs a block on its own, from the preview, or from an AI reply.
 

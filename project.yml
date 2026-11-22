@@ -102,6 +102,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/Margin.entitlements
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         CODE_SIGN_STYLE: Manual
+        # M35.F2: a C shim for sandbox_check, which finds a code run's processes by their sandbox.
+        SWIFT_OBJC_BRIDGING_HEADER: App/Margin-Bridging-Header.h
       configs:
         Debug:
           CODE_SIGN_IDENTITY: "-"

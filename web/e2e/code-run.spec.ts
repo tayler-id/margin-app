@@ -138,6 +138,27 @@ test("⌘⇧↩ outside a block runs nothing", async ({ page }) => {
   expect(await runs(page)).toEqual([]);
 });
 
+test("M35.F2: a second press while the sheet is open opens no second sheet", async ({ page }) => {
+  await open(page);
+  await caretIn(page, "print(6 * 7)");
+  await press(page);
+  await expect(sheet(page)).toHaveCount(1);
+  await page.locator(".cm-content").evaluate((node) => node.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, shiftKey: true, bubbles: true })));
+  await page.waitForTimeout(200);
+  await expect(sheet(page)).toHaveCount(1);
+});
+
+test("M35.F2: a note that changes while the sheet is open runs the block as it is now, and the result lands under it", async ({ page }) => {
+  await open(page);
+  await caretIn(page, "print(6 * 7)");
+  await press(page);
+  await receive(page, { type: "applyExternalText", id: "A.md", text: note.replace("Before\n", "Before\n\nA line added outside Margin.\n\nAnd one more.\n").replace("print(6 * 7)", "print(6 * 8)") });
+  await sheet(page).getByRole("button", { name: "Run" }).click();
+  await expect(result(page)).toHaveCount(1);
+  expect((await runs(page)).map((run) => run.text)).toEqual(["print(6 * 8)\n"]);
+  await expect(page.locator(".cm-query-block").locator("xpath=preceding-sibling::*[1]")).toHaveText("```");
+});
+
 // Draws a block and its result in both themes into build/look/ for the box's evidence. Runs only with CODE_LOOK=1.
 test("look: a block's result in light and dark", async ({ page }) => {
   test.skip(process.env.CODE_LOOK !== "1", "the look runs by hand");

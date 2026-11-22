@@ -107,6 +107,53 @@ actor CodeRunner {
         }
     }
 
+    /// More runs than `most` at once (M35.F2).
+    struct Busy: Error, Equatable {
+        var sentence: String { "Margin is running \(CodeRunner.most) blocks. Stop one with Esc first." }
+    }
+
+    static let most = 4
+
+    /// The runs going on in this process with their folders, so a quit can end them, since no defer runs then.
+    private final class Live: @unchecked Sendable {
+        private let lock = NSLock()
+        private var runs: [ObjectIdentifier: (child: Spawned, folder: URL)] = [:]
+
+        func add(_ child: Spawned, _ folder: URL) {
+            lock.withLock { runs[ObjectIdentifier(child)] = (child, folder) }
+        }
+
+        func remove(_ child: Spawned) {
+            _ = lock.withLock { runs.removeValue(forKey: ObjectIdentifier(child)) }
+        }
+
+        func all() -> [(child: Spawned, folder: URL)] {
+            lock.withLock { Array(runs.values) }
+        }
+    }
+
+    private static let live = Live()
+
+    /// Ends every run going on and takes its folder away. AppDelegate calls it as Margin quits.
+    static func endAll() {
+        for (child, folder) in live.all() {
+            child.stopByUser()
+            try? FileManager.default.removeItem(at: folder)
+        }
+    }
+
+    /// Ends each run a quit left going, a process launchd now holds whose sandbox is a run's, and takes
+    /// away each run folder older than a minute, since a run lasts 10 seconds.
+    static func sweepLeftovers(in base: URL, now: Date = Date()) {
+        for pid in Spawned.orphans(allowing: runName) { kill(pid, SIGKILL) }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: base.path)) ?? []
+        for name in names where name.hasPrefix("margin-run-") {
+            let folder = base.appendingPathComponent(name)
+            let modified = (try? FileManager.default.attributesOfItem(atPath: folder.path)[.modificationDate]) as? Date ?? now
+            if now.timeIntervalSince(modified) > 60 { try? FileManager.default.removeItem(at: folder) }
+        }
+    }
+
     static let limit = Duration.seconds(10)
     static let cap = 256 * 1024
 
@@ -123,10 +170,14 @@ actor CodeRunner {
         self.base = base
     }
 
+    /// No service has these names, so allowing their lookup gives a run nothing. It marks the run's
+    /// processes: the sweep asks each process's sandbox whether it allows them (M35.F2).
+    static let runName = "com.tayler.margin.code-run"
+
     /// The profile: everything a program does on this Mac, apart from the network, writes outside its
     /// folder, and any Mach service, since a service such as LaunchServices, the resolver or the
     /// pasteboard does the work outside the sandbox (M35.F1).
-    static func profile(work: URL) -> String {
+    static func profile(work: URL, token: String) -> String {
         // Foundation's resolvingSymlinksInPath turns /private/var back into /var, which the kernel
         // never sees, so the profile takes realpath's answer.
         let real = work.path.withCString { realpath($0, nil) }.map { pointer in
@@ -139,6 +190,7 @@ actor CodeRunner {
         (allow default)
         (deny network*)
         (deny mach-lookup)
+        (allow mach-lookup (global-name "\(Self.runName)") (global-name "\(Self.runName).\(token)"))
         (deny file-write*)
         (allow file-write* (subpath "\(folder)") (literal "/dev/null") (literal "/dev/dtracehelper"))
         """
@@ -148,6 +200,12 @@ actor CodeRunner {
     /// reads, and the program reads nothing on its standard input.
     func run(_ text: String, in language: CodeLanguage, run: Int) async throws -> CodeOutput {
         let interpreter = try tools.interpreter(for: language).get()
+        // A page that reloaded numbers its runs from 1 again, so a number in use belongs to a run it left.
+        if let held = running[run] {
+            held.stopByUser()
+        } else if running.count >= Self.most {
+            throw Busy()
+        }
         // The program's file sits beside its work folder, so the program finds only what it makes.
         let folder = base.appendingPathComponent("margin-run-\(UUID().uuidString)", isDirectory: true)
         let work = folder.appendingPathComponent("work", isDirectory: true)
@@ -155,22 +213,24 @@ actor CodeRunner {
         defer { try? FileManager.default.removeItem(at: folder) }
         let file = folder.appendingPathComponent(language.fileName)
         try Data(text.utf8).write(to: file)
-        var arguments = ["/usr/bin/sandbox-exec", "-p", Self.profile(work: work)] + interpreter
+        // The run's processes are found by the sandbox that every child keeps (M35.F2).
+        let token = UUID().uuidString
+        var arguments = ["/usr/bin/sandbox-exec", "-p", Self.profile(work: work, token: token)] + interpreter
         if language == .swift { arguments += ["-module-cache-path", work.appendingPathComponent(".cache").path] }
         arguments.append(file.path)
-        // Every process the run starts carries the token, so the run can end one that left its process group.
-        let token = UUID().uuidString
-        let environment = ["HOME=\(work.path)", "TMPDIR=\(work.path)/", "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LANG=en_US.UTF-8", "MARGIN_RUN=\(token)"]
+        let environment = ["HOME=\(work.path)", "TMPDIR=\(work.path)/", "PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LANG=en_US.UTF-8"]
         let started = ContinuousClock.now
-        let child = try Spawned(arguments: arguments, environment: environment, folder: work, cap: cap, token: token)
+        let child = try Spawned(arguments: arguments, environment: environment, folder: work, cap: cap, name: "\(Self.runName).\(token)")
         running[run] = child
+        Self.live.add(child, folder)
         let clock = Task { [limit] in
             try await Task.sleep(for: limit)
             child.kill()
         }
         let status = await child.wait()
         clock.cancel()
-        running[run] = nil
+        Self.live.remove(child)
+        if running[run] === child { running[run] = nil }
         let (out, outCut) = child.stdout.take()
         let (err, errCut) = child.stderr.take()
         let stopped: CodeOutput.Stop? = child.killedByUser ? .user : (child.killed ? .clock : nil)

@@ -256,6 +256,115 @@ final class CodeRunnerTests: XCTestCase {
         XCTAssertTrue((jsFailed.stdout + jsFailed.stderr).contains("Error: square(3) is 9"), jsFailed.stdout + jsFailed.stderr)
     }
 
+    /// M35.F2: a run gets only the environment Margin gives it, and none of Margin's open files, even
+    /// one opened without close-on-exec.
+    func testTheProgramGetsOnlyItsOwnEnvironmentAndNoOpenFile() async throws {
+        let held = open("/dev/null", O_RDONLY)
+        XCTAssertGreaterThan(held, 2)
+        defer { close(held) }
+        let out = try await runner().run("import os\nprint(sorted(os.environ))\nprint(sorted(int(n) for n in os.listdir('/dev/fd')))", in: .python, run: 1)
+        XCTAssertEqual(out.stdout, "['HOME', 'LANG', 'PATH', 'TMPDIR']\n[0, 1, 2, 3]\n", "3 is the listing's own")
+    }
+
+    /// M35.F2: a page that reloads numbers its runs from 1 again, so a number in use stops the run that held it.
+    func testARunNumberInUseStopsTheRunThatHeldIt() async throws {
+        let runner = runner()
+        let first = Task { try await runner.run("sleep 20", in: .zsh, run: 5) }
+        try await Task.sleep(for: .milliseconds(500))
+        let second = try await runner.run("echo again", in: .zsh, run: 5)
+        XCTAssertEqual(second.stdout, "again\n")
+        let stopped = try await first.value
+        XCTAssertEqual(stopped.stoppedBy, .user)
+        await runner.stop(5)
+    }
+
+    func testAtMostFourRunsGoAtOnce() async throws {
+        let runner = runner()
+        let four = (1...4).map { number in Task { try await runner.run("sleep 20", in: .zsh, run: number) } }
+        try await Task.sleep(for: .milliseconds(500))
+        do {
+            _ = try await runner.run("echo five", in: .zsh, run: 5)
+            XCTFail("a fifth ran")
+        } catch let busy as CodeRunner.Busy {
+            XCTAssertEqual(busy.sentence, "Margin is running 4 blocks. Stop one with Esc first.")
+        }
+        for number in 1...4 { await runner.stop(number) }
+        for run in four { _ = try await run.value }
+        let after = try await runner.run("echo five", in: .zsh, run: 5)
+        XCTAssertEqual(after.stdout, "five\n", "a stopped run frees its place")
+    }
+
+    /// M35.F2: Margin quitting ends every run and takes its folder away, since no defer runs then.
+    func testEndAllEndsEveryRunAndTakesItsFolder() async throws {
+        let runner = runner()
+        let running = Task { try await runner.run("sleep 20", in: .zsh, run: 1) }
+        try await Task.sleep(for: .milliseconds(500))
+        CodeRunner.endAll()
+        let left = try FileManager.default.contentsOfDirectory(atPath: base.path).filter { $0.hasPrefix("margin-run-") }
+        XCTAssertEqual(left, [], "the folder went before the run came back")
+        let out = try await running.value
+        XCTAssertEqual(out.stoppedBy, .user)
+    }
+
+    /// M35.F2: a launch ends what a quit left running, a process launchd now holds, and takes away a
+    /// run folder older than a minute, since a run lasts 10 seconds.
+    func testALaunchSweepsWhatAQuitLeftBehind() async throws {
+        let old = base.appendingPathComponent("margin-run-old")
+        let new = base.appendingPathComponent("margin-run-new")
+        for folder in [old, new] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -120)], ofItemAtPath: old.path)
+        let marker = "31.\(Int.random(in: 100_000...999_999))"
+        let work = base.appendingPathComponent("leftover-work")
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        let shell = Process()
+        shell.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
+        shell.arguments = ["-p", CodeRunner.profile(work: work, token: UUID().uuidString), "/bin/sh", "-c", "/bin/sleep \(marker) > /dev/null 2>&1 &"]
+        try shell.run()
+        shell.waitUntilExit()
+        try await Task.sleep(for: .milliseconds(300))
+        let orphan = try XCTUnwrap(Int32(try Self.processes(matching: "sleep \(marker)").split(separator: "\n").first ?? ""), "the leftover sleep runs")
+        defer { kill(orphan, SIGKILL) }
+        CodeRunner.sweepLeftovers(in: base)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(try Self.processes(matching: "sleep \(marker)"), "", "the leftover is gone")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: base.path).filter { $0.hasPrefix("margin-run-") }, ["margin-run-new"])
+    }
+
+    /// M35.F2: macOS hides the environment of its own binaries, so a run finds its processes by their
+    /// sandbox, which a child keeps whatever it execs, whatever group it joins and whatever it drops.
+    func testAnAppleBinaryThatLeftTheGroupEndsWithTheRun() async throws {
+        let marker = "31.\(Int.random(in: 100_000...999_999))"
+        let code = """
+        import os
+        pid = os.fork()
+        if pid == 0:
+            os.setsid()
+            os.close(1); os.close(2)
+            os.execv("/bin/sleep", ["sleep", "\(marker)"])
+        print(pid, flush=True)
+        """
+        _ = try await runner().run(code, in: .python, run: 1)
+        try await Task.sleep(for: .milliseconds(300))
+        let left = try Self.processes(matching: "sleep \(marker)")
+        for pid in left.split(separator: "\n").compactMap({ Int32($0) }) { kill(pid, SIGKILL) }
+        XCTAssertEqual(left, "", "the sleep that called setsid is gone")
+    }
+
+    /// M35.F2: a stream the run lets go stops being read, though another process still holds it open.
+    func testAStreamLetGoStopsWaitingOnItsWriter() async throws {
+        var ends: [Int32] = [0, 0]
+        XCTAssertEqual(pipe(&ends), 0)
+        defer { close(ends[1]) }
+        let capture = Spawned.Capture(fd: ends[0], cap: 100)
+        _ = write(ends[1], "held", 4)
+        try await Task.sleep(for: .milliseconds(300))
+        let started = ContinuousClock.now
+        capture.abandon()
+        await capture.finished()
+        XCTAssertLessThan(started.duration(to: .now), .seconds(1))
+        XCTAssertEqual(capture.take().0, "held")
+    }
+
     func testAFenceNamesItsLanguage() {
         XCTAssertEqual(["python", "py", "JavaScript", "js", "zsh", "shell", "bash", "sh", "swift", "ruby", "sql"].map { CodeLanguage(fence: $0) }, [.python, .python, .javascript, .javascript, .zsh, .zsh, .bash, .bash, .swift, nil, nil])
     }

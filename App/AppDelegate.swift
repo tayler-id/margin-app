@@ -133,6 +133,8 @@ import OSLog
     /// A socket left behind would look like a Margin that is listening.
     func applicationWillTerminate(_ notification: Notification) {
         model.closeAgents()
+        // A code run's clock and folder go with the app, so the runs end here (M35.F2).
+        CodeRunner.endAll()
     }
 
     /// A click on Margin's Dock icon opens its window, or brings an open one to the front (M39.6, M40.1).
@@ -149,6 +151,8 @@ import OSLog
         startAgents()
         startDatabases()
         startHotkey()
+        // Runs a quit left going end, and their folders go. A test or isolated run leaves another Margin's runs alone.
+        if !isolated { Task.detached { CodeRunner.sweepLeftovers(in: FileManager.default.temporaryDirectory) } }
         let statusMenu = StatusMenu.make(target: self)
         self.statusMenu = statusMenu
         let filler = WorkspaceMenu.Filler { [model] in model.workspaceRows }

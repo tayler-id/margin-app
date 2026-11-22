@@ -48,6 +48,8 @@ export interface CodeHost {
 
 let host: CodeHost | undefined;
 const allowed = new Set<string>();
+/** Notes whose sheet is open now, so a second press opens no second sheet (M35.F2). */
+const asking = new Set<string>();
 
 export function connectCode(next: CodeHost): void {
   host = next;
@@ -56,8 +58,18 @@ export function connectCode(next: CodeHost): void {
 async function run(view: EditorView, note: string, block: CodeBlock, on: CodeHost): Promise<void> {
   const id = on.noteId();
   if (!allowed.has(id)) {
-    if (!(await askToRunCode(titles[block.language], on.focus))) return;
+    if (asking.has(id)) return;
+    asking.add(id);
+    const yes = await askToRunCode(titles[block.language], on.focus).finally(() => asking.delete(id));
+    if (!yes) return;
     allowed.add(id);
+    // The note may have changed while the sheet was open, so the block is found again as it is now.
+    const now = view.state.doc.toString();
+    const caret = view.state.selection.main.head;
+    const found = codeBlocks(now).find(({ from, to }) => from <= caret && caret <= to);
+    if (!found) return;
+    note = now;
+    block = found;
   }
   // Under the closing fence, or at the end of a note whose block never closes.
   const number = startCodeResult(view, view.state.doc.lineAt(Math.min(block.to, view.state.doc.length)).to, block.from, block.test);
