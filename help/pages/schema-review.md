@@ -46,6 +46,20 @@ Review also reads the queries a note keeps beside its schema:
 
 When a query reads a table the note does not define, Review says it cannot decide from the note, and guesses nothing.
 
+## Review SQL inside code
+
+Review also reads SQL written as a string in a TypeScript, JavaScript, Python, Go or Ruby code block, such as:
+
+````markdown
+```python
+cursor.execute("DELETE FROM sessions")
+```
+````
+
+A string counts as SQL when it starts with `SELECT`, `INSERT INTO`, `UPDATE ... SET`, `DELETE FROM`, `WITH ... AS (` or `MERGE INTO`, written all in capitals or all in lower case, so a sentence such as "Select a file from the list" stays a sentence. Template strings, f-strings and Ruby heredocs count too. An interpolation such as `${id}` or `{uid}` reads as a value, and an escape such as `\n` reads as the character it stands for. A string whose table name is interpolated, such as `FROM {table}`, is left alone, since Review cannot name the table.
+
+Return on a finding selects the SQL inside the string. Margin loads the reader for a language the first time Review meets a block in it, and nothing reaches the network.
+
 ## Review a pasted query plan
 
 Run `EXPLAIN (FORMAT JSON)` in PostgreSQL and paste its output into a ` ```json ` block in the note. Review finds:

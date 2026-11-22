@@ -1,4 +1,5 @@
 import { sqlOf } from "../../flavors/front-matter";
+import { codeReadable } from "../code/index";
 import type { Dialect } from "../dialects";
 import type { SchemaModel } from "../model";
 import { parseSchema } from "../parse";
@@ -38,7 +39,8 @@ function unendedLine(note: string, model: SchemaModel): number | undefined {
  */
 export function reviewedNote(note: string, fallback: Dialect, naming: ReviewInput["naming"], live: Live = {}): Reviewed {
   const model = parseSchema(note, sqlOf(note, fallback).dialect);
-  const all = reviewSchema({ note, model, naming, workload: workloadOf(note), ...live });
+  // The query rules lex the note, so a code string's interpolations and escapes reach them blanked.
+  const all = reviewSchema({ note: codeReadable(note), model, naming, workload: workloadOf(note), ...live });
   const findings = all.filter((finding) => !dismissed(note, model, finding));
   const unended = unendedLine(note, model);
   return { findings, dismissed: all.length - findings.length, model, ...(unended === undefined ? {} : { unended }) };

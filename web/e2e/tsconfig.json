@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["."]
+  "include": [".", "../src/wasm-base64.d.ts"]
 }

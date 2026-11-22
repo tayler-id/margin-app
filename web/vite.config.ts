@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import { writeBundleHash } from "../tools/bundle-hash.mjs";
+import { wasmBase64 } from "../tools/wasm-base64.mjs";
 
 function bundleHash(): Plugin {
   let outDir = "";
@@ -28,5 +29,5 @@ export default defineConfig({
       output: { entryFileNames: (chunk) => (chunk.name === "plugin-api" ? "plugin-api.js" : "assets/[name]-[hash].js") },
     },
   },
-  plugins: [bundleHash()],
+  plugins: [wasmBase64(), bundleHash()],
 });

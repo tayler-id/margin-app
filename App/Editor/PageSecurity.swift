@@ -20,10 +20,11 @@ enum NoteFileResource {
 }
 
 /// The editor page's Content-Security-Policy. index.html carries the widest form as a meta tag;
-/// the header narrows it, and `https:` leaves img-src when remote images are off.
+/// the header narrows it, and `https:` leaves img-src when remote images are off. `'wasm-unsafe-eval'`
+/// lets the page compile the bundled tree-sitter grammars (M36.6) and runs no JavaScript from text.
 enum ContentSecurityPolicy {
     static func header(remoteImages: Bool) -> String {
-        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data:\(remoteImages ? " https:" : ""); media-src margin-file:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:"
     }
 }
 

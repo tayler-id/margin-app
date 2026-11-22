@@ -1,3 +1,4 @@
+import { codeStatements } from "./code/index";
 import { ormStatements } from "./orm";
 import { readable, sqlBlocks } from "./blocks";
 import type { Dialect } from "./dialects";
@@ -532,7 +533,7 @@ function tablesOf(statements: readonly Statement[]): ReadonlyMap<NameKey, Table>
 /** All of a note's ` ```sql ` blocks, as one schema in note order (SPEC "Schema blocks"). */
 export function parseSchema(note: string, dialect: Dialect): SchemaModel {
   const text = readable(note);
-  // ORM blocks read into the same statements as sql blocks, in note order (M36.2).
-  const statements = [...sqlBlocks(note).flatMap(({ from, to }) => parseStatements(text, from, to)), ...ormStatements(note, dialect)].sort((a, b) => a.span.from - b.span.from);
+  // ORM blocks and the SQL strings of code blocks read into the same statements as sql blocks, in note order (M36.2, M36.6).
+  const statements = [...sqlBlocks(note).flatMap(({ from, to }) => parseStatements(text, from, to)), ...ormStatements(note, dialect), ...codeStatements(note)].sort((a, b) => a.span.from - b.span.from);
   return { dialect, statements, tables: tablesOf(statements) };
 }

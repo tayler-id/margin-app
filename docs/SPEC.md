@@ -593,7 +593,7 @@ A fenced block whose language is `python`, `py`, `javascript`, `js`, `sh`, `bash
 
 **Affected docs (D51).** Affected Docs…, in the palette, lists by note each snippet whose lines in its repository no longer hash to its `sha`, each snippet whose file or lines are gone, and each `repo:` link whose file is gone. Enter opens the note at the snippet. Update Snippet proposes the current lines and hash as a reviewed change.
 
-**SQL in code (D52).** Tree-sitter grammars compiled to WebAssembly, bundled with the page and loaded through `margin-app`, parse TypeScript, JavaScript, Python, Go and Ruby blocks. Each string literal that reads as SQL, by its first word and the lexer, becomes a `query` statement at the string's offsets, and Review's query rules run over it and mark it as in a ` ```sql ` block. Nothing is fetched, and a block in a language with no grammar is left alone.
+**SQL in code (D52).** Tree-sitter grammars compiled to WebAssembly, bundled with the page and loaded through `margin-app`, parse TypeScript, JavaScript, Python, Go and Ruby blocks. Each grammar's bytes ride as base64 inside a chunk of its own, which the page imports the first time Review meets a block in that language, since `connect-src 'none'` refuses a fetch of a `.wasm` file. The page's CSP adds `'wasm-unsafe-eval'` to `script-src` so WebKit compiles them, which runs no JavaScript from text. Each string literal that reads as SQL becomes a `query` statement at the string's offsets, and Review's query rules run over it and mark it as in a ` ```sql ` block. A string reads as SQL when its first word is `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WITH` or `MERGE` in capitals or lower case, the rest has that query's shape, such as `FROM` after `SELECT` and `SET` after `UPDATE`, and the SQL lexer closes every string and name in it. An interpolation reads as a name of its length, and an escape as the character it stands for at its own length, so `\n` ends a `--` comment. A string whose table is interpolated is left alone. Nothing is fetched, and a block in a language with no grammar is left alone.
 
 ### Out of scope for v1
 
@@ -886,7 +886,7 @@ Rendering runs on the next animation frame after a change, never on every keystr
 
 ### Security
 
-- The page loads from `margin-app://` with a CSP of `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:`. When remote images are off, `https:` leaves `img-src`.
+- The page loads from `margin-app://` with a CSP of `default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' margin-file: data: https:; font-src 'self'; connect-src 'none'; frame-src margin-plugin:`. When remote images are off, `https:` leaves `img-src`.
 - `margin-file://` serves images and attachments from the notes root only. The handler resolves symlinks and `..`, and refuses any path outside the root. Tests cover traversal, symlinks pointing out of the root, and percent-encoded paths.
 - `WKNavigationDelegate` cancels every navigation except the initial page load and a frame loading a plugin's page from `margin-plugin://` while the plugin is on, and hands links to `NSWorkspace` or to Margin's note opener.
 - Note content never runs script, because DOMPurify strips it before it reaches the DOM and the CSP blocks inline script.

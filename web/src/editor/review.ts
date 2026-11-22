@@ -4,6 +4,7 @@ import { protectedRanges } from "../ai/protect";
 import { TargetProblem } from "../bridge/protocol";
 import { connectionOf, frontMatterEnd } from "../flavors/front-matter";
 import { classify } from "../schema/classify";
+import { grammarsLoaded, grammarsWanted, loadGrammars } from "../schema/code/index";
 import type { NamingConvention } from "../schema/config";
 import { dismissEdit, fixPreview, statementOf } from "../schema/review/dismiss";
 import { reviewExamples } from "../schema/review/examples";
@@ -171,13 +172,35 @@ function fixShown(note: string, { finding }: ReviewRow): Node {
   return box;
 }
 
+/** Tells the open list that a grammar arrived, so it reads the note again with that block's strings. */
+const grammarArrived = StateEffect.define<null>();
+let redraw: (() => void) | undefined;
+
+/**
+ * Loads the grammars the note's code blocks need and have not got (M36.6). Nothing loads for a note
+ * without such a block, and the list draws again once they come.
+ */
+function loadWanted(note: string): void {
+  const wanted = grammarsWanted(note);
+  if (wanted.length === 0) return;
+  loadGrammars(wanted).then(
+    () => redraw?.(),
+    () => host?.notice("Margin could not load what reads SQL in code blocks, so Review left their strings out."),
+  );
+}
+
 /** The note as Review reads it. The list asks for its rows and for its last line at each drawing, and both come from one reading. */
-let read: { state: EditorState; naming: Partial<NamingConvention>; live: FromConnection; reviewed: Reviewed } | undefined;
+let read: { state: EditorState; naming: Partial<NamingConvention>; live: FromConnection; grammars: number; reviewed: Reviewed } | undefined;
 function reviewedOf(state: EditorState): Reviewed {
   // The folder's naming can change under a note that does not, and the page holds a new object when it does. So does what the connection gave.
   const naming = host?.naming() ?? {};
   const live = state.field(liveField);
-  if (read?.state.doc !== state.doc || read.naming !== naming || read.live !== live) read = { state, naming, live, reviewed: reviewedNote(state.doc.toString(), schemaFallback(state), naming, live) };
+  const grammars = grammarsLoaded();
+  if (read?.state.doc !== state.doc || read.naming !== naming || read.live !== live || read.grammars !== grammars) {
+    const note = state.doc.toString();
+    loadWanted(note);
+    read = { state, naming, live, grammars, reviewed: reviewedNote(note, schemaFallback(state), naming, live) };
+  }
   return read.reviewed;
 }
 
@@ -228,6 +251,9 @@ function createList(view: EditorView): Panel {
     view.dispatch({ effects: setReview.of(null) });
     view.focus();
   };
+  redraw = () => {
+    if (view.state.field(reviewField, false)) view.dispatch({ effects: grammarArrived.of(null) });
+  };
   const panel = jumpListPanel<Row>(view, {
     placeholder: "Filter findings",
     label: "Review",
@@ -248,7 +274,11 @@ function createList(view: EditorView): Panel {
     },
     close,
     // The folder's naming changes under a note that does not, and the list is told by what it last read with.
-    stale: (update) => update.startState.field(reviewField) !== update.state.field(reviewField) || update.startState.field(liveField) !== update.state.field(liveField) || (host !== undefined && read !== undefined && read.naming !== host.naming()),
+    stale: (update) =>
+      update.startState.field(reviewField) !== update.state.field(reviewField) ||
+      update.startState.field(liveField) !== update.state.field(liveField) ||
+      (host !== undefined && read !== undefined && read.naming !== host.naming()) ||
+      update.transactions.some((transaction) => transaction.effects.some((effect) => effect.is(grammarArrived))),
     actions: [
       {
         label: "Explain",
