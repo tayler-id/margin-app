@@ -1,5 +1,7 @@
+import AppKit
 import CryptoKit
 import Foundation
+import UniformTypeIdentifiers
 
 /// A folder of code a workspace reads from (M36.4, D50), by a name and its path.
 struct Repository: Codable, Equatable, Sendable {
@@ -209,5 +211,48 @@ enum AffectedScan {
             found += rows.sorted { $0.line < $1.line }
         }
         return found
+    }
+}
+
+/// What Margin asks Launch Services when a `repo:` link opens a file (M36.F1). Tests give stand-ins.
+struct LaunchServices: Sendable {
+    var defaultApp: @Sendable (URL) -> URL?
+    var plainTextApps: @Sendable () -> [URL]
+    var plainTextApp: @Sendable () -> URL?
+}
+
+/// How a `repo:` link's file opens.
+enum RepoOpening: Equatable, Sendable {
+    case open(app: URL)
+    case reveal
+}
+
+extension LaunchServices {
+    static let system = LaunchServices(
+        defaultApp: { NSWorkspace.shared.urlForApplication(toOpen: $0) },
+        plainTextApps: { NSWorkspace.shared.urlsForApplications(toOpen: .plainText) },
+        plainTextApp: { NSWorkspace.shared.urlForApplication(toOpen: .plainText) }
+    )
+}
+
+enum RepoOpen {
+    /// Types whose app runs them when it opens them, besides apps and executables.
+    static let launching: Set<String> = ["com.sun.java-archive", "com.apple.installer-package-archive", "com.apple.installer-meta-package", "com.apple.terminal.settings"]
+
+    /// Text opens in the app macOS opens it with when that app also opens plain text, which an editor
+    /// does and Terminal does not, and otherwise in the app that opens plain text, so opening a script
+    /// shows it and never runs it. Anything else that would launch shows in Finder.
+    static func opening(_ file: URL, apps: LaunchServices) -> RepoOpening {
+        let values = try? file.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isExecutableKey, .contentTypeKey])
+        if values?.isDirectory == true || values?.isPackage == true { return .reveal }
+        let type = values?.contentType ?? UTType(filenameExtension: file.pathExtension)
+        if let type, type.conforms(to: .text) {
+            let editors = Set(apps.plainTextApps().map(\.standardizedFileURL))
+            if let app = apps.defaultApp(file), editors.contains(app.standardizedFileURL) { return .open(app: app) }
+            return apps.plainTextApp().map { .open(app: $0) } ?? .reveal
+        }
+        if values?.isExecutable == true { return .reveal }
+        if let type, [UTType.executable, .application, .bundle, .package].contains(where: type.conforms(to:)) || launching.contains(type.identifier) { return .reveal }
+        return apps.defaultApp(file).map { .open(app: $0) } ?? .reveal
     }
 }

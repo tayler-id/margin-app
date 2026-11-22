@@ -49,7 +49,7 @@ Write a link to a file in it as `repo:` and then the repository's name and the f
 See [the user model](repo:api/src/user.ts#L10-L20).
 ```
 
-Clicking the link opens the file in the app macOS opens it with. A link that leaves the repository's folder, through `..` or a link inside it, goes nowhere. A link to an issue or an API page is an ordinary web link.
+Clicking the link opens the file without running it. A text file, scripts included, opens in your editor, or in the app that opens plain text when its own app is one that would run it, such as Terminal for a `.command` file. A program, an app, an installer or a file marked executable shows in Finder instead. A link that leaves the repository's folder, through `..` or a link inside it, goes nowhere. A link to an issue or an API page is an ordinary web link.
 
 To copy code into the note, choose Insert Snippet from Repository… in the palette, pick a repository and a file, and type the lines, such as `10-20`. The snippet arrives as a code block that records where it came from and a hash of its lines:
 

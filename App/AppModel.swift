@@ -139,13 +139,26 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
         if offset == nil { _ = try? await editor.send(.notice(Notice(text: "That line is no longer in \(meta.title)."))) }
     }
 
-    /// Opens a `repo:` link's file in the app macOS opens it with, and nothing outside the repository.
-    private func openRepoLink(_ target: String) {
+    /// What a `repo:` link asks Launch Services (M36.F1). Tests give stand-ins.
+    var launchServices = LaunchServices.system
+
+    /// Opens a file in one app. Tests replace it.
+    var openWith: @MainActor (URL, URL) -> Void = { file, app in NSWorkspace.shared.open([file], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration()) }
+
+    /// Opens a `repo:` link's file, and nothing outside the repository. A file a repository holds
+    /// came from someone else and macOS has not quarantined it, so what would run shows in Finder (M36.F1).
+    private func openRepoLink(_ target: String) async {
         guard let reference = RepositoryReference(parsing: target), let repository = repositories.first(where: { $0.name == reference.repository }), let file = RepositoryRead.file(in: repository, path: reference.path) else {
             log.notice("a repo link went nowhere")
             return
         }
-        openExternally(file)
+        switch RepoOpen.opening(file, apps: launchServices) {
+        case .open(let app):
+            openWith(file, app)
+        case .reveal:
+            reveal(file)
+            _ = try? await editor.send(.notice(Notice(text: "Margin shows \(file.lastPathComponent) in Finder, since opening it could run it.")))
+        }
     }
 
     /// Runs code blocks (M35.3). Tests give it limits of their own.
@@ -2760,7 +2773,7 @@ private let log = Logger(subsystem: "com.tayler.margin", category: "model")
     /// Follows a link clicked in the preview, as ⌘-click in the editor does. A note link opens only
     /// a note the index knows.
     func openLink(_ href: String) async {
-        if href.lowercased().hasPrefix("repo:") { return openRepoLink(String(href.dropFirst(5))) }
+        if href.lowercased().hasPrefix("repo:") { return await openRepoLink(String(href.dropFirst(5))) }
         switch LinkRoute.decide(href, from: openNote, extensions: settings.extensions) {
         case .external(let url):
             openExternally(url)

@@ -77,7 +77,11 @@ final class RepositoryTests: XCTestCase {
     func testARepoLinkOpensItsFileAndNothingOutsideIt() async throws {
         let (model, _) = try await model()
         var opened: [String] = []
-        model.openExternally = { opened.append($0.lastPathComponent) }
+        let editor = URL(fileURLWithPath: "/Applications/Xcode.app")
+        model.launchServices = LaunchServices(defaultApp: { _ in editor }, plainTextApps: { [editor] }, plainTextApp: { editor })
+        model.openWith = { file, _ in opened.append(file.lastPathComponent) }
+        model.openExternally = { opened.append("external \($0.lastPathComponent)") }
+        model.reveal = { opened.append("revealed \($0.lastPathComponent)") }
         await model.openLink("repo:api/src/user.ts#L2-L3")
         await model.openLink("repo:api/../secret.txt")
         await model.openLink("repo:api/link.txt")
