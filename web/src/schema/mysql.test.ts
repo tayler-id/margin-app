@@ -1,0 +1,103 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { sqlOf } from "../flavors/front-matter";
+import { defaultDialect, mysqlDialect, parseDialect } from "./dialects";
+import type { SchemaModel } from "./model";
+import { parseSchema } from "./parse";
+import { checkSchema } from "./rules/index";
+
+// M51.1: Margin reads the SQL MySQL writes, from SHOW CREATE TABLE and from mysqldump.
+
+const fence = (sql: string): string => "```sql\n" + sql + "\n```\n";
+
+/** Each statement's kind, with an index's name, kind, columns and table, and an unread statement's reason. */
+function shape(model: SchemaModel): string[] {
+  return model.statements.map((one) => {
+    if (one.kind === "index") return `index ${one.index.name?.name ?? "?"}${one.index.unique ? " unique" : ""}${one.index.method ? ` ${one.index.method}` : ""} on ${one.index.table.name} (${one.index.parts.map((part) => part.text).join(", ")})`;
+    if (one.kind === "table") return `table ${one.table.name}`;
+    if (one.kind === "unknown") return `unknown: ${one.reason}`;
+    return one.kind;
+  });
+}
+
+function columns(model: SchemaModel, table: string): string[] {
+  return (model.tables.get(table as never)?.columns ?? []).map((column) => `${column.name} ${column.type}${column.params.length ? `(${column.params.join(",")})` : ""}${column.notNull ? " not null" : ""}${column.default ? ` default ${column.default}` : ""}${column.extra ? ` [${column.extra}]` : ""}`);
+}
+
+test("sql: mysql or sql: mysql 8 in front matter checks the note as MySQL 8", () => {
+  expect([parseDialect("mysql"), parseDialect("MySQL 8"), parseDialect(" mysql8 ")]).toEqual([mysqlDialect, mysqlDialect, mysqlDialect]);
+  expect(parseDialect("mysql 5")).toBeUndefined();
+  expect(sqlOf("---\nsql: mysql\n---\n", defaultDialect).dialect).toBe(mysqlDialect);
+});
+
+test("SHOW CREATE TABLE's output reads with its keys, foreign key, check and indexes, and checks clean", () => {
+  const model = parseSchema(fence(readFileSync(join(import.meta.dirname, "import-fixtures", "mysql-import.sql"), "utf8")), mysqlDialect);
+  expect(shape(model)).toEqual([
+    "table authors",
+    "index name unique on authors (`name`)",
+    "table books",
+    "index books_title unique on books ((lower(`title`)))",
+    "index books_author on books (`author_id`)",
+  ]);
+  expect(columns(model, "authors")).toEqual(["id int not null [AUTO_INCREMENT]", "name varchar(100) not null", "born date default NULL"]);
+  expect(model.tables.get("books" as never)?.constraints.map((one) => one.kind)).toEqual(["primaryKey", "foreignKey", "check"]);
+  expect(model.tables.get("books" as never)?.options).toBe("ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci");
+  expect(checkSchema(model).map(({ title }) => title)).toEqual([]);
+});
+
+const dump = `-- MySQL dump 10.13
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+SET NAMES utf8mb4;
+DROP TABLE IF EXISTS \`orders\`;
+CREATE TABLE \`orders\` (
+  \`id\` bigint unsigned NOT NULL AUTO_INCREMENT,
+  \`user_id\` int unsigned NOT NULL,
+  \`note\` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT 'free text',
+  \`updated_at\` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  \`spot\` point NOT NULL,
+  PRIMARY KEY (\`id\`),
+  KEY \`orders_user\` (\`user_id\`),
+  FULLTEXT KEY \`orders_note\` (\`note\`),
+  SPATIAL INDEX \`orders_spot\` (\`spot\`),
+  UNIQUE INDEX (\`user_id\`, \`id\` DESC)
+) ENGINE=InnoDB AUTO_INCREMENT=42 DEFAULT CHARSET=utf8mb4 COMMENT='Orders';
+LOCK TABLES \`orders\` WRITE;
+INSERT INTO \`orders\` VALUES (1,2,'x',NULL,POINT(0,0));
+UNLOCK TABLES;`;
+
+test("a mysqldump reads with its session lines passed over, ON UPDATE apart from the default, and each kind of key", () => {
+  const model = parseSchema(fence(dump), mysqlDialect);
+  expect(shape(model)).toEqual([
+    "remark",
+    "remark",
+    "drop",
+    "table orders",
+    "index orders_user on orders (`user_id`)",
+    "index orders_note fulltext on orders (`note`)",
+    "index orders_spot spatial on orders (`spot`)",
+    "index ? unique on orders (`user_id`, `id` DESC)",
+    "remark",
+    "query",
+    "remark",
+  ]);
+  expect(columns(model, "orders")).toEqual([
+    "id bigint not null [unsigned AUTO_INCREMENT]",
+    "user_id int not null [unsigned]",
+    "note text [CHARACTER SET utf8mb4 COMMENT 'free text']",
+    "updated_at timestamp default CURRENT_TIMESTAMP [ON UPDATE CURRENT_TIMESTAMP]",
+    "spot point not null",
+  ]);
+  expect(model.tables.get("orders" as never)?.options).toBe("ENGINE=InnoDB AUTO_INCREMENT=42 DEFAULT CHARSET=utf8mb4 COMMENT='Orders'");
+  expect(checkSchema(model).map(({ title }) => title)).toEqual([]);
+});
+
+test("a type MySQL refuses is flagged, as make sql-live found for uuid", () => {
+  expect(checkSchema(parseSchema(fence("CREATE TABLE `t` (`id` uuid PRIMARY KEY);"), mysqlDialect)).map(({ title }) => title)).toEqual(["MySQL 8 has no type uuid"]);
+});
+
+test("in PostgreSQL a column may still be named key or index, since only a MySQL note reads KEY lines", () => {
+  const model = parseSchema(fence("CREATE TABLE t (key varchar(10) NOT NULL, index int);"), defaultDialect);
+  expect(shape(model)).toEqual(["table t"]);
+  expect(columns(model, "t")).toEqual(["key varchar(10) not null", "index int"]);
+});

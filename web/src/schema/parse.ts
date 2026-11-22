@@ -264,7 +264,10 @@ function column(cursor: Cursor, constraints: Constraint[]): Column {
     const named = name ? { name } : {};
     if (cursor.accept("NOT", "NULL")) read.notNull = true;
     else if (cursor.accept("NULL")) continue;
-    else if (cursor.accept("DEFAULT")) read.default = cursor.until((c) => atElementEnd(c) || atClause(c));
+    // MySQL's ON UPDATE CURRENT_TIMESTAMP follows a default and is no part of it (M51.1).
+    // NULL also opens a clause, so DEFAULT NULL would read as no default at all.
+    else if (cursor.accept("DEFAULT", "NULL")) read.default = "NULL";
+    else if (cursor.accept("DEFAULT")) read.default = cursor.until((c) => atElementEnd(c) || atClause(c) || (c.isWord("ON") && c.isWord("UPDATE", 1)));
     else if (cursor.accept("PRIMARY", "KEY")) {
       read.notNull = true;
       constraints.push({ kind: "primaryKey", ...named, columns: [self], span: { from, to: cursor.lastEnd } });
@@ -308,21 +311,55 @@ function atTableConstraint(cursor: Cursor): boolean {
   return tableConstraintStart.has(word);
 }
 
-function createTable(cursor: Cursor, span: Span): Statement {
+const indexKinds: ReadonlyMap<string, string> = new Map([
+  ["FULLTEXT", "fulltext"],
+  ["SPATIAL", "spatial"],
+]);
+
+/** A key MySQL writes inside its table: KEY, INDEX, UNIQUE KEY or INDEX, and FULLTEXT or SPATIAL with either or neither. */
+function atInlineIndex(cursor: Cursor): boolean {
+  const word = cursor.peek()?.upper ?? "";
+  if (word === "KEY" || word === "INDEX" || indexKinds.has(word)) return true;
+  return word === "UNIQUE" && (cursor.isWord("KEY", 1) || cursor.isWord("INDEX", 1));
+}
+
+/** One of MySQL's keys inside a table, as an index of that table, with its name when it has one. */
+function inlineIndex(cursor: Cursor, table: NameRef): Statement {
+  const from = cursor.peek()?.from ?? 0;
+  const lead = cursor.next().upper ?? "";
+  const method = indexKinds.get(lead);
+  if (lead !== "KEY" && lead !== "INDEX" && !cursor.accept("KEY")) cursor.accept("INDEX");
+  const name = cursor.isPunct("(") || cursor.isWord("USING") ? undefined : cursor.name();
+  if (cursor.accept("USING")) cursor.next();
+  cursor.expectPunct("(");
+  const parts: IndexPart[] = [];
+  do parts.push(indexPart(cursor));
+  while (cursor.acceptPunct(","));
+  cursor.expectPunct(")");
+  // USING BTREE, COMMENT '...' and VISIBLE change nothing Margin checks.
+  cursor.until(atElementEnd);
+  const at = { from, to: cursor.lastEnd };
+  const index: Index = { table, parts, unique: lead === "UNIQUE", span: at, ...(name ? { name } : {}), ...(method ? { method } : {}) };
+  return { kind: "index", index, span: at };
+}
+
+function createTable(cursor: Cursor, span: Span, mysql: boolean): Statement[] {
   const ifNotExists = cursor.accept("IF", "NOT", "EXISTS");
   const self = cursor.name();
   const shape = { name: self.name, key: self.key, nameSpan: self.span, span, ...(ifNotExists ? { ifNotExists: true as const } : {}) };
   if (cursor.isWord("AS")) throw new Unread("A table built from a query.");
   if (cursor.accept("PARTITION", "OF")) {
     const table: Table = { ...shape, columns: [], constraints: [], options: `PARTITION OF ${cursor.until(() => false)}` };
-    return { kind: "table", table, span };
+    return [{ kind: "table", table, span }];
   }
   const columns: Column[] = [];
   const constraints: Constraint[] = [];
+  const indexes: Statement[] = [];
   cursor.expectPunct("(");
   while (!cursor.isPunct(")")) {
     if (cursor.done) throw new Unread("A ( is never closed.");
-    if (atTableConstraint(cursor)) constraints.push(tableConstraint(cursor));
+    if (mysql && atInlineIndex(cursor)) indexes.push(inlineIndex(cursor, self));
+    else if (atTableConstraint(cursor)) constraints.push(tableConstraint(cursor));
     else if (cursor.isWord("LIKE")) throw new Unread("A table copied with LIKE.");
     else columns.push(column(cursor, constraints));
     if (!cursor.acceptPunct(",")) break;
@@ -332,7 +369,7 @@ function createTable(cursor: Cursor, span: Span): Statement {
   const options = cursor.until(() => false);
   const table: Table = { ...shape, columns, constraints };
   if (options) table.options = options;
-  return { kind: "table", table, span };
+  return [{ kind: "table", table, span }, ...indexes];
 }
 
 const indexTail = new Set(["ASC", "DESC", "NULLS", "FIRST", "LAST"]);
@@ -400,16 +437,16 @@ function createType(cursor: Cursor, span: Span): Statement {
   return { kind: "enum", name: self.name, key: self.key, nameSpan: self.span, values, span };
 }
 
-function create(cursor: Cursor, span: Span): Statement {
+function create(cursor: Cursor, span: Span, mysql: boolean): Statement[] {
   cursor.expect("CREATE");
   if (cursor.isWord("GLOBAL") || cursor.isWord("LOCAL")) cursor.next();
   if (cursor.accept("TEMPORARY") || cursor.accept("TEMP") || cursor.accept("UNLOGGED") || cursor.isWord("TABLE")) {
     cursor.expect("TABLE");
-    return createTable(cursor, span);
+    return createTable(cursor, span, mysql);
   }
-  if (cursor.accept("UNIQUE", "INDEX")) return createIndex(cursor, true, span);
-  if (cursor.accept("INDEX")) return createIndex(cursor, false, span);
-  if (cursor.accept("TYPE")) return createType(cursor, span);
+  if (cursor.accept("UNIQUE", "INDEX")) return [createIndex(cursor, true, span)];
+  if (cursor.accept("INDEX")) return [createIndex(cursor, false, span)];
+  if (cursor.accept("TYPE")) return [createType(cursor, span)];
   throw new Unread("Margin does not read this statement yet.");
 }
 
@@ -459,16 +496,20 @@ function comment(cursor: Cursor, span: Span): Statement {
 
 const queryWords = new Set(["SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "VALUES", "MERGE", "TABLE"]);
 
-function statement(tokens: readonly Token[], source: string, span: Span): Statement {
+/** What mysqldump writes around a schema that holds none: a session setting, a database to use, and a table's lock. */
+const sessionWords = new Set(["SET", "USE", "LOCK", "UNLOCK"]);
+
+function statement(tokens: readonly Token[], source: string, span: Span, mysql: boolean): Statement[] {
   const cursor = new Cursor(tokens, source);
-  const unread = (reason: string): Statement => ({ kind: "unknown", text: source.slice(span.from, span.to), span, reason });
+  const unread = (reason: string): Statement[] => [{ kind: "unknown", text: source.slice(span.from, span.to), span, reason }];
   if (tokens.some(({ open }) => open)) return unread("A string or name is never closed.");
   try {
-    if (cursor.isWord("CREATE")) return create(cursor, span);
-    if (cursor.isWord("ALTER") && cursor.isWord("TABLE", 1)) return alter(cursor, span);
-    if (cursor.isWord("DROP")) return drop(cursor, span);
-    if (cursor.isWord("COMMENT")) return comment(cursor, span);
-    if (queryWords.has(tokens[0]?.upper ?? "")) return { kind: "query", text: source.slice(span.from, span.to), span };
+    if (cursor.isWord("CREATE")) return create(cursor, span, mysql);
+    if (cursor.isWord("ALTER") && cursor.isWord("TABLE", 1)) return [alter(cursor, span)];
+    if (cursor.isWord("DROP")) return [drop(cursor, span)];
+    if (cursor.isWord("COMMENT")) return [comment(cursor, span)];
+    if (queryWords.has(tokens[0]?.upper ?? "")) return [{ kind: "query", text: source.slice(span.from, span.to), span }];
+    if (mysql && sessionWords.has(tokens[0]?.upper ?? "")) return [{ kind: "remark", text: source.slice(span.from, span.to), span }];
   } catch (error) {
     if (error instanceof Unread) return unread(error.message);
     throw error;
@@ -489,7 +530,7 @@ function remark(source: string, from: number, to: number): Statement[] {
  * The statements from `from` to `to`, split on every semicolon. Outside a string a semicolon never
  * sits inside parens, so one missing ) costs one statement and not the rest of the block.
  */
-export function parseStatements(source: string, from = 0, to = source.length): Statement[] {
+export function parseStatements(source: string, from = 0, to = source.length, mysql = false): Statement[] {
   const tokens = lex(source, from, to);
   const found: Statement[] = [];
   let start = 0;
@@ -498,7 +539,7 @@ export function parseStatements(source: string, from = 0, to = source.length): S
     const first = tokens[start];
     if (first) {
       found.push(...remark(source, covered, first.from));
-      found.push(statement(tokens.slice(start, end), source, { from: first.from, to: stop }));
+      found.push(...statement(tokens.slice(start, end), source, { from: first.from, to: stop }, mysql));
       covered = stop;
     }
     start = end + 1;
@@ -538,6 +579,6 @@ function tablesOf(statements: readonly Statement[]): ReadonlyMap<NameKey, Table>
 export function parseSchema(note: string, dialect: Dialect, options: { code?: boolean } = {}): SchemaModel {
   const text = readable(note);
   // ORM blocks and the SQL strings of code blocks read into the same statements as sql blocks, in note order (M36.2, M36.6).
-  const statements = [...sqlBlocks(note).flatMap(({ from, to }) => parseStatements(text, from, to)), ...ormStatements(note, dialect), ...(options.code ? codeStatements(note) : [])].sort((a, b) => a.span.from - b.span.from);
+  const statements = [...sqlBlocks(note).flatMap(({ from, to }) => parseStatements(text, from, to, dialect.id === "mysql")), ...ormStatements(note, dialect), ...(options.code ? codeStatements(note) : [])].sort((a, b) => a.span.from - b.span.from);
   return { dialect, statements, tables: tablesOf(statements) };
 }

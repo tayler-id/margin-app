@@ -51,6 +51,7 @@ export const sqliteDialect: Dialect = { id: "sqlite", version: 3, types: new Map
 /** Reads `postgresql 16`, or `sqlite`. A name alone means the newest version. */
 export function parseDialect(text: string): Dialect | undefined {
   if (/^\s*sqlite3?\s*$/i.test(text)) return sqliteDialect;
+  if (/^\s*mysql\s*8?\s*$/i.test(text)) return mysqlDialect;
   const match = /^\s*(?:postgresql|postgres)(?:\s+(\d+))?\s*$/i.exec(text);
   if (!match) return undefined;
   return match[1] === undefined ? defaultDialect : held(Number(match[1]));
@@ -61,10 +62,7 @@ const mysqlTypes = `tinyint smallint mediumint int integer bigint decimal dec nu
   date datetime timestamp time year char varchar binary varbinary tinyblob blob mediumblob longblob tinytext text mediumtext longtext
   enum set json geometry point linestring polygon multipoint multilinestring multipolygon geometrycollection`.split(/\s+/);
 
-/**
- * MySQL 8, as a database a schema can be copied for (M22.3). `parseDialect` does not read it, so a
- * note cannot be marked as MySQL until Margin's reader knows backticks.
- */
+/** MySQL 8, a database a schema can be copied for (M22.3) and a note can be checked as (M51.1). */
 export const mysqlDialect: Dialect = { id: "mysql", version: 8, types: new Map([...mysqlTypes, "double precision"].map((name): [string, number] => [name, 0])), features: new Map(), maxIdentifier: 64, anyType: false };
 
 export function firstVersion(dialect: Dialect, feature: Feature): number | undefined {

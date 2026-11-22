@@ -39,7 +39,7 @@ sql: postgresql 16
 ---
 ```
 
-Margin knows PostgreSQL 13 to 17, each with its own types, the version each feature arrived in, and its 63-byte limit on names. `sql: sqlite` reads the note as SQLite, which takes any word as a type. [Settings](settings.md#sql) sets the dialect for notes that do not name one. An unknown dialect falls back to the default, and Margin says so.
+Margin knows PostgreSQL 13 to 17, each with its own types, the version each feature arrived in, and its 63-byte limit on names. `sql: sqlite` reads the note as SQLite, which takes any word as a type. `sql: mysql` reads it as MySQL 8, including what `SHOW CREATE TABLE` and mysqldump write: backtick names, `AUTO_INCREMENT`, and the `KEY` and `UNIQUE KEY` lines inside a table, which count as its indexes. [Settings](settings.md#sql) sets the dialect for notes that do not name one. An unknown dialect falls back to the default, and Margin says so.
 
 ## See problems as you type
 

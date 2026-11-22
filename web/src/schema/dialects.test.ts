@@ -174,9 +174,10 @@ describe("MySQL 8 and SQLite 3, which a schema can be copied for (M22.3)", () =>
     expect([...new Set(written)].filter((type) => !hasType(mysqlDialect, type))).toEqual([]);
   });
 
-  test("a note cannot yet be marked as MySQL, since Margin's reader does not know backticks", () => {
-    expect(parseDialect("mysql")).toBeUndefined();
-    expect(parseDialect("mysql 8")).toBeUndefined();
+  // M51.1 changed this: the reader knows backticks and MySQL's keys, so a note can be marked as MySQL.
+  test("a note can be marked as MySQL 8 or SQLite", () => {
+    expect(parseDialect("mysql")).toBe(mysqlDialect);
+    expect(parseDialect("mysql 8")).toBe(mysqlDialect);
     expect(parseDialect("sqlite")).toBe(sqliteDialect);
   });
 });
