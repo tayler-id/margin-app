@@ -5,7 +5,7 @@ import SwiftUI
 struct MarginPhoneApp: App {
     var body: some Scene {
         WindowGroup {
-            Text("Margin")
+            ContentView(model: PhoneModel(access: FolderAccess(defaults: .standard)))
         }
     }
 }

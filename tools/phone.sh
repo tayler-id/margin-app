@@ -1,14 +1,33 @@
 #!/bin/bash
-# Builds MarginPhone and runs MarginPhoneTests on an iPhone simulator (M37.2). The simulator boots
+# Builds MarginPhone and runs MarginPhoneTests on an iPhone 17 simulator (M37.2). The simulator boots
 # headless, so nothing reaches the Mac's screen, and the log lands in build/phone.log.
+#
+# Asked to launch the moment the device boots, SpringBoard can refuse with "Busy (Application failed
+# preflight checks)", so the device is booted and waited for first, and a refused launch is tried once
+# more (M37.3).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 log=build/phone.log
 mkdir -p build
 xcodegen generate --quiet
-if ! xcodebuild -project Margin.xcodeproj -scheme MarginPhone -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build/DerivedDataPhone test > "$log" 2>&1; then
-  grep -E "error:|failed|Fail" "$log" | tail -20 >&2
-  echo "phone: MarginPhone failed, see $log" >&2
+device=$(xcrun simctl list devices available | awk -F '[()]' '/^ +iPhone 17 \(/ { print $2; exit }')
+if [[ -z "$device" ]]; then
+  echo "phone: no iPhone 17 simulator, see xcrun simctl list devices" >&2
   exit 1
 fi
-grep -E "Executed [0-9]+ tests" "$log" | tail -1
+xcrun simctl bootstatus "$device" -b > /dev/null
+trap 'xcrun simctl shutdown "$device" > /dev/null 2>&1 || true' EXIT
+for attempt in 1 2; do
+  if xcodebuild -project Margin.xcodeproj -scheme MarginPhone -destination "id=$device" -derivedDataPath build/DerivedDataPhone test > "$log" 2>&1; then
+    grep -E "Executed [0-9]+ tests" "$log" | tail -1
+    exit 0
+  fi
+  if [[ $attempt -eq 1 ]] && grep -q "failed to launch" "$log" && ! grep -q "XCTAssert" "$log"; then
+    echo "phone: the simulator refused to launch the tests, trying once more" >&2
+    continue
+  fi
+  break
+done
+grep -E "error:|failed|Fail" "$log" | tail -20 >&2
+echo "phone: MarginPhone failed, see $log" >&2
+exit 1
