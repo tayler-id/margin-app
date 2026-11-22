@@ -17,9 +17,19 @@ if [[ -z "$device" ]]; then
 fi
 xcrun simctl bootstatus "$device" -b > /dev/null
 trap 'xcrun simctl shutdown "$device" > /dev/null 2>&1 || true' EXIT
+# ONLY=<Class> or ONLY=<Class>/<test> runs those tests alone. A class whose name ends in UITests is
+# MarginPhoneUITests'.
+only=()
+if [[ -n "${ONLY:-}" ]]; then
+  bundle=MarginPhoneTests
+  [[ "${ONLY%%/*}" == *UITests ]] && bundle=MarginPhoneUITests
+  only=("-only-testing:$bundle/$ONLY")
+fi
 for attempt in 1 2; do
-  if xcodebuild -project Margin.xcodeproj -scheme MarginPhone -destination "id=$device" -derivedDataPath build/DerivedDataPhone test > "$log" 2>&1; then
-    grep -E "Executed [0-9]+ tests" "$log" | tail -1
+  rm -rf build/phone.xcresult
+  if xcodebuild -project Margin.xcodeproj -scheme MarginPhone -destination "id=$device" -derivedDataPath build/DerivedDataPhone -resultBundlePath build/phone.xcresult test ${only[@]+"${only[@]}"} > "$log" 2>&1; then
+    # Each test bundle's own count, which follows its suite's last line.
+    awk "/Test Suite '.*\\.xctest' (passed|failed)/ { name = \$3; getline; print name \$0 }" "$log"
     exit 0
   fi
   if [[ $attempt -eq 1 ]] && grep -q "failed to launch" "$log" && ! grep -q "XCTAssert" "$log"; then

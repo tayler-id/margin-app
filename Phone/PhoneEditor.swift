@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// The open note on the phone, in the bundled page through the Mac's own `EditorHost` (M37.4, D53).
 /// A save goes to the Mac's `NoteStore`, whose version check drops one the page sent before.
@@ -66,10 +67,23 @@ final class PhoneEditor {
             configured = true
         }
         let note = try await store.read(id)
+        // As the Mac's `open` does: the note being left is saved first, and one that cannot be stays open.
+        let previous = openNote
+        if previous != nil, await flush() == .failed { throw StillOpen() }
         epoch += 1
         self.store = store
         openNote = id
-        try await host.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: .all, readOnly: note.readOnlyReason)))
+        let left = try await host.send(.openDocument(OpenDocument(id: id, epoch: epoch, text: note.text, profile: settings.defaultProfile, readOnly: note.readOnlyReason)))
+        // Text typed after the flush was still the note before's when the page took this one.
+        if let previous, previous != id, let left, !(left is NSNull), let data = try? JSONSerialization.data(withJSONObject: left),
+           let typed = try? JSONDecoder().decode(FlushResult.self, from: data), typed.id == previous {
+            _ = try? await store.write(typed.id, text: typed.text, version: typed.version)
+        }
+    }
+
+    /// The open note's last changes could not be written, so it stays open.
+    struct StillOpen: LocalizedError {
+        var errorDescription: String? { "Margin could not save the open note, so it stays open." }
     }
 
     func run(_ action: Action) async throws {
@@ -114,6 +128,22 @@ final class PhoneEditor {
         }
     }
 
+    /// How the phone asks iOS for time to finish a save as the app leaves, and says it is done.
+    struct Background {
+        var begin: @MainActor () -> Int
+        var end: @MainActor (Int) -> Void
+    }
+
+    var background = Background(begin: { SystemBackground.shared.begin() }, end: { SystemBackground.shared.end($0) })
+
+    /// The app left the screen: the page's unsaved text is written inside a background task, since
+    /// iOS suspends an app soon after it leaves and would stop the save halfway.
+    func leaveApp() async {
+        let task = background.begin()
+        _ = await flush()
+        background.end(task)
+    }
+
     /// Asks the page for text it has not saved yet and writes it, as leaving a note or the app does.
     /// Nil when the page held nothing unsaved.
     func flush() async -> SaveResult.Outcome? {
@@ -123,5 +153,27 @@ final class PhoneEditor {
         let saved = await save(Save(id: held.id, epoch: held.epoch, version: held.version, text: held.text, authorship: held.authorship))
         _ = try? await host.send(.saveReport(SaveReport(epoch: held.epoch, version: held.version, outcome: saved.outcome, reason: saved.reason)))
         return saved.outcome
+    }
+}
+
+/// UIKit's background tasks, each ended once, by the save or by iOS running out of time.
+@MainActor
+final class SystemBackground {
+    static let shared = SystemBackground()
+    private var running: [Int: UIBackgroundTaskIdentifier] = [:]
+    private var next = 0
+
+    func begin() -> Int {
+        next += 1
+        let key = next
+        running[key] = UIApplication.shared.beginBackgroundTask(withName: "Save the open note") { [weak self] in
+            MainActor.assumeIsolated { self?.end(key) }
+        }
+        return key
+    }
+
+    func end(_ key: Int) {
+        guard let task = running.removeValue(forKey: key) else { return }
+        UIApplication.shared.endBackgroundTask(task)
     }
 }

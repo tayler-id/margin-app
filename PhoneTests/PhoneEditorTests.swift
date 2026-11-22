@@ -71,6 +71,79 @@ final class PhoneEditorTests: XCTestCase {
         XCTAssertGreaterThan(lines as? Int ?? 0, 0, "the note is in the page")
     }
 
+    /// M37.F1: iOS suspends an app soon after it leaves the screen, so the save runs inside a background task.
+    func testLeavingTheAppSavesInsideABackgroundTask() async throws {
+        let store = NoteStore(root: root)
+        _ = try await store.scan()
+        let editor = try editor()
+        var seen: [String] = []
+        editor.background = PhoneEditor.Background(
+            begin: { [unowned self] in
+                seen.append("begin: \(self.text() ?? "")")
+                return 7
+            },
+            end: { [unowned self] task in seen.append("end \(task): \(self.text() ?? "")") }
+        )
+        try await editor.open(pier, in: store)
+        try await editor.host.send(.runCommand(RunCommand(name: "caret", text: "Forty metres.")))
+        try await editor.host.send(.insertText(InsertText(id: pier, text: " From the wall.")))
+        await editor.leaveApp()
+        XCTAssertEqual(seen, ["begin: # Pier\n\nForty metres.\n", "end 7: # Pier\n\nForty metres. From the wall.\n"])
+    }
+
+    /// M37.F1: a note opened at once after an edit, before the page's own save, keeps the edit, as the Mac's `open` does.
+    func testAnEditMadeJustBeforeAnotherNoteOpensIsKept() async throws {
+        try Data("# Tides\n\nLow water at six.\n".utf8).write(to: root.appendingPathComponent("Tides.md"))
+        let store = NoteStore(root: root)
+        _ = try await store.scan()
+        let editor = try editor()
+        try await editor.open(pier, in: store)
+        try await editor.host.send(.runCommand(RunCommand(name: "caret", text: "Forty metres.")))
+        try await editor.host.send(.insertText(InsertText(id: pier, text: " From the wall.")))
+        try await editor.open(NoteID(relativePath: "Tides.md"), in: store)
+        XCTAssertEqual(text(), "# Pier\n\nForty metres. From the wall.\n")
+        XCTAssertEqual(editor.openNote, NoteID(relativePath: "Tides.md"))
+    }
+
+    /// M37.F1: a note whose last changes cannot be written stays open, as on the Mac, so they stay in the page.
+    func testANoteThatCannotBeSavedStaysOpen() async throws {
+        try Data("# Tides\n\nLow water at six.\n".utf8).write(to: root.appendingPathComponent("Tides.md"))
+        let store = NoteStore(root: root)
+        _ = try await store.scan()
+        let editor = try editor()
+        try await editor.open(pier, in: store)
+        try await editor.host.send(.runCommand(RunCommand(name: "caret", text: "Forty metres.")))
+        try await editor.host.send(.insertText(InsertText(id: pier, text: " From the wall.")))
+        // The store writes beside the note and swaps the file in, which a folder that takes no new file refuses.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: root.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root.path) }
+        var refused = ""
+        do {
+            try await editor.open(NoteID(relativePath: "Tides.md"), in: store)
+        } catch {
+            refused = error.localizedDescription
+        }
+        XCTAssertEqual(refused, "Margin could not save the open note, so it stays open.")
+        XCTAssertEqual(editor.openNote, pier)
+        XCTAssertEqual(text(), "# Pier\n\nForty metres.\n")
+    }
+
+    /// M37.F1: a note opens in the flavor Settings names. In GitHub's a wikilink is plain text.
+    func testANoteOpensInTheFlavorSettingsName() async throws {
+        try Data("See [[Pier]].\n".utf8).write(to: root.appendingPathComponent("Links.md"))
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PhoneEditorTests-\(UUID().uuidString)"))
+        let settings = AppSettings(defaults: defaults)
+        settings.defaultProfile = .github
+        let editor = PhoneEditor(webRoot: try XCTUnwrap(Bundle.main.resourceURL?.appendingPathComponent("Web")), settings: settings)
+        let store = NoteStore(root: root)
+        _ = try await store.scan()
+        try await editor.open(NoteID(relativePath: "Links.md"), in: store)
+        let reply = try await editor.host.send(.renderHTML)
+        let rendered = try JSONDecoder().decode(RenderedHTML.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(reply)))
+        let body = try XCTUnwrap(rendered.html.range(of: "<body").map { String(rendered.html[$0.lowerBound...]) })
+        XCTAssertTrue(body.contains("<p>See [[Pier]].</p>"), String(body.prefix(400)))
+    }
+
     func testASaveFromAnEarlierOpeningOfTheNoteIsDropped() async throws {
         let store = NoteStore(root: root)
         _ = try await store.scan()

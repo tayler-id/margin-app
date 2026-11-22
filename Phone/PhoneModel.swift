@@ -37,6 +37,15 @@ final class PhoneModel {
             try? await open(URL(fileURLWithPath: path, isDirectory: true))
             return
         }
+        // `-MarginPhoneSeedNotes <path>` copies that folder into the app's own and opens the copy, for the UI tests.
+        if let seed = UserDefaults.standard.string(forKey: "MarginPhoneSeedNotes"),
+           let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let copy = documents.appendingPathComponent("Notes", isDirectory: true)
+            try? FileManager.default.removeItem(at: copy)
+            try? FileManager.default.copyItem(at: URL(fileURLWithPath: seed, isDirectory: true), to: copy)
+            try? await open(copy)
+            return
+        }
         #endif
         guard let folder = access.resolve() else { return }
         try? await open(folder)

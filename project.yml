@@ -170,6 +170,20 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
+  # M37.F1: what only a tap shows, such as the bar above the keyboard, on the headless simulator. The
+  # taps stay inside the simulator and reach neither the Mac's screen nor its keyboard and mouse.
+  MarginPhoneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [PhoneUITests]
+    dependencies:
+      - target: MarginPhone
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: MarginPhone
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
   AppTests:
     type: bundle.unit-test
     platform: macOS
@@ -240,6 +254,7 @@ schemes:
       targets:
         MarginPhone: all
         MarginPhoneTests: [test]
+        MarginPhoneUITests: [test]
     test:
       config: Debug
-      targets: [MarginPhoneTests]
+      targets: [MarginPhoneTests, MarginPhoneUITests]

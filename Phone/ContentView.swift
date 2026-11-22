@@ -66,7 +66,7 @@ struct ContentView: View {
         }
         // Leaving the app saves what the page holds, as leaving a note does.
         .onChange(of: phase) { _, now in
-            if now != .active { Task { _ = await editor.flush() } }
+            if now != .active { Task { await editor.leaveApp() } }
         }
     }
 }

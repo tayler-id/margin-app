@@ -133,8 +133,8 @@ perf: ## Release build, every perf probe, rewrites docs/perf.md
 	tools/perf-app.sh
 	node tools/perf-report.mjs --require-all
 
-phone: ## The iPhone app (M37): builds it and runs its tests on the iOS simulator, which shows no window
-	tools/phone.sh
+phone: ## The iPhone app (M37): builds it and runs its tests on the iOS simulator, which shows no window, with ONLY=<Class> or <Class>/<test>
+	ONLY="$(ONLY)" tools/phone.sh
 
 phone-shot: ## A picture of the iPhone app on a headless simulator, NAME=<name> APPEARANCE=light|dark NOTE=<path> SETTINGS=1, into docs/evidence/shots/
 	tools/phone-shot.sh "$(NAME)" "$(or $(APPEARANCE),light)" "$(NOTE)" "$(SETTINGS)"
