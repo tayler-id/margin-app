@@ -23,6 +23,8 @@ settings:
     # Sparkle compares build numbers, so the build number is the version, rising with each release (M39.8).
     CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
     MARGIN_GIT_SHA: unknown
+    # Only make archive says YES, so only a release's title bar leaves out "(not released)" (M40.F9).
+    MARGIN_RELEASED: "NO"
 packages:
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
@@ -86,6 +88,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
         MarginGitSHA: $(MARGIN_GIT_SHA)
+        MarginReleased: $(MARGIN_RELEASED)
         NSLocalNetworkUsageDescription: Margin connects to the database servers you add in Settings.
         NSMicrophoneUsageDescription: Margin records from the microphone when you choose Record Audio, and transcribes the recording on this Mac.
         # Sparkle (M39.8): the feed beside the docs site, checked once a day, and the public half of the

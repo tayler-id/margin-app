@@ -27,13 +27,23 @@ final class MainMenuTests: XCTestCase {
     }
 
     func testAboutShowsTheVersionWithTheCommitInParentheses() {
-        let built = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.7", "CFBundleVersion": "0.1.7", "MarginGitSHA": "796ac49"])
+        let built = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.7", "CFBundleVersion": "0.1.7", "MarginGitSHA": "796ac49", "MarginReleased": "YES"])
         XCTAssertEqual(built[.applicationVersion] as? String, "0.1.7")
         XCTAssertEqual(built[.version] as? String, "796ac49")
         // Without a commit the parentheses would repeat the version, which is also the build number.
-        let unknown = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.7", "CFBundleVersion": "0.1.7", "MarginGitSHA": "unknown"])
+        let unknown = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.7", "CFBundleVersion": "0.1.7", "MarginGitSHA": "unknown", "MarginReleased": "YES"])
         XCTAssertEqual(unknown[.applicationVersion] as? String, "0.1.7")
         XCTAssertEqual(unknown[.version] as? String, "")
+    }
+
+    /// M40.F9: a build that is not a release says so after its commit, inside the same parentheses.
+    func testAboutSaysABuildIsNotReleased() {
+        let built = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.10", "CFBundleVersion": "0.1.10", "MarginGitSHA": "796ac49", "MarginReleased": "NO"])
+        XCTAssertEqual(built[.applicationVersion] as? String, "0.1.10")
+        XCTAssertEqual(built[.version] as? String, "796ac49, not released")
+        let unsaid = AboutPanel.options(info: ["CFBundleShortVersionString": "0.1.10", "CFBundleVersion": "0.1.10", "MarginGitSHA": "unknown"])
+        XCTAssertEqual(unsaid[.applicationVersion] as? String, "0.1.10")
+        XCTAssertEqual(unsaid[.version] as? String, "not released")
     }
 
     /// ⌘+ and ⌘= make text bigger, ⌘- smaller and ⌘0 resets it, from anywhere in the panel.

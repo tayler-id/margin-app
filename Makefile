@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release package notarize cask perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live pg-keywords calc rates install phone phone-shot
+.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release package notarize cask perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live pg-keywords calc rates archive install phone phone-shot
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -219,6 +219,10 @@ notarize: package ## Sends the packed zip to Apple's notary service with the mar
 
 cask: ## Writes build/release/margin.rb, the Homebrew cask, for the zip make package or make notarize left, with RELEASES=<url> as its URL's base
 	RELEASES=$(RELEASES) tools/cask.sh
+
+archive: ## Builds build/release/Margin-<version>.xcarchive as a release, the one build whose title bar leaves out "(not released)", for the owner's Distribute click in Xcode
+	xcodegen generate --quiet
+	tools/archive.sh
 
 install: release ## Release build to /Applications, launch, launch at login
 	tools/install.sh

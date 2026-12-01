@@ -24,6 +24,8 @@
 	<true/>
 	<key>MarginGitSHA</key>
 	<string>$(MARGIN_GIT_SHA)</string>
+	<key>MarginReleased</key>
+	<string>$(MARGIN_RELEASED)</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Margin connects to the database servers you add in Settings.</string>
 	<key>NSMicrophoneUsageDescription</key>

@@ -101,11 +101,12 @@ final class TitleBarTests: XCTestCase {
         XCTAssertNotEqual(menu.items.first?.title, "Update to 0.1.9…")
     }
 
-    /// The window carries one title bar, with the version of the build running.
+    /// The window carries one title bar, with the version of the build running. The build under
+    /// test is never a release's archive, so it says so (M40.F9).
     func testMarginsWindowCarriesTheTitleBar() {
         let panel = PanelController(editor: NSView())
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
-        XCTAssertEqual(panel.titleBar.versionLabel.stringValue, "Version \(version)")
+        XCTAssertEqual(panel.titleBar.versionLabel.stringValue, "Version \(version) (not released)")
         XCTAssertTrue(panel.panel.titlebarAccessoryViewControllers.contains { $0 === panel.titleBar.accessory })
     }
 }

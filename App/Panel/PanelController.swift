@@ -343,7 +343,7 @@ private final class WindowWatcher: NSObject, NSWindowDelegate {
 
     /// The version and the update button at the title bar's trailing end (M40.3).
     lazy var titleBar = TitleBar(window: panel, version: Self.runningVersion)
-    static var runningVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+    static var runningVersion: String { AppVersion.name(info: Bundle.main.infoDictionary ?? [:]) }
 
     /// The pin glyph beside the search field. ⌃⌘P toggles it too.
     let pinButton = NSButton()
