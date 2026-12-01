@@ -7,11 +7,9 @@ summary: Each version of Margin, what it added and what it fixed, newest first.
 
 # What's new in Margin
 
-Each version of Margin, newest first. The first section is the next version, which is built and not published yet. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
+Each version of Margin, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
 
 ## 0.1.10, not published yet
-
-Margin 0.1.9, published on 2026-11-21, is the newest version you can download. What follows is built and waits for the next release.
 
 ### New
 
@@ -35,7 +33,7 @@ Margin 0.1.9, published on 2026-11-21, is the newest version you can download. W
 - **Describe an image with Claude.** Describe Image sends the image at the caret to Claude after a bar shows what goes and what it should cost, and Claude's alt text and caption fill the Alt text and caption sheet for you to save or change. See [Images](images.md#describe-an-image-with-claude).
 - **Tagged PDF.** Export… and Export Section… can save a tagged PDF, which marks each heading, list, table, link and image so VoiceOver and other screen readers can move through it and read image descriptions. It keeps your template's fonts and margins and the PDF's header, footer and cover. See [Export](export.md#export-a-tagged-pdf).
 
-## 0.1.9, 2026-11-18
+## 0.1.9, 2026-11-21
 
 ### New
 
@@ -53,7 +51,7 @@ Margin 0.1.9, published on 2026-11-21, is the newest version you can download. W
 - The Update to button stays readable while another window is in front.
 - The shortcut sheet and the guide say Esc clears the search, since Esc no longer closes the window.
 
-## 0.1.8, 2026-11-16
+## 0.1.8, 2026-11-17
 
 ### New
 
