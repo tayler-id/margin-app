@@ -9,10 +9,18 @@ summary: Each version of Margin, what it added and what it fixed, newest first.
 
 Each version of Margin, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
 
-## 0.1.10, not published yet
+## 0.1.10, 2026-12-01
 
 ### New
 
+- **Encrypted notes.** Note > Encrypt Note saves a note as an age file that only this Mac's key opens, after Touch ID or your login password. An encrypted note stays out of search and AI. Encrypt Folder… keeps every note in a folder encrypted, and Export Encryption Key… takes the key to another Mac. See [Encrypted notes](encrypted-notes.md).
+- **Chat across all your notes.** In Chat, type @ and choose All notes. Each question searches your notes on this Mac, by their words and, with Find by meaning on, by meaning, and lists the passages it would send before you send them. The PDFs your notes link are searched too, and Search Harder asks again more widely. See [AI in a note](ai.md#chat-about-a-note).
+- **Run a code block.** A Python, JavaScript, shell or Swift block has a Run button, and ⇧⌘↩ runs the block at the caret. The code runs on your Mac with no network, can write only in a temporary folder, and shows its output under the block without changing the note. Write Tests for Block asks AI for tests that run the same way. See [Code blocks](code-blocks.md#run-a-code-block).
+- **HTML that renders in the note.** A block fenced as `{=html}` draws as the page its HTML makes, in the editor and the preview, with its styles and scripts running. It cannot reach your notes, your files or the network. See [HTML blocks](html-blocks.md).
+- **Several workspaces.** Each folder you choose as the notes folder becomes a workspace. Switch from the status item's menu, the folder menu or Switch Workspace… in the palette, and Margin opens the note you last had open there. Give a workspace its own hotkey in Settings, Shortcuts. See [Set up your notes folder](notes-folder.md#work-in-several-folders).
+- **Schema checks for ORM models and MySQL.** The schema check, Review and the diagram read Prisma, Rails, Django and SQLAlchemy models as tables. `sql: mysql` in a note's front matter reads its SQL as MySQL, and Import Schema and Compare with Database read a MySQL connection. See [SQL schema blocks](schema-blocks.md#use-orm-models).
+- **Review SQL inside code.** Review reads SQL written as a string in a TypeScript, JavaScript, Python, Go or Ruby block. See [Review SQL](schema-review.md#review-sql-inside-code).
+- **Link to code in a repository.** Connect a repository in Settings, General, link to a file in it with `repo:`, and insert its lines as a snippet that records where they came from. Affected Docs… lists the snippets whose code has changed since. See [Links and wikilinks](links.md#link-to-code-in-a-repository).
 - **Read the text in an image or a scanned PDF.** Recognize Text reads an image in the note, or each page of a PDF it links, on your Mac, and puts the words below it as a proposal, with lists and tables kept. See [Images](images.md#read-the-text-in-an-image-or-a-scanned-pdf).
 - **Format code blocks with Prettier.** Format Code Blocks now runs Prettier on JavaScript, TypeScript, JSON, CSS, YAML, HTML, Markdown and GraphQL blocks, with your project's Prettier settings and `.editorconfig`. Other blocks are indented by `.editorconfig` as before. See [Code blocks](code-blocks.md#format-code-with-prettier-or-editorconfig).
 - **Chat answers you can check and use.** A chat answer's quotes link to their notes, and one a note does not hold says Not found in note. A change it suggests to the open note shows with Apply, which puts it in as a proposal. Save writes the chat as a note. See [AI in a note](ai.md#chat-about-a-note).
