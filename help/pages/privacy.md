@@ -7,7 +7,7 @@ summary: See when Margin reaches the network, what it sends, and where it keeps 
 
 # Privacy and network use
 
-Margin works offline. Your notes stay in your [notes folder](notes-folder.md), and Margin has no account and no server of its own. It reaches the network only for the things on this page, and only after you turn them on.
+Margin works offline. Your notes stay in your [notes folder](notes-folder.md), and Margin has no account and no server of its own. Remote images and daily update checks are on by default. You can turn both off in [Settings](settings.md).
 
 ## When Margin goes online
 
@@ -44,9 +44,9 @@ Margin never sends:
 
 The AI log records the time, provider, model, scope, tokens and cost of each run, never the text. See [AI in a note](ai.md).
 
-## Notes never run code
+## Code and scripts in notes
 
-The preview and every export strip scripts and other active content from a note before showing it. A note can never run a script, open a frame, or send a form.
+Margin strips scripts from ordinary Markdown and HTML in the preview. A fenced [`{=html}` block](html-blocks.md) can run its own scripts in an isolated frame without network access. A [runnable code block](code-blocks.md#run-a-code-block) runs on your Mac only when you ask it to. Read the code before you run it.
 
 ## Where Margin keeps its files
 

@@ -1,96 +1,130 @@
 # Margin
 
-Margin is a Markdown notebook in the macOS menu bar. Click its icon or press ⌃⌥N from any app, and a panel drops down with one field. Type to find a note, press Return to open it or create it, write, and close the panel. There is no save button. Every note is a plain `.md` file in a folder you pick, so Obsidian, git, iCloud Drive and any other editor keep working on the same files.
+A Markdown notebook for macOS. Press **Control-Option-N** in any app, type a few words to find a note, or press **Command-Return** to start one. Margin saves as you type in a folder you choose. You can open the same files in Finder, Obsidian or another editor.
 
-The guide explains every feature step by step: **https://tayler-id.github.io/margin-releases/**
+[User guide](https://tayler-id.github.io/margin-releases/) · [Features](#features) · [New in 0.1.11](#new-in-0111) · [Keyboard shortcuts](https://tayler-id.github.io/margin-releases/#/keyboard-shortcuts) · [Release notes](https://tayler-id.github.io/margin-releases/#/whats-new) · [Contributing](CONTRIBUTING.md)
 
 ## Install
 
-Margin needs macOS 26 or later. It is signed with a Developer ID and notarized by Apple.
+On **macOS 26 Tahoe or later**, paste both lines into Terminal. The first installs Margin with [Homebrew](https://brew.sh/). The second opens it.
 
 ```sh
-brew tap tayler-id/margin
-brew trust tayler-id/margin
-brew install --cask margin
+brew install --cask tayler-id/margin/margin
+open -a Margin
 ```
 
-Open Margin from Applications, click its icon in the menu bar, and pick a notes folder. `brew upgrade --cask margin` installs a newer version. See [Install Margin](https://tayler-id.github.io/margin-releases/#/install).
+Prefer a zip? Download **Margin** from the [latest release](https://github.com/tayler-id/margin-releases/releases/latest), unzip it and drag the app to Applications. Both methods install the same signed and notarized app.
 
-## What it does
+[Installation guide](https://tayler-id.github.io/margin-releases/#/install) · [Homebrew tap](https://github.com/tayler-id/homebrew-margin) · [Troubleshooting](https://tayler-id.github.io/margin-releases/#/troubleshooting)
 
-Each line links to its page in the guide.
+## Write your first note
 
-**Notes**
-- [Find and create](https://tayler-id.github.io/margin-releases/#/find-and-create). One field searches titles, folders and full text on every keystroke, about 5 ms across 5,000 notes, and creates a note from the same text. Filter by date, tag or kind, or search with `/regular expressions/`. The Shortcuts app and Spotlight reach your notes too.
-- [Rename, delete and organize](https://tayler-id.github.io/margin-releases/#/manage-notes). A rename offers to update every link to the note. Delete has Undo, and notes can be pinned, scoped to a folder or merged.
-- [Import](https://tayler-id.github.io/margin-releases/#/import). Word, RTF and HTML documents become notes, and folders come in from other apps.
-- [Encrypted notes](https://tayler-id.github.io/margin-releases/#/encrypted-notes). Encrypt a note, or every note in a folder, as an age file that opens only with your key after Touch ID or your password, and stays out of search and AI. Export the key to open the same notes on another Mac.
-- [Several folders](https://tayler-id.github.io/margin-releases/#/notes-folder). Switch between notes folders from the status item, the folder menu or the palette, back to the note you last had open in each.
-- [Safety](https://tayler-id.github.io/margin-releases/#/safety). Saves are atomic. An edit from another app shows up in place, a clash goes to a conflict copy, and snapshots and backups bring back earlier versions, one section at a time if you want.
+1. Choose **Use ~/Documents/Margin** or **Choose Folder…** to open an existing folder of Markdown files.
+2. Type `Groceries` in the search field and press **⌘Return**.
+3. Type `- [ ] Buy coffee` and press **⌘2**. A checkbox appears next to your Markdown.
+4. Close the window with **⌘W**. Press **⌃⌥N** from any app, then **⌘L** and type `coffee`. Press Return to reopen the note.
 
-**Writing**
-- [The editor](https://tayler-id.github.io/margin-releases/#/editor) continues lists, counts words per section, and keeps undo per note. [Edit Without Marks](https://tayler-id.github.io/margin-releases/#/edit-without-marks) hides the Markdown even on the line you are typing and draws tables as a grid.
-- [Links and wikilinks](https://tayler-id.github.io/margin-releases/#/links). Type `[[` to link a note. ⌘-hover previews it, the footer lists the notes that link here and the ones that mention it without a link, and Note Health finds broken links.
-- [HTML blocks](https://tayler-id.github.io/margin-releases/#/html-blocks). A ```` ```{=html} ```` block draws as the page it makes, with its styles and scripts, walled off from your notes and the network.
-- [Code blocks](https://tayler-id.github.io/margin-releases/#/code-blocks) run Python, JavaScript, shell and Swift on your Mac in a sandbox with no network, with the output under the block.
-- [Images](https://tayler-id.github.io/margin-releases/#/images) read the text in a picture or a scanned PDF, and Record Audio and Transcribe Audio turn speech into text, all on your Mac.
-- [Images](https://tayler-id.github.io/margin-releases/#/images), [tables](https://tayler-id.github.io/margin-releases/#/tables), [code blocks](https://tayler-id.github.io/margin-releases/#/code-blocks), [find and replace](https://tayler-id.github.io/margin-releases/#/find-and-replace) across notes with a preview, and a [slash menu with snippets and templates](https://tayler-id.github.io/margin-releases/#/slash-menu).
-- [Themes and writing comfort](https://tayler-id.github.io/margin-releases/#/appearance). Themes, Focus Mode, typewriter scrolling and right-to-left text. [Check a note](https://tayler-id.github.io/margin-releases/#/checks) for accessibility, style rules and front matter.
+Try searching for `kind:todo`. That finds every note with an unfinished task, including the one you just wrote.
 
-**Reading and sharing**
-- [The preview](https://tayler-id.github.io/margin-releases/#/preview) draws math, Mermaid diagrams, highlighted code and slides. [Markdown flavors](https://tayler-id.github.io/margin-releases/#/flavors) let a note be read as CommonMark, GitHub, Obsidian, Pandoc, MultiMarkdown or All.
-- [Export](https://tayler-id.github.io/margin-releases/#/export) to HTML, PDF, Markdown or plain text, with PDF headers, footers, page numbers and covers, or export the whole folder.
+![Margin showing a grocery list in the editor, with recent notes and related passages in the sidebar](docs/evidence/shots/M41.F1-related-default.png)
 
-**Organize**
-- [Tags, properties and bases](https://tayler-id.github.io/margin-releases/#/properties-and-bases) show notes as a table or a board. [Open tasks](https://tayler-id.github.io/margin-releases/#/tasks) lists every unchecked task with its owner and due date.
-- [Outline and sections](https://tayler-id.github.io/margin-releases/#/outline-and-sections) jumps, folds, moves and splits sections. [Tabs and layouts](https://tayler-id.github.io/margin-releases/#/tabs-and-layouts) pin a reference note beside a draft.
+## Features
 
-**Math in notes**
-- [Math](https://tayler-id.github.io/margin-releases/#/calc) works out sums, percentages, fractions, units, dates and currencies in a ```` ```calc ```` block, with each answer beside its line, the way Numi and Soulver do. Palette, Math Cheat Sheet lists every form.
+[Find and organize](#find-and-organize) · [Write and edit](#write-and-edit) · [Read and share](#read-and-share) · [Math and code](#math-and-code) · [SQL and databases](#sql-and-databases) · [AI and automation](#ai-and-automation) · [Files and privacy](#files-and-privacy)
 
-**SQL and databases**
-- [Schema blocks](https://tayler-id.github.io/margin-releases/#/schema-blocks). A note's ```` ```sql ```` blocks are checked as you type, complete names and types, draw a diagram, and copy to another database. Abbreviations such as `table:users>id:uuid.pk` expand with Tab, and Palette, Schema Abbreviations Cheat Sheet lists them all.
-- [Review SQL](https://tayler-id.github.io/margin-releases/#/schema-review) finds missing keys, unindexed foreign keys and slow plans. [Database connections](https://tayler-id.github.io/margin-releases/#/databases) run a note's SQL against PostgreSQL, MySQL or SQLite, and ask before any write.
+### Find and organize
 
-**AI and agents**
-- [AI in a note](https://tayler-id.github.io/margin-releases/#/ai) and [across notes](https://tayler-id.github.io/margin-releases/#/ai-across-notes), on this Mac, with Claude, OpenAI, Gemini or OpenRouter after you add a key, or with Ollama or LM Studio on your Mac. Every change arrives as a proposal you accept or reject.
-- [Chat](https://tayler-id.github.io/margin-releases/#/ai) about a note, a folder or all your notes, with each quote checked against the note it names, and [related notes](https://tayler-id.github.io/margin-releases/#/ai-across-notes) beside the open one.
-- [Coding agents](https://tayler-id.github.io/margin-releases/#/agents) such as Claude Code and Codex search and read your notes through MCP or the `margin` command, and their edits arrive as proposals too.
+- [Search and create](https://tayler-id.github.io/margin-releases/#/find-and-create) in one field. Search titles, folders, headings and text. Combine phrases, tags, dates and file types, or use a regular expression. Use `#` to jump to a heading across notes.
+- [Browse notes](https://tayler-id.github.io/margin-releases/#/manage-notes) by day or folder. Pin a note, merge two drafts, rename a file and update its links, or undo a move to the Trash. Reveal a file in Finder with ⇧⌘R.
+- [Connect notes](https://tayler-id.github.io/margin-releases/#/links) with `[[wikilinks]]`. Preview a link, embed a section from another note, find backlinks and turn unlinked mentions into links. Note Health finds broken links and missing attachments.
+- [Follow an outline](https://tayler-id.github.io/margin-releases/#/outline-and-sections) to jump between headings, check section word counts, fold or move sections and split a section into its own file. Insert a table of contents that follows the headings.
+- [Collect open tasks](https://tayler-id.github.io/margin-releases/#/tasks) across notes. Pull action items out of meeting notes, assign owners, record due dates and priorities, and jump from the task list back to the original line.
+- [Organize by properties](https://tayler-id.github.io/margin-releases/#/properties-and-bases). Edit tags and front matter, set a value across notes or rename a property. A `.base` file saves a search as a table or board. Edit cells or drag cards to update the underlying notes.
+- [Save a layout](https://tayler-id.github.io/margin-releases/#/tabs-and-layouts) with tabs, an open folder list and a read-only reference beside your draft. Use Back and Forward to retrace the notes you visited.
 
-**Plugins, macros and hooks**
-- [Plugins](https://tayler-id.github.io/margin-releases/#/plugins) add commands and blocks from a sandbox with no network. Record a macro from the palette, or run a command when a note saves or opens.
+### Write and edit
 
-## Privacy
+- [Edit Markdown](https://tayler-id.github.io/margin-releases/#/editor) with syntax highlighting, multiple cursors and undo history for each note. Drag blocks, expand a selection, check spelling and see word counts and reading time. [Edit Without Marks](https://tayler-id.github.io/margin-releases/#/edit-without-marks) hides punctuation as you type and shows tables as grids.
+- [Format text](https://tayler-id.github.io/margin-releases/#/formatting) with keyboard shortcuts or a toolbar you arrange. Paste rich text as Markdown, paste plain text or paste a URL over a selection to create a link.
+- [Continue lists](https://tayler-id.github.io/margin-releases/#/lists-and-tasks) with Return, indent with Tab and check off items in the editor or preview. [Edit tables](https://tayler-id.github.io/margin-releases/#/tables) with the keyboard, sort and align columns, paste spreadsheet cells or convert CSV and TSV.
+- [Insert snippets and templates](https://tayler-id.github.io/margin-releases/#/slash-menu) by typing `/` on an empty line. Tab through fields, expand short forms, insert a diagram or start a new note from a template.
+- [Find and replace](https://tayler-id.github.io/margin-releases/#/find-and-replace) words or patterns in one note or an entire folder. Preview the affected lines before applying a folder-wide change.
+- [Choose a writing setup](https://tayler-id.github.io/margin-releases/#/appearance) with light, dark, sepia or custom themes. Set fonts and spacing, focus on one paragraph, keep the current line centered or mix right-to-left and left-to-right text.
+- [Check a draft](https://tayler-id.github.io/margin-releases/#/checks) for missing image descriptions, skipped heading levels, terminology from Vale rules and properties that disagree with a JSON Schema.
 
-Margin works offline and has no account. It goes online only for the AI provider you choose after you add its key, for a database you connect, for an image a note loads from the web, for a once-a-day check for updates that Settings turns off, and for a link you open in your browser. A model through Ollama or LM Studio stays on your Mac. See [Privacy and network use](https://tayler-id.github.io/margin-releases/#/privacy).
+### Read and share
 
-## Keys to start with
+- [Preview while writing](https://tayler-id.github.io/margin-releases/#/preview) with both panes scrolling together. Double-click a word to return to its source. Render LaTeX, Mermaid diagrams, callouts, footnotes and numbered figures, equations and tables. Present sections as slides.
+- [Compare Markdown flavors](https://tayler-id.github.io/margin-releases/#/flavors) before sending a note elsewhere. Choose CommonMark, GitHub, Obsidian, Pandoc, MultiMarkdown or All for the folder or a single note.
+- [Add images](https://tayler-id.github.io/margin-releases/#/images) by dropping, pasting or choosing a file. Add captions and alt text, choose the attachments folder and recover missing files from a backup.
+- [Import documents](https://tayler-id.github.io/margin-releases/#/import) from Word, OpenDocument, RTF, HTML or plain text. Bring in Markdown folders, TextBundles, TextPacks, zip archives and Evernote exports, including attachments.
+- [Export or share](https://tayler-id.github.io/margin-releases/#/export) a section, a note, the current list or a folder. Save HTML, Markdown, plain text or PDF. Choose print templates, covers, page numbers, headers and footers. Save a diagram as SVG or PNG, or send a note through the macOS share sheet.
 
-⇧⌘P opens the command palette, which runs every command. ⌘/ lists every key, and Settings, Shortcuts changes any of them.
+### Math and code
 
-| Keys | Action |
+- [Calculate in a note](https://tayler-id.github.io/margin-releases/#/calc) with a `calc` block. Type `10% off 200` to see `180` beside it. Reuse variables and earlier results, add subtotals, convert units and work with fractions, dates, durations and currencies. The bundled exchange rates carry a date. You can supply your own.
+- [Write code blocks](https://tayler-id.github.io/margin-releases/#/code-blocks) with language highlighting, indentation from `.editorconfig` and Emmet abbreviations for HTML and CSS. Copy just the code from the preview.
+
+### SQL and databases
+
+- [Design a schema](https://tayler-id.github.io/margin-releases/#/schema-blocks) in a `sql` block. Expand `table:users>id:uuid.pk` with Tab, complete names, inspect definitions and follow the diagram back to a table. Rename a column across notes or copy the schema as another SQL dialect, DBML or a data dictionary.
+- [Review queries](https://tayler-id.github.io/margin-releases/#/schema-review) for missing keys, unindexed foreign keys and writes without a `WHERE` clause. Paste an `EXPLAIN` plan to inspect row estimates and costly steps. Review a suggested fix before applying it.
+- [Connect to PostgreSQL, MySQL or SQLite](https://tayler-id.github.io/margin-releases/#/databases). Run SQL from a note, cancel a query, insert results as a table or copy CSV. Connections start read-only. Writes require permission and confirmation. Import a schema or compare the tables in a note with the database.
+
+### AI and automation
+
+AI starts off. Writing, preview and text search work offline without an account.
+
+- [Work on a note](https://tayler-id.github.io/margin-releases/#/ai) with Apple's on-device model or Claude. Open ⌘J to summarize, translate, adjust tone, extract a checklist or explain code. Compare proposed edits, accept individual changes and inspect the authorship record. Save custom prompts and set folder rules.
+- [Ask about your notes](https://tayler-id.github.io/margin-releases/#/ai-across-notes) and follow cited passages back to the text. Chat with a draft and add notes or folders with `@`. Check a draft against a checklist, find outdated dependent notes and review changes across files together.
+- [Find by meaning](https://tayler-id.github.io/margin-releases/#/ai-across-notes/search-by-meaning) runs locally even with AI off. Enable it and prefix a query with `?`. Related notes suggests passages near the topic of the section you're editing.
+- [Connect a coding agent](https://tayler-id.github.io/margin-releases/#/agents) such as Claude Code or Codex over MCP. Homebrew includes the `margin` command. With Agents enabled, try `margin search coffee`. Agents can list, read and outline notes, then propose edits for you to review. Inspect which instruction files an agent loads.
+- [Add plugins or record a macro](https://tayler-id.github.io/margin-releases/#/plugins) to extend the command palette, draw custom blocks and replay a sequence of commands. Hooks can run commands when you open or save a note.
+
+### Files and privacy
+
+- [Choose a notes folder](https://tayler-id.github.io/margin-releases/#/notes-folder) on disk or in iCloud Drive. Margin reads `.md`, `.markdown` and `.base` files in subfolders. You can also enable `.mdx`, `.rmd`, `.qmd` and `.txt`.
+- [Recover earlier text](https://tayler-id.github.io/margin-releases/#/safety) from snapshots or hourly backups. Margin saves after 400 ms of inactivity and every three seconds during continuous typing. It reloads outside edits and keeps a conflict copy if both versions changed.
+- [Review network use](https://tayler-id.github.io/margin-releases/#/privacy) before enabling online services. Remote images and daily update checks start on. Turn them off in Settings. Hosted AI sends content to the provider you select. You can exclude notes and protect individual passages.
+
+## New in 0.1.11
+
+[Margin 0.1.11](https://github.com/tayler-id/margin-releases/releases/tag/v0.1.11) includes these changes since 0.1.9.
+
+- [Switch workspaces](https://tayler-id.github.io/margin-releases/#/notes-folder/work-in-several-folders) with a shortcut for each folder. Use Spotlight and Shortcuts to find, create and append to notes. ⌘T starts a blank note.
+- [Encrypt notes and folders](https://tayler-id.github.io/margin-releases/#/encrypted-notes) as age files and unlock them with Touch ID or your password. Export your key before moving to another Mac. Attachments and backups made before encryption remain separate.
+- [Capture text and audio](https://tayler-id.github.io/margin-releases/#/images). Recognize text in an image or scanned PDF, record or import audio, and transcribe it locally. Turn a transcript into meeting notes or ask Claude for an image description.
+- [Export tagged PDFs](https://tayler-id.github.io/margin-releases/#/export/export-a-tagged-pdf) with headings, links, tables and image descriptions for screen readers. Margin adds PDF/UA-1 metadata when the document passes its checks.
+- [Run Python, JavaScript, shell or Swift](https://tayler-id.github.io/margin-releases/#/code-blocks/run-a-code-block) and see the result below the block. Code can read local files, writes only in a temporary folder and has no network access. Generate tests, format code with Prettier and render [interactive HTML](https://tayler-id.github.io/margin-releases/#/html-blocks) in an isolated frame.
+- [Link to repository files](https://tayler-id.github.io/margin-releases/#/links/link-to-code-in-a-repository) and find snippets that changed upstream. Review SQL strings in code, inspect Prisma, Rails, Django and SQLAlchemy models, check MySQL schemas and [connect through SSH](https://tayler-id.github.io/margin-releases/#/databases/connect-through-an-ssh-host).
+- [Choose a model](https://tayler-id.github.io/margin-releases/#/ai) from OpenAI, Gemini, OpenRouter, Claude, Ollama or LM Studio. Set a model per command, complete sentences on device and fill table properties with AI. Chat can search across notes and linked PDFs, check quotes, save a conversation or propose an edit. Claude can use web search and MCP tools when enabled.
+
+The repository also includes an [iPhone app](Phone) for development. The Homebrew cask installs the Mac app.
+
+## Keyboard and window controls
+
+| Shortcut | Action |
 | --- | --- |
-| ⌃⌥N | Show or hide Margin from any app |
-| Return, ⌘Return | Open the selected note, create a note from the search text |
-| ⌘1, ⌘2, ⌘3 | Editor, editor and preview, preview |
-| ⌘K | Link |
-| ⌘F, ⌥⌘F | Find, find and replace |
-| ⇧⌘O | Outline |
-| ⌘, | Settings |
+| ⌃⌥N | Open Margin or bring its window forward |
+| ⌘L | Focus search |
+| Return / ⌘Return | Open the selection / create a note |
+| ⌘1 / ⌘2 / ⌘3 | Editor / split view / preview |
+| ⇧⌘P | Search all commands and cheat sheets |
+| ⌘/ | Show your keyboard shortcuts |
+| ⌃⌘P | Keep the window on top |
+| ⌘, | Open Settings |
+| ⌘W | Save and close the window |
 
-The full table is in [Keyboard shortcuts](https://tayler-id.github.io/margin-releases/#/keyboard-shortcuts).
+[Tour the window](https://tayler-id.github.io/margin-releases/#/window-tour), [change how it opens](https://tayler-id.github.io/margin-releases/#/panel) or [customize shortcuts, menus and launch at login](https://tayler-id.github.io/margin-releases/#/settings). Choose **Help > Margin Help** for the searchable guide, even offline.
 
-## Build from source
+## Updates and removal
 
-Margin builds with Xcode, XcodeGen and Node in `~/.local/node/bin`. All work goes through `make`, and `make help` lists the targets.
+Choose **Check for Updates…** from Margin's menu. To update through Homebrew, quit Margin and run `brew update` followed by `brew upgrade --cask --greedy tayler-id/margin/margin`.
 
-```sh
-make bootstrap   # npm packages from the lockfile, Playwright's WebKit, the Xcode project
-make check       # lints, type checks, Vitest, Playwright WebKit and the Swift unit tests, with no window
-make run         # a Debug build against a new temporary notes folder
-make install     # a Release build in /Applications, launched, with launch at login
-```
+Run `brew uninstall --cask margin` to remove the app. Your notes stay in their folder. The optional `--zap` flag also removes local snapshots and backups.
 
-`make help-site` writes the guide as the static site above, from `help/pages/`.
+## Documentation and development
 
-[docs/SPEC.md](docs/SPEC.md) says what Margin does and how it is built, [docs/PLAN.md](docs/PLAN.md) is the ordered list of work, and [docs/trail.tsv](docs/trail.tsv) logs each decision.
+[Documentation index](docs/README.md) · [Build and test](CONTRIBUTING.md) · [Report a bug](https://github.com/tayler-id/margin-app/issues/new/choose) · [Report a vulnerability](SECURITY.md) · [Third-party notices](THIRD_PARTY.md)
+
+The Mac app uses Swift and AppKit. The editor runs CodeMirror in a WKWebView. The [build guide](CONTRIBUTING.md) covers the Mac app, iPhone simulator and local documentation site.

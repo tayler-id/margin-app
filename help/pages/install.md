@@ -2,74 +2,66 @@
 title: Install Margin
 section: Get started
 order: 1
-summary: Install Margin with Homebrew, open it for the first time, and keep it up to date.
+summary: Install Margin on macOS 26 or later, choose a folder and write your first Markdown note.
 ---
 
 # Install Margin
 
-Margin is a Markdown notebook that lives in the macOS menu bar. You install it with Homebrew, open it once, and pick the folder your notes live in. After that, one click or one key opens it from any app.
-
-## Check what you need
-
-- A Mac with macOS 26 or later.
-- [Homebrew](https://brew.sh).
-
-Margin is signed with a Developer ID and notarized by Apple.
+Margin saves Markdown files in a folder you choose. You can start with an empty folder or open a folder of notes you already have. You don't need an account.
 
 ## Install with Homebrew
 
-1. Open Terminal.
-2. Add Margin's tap:
+On **macOS 26 Tahoe or later**, paste these two lines into Terminal.
 
-   ```sh
-   brew tap tayler-id/margin
-   ```
+```sh
+brew install --cask tayler-id/margin/margin
+open -a Margin
+```
 
-3. Trust the tap:
+The first line installs Margin in Applications and adds the [`margin` command](agents.md#use-the-margin-command) to your path. The second opens the app. If macOS asks whether to open it, click Open.
 
-   ```sh
-   brew trust tayler-id/margin
-   ```
+If Homebrew doesn't recognize the tap, run `brew update` and try again. If you don't use [Homebrew](https://brew.sh/), follow the steps below.
 
-4. Install the app:
+## Install from a zip
 
-   ```sh
-   brew install --cask margin
-   ```
+1. Open the [latest release](https://github.com/tayler-id/margin-releases/releases/latest).
+2. Under Assets, download the file whose name starts with `Margin-` and ends in `.zip`. Open the zip if your browser hasn't already unpacked it.
+3. Drag **Margin.app** to Applications and open it there.
 
-Homebrew puts Margin in your Applications folder and the `margin` command on your PATH. Coding agents use that command to search and read your notes. See [Connect a coding agent](agents.md).
+Both methods install the same signed and notarized Mac app. The zip keeps the command inside the app at `/Applications/Margin.app/Contents/Helpers/margin`.
 
 ## Open Margin for the first time
 
-Homebrew installs Margin but does not open it, so nothing shows until you open it once. From Margin 0.1.6 it has a Dock icon too, which opens the panel.
+1. Click **Use ~/Documents/Margin** to start in the suggested folder, or click **Choose Folder…** to [open your existing notes](notes-folder.md).
+2. Type `Groceries` in the search field and press ⌘Return. Margin opens a new note.
+3. Type `- [ ] Buy coffee` and press ⌘2. The [preview](preview.md) shows a checkbox beside your Markdown.
+4. Press ⌘W to close the window. Margin saves as you type.
+5. From any app, press Control-Option-N (⌃⌥N). Press ⌘L and search for `coffee` to find your note again.
 
-1. Press ⌘Space, type Margin and press Return, or open Margin from the Applications folder. If macOS says Margin was downloaded from the internet, click Open.
-2. Margin 0.1.8 and later open [their window](panel.md#open-the-window) in the middle of the screen by themselves, and 0.1.5 to 0.1.7 drop their panel down from the menu bar. In 0.1.4, click Margin's icon in the menu bar, or press ⌃⌥N.
-3. Margin asks for a notes folder inside the panel and suggests `~/Documents/Margin`. Confirm it, or choose another folder. See [Set up your notes folder](notes-folder.md).
+You can also [open the window](panel.md#open-the-window) from the Dock or the menu bar. If the icon is missing, see [Troubleshooting](troubleshooting.md#margins-icon-is-not-in-the-menu-bar).
 
-To read this guide inside Margin, choose Margin Help in the status item's menu, the panel's ⋯ menu or the [command palette](window-tour.md#the-command-palette), in Margin 0.1.5 and later. Its Open in Browser button shows the same page on this site.
-
-If you cannot see Margin's icon in the menu bar, press ⌃⌥N, which opens Margin from any app, and see [Margin's icon is not in the menu bar](troubleshooting.md#margins-icon-is-not-in-the-menu-bar).
-
-The first time you open Margin from the Applications folder, it turns on Launch at Login. If macOS holds the request for approval, Margin tells you to allow it in System Settings, under General and then Login Items. If you turn Launch at Login off later, in [Settings](settings.md#startup-and-the-panel) or in the status item's menu, it stays off.
+Margin turns on Launch at Login the first time you open it from Applications. To change that, open [Settings](settings.md#startup-and-the-panel) with ⌘,. When Margin starts at login, it waits in the menu bar.
 
 ## Update Margin
 
-From Margin 0.1.6, Margin checks once a day for a new version. When one is ready, a purple Update to button shows in the title bar of Margin's window, beside the version, in Margin 0.1.8 and later, and at the top of Margin's menu in the menu bar. In 0.1.6 and 0.1.7 the button is in the editor's footer. Click it, and Margin shows what changed and installs the new version, after it checks that Apple notarized the download and that you signed it. Choose Check for Updates… in the same menu to look now. To stop the daily check, turn off Check for updates once a day in [Settings](settings.md#startup-and-the-panel). See [Privacy and network use](privacy.md#when-margin-goes-online).
+Choose **Check for Updates…** in Margin's menu. Margin also checks once a day by default. When the title bar offers an update, click it to read the changes and install it. You can turn off the daily check in [Settings](settings.md#startup-and-the-panel).
 
-The button shows only while a newer version waits, so the newest version has none. To see which version you have, look at the title bar of Margin's window in 0.1.8 and later, or choose About Margin in Margin's menu, in the menu bar or the status item's menu, in 0.1.7 and later. In 0.1.6, select Margin in the Applications folder and press ⌘I.
+If you installed with Homebrew, you can also quit Margin and run these commands.
 
-Margin 0.1.5 and earlier have no update button. Run `brew upgrade --cask margin` in Terminal, and Homebrew installs the new version.
+```sh
+brew update
+brew upgrade --cask --greedy tayler-id/margin/margin
+```
 
 ## Uninstall Margin
 
-- To remove the app, run `brew uninstall --cask margin`. Homebrew quits Margin first if it is running.
-- To also remove Margin's own data, run `brew uninstall --zap --cask margin`. This moves Margin's Application Support folder, its caches, its preferences and its WebKit data to the Trash.
+If you installed with Homebrew, run `brew uninstall --cask margin`. If you used the zip, quit Margin and move the app to the Trash.
 
-Your notes folder stays where it is either way. Margin keeps its [snapshots and backups](safety.md#backups) in the Application Support folder, so `--zap` moves those to the Trash too. Copy them somewhere else first if you want to keep them.
+Your notes stay in the folder you chose. Homebrew's optional `--zap` flag also moves Margin's settings, caches, [snapshots and backups](safety.md#backups) to the Trash. Copy any history you want to keep before using it.
 
 ## See also
 
-- [Set up your notes folder](notes-folder.md), to choose the folder Margin reads and which files it lists
-- [Open and close Margin's window](panel.md), to open, keep on top, resize and close the window
-- [A tour of the window](window-tour.md), for the search field, the note list, the editor and the command palette
+- [Tour the window](window-tour.md) to find the editor, note list and command palette.
+- [Find and create notes](find-and-create.md) with a title, phrase or filter.
+- [Keyboard shortcuts](keyboard-shortcuts.md) lists the default keys. Press ⌘/ to see your own.
+- [What's new](whats-new.md) lists the changes in each version.

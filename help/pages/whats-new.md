@@ -7,25 +7,14 @@ summary: Each version of Margin, what it added and what it fixed, newest first.
 
 # What's new in Margin
 
-Each version of Margin, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
+Choose Check for Updates… in Margin's menu to install a new release. Versions 0.1.2, 0.1.3 and 0.1.10 were never distributed separately.
 
-## 0.1.11, not published yet
+## 0.1.11, 2026-12-21
 
 ### New
 
 - **Tagged PDFs that name themselves PDF/UA-1.** A tagged PDF now says it meets PDF/UA-1, the standard for accessible PDFs, when every image in the note has alt text and its headings start at level 1 and skip no level. A note that misses one exports as before, without the mark. See [Export a tagged PDF](export.md#export-a-tagged-pdf).
 - **Reach a database through an SSH host.** A PostgreSQL or MySQL connection can name an SSH host, such as a bastion. Margin runs your own `ssh` to it, with your SSH config and keys, for as long as the connection is open. See [Connect through an SSH host](databases.md#connect-through-an-ssh-host).
-
-### Fixed
-
-- A tagged PDF keeps a list item's own words when the item also holds a list. It left them out.
-- A tagged PDF keeps words written straight into an HTML quote. It left them out.
-- A tagged PDF marks display math as a formula with its TeX as its text. It marked it as a paragraph.
-- In split view, the preview stays where you scrolled it when the Mac is busy. A slow moment could push it back by a line.
-
-## 0.1.10, 2026-12-01
-
-### New
 
 - **Encrypted notes.** Note > Encrypt Note saves a note as an age file that only this Mac's key opens, after Touch ID or your login password. An encrypted note stays out of search and AI. Encrypt Folder… keeps every note in a folder encrypted, and Export Encryption Key… takes the key to another Mac. See [Encrypted notes](encrypted-notes.md).
 - **Chat across all your notes.** In Chat, type @ and choose All notes. Each question searches your notes on this Mac, by their words and, with Find by meaning on, by meaning, and lists the passages it would send before you send them. The PDFs your notes link are searched too, and Search Harder asks again more widely. See [AI in a note](ai.md#chat-about-a-note).
@@ -54,6 +43,13 @@ Each version of Margin, newest first. Margin 0.1.6 and later offer each new vers
 - **Transcribe a recording.** Transcribe Audio… copies an audio file into the attachments folder, links it so the preview plays it, and writes its words below the link on your Mac, in paragraphs at each pause with their times. See [Images](images.md#transcribe-a-recording).
 - **Describe an image with Claude.** Describe Image sends the image at the caret to Claude after a bar shows what goes and what it should cost, and Claude's alt text and caption fill the Alt text and caption sheet for you to save or change. See [Images](images.md#describe-an-image-with-claude).
 - **Tagged PDF.** Export… and Export Section… can save a tagged PDF, which marks each heading, list, table, link and image so VoiceOver and other screen readers can move through it and read image descriptions. It keeps your template's fonts and margins and the PDF's header, footer and cover. See [Export](export.md#export-a-tagged-pdf).
+
+### Fixed
+
+- A tagged PDF keeps a list item's own words when the item also holds a list. It left them out.
+- A tagged PDF keeps words written straight into an HTML quote. It left them out.
+- A tagged PDF marks display math as a formula with its TeX as its text. It marked it as a paragraph.
+- In split view, the preview stays where you scrolled it when the Mac is busy. A slow moment could push it back by a line.
 
 ## 0.1.9, 2026-11-21
 

@@ -549,6 +549,11 @@ html:not([data-export]) .help-page.preview :is(th, td) {
   .help-page.preview h1 {
     font-size: 28px;
   }
+
+  .help-page.preview pre:has(code.language-sh) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media print {

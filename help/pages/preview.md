@@ -104,7 +104,7 @@ Front matter starts no slide, and Margin skips empty slides. A note with nothing
 
 ## Good to know
 
-- The preview [never runs scripts](privacy.md#notes-never-run-code) from a note. Margin strips scripts and other active content before anything reaches the screen.
+- Margin strips scripts from ordinary HTML. [HTML blocks](html-blocks.md) marked `{=html}` run scripts inside their own [isolated frames](privacy.md#code-and-scripts-in-notes).
 - The preview shows images from your notes folder. A path that climbs out of the notes folder does not load.
 - The preview follows the system's [light or dark appearance](appearance.md).
 

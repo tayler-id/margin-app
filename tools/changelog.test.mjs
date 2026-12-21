@@ -16,7 +16,10 @@ test("the guide's What's new page is the changelog, between its front matter and
   const text = readFileSync(page, "utf8");
   const parts = /^---\n[\s\S]*?\n---\n\n([\s\S]*?)\n## See also\n\n((?:- .+\n)+)$/.exec(text);
   assert.ok(parts, `${page} needs front matter, then the changelog, then a See also list and nothing after it`);
-  assert.equal(parts[1], changelog());
+  // The bundled page links locally so it works offline. GitHub readers open the same section on the site.
+  const online = parts[1].replace(/\]\(([\w-]+)\.md(?:#([\w-]+))?\)/g, (_, slug, heading) =>
+    `](https://tayler-id.github.io/margin-releases/#/${slug}${heading ? `/${heading}` : ""})`);
+  assert.equal(changelog(), online);
 });
 
 test("a heading carries the day its version was published, or says not published yet", () => {

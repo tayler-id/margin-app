@@ -29,7 +29,7 @@ Each answer is one step of undo. If the note changed before the answer came back
 
 ## What a plugin cannot do
 
-Margin runs each plugin in a sandbox with no network, no images and no storage. A plugin sees the note's text only when you run one of its commands, and its drawings in the preview pass through the [same safety filter](privacy.md#notes-never-run-code) as any note.
+Margin runs each plugin in a sandbox with no network, no images and no storage. A plugin sees the note's text only when you run one of its commands. Margin [filters scripts](privacy.md#code-and-scripts-in-notes) out of its drawings in the preview.
 
 If a plugin does not answer within 2 seconds, Margin stops it and starts it again, so a plugin stuck in a loop cannot freeze the editor.
 

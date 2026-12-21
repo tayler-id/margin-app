@@ -7,11 +7,11 @@ summary: Choose the folder Margin reads, decide which files it lists, and set wh
 
 # Set up your notes folder
 
-Every note in Margin is a plain Markdown file in one folder you choose. Margin reads and writes those files in place and keeps no database of its own, so Obsidian, git, iCloud Drive and any other editor keep working on the same files.
+Margin reads and writes Markdown files in a folder you choose. Obsidian, Git and iCloud Drive can use the same files. [Encrypted notes](encrypted-notes.md) use the .md.age extension and require your key.
 
 ## Choose a folder on first run
 
-The first time you open the panel, Margin asks for a notes folder inside the panel.
+When you first open Margin, it asks where to keep your notes.
 
 1. Accept the suggested folder, `~/Documents/Margin`, or choose another one.
 2. Confirm. Margin creates the folder if it does not exist.

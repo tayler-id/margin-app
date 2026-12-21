@@ -2,7 +2,7 @@
 title: AI in a note
 section: AI
 order: 1
-summary: Turn on AI on this Mac or with Claude, rewrite and reshape text as proposals you review, and see what leaves your Mac.
+summary: Choose an on-device, local or hosted model, review suggested changes and see what a request sends.
 ---
 
 # AI in a note
@@ -16,10 +16,10 @@ AI is off until you turn it on. When it is on, AI commands rewrite, shorten, tra
    - Off. No AI command shows and no AI code runs.
    - On this Mac. Margin uses Apple's on-device model. You need no account, and [nothing leaves your Mac](privacy.md#when-margin-goes-online).
    - Claude. Margin sends text to Anthropic's Claude with your own API key. Enter the key when you choose Claude.
-   - OpenAI. Margin sends text to OpenAI with your own API key, in Margin 0.1.10 and later. Enter the key when you choose OpenAI, then pick a model. GPT-6.2 Astra is the first choice, as OpenAI advises.
-   - Gemini. Margin sends text to Google's Gemini with your own API key from Google AI Studio, in Margin 0.1.10 and later. Gemini 4 Hydrogen is the first choice, as Google advises.
-   - OpenRouter. Margin sends text to OpenRouter with your own API key, in Margin 0.1.10 and later, and OpenRouter passes it to the model you pick, from Anthropic, OpenAI, Google and others. Claude Sonnet 5.5 is the first choice. OpenRouter's cost depends on which provider serves a run, so Margin's estimate takes the highest price it lists, with OpenRouter's 5.5% fee on credits.
-   - Local. Margin sends text to a model server on your Mac, Ollama or LM Studio, in Margin 0.1.10 and later. Choose the server, change its port if you moved it, and pick one of the models it lists. It needs no key, costs nothing, and nothing leaves your Mac. Like the on-device model, it reads short passages, since Ollama reads 4,096 tokens unless you set it to read more.
+   - OpenAI. Margin sends text to OpenAI with your own API key, in Margin 0.1.11 and later. Enter the key when you choose OpenAI, then pick a model. GPT-6.2 Astra is the first choice, as OpenAI advises.
+   - Gemini. Margin sends text to Google's Gemini with your own API key from Google AI Studio, in Margin 0.1.11 and later. Gemini 4 Hydrogen is the first choice, as Google advises.
+   - OpenRouter. Margin sends text to OpenRouter with your own API key, in Margin 0.1.11 and later, and OpenRouter passes it to the model you pick, from Anthropic, OpenAI, Google and others. Claude Sonnet 5.5 is the first choice. OpenRouter's cost depends on which provider serves a run, so Margin's estimate takes the highest price it lists, with OpenRouter's 5.5% fee on credits.
+   - Local. Margin sends text to a model server on your Mac, Ollama or LM Studio, in Margin 0.1.11 and later. Choose the server, change its port if you moved it, and pick one of the models it lists. It needs no key, costs nothing, and nothing leaves your Mac. Like the on-device model, it reads short passages, since Ollama reads 4,096 tokens unless you set it to read more.
 
 Margin keeps each key in the macOS Keychain, under its provider's name, and nowhere else. The Send bar names the provider and shows what a run should cost at its prices, with the date Margin read them.
 
@@ -65,7 +65,7 @@ For commands that work across several notes, such as Ask About Notes and Review 
 
 Above the field, Goes along lists what each question takes, the open note first, with its word count. To add another note or a folder, type @ and the start of its name, then press Return or Tab, or click it. Arrow keys move through the choices and Esc closes them. A folder sends each note in it. A note kept out of AI stays on the list with the reason and sends nothing, and a folder's row says how many of its notes stay out. Remove takes a row off, the open note too, until you open another note or start a new chat.
 
-To ask across the whole notes folder, type @ and choose All notes, the first choice, in Margin 0.1.10 and later. Each question then searches your notes on this Mac, by their words and, with Find by meaning on, by meaning too, and lists under Goes along the passages it would send, one section of a note at most. Remove takes a passage off, and the line above Send counts the passages and words that go. On this Mac the passages fill one window of about 1,100 words, and with Claude or another hosted model about 6,000. A question that follows another searches with the two questions before it, so "When was it built?" still finds the pier you asked about. Margin reads each passage again from your notes when you press Send, so a note you keep out of AI after the list showed it sends nothing. When the passages leave room, notes your best passages link to, or that link to them, fill it. A question that starts "How many" also gets a count from Margin's index of the notes AI may read, such as how many notes tagged recipes have status tested, listed as Count from the index, which Remove takes off like a passage.
+To ask across the whole notes folder, type @ and choose All notes, the first choice, in Margin 0.1.11 and later. Each question then searches your notes on this Mac, by their words and, with Find by meaning on, by meaning too, and lists under Goes along the passages it would send, one section of a note at most. Remove takes a passage off, and the line above Send counts the passages and words that go. On this Mac the passages fill one window of about 1,100 words, and with Claude or another hosted model about 6,000. A question that follows another searches with the two questions before it, so "When was it built?" still finds the pier you asked about. Margin reads each passage again from your notes when you press Send, so a note you keep out of AI after the list showed it sends nothing. When the passages leave room, notes your best passages link to, or that link to them, fill it. A question that starts "How many" also gets a count from Margin's index of the notes AI may read, such as how many notes tagged recipes have status tested, listed as Count from the index, which Remove takes off like a passage.
 
 With Claude, another hosted model, or a model server on this Mac whose model takes tools chosen, All notes also lets the model search and read your notes itself while it answers, with four tools that only read: one searches the notes, one reads a section, one lists a note's links, and one finds notes by a property such as `status: tested`. Each reads only notes AI may read, and a note kept out of AI reads as if it were not there. A question takes at most 5 rounds of reads and 8,000 words of notes unless the folder's `.margin/ai.json` says otherwise, such as `{"reads": {"rounds": 3, "words": 4000}}`, and the line above Send counts those words in its estimate before anything goes. Each read shows in the chat as it runs.
 
@@ -79,8 +79,8 @@ An answer names the notes it drew on, each as a link with a short quote. Click a
 
 When an answer suggests a change to the open note, it shows as a Suggested change, the old text struck through above the new. Click Apply to put it in the note as a proposal, where you [review it](#review-a-proposal) as you would any AI command's. If the note no longer holds the old text, the pane says so and nothing changes.
 
-- **Web Search**, with Claude chosen, in Margin 0.1.10 and later, lets Claude search the web for that chat's questions, at most five times a question. It is off until you click it. Each search shows what Claude searched for and the pages it read, and an answer lists the pages it cites under Sources. Click a page to open it in your browser. The line before Send counts up to five searches at Anthropic's price of $10 per 1,000, so it adds $0.05. Your question goes to Anthropic, which runs the searches. Margin itself reaches no other site.
-- **Tools**, with Claude chosen, in Margin 0.1.10 and later. Add an MCP server in Settings, AI, Tools, by a name and the command that starts it, such as `npx -y @scope/server`. A chat starts each server on this Mac with its first question, lists the tools Claude may call above the chat, and stops the servers when you close the chat or start a new one. A tool that says it only reads runs, and the chat shows what it was asked and what it gave back. Any other tool asks first, showing its arguments, with Allow Once and Deny. Deny tells Claude you refused. What a tool gives back goes to Claude as it is, cut at 20,000 characters, so a tool that reads your notes folder can send Claude a note you keep out of AI. What a tool gives back reaches your note only through an answer you apply as a proposal. After eight rounds of calls in one question, Margin stops the answer and says so.
+- **Web Search**, with Claude chosen, in Margin 0.1.11 and later, lets Claude search the web for that chat's questions, at most five times a question. It is off until you click it. Each search shows what Claude searched for and the pages it read, and an answer lists the pages it cites under Sources. Click a page to open it in your browser. The line before Send counts up to five searches at Anthropic's price of $10 per 1,000, so it adds $0.05. Your question goes to Anthropic, which runs the searches. Margin itself reaches no other site.
+- **Tools**, with Claude chosen, in Margin 0.1.11 and later. Add an MCP server in Settings, AI, Tools, by a name and the command that starts it, such as `npx -y @scope/server`. A chat starts each server on this Mac with its first question, lists the tools Claude may call above the chat, and stops the servers when you close the chat or start a new one. A tool that says it only reads runs, and the chat shows what it was asked and what it gave back. Any other tool asks first, showing its arguments, with Allow Once and Deny. Deny tells Claude you refused. What a tool gives back goes to Claude as it is, cut at 20,000 characters, so a tool that reads your notes folder can send Claude a note you keep out of AI. What a tool gives back reaches your note only through an answer you apply as a proposal. After eight rounds of calls in one question, Margin stops the answer and says so.
 - **Recent** lists your saved chats, newest first. Choose one to carry on with it.
 - **New** starts another chat.
 - **Save** writes the chat into your notes folder as a note named for it, each turn under You or Margin. The note you have open stays open.
@@ -176,7 +176,7 @@ To keep one note out, add `ai: false` to its front matter. A note kept out refus
 
 The command appears in ⌘J and the palette while AI is on, under its title. It rewrites what it reads, like Rewrite, and Margin reads the file fresh for each run. A file Margin cannot use shows as `Name.md (broken)` and says why when you run it.
 
-To run the command on a model of its own, in Margin 0.1.10 and later, put front matter above the title:
+To run the command on a model of its own, in Margin 0.1.11 and later, put front matter above the title:
 
 ```markdown
 ---
@@ -189,7 +189,7 @@ Make this tighter. Keep every fact.
 
 ## Choose a model for a command
 
-In Margin 0.1.10 and later, a command can run on a model of its own instead of the one Settings chooses. A saved command names it in its front matter, as above. For a built-in command, add `models` to `.margin/ai.json`, by the command's id:
+In Margin 0.1.11 and later, a command can run on a model of its own instead of the one Settings chooses. A saved command names it in its front matter, as above. For a built-in command, add `models` to `.margin/ai.json`, by the command's id:
 
 ```json
 {"models": {"ai.summarize": "gpt-6-luna", "ai.across": "claude-haiku-5-5"}}

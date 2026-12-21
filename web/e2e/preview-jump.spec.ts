@@ -73,12 +73,9 @@ test("Show in Preview in split mode scrolls the preview to the caret's block and
   await open(page, "split");
   await expect(preview(page).locator("p", { hasText: "Near the end" })).not.toBeInViewport();
   await receive(page, { type: "openDocument", id: "Plan.md", epoch: 2, text: note, profile: "all", selection: { anchor: note.indexOf("Near the end") + 3, head: note.indexOf("Near the end") + 3 } });
-  await expect(preview(page).locator("p").first()).toBeVisible();
-  // The caret is far down the note, and the preview is scrolled back to its top, away from the caret's block.
-  await page.evaluate(() => {
-    const scroller = document.querySelector("article.preview");
-    if (scroller) scroller.scrollTop = 0;
-  });
+  // Wait for split view to follow the restored caret before scrolling away from it.
+  await expect(preview(page).locator("p", { hasText: "Near the end" })).toBeInViewport();
+  await preview(page).evaluate((scroller) => scroller.scrollTo(0, 0));
   await expect(preview(page).locator("p", { hasText: "Near the end" })).not.toBeInViewport();
   await receive(page, { type: "runCommand", name: "editor.showInPreview" });
   await expect(preview(page).locator("p", { hasText: "Near the end" })).toBeInViewport();

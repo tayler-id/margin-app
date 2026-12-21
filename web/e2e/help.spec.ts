@@ -30,6 +30,14 @@ test("Help lists its sections, opens the first page, and marks it in the sidebar
   await expect(page.locator('.help-nav a[aria-current="page"]')).toHaveCount(1);
 });
 
+test("the install commands fit a phone and copy as two lines", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openHelp(page, "#/install");
+  const commands = page.locator(".help-page pre").first();
+  await expect(commands.locator("code")).toHaveText(/^brew install --cask tayler-id\/margin\/margin\nopen -a Margin\n?$/);
+  expect(await commands.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
+});
+
 test("a page in the sidebar opens, its headings list beside it, and Next goes to the following page", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openHelp(page, "#/install");

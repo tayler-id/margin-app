@@ -3,6 +3,25 @@
   <channel>
     <title>Margin</title>
     <item>
+      <title>Margin 0.1.11</title>
+      <pubDate>Mon, 21 Dec 2026 18:26:31 +0000</pubDate>
+      <sparkle:version>0.1.11</sparkle:version>
+      <sparkle:shortVersionString>0.1.11</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<h3>Margin 0.1.11</h3>
+<ul>
+<li><b>Switch notebooks.</b> Give each folder a shortcut. Press ⌘T for a new note or create one from Spotlight or Shortcuts.</li>
+<li><b>Protect a note or folder.</b> Choose Encrypt Note and unlock it with Touch ID or your login password. <a href="https://tayler-id.github.io/margin-releases/#/encrypted-notes">Export your key</a> before changing Macs. Attachments stay separate.</li>
+<li><b>Work with recordings and images.</b> Transcribe audio on your Mac, extract text from scans and export PDFs with headings and image descriptions for screen readers.</li>
+<li><b>Use code in a note.</b> Format code with Prettier, run Python, JavaScript, shell or Swift blocks and preview interactive HTML. Review SQL inside code, inspect ORM models or connect to a database through SSH.</li>
+<li><b>Ask questions across notes and PDFs.</b> Check quoted passages before applying edits. Choose an on-device, local or hosted model. AI starts off.</li>
+<li><b>Fixes.</b> Split view keeps your place when the Mac is busy. Tagged PDFs retain nested list text, quoted text and display math.</li>
+</ul>
+<p><a href="https://tayler-id.github.io/margin-releases/#/whats-new">Read all changes</a> or <a href="https://tayler-id.github.io/margin-releases/">open the guide</a>.</p>
+]]></description>
+      <enclosure url="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip" length="13617795" type="application/octet-stream" sparkle:edSignature="Mje6GoLdxt8WIRc6FsXn7HuDAgi60tnz2lPkv4KpseEAmJCVaSulnF/EheAiFBegjVwjWxGovMP2RVYmXaahAg=="/>
+    </item>
+    <item>
       <title>Margin 0.1.9</title>
       <pubDate>Sat, 21 Nov 2026 13:48:52 +0000</pubDate>
       <sparkle:version>0.1.9</sparkle:version>
