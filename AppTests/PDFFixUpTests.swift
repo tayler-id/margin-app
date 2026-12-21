@@ -58,7 +58,7 @@ final class PDFFixUpTests: XCTestCase {
     func testTheCatalogPagesAndParentTreeAreWhole() throws {
         let drawing = try drawn()
         let read = try read(try PDFFixUp.fixed(drawing.data, lang: "en-GB", links: drawing.links))
-        XCTAssertEqual(read.catalogKeys, ["Lang", "MarkInfo", "Pages", "StructTreeRoot", "Type", "Version", "ViewerPreferences"])
+        XCTAssertEqual(read.catalogKeys, ["Lang", "MarkInfo", "Metadata", "Pages", "StructTreeRoot", "Type", "Version", "ViewerPreferences"])
         XCTAssertEqual(read.catalogVersion, "1.7")
         XCTAssertEqual(read.lang, "en-GB")
         XCTAssertEqual(read.displayDocTitle, true)

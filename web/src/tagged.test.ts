@@ -65,3 +65,56 @@ test("a quote holds its blocks, a rule stands alone, display math gives its sour
     { role: "P", runs: [{ text: "Low water at six." }], style: s("p") },
   ]);
 });
+
+// M24.597: found by the fixture notes make pdf-ua exports. A tight item is its words and then a list, with no paragraph around the words.
+test("an item keeps its own words beside the list inside it", () => {
+  expect(blocks("<ol><li>North pier first.</li><li>Then the <em>south</em> pier.<ul><li>Count the posts.</li></ul>And back.</li></ol>")).toEqual([
+    {
+      role: "L",
+      ordered: true,
+      items: [
+        { label: "1.", blocks: [{ role: "P", runs: [{ text: "North pier first." }], style: s("li") }] },
+        {
+          label: "2.",
+          blocks: [
+            { role: "P", runs: [{ text: "Then the " }, { text: "south", italic: true }, { text: " pier." }], style: s("li") },
+            { role: "L", ordered: false, items: [{ label: "•", blocks: [{ role: "P", runs: [{ text: "Count the posts." }], style: s("li") }] }], style: s("ul") },
+            { role: "P", runs: [{ text: "And back." }], style: s("li") },
+          ],
+        },
+      ],
+      style: s("ol"),
+    },
+  ]);
+});
+
+test("words written straight into a quote or a container, beside its blocks or alone, are paragraphs in its style", () => {
+  expect(blocks('<blockquote>Low water at six.<p>High water at noon.</p></blockquote><blockquote>Only words.</blockquote><div class="callout">Mind the <strong>step</strong>.<p>Low water at six.</p></div>')).toEqual([
+    { role: "BlockQuote", blocks: [{ role: "P", runs: [{ text: "Low water at six." }], style: s("blockquote") }, { role: "P", runs: [{ text: "High water at noon." }], style: s("p") }], style: s("blockquote") },
+    { role: "BlockQuote", blocks: [{ role: "P", runs: [{ text: "Only words." }], style: s("blockquote") }], style: s("blockquote") },
+    { role: "P", runs: [{ text: "Mind the " }, { text: "step", bold: true }, { text: "." }], style: s("div") },
+    { role: "P", runs: [{ text: "Low water at six." }], style: s("p") },
+  ]);
+});
+
+test("a container's own parts that are not running text, such as a summary or a term, stay blocks of their own", () => {
+  expect(blocks("<details><summary>Tides</summary><p>Low water at six.</p></details><dl><dt>Pier</dt><dd>A landing stage.</dd><p>See the map.</p></dl>")).toEqual([
+    { role: "P", runs: [{ text: "Tides" }], style: s("summary") },
+    { role: "P", runs: [{ text: "Low water at six." }], style: s("p") },
+    { role: "P", runs: [{ text: "Pier" }], style: s("dt") },
+    { role: "P", runs: [{ text: "A landing stage." }], style: s("dd") },
+    { role: "P", runs: [{ text: "See the map." }], style: s("p") },
+  ]);
+});
+
+test("display math as KaTeX draws it, its MathML beside the drawing a screen reader skips, is a Formula with its source", async () => {
+  const { default: katex } = await import("katex");
+  const drawn = (tex: string, displayMode: boolean) => katex.renderToString(tex, { displayMode, throwOnError: false, output: "htmlAndMathml" });
+  const html = `<div class="math-display" data-rendered="">${drawn("\\sum_{k=1}^{n} k", true)}</div><p>So <span class="math-inline">${drawn("2n", false)}</span> posts.</p><div class="math-display">${drawn("x^2", true)} holds.</div>`;
+  expect(html).toContain('<span class="katex-html" aria-hidden="true">');
+  expect(blocks(html)).toEqual([
+    { role: "Formula", alt: "\\sum_{k=1}^{n} k", style: s("div") },
+    { role: "P", runs: [{ text: "So 2n posts." }], style: s("p") },
+    { role: "P", runs: [{ text: "x^2 holds." }], style: s("div") },
+  ]);
+});

@@ -84,7 +84,7 @@ final class TaggedExportTests: XCTestCase {
         let data = try await model.noteTaggedPDF(title: "Plan")
         XCTAssertEqual(asked, [TaggedDocumentRequest(id: plan, text: note, css: ExportTemplates.serif)])
         let read = try read(data)
-        XCTAssertEqual(read.catalogKeys, ["Lang", "MarkInfo", "Pages", "StructTreeRoot", "Type", "Version", "ViewerPreferences"])
+        XCTAssertEqual(read.catalogKeys, ["Lang", "MarkInfo", "Metadata", "Pages", "StructTreeRoot", "Type", "Version", "ViewerPreferences"])
         XCTAssertTrue(read.marked)
         XCTAssertEqual(read.title, "Plan")
         XCTAssertEqual(read.root, E(type: "Document", page: nil, mcids: [], children: [
@@ -110,7 +110,7 @@ final class TaggedExportTests: XCTestCase {
         try await model.exportSection(request, as: .taggedPDF, to: url)
         XCTAssertEqual(asked.map(\.text), ["# Light\n\nBright.\n"])
         let read = try XCTUnwrap(PDFStructure.read(url))
-        XCTAssertEqual(read.catalogKeys, ["Lang", "MarkInfo", "Pages", "StructTreeRoot", "Type", "Version", "ViewerPreferences"])
+        XCTAssertEqual(read.catalogKeys, ["Lang", "MarkInfo", "Metadata", "Pages", "StructTreeRoot", "Type", "Version", "ViewerPreferences"])
         XCTAssertEqual(read.title, "Light")
         XCTAssertEqual(read.root?.children.first?.type, "H1")
     }

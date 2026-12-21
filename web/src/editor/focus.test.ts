@@ -1,5 +1,6 @@
+import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { focusedBlock } from "./focus";
 import { editorLanguage } from "./syntax";
 
@@ -38,7 +39,11 @@ function lit(line: number, at = 0, lines: readonly string[] = note, from?: reado
   const caret = offset(line, at);
   // With `from`, a selection from that line and column to the caret.
   const selection = from === undefined ? EditorSelection.cursor(caret) : EditorSelection.range(offset(from[0], from[1]), caret);
-  const state = EditorState.create({ doc: text, selection, extensions: [editorLanguage("all")] });
+  const start = EditorState.create({ doc: text, selection, extensions: [editorLanguage("all")] });
+  // A new state parses for 20 ms and keeps the tree it has by then, which on a busy Mac ended
+  // before the table on 2026-12-03. So the note is parsed whole, and the state after it holds that tree.
+  ensureSyntaxTree(start, text.length, 5000);
+  const state = start.update({}).state;
   const block = focusedBlock(state);
   const first = state.doc.lineAt(block.from).number - 1;
   const last = state.doc.lineAt(block.to).number - 1;
@@ -119,4 +124,23 @@ test("a selection lights every block it touches and what lies between them", () 
   expect(lit(24, 9, note, [0, 0])).toEqual(Array.from({ length: 25 }, (_, i) => i));
   // A selection inside one block lights that block alone.
   expect(lit(3, 4, note, [2, 5])).toEqual([2, 3]);
+});
+
+// On 2026-12-03, with this Mac's load at 43, the first test read [21] for the table's middle line
+// where it holds [20, 21, 22]: the new state's 20 ms of parsing had ended before the table. Here the
+// clock jumps 25 ms each time it is read, so every first parse ends after one step.
+test("the lit block is read from the whole note's tree, however little a new state had time to parse", () => {
+  const clock = vi.spyOn(Date, "now");
+  let now = 0;
+  clock.mockImplementation(() => (now += 25));
+  try {
+    const text = note.join("\n");
+    const caret = note.slice(0, 21).reduce((sum, one) => sum + one.length + 1, 0) + 2;
+    const hurried = EditorState.create({ doc: text, selection: EditorSelection.cursor(caret), extensions: [editorLanguage("all")] });
+    const block = focusedBlock(hurried);
+    expect([hurried.doc.lineAt(block.from).number - 1, hurried.doc.lineAt(block.to).number - 1]).toEqual([21, 21]);
+    expect(lit(21, 2)).toEqual([20, 21, 22]);
+  } finally {
+    clock.mockRestore();
+  }
 });

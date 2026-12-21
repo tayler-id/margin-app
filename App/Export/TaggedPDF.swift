@@ -17,10 +17,13 @@ enum TaggedPDF {
 
     /// Export… as Tagged PDF: the drawing with what Core Graphics leaves out added by `PDFFixUp`
     /// (M24.596). A drawing the pass cannot read is kept as drawn, which still has its structure tree.
+    /// The file says it is PDF/UA-1 only when the note's content leaves no gap (M24.597).
     static func export(_ document: TaggedDocument, marks: PageMarks = .none, image: (String) -> CGImage? = { _ in nil }) -> Data? {
         guard let drawing = drawing(document, marks: marks, image: image) else { return nil }
         do {
-            return try PDFFixUp.fixed(drawing.data, lang: document.lang, links: drawing.links)
+            let gaps = document.uaGaps
+            if !gaps.isEmpty { Logger(subsystem: "com.tayler.margin", category: "export").info("tagged PDF is not marked PDF/UA-1: \(gaps.joined(separator: ", "), privacy: .public)") }
+            return try PDFFixUp.fixed(drawing.data, lang: document.lang, links: drawing.links, title: document.title, claimsUA: gaps.isEmpty)
         } catch {
             Logger(subsystem: "com.tayler.margin", category: "export").error("tagged PDF kept as drawn: \(String(describing: error), privacy: .public)")
             return drawing.data

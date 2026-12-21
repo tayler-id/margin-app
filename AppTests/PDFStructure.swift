@@ -32,6 +32,10 @@ struct PDFStructure {
     var catalogVersion: String? = nil
     var lang: String? = nil
     var displayDocTitle: Bool? = nil
+    /// The catalog's /Metadata stream: its dictionary's keys, its /Type and /Subtype as `Metadata/XML`, and its bytes as text.
+    var metadataKeys: [String] = []
+    var metadataType: String? = nil
+    var metadata: String? = nil
     var marked: Bool
     var root: Element?
     /// The structure tree root's keys, and its ParentTreeNextKey.
@@ -74,6 +78,15 @@ struct PDFStructure {
         var preferences: CGPDFDictionaryRef?
         var shown: CGPDFBoolean = 0
         if CGPDFDictionaryGetDictionary(catalog, "ViewerPreferences", &preferences), let preferences, CGPDFDictionaryGetBoolean(preferences, "DisplayDocTitle", &shown) { structure.displayDocTitle = shown != 0 }
+        var metadata: CGPDFStreamRef?
+        if CGPDFDictionaryGetStream(catalog, "Metadata", &metadata), let metadata {
+            if let dictionary = CGPDFStreamGetDictionary(metadata) {
+                structure.metadataKeys = keys(dictionary)
+                structure.metadataType = [name(dictionary, "Type"), name(dictionary, "Subtype")].map { $0 ?? "none" }.joined(separator: "/")
+            }
+            var format = CGPDFDataFormat.raw
+            if let data = CGPDFStreamCopyData(metadata, &format) { structure.metadata = String(decoding: data as Data, as: UTF8.self) }
+        }
         var markInfo: CGPDFDictionaryRef?
         var marked: CGPDFBoolean = 0
         if CGPDFDictionaryGetDictionary(catalog, "MarkInfo", &markInfo), let markInfo, CGPDFDictionaryGetBoolean(markInfo, "Marked", &marked) { structure.marked = marked != 0 }

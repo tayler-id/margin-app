@@ -35,6 +35,8 @@ A tagged PDF marks the note's structure: each heading, paragraph, list, table, l
 
 Choose Tagged PDF in Export… or Export Section…. Margin draws this PDF itself, with your template's fonts, sizes, colors and margins, the same header, footer and cover as a PDF, and links you can click. It leaves out the rest of a template's CSS, such as borders and backgrounds, so it can look plainer than a PDF. The header, footer and cover are not part of the structure, so a screen reader does not read them on every page.
 
+Margin marks the file as PDF/UA-1, the standard for accessible PDFs, when the note gives it what the standard asks of a note: alt text on every image, and headings that start at level 1 and skip no level. A note that misses one still exports with its structure, without the mark. [Check Accessibility](checks.md#check-accessibility) lists the images with no alt text and the headings that skip a level.
+
 An image that is not in the notes folder, or is still downloading from iCloud, keeps its alt text and takes no room on the page. A tagged PDF never loads an image from the web.
 
 ## Export as plain text

@@ -102,4 +102,44 @@ struct TaggedDocument: Codable, Equatable, Sendable {
     var title: String
     var lang: String
     var blocks: [TaggedBlock]
+
+    /// What in the note's own content keeps its Tagged PDF from being PDF/UA-1 (M24.597), each as a
+    /// few words for the log: a title, an image or a formula with no words, and headings that start
+    /// below level 1 or skip one, read in the order the PDF holds them. These are the rules of ISO
+    /// 14289-1 that veraPDF checks and that the note decides. The rest are the drawing's own.
+    var uaGaps: [String] {
+        var images = 0
+        var formulas = 0
+        var levels: [Int] = []
+        func blank(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        func read(_ blocks: [TaggedBlock]) {
+            for block in blocks {
+                switch block {
+                case .text(let role, _, _, _):
+                    if role.hasPrefix("H"), let level = Int(role.dropFirst()) { levels.append(level) }
+                case .figure(_, let alt, _, _):
+                    if blank(alt) { images += 1 }
+                case .formula(let alt, _):
+                    if blank(alt) { formulas += 1 }
+                case .quote(let inner, _):
+                    read(inner)
+                case .list(_, let items, _):
+                    for item in items { read(item.blocks) }
+                case .code, .table, .rule:
+                    break
+                }
+            }
+        }
+        read(blocks)
+        var gaps: [String] = []
+        if blank(title) { gaps.append("the title is empty") }
+        if images > 0 { gaps.append(images == 1 ? "1 image has no alt text" : "\(images) images have no alt text") }
+        if formulas > 0 { gaps.append(formulas == 1 ? "1 formula has no alt text" : "\(formulas) formulas have no alt text") }
+        if let first = levels.first, first != 1 {
+            gaps.append("the first heading is level \(first), not 1")
+        } else if let skip = zip(levels, levels.dropFirst()).first(where: { $1 > $0 + 1 }) {
+            gaps.append("a heading skips from level \(skip.0) to \(skip.1)")
+        }
+        return gaps
+    }
 }

@@ -58,7 +58,12 @@ function push(text: string, marks: Marks, into: TaggedRun[]): void {
 
 /** A node's text as runs, each with the marks around it, next runs with the same marks joined. Math reads as its TeX source. */
 function runs(node: Node, marks: Marks = {}, into: TaggedRun[] = []): TaggedRun[] {
-  for (const child of node.childNodes) {
+  return runsOf(node.childNodes, marks, into);
+}
+
+/** The same for nodes that sit side by side, such as an item's words before the list inside it. */
+function runsOf(nodes: Iterable<Node>, marks: Marks = {}, into: TaggedRun[] = []): TaggedRun[] {
+  for (const child of nodes) {
     if (child.nodeType === Node.TEXT_NODE) {
       push(child.textContent ?? "", marks, into);
       continue;
@@ -100,6 +105,31 @@ function trimmed(list: TaggedRun[]): TaggedRun[] {
 
 const blockTags = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "figure", "pre", "blockquote", "hr", "div", "section", "details", "aside", "dl"]);
 const hasBlocks = (element: Element) => [...element.children].some((child) => blockTags.has(child.tagName.toLowerCase()));
+// Elements that are running text. Any other child of a container, such as a summary or a term, is a block of its own.
+const inlineTags = new Set(["a", "abbr", "b", "bdi", "bdo", "br", "cite", "code", "data", "del", "dfn", "em", "i", "img", "input", "ins", "kbd", "label", "mark", "math", "q", "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr"]);
+
+/**
+ * A container's blocks in order. Words and running text written straight into it, beside its
+ * blocks or alone, are paragraphs in the container's own style, so an item that is words and then
+ * a list keeps its words (M24.597).
+ */
+function inside(element: Element, styleOf: (element: Element) => BlockStyle): TaggedBlock[] {
+  const found: TaggedBlock[] = [];
+  let words: Node[] = [];
+  const paragraph = () => {
+    const list = trimmed(runsOf(words));
+    if (list.length > 0) found.push({ role: "P", runs: list, style: styleOf(element) });
+    words = [];
+  };
+  for (const child of element.childNodes) {
+    if (child instanceof Element && !inlineTags.has(child.tagName.toLowerCase())) {
+      paragraph();
+      found.push(...block(child, styleOf));
+    } else words.push(child);
+  }
+  paragraph();
+  return found;
+}
 
 /**
  * The export article's blocks, in order, each with the style `styleOf` gives its element. A container
@@ -125,7 +155,7 @@ function block(element: Element, styleOf: (element: Element) => BlockStyle): Tag
     const language = [...(code?.classList ?? [])].find((name) => name.startsWith("language-"))?.slice("language-".length);
     return [{ role: "Code", text: (element.textContent ?? "").replace(/\n$/, ""), ...(language ? { language } : {}), style: style() }];
   }
-  if (tag === "blockquote") return [{ role: "BlockQuote", blocks: [...element.children].flatMap((child) => block(child, styleOf)), style: style() }];
+  if (tag === "blockquote") return [{ role: "BlockQuote", blocks: inside(element, styleOf), style: style() }];
   if (tag === "ul" || tag === "ol") {
     const ordered = tag === "ol";
     let number = Number(element.getAttribute("start") ?? "1");
@@ -135,7 +165,7 @@ function block(element: Element, styleOf: (element: Element) => BlockStyle): Tag
         const box = item.querySelector(":scope > input[type=checkbox], :scope > p > input[type=checkbox]") as HTMLInputElement | null;
         const label = box ? (box.checked || box.hasAttribute("checked") ? "☑" : "☐") : ordered ? `${number}.` : "•";
         number += 1;
-        const inner = hasBlocks(item) ? [...item.children].flatMap((child) => block(child, styleOf)) : [{ role: "P" as const, runs: trimmed(runs(item)), style: styleOf(item) }];
+        const inner = hasBlocks(item) ? inside(item, styleOf) : [{ role: "P" as const, runs: trimmed(runs(item)), style: styleOf(item) }];
         return { label, blocks: inner };
       });
     return [{ role: "L", ordered, items, style: style() }];
@@ -153,10 +183,14 @@ function block(element: Element, styleOf: (element: Element) => BlockStyle): Tag
     if (image) return [{ role: "Figure", src: image.getAttribute("src") ?? "", alt: image.getAttribute("alt") ?? "", ...(caption ? { caption: trimmed(runs(caption)) } : {}), style: style() }];
   }
   const math = element.querySelector(':scope > math, :scope > .katex-display math, :scope > .katex math');
-  if (math && (element.textContent ?? "").trim() === (math.textContent ?? "").trim()) {
-    return [{ role: "Formula", alt: math.querySelector('annotation[encoding="application/x-tex"]')?.textContent ?? math.textContent ?? "", style: style() }];
+  if (math) {
+    // KaTeX writes the math twice, as MathML and as a drawing a screen reader skips, and the runs read the MathML alone.
+    const source = math.querySelector('annotation[encoding="application/x-tex"]')?.textContent ?? math.textContent ?? "";
+    const all = trimmed(runs(element));
+    const only = all[0];
+    if (all.length === 1 && only && Object.keys(only).length === 1 && only.text === source.trim()) return [{ role: "Formula", alt: source, style: style() }];
   }
-  if (hasBlocks(element)) return [...element.children].flatMap((child) => block(child, styleOf));
+  if (hasBlocks(element)) return inside(element, styleOf);
   const list = trimmed(runs(element));
   return list.length === 0 ? [] : [{ role: "P", runs: list, style: style() }];
 }

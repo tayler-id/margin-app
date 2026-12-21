@@ -12,7 +12,9 @@ import Foundation
 /// - writes the parent tree, each page's /StructParents and /Tabs /S;
 /// - ties each link annotation to its Link element with /StructParent and an OBJR, with its words as /Contents;
 /// - gives each TH a column /Scope;
-/// - gives the catalog /Version /1.7, the note's /Lang and ViewerPreferences /DisplayDocTitle.
+/// - gives the catalog /Version /1.7, the note's /Lang and ViewerPreferences /DisplayDocTitle;
+/// - gives the catalog its /Metadata, an XMP packet with the title, and with PDF/UA-1's mark when
+///   the caller says the note's content allows it (M24.597).
 /// It reads only what Core Graphics writes and throws on anything else.
 enum PDFFixUp {
     struct Unreadable: Error, CustomStringConvertible {
@@ -23,7 +25,7 @@ enum PDFFixUp {
     /// The operators that put marks on the page.
     static let painting: Set<String> = ["Tj", "TJ", "'", "\"", "Do", "f", "F", "f*", "B", "B*", "b", "b*", "S", "s", "sh"]
 
-    static func fixed(_ data: Data, lang: String, links: [[String]]) throws -> Data {
+    static func fixed(_ data: Data, lang: String, links: [[String]], title: String = "", claimsUA: Bool = false) throws -> Data {
         let file = try PDFFile(data)
         guard let rootNumber = file.trailer["Root"]?.referenceNumber else { throw Unreadable("the trailer names no catalog") }
         var catalog = try file.dictionary(rootNumber)
@@ -167,9 +169,33 @@ enum PDFFixUp {
         var preferences = catalog["ViewerPreferences"]?.dictionaryValue ?? PDFDictionary()
         preferences["DisplayDocTitle"] = .bool(true)
         catalog["ViewerPreferences"] = .dictionary(preferences)
+        let metadata = allocate()
+        let packet = Array(xmp(title: title, claimsUA: claimsUA).utf8)
+        // Left as it is written, with no filter, so a tool that scans a file for its XMP finds it.
+        let about = PDFValue.dictionary(PDFDictionary([("Type", .name("Metadata")), ("Subtype", .name("XML")), ("Length", .number("\(packet.count)"))]))
+        written[metadata] = Array("\(about.written)\nstream\n".utf8) + packet + Array("\nendstream".utf8)
+        catalog["Metadata"] = .reference(metadata, 0)
         written[rootNumber] = Array(PDFValue.dictionary(catalog).written.utf8)
 
         return Data(update(file, written: written, size: size))
+    }
+
+    /// The XMP packet for the catalog's /Metadata (M24.597). PDF/UA-1 asks for the title as dc:title
+    /// (ISO 14289-1, 7.1), and `pdfuaid:part` 1 is the file saying it meets PDF/UA-1 (clause 5), so it
+    /// is written only when `claimsUA`.
+    static func xmp(title: String, claimsUA: Bool) -> String {
+        let safe = String(title.unicodeScalars.map { $0.value < 0x20 ? " " : Character($0) })
+            .replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+        var lines = [
+            "<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>",
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">",
+            " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">",
+            "  <rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\">",
+        ]
+        if !safe.trimmingCharacters(in: .whitespaces).isEmpty { lines.append("   <dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">\(safe)</rdf:li></rdf:Alt></dc:title>") }
+        if claimsUA { lines.append("   <pdfuaid:part>1</pdfuaid:part>") }
+        lines += ["  </rdf:Description>", " </rdf:RDF>", "</x:xmpmeta>", "<?xpacket end=\"w\"?>"]
+        return lines.joined(separator: "\n")
     }
 
     /// The original bytes, then each written object, a cross-reference section for them, and a trailer whose /Prev is the original's.

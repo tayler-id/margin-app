@@ -14,7 +14,7 @@ TEST_LIMITS = -test-timeouts-enabled YES -default-test-execution-time-allowance 
 
 pending = @echo "make $@: not built yet, lands in $(1) (docs/PLAN.md)" >&2; exit 1
 
-.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release package notarize cask perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live pg-keywords calc rates archive install phone phone-shot
+.PHONY: help bootstrap web build check pw unit ai-live agent-live db-test native-commands spec e2e e2e-shots soak fresh-clone release package notarize cask perf perf-page perf-panel perf-app perf-images perf-search corpus run shot flavors-doc bases-doc calc-doc schema-doc sql-live review-live pg-keywords calc rates archive install phone phone-shot pdf-ua
 
 help: ## Lists targets
 	@awk -F':.*## ' '/^[a-z0-9-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -117,6 +117,9 @@ pdf-look: ## PDF pages from the page renderer with a cover, a header and a foote
 	rm -rf build/pdf-look.xcresult
 	$(XCODEBUILD) -configuration Debug test -only-testing:AppTests/PDFLookTests -resultBundlePath build/pdf-look.xcresult $(TEST_LIMITS)
 	tools/e2e-shots.sh $(NAME) build/pdf-look.xcresult build/pdf-look
+
+pdf-ua: ## Each note in tools/pdf-ua-notes/ as a Tagged PDF into build/pdf-ua/, then veraPDF's PDF/UA-1 profile over them, no window, outside make check
+	tools/pdf-ua.sh
 
 soak: ## Seeded random-action soak through the e2e harness, SEED=<n> MINUTES=<n> (30), with leaks; puts the panel on screen
 	MARGIN_GIT_SHA=$(MARGIN_GIT_SHA) SEED=$(SEED) MINUTES=$(MINUTES) tools/soak.sh

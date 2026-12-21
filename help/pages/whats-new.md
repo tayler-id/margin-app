@@ -9,6 +9,18 @@ summary: Each version of Margin, what it added and what it fixed, newest first.
 
 Each version of Margin, newest first. Margin 0.1.6 and later offer each new version themselves. Before that, run `brew upgrade --cask margin`. Versions 0.1.2 and 0.1.3 were built and never published.
 
+## 0.1.11, not published yet
+
+### New
+
+- **Tagged PDFs that name themselves PDF/UA-1.** A tagged PDF now says it meets PDF/UA-1, the standard for accessible PDFs, when every image in the note has alt text and its headings start at level 1 and skip no level. A note that misses one exports as before, without the mark. See [Export a tagged PDF](export.md#export-a-tagged-pdf).
+
+### Fixed
+
+- A tagged PDF keeps a list item's own words when the item also holds a list. It left them out.
+- A tagged PDF keeps words written straight into an HTML quote. It left them out.
+- A tagged PDF marks display math as a formula with its TeX as its text. It marked it as a paragraph.
+
 ## 0.1.10, 2026-12-01
 
 ### New
