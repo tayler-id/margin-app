@@ -45,6 +45,9 @@ struct DatabaseTransport: Sendable {
     /// Seconds a cancel waits before it leaves, so `make db-test` can land one after its run ended.
     var cancelPause: TimeInterval = 0
     #endif
+    /// The port on this Mac an SSH tunnel listens on (D48). The driver dials it in place of the
+    /// connection's host and port, and the connection's host stays the server's name.
+    var through: Int? = nil
     static let standard = DatabaseTransport()
 
     func pauseBeforeCancel() {
@@ -99,9 +102,21 @@ final class DatabaseSocket: @unchecked Sendable {
 
     /// `framer` sits under TLS, and `framerValues` reach it through its options. `farewell` is what
     /// the server hears before the socket closes.
-    init(host: String, port: Int, security: Security, framer: NWProtocolFramer.Definition?, framerValues: [String: Any] = [:], farewell: Data, label: String) {
+    /// Where the socket connects: the server itself, or through an SSH tunnel the tunnel's port on this Mac (D48).
+    let dial: (host: String, port: Int)
+    /// Whether Margin's own check holds the certificate to `host`. Through a tunnel it must, since
+    /// the system would hold it to 127.0.0.1, the address dialed.
+    let checksName: Bool
+
+    static func dialed(host: String, port: Int, through: Int?) -> (host: String, port: Int) {
+        through.map { ("127.0.0.1", $0) } ?? (address(host), port)
+    }
+
+    init(host: String, port: Int, security: Security, framer: NWProtocolFramer.Definition?, framerValues: [String: Any] = [:], farewell: Data, label: String, through: Int? = nil) {
         self.host = host
         self.port = port
+        dial = Self.dialed(host: host, port: port, through: through)
+        var named = false
         self.security = security
         self.farewell = farewell
         callbacks = DispatchQueue(label: label)
@@ -115,7 +130,14 @@ final class DatabaseSocket: @unchecked Sendable {
         case .checked(let anchors):
             let options = NWProtocolTLS.Options()
             sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, .TLSv12)
-            if !anchors.isEmpty { Self.trust(anchors, for: host, in: options) }
+            if !anchors.isEmpty || through != nil {
+                Self.trust(anchors, for: Self.address(host), in: options)
+                named = true
+            }
+            // The name a server picks its certificate by, which the endpoint gives only when it is the host dialed.
+            if through != nil, IPv4Address(Self.address(host)) == nil, IPv6Address(Self.address(host)) == nil {
+                sec_protocol_options_set_tls_server_name(options.securityProtocolOptions, host)
+            }
             parameters = NWParameters(tls: options, tcp: tcp)
         case .unchecked:
             let options = NWProtocolTLS.Options()
@@ -128,7 +150,8 @@ final class DatabaseSocket: @unchecked Sendable {
             for (key, value) in framerValues { options[key] = value }
             parameters.defaultProtocolStack.applicationProtocols.append(options)
         }
-        connection = NWConnection(host: NWEndpoint.Host(Self.address(host)), port: NWEndpoint.Port(rawValue: UInt16(clamping: port)) ?? 1, using: parameters)
+        checksName = named
+        connection = NWConnection(host: NWEndpoint.Host(dial.host), port: NWEndpoint.Port(rawValue: UInt16(clamping: dial.port)) ?? 1, using: parameters)
     }
 
     var tls: Bool {
@@ -141,15 +164,19 @@ final class DatabaseSocket: @unchecked Sendable {
         host.hasPrefix("[") && host.hasSuffix("]") ? String(host.dropFirst().dropLast()) : host
     }
 
-    /// Trusts these authorities alone, still checking the name. Only `make db-test` passes any, as its
-    /// server's authority is made on the spot, and the system's own check covers every other run.
+    /// Checks the certificate's chain and its name for `host`. With authorities given it trusts those
+    /// alone, which only `make db-test` does, as its server's authority is made on the spot. With none
+    /// it trusts the system's, for a connection through a tunnel, where the address dialed is not the
+    /// server's name. The system's own check covers every other run.
     private static func trust(_ anchors: [Data], for host: String, in options: NWProtocolTLS.Options) {
         sec_protocol_options_set_verify_block(options.securityProtocolOptions, { _, offered, complete in
             let trust = sec_trust_copy_ref(offered).takeRetainedValue()
             let certificates = anchors.compactMap { SecCertificateCreateWithData(nil, $0 as CFData) }
             SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, host as CFString))
-            SecTrustSetAnchorCertificates(trust, certificates as CFArray)
-            SecTrustSetAnchorCertificatesOnly(trust, true)
+            if !certificates.isEmpty {
+                SecTrustSetAnchorCertificates(trust, certificates as CFArray)
+                SecTrustSetAnchorCertificatesOnly(trust, true)
+            }
             complete(SecTrustEvaluateWithError(trust, nil))
         }, DispatchQueue.global())
     }

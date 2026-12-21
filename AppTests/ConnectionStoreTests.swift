@@ -32,6 +32,20 @@ final class ConnectionStoreTests: XCTestCase {
         XCTAssertEqual(try ConnectionStore(file: file, passwords: passwords).load(), [saved])
     }
 
+    /// M35.5: the SSH host a connection goes through is kept, and a file from before SSH hosts reads with none.
+    func testAConnectionKeepsItsSSHHostAndAnOlderFileReadsWithNone() throws {
+        var saved = connection()
+        saved.ssh = "me@bastion:2222"
+        try store.add(saved, password: nil)
+        XCTAssertEqual(try ConnectionStore(file: file, passwords: passwords).load(), [saved])
+        XCTAssertTrue(try String(contentsOf: file, encoding: .utf8).contains("\"ssh\" : \"me@bastion:2222\""))
+        let older = "{\"version\":1,\"connections\":[{\"id\":\"\(saved.id.uuidString)\",\"name\":\"staging\",\"engine\":\"postgresql\",\"host\":\"db.example.com\",\"port\":5432,\"database\":\"app\",\"user\":\"reader\",\"environment\":\"test\",\"allowWrites\":false}]}"
+        try Data(older.utf8).write(to: file)
+        var plain = saved
+        plain.ssh = nil
+        XCTAssertEqual(try store.load(), [plain])
+    }
+
     func testWritesStartOff() {
         XCTAssertFalse(connection().allowWrites)
     }

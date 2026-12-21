@@ -80,12 +80,71 @@ for _ in $(seq 1 120); do [[ -S "$myplace/s" ]] && break; sleep 0.25; done
 myversion="$("$mybin/mysql" --no-defaults -uroot --socket="$myplace/s" -N -e 'SELECT VERSION()')"
 echo "db-test: MySQL $myversion on port $myport, TLS on"
 
+# A throwaway sshd beside them, on loopback, for a connection that goes through an SSH host (M35.5).
+# It runs as this user, takes one key made here and no password, and forwards only to the two
+# servers above and to port 1, where nothing listens. Its client config names it four ways: with
+# its key known, with no known key, with a key it does not take, and with a key that has a
+# passphrase. askpass is the program ssh would run to ask for that passphrase, and it leaves a
+# file when it is run, so a test can tell that Margin's ssh never asked.
+sshplace="$(mktemp -d /tmp/mssh.XXXXXX)"
+sshport=54333
+sshstarted=""
+stop_sshd() {
+  if [[ -n "$sshstarted" && -f "$sshplace/sshd.pid" ]]; then kill "$(cat "$sshplace/sshd.pid")" 2> /dev/null || true; fi
+  rm -rf "$sshplace"
+}
+trap 'stop_sshd; stop_mysql; cleanup' EXIT
+ssh-keygen -q -t ed25519 -N '' -f "$sshplace/host_key"
+ssh-keygen -q -t ed25519 -N '' -f "$sshplace/client_key"
+ssh-keygen -q -t ed25519 -N '' -f "$sshplace/other_key"
+ssh-keygen -q -t ed25519 -N 'margin-db-test' -f "$sshplace/locked_key"
+cat "$sshplace/client_key.pub" "$sshplace/locked_key.pub" > "$sshplace/authorized_keys"
+printf '#!/bin/sh\n: > "$0.asked"\necho margin-db-test\n' > "$sshplace/askpass"
+chmod +x "$sshplace/askpass"
+cat > "$sshplace/sshd_config" <<CONF
+Port $sshport
+ListenAddress 127.0.0.1
+HostKey $sshplace/host_key
+PidFile $sshplace/sshd.pid
+AuthorizedKeysFile $sshplace/authorized_keys
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+UsePAM no
+StrictModes no
+AllowTcpForwarding yes
+PermitOpen 127.0.0.1:$port localhost:$port 127.0.0.1:$myport 127.0.0.1:1
+CONF
+/usr/sbin/sshd -f "$sshplace/sshd_config" -E "$sshplace/sshd.log"
+sshstarted=1
+echo "[127.0.0.1]:$sshport $(cat "$sshplace/host_key.pub")" > "$sshplace/known_hosts"
+: > "$sshplace/no_hosts"
+client() {
+  cat <<CONF
+Host $1
+  HostName 127.0.0.1
+  Port $sshport
+  User $(id -un)
+  IdentityFile $sshplace/$2
+  IdentitiesOnly yes
+  IdentityAgent none
+  UserKnownHostsFile $sshplace/$3
+  StrictHostKeyChecking yes
+CONF
+}
+{ client margin-db-test client_key known_hosts; client margin-unknown client_key no_hosts; client margin-denied other_key known_hosts; client margin-locked locked_key known_hosts; } > "$sshplace/config"
+for _ in $(seq 1 40); do [[ -f "$sshplace/sshd.pid" ]] && break; sleep 0.25; done
+/usr/bin/ssh -F "$sshplace/config" -o BatchMode=yes -o ConnectTimeout=5 margin-db-test true \
+  || { echo "db-test: the throwaway sshd took no connection, see $sshplace/sshd.log" >&2; cat "$sshplace/sshd.log" >&2; exit 1; }
+echo "db-test: sshd on port $sshport, one key"
+
 mkdir -p build
 log=build/db-test.log
 xcodegen generate --quiet
 status=0
 TEST_RUNNER_MARGIN_PG_PORT="$port" TEST_RUNNER_MARGIN_PG_PASSWORD="$password" TEST_RUNNER_MARGIN_PG_CA="$place/ca.der" TEST_RUNNER_MARGIN_PG_BIN="$bin" \
   TEST_RUNNER_MARGIN_MY_PORT="$myport" TEST_RUNNER_MARGIN_MY_PASSWORD="$mypassword" TEST_RUNNER_MARGIN_MY_CA="$place/ca.der" TEST_RUNNER_MARGIN_MY_BIN="$mybin" TEST_RUNNER_MARGIN_MY_SOCKET="$myplace/s" \
+  TEST_RUNNER_MARGIN_SSH_CONFIG="$sshplace/config" TEST_RUNNER_MARGIN_SSH_ASKPASS="$sshplace/askpass" \
   xcodebuild -project Margin.xcodeproj -scheme Margin -destination 'platform=macOS' -derivedDataPath build/DerivedData \
   "MARGIN_GIT_SHA=$(tools/git-sha.sh)" -configuration Debug test "-only-testing:AppDatabaseTests${ONLY:+/$ONLY}" \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 120 > "$log" 2>&1 || status=$?

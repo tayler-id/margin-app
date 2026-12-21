@@ -25,6 +25,7 @@ Margin can run the [SQL in a note](schema-blocks.md) against a database you set 
 | Database | The database's name on the server. |
 | User | The user Margin signs in as. A read-only role is safest. |
 | Password | Kept in your Mac's Keychain, never in a file. Editing a connection shows Saved. |
+| SSH host | PostgreSQL and MySQL only. Leave it empty to connect directly. See [Connect through an SSH host](#connect-through-an-ssh-host). |
 | Environment | Development, Test or Production. It decides how a write is confirmed. |
 | Allow writes | Off for every new connection. See [Allow writes](#allow-writes). |
 
@@ -79,6 +80,19 @@ With writes on, Margin shows the sheet before any statement it judges to be a wr
 ## Connect securely
 
 Margin requires an encrypted connection to PostgreSQL and MySQL unless the host is `localhost`, an address in `127.0.0.0/8`, or `::1`. It checks the server's certificate against your Mac's trust settings, and refuses a server that turns encryption off. PostgreSQL signs in with SCRAM-SHA-256 only. Margin refuses a sign-in method that would send your password unprotected, and says why.
+
+## Connect through an SSH host
+
+Some databases take connections only from another machine, often called a bastion or a jump host. Name that machine in **SSH host**, and Margin reaches the database through it.
+
+1. In Terminal, run `ssh` to the host once, so your Mac knows its key and you know your own key works.
+2. In the connection sheet, type the host in **SSH host** as you typed it after `ssh`: a host, a name from your `~/.ssh/config`, or `user@host`. Add `:port` when its port is not 22.
+3. In **Host**, type the database's address as the SSH host reaches it. For a database on the SSH host itself, that is `localhost`.
+4. Click **Test**.
+
+Margin runs your Mac's own `ssh` for the connection, with your SSH config, keys and agent, and stops it when the connection closes. Margin keeps no SSH key and no SSH password. It cannot ask for a passphrase, so a key that has one must be in your agent or your Keychain. When `ssh` fails, Margin shows what it said.
+
+Encryption follows the rule in [Connect securely](#connect-securely), read from the SSH host's side. A database on the SSH host itself is reached over SSH alone. Any other database must offer TLS, and Margin checks its certificate against the name in **Host**.
 
 ## Import a schema from a database
 

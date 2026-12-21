@@ -11,6 +11,8 @@ struct Connection: Codable, Equatable, Identifiable, Sendable {
     var user: String?
     var environment: DatabaseEnvironment
     var allowWrites = false
+    /// The SSH host the connection goes through, as the user would type it after `ssh`, or nil for none (D48).
+    var ssh: String? = nil
 }
 
 protocol ConnectionPasswords: Sendable {

@@ -110,7 +110,7 @@ final class MySQLDriver: DatabaseDriver, @unchecked Sendable {
         let database = connection.database.trimmingCharacters(in: .whitespaces)
         var security = Self.security(host: host, transport: transport)
         while true {
-            let wire = MySQLWire(host: host, port: port, security: security, database: !database.isEmpty)
+            let wire = MySQLWire(host: host, port: port, security: security, database: !database.isEmpty, through: transport.through)
             let late = Flag()
             let alarm = DispatchWorkItem {
                 late.raise()

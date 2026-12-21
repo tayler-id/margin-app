@@ -25,7 +25,10 @@ extension DatabaseEnvironment {
 
 extension Connection {
     /// One line for the Databases pane.
-    var summary: String { "\(engine.title), \(environment.title), \(allowWrites ? "writes on" : "read-only")" }
+    var summary: String {
+        let through = ssh.flatMap { SSHDestination($0) }.map { host in ", through \(host.port.map { "\(host.target):\($0)" } ?? host.target)" } ?? ""
+        return "\(engine.title), \(environment.title), \(allowWrites ? "writes on" : "read-only")\(through)"
+    }
 }
 
 /// What the Databases pane edits, before it is a connection.
@@ -38,6 +41,8 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
     var database = ""
     var user = ""
     var password = ""
+    /// The SSH host the connection goes through, empty for none (D48).
+    var ssh = ""
     var environment = DatabaseEnvironment.development
     var allowWrites = false
 
@@ -55,10 +60,23 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
         user = connection.user ?? ""
         environment = connection.environment
         allowWrites = connection.allowWrites
+        ssh = connection.ssh ?? ""
     }
 
     var connection: Connection {
-        Connection(id: id, name: name.trimmingCharacters(in: .whitespaces), engine: engine, host: host.trimmingCharacters(in: .whitespaces), port: Int(port.trimmingCharacters(in: .whitespaces)), database: database, user: user.isEmpty ? nil : user, environment: environment, allowWrites: allowWrites)
+        Connection(id: id, name: name.trimmingCharacters(in: .whitespaces), engine: engine, host: host.trimmingCharacters(in: .whitespaces), port: Int(port.trimmingCharacters(in: .whitespaces)), database: database, user: user.isEmpty ? nil : user, environment: environment, allowWrites: allowWrites, ssh: sshHost)
+    }
+
+    /// The SSH host as a connection keeps it: none for a blank field, and none for a file on this Mac.
+    var sshHost: String? {
+        let text = ssh.trimmingCharacters(in: .whitespaces)
+        return text.isEmpty || engine == .sqlite ? nil : text
+    }
+
+    /// Why the SSH host cannot be used, or nil. Checked before saving, since the text goes to `ssh` as an argument.
+    var sshProblem: String? {
+        guard let sshHost else { return nil }
+        return SSHDestination(sshHost) == nil ? "An SSH host is a host or user@host, with :port when the port is not 22." : nil
     }
 
     /// Nil for a blank field, which means the engine's own port.
@@ -115,6 +133,7 @@ struct ConnectionDraft: Equatable, Identifiable, Sendable {
             if connection.host.isEmpty { return "A connection needs a host." }
             if connection.user == nil { return "A connection needs a user." }
             if let problem = draft.portProblem { return problem }
+            if let problem = draft.sshProblem { return problem }
         }
         do {
             if try store.load().contains(where: { $0.id == connection.id }) {

@@ -108,11 +108,11 @@ final class MySQLWire: @unchecked Sendable {
     let socket: DatabaseSocket
     let box: MySQLGreetingBox
 
-    init(host: String, port: Int, security: DatabaseSocket.Security, database: Bool) {
+    init(host: String, port: Int, security: DatabaseSocket.Security, database: Bool, through: Int? = nil) {
         box = MySQLGreetingBox(database: database)
         socket = DatabaseSocket(
             host: host, port: port, security: security, framer: MySQLGreetingFramer.definition,
-            framerValues: [MySQLGreetingFramer.boxKey: box], farewell: MySQLFrontend.quit, label: "com.tayler.margin.mysql.wire"
+            framerValues: [MySQLGreetingFramer.boxKey: box], farewell: MySQLFrontend.quit, label: "com.tayler.margin.mysql.wire", through: through
         )
     }
 

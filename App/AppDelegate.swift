@@ -135,6 +135,8 @@ import OSLog
         model.closeAgents()
         // A code run's clock and folder go with the app, so the runs end here (M35.F2).
         CodeRunner.endAll()
+        // No driver is let go on a quit, so each SSH tunnel's `ssh` ends here (M35.5).
+        SSHTunnel.endAll()
     }
 
     /// A click on Margin's Dock icon opens its window, or brings an open one to the front (M39.6, M40.1).
@@ -153,7 +155,13 @@ import OSLog
         startHotkey()
         lockEncryptedNotesWithTheMac()
         // Runs a quit left going end, and their folders go. A test or isolated run leaves another Margin's runs alone.
-        if !isolated { Task.detached { CodeRunner.sweepLeftovers(in: FileManager.default.temporaryDirectory) } }
+        if !isolated {
+            Task.detached {
+                CodeRunner.sweepLeftovers(in: FileManager.default.temporaryDirectory)
+                // An `ssh` a Margin that crashed left under launchd, with its port still open on this Mac (M35.5).
+                SSHTunnel.sweepLeftovers()
+            }
+        }
         let statusMenu = StatusMenu.make(target: self)
         self.statusMenu = statusMenu
         let filler = WorkspaceMenu.Filler { [model] in model.workspaceRows }

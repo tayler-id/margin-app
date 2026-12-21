@@ -36,7 +36,7 @@ struct DatabasesPane: View {
                 }
             }
             Section {
-                Text("A note names a connection with `connection: name` in its front matter, and that name means nothing on another Mac. A new connection is read-only, and a server off this Mac needs TLS.")
+                Text("A note names a connection with `connection: name` in its front matter, and that name means nothing on another Mac. A new connection is read-only, and a server off this Mac needs TLS. With an SSH host, Margin runs your own `ssh` to it, and Host is the database's address as that host reaches it.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -86,6 +86,8 @@ private struct ConnectionEditor: View {
                     .accessibilityIdentifier("ConnectionUser")
                 SecureField("Password", text: $draft.password, prompt: saved ? Text("Saved") : nil)
                     .accessibilityIdentifier("ConnectionPassword")
+                TextField("SSH host", text: $draft.ssh, prompt: Text("None"))
+                    .accessibilityIdentifier("ConnectionSSH")
             }
             Picker("Environment", selection: $draft.environment) {
                 ForEach(DatabaseEnvironment.allCases, id: \.self) { Text($0.title).tag($0) }

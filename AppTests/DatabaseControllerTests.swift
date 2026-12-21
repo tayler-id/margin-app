@@ -168,6 +168,45 @@ final class DatabaseControllerTests: XCTestCase {
         XCTAssertEqual(driver?.transport.loopbackTLS, false)
     }
 
+    /// M35.5: the SSH host field, which a file on this Mac never keeps.
+    func testADraftCarriesItsSSHHostAndAnEmptyFieldIsNone() {
+        var one = draft("pg")
+        one.engine = .postgresql
+        one.host = "db"
+        one.user = "me"
+        XCTAssertNil(one.connection.ssh)
+        one.ssh = "  me@bastion "
+        XCTAssertEqual(one.connection.ssh, "me@bastion")
+        one.ssh = "   "
+        XCTAssertNil(one.connection.ssh)
+        let connection = Connection(id: UUID(), name: "pg", engine: .postgresql, host: "db", port: 6543, database: "app", user: "me", environment: .development, ssh: "bastion:2222")
+        XCTAssertEqual(ConnectionDraft(connection).ssh, "bastion:2222")
+        XCTAssertEqual(ConnectionDraft(connection).connection, connection)
+        one.ssh = "bastion"
+        one.engine = .sqlite
+        XCTAssertNil(one.connection.ssh, "a file on this Mac goes through no host")
+    }
+
+    func testAnSSHHostThatSSHCouldMisreadIsRefusedOnSaveAndAGoodOneIsKept() {
+        var one = draft("pg")
+        one.engine = .postgresql
+        one.host = "db"
+        one.user = "me"
+        for ssh in ["-oProxyCommand=open -a Calculator", "me@bastion extra", "bastion:0"] {
+            one.ssh = ssh
+            XCTAssertEqual(controller.save(one), "An SSH host is a host or user@host, with :port when the port is not 22.", ssh)
+        }
+        XCTAssertEqual(controller.connections().list, [])
+        one.ssh = "me@bastion:2222"
+        XCTAssertNil(controller.save(one))
+        XCTAssertEqual(controller.connections().list.map(\.ssh), ["me@bastion:2222"])
+    }
+
+    func testTheSummaryNamesTheSSHHost() {
+        let connection = Connection(id: UUID(), name: "pg", engine: .postgresql, host: "db", port: nil, database: "app", user: "me", environment: .production, ssh: "me@bastion")
+        XCTAssertEqual(connection.summary, "PostgreSQL, Production, read-only, through me@bastion")
+    }
+
     func testADraftCarriesItsPort() {
         var one = draft()
         one.port = " 6543 "

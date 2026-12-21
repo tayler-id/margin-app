@@ -309,11 +309,11 @@ final class SettingsUITests: XCTestCase {
         let port = settings.descendants(matching: .any)["ConnectionPort"].firstMatch
         XCTAssertTrue(port.waitForExistence(timeout: 5), "PostgreSQL asks for a port")
         XCTAssertEqual(port.placeholderValue, "5432")
-        for field in ["ConnectionHost", "ConnectionDatabase", "ConnectionUser", "ConnectionPassword"] {
+        for field in ["ConnectionHost", "ConnectionDatabase", "ConnectionUser", "ConnectionPassword", "ConnectionSSH"] {
             XCTAssertTrue(settings.descendants(matching: .any)[field].firstMatch.exists, "PostgreSQL asks for \(field)")
         }
         XCTAssertFalse(settings.descendants(matching: .any)["ConnectionFile"].firstMatch.exists, "a server has no file")
-        for control in ["ConnectionPassword", "TestConnection", "SaveConnection"] {
+        for control in ["ConnectionPassword", "ConnectionSSH", "TestConnection", "SaveConnection"] {
             XCTAssertTrue(settings.descendants(matching: .any)[control].firstMatch.isHittable, "the sheet shows \(control) without scrolling")
         }
         let sheet = settings.sheets.firstMatch

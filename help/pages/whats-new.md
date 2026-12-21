@@ -14,6 +14,7 @@ Each version of Margin, newest first. Margin 0.1.6 and later offer each new vers
 ### New
 
 - **Tagged PDFs that name themselves PDF/UA-1.** A tagged PDF now says it meets PDF/UA-1, the standard for accessible PDFs, when every image in the note has alt text and its headings start at level 1 and skip no level. A note that misses one exports as before, without the mark. See [Export a tagged PDF](export.md#export-a-tagged-pdf).
+- **Reach a database through an SSH host.** A PostgreSQL or MySQL connection can name an SSH host, such as a bastion. Margin runs your own `ssh` to it, with your SSH config and keys, for as long as the connection is open. See [Connect through an SSH host](databases.md#connect-through-an-ssh-host).
 
 ### Fixed
 

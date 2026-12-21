@@ -89,7 +89,7 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
         guard let user = connection.user, !user.isEmpty else { throw DatabaseFailure.refused("A PostgreSQL connection needs a user") }
         let port = connection.port ?? DatabaseEngine.postgresql.defaultPort ?? 5432
         guard (1...65_535).contains(port) else { throw DatabaseFailure.refused("\(port) is not a port") }
-        let wire = PostgresWire(host: host, port: port, tls: Self.usesTLS(host: host, transport: transport), anchors: transport.trusted)
+        let wire = PostgresWire(host: host, port: port, tls: Self.usesTLS(host: host, transport: transport), anchors: transport.trusted, through: transport.through)
         // A host that takes the connection and never answers would otherwise hold the sign-in forever.
         let late = Flag()
         let alarm = DispatchWorkItem {
@@ -297,7 +297,7 @@ final class PostgresDriver: DatabaseDriver, @unchecked Sendable {
         DispatchQueue.global().async {
             defer { sent.leave() }
             transport.pauseBeforeCancel()
-            let line = PostgresWire(host: held.wire.host, port: held.wire.port, tls: held.wire.tls, anchors: anchors)
+            let line = PostgresWire(host: held.wire.host, port: held.wire.port, tls: held.wire.tls, anchors: anchors, through: transport.through)
             if (try? line.open(within: 5)) != nil, (try? line.send(PostgresFrontend.cancel(process: held.process, secret: held.secret))) != nil {
                 line.drain(within: 2)
             }

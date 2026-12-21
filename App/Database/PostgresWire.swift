@@ -51,10 +51,10 @@ final class PostgresWire: @unchecked Sendable {
     /// The transaction status from the last ReadyForQuery: I idle, T in a transaction, E in a failed one.
     var status = UInt8(ascii: "I")
 
-    init(host: String, port: Int, tls: Bool, anchors: [Data]) {
+    init(host: String, port: Int, tls: Bool, anchors: [Data], through: Int? = nil) {
         socket = DatabaseSocket(
             host: host, port: port, security: tls ? .checked(anchors: anchors) : .none,
-            framer: SSLRequestFramer.definition, farewell: PostgresFrontend.terminate, label: "com.tayler.margin.postgres.wire"
+            framer: SSLRequestFramer.definition, farewell: PostgresFrontend.terminate, label: "com.tayler.margin.postgres.wire", through: through
         )
     }
 
