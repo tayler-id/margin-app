@@ -1,0 +1,38 @@
+name: Spike
+options:
+  bundleIdPrefix: dev.spike
+  deploymentTarget:
+    macOS: "26.0"
+targets:
+  Spike:
+    type: application
+    platform: macOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        LSUIElement: true
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO
+        SWIFT_VERSION: "6.0"
+  SpikeUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests]
+    dependencies:
+      - target: Spike
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        TEST_TARGET_NAME: Spike
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Spike:
+    build:
+      targets:
+        Spike: all
+        SpikeUITests: [test]
+    test:
+      targets: [SpikeUITests]

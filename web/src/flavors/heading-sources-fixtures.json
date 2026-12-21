@@ -1,0 +1,11 @@
+{
+  "cases": [
+    { "name": "a link's text is read and its destination is not", "sources": ["See [docs](x.md)"], "ids": ["see-docs"] },
+    { "name": "an image leaves nothing", "sources": ["Logo ![mark](logo.png) here"], "ids": ["logo--here"] },
+    { "name": "emphasis marks go and a word's own underscores stay", "sources": ["**Bold** and _em_ in snake_case"], "ids": ["bold-and-em-in-snake_case"] },
+    { "name": "code keeps what it holds", "sources": ["Use `a_b` now"], "ids": ["use-a_b-now"] },
+    { "name": "an explicit id is the id, and a heading that would take it is numbered", "sources": ["Intro {#start}", "Start"], "ids": ["start", "start-1"] },
+    { "name": "a wikilink reads as its alias, or as its target", "sources": ["See [[Other|that note]]", "Back to [[Home#Top]]"], "ids": ["see-that-note", "back-to-home-top"] },
+    { "name": "an escaped underscore is an underscore", "sources": ["a\\_b"], "ids": ["a_b"] }
+  ]
+}

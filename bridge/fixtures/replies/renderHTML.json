@@ -1,0 +1,5 @@
+{
+  "title": "Café",
+  "html": "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Café</title></head><body><article class=\"preview\"><h1>Café</h1></article></body></html>",
+  "text": "# Café\n\n```calc\nrent = $1,850\nrent * 2 | $3,700.00\n```\n"
+}

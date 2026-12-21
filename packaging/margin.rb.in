@@ -1,0 +1,24 @@
+cask "margin" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "@RELEASES@/v#{version}/Margin-#{version}.zip"
+  name "Margin"
+  desc "Markdown notebook with local files and a menu bar shortcut"
+  homepage "https://tayler-id.github.io/margin-releases/"
+
+  auto_updates true
+  depends_on macos: :tahoe
+
+  app "Margin.app"
+  binary "#{appdir}/Margin.app/Contents/Helpers/margin"
+
+  uninstall quit: "com.tayler.margin"
+
+  zap trash: [
+    "~/Library/Application Support/Margin",
+    "~/Library/Caches/com.tayler.margin",
+    "~/Library/Preferences/com.tayler.margin.plist",
+    "~/Library/WebKit/com.tayler.margin",
+  ]
+end

@@ -1,0 +1,10 @@
+{
+  "type": "renameSchemaName",
+  "id": "Journal/Café.md",
+  "epoch": 3,
+  "text": "```sql\nCREATE TABLE users (id uuid);\n```\n",
+  "kind": "table",
+  "table": "users",
+  "from": "users",
+  "to": "people"
+}

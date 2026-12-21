@@ -1,0 +1,8 @@
+{
+  "title": "Trip",
+  "text": "# Trip\n\n![map](attachments/map.png)\n![[attachments/beach day.png|300]]\n",
+  "images": [
+    { "path": "Journal/map.png", "name": "map.png" },
+    { "path": "photos/beach day.png", "name": "beach day.png" }
+  ]
+}

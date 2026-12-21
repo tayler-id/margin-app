@@ -1,0 +1,19 @@
+{
+  "id": "Journal/Café.md",
+  "epoch": 3,
+  "version": 7,
+  "text": "Edited in Margin 📝\n",
+  "authorship": [
+    {
+      "from": 4,
+      "to": 7,
+      "quote": "dos",
+      "source": {
+        "kind": "ai",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "at": "2026-11-06T12:00:00.000Z"
+      }
+    }
+  ]
+}

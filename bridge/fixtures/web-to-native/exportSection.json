@@ -1,0 +1,6 @@
+{
+  "type": "exportSection",
+  "id": "Plan.md",
+  "text": "# Light\n\nBright ![](img/p.png).\n",
+  "bundle": { "title": "Light", "text": "# Light\n\nBright ![](attachments/p.png).\n", "images": [{ "path": "img/p.png", "name": "p.png" }] }
+}

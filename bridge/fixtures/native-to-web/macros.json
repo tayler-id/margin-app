@@ -1,0 +1,12 @@
+{
+  "type": "macros",
+  "list": [
+    {
+      "name": "Tidy",
+      "commands": [
+        "editor.taskItem",
+        "editor.toggleCheckbox"
+      ]
+    }
+  ]
+}

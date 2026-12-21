@@ -1,0 +1,1 @@
+{ "files": [{ "text": "[*.go]\nindent_style = tab\n", "folder": "" }, { "text": "root = true\n[*]\nindent_size = 2\n", "folder": "Notes/Trip" }], "prettier": { "name": ".prettierrc", "text": "semi: false\n", "folder": "Trip" } }

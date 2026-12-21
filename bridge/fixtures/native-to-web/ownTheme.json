@@ -1,0 +1,4 @@
+{
+  "type": "ownTheme",
+  "css": ":root { --surface: rgb(1, 2, 3); }\n"
+}

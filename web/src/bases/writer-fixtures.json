@@ -1,0 +1,727 @@
+{
+  "cases": [
+    {
+      "name": "a text value keeps its spacing and comment",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "done"
+      },
+      "expected": "---\n# lead comment\nstatus:   done   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "a number",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "priority",
+      "value": {
+        "number": 4.5
+      },
+      "expected": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 4.5\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "a yes or no after a tab",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "done",
+      "value": {
+        "bool": true
+      },
+      "expected": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\ttrue\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "a quoted key and a day",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "due date",
+      "value": {
+        "date": "2026-12-01"
+      },
+      "expected": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-12-01\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"a: b\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "a: b"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"a: b\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"true\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "true"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"true\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"42\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "42"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"42\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"#hash\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "#hash"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"#hash\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"two\\nlines\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "two\nlines"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"two\\nlines\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": ""
+      },
+      "expected": "---\n# lead comment\nstatus:   \"\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \" padded\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": " padded"
+      },
+      "expected": "---\n# lead comment\nstatus:   \" padded\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"- dash\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "- dash"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"- dash\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"see #3\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "see #3"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"see #3\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"plain words\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "plain words"
+      },
+      "expected": "---\n# lead comment\nstatus:   plain words   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"say \\\"hi\\\"\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "say \"hi\""
+      },
+      "expected": "---\n# lead comment\nstatus:   say \"hi\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"tab\\there \\\\ and /\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "tab\there \\ and /"
+      },
+      "expected": "---\n# lead comment\nstatus:   tab\there \\ and /   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"control \\u0001 byte\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "control \u0001 byte"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"control \\u0001 byte\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"carriage \\r return\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "carriage \r return"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"carriage \\r return\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"delete  byte\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "delete  byte"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"delete \\u007f byte\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"c1  byte\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "c1  byte"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"c1 \\u0090 byte\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"null\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "null"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"null\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"~\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "~"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"~\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"0x1F\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "0x1F"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"0x1F\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"1e3\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "1e3"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"1e3\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \".inf\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": ".inf"
+      },
+      "expected": "---\n# lead comment\nstatus:   \".inf\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"- \"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "- "
+      },
+      "expected": "---\n# lead comment\nstatus:   \"- \"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"?x\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "?x"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"?x\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"a,b\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "a,b"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"a,b\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"[x]\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "[x]"
+      },
+      "expected": "---\n# lead comment\nstatus:   \"[x]\"   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "text \"it's\"",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "it's"
+      },
+      "expected": "---\n# lead comment\nstatus:   it's   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "a quoted value is replaced whole and its comment stays",
+      "text": "---\ntitle: 'Old one' # note\n---\n",
+      "op": "set",
+      "key": "title",
+      "value": {
+        "text": "New"
+      },
+      "expected": "---\ntitle: New # note\n---\n"
+    },
+    {
+      "name": "a double quoted value with an escaped quote",
+      "text": "---\ntitle: \"say \\\"hi\\\"\" # c\n---\n",
+      "op": "set",
+      "key": "title",
+      "value": {
+        "text": "New"
+      },
+      "expected": "---\ntitle: New # c\n---\n"
+    },
+    {
+      "name": "a block list stays a block list",
+      "text": "---\nauthors:\n  - Ann\n  - Bo\nafter: 1\n---\n",
+      "op": "set",
+      "key": "authors",
+      "value": {
+        "list": [
+          {
+            "text": "Cy"
+          },
+          {
+            "text": "Di, Jr"
+          }
+        ]
+      },
+      "expected": "---\nauthors:\n  - Cy\n  - \"Di, Jr\"\nafter: 1\n---\n"
+    },
+    {
+      "name": "a flow list stays a flow list with its comment",
+      "text": "---\nsizes: [1, 2] # inline\n---\n",
+      "op": "set",
+      "key": "sizes",
+      "value": {
+        "list": [
+          {
+            "number": 3
+          },
+          {
+            "text": "x]"
+          }
+        ]
+      },
+      "expected": "---\nsizes: [3, \"x]\"] # inline\n---\n"
+    },
+    {
+      "name": "an empty value gets one space",
+      "text": "---\nempty:\nnext: 1\n---\n",
+      "op": "set",
+      "key": "empty",
+      "value": {
+        "text": "now"
+      },
+      "expected": "---\nempty: now\nnext: 1\n---\n"
+    },
+    {
+      "name": "an empty value with a comment",
+      "text": "---\nempty: # later\nnext: 1\n---\n",
+      "op": "set",
+      "key": "empty",
+      "value": {
+        "text": "now"
+      },
+      "expected": "---\nempty: now # later\nnext: 1\n---\n"
+    },
+    {
+      "name": "a missing key goes before the closing line",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "owner",
+      "value": {
+        "text": "Ann"
+      },
+      "expected": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\nowner: Ann\n---\nBody stays.\n"
+    },
+    {
+      "name": "a missing key that needs quotes",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "set",
+      "key": "two words",
+      "value": {
+        "number": 1
+      },
+      "expected": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n\"two words\": 1\n---\nBody stays.\n"
+    },
+    {
+      "name": "a note with no front matter gains it",
+      "text": "# Title\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "draft"
+      },
+      "expected": "---\nstatus: draft\n---\n# Title\n"
+    },
+    {
+      "name": "a note with no front matter keeps CRLF",
+      "text": "# Title\r\nBody\r\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "draft"
+      },
+      "expected": "---\r\nstatus: draft\r\n---\r\n# Title\r\nBody\r\n"
+    },
+    {
+      "name": "CRLF is kept when setting",
+      "text": "---\r\nstatus: draft\r\n---\r\nBody\r\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "done"
+      },
+      "expected": "---\r\nstatus: done\r\n---\r\nBody\r\n"
+    },
+    {
+      "name": "CRLF is kept when adding",
+      "text": "---\r\nstatus: draft\r\n---\r\nBody\r\n",
+      "op": "set",
+      "key": "owner",
+      "value": {
+        "text": "Ann"
+      },
+      "expected": "---\r\nstatus: draft\r\nowner: Ann\r\n---\r\nBody\r\n"
+    },
+    {
+      "name": "TOML is left for the source",
+      "text": "+++\nstatus = 'x'\n+++\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "y"
+      },
+      "expected": null
+    },
+    {
+      "name": "a block scalar is replaced whole",
+      "text": "---\nkey: |\n  block\n  more\nnext: 1\n---\n",
+      "op": "set",
+      "key": "key",
+      "value": {
+        "text": "y"
+      },
+      "expected": "---\nkey: y\nnext: 1\n---\n"
+    },
+    {
+      "name": "a map value is replaced",
+      "text": "---\nmeta:\n  a: 1\n  b: 2\nnext: 1\n---\n",
+      "op": "set",
+      "key": "meta",
+      "value": {
+        "text": "flat"
+      },
+      "expected": "---\nmeta: flat\nnext: 1\n---\n"
+    },
+    {
+      "name": "text outside ASCII before and in the value",
+      "text": "---\ntitle: Café 😀 note\nstatus: draft\n---\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "Thé ☕ done"
+      },
+      "expected": "---\ntitle: Café 😀 note\nstatus: Thé ☕ done\n---\n"
+    },
+    {
+      "name": "a number with a comment after it",
+      "text": "---\npriority: 3 # p\n---\n",
+      "op": "set",
+      "key": "priority",
+      "value": {
+        "number": 5
+      },
+      "expected": "---\npriority: 5 # p\n---\n"
+    },
+    {
+      "name": "number 3",
+      "text": "---\nn: 0\n---\n",
+      "op": "set",
+      "key": "n",
+      "value": {
+        "number": 3
+      },
+      "expected": "---\nn: 3\n---\n"
+    },
+    {
+      "name": "number -0.5",
+      "text": "---\nn: 0\n---\n",
+      "op": "set",
+      "key": "n",
+      "value": {
+        "number": -0.5
+      },
+      "expected": "---\nn: -0.5\n---\n"
+    },
+    {
+      "name": "number 1e-7",
+      "text": "---\nn: 0\n---\n",
+      "op": "set",
+      "key": "n",
+      "value": {
+        "number": 1e-7
+      },
+      "expected": "---\nn: 1e-7\n---\n"
+    },
+    {
+      "name": "number 0.000001",
+      "text": "---\nn: 0\n---\n",
+      "op": "set",
+      "key": "n",
+      "value": {
+        "number": 0.000001
+      },
+      "expected": "---\nn: 0.000001\n---\n"
+    },
+    {
+      "name": "number 1e+21",
+      "text": "---\nn: 0\n---\n",
+      "op": "set",
+      "key": "n",
+      "value": {
+        "number": 1e+21
+      },
+      "expected": "---\nn: 1e+21\n---\n"
+    },
+    {
+      "name": "number 123456789012345680000",
+      "text": "---\nn: 0\n---\n",
+      "op": "set",
+      "key": "n",
+      "value": {
+        "number": 123456789012345680000
+      },
+      "expected": "---\nn: 123456789012345680000\n---\n"
+    },
+    {
+      "name": "number 0.000025",
+      "text": "---\nn: 0\n---\n",
+      "op": "set",
+      "key": "n",
+      "value": {
+        "number": 0.000025
+      },
+      "expected": "---\nn: 0.000025\n---\n"
+    },
+    {
+      "name": "number 100",
+      "text": "---\nn: 0\n---\n",
+      "op": "set",
+      "key": "n",
+      "value": {
+        "number": 100
+      },
+      "expected": "---\nn: 100\n---\n"
+    },
+    {
+      "name": "a list of every kind",
+      "text": "---\nmix: []\n---\n",
+      "op": "set",
+      "key": "mix",
+      "value": {
+        "list": [
+          {
+            "text": "a"
+          },
+          {
+            "number": 2
+          },
+          {
+            "bool": false
+          },
+          {
+            "date": "2026-01-02"
+          },
+          {
+            "text": "b c"
+          }
+        ]
+      },
+      "expected": "---\nmix: [a, 2, false, 2026-01-02, b c]\n---\n"
+    },
+    {
+      "name": "a key after a list item line",
+      "text": "---\ntags:\n- a\n- b\nstatus: draft\n---\n",
+      "op": "set",
+      "key": "status",
+      "value": {
+        "text": "done"
+      },
+      "expected": "---\ntags:\n- a\n- b\nstatus: done\n---\n"
+    },
+    {
+      "name": "a block list at the line's start stays one",
+      "text": "---\ntags:\n- a\n- b\nstatus: draft\n---\n",
+      "op": "set",
+      "key": "tags",
+      "value": {
+        "list": [
+          {
+            "text": "c"
+          },
+          {
+            "text": "d"
+          }
+        ]
+      },
+      "expected": "---\ntags:\n- c\n- d\nstatus: draft\n---\n"
+    },
+    {
+      "name": "a flow list over two lines is replaced whole",
+      "text": "---\ntags: [a,\n  b]\nnext: 1\n---\n",
+      "op": "set",
+      "key": "tags",
+      "value": {
+        "list": [
+          {
+            "text": "job"
+          }
+        ]
+      },
+      "expected": "---\ntags: [job]\nnext: 1\n---\n"
+    },
+    {
+      "name": "a quoted value over two lines is replaced whole",
+      "text": "---\ntitle: \"one\n  two\"\nnext: 1\n---\n",
+      "op": "set",
+      "key": "title",
+      "value": {
+        "text": "new"
+      },
+      "expected": "---\ntitle: new\nnext: 1\n---\n"
+    },
+    {
+      "name": "a plain value over two lines is replaced whole",
+      "text": "---\ndesc: one\n  two\nnext: 1\n---\n",
+      "op": "set",
+      "key": "desc",
+      "value": {
+        "text": "new"
+      },
+      "expected": "---\ndesc: new\nnext: 1\n---\n"
+    },
+    {
+      "name": "a flow list's comment with a bracket stays",
+      "text": "---\ntags: [a] # see [1]\n---\n",
+      "op": "set",
+      "key": "tags",
+      "value": {
+        "list": [
+          {
+            "text": "b"
+          }
+        ]
+      },
+      "expected": "---\ntags: [b] # see [1]\n---\n"
+    },
+    {
+      "name": "a flow list with quoted brackets and a nested list",
+      "text": "---\nx: [[a], 'b]', \"c]\"] # n\n---\n",
+      "op": "set",
+      "key": "x",
+      "value": {
+        "number": 1
+      },
+      "expected": "---\nx: 1 # n\n---\n"
+    },
+    {
+      "name": "a quote inside a flow item is text",
+      "text": "---\nx: [it's, b] # n\n---\n",
+      "op": "set",
+      "key": "x",
+      "value": {
+        "number": 1
+      },
+      "expected": "---\nx: 1 # n\n---\n"
+    },
+    {
+      "name": "a flow map is replaced to its brace",
+      "text": "---\nm: {a: 1, b: '}'} # n\n---\n",
+      "op": "set",
+      "key": "m",
+      "value": {
+        "text": "flat"
+      },
+      "expected": "---\nm: flat # n\n---\n"
+    },
+    {
+      "name": "remove takes the key's line",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "remove",
+      "key": "priority",
+      "expected": "---\n# lead comment\nstatus:   draft   # keep this\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n"
+    },
+    {
+      "name": "remove takes a block list's lines",
+      "text": "---\nauthors:\n  - Ann\n  - Bo\nafter: 1\n---\n",
+      "op": "remove",
+      "key": "authors",
+      "expected": "---\nafter: 1\n---\n"
+    },
+    {
+      "name": "remove of a key the note lacks changes nothing",
+      "text": "---\n# lead comment\nstatus:   draft   # keep this\npriority: 3\ndone:\tfalse\n\"due date\": 2026-11-07\n---\nBody stays.\n",
+      "op": "remove",
+      "key": "absent",
+      "expected": null
+    },
+    {
+      "name": "remove from TOML changes nothing",
+      "text": "+++\nstatus = 'x'\n+++\n",
+      "op": "remove",
+      "key": "status",
+      "expected": null
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "KeyboardShortcuts": {
+    "url": "https://github.com/sindresorhus/KeyboardShortcuts",
+    "version": "3.1.0",
+    "published": "2026-09-11T23:42:00Z"
+  },
+  "Sparkle": {
+    "url": "https://github.com/sparkle-project/Sparkle",
+    "version": "2.10.1",
+    "published": "2026-10-25T14:36:36Z"
+  }
+}

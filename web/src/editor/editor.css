@@ -1,0 +1,2675 @@
+:root {
+  color-scheme: light dark;
+  --label: rgba(0, 0, 0, 0.85);
+  --secondary-label: rgba(0, 0, 0, 0.5);
+  --tertiary-label: rgba(0, 0, 0, 0.26);
+  --selection: rgba(0, 0, 0, 0.12);
+  --search-term: rgba(0, 0, 0, 0.08);
+  --note-highlight: rgba(0, 0, 0, 0.045);
+  --hairline: rgba(0, 0, 0, 0.1);
+  --failure: rgb(255, 56, 60);
+  --toast-surface: rgba(255, 255, 255, 0.96);
+  --field-surface: rgba(0, 0, 0, 0.04);
+  --field-focus: rgba(0, 0, 0, 0.08);
+  --find-current: rgba(0, 0, 0, 0.2);
+  /* The editor and preview text size, which setSettings changes. */
+  --text-size: 15px;
+  --scrim: rgba(0, 0, 0, 0.08);
+  /* A chosen row in a list: neutral, unlike text selection, which takes the highlight color. */
+  --chosen: rgba(0, 0, 0, 0.1);
+  --keycap-fill: rgba(0, 0, 0, 0.06);
+  /* Inline code and fenced blocks in the editor. The preview has its own --code-surface. */
+  --code-fill: rgba(0, 0, 0, 0.05);
+  /* Solid, so no note text shows through a sheet full of small type. */
+  --sheet-surface: rgb(255, 255, 255);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --label: rgba(255, 255, 255, 0.85);
+    --secondary-label: rgba(255, 255, 255, 0.55);
+    --tertiary-label: rgba(255, 255, 255, 0.3);
+    --selection: rgba(255, 255, 255, 0.16);
+    --search-term: rgba(255, 255, 255, 0.12);
+    --note-highlight: rgba(255, 255, 255, 0.07);
+    --hairline: rgba(255, 255, 255, 0.12);
+    --failure: rgb(255, 66, 69);
+    --toast-surface: rgba(44, 44, 46, 0.96);
+    --field-surface: rgba(255, 255, 255, 0.06);
+    --field-focus: rgba(255, 255, 255, 0.12);
+    /* 24%, so label text on it inside a code block holds 4.5 to 1 (M24.36), twice the other matches' fill. */
+    --find-current: rgba(255, 255, 255, 0.24);
+    --scrim: rgba(0, 0, 0, 0.32);
+    --chosen: rgba(255, 255, 255, 0.14);
+    --keycap-fill: rgba(255, 255, 255, 0.1);
+    --code-fill: rgba(255, 255, 255, 0.08);
+    --sheet-surface: rgb(44, 44, 46);
+  }
+}
+
+/* WebKit's system colors carry Increase Contrast and the user's highlight color, and follow the
+   appearance on their own. The values above stay as the fallback for a WebKit without them. */
+@supports (color: -apple-system-label) {
+  :root {
+    --label: -apple-system-label;
+    --secondary-label: -apple-system-secondary-label;
+    --tertiary-label: -apple-system-tertiary-label;
+    --selection: -apple-system-selected-text-background;
+    --hairline: -apple-system-separator;
+  }
+}
+
+/* WCAG 2.2 AA (M24.36): text reaches 4.5 to 1 without Increase Contrast too. The system's secondary
+   label is black at 50%, 3.95 to 1 on white, so light takes 60%, which keeps above 4.5 on white and
+   on a chosen row's fill. The dark system color reaches it already. The Increase Contrast rules
+   come after this one, so theirs win where they apply. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --secondary-label: rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Increase Contrast (M17.4): the quiet tokens reach 4.5 to 1 against what is behind them, the
+   editor's surface of white or rgb(30, 30, 30) with any fill between laid over it. Measured under
+   this media feature, the system colors above leave secondary text at 3.95 and a hairline at 1.25
+   on white, so these come after them and win. Every mark, bullet, checkbox edge, keycap and answer
+   reads one of the three. The dark values were set by the hardest place, a keycap on the chosen row
+   of the slash menu, where the row's fill is behind it (M17.F4), before keycaps took the label color (M24.36). */
+@media (prefers-contrast: more) {
+  :root {
+    --secondary-label: rgba(0, 0, 0, 0.68);
+    --tertiary-label: rgba(0, 0, 0, 0.6);
+    --hairline: rgba(0, 0, 0, 0.56);
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root {
+    --secondary-label: rgba(255, 255, 255, 0.76);
+    --tertiary-label: rgba(255, 255, 255, 0.62);
+    --hairline: rgba(255, 255, 255, 0.64);
+  }
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  /* A theme's surface (M24.37). Standard sets none, so native's surface shows through. */
+  background: var(--surface, transparent);
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* M24.17: the tabs. The current one sits on the chosen surface, and one hairline runs under the row. */
+.tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 8px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--hairline);
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.tabs[hidden] {
+  display: none;
+}
+
+.tab {
+  display: flex;
+  flex: 0 1 180px;
+  align-items: center;
+  gap: 4px;
+  min-width: 48px;
+  height: 22px;
+  padding: 0 4px 0 10px;
+  border-radius: 6px;
+  color: var(--secondary-label);
+  cursor: default;
+}
+
+.tab[aria-selected="true"] {
+  background: var(--chosen);
+  color: var(--label);
+}
+
+.tab-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-close {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--tertiary-label);
+  font: inherit;
+  line-height: 16px;
+  outline: none;
+}
+
+.tab-close:hover,
+.tab-close:focus-visible {
+  background: var(--field-focus);
+  color: var(--label);
+}
+
+.banner {
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--secondary-label);
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.banner::before {
+  content: "Read-only";
+  margin-right: 8px;
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.banner.failed::before {
+  content: "Could not save";
+  color: var(--failure);
+}
+
+.banner.deleted::before {
+  content: "Deleted on disk";
+}
+
+.toast {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 48px);
+  padding: 8px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--toast-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+/* The popover and the slash list fade in (SPEC "Panel anatomy", U20). */
+@keyframes margin-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.cm-popover,
+.cm-tooltip-autocomplete {
+  animation: margin-fade 0.12s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-popover,
+  .cm-tooltip-autocomplete {
+    animation: none;
+  }
+}
+
+/* A term from the search that opened the note: heavier type on a neutral surface, as in the list. */
+.cm-search-term {
+  font-weight: 600;
+  background: var(--search-term);
+  border-radius: 2px;
+}
+
+/* Editor and preview side by side, or stacked when the editor area is under 651 points: a
+   900-point panel less the 248-point note list and its hairline. */
+.panes {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Settings: the editor's typeface and the width its text wraps at. */
+:root[data-font="monospaced"] .cm-editor {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root[data-font="serif"] .cm-editor {
+  font-family: ui-serif, "New York", Georgia, serif;
+}
+
+:root[data-line-width] .cm-editor .cm-content {
+  flex: 0 1 calc(var(--line-width) + 64px);
+  margin-inline: auto;
+}
+
+/* M24.41: a table row stays on one line, past the width the text wraps at, and the editor scrolls sideways to follow the caret along it. */
+.cm-content.cm-lineWrapping .cm-line.cm-table-row {
+  white-space: pre;
+}
+
+/* A flex item is as wide as its widest unbreakable line by default, which would widen the prose with the row. */
+.cm-content.cm-lineWrapping {
+  min-width: 0;
+}
+
+/* M24.43: the drawn space after a cell's text that lines its column up. Its width is set on it. */
+.cm-table-spacer {
+  display: inline-block;
+}
+
+/* M33.3: the image the caret is on, with Edit Without Marks on, sits on the chosen surface. */
+.cm-line.cm-image-chosen .cm-image {
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--chosen);
+}
+
+/* M33.2: with Edit Without Marks on, a pipe table draws as a grid. Each pipe keeps its width, so the
+   columns stay lined up, and draws as a hairline. The line of dashes folds to a hairline's height. */
+/* The highlighter's own span inside the mark gives the glyph its color, so it is cleared too. */
+.cm-grid-pipe,
+.cm-grid-pipe * {
+  color: transparent;
+}
+
+.cm-grid-pipe {
+  border-left: 1px solid var(--hairline);
+}
+
+/* A row is as wide as its cells, so its hairline ends where the table does. */
+.cm-line.cm-grid-head,
+.cm-line.cm-grid-row {
+  width: fit-content;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.cm-line.cm-grid-head {
+  font-weight: 600;
+}
+
+.cm-line.cm-grid-dashes {
+  font-size: 1px;
+  line-height: 1px;
+  color: transparent;
+}
+
+.panes > .cm-editor,
+.panes > .preview {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.preview {
+  display: none;
+  overflow: auto;
+  padding: 12px 20px;
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: var(--text-size);
+  /* The preview has always sat 0.05 tighter than the editor's 1.6, and follows the setting from there (M17.3). */
+  line-height: calc(var(--line-height, 1.6) - 0.05);
+}
+
+.panes[data-mode="split"] > .preview,
+.panes[data-mode="preview"] > .preview {
+  display: block;
+}
+
+/* CodeMirror's own theme sets display: flex !important on .cm-editor. */
+.panes[data-mode="preview"] > .cm-editor {
+  display: none !important;
+}
+
+.panes[data-mode="split"] > .preview {
+  border-left: 1px solid var(--hairline);
+}
+
+/* M24.171: a note pinned beside the draft, in edit mode only, so split and preview mode keep their meaning. */
+.reference {
+  display: none;
+}
+
+.panes[data-mode="edit"][data-reference] > .reference {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--hairline);
+}
+
+.reference-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 20px 2px;
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.reference-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.reference-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--label);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reference-unpin {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  cursor: default;
+  outline: none;
+}
+
+.reference-unpin:hover,
+.reference-unpin:focus-visible {
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.reference > .preview {
+  display: block;
+  flex: 1;
+  min-height: 0;
+}
+
+.reference-problem {
+  color: var(--secondary-label);
+}
+
+@media (max-width: 650.98px) {
+  .panes[data-mode="split"] {
+    flex-direction: column;
+  }
+
+  .panes[data-mode="split"] > .preview {
+    border-left: none;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .panes[data-mode="edit"][data-reference] {
+    flex-direction: column;
+  }
+
+  .panes[data-mode="edit"][data-reference] > .reference {
+    border-left: none;
+    border-top: 1px solid var(--hairline);
+  }
+}
+
+/* M41.3: the chat pane, on the right of the editor in every mode, 320 points wide until its grip widens it. */
+.panes[data-chat] > .chat {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 var(--chat-width, 320px);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--hairline);
+  font: -apple-system-body;
+  font-size: 13px;
+}
+
+.chat-grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.chat-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 14px 6px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.chat-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--label);
+  font-weight: 600;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  font-size: 12px;
+  cursor: default;
+  outline: none;
+}
+
+.chat-action:hover,
+.chat-action:focus-visible {
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.chat-recent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-height: 40%;
+  overflow: auto;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.chat-recent[hidden] {
+  display: none;
+}
+
+.chat-recent > .chat-action {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--label);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-recent-empty {
+  color: var(--secondary-label);
+}
+
+.chat-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 14px;
+}
+
+.chat-turn {
+  padding: 10px 0;
+}
+
+.chat-empty {
+  padding: 10px 0;
+  color: var(--secondary-label);
+  line-height: 1.45;
+}
+
+.chat-turn + .chat-turn {
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-who {
+  margin-bottom: 2px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-text {
+  color: var(--label);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-turn[data-who="user"] .chat-text {
+  font-weight: 600;
+}
+
+/* M41.5: a citation is a link and its quote, and a quote its note does not hold says so in words. */
+.chat-cite {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.chat-quote {
+  margin-left: 4px;
+  color: var(--secondary-label);
+}
+
+.chat-missing {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* A suggested change, on the neutral surface the asking bar uses, with one hairline. */
+.chat-change {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--chosen);
+  white-space: pre-wrap;
+}
+
+.chat-change-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-change-before {
+  color: var(--secondary-label);
+}
+
+.chat-change-after {
+  text-decoration: none;
+}
+
+.chat-change > .chat-action {
+  justify-self: start;
+  color: var(--label);
+  font-weight: 600;
+}
+
+/* Claude's line before a turn leaves the Mac, drawn as the editor's bar is: a neutral surface and one hairline. */
+.chat-asking {
+  margin: 10px 0 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--sheet-surface);
+}
+
+.chat-asking-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.chat-asking-text {
+  margin: 4px 0 8px;
+  color: var(--label);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.chat-asking-actions {
+  display: flex;
+  gap: 14px;
+}
+
+.chat-asking-actions > .chat-action:first-child {
+  color: var(--label);
+  font-weight: 600;
+}
+
+.chat-line {
+  padding: 6px 14px;
+  color: var(--secondary-label);
+  font-size: 12px;
+}
+
+.chat-line[hidden] {
+  display: none;
+}
+
+/* M41.4: what goes along with each turn, above the field. Hairlines between rows, no cards. */
+.chat-going {
+  margin: 0 14px;
+  padding: 6px 0 2px;
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-going[hidden] {
+  display: none;
+}
+
+.chat-going-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The name and Remove on one line, and under them the words, or why nothing goes, in full. */
+.chat-going-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.chat-going-row > .chat-action {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.chat-going-row + .chat-going-row {
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-going-title {
+  overflow: hidden;
+  color: var(--label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-going-detail {
+  grid-column: 1 / -1;
+  color: var(--secondary-label);
+  line-height: 1.4;
+}
+
+.chat-choices {
+  display: flex;
+  flex-direction: column;
+  margin: 6px 14px 0;
+  padding: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--sheet-surface);
+}
+
+.chat-choices[hidden] {
+  display: none;
+}
+
+.chat-choice {
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--label);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-choice[aria-selected="true"] {
+  background: var(--chosen);
+}
+
+.chat-field {
+  margin: 8px 14px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--field-surface);
+  color: var(--label);
+  font: inherit;
+  resize: none;
+  outline: none;
+}
+
+.chat-field:focus {
+  background: var(--field-focus);
+}
+
+/* Word, character and reading-time counts under the editor. 28 px with the hairline along the
+   top, level with the native list footer's (SPEC "Panel anatomy", U7). */
+.counts {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 20px;
+  border-top: 1px solid var(--hairline);
+  color: var(--secondary-label);
+  font: -apple-system-body;
+  font-size: 11px;
+  line-height: 27px;
+  font-variant-numeric: tabular-nums;
+}
+
+.counts-proposals {
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.counts-scope {
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.counts-scope:empty {
+  display: none;
+}
+
+/* M24.16: the headings that hold the caret. The path takes the room the counts leave, and its
+   outer headings shorten first. Hierarchy is the color: the innermost in the label color. */
+.counts > :not(.counts-path) {
+  flex-shrink: 0;
+}
+
+.counts-path {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.counts-path[hidden],
+.panes[data-mode="preview"] ~ .counts .counts-path {
+  display: none;
+}
+
+.counts-path button {
+  flex: 0 1000 auto;
+  min-width: 2em;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: default;
+  outline: none;
+}
+
+/* The outer headings shrink a thousand times faster, so the innermost gives up room only once
+   every outer one is down to two letters. A factor under 1 would take only that share of the room. */
+.counts-path button:last-of-type {
+  flex-shrink: 1;
+  max-width: 50%;
+  color: var(--label);
+}
+
+.counts-path button:hover,
+.counts-path button:focus-visible {
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.counts-path-mark {
+  flex: none;
+  color: var(--tertiary-label);
+}
+
+/* M16.3: the Note Health panel above the editor. Rows sit on hairlines, and the actions are plain text. */
+.cm-panels-top .cm-note-health {
+  padding: 8px 20px 10px;
+  border-bottom: 1px solid var(--hairline);
+  background-color: var(--sheet-surface);
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.cm-note-health header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.cm-note-health h2 {
+  margin: 0;
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cm-note-health ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cm-note-health li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.cm-note-health button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: default;
+}
+
+.cm-note-health header button,
+.cm-note-health-action {
+  color: var(--secondary-label);
+}
+
+.cm-note-health header button:hover,
+.cm-note-health-action:hover {
+  color: var(--label);
+}
+
+.cm-note-health-go {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+
+.cm-note-health-line {
+  flex: none;
+  width: 52px;
+  color: var(--tertiary-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-note-health-target {
+  overflow: hidden;
+  color: var(--label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-note-health-kind {
+  margin-left: auto;
+  flex: none;
+  color: var(--secondary-label);
+}
+
+.cm-note-health-none {
+  margin: 6px 0 0;
+  color: var(--secondary-label);
+}
+
+/* M16.2: the notes that link here, and their list above the footer, on the popover's surface. */
+.counts {
+  position: relative;
+}
+
+.counts-backlinks {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  cursor: default;
+}
+
+.counts-backlinks:hover {
+  color: var(--label);
+}
+
+.counts-backlinks[hidden] {
+  display: none;
+}
+
+.backlinks-list {
+  position: absolute;
+  right: 12px;
+  bottom: calc(100% + 4px);
+  z-index: 400;
+  min-width: 200px;
+  max-width: 320px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 3px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background-color: var(--sheet-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  line-height: 1.3;
+  outline: none;
+}
+
+.backlinks-list [role="option"] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 5px;
+}
+
+.backlinks-list [aria-selected="true"] {
+  background-color: var(--chosen);
+}
+
+.backlinks-title {
+  color: var(--label);
+  font-size: 13px;
+}
+
+.backlinks-folder {
+  margin-left: auto;
+  color: var(--tertiary-label);
+  font-size: 11px;
+}
+
+/* M24.31: a code block's language and its Copy button, in a row above the block in the preview. */
+.preview .code-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 2px;
+}
+
+.preview .code-bar + pre {
+  margin-top: 0;
+}
+
+.code-language {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.code-copy {
+  margin-left: auto;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.code-copy:hover,
+.code-copy:focus-visible {
+  color: var(--label);
+}
+
+/* M24.26: a snapshot's version of the section, under the chosen row of the snapshot list. */
+.snapshot-version {
+  margin-top: 4px;
+  padding: 4px 0 2px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.snapshot-version-line {
+  overflow: hidden;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.snapshot-version-note {
+  color: var(--secondary-label);
+}
+
+/* M24.25: a note embed in the preview, framed apart from the note's own text. */
+.preview p.embed-drawn {
+  display: none;
+}
+
+.note-embed {
+  margin: 8px 0 12px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background-color: var(--sheet-surface);
+}
+
+.note-embed-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.note-embed-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.note-embed-source {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.note-embed-body > :first-child {
+  margin-top: 0;
+}
+
+.note-embed-body > :last-child,
+.note-embed .note-embed-problem {
+  margin-bottom: 0;
+}
+
+.note-embed-problem {
+  margin: 0;
+  color: var(--secondary-label);
+}
+
+/* M24.23: a linked note's preview, under the link, on the surface the footer's list uses. */
+.link-preview {
+  position: fixed;
+  z-index: 450;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 320px;
+  max-height: 240px;
+  overflow: auto;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background-color: var(--sheet-surface);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  color: var(--label);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.link-preview-title {
+  margin-bottom: 4px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.link-preview-body {
+  font-size: 12px;
+}
+
+.link-preview-problem {
+  margin: 0;
+  color: var(--secondary-label);
+}
+
+/* M24.22: the kicker over the notes that mention the open note, and each one's count. */
+.backlinks-kicker {
+  padding: 6px 8px 2px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.backlinks-count {
+  min-width: 16px;
+  color: var(--secondary-label);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.backlinks-folder + .backlinks-count {
+  margin-left: 8px;
+}
+
+.backlinks-title + .backlinks-count {
+  margin-left: auto;
+}
+
+/* M24.221: a quiet text button that links one note's mentions. */
+.backlinks-link {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--field-surface);
+  color: var(--label);
+  font: inherit;
+  font-size: 11px;
+}
+
+.backlinks-link:hover {
+  background: var(--field-focus);
+}
+
+/* M14.15: the total of the calc scope at the caret, or of the selection. A click copies it. */
+.counts-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.counts-total[hidden] {
+  display: none;
+}
+
+.counts-total-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* One key, as the native KeycapView draws it (SPEC "Panel anatomy", U2). A chord is one per key. */
+.keycap {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--keycap-fill);
+  /* The label color, since a keycap sits on its own fill over a chosen row, where secondary text
+     falls to 3.2 to 1 in dark (M24.36). */
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  text-align: center;
+}
+
+.keycap + .keycap {
+  margin-left: 2px;
+}
+
+/* The ⌘/ shortcut sheet, laid out as menus are: the action leads and its keys sit quiet at the
+   right, with no rule between rows. Groups flow into as many 240 px columns as fit. */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--scrim);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(860px, 100%);
+  max-height: 100%;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--sheet-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: 12px;
+  outline: none;
+}
+
+.sheet header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.sheet h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sheet-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 16px 14px;
+  columns: 240px;
+  column-gap: 32px;
+}
+
+.sheet section {
+  padding-top: 12px;
+  break-inside: avoid;
+}
+
+.sheet h3 {
+  margin: 0 0 3px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sheet-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 21px;
+}
+
+.sheet-action {
+  overflow: hidden;
+  color: var(--label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-keys {
+  flex: none;
+  color: var(--secondary-label);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet-done {
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.sheet-done:hover,
+.sheet-done:focus-visible {
+  background: var(--field-focus);
+}
+
+/* A change across notes: one list, with hairlines between notes and no boxes around them. */
+.across {
+  width: min(720px, 100%);
+  height: min(560px, 100%);
+}
+
+.across header {
+  gap: 12px;
+}
+
+.across-ask {
+  overflow: hidden;
+  color: var(--secondary-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.across-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 16px;
+}
+
+.across-footer {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 10px 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.across-filter {
+  box-sizing: border-box;
+  width: 100%;
+  height: 26px;
+  margin-bottom: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.across-filter:focus {
+  background: var(--field-focus);
+}
+
+.across-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  outline: none;
+}
+
+.across-row:hover,
+.across-row:focus-visible,
+.across-row[aria-checked="true"] {
+  background: var(--field-focus);
+}
+
+.across-row[aria-checked="true"] {
+  font-weight: 600;
+}
+
+.across-check {
+  flex: none;
+  width: 14px;
+}
+
+.across-line {
+  margin: 6px 0;
+  color: var(--secondary-label);
+}
+
+.across-note {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.across-note:last-child {
+  border-bottom: 0;
+}
+
+.across-note-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.across-note-head h3 {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  color: var(--label);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+}
+
+.across-hunk {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 4px 0;
+}
+
+.across-change {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+.across-context {
+  color: var(--secondary-label);
+}
+
+.ask-passage {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: pre-wrap;
+}
+
+.across-answer {
+  margin: 6px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.ask-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  text-underline-offset: 2px;
+}
+
+.ask-quote {
+  margin-left: 4px;
+  color: var(--secondary-label);
+}
+
+.ask-missing {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.across-accepted .across-change {
+  font-weight: 600;
+}
+
+.across-rejected .across-change {
+  opacity: 0.45;
+}
+
+/* The ⇧⌘P palette, a dense list under one field, with a kicker over each place (SPEC "Commands"). */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 48px 16px 16px;
+  background: var(--scrim);
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  max-height: min(420px, 100%);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--sheet-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: 13px;
+}
+
+.palette-input {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.palette-input::placeholder {
+  color: var(--secondary-label);
+}
+
+/* A question has no list under its field, so the field's rule would sit on the palette's own edge. */
+.palette-input:last-child {
+  border-bottom: none;
+}
+
+/* The kicker over a question's field, in line with the field's text. */
+.palette-kicker.palette-question {
+  padding: 10px 14px 0;
+}
+
+.palette-list {
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 6px 6px;
+}
+
+.palette-kicker {
+  padding: 10px 8px 3px;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+
+.palette-row[aria-selected="true"] {
+  background: var(--chosen);
+}
+
+.palette-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-keys {
+  flex: none;
+}
+
+.palette-empty {
+  padding: 14px 8px;
+  color: var(--secondary-label);
+}
+
+/* An AI proposal under the text it would change (SPEC "AI"). Insertions sit on --chosen and deletions
+   are struck through, so the two read apart in greyscale. */
+.cm-proposal {
+  box-sizing: border-box;
+  margin: 8px 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--sheet-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  font-size: var(--text-size);
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.cm-ai-text {
+  color: var(--secondary-label);
+}
+
+.cm-proposal-popover {
+  width: min(420px, 80vw);
+  max-height: 260px;
+  margin: 4px 0 0;
+  overflow-y: auto;
+}
+
+.cm-proposal-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  white-space: normal;
+}
+
+.cm-proposal-kicker {
+  margin-right: auto;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cm-proposal-button {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  outline: none;
+}
+
+.cm-proposal-button:hover,
+.cm-proposal-button:focus-visible {
+  background: var(--field-focus);
+}
+
+.cm-proposal-message {
+  margin: 0 0 6px;
+  color: var(--secondary-label);
+  font-size: 13px;
+}
+
+.cm-proposal-del + .cm-proposal-ins {
+  margin-left: 2px;
+}
+
+.cm-proposal-usage {
+  margin: 6px 0 0;
+  color: var(--secondary-label);
+  font-size: 11px;
+}
+
+.cm-proposal-ins {
+  border-radius: 3px;
+  background: var(--chosen);
+  text-decoration: none;
+}
+
+.cm-proposal-del {
+  color: var(--secondary-label);
+  text-decoration: line-through;
+}
+
+.cm-proposal-actions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 3px;
+  vertical-align: 1px;
+}
+
+.cm-proposal-actions .cm-proposal-button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--secondary-label);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.cm-proposal-actions .cm-proposal-button:hover,
+.cm-proposal-actions .cm-proposal-button:focus-visible {
+  background: var(--field-focus);
+  color: var(--label);
+}
+
+.cm-proposal-rejected ins {
+  display: none;
+}
+
+.cm-proposal-rejected del,
+.cm-proposal-accepted del {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cm-proposal-accepted del {
+  display: none;
+}
+
+.cm-proposal-accepted ins {
+  background: none;
+}
+
+.cm-proposal-flag {
+  margin-left: 4px;
+  color: var(--label);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cm-proposal-note {
+  margin-left: 4px;
+  color: var(--secondary-label);
+  font-size: 11px;
+}
+
+.cm-proposal-edit {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.cm-proposal-both {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.cm-proposal-before {
+  color: var(--secondary-label);
+}
+
+/* D28's sheet: what would run, and where. */
+.run-sheet-body {
+  padding: 4px 20px 12px;
+}
+
+.run-sheet-target {
+  margin: 0 0 8px;
+  color: var(--secondary-label);
+}
+
+.run-sheet-operations {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+
+.run-sheet-effects {
+  margin: 0 0 12px;
+}
+
+.run-sheet-name {
+  display: block;
+  color: var(--secondary-label);
+}
+
+.run-sheet-name input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--label);
+  background: var(--field-surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  outline: none;
+}
+
+.run-sheet-name input:focus {
+  background: var(--field-focus);
+}
+
+.run-sheet-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+
+.run-sheet-footer button:disabled {
+  color: var(--tertiary-label);
+}
+
+/* M24.12: an image's alt text and caption as two fields, each with its name over it and a line under it that says what it is for. */
+.image-text-sheet {
+  width: min(440px, 100%);
+}
+
+/* Complete as I Type's grey text, after the caret until Tab takes it (M41.11). */
+.cm-ghost {
+  color: var(--tertiary-label);
+}
+
+/* Describe Image's bar, as the chat's: what goes to Claude, then Send (M41.7). */
+.image-describe {
+  margin: 4px 20px 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  background: var(--sheet-surface);
+}
+
+.image-describe-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.image-describe-text {
+  margin: 4px 0 8px;
+  color: var(--label);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.image-text-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 20px;
+}
+
+.image-text-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.image-text-label {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.image-text-row input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: var(--label);
+  font: inherit;
+  outline: none;
+}
+
+.image-text-row input:focus {
+  background: var(--field-focus);
+}
+
+.image-text-hint {
+  color: var(--tertiary-label);
+}
+
+.image-text-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 20px 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+/* M28.4: a note's front matter as rows of controls, with hairlines between rows and no boxes around them. */
+.properties-sheet {
+  width: min(520px, 100%);
+}
+
+.properties-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 20px 12px;
+}
+
+.properties-row {
+  display: grid;
+  grid-template-columns: minmax(80px, 30%) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.properties-row:first-child {
+  border-top: none;
+}
+
+.properties-key {
+  overflow: hidden;
+  color: var(--secondary-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.properties-row input[type="text"],
+.properties-row input[type="number"],
+.properties-row input[type="date"] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--field-surface);
+  color: var(--label);
+  font: inherit;
+  outline: none;
+}
+
+.properties-row input:focus {
+  background: var(--field-focus);
+}
+
+.properties-row input[type="checkbox"] {
+  justify-self: start;
+  margin: 0;
+  outline: none;
+}
+
+.properties-row:has(input[type="checkbox"]:focus-visible) {
+  background: var(--field-focus);
+}
+
+.properties-add {
+  grid-template-columns: minmax(80px, 30%) 1fr auto;
+}
+
+.properties-remove {
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+}
+
+.properties-remove:hover,
+.properties-remove:focus-visible {
+  color: var(--label);
+}
+
+.properties-note {
+  margin: 0;
+  color: var(--secondary-label);
+}
+
+.properties-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 20px 16px;
+}
+
+/* M28.5: a base's view under its block and in the preview, with hairlines between rows and no box per row. */
+.base-view {
+  margin: 6px 0 10px;
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+}
+
+.base-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.base-kicker {
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.base-name {
+  font-weight: 600;
+}
+
+.base-note {
+  margin: 2px 0;
+  color: var(--secondary-label);
+}
+
+.base-scroll {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.base-view table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.base-view th {
+  color: var(--secondary-label);
+  font-weight: 600;
+  text-align: left;
+}
+
+.base-view th,
+.base-view td {
+  padding: 3px 10px 3px 0;
+  border-bottom: 1px solid var(--hairline);
+  white-space: nowrap;
+}
+
+.base-open {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+  cursor: pointer;
+}
+
+.base-open:hover,
+.base-open:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+/* Focus inside a base shows as a neutral surface, never WebKit's accent ring. */
+.base-view,
+.base-open,
+.base-cell,
+.base-check {
+  outline: none;
+}
+
+/* M28.6: a cell reads as text until it is pointed at or focused. */
+.base-cell {
+  box-sizing: border-box;
+  min-width: 4em;
+  min-height: 1.5em;
+  margin: -1px 0;
+  padding: 1px 4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  cursor: text;
+}
+
+.base-cell:hover {
+  background: var(--field-surface);
+}
+
+.base-cell:focus-visible,
+.base-view td:has(.base-check:focus-visible) {
+  background: var(--field-focus);
+}
+
+.base-input {
+  box-sizing: border-box;
+  width: 10em;
+  margin: -1px 0;
+  padding: 1px 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  background: var(--field-focus);
+  color: var(--label);
+  font: inherit;
+  outline: none;
+}
+
+.base-check {
+  margin: 0;
+}
+
+/* M28.7: a board's columns sit side by side with a hairline between them, and cards are rows split by
+   hairlines, never boxes. */
+.base-board {
+  display: flex;
+  max-height: 360px;
+  overflow: auto;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.base-column {
+  box-sizing: border-box;
+  flex: 1 0 132px;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.base-column + .base-column {
+  border-left: 1px solid var(--hairline);
+}
+
+.base-column.base-drop {
+  background: var(--field-focus);
+}
+
+.base-column-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0 4px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.base-column-name {
+  font-weight: 600;
+}
+
+.base-column-count {
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.base-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.base-card {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--hairline);
+  cursor: grab;
+}
+
+.base-card.base-dragging {
+  opacity: 0.4;
+}
+
+.base-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.base-card .base-open {
+  text-align: left;
+}
+
+.base-card-line {
+  display: flex;
+  gap: 6px;
+  color: var(--secondary-label);
+  font-size: 11px;
+}
+
+.base-card-key {
+  color: var(--tertiary-label);
+}
+
+.base-move,
+.base-menu-item {
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  outline: none;
+}
+
+.base-move {
+  padding: 0 4px;
+  color: var(--secondary-label);
+}
+
+.base-move:hover,
+.base-move:focus-visible {
+  background: var(--field-focus);
+  color: var(--label);
+}
+
+.base-menu {
+  display: grid;
+  margin-top: 4px;
+  padding: 2px 0 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.base-menu-item {
+  padding: 2px 6px;
+  color: var(--label);
+  text-align: left;
+}
+
+.base-menu-item:hover,
+.base-menu-item:focus {
+  background: var(--field-focus);
+}
+
+.base-ghost {
+  position: fixed;
+  z-index: 20;
+  padding: 5px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--sheet-surface);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+pre.base-source.base-drawn {
+  display: none;
+}
+
+
+/* M14.14: answers sit at the right of a calc scope's lines, which wrap short of the column. The
+   column takes at most half a line, so a narrow panel leaves the text the other half. */
+.cm-line.cm-calc {
+  position: relative;
+  padding-right: min(calc(var(--answer-width) + 2ch), 50%);
+}
+
+.cm-answer {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  /* Half a character over the widest answer, which a column of exactly its width cuts by a fraction of a pixel. */
+  max-width: min(calc(var(--answer-width) + 0.5ch), calc(50% - 1.5ch));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--secondary-label);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+  user-select: none;
+}
+
+.cm-answer.cm-answer-reason {
+  color: var(--tertiary-label);
+}
+
+/* Focus Mode (M17.1): lines outside the caret's block step back, and the footer goes. Opacity keeps
+   every line's size, so the text does not move when the caret does. */
+.cm-unfocused,
+/* A block widget, such as a base's table or a query's results, sits after its block's last line and
+   not on one, so it takes the dimming of the line before it (M17-P3-1). */
+.cm-unfocused + :not(.cm-line) {
+  opacity: 0.4;
+}
+
+:root[data-focus] .counts {
+  display: none;
+}
+
+/* Typewriter scrolling (M17.2): half the editor's height above the first line and below the last,
+   so the caret's line can sit at the middle from the first line to the last. */
+:root[data-typewriter] .cm-content {
+  padding-top: 50cqh;
+  padding-bottom: 50cqh;
+}
+
+/* Paragraph spacing (M17.3, M17.F1): space under the blank line between two blocks, in body text
+   sizes. A blank line holds a lone <br>. The lines of a paragraph, a table, a quote and a list keep
+   their pitch, as the preview keeps them in one block, and so does a blank line inside a code block. */
+.cm-content > .cm-line:has(> br:only-child):not(.cm-code-line):not(.cm-code-indented) {
+  padding-bottom: calc(var(--paragraph-space, 0) * 1em);
+}
+
+/* A snippet's fields (M18.2): a neutral fill under each place Tab stops, with no edge. The field
+   the caret is in shows as the selection. */
+.cm-snippet-field {
+  background: var(--field-focus);
+  border-radius: 3px;
+}
+
+/* Start Presentation (M24.34): a solid surface, so no note text shows through, and one slide laid
+   out at 960 by 540 and scaled to fit, framed by a hairline. */
+.slides {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--sheet-surface);
+  color: var(--label);
+  font: -apple-system-body;
+  outline: none;
+}
+
+.slide-frame {
+  position: relative;
+  flex: none;
+  width: 960px;
+  height: 540px;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+  overflow: hidden;
+  transform: scale(var(--slide-scale, 1));
+}
+
+/* .preview is hidden until the panes show it, and a slide is one in any mode. */
+.preview.slide {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  padding: 56px 72px;
+  overflow: hidden;
+  font-size: 28px;
+  line-height: 1.4;
+}
+
+.preview.slide img {
+  max-height: 300px;
+}
+
+.slide-count {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  color: var(--secondary-label);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--secondary-label);
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.slide-close:hover {
+  background: var(--field-surface);
+}
+
+
+/* M24.531: a style alert's match, marked in the secondary label color while the list is open. */
+.cm-style-alert {
+  text-decoration: underline dotted var(--secondary-label);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* M24.54: the comparison with a snapshot. Change reads by strike, underline and weight, in neutral type. */
+.cm-panels-top .cm-compare {
+  max-height: 45vh;
+  overflow-y: auto;
+  padding: 8px 20px 10px;
+  border-bottom: 1px solid var(--hairline);
+  background-color: var(--sheet-surface);
+  font: -apple-system-body;
+  font-size: 12px;
+}
+
+.cm-compare header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.cm-compare h2 {
+  margin: 0;
+  color: var(--label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cm-compare-summary {
+  flex: 1;
+  margin: 0;
+  color: var(--secondary-label);
+}
+
+.cm-compare header button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--secondary-label);
+  font: inherit;
+  cursor: default;
+}
+
+.cm-compare header button:hover {
+  color: var(--label);
+}
+
+.cm-compare ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cm-compare li {
+  padding: 5px 0;
+  border-top: 1px solid var(--hairline);
+  color: var(--label);
+  cursor: default;
+}
+
+.cm-compare li.cm-compare-same,
+.cm-compare li[data-kind="movedAway"] {
+  color: var(--secondary-label);
+}
+
+.cm-compare-kicker {
+  display: block;
+  color: var(--secondary-label);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cm-compare-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cm-compare del {
+  color: var(--secondary-label);
+  text-decoration: line-through;
+}
+
+.cm-compare ins {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Cheat sheets (2026-11-15): what is typed, what Margin gives, and a note, one line a row, under
+   one hairline each, on the same sheet as Keyboard Shortcuts. */
+.cheat-hint {
+  flex: none;
+  margin: 10px 16px 8px;
+  font-size: 12px;
+  color: var(--secondary-label);
+}
+
+.cheat-filter {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  margin: 0 16px 8px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--label);
+  background: var(--field-surface);
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+}
+
+.cheat-filter:focus {
+  background: var(--field-focus);
+}
+
+.cheat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.cheat-row.cheat-block {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cheat-said {
+  font: 12px/1.4 ui-monospace, "SF Mono", Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.cheat-gives {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--secondary-label);
+}
+
+pre.cheat-gives {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  font: 11.5px/1.45 ui-monospace, "SF Mono", Menlo, monospace;
+  text-align: left;
+  white-space: pre-wrap;
+  color: var(--label);
+  background: var(--code-fill);
+  border-radius: 6px;
+}
+
+.cheat-note {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--secondary-label);
+}
+
+/* The schema sheet's one section takes the sheet's whole width, and its SQL reads at full length,
+   as do the Emmet sheet's HTML and CSS. */
+.cheat-sheet.cheat-schema .sheet-body,
+.cheat-sheet.cheat-emmet .sheet-body {
+  columns: auto;
+}
+
+.cheat-none {
+  color: var(--secondary-label);
+}
+
+/* M41.12: a property column's menu opener sits after its heading. */
+.base-column {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+/* M41.20: Web Search's switch shows on as a brighter neutral surface and heavier type, never an outline. */
+.chat-toggle[aria-pressed="true"] {
+  background: var(--field-focus);
+  color: var(--label);
+  font-weight: 600;
+}
+
+.chat-search {
+  margin: 4px 0;
+  color: var(--secondary-label);
+  font-size: 12px;
+}
+
+.chat-pages {
+  display: grid;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.chat-pages a {
+  color: var(--label);
+  text-decoration: underline;
+  text-decoration-color: var(--hairline);
+}
+
+.chat-sources {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.chat-sources-kicker {
+  color: var(--tertiary-label);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* M41.21: the chat's tools and each call, on the neutral surface with one hairline. */
+.chat-tools {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--secondary-label);
+  font-size: 12px;
+}
+
+.chat-call {
+  margin: 4px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  color: var(--secondary-label);
+  font-size: 12px;
+}
+
+.chat-call-arguments {
+  margin: 4px 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--label);
+  font: 11px ui-monospace, monospace;
+}
+
+.chat-call-result {
+  color: var(--label);
+}
+
+.chat-call-choices {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* M38.3: an HTML block's frame in the editor, the measure's width, with Edit HTML above its top right
+   in secondary text, which puts the caret in the block's source. */
+.cm-html-block {
+  position: relative;
+  padding: 22px 0 8px;
+}
+
+/* A row of its own above the frame, so it never covers what the block draws. */
+.cm-html-edit {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  z-index: 1;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--secondary-label);
+  font: 11px var(--mono);
+  cursor: pointer;
+}
+
+.cm-html-edit:hover {
+  background: var(--hover-surface, color-mix(in srgb, currentColor 8%, transparent));
+}

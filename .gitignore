@@ -1,0 +1,13 @@
+.DS_Store
+build/
+DerivedData/
+*.xcresult
+*.xcodeproj/
+App/Resources/Web/
+web/node_modules/
+web/test-results/
+web/playwright-report/
+spikes/*/dd/
+web/.cache/
+spikes/*/dist/
+spikes/*/test-results/

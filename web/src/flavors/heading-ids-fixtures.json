@@ -1,0 +1,14 @@
+{
+  "cases": [
+    { "name": "words join with hyphens, in lowercase", "headings": ["Launch dates"], "ids": ["launch-dates"] },
+    { "name": "punctuation goes and each space stays a hyphen", "headings": ["Q&A | final"], "ids": ["qa--final"] },
+    { "name": "a repeat takes the next free number", "headings": ["Intro", "Intro", "Intro"], "ids": ["intro", "intro-1", "intro-2"] },
+    { "name": "a number another heading holds is passed over", "headings": ["Intro", "Intro 1", "Intro", "Intro"], "ids": ["intro", "intro-1", "intro-2", "intro-3"] },
+    { "name": "a heading whose own id is taken is numbered too", "headings": ["Intro", "Intro", "Intro 1"], "ids": ["intro", "intro-1", "intro-1-1"] },
+    { "name": "accents, digits, hyphens and underscores stay", "headings": ["Café déjà_vu", "2026-11 plan"], "ids": ["café-déjà_vu", "2026-11-plan"] },
+    { "name": "capitals outside ASCII are lowered", "headings": ["ÉCOLE Öl"], "ids": ["école-öl"] },
+    { "name": "a symbol between words leaves both spaces", "headings": ["Ship 🚀 it"], "ids": ["ship--it"] },
+    { "name": "letters of any script stay", "headings": ["日本語 メモ"], "ids": ["日本語-メモ"] },
+    { "name": "a heading with no letters has no id and takes no number", "headings": ["Notes", "!!!", "???", "Notes"], "ids": ["notes", "", "", "notes-1"] }
+  ]
+}

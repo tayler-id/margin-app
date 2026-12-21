@@ -1,0 +1,64 @@
+import XCTest
+
+/// Margin's window on the real screen: an outside click, ⌘W, the close button, Esc from the editor, and the size it reopens at (M40.1).
+final class PanelBehaviorUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func openPanel(_ app: XCUIApplication) {
+        app.send("margin://toggle")
+        XCTAssertTrue(app.panel.waitForExistence(timeout: 5), "panel opened")
+    }
+
+    /// 20 points left of the panel's middle, where the click reaches whatever is behind it.
+    @MainActor
+    private func clickOutside(_ app: XCUIApplication) {
+        app.panel.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: -20, dy: 0)).click()
+    }
+
+    @MainActor
+    func testAnOutsideClickLeavesTheWindowOpen() throws {
+        let app = try launchMargin(notes: [(path: "A.md", text: "alpha\n", modified: Date())])
+        openPanel(app)
+        clickOutside(app)
+        sleep(1)
+        XCTAssertTrue(app.panel.exists, "an outside click leaves the window open")
+    }
+
+    @MainActor
+    func testCommandWAndTheCloseButtonCloseTheWindowAndEscLeavesItOpen() throws {
+        let app = try launchMargin(notes: [(path: "A.md", text: "alpha\n", modified: Date())])
+        openPanel(app)
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "⌘W closed the window")
+
+        openPanel(app)
+        app.panel.buttons[XCUIIdentifierCloseWindow].click()
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3), "the close button closed the window")
+
+        openPanel(app)
+        let editor = app.webViews.firstMatch.textViews.firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.click()
+        editor.typeKey(.escape, modifierFlags: [])
+        sleep(1)
+        XCTAssertTrue(app.panel.exists, "Esc in the editor leaves the window open")
+    }
+
+    @MainActor
+    func testThePanelReopensAtTheSizeItWasResizedTo() throws {
+        let app = try launchMargin(notes: [(path: "A.md", text: "alpha\n", modified: Date())])
+        openPanel(app)
+        let before = app.panel.frame.size
+        let corner = app.panel.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -2, dy: -2))
+        corner.press(forDuration: 0.2, thenDragTo: corner.withOffset(CGVector(dx: 80, dy: 40)))
+        let resized = app.panel.frame.size
+        XCTAssertGreaterThan(resized.width, before.width + 40, "the drag widened the panel")
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.panel.waitForNonExistence(timeout: 3))
+        openPanel(app)
+        XCTAssertEqual(app.panel.frame.size, resized, "the panel reopened at the resized size")
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "writeNote",
+  "id": "Projects/Plan.md",
+  "digest": "abc123",
+  "text": "---\nstatus: done\n---\n"
+}

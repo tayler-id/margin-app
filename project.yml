@@ -1,0 +1,266 @@
+name: Margin
+options:
+  bundleIdPrefix: com.tayler
+  deploymentTarget:
+    macOS: "26.0"
+    # The on-device model counts tokens from iOS 26.4, which the phone app needs (M37.2).
+    iOS: "26.4"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+  Release: release
+  Perf: release
+settings:
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG PERF_PROBES
+    Perf:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: PERF_PROBES
+      ENABLE_TESTABILITY: YES
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.11"
+    # Sparkle compares build numbers, so the build number is the version, rising with each release (M39.8).
+    CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
+    MARGIN_GIT_SHA: unknown
+    # Only make archive says YES, so only a release's title bar leaves out "(not released)" (M40.F9).
+    MARGIN_RELEASED: "NO"
+packages:
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    exactVersion: 3.1.0
+  # The owner allowed Sparkle and a daily update check on 2026-11-15 (M39.8).
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
+targets:
+  MarginHelper:
+    type: tool
+    platform: macOS
+    sources:
+      - path: Helper
+    settings:
+      base:
+        PRODUCT_NAME: margin
+        # This disk ignores case, so a module called margin would answer to `import Margin`.
+        PRODUCT_MODULE_NAME: MarginHelper
+        PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin.helper
+        SKIP_INSTALL: YES
+  Margin:
+    type: application
+    platform: macOS
+    dependencies:
+      - package: KeyboardShortcuts
+      - package: Sparkle
+      - target: MarginHelper
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+    sources:
+      - path: App
+        excludes: [Resources/Web]
+      - path: App/Resources/Web
+        type: folder
+        buildPhase: resources
+        optional: true
+    preBuildScripts:
+      - name: Build web bundle
+        script: make -C "$SRCROOT" web
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/App/Resources/Web/bundle-hash.txt
+    postBuildScripts:
+      - name: Register the margin URL scheme in Debug
+        script: |
+          # Release acts on no margin:// URL (M0-P2-3), so only Debug registers the scheme (M10-P3-4).
+          [ "$CONFIGURATION" = Debug ] || exit 0
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Delete :CFBundleURLTypes" "$plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" -c "Add :CFBundleURLTypes:0 dict" -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.tayler.margin" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string margin" "$plist"
+        basedOnDependencyAnalysis: false
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Margin
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSUIElement: true
+        MarginGitSHA: $(MARGIN_GIT_SHA)
+        MarginReleased: $(MARGIN_RELEASED)
+        NSLocalNetworkUsageDescription: Margin connects to the database servers you add in Settings.
+        NSMicrophoneUsageDescription: Margin records from the microphone when you choose Record Audio, and transcribes the recording on this Mac.
+        # Sparkle (M39.8): the feed beside the docs site, checked once a day, and the public half of the
+        # key whose private half signs each release, kept in the owner's login keychain as `margin`.
+        SUFeedURL: https://tayler-id.github.io/margin-releases/appcast.xml
+        SUPublicEDKey: xF39MoSyMB+C2g6JAHn0hXNUx5DV4qr3vJr+E72TGFI=
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+        SUAutomaticallyUpdate: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin
+        PRODUCT_NAME: Margin
+        ENABLE_HARDENED_RUNTIME: YES
+        # Record Audio (M41.10) reads the microphone, which the hardened runtime allows only with this entitlement.
+        CODE_SIGN_ENTITLEMENTS: App/Margin.entitlements
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        CODE_SIGN_STYLE: Manual
+        # M35.F2: a C shim for sandbox_check, which finds a code run's processes by their sandbox.
+        SWIFT_OBJC_BRIDGING_HEADER: App/Margin-Bridging-Header.h
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+        Release:
+          CODE_SIGN_IDENTITY: "Developer ID Application"
+          DEVELOPMENT_TEAM: 2F5R44A29W
+          OTHER_CODE_SIGN_FLAGS: "--timestamp"
+        Perf:
+          CODE_SIGN_IDENTITY: "-"
+          ENABLE_HARDENED_RUNTIME: NO
+  # M37: the iPhone app, which compiles the Mac's note store, index and front matter from the same files (D53).
+  MarginPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: Phone
+      - path: App/Notes
+        # Workspaces and their hotkeys stay on the Mac (D55), and FSEvents is the Mac's alone (M37.5 watches by NSFilePresenter).
+        excludes: [WorkspaceStore.swift, FolderWatcher.swift]
+      - path: App/Search
+      # The phone speaks the same bridge to the same page through the same host (D53, M37.4), and its
+      # messages name these folders' types.
+      - path: App/Editor
+      - path: App/Resources/Web
+        type: folder
+        buildPhase: resources
+        optional: true
+      - path: App/AI
+        # MCP servers run as processes, which iOS does not start (D55).
+        excludes: [MCPClient.swift, MCPToolbox.swift]
+      - path: App/Bases
+      - path: App/Plugins
+      - path: App/Code/CodeTypes.swift
+      - path: App/Import/ImportLoss.swift
+      - path: App/Settings/AppSettings.swift
+      - path: App/Settings/NoteMenu.swift
+      - path: App/Settings/FormatBar.swift
+      - path: App/Settings/AttachmentsFolder.swift
+      - path: App/Export/ExportTemplates.swift
+      - path: App/Export/PDFPages.swift
+      - path: App/Export/InlinedImages.swift
+      - path: App/Database/DatabaseTypes.swift
+      # The store checks that only an age file goes under a `.md.age` name (M42.31). The phone opens
+      # no encrypted note, so the key store stays on the Mac.
+      - path: App/Crypto/Age.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tayler.margin.phone
+        PRODUCT_NAME: MarginPhone
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Margin
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+  MarginPhoneTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PhoneTests]
+    dependencies:
+      - target: MarginPhone
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+  # M37.F1: what only a tap shows, such as the bar above the keyboard, on the headless simulator. The
+  # taps stay inside the simulator and reach neither the Mac's screen nor its keyboard and mouse.
+  MarginPhoneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [PhoneUITests]
+    dependencies:
+      - target: MarginPhone
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: MarginPhone
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+  AppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppTests]
+    dependencies:
+      - target: Margin
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Margin.app/Contents/MacOS/Margin"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  AppPerfTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppPerfTests]
+    dependencies:
+      - target: Margin
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Margin.app/Contents/MacOS/Margin"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  AppDatabaseTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AppDatabaseTests]
+    dependencies:
+      - target: Margin
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Margin.app/Contents/MacOS/Margin"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  AppUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: AppUITests
+        optional: true
+    dependencies:
+      - target: Margin
+    settings:
+      base:
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Margin
+schemes:
+  Margin:
+    build:
+      targets:
+        Margin: all
+        AppTests: [test]
+        AppPerfTests: [test]
+        AppDatabaseTests: [test]
+        AppUITests: [test]
+    test:
+      config: Debug
+      targets: [AppTests, AppPerfTests, AppDatabaseTests, AppUITests]
+  MarginPhone:
+    build:
+      targets:
+        MarginPhone: all
+        MarginPhoneTests: [test]
+        MarginPhoneUITests: [test]
+    test:
+      config: Debug
+      targets: [MarginPhoneTests, MarginPhoneUITests]

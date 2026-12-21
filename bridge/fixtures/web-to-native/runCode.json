@@ -1,0 +1,1 @@
+{ "type": "runCode", "run": 3, "language": "python", "text": "print(6 * 7)\n" }

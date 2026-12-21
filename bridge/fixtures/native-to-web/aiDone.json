@@ -1,0 +1,1 @@
+{ "type": "aiDone", "run": 7, "finish": { "kind": "refused", "reason": "Claude declined this text." }, "usage": { "input": 120, "output": 7, "cacheRead": 40, "cacheWrite": 900 } }

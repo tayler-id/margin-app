@@ -1,0 +1,6 @@
+{
+  "type": "runQuery",
+  "connection": "staging",
+  "sql": "SELECT 1",
+  "confirmed": false
+}

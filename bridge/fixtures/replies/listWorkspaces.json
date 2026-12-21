@@ -1,0 +1,1 @@
+{ "workspaces": [{ "path": "/Users/someone/Notes", "name": "Notes", "place": "~/Notes", "missing": false, "current": true }, { "path": "/Volumes/Stick/Notes", "name": "Stick", "place": "/Volumes/Stick/Notes", "missing": true, "current": false }] }

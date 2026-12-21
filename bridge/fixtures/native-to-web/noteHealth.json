@@ -1,0 +1,1 @@
+{ "type": "noteHealth", "id": "Journal/Café.md", "issues": [{ "kind": "missingNote", "line": 3, "target": "Ghost" }, { "kind": "missingFile", "line": 5, "target": "attachments/gone.png", "backup": { "name": "2026-11-14 10.30.00", "at": "2026-11-14T10:30:00Z", "path": "attachments/gone.png" } }, { "kind": "missingHeading", "line": 8, "target": "Plan#Pricing" }] }

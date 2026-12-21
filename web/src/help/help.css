@@ -1,0 +1,570 @@
+/* The Help viewer: a bar with search, the pages by section, the page, and its parts. Spacing comes
+   from one scale (4, 8, 12, 16, 24, 32, 48, 64). Neutral tokens only: one hairline between areas,
+   where the reader is shown on the chosen surface in heavier type, and no accent on any border,
+   outline or ring. */
+
+:root {
+  --help-bar: 56px;
+  --help-sidebar: 280px;
+  --help-toc: 232px;
+  --help-measure: 44rem;
+  --help-side-surface: rgba(0, 0, 0, 0.025);
+  --help-box-surface: rgba(0, 0, 0, 0.035);
+  --help-step: rgba(0, 0, 0, 0.07);
+  --help-lead: rgba(0, 0, 0, 0.66);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --help-side-surface: rgba(255, 255, 255, 0.025);
+    --help-box-surface: rgba(255, 255, 255, 0.045);
+    --help-step: rgba(255, 255, 255, 0.12);
+    --help-lead: rgba(255, 255, 255, 0.7);
+  }
+}
+
+/* editor.css makes the page one window tall in a flex column, which carries the sticky bar away
+   with it. Help's page grows with its content. */
+html,
+body {
+  height: auto;
+  background: Canvas;
+}
+
+html {
+  scroll-padding-top: calc(var(--help-bar) + 24px);
+}
+
+body {
+  display: block;
+  min-height: 100vh;
+  margin: 0;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  color: var(--label);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+/* The bar */
+
+.help-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: var(--help-bar);
+  padding: 0 24px 0 28px;
+  background: Canvas;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.help-title {
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.help-menu {
+  display: none;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label);
+  background: var(--field-surface);
+  border: 0;
+  border-radius: 7px;
+  outline: none;
+}
+
+.help-search {
+  position: relative;
+  flex: 0 1 300px;
+  margin-left: auto;
+}
+
+.help-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 0 36px 0 12px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--label);
+  background: var(--field-surface);
+  border: 0;
+  border-radius: 8px;
+  outline: none;
+  -webkit-appearance: none;
+}
+
+.help-search input:focus {
+  background: var(--field-focus);
+}
+
+.help-search kbd {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  padding: 1px 7px;
+  font: 12px/18px var(--mono, ui-monospace, monospace);
+  color: var(--secondary-label);
+  background: var(--help-step);
+  border-radius: 5px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.help-search input:focus + kbd {
+  display: none;
+}
+
+/* The sidebar and the page beside it */
+
+.help-body {
+  display: grid;
+  grid-template-columns: var(--help-sidebar) minmax(0, 1fr);
+  align-items: start;
+}
+
+.help-nav {
+  position: sticky;
+  top: var(--help-bar);
+  box-sizing: border-box;
+  height: calc(100vh - var(--help-bar));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 32px 16px 48px;
+  background: var(--help-side-surface);
+  border-right: 1px solid var(--hairline);
+  font-size: 14px;
+}
+
+.help-nav h2,
+.help-toc h2 {
+  margin: 0 12px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--secondary-label);
+}
+
+.help-nav ul + h2 {
+  margin-top: 24px;
+}
+
+.help-nav ul,
+.help-toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-nav a {
+  display: block;
+  padding: 4px 12px;
+  line-height: 20px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.help-nav a:hover {
+  background: var(--note-highlight);
+}
+
+.help-nav a[aria-current="page"] {
+  font-weight: 600;
+  background: var(--chosen);
+}
+
+.help-main {
+  display: flex;
+  justify-content: center;
+  gap: 64px;
+  min-width: 0;
+  padding: 48px 48px 96px;
+}
+
+/* editor.css hides .preview until the editor's pane shows it. Help's page always shows. The
+   measure is about 66 characters and the body 16 px at 1.7, as long-form reading wants. */
+.help-page.preview {
+  display: block;
+  flex: 0 1 var(--help-measure);
+  min-width: 0;
+  max-width: var(--help-measure);
+  padding: 0;
+  overflow: visible;
+  font: 16px/1.7 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+}
+
+/* The page */
+
+.help-page.preview .help-kicker {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--secondary-label);
+}
+
+.help-page.preview h1 {
+  margin: 0 0 12px;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+}
+
+.help-page.preview h1 + p {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--help-lead);
+}
+
+/* Each part of a page opens with room above and one hairline. */
+.help-page.preview h2 {
+  margin: 48px 0 16px;
+  padding-top: 32px;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  border-top: 1px solid var(--hairline);
+}
+
+.help-page.preview h3 {
+  margin: 32px 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.help-page.preview p {
+  margin: 0 0 16px;
+}
+
+.help-page.preview a {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--secondary-label);
+  text-underline-offset: 3px;
+}
+
+.help-page.preview a:hover {
+  text-decoration-color: currentColor;
+}
+
+.help-page.preview :not(pre) > code {
+  padding: 2px 5px;
+  font-size: 0.86em;
+  border-radius: 5px;
+}
+
+.help-page.preview ul {
+  margin: 0 0 16px;
+  padding-left: 24px;
+}
+
+.help-page.preview ul > li {
+  margin-bottom: 8px;
+}
+
+.help-page.preview li > p {
+  margin-bottom: 8px;
+}
+
+/* Numbered steps: each its own block, with a round number on a neutral surface. */
+.help-page.preview ol {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.help-page.preview ol > li {
+  position: relative;
+  min-height: 28px;
+  margin: 0 0 16px;
+  padding-left: 44px;
+  counter-increment: step;
+}
+
+.help-page.preview ol > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 28px;
+  text-align: center;
+  background: var(--help-step);
+  border-radius: 50%;
+}
+
+.help-page.preview pre {
+  margin: 0 0 24px;
+  padding: 16px 20px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  border-radius: 10px;
+}
+
+/* Tables sit in a rounded box with a shaded header row, and scroll inside it when too wide. */
+.help-page.preview .help-table {
+  margin: 0 0 24px;
+  overflow-x: auto;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+}
+
+/* The editor's wide-table rule sizes a table to its cells and keeps each cell on one line. Help's
+   tables fill the page and wrap, and the box above scrolls the rare one that cannot fit. */
+html:not([data-export]) .help-page.preview table {
+  display: table;
+  width: 100%;
+  max-width: none;
+  overflow: visible;
+}
+
+html:not([data-export]) .help-page.preview :is(th, td) {
+  white-space: normal;
+}
+
+.help-page.preview table {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  border-collapse: collapse;
+}
+
+.help-page.preview th {
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  background: var(--help-box-surface);
+}
+
+.help-page.preview th,
+.help-page.preview td {
+  padding: 10px 16px;
+  vertical-align: top;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.help-page.preview tr:last-child td {
+  border-bottom: 0;
+}
+
+.help-page.preview td:first-child {
+  font-weight: 600;
+}
+
+/* A page's Good to know and Limits parts sit in a shaded box, apart from the steps. */
+.help-page.preview .help-note {
+  margin: 48px 0 24px;
+  padding: 24px 24px 8px;
+  background: var(--help-box-surface);
+  border-radius: 12px;
+}
+
+.help-page.preview .help-note h2 {
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--secondary-label);
+  border: 0;
+}
+
+/* Previous and next */
+
+.help-page.preview .help-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 64px;
+}
+
+.help-page.preview .help-steps a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  background: var(--help-box-surface);
+  border-radius: 10px;
+}
+
+.help-page.preview .help-steps a:hover {
+  background: var(--chosen);
+}
+
+.help-page.preview .help-steps span {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--secondary-label);
+}
+
+.help-page.preview .help-next {
+  grid-column: 2;
+  text-align: right;
+}
+
+/* On this page */
+
+.help-toc {
+  position: sticky;
+  top: calc(var(--help-bar) + 48px);
+  flex: 0 0 var(--help-toc);
+  max-height: calc(100vh - var(--help-bar) - 96px);
+  overflow-y: auto;
+  font-size: 13px;
+}
+
+.help-toc a {
+  display: block;
+  padding: 4px 12px;
+  line-height: 18px;
+  color: var(--secondary-label);
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.help-toc a:hover {
+  color: var(--label);
+}
+
+.help-toc a[aria-current="location"] {
+  font-weight: 600;
+  color: var(--label);
+  background: var(--chosen);
+}
+
+/* Search results */
+
+.help-page.preview .help-results {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-page.preview .help-results li {
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.help-page.preview .help-hit-section {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--secondary-label);
+}
+
+.help-page.preview .help-results a {
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.help-page.preview .help-results a span {
+  font-weight: 400;
+  color: var(--secondary-label);
+}
+
+.help-page.preview .help-hit-snippet {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--help-lead);
+}
+
+/* Narrower windows: first On this page goes, then the sidebar becomes a list the Pages button opens. */
+
+@media (max-width: 1279px) {
+  .help-toc {
+    display: none;
+  }
+}
+
+@media (max-width: 879px) {
+  .help-bar {
+    padding: 0 16px;
+  }
+
+  .help-menu {
+    display: block;
+  }
+
+  .help-search {
+    flex: 1 1 auto;
+  }
+
+  .help-body {
+    display: block;
+  }
+
+  .help-nav {
+    position: fixed;
+    top: var(--help-bar);
+    bottom: 0;
+    left: 0;
+    z-index: 9;
+    width: min(320px, 86vw);
+    height: auto;
+    background-color: Canvas;
+    visibility: hidden;
+  }
+
+  .help-nav-open .help-nav {
+    visibility: visible;
+  }
+
+  .help-main {
+    padding: 32px 20px 64px;
+  }
+
+  .help-page.preview h1 {
+    font-size: 28px;
+  }
+
+  .help-page.preview pre:has(code.language-sh) {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media print {
+  .help-bar,
+  .help-nav,
+  .help-toc,
+  .help-page.preview .help-steps {
+    display: none;
+  }
+
+  .help-body {
+    display: block;
+  }
+}

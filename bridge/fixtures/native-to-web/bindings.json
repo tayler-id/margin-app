@@ -1,0 +1,7 @@
+{
+  "type": "bindings",
+  "bindings": {
+    "editor.bold": [{ "key": "j", "mods": ["cmd"] }],
+    "native.newNote": null
+  }
+}

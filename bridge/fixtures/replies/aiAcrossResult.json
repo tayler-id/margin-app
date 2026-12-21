@@ -1,0 +1,11 @@
+{
+  "applied": [
+    "A.md"
+  ],
+  "held": [
+    {
+      "id": "B.md",
+      "reason": "B.md changed on disk, so Margin left it alone."
+    }
+  ]
+}
