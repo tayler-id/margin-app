@@ -15,6 +15,9 @@
 | Work with numbers or SQL | [Calculations](https://tayler-id.github.io/margin-releases/#/calc) · [Schema diagrams](https://tayler-id.github.io/margin-releases/#/schema-blocks) · [Review SQL](https://tayler-id.github.io/margin-releases/#/schema-review) · [Databases](https://tayler-id.github.io/margin-releases/#/databases) |
 | Control what leaves my Mac | [Privacy](https://tayler-id.github.io/margin-releases/#/privacy) · [AI settings](https://tayler-id.github.io/margin-releases/#/ai) · [Coding agents](https://tayler-id.github.io/margin-releases/#/agents) · [Plugins](https://tayler-id.github.io/margin-releases/#/plugins) |
 | Resolve a problem | [Troubleshooting](https://tayler-id.github.io/margin-releases/#/troubleshooting) · [Release notes](https://tayler-id.github.io/margin-releases/#/whats-new) |
+| Protect a notebook | [Encrypted notes](https://tayler-id.github.io/margin-releases/#/encrypted-notes) · [Snapshots and backups](https://tayler-id.github.io/margin-releases/#/safety) |
+| Record or transcribe | [Audio and scanned documents](https://tayler-id.github.io/margin-releases/#/images) · [Meeting notes](https://tayler-id.github.io/margin-releases/#/ai/write-meeting-notes-from-a-transcript) |
+| Run code | [Code blocks](https://tayler-id.github.io/margin-releases/#/code-blocks) · [HTML blocks](https://tayler-id.github.io/margin-releases/#/html-blocks) · [SSH connections](https://tayler-id.github.io/margin-releases/#/databases/connect-through-an-ssh-host) |
 
 ## Reference for this source tree
 

@@ -2,7 +2,7 @@
 
 A Markdown notebook for macOS. Press **Control-Option-N** in any app, type a few words to find a note, or press **Command-Return** to start one. Margin saves as you type in a folder you choose. You can open the same files in Finder, Obsidian or another editor.
 
-[User guide](https://tayler-id.github.io/margin-releases/) · [Features](#features) · [Keyboard shortcuts](https://tayler-id.github.io/margin-releases/#/keyboard-shortcuts) · [Release notes](https://tayler-id.github.io/margin-releases/#/whats-new) · [Contributing](CONTRIBUTING.md)
+[User guide](https://tayler-id.github.io/margin-releases/) · [Features](#features) · [New in 0.1.11](#new-in-0111) · [Keyboard shortcuts](https://tayler-id.github.io/margin-releases/#/keyboard-shortcuts) · [Release notes](https://tayler-id.github.io/margin-releases/#/whats-new) · [Contributing](CONTRIBUTING.md)
 
 ## Install
 
@@ -87,17 +87,17 @@ AI starts off. Writing, preview and text search work offline without an account.
 - [Recover earlier text](https://tayler-id.github.io/margin-releases/#/safety) from snapshots or hourly backups. Margin saves after 400 ms of inactivity and every three seconds during continuous typing. It reloads outside edits and keeps a conflict copy if both versions changed.
 - [Review network use](https://tayler-id.github.io/margin-releases/#/privacy) before enabling online services. Remote images and daily update checks start on. Turn them off in Settings. Hosted AI sends content to the provider you select. You can exclude notes and protect individual passages.
 
-## New in the 0.1.11 source
+## New in 0.1.11
 
-Homebrew currently installs **0.1.9**. The following changes in the source include the work from 0.1.10, which never shipped separately.
+[Margin 0.1.11](https://github.com/tayler-id/margin-releases/releases/tag/v0.1.11) includes these changes since 0.1.9.
 
-- [Switch workspaces](help/pages/notes-folder.md#work-in-several-folders) with a shortcut for each folder. Use Spotlight and Shortcuts to find, create and append to notes. ⌘T starts a blank note.
-- [Encrypt notes and folders](help/pages/encrypted-notes.md) as age files and unlock them with Touch ID or your password. Export your key before moving to another Mac. Attachments and backups made before encryption remain separate.
-- [Capture text and audio](help/pages/images.md). Recognize text in an image or scanned PDF, record or import audio, and transcribe it locally. Turn a transcript into meeting notes or ask Claude for an image description.
-- [Export tagged PDFs](help/pages/export.md#export-a-tagged-pdf) with headings, links, tables and image descriptions for screen readers. Margin adds PDF/UA-1 metadata when the document passes its checks.
-- [Run Python, JavaScript, shell or Swift](help/pages/code-blocks.md#run-a-code-block) and see the result below the block. Code can read local files, writes only in a temporary folder and has no network access. Generate tests, format code with Prettier and render [interactive HTML](help/pages/html-blocks.md) in an isolated frame.
-- [Link to repository files](help/pages/links.md#link-to-code-in-a-repository) and find snippets that changed upstream. Review SQL strings in code, inspect Prisma, Rails, Django and SQLAlchemy models, check MySQL schemas and [connect through SSH](help/pages/databases.md#connect-through-an-ssh-host).
-- [Choose a model](help/pages/ai.md) from OpenAI, Gemini, OpenRouter, Claude, Ollama or LM Studio. Set a model per command, complete sentences on device and fill table properties with AI. Chat can search across notes and linked PDFs, check quotes, save a conversation or propose an edit. Claude can use web search and MCP tools when enabled.
+- [Switch workspaces](https://tayler-id.github.io/margin-releases/#/notes-folder/work-in-several-folders) with a shortcut for each folder. Use Spotlight and Shortcuts to find, create and append to notes. ⌘T starts a blank note.
+- [Encrypt notes and folders](https://tayler-id.github.io/margin-releases/#/encrypted-notes) as age files and unlock them with Touch ID or your password. Export your key before moving to another Mac. Attachments and backups made before encryption remain separate.
+- [Capture text and audio](https://tayler-id.github.io/margin-releases/#/images). Recognize text in an image or scanned PDF, record or import audio, and transcribe it locally. Turn a transcript into meeting notes or ask Claude for an image description.
+- [Export tagged PDFs](https://tayler-id.github.io/margin-releases/#/export/export-a-tagged-pdf) with headings, links, tables and image descriptions for screen readers. Margin adds PDF/UA-1 metadata when the document passes its checks.
+- [Run Python, JavaScript, shell or Swift](https://tayler-id.github.io/margin-releases/#/code-blocks/run-a-code-block) and see the result below the block. Code can read local files, writes only in a temporary folder and has no network access. Generate tests, format code with Prettier and render [interactive HTML](https://tayler-id.github.io/margin-releases/#/html-blocks) in an isolated frame.
+- [Link to repository files](https://tayler-id.github.io/margin-releases/#/links/link-to-code-in-a-repository) and find snippets that changed upstream. Review SQL strings in code, inspect Prisma, Rails, Django and SQLAlchemy models, check MySQL schemas and [connect through SSH](https://tayler-id.github.io/margin-releases/#/databases/connect-through-an-ssh-host).
+- [Choose a model](https://tayler-id.github.io/margin-releases/#/ai) from OpenAI, Gemini, OpenRouter, Claude, Ollama or LM Studio. Set a model per command, complete sentences on device and fill table properties with AI. Chat can search across notes and linked PDFs, check quotes, save a conversation or propose an edit. Claude can use web search and MCP tools when enabled.
 
 The repository also includes an [iPhone app](Phone) for development. The Homebrew cask installs the Mac app.
 
@@ -125,6 +125,6 @@ Run `brew uninstall --cask margin` to remove the app. Your notes stay in their f
 
 ## Documentation and development
 
-[Documentation index](docs/README.md) · [Build and test](CONTRIBUTING.md) · [Report a bug](https://github.com/tayler-id/margin-releases/issues/new) · [Third-party notices](THIRD_PARTY.md)
+[Documentation index](docs/README.md) · [Build and test](CONTRIBUTING.md) · [Report a bug](https://github.com/tayler-id/margin-app/issues/new/choose) · [Report a vulnerability](SECURITY.md) · [Third-party notices](THIRD_PARTY.md)
 
 The Mac app uses Swift and AppKit. The editor runs CodeMirror in a WKWebView. The [build guide](CONTRIBUTING.md) covers the Mac app, iPhone simulator and local documentation site.

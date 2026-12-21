@@ -8,9 +8,11 @@ Use invented text and remove private paths, database names and credentials. Foll
 
 Use a Mac running macOS 26 or later with full Xcode 26, XcodeGen, Node.js 24 and npm. Open Xcode once to finish installing its components. The development build uses ad hoc signing. You don't need a Developer ID certificate, an AI key or a database.
 
-From a Git clone of this repository, run these commands at the project root.
+Clone the public source and run these commands in Terminal.
 
 ```sh
+git clone https://github.com/tayler-id/margin-app.git
+cd margin-app
 brew install xcodegen node@24
 export NODE_DIR="$(brew --prefix node@24)/bin"
 make bootstrap
