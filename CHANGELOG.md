@@ -14,6 +14,7 @@ Each version of Margin, newest first. Margin 0.1.6 and later offer each new vers
 - A tagged PDF keeps a list item's own words when the item also holds a list. It left them out.
 - A tagged PDF keeps words written straight into an HTML quote. It left them out.
 - A tagged PDF marks display math as a formula with its TeX as its text. It marked it as a paragraph.
+- In split view, the preview stays where you scrolled it when the Mac is busy. A slow moment could push it back by a line.
 
 ## 0.1.10, 2026-12-01
 

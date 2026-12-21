@@ -86,21 +86,26 @@ export function scrollEditorTo(view: EditorView, line: number): void {
   view.scrollDOM.scrollTop = block.top + (line - whole) * block.height + view.documentPadding.top;
 }
 
-/** How long a pane keeps the lead after its last scroll event. */
-const leadMs = 200;
+/** For how many frames after this class scrolled the editor a scroll event on it is not the user's. */
+const settleFrames = 4;
 
 /**
- * Follows a scroll on either side with the other while `active` says split mode is on. The pane
- * that scrolls leads until it has been still for 200 ms, and scroll events from the other pane
- * are ignored meanwhile. Those come from this class's own scrolling, and from CodeMirror, which
- * moves its own scroll position once it measures lines it had estimated. A scroll this class makes
- * is recorded, so its own event neither follows back nor takes the lead. Anchors are measured on
- * the first scroll after the preview changes.
+ * Follows a scroll on either side with the other while `active` says split mode is on. A scroll
+ * this class makes on the preview is recorded by its offset, so its own event does not follow
+ * back. The editor's offset cannot tell: CodeMirror moves its own scroll position once it measures
+ * lines it had estimated, in the same event as this class's scroll, so the event arrives at
+ * another offset. So after this class scrolls the editor, the editor is settling for four frames,
+ * and a scroll event on it meanwhile is not the user's. Frames are counted and not milliseconds. A wait of 200 ms stood here before, and on a busy Mac one frame
+ * outlasted it, so the editor's correction read as the user's scroll and pushed the preview back,
+ * 3000 to 3022 in the test that found it (M24.F46). No frame is asked for once the count is
+ * done. Anchors are measured on the first scroll after the preview changes.
  */
 export class ScrollSync {
   private anchors: Anchor[] | undefined;
-  private lead: { side: "editor" | "preview"; until: number } | undefined;
-  private landed = { editor: Number.NaN, preview: Number.NaN };
+  /** Where this class last put the preview, until the preview's event for it has come. */
+  private landed = Number.NaN;
+  private settling = 0;
+  private counting = false;
   private alignPending = false;
 
   constructor(
@@ -126,19 +131,24 @@ export class ScrollSync {
     this.alignPending = true;
   }
 
-  /** Whether a scroll event on `side` is one this class made, which it then forgets. */
-  private own(side: "editor" | "preview", top: number): boolean {
-    const own = Math.abs(top - this.landed[side]) < 1;
-    this.landed[side] = Number.NaN;
+  /** Whether a scroll event on the preview is one this class made, which it then forgets. */
+  private own(top: number): boolean {
+    const own = Math.abs(top - this.landed) < 1;
+    this.landed = Number.NaN;
     return own;
   }
 
-  /** Whether a scroll on `side` leads, which it does unless the other pane scrolled in the last 200 ms. */
-  private leads(side: "editor" | "preview"): boolean {
-    const now = performance.now();
-    if (this.lead && this.lead.side !== side && now < this.lead.until) return false;
-    this.lead = { side, until: now + leadMs };
-    return true;
+  /** Starts the editor settling, and counts its frames down. */
+  private settle(): void {
+    this.settling = settleFrames;
+    if (this.counting) return;
+    this.counting = true;
+    const frame = () => {
+      this.settling -= 1;
+      if (this.settling > 0) requestAnimationFrame(frame);
+      else this.counting = false;
+    };
+    requestAnimationFrame(frame);
   }
 
   private previewToEditor(): void {
@@ -146,20 +156,20 @@ export class ScrollSync {
     const offset = offsetAt(this.anchors, editorLine(this.view));
     if (offset === undefined) return;
     this.preview.scrollTop = offset;
-    this.landed.preview = this.preview.scrollTop;
+    this.landed = this.preview.scrollTop;
   }
 
   private fromEditor(): void {
-    if (this.own("editor", this.view.scrollDOM.scrollTop) || !this.active() || !this.leads("editor")) return;
+    if (this.settling > 0 || !this.active()) return;
     this.previewToEditor();
   }
 
   private fromPreview(): void {
-    if (this.own("preview", this.preview.scrollTop) || !this.active() || !this.leads("preview")) return;
+    if (this.own(this.preview.scrollTop) || !this.active()) return;
     this.anchors ??= previewAnchors(this.preview);
     const line = lineAt(this.anchors, this.preview.scrollTop);
     if (line === undefined) return;
     scrollEditorTo(this.view, line);
-    this.landed.editor = this.view.scrollDOM.scrollTop;
+    this.settle();
   }
 }

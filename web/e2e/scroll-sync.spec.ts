@@ -67,6 +67,68 @@ test("scrolling the preview brings the editor to the same source line, and the e
   expect(await scrollTop(page, "article.preview")).toBe(3000);
 });
 
+// On 2026-12-03, with this Mac's load at 40, the test above read 3022 where it holds 3000. The
+// editor's correction came more than 200 ms after the preview's scroll, and the sync took it for
+// the user's. Here every frame is made to take 300 ms, so the editor's first scroll event, which
+// already holds its correction, is always that late. A probe read `312 ms editor 5277` and then
+// `618 ms preview 3022`.
+test("on a Mac whose frames are slow, the editor's own correction still does not scroll the preview back", async ({ page }) => {
+  await openSplit(page);
+  await page.evaluate(() => {
+    const state = window as unknown as { slowFrames: boolean };
+    state.slowFrames = true;
+    const burn = () => {
+      const until = performance.now() + 300;
+      while (performance.now() < until) {
+        // Holds the main thread, as a starved machine does.
+      }
+      if (state.slowFrames) requestAnimationFrame(burn);
+    };
+    requestAnimationFrame(burn);
+  });
+  await page.locator("article.preview").evaluate((preview) => preview.scrollTo(0, 3000));
+  await expect.poll(() => scrollTop(page, ".cm-scroller"), { timeout: 15000 }).toBeGreaterThan(0);
+  // Eight slow frames, where the preview was moved in the third.
+  await page.waitForTimeout(2400);
+  await page.evaluate(() => {
+    (window as unknown as { slowFrames: boolean }).slowFrames = false;
+  });
+  const [previewLine, editorLine] = [await topLine(page, "preview"), await topLine(page, "editor")];
+  expect(Math.abs(editorLine - previewLine)).toBeLessThanOrEqual(4);
+  expect(await scrollTop(page, "article.preview")).toBe(3000);
+});
+
+test("after the preview led, the editor leads again, and the count of frames has ended", async ({ page }) => {
+  await openSplit(page);
+  // Counts every frame the page asks for, so a count that never ended would show as frames asked for while nothing moves.
+  await page.evaluate(() => {
+    const state = window as unknown as { framesAsked: number };
+    state.framesAsked = 0;
+    const ask = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => {
+      state.framesAsked += 1;
+      return ask(callback);
+    };
+  });
+  const asked = () => page.evaluate(() => (window as unknown as { framesAsked: number }).framesAsked);
+  await page.locator("article.preview").evaluate((preview) => preview.scrollTo(0, 3000));
+  await expect.poll(() => scrollTop(page, ".cm-scroller")).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  const still = await asked();
+  expect(still).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  // Other parts of the page ask for a frame now and then, one in this half second when this was
+  // written. A count that never ended would ask for one every frame, 30 in half a second.
+  expect((await asked()) - still).toBeLessThan(5);
+  // The editor was settling while it followed. Its next scroll is the user's, and the preview follows it.
+  await page.locator(".cm-scroller").evaluate((scroller) => scroller.scrollTo(0, 900));
+  await expect.poll(() => scrollTop(page, "article.preview")).toBeLessThan(2000);
+  await page.waitForTimeout(300);
+  const [editorLine, previewLine] = [await topLine(page, "editor"), await topLine(page, "preview")];
+  expect(editorLine).toBeLessThan(60);
+  expect(Math.abs(previewLine - editorLine)).toBeLessThanOrEqual(4);
+});
+
 test("opening a note in split mode with its caret far down lines the preview up with the editor", async ({ page }) => {
   await openSplit(page);
   const other = note.replaceAll("paragraph", "passage");
