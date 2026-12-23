@@ -140,7 +140,7 @@ byId("reset-math").addEventListener("click", () => {
 recalculate();
 
 async function openCalculator() {
-  const response = await fetch("./site/Order-total.md");
+  const response = await fetch("./site/Order-total.md?v=25");
   if (!response.ok) throw new Error("Sample note unavailable");
   const markdown = await response.text();
   const html = markdown.match(/^```\{=html\}\n([\s\S]*?)\n```$/m);

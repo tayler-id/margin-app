@@ -5,6 +5,7 @@ Margin uses the following software and reference material. Each project retains 
 | Component | Source and notices |
 | --- | --- |
 | Global keyboard shortcuts | [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) |
+| Website display type | [Anton](https://github.com/googlefonts/AntonFont), [SIL Open Font License 1.1](docs/site/anton-OFL.txt) |
 | Mac updates | [Sparkle](https://github.com/sparkle-project/Sparkle) |
 | Editing and preview | [CodeMirror](https://codemirror.net/), [markdown-it](https://github.com/markdown-it/markdown-it), [DOMPurify](https://github.com/cure53/DOMPurify), [KaTeX](https://katex.org/), [Mermaid](https://mermaid.js.org/) and [Shiki](https://shiki.style/) |
 | Code and document tools | [Prettier](https://prettier.io/), [Tree-sitter](https://tree-sitter.github.io/tree-sitter/), [Emmet](https://emmet.io/) and [Turndown](https://github.com/mixmark-io/turndown) |

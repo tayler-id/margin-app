@@ -16,7 +16,7 @@ prints * price
 ```{=html}
 <button>Reserve</button>
 <style>
-button { background: #154eb8; color: white;
+button { background: #141414; color: #e1f82c;
   font: 600 19px system-ui; padding: 12px 24px;
   border: 0; cursor: pointer; }
 </style>

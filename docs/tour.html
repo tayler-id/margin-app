@@ -7,8 +7,9 @@
   <meta name="description" content="Follow one print order in Margin. Install the Mac app, write Markdown, calculate a price, run JavaScript and query a sample SQLite database.">
   <link rel="canonical" href="https://tayler-id.github.io/margin-app/tour.html">
   <link rel="icon" href="./site/mark.svg">
-  <link rel="stylesheet" href="./site/site.css?v=24">
-  <link rel="stylesheet" href="./site/tour.css">
+  <link rel="preload" href="./site/anton-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./site/site.css?v=25">
+  <link rel="stylesheet" href="./site/tour.css?v=25">
   <script type="module" src="./site/tour.js"></script>
 </head>
 <body class="guide">
@@ -22,7 +23,7 @@
       <p>Take a print order, calculate the gallery's discount and check the order against a database. Everything you write stays in <strong>Print sale.md</strong>.</p>
       <div class="player">
         <div class="lesson">
-          <video id="walkthrough" src="./site/onboarding.mp4#t=0.001" controls playsinline preload="metadata" width="1920" height="1080" aria-label="Margin onboarding, 2 minutes 16 seconds, with on-screen instructions" aria-describedby="intro">
+          <video id="walkthrough" src="./site/onboarding.mp4?v=25#t=0.001" controls playsinline preload="metadata" width="1920" height="1080" aria-label="Margin onboarding, 2 minutes 16 seconds, with on-screen instructions" aria-describedby="intro">
             <track kind="metadata" src="./site/instructions.vtt" srclang="en" label="Instructions">
           </video>
           <div id="instruction" hidden></div>
@@ -82,7 +83,7 @@ prints * price
         <pre><code>```{=html}
 &lt;button&gt;Reserve&lt;/button&gt;
 &lt;style&gt;
-button { background: #154eb8; color: white;
+button { background: #141414; color: #e1f82c;
   font: 600 19px system-ui; padding: 12px 24px;
   border: 0; cursor: pointer; }
 &lt;/style&gt;
