@@ -124,35 +124,84 @@ enableCopy(byId("copy-output"), () => expanded);
 
 const quantities = Array.from(document.querySelectorAll(".calculations input"));
 const answers = document.querySelectorAll(".calculations output");
+const presets = document.querySelector(".presets");
+const tryMath = byId("try-math");
+const math = {
+  quote: {
+    title: byId("quote-title").textContent,
+    lines: quantities.map(field => field.defaultValue),
+    labels: quantities.map(field => field.getAttribute("aria-label")),
+    action: "Try 30 prints", undo: "Use 24 prints", row: 0, replacement: "prints = 30",
+  },
+  paper: {
+    title: "Paper size",
+    lines: ["width = 8 inches", "height = 10 inches", "width in cm", "height in cm"],
+    labels: ["Paper width", "Paper height", "Convert width", "Convert height"],
+    action: "Try 12 inches", undo: "Use 10 inches", row: 1, replacement: "height = 12 inches",
+  },
+  costs: {
+    title: "Printing costs",
+    lines: ["Paper: $18", "Ink: $27", "Shipping: $8", "total"],
+    labels: ["Paper cost", "Ink cost", "Shipping cost", "Total costs"],
+    action: "Try $12 shipping", undo: "Use $8 shipping", row: 2, replacement: "Shipping: $12",
+  },
+};
+let current = math.quote;
+const edits = new Map();
 function recalculate() {
-  const values = calculate(quantities.map(field => field.value));
+  const lines = quantities.map(field => field.value);
+  edits.set(current, lines);
+  const values = calculate(lines);
   answers.forEach((answer, i) => { answer.value = values[i]; });
+  tryMath.textContent = lines[current.row] === current.replacement ? current.undo : current.action;
 }
+function loadMath(example) {
+  current = example;
+  const lines = edits.get(example) ?? example.lines;
+  for (const button of presets.children) {
+    button.setAttribute("aria-pressed", String(math[button.dataset.math] === example));
+  }
+  byId("quote-title").textContent = example.title;
+  quantities.forEach((field, i) => {
+    field.value = lines[i];
+    field.setAttribute("aria-label", example.labels[i]);
+  });
+  recalculate();
+}
+for (const button of presets.children) {
+  button.addEventListener("click", () => loadMath(math[button.dataset.math]));
+}
+tryMath.addEventListener("click", () => {
+  const field = quantities[current.row];
+  field.value = field.value === current.replacement ? current.lines[current.row] : current.replacement;
+  recalculate();
+});
+presets.hidden = tryMath.hidden = byId("math-hint").hidden = false;
 for (const field of quantities) {
   field.readOnly = false;
   field.addEventListener("input", recalculate);
 }
 byId("reset-math").hidden = false;
 byId("reset-math").addEventListener("click", () => {
-  for (const field of quantities) field.value = field.defaultValue;
-  recalculate();
+  edits.delete(current);
+  loadMath(current);
 });
 recalculate();
 
-async function openCalculator() {
-  const response = await fetch("./site/Order-total.md?v=25");
+async function openExample(figure, file) {
+  const response = await fetch("./site/" + file + "?v=25");
   if (!response.ok) throw new Error("Sample note unavailable");
   const markdown = await response.text();
   const html = markdown.match(/^```\{=html\}\n([\s\S]*?)\n```$/m);
   if (!html) throw new Error("HTML block missing");
 
-  const frame = byId("preview").querySelector("iframe");
-  const source = byId("source");
-  const toggle = byId("toggle");
+  const frame = figure.querySelector("iframe");
+  const source = figure.querySelector("pre");
+  const toggle = figure.querySelector("button");
   source.textContent = markdown;
   frame.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">' + html[1];
   frame.hidden = false;
-  byId("fallback").hidden = true;
+  figure.querySelector(".calculator p").hidden = true;
   toggle.hidden = false;
   toggle.addEventListener("click", () => {
     frame.hidden = source.hidden;
@@ -161,9 +210,12 @@ async function openCalculator() {
   });
 }
 
-openCalculator().catch(() => {
-  byId("fallback").textContent = "Download the sample note to try the calculator in Margin.";
-});
+for (const [id, file] of [["preview", "Order-total.md"], ["timer", "Darkroom.md"]]) {
+  const figure = byId(id);
+  openExample(figure, file).catch(() => {
+    figure.querySelector(".calculator p").textContent = "Download " + file + " to try it in Margin.";
+  });
+}
 
 const movie = byId("movie");
 const player = movie.querySelector("video");

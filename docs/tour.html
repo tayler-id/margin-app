@@ -8,22 +8,24 @@
   <link rel="canonical" href="https://tayler-id.github.io/margin-app/tour.html">
   <link rel="icon" href="./site/mark.svg">
   <link rel="preload" href="./site/anton-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./site/site.css?v=25">
-  <link rel="stylesheet" href="./site/tour.css?v=25">
+  <link rel="stylesheet" href="./site/site.css?v=27">
+  <link rel="stylesheet" href="./site/tour.css?v=27">
   <script type="module" src="./site/tour.js"></script>
 </head>
 <body class="guide">
-  <header class="wrap">
+  <header class="mast wrap">
     <a class="brand" href="./"><img src="./site/mark.svg" width="32" height="32" alt="">Margin</a>
     <nav aria-label="Main"><a href="./">Home</a><a href="https://tayler-id.github.io/margin-releases/">Guide</a><a href="https://github.com/tayler-id/margin-app">GitHub</a></nav>
   </header>
   <main>
     <div class="wrap" id="watch-tour">
-      <h1>Your first Markdown note</h1>
-      <p>Take a print order, calculate the gallery's discount and check the order against a database. Everything you write stays in <strong>Print sale.md</strong>.</p>
+      <div class="tour-heading">
+        <h1>Your first Markdown note</h1>
+        <p>Take a print order, calculate the gallery's discount and check the order against a database. Everything you write stays in <strong>Print sale.md</strong>.</p>
+      </div>
       <div class="player">
         <div class="lesson">
-          <video id="walkthrough" src="./site/onboarding.mp4?v=25#t=0.001" controls playsinline preload="metadata" width="1920" height="1080" aria-label="Margin onboarding, 2 minutes 16 seconds, with on-screen instructions" aria-describedby="intro">
+          <video id="walkthrough" src="./site/onboarding.mp4?v=25" controls playsinline preload="auto" width="1920" height="1080" aria-label="Margin onboarding, 2 minutes 16 seconds, with on-screen instructions" aria-describedby="intro">
             <track kind="metadata" src="./site/instructions.vtt" srclang="en" label="Instructions">
           </video>
           <div id="instruction" hidden></div>
@@ -43,44 +45,53 @@
       <p id="intro">The video shows the setup instructions and a recording of Margin's editor. Follow the steps below or download the <a href="./site/Print-sale.md" download>finished Markdown note</a> and <a href="./site/shop.sqlite" download="shop.sqlite">sample database</a>. <a download href="./site/onboarding.mp4">Download the captioned video</a>.</p>
     </div>
 
-    <article class="steps">
+    <article class="steps wrap">
       <section id="install">
         <h2>Install Margin with Homebrew</h2>
-        <p>On macOS 26 or later, paste both lines into Terminal.</p>
-        <pre><code>brew install --cask tayler-id/margin/margin
+        <div>
+          <p>On macOS 26 or later, paste both lines into Terminal.</p>
+          <pre><code>brew install --cask tayler-id/margin/margin
 open -a Margin</code></pre>
-        <p>The first line installs Margin and its command-line tool. The second opens the app. You can also <a href="https://github.com/tayler-id/margin-releases/releases/latest">download the Mac app</a>, unzip it and drag it into Applications.</p>
+          <p>The first line installs Margin and its command-line tool. The second opens the app. You can also <a href="https://github.com/tayler-id/margin-releases/releases/latest">download the Mac app</a>, unzip it and drag it into Applications.</p>
+        </div>
       </section>
       <section id="first">
         <h2>Create Print sale.md</h2>
-        <ol>
-          <li>Click <strong>Use ~/Documents/Margin</strong> or <strong>Choose Folder…</strong> to open a folder of Markdown files you already have.</li>
-          <li>Press <kbd>⌃⌥N</kbd> to open Margin from another app. In the search field, type <strong>Print sale</strong> and press <kbd>⌘Return</kbd>.</li>
-          <li>Press <kbd>⌘2</kbd> for split view. Add a heading and a task, then check the box in the preview. Watch the Markdown change.</li>
-        </ol>
-        <pre><code># Print sale
+        <div>
+          <ol>
+            <li>Click <strong>Use ~/Documents/Margin</strong> or <strong>Choose Folder…</strong> to open a folder of Markdown files you already have.</li>
+            <li>Press <kbd>⌃⌥N</kbd> to open Margin from another app. In the search field, type <strong>Print sale</strong> and press <kbd>⌘Return</kbd>.</li>
+            <li>Press <kbd>⌘2</kbd> for split view. Add a heading and a task, then check the box in the preview. Watch the Markdown change.</li>
+          </ol>
+          <pre><code># Print sale
 
 - [ ] Confirm the paper size</code></pre>
+        </div>
       </section>
       <section id="quote">
         <h2>Calculate the gallery's quote</h2>
-        <p>Start a block with three backticks and <code>calc</code>. Enter one calculation per line and close the block with three more backticks.</p>
-        <pre><code>```calc
+        <div>
+          <p>Start a block with three backticks and <code>calc</code>. Enter one calculation per line and close the block with three more backticks.</p>
+          <pre><code>```calc
 prints = 24
 price = $15
 prints * price
 10% off prev
 ```</code></pre>
-        <p><code>prev</code> uses the previous answer. The 24 prints cost $360 before the discount, $324 after. Change 24 to 30 and the discounted price becomes $405. <a href="./#math">Try the calculation</a>.</p>
+          <p><code>prev</code> uses the previous answer. The 24 prints cost $360 before the discount, $324 after. Change 24 to 30 and the discounted price becomes $405. <a href="./#math">Try the calculation</a>.</p>
+        </div>
       </section>
       <section id="markup">
         <h2>Expand an HTML tag with Emmet</h2>
-        <p>Inside an <code>html</code> block, type <code>button{Reserve}</code> and press <kbd>Tab</kbd>. Emmet writes <code>&lt;button&gt;Reserve&lt;/button&gt;</code>. The preview shows the tag as code. In a <code>css</code> block, try <code>m10</code> for <code>margin: 10px;</code>.</p>
+        <div>
+          <p>Inside an <code>html</code> block, type <code>button{Reserve}</code> and press <kbd>Tab</kbd>. Emmet writes <code>&lt;button&gt;Reserve&lt;/button&gt;</code>. The preview shows the tag as code. In a <code>css</code> block, try <code>m10</code> for <code>margin: 10px;</code>.</p>
+        </div>
       </section>
       <section id="script">
         <h2>Make the button work</h2>
-        <p>Put the style and script below the button, then change the block label to <code>{=html}</code>. Margin runs the HTML, CSS and JavaScript in an isolated frame. Click <strong>Reserve</strong> in the preview. The script changes the label to <strong>Reserved</strong>.</p>
-        <pre><code>```{=html}
+        <div>
+          <p>Put the style and script below the button, then change the block label to <code>{=html}</code>. Margin runs the HTML, CSS and JavaScript in an isolated frame. Click <strong>Reserve</strong> in the preview. The script changes the label to <strong>Reserved</strong>.</p>
+          <pre><code>```{=html}
 &lt;button&gt;Reserve&lt;/button&gt;
 &lt;style&gt;
 button { background: #141414; color: #e1f82c;
@@ -92,46 +103,64 @@ const b = document.querySelector("button");
 b.onclick = () =&gt; b.textContent = "Reserved";
 &lt;/script&gt;
 ```</code></pre>
-        <p>This example changes the label locally. It sends no order. <a href="https://tayler-id.github.io/margin-releases/#/html-blocks">Read about HTML blocks</a>.</p>
+          <p>This example changes the label locally. It sends no order. <a href="https://tayler-id.github.io/margin-releases/#/html-blocks">Read about HTML blocks</a>.</p>
+        </div>
       </section>
       <section id="schema">
         <h2>Write SQL inside the Markdown file</h2>
-        <p>Start a <code>sql</code> block. Type <code>table:orders&gt;print:text+qty:int</code> and press <kbd>Tab</kbd>. Margin expands its SQL shorthand into a table definition and draws the table in the preview.</p>
-        <pre><code>```sql
+        <div>
+          <p>Start a <code>sql</code> block. Type <code>table:orders&gt;print:text+qty:int</code> and press <kbd>Tab</kbd>. Margin expands its SQL shorthand into a table definition and draws the table in the preview.</p>
+          <pre><code>```sql
 CREATE TABLE orders (
   print text,
   qty int
 );
 ```</code></pre>
-        <p>That definition lives in your note. You can design a schema offline. The sample database below already contains the table and three orders.</p>
+          <p>That definition lives in your note. You can design a schema offline. The sample database below already contains the table and three orders.</p>
+        </div>
       </section>
       <section id="connect">
         <h2>Connect the note to SQLite</h2>
-        <ol>
-          <li>Download <a download="shop.sqlite" href="./site/shop.sqlite">shop.sqlite</a>. Press <kbd>⌘,</kbd> in Margin to open Settings.</li>
-          <li>Choose <strong>Databases</strong>, then <strong>Add Connection…</strong>. Pick <strong>SQLite</strong> and select the downloaded file.</li>
-          <li>Name the connection <strong>shop</strong>. Leave writes off. Click <strong>Test</strong>, then <strong>Save</strong>.</li>
-        </ol>
-        <p>Put these three lines at the very top of Print sale.md, above the heading.</p>
-        <pre><code>---
+        <div>
+          <ol>
+            <li>Download <a download="shop.sqlite" href="./site/shop.sqlite">shop.sqlite</a>. Press <kbd>⌘,</kbd> in Margin to open Settings.</li>
+            <li>Choose <strong>Databases</strong>, then <strong>Add Connection…</strong>. Pick <strong>SQLite</strong> and select the downloaded file.</li>
+            <li>Name the connection <strong>shop</strong>. Leave writes off. Click <strong>Test</strong>, then <strong>Save</strong>.</li>
+          </ol>
+          <p>Put these three lines at the very top of Print sale.md, above the heading.</p>
+          <pre><code>---
 connection: shop
 ---</code></pre>
-        <p>The name points to a connection on this Mac. For <a href="https://tayler-id.github.io/margin-releases/#/databases">PostgreSQL or MySQL</a>, Margin keeps passwords in the Mac's Keychain.</p>
+          <p>The name points to a connection on this Mac. For <a href="https://tayler-id.github.io/margin-releases/#/databases">PostgreSQL or MySQL</a>, Margin keeps passwords in the Mac's Keychain.</p>
+        </div>
       </section>
       <section id="query">
         <h2>Insert the rows as a Markdown table</h2>
-        <p>Add a second <code>sql</code> block at the end of the note. Put the cursor inside it and click <strong>Run</strong> or press <kbd>⇧⌘Return</kbd>. Opening a note never runs its SQL.</p>
-        <pre><code>```sql
+        <div>
+          <p>Add a second <code>sql</code> block at the end of the note. Put the cursor inside it and click <strong>Run</strong> or press <kbd>⇧⌘Return</kbd>. Opening a note never runs its SQL.</p>
+          <pre><code>```sql
 SELECT print, qty FROM orders;
 ```</code></pre>
-        <p>The result shows 8 Cedar, 10 Dunes and 6 Orchard prints. Choose <strong>Insert as Table</strong> to keep those three rows in your file or <strong>Copy as CSV</strong> for a spreadsheet.</p>
+          <p>The result shows 8 Cedar, 10 Dunes and 6 Orchard prints. Choose <strong>Insert as Table</strong> to keep those three rows in your file or <strong>Copy as CSV</strong> for a spreadsheet.</p>
+        </div>
       </section>
       <section id="find">
         <h2>Find the note again</h2>
-        <p>Press <kbd>⌘3</kbd> to read the finished note. Margin saves as you type. Close the window with <kbd>⌘W</kbd>. Press <kbd>⌃⌥N</kbd> to reopen it, <kbd>⌘L</kbd> to search, then type <strong>Print sale</strong>.</p>
-        <p><a href="#watch-tour">Back to the tour</a> · <a href="https://tayler-id.github.io/margin-releases/">Open the user guide</a></p>
+        <div>
+          <p>Press <kbd>⌘3</kbd> to read the finished note. Margin saves as you type. Close the window with <kbd>⌘W</kbd>. Press <kbd>⌃⌥N</kbd> to reopen it, <kbd>⌘L</kbd> to search, then type <strong>Print sale</strong>.</p>
+          <p><a href="#watch-tour">Back to the tour</a> · <a href="https://tayler-id.github.io/margin-releases/">Open the user guide</a></p>
+        </div>
       </section>
     </article>
   </main>
+  <footer class="wrap">
+    <a class="brand" href="./"><img src="./site/mark.svg" width="26" height="26" alt="">Margin</a>
+    <nav aria-label="Footer">
+      <a href="#watch-tour">Back to video ↑</a>
+      <a href="./#math">Demos</a>
+      <a href="./#features">Features</a>
+      <a href="./#install">Install</a>
+    </nav>
+  </footer>
 </body>
 </html>
