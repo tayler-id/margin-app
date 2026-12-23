@@ -4,17 +4,17 @@ const byId = id => document.getElementById(id);
 const emmetGuide = "code-blocks/expand-html-and-css-abbreviations";
 const examples = {
   sql: {
-    title: "Users table", input: byId("abbr").defaultValue,
+    input: byId("abbr").defaultValue,
     hint: "Change users to accounts, then press Tab to expand the SQL.",
     link: "schema-blocks/write-a-table-in-one-line", label: "SQL shortcuts",
   },
   html: {
-    title: "HTML list", input: "ul>li*3",
+    input: "ul>li*3",
     hint: "Change 3 to the number of list items you want, then press Tab.",
     link: emmetGuide, label: "HTML with Emmet",
   },
   css: {
-    title: "CSS spacing", input: "m10",
+    input: "m10",
     hint: "Try m10 for a margin or p10-20 for padding, then press Tab.",
     link: emmetGuide, label: "CSS with Emmet",
   },
@@ -59,9 +59,8 @@ function selectExample(name) {
   const sample = examples[name];
   language = name;
   for (const button of tabs) button.setAttribute("aria-pressed", String(button.dataset.lang === name));
-  byId("note-title").textContent = sample.title;
   byId("reference").href = "https://tayler-id.github.io/margin-releases/#/" + sample.link;
-  byId("reference").textContent = sample.label + " ↗";
+  byId("reference").textContent = sample.label;
   input.value = drafts.get(name) ?? sample.input;
   byId("hint").textContent = sample.hint;
   byId("done").hidden = true;
@@ -79,6 +78,9 @@ function insertCode() {
 }
 
 for (const button of tabs) button.addEventListener("click", () => selectExample(button.dataset.lang));
+for (const link of document.querySelectorAll('a[href="#demo"]')) {
+  link.addEventListener("click", () => selectExample("html"));
+}
 byId("expand").hidden = false;
 byId("reset").hidden = false;
 input.readOnly = false;
@@ -125,43 +127,43 @@ function enableCopy(button, target) {
 enableCopy(byId("copy"), () => byId("brew"));
 enableCopy(byId("copy-output"), () => byId("done").hidden ? output : expanded);
 
-const preview = byId("preview");
-const source = document.querySelector("#source");
-const toggle = document.querySelector("#toggle");
-
-async function openSample() {
-  const response = await fetch("./site/Order-total.md");
+async function openSample(section, filename, toggle) {
+  const response = await fetch("./site/" + filename);
   if (!response.ok) throw new Error("Sample note unavailable");
   const markdown = await response.text();
-  const fence = "```{=html}\n";
-  const start = markdown.indexOf(fence);
-  const end = markdown.lastIndexOf("\n```");
-  if (start < 0 || end < start + fence.length) throw new Error("HTML block missing");
+  const html = markdown.match(/^```\{=html\}\n([\s\S]*?)\n```$/m);
+  if (!html) throw new Error("HTML block missing");
 
-  // The iframe runs only the bundled order form. User input stays in text nodes.
-  const calculator = preview.querySelector("iframe");
-  calculator.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">` + markdown.slice(start + fence.length, end);
+  const frame = section.querySelector("iframe");
+  const source = section.querySelector("pre");
   source.textContent = markdown;
-  calculator.hidden = false;
-  document.querySelector("#fallback").hidden = true;
+  // Only the two bundled examples run here. The abbreviation editor renders text.
+  frame.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">' + html[1];
+  frame.hidden = false;
+  section.querySelector("img, #fallback").hidden = true;
   toggle.hidden = false;
+  const label = toggle.textContent;
   toggle.addEventListener("click", () => {
-    const showSource = source.hidden;
-    calculator.hidden = showSource;
-    source.hidden = !showSource;
-    toggle.textContent = showSource ? "Preview" : "Source";
+    frame.hidden = source.hidden;
+    source.hidden = !frame.hidden;
+    toggle.textContent = source.hidden ? label : "Preview";
   });
 }
-openSample().catch(() => {
-  document.querySelector("#fallback").textContent = "Download the sample note to try the calculator in Margin.";
+
+openSample(byId("plot"), "Plotter.md", byId("plot-source")).catch(() => {
+  byId("plot").querySelector("figcaption").firstChild.textContent = "Download the plotter to try it in Margin. ";
+});
+openSample(byId("preview"), "Order-total.md", byId("toggle")).catch(() => {
+  byId("fallback").textContent = "Download the sample note to try the calculator in Margin.";
 });
 
 const shots = [
-  ["query", "Run a query and insert its results as a Markdown table or copy them as CSV."],
-  ["schema", "Follow a foreign key from an order to its customer in the relationship diagram."],
-  ["review", "Review SQL suggests an index for a foreign key and shows the statement before you apply it."],
-  ["board", "Group notes by status and drag a card to change its status on disk."],
-  ["budget", "Calculate costs, subtotals and conversions in a Markdown note."],
+  ["query.png", "Run a query and insert its results as a Markdown table or copy them as CSV."],
+  ["schema.png", "Follow a foreign key from an order to its customer in the relationship diagram."],
+  ["review.png", "Review SQL suggests an index for a foreign key and shows the statement before you apply it."],
+  ["board.png", "Group notes by status and drag a card to change its status on disk."],
+  ["budget.png", "Calculate costs, subtotals and conversions in a Markdown note."],
+  ["plotter-split.jpg", "Plotter.md in Margin. Split view shows the Markdown source and the live HTML block side by side."],
 ];
 const gallery = document.querySelector("#tour");
 const enlarge = document.querySelector("#enlarge");
@@ -172,7 +174,7 @@ let current = 0;
 function selectShot(index) {
   current = (index + shots.length) % shots.length;
   const [name, description] = shots[current];
-  const url = "./site/" + name + ".png";
+  const url = "./site/" + name;
   for (const image of [enlarge.querySelector("img"), original.querySelector("img")]) {
     image.src = url;
     image.alt = description;
@@ -186,11 +188,18 @@ function selectShot(index) {
 selectShot(0);
 document.querySelector(".views").hidden = false;
 views.forEach((view, i) => view.addEventListener("click", () => selectShot(i)));
-enlarge.addEventListener("click", event => {
+function showGallery(event) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || !gallery.showModal) return;
   event.preventDefault();
+  if (event.currentTarget === byId("see-app")) {
+    const previous = current;
+    selectShot(shots.length - 1);
+    gallery.addEventListener("close", () => selectShot(previous), { once: true });
+  }
   gallery.showModal();
-});
+}
+enlarge.addEventListener("click", showGallery);
+byId("see-app").addEventListener("click", showGallery);
 gallery.querySelector("#previous").addEventListener("click", () => selectShot(current - 1));
 gallery.querySelector("#next").addEventListener("click", () => selectShot(current + 1));
 gallery.querySelector("#close").addEventListener("click", () => gallery.close());

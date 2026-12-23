@@ -13,7 +13,7 @@
 
 **Margin is a free, open-source Markdown notebook in your Mac's menu bar.** Press <kbd>Control</kbd> <kbd>Option</kbd> <kbd>N</kbd> from any app. Type a few words to find a note or press <kbd>⌘Return</kbd> to create one.
 
-Open your existing folder of Markdown files. [Design SQL tables](#sql-autocomplete-and-one-line-tables), [expand HTML and CSS with Emmet](#emmet-for-html-and-css) or [run a code block](#math-and-code) without leaving the note. You can work offline without an account.
+Open your existing Markdown folder. [Put live HTML in a note](#put-live-html-in-a-note), [design SQL tables](#sql-autocomplete-and-one-line-tables), [expand HTML and CSS with Emmet](#emmet-for-html-and-css) or [run a code block](#math-and-code). You can work offline without an account.
 
 ## Install
 
@@ -81,6 +81,10 @@ In a fenced code block, type an abbreviation and press <kbd>Tab</kbd>. In HTML, 
 
 ## Put live HTML in a note
 
+[Move the slider on the website](https://tayler-id.github.io/margin-app/#plot) to redraw the loops. [Download Plotter.md](https://tayler-id.github.io/margin-app/site/Plotter.md) and press **⌘2** in Margin to see the source and the drawing together. Export the note as HTML and the slider still works in a browser offline.
+
+[![Margin split view shows inline HTML for the arrow keys and a live HTML block drawing 96 blue loops](docs/site/plotter-split.jpg)](https://tayler-id.github.io/margin-app/#plot)
+
 [Try the order calculator](https://tayler-id.github.io/margin-app/#preview). Change the number of copies, then choose **Source** to see the Markdown behind the total. [Download the same note](https://tayler-id.github.io/margin-app/site/Order-total.md) to use it offline.
 
 | What you want | What to write | What Margin does |
@@ -89,7 +93,7 @@ In a fenced code block, type an abbreviation and press <kbd>Tab</kbd>. In HTML, 
 | Show a code sample | A fence labeled `html` | Displays the source as code. |
 | Run a widget | A fence labeled `{=html}` | Runs the block's CSS and JavaScript in an isolated frame in the editor and preview. |
 
-Try a counter. Paste this into a note, press **⌘3** and click the number.
+[Open HTML.md](docs/site/HTML.md) to compare all three in one note. Or paste this counter into a note, press **⌘3** and click the number.
 
 ````markdown
 Press <kbd>Return</kbd> to open the selected note.
