@@ -13,6 +13,7 @@ Read [Contributing](CONTRIBUTING.md) for setup and verification. Use a temporary
 | `make check` | Tool tests, deps, typecheck, design and network lints, the live AI probe's typecheck, flavors doc staleness, Vitest, Playwright WebKit and Swift unit tests |
 | `make pw` | Vite build, then Playwright WebKit, with ONLY=<spec file> to run one file |
 | `make look` | Renders a note on the editor page headless into build/look/, no window on screen, NAME=<name> NOTE=<path> APPEARANCE=light\|dark WIDTH=<px> HEIGHT=<px> HIDE=1 WITHOUTMARKS=1 ROWS=<json> CARET=end\|<text> MODE=preview\|split COMMAND=<name> TYPE=<text> WAIT=<selector> |
+| `make site-expand` | Builds and tests the website demo from Margin's SQL shorthand and Emmet modules |
 | `make help-site` | Writes Margin Help as a static site into build/help-site/ for GitHub Pages, help.html as index.html with only the assets it loads |
 | `make appcast` | Signs a release's zip with the owner's Sparkle key and puts it first in packaging/appcast.xml, ZIP=<path> VERSION=<x.y.z> NOTES=<notes.md> |
 | `make help-look` | Renders Margin Help headless into build/help-look/, no window on screen, NAME=<name> PAGE=<slug> APPEARANCE=light,dark WIDTHS=<px,px> SEARCH=<words> |

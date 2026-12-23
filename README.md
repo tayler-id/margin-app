@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://tayler-id.github.io/margin-app/"><img src="docs/site/banner.jpg" width="100%" alt="Margin for Mac. A Markdown note with a photo of the harbour beside the search field and note list."></a>
+  <a href="https://tayler-id.github.io/margin-app/"><img src="docs/site/banner.jpg" width="100%" alt="Margin for Mac previews a SQL table and index as you type an abbreviation."></a>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 **Margin is a free, open-source Markdown notebook in your Mac's menu bar.** Press <kbd>Control</kbd> <kbd>Option</kbd> <kbd>N</kbd> from any app. Type a few words to find a note or press <kbd>⌘Return</kbd> to create one.
 
-Open a folder you already use with Finder, Obsidian or Git. Margin saves your edits in those same files. You can write offline without an account.
+Open your existing folder of Markdown files. [Design SQL tables](#sql-autocomplete-and-one-line-tables), [expand HTML and CSS with Emmet](#emmet-for-html-and-css) or [run a code block](#math-and-code) without leaving the note. You can work offline without an account.
 
 ## Install
 
@@ -38,19 +38,50 @@ open -a Margin
 
 </details>
 
+## SQL autocomplete and one-line tables
+
+[Try SQL in the browser](https://tayler-id.github.io/margin-app/#demo) or [download the example note](https://tayler-id.github.io/margin-app/site/Examples.md). No database connection is needed to design a schema.
+
+Type this in a `sql` block and press <kbd>Tab</kbd>.
+
+```text
+table:users>id:uuid.pk+email:text.required.unique
+```
+
+Margin previews the statement as you type. The `+` starts the next column. `.pk` sets the primary key. `.required.unique` makes the email address mandatory and unique.
+
+```sql
+CREATE TABLE users (
+  id uuid,
+  email text NOT NULL,
+  CONSTRAINT pk_users PRIMARY KEY (id),
+  CONSTRAINT uq_users_email UNIQUE (email)
+);
+```
+
+The table name is selected after expansion. Type `accounts` and the constraint names change too. Press <kbd>Tab</kbd> to step through the column names. To undo the expansion, press <kbd>⌘Z</kbd> immediately after expanding.
+
+**Autocomplete reads every SQL block in the note.** Keep the name `users` and type `REFERENCES` followed by a space in a second table. Margin suggests `users (id)`. It also suggests column names, types, index methods and actions after `ON DELETE`. The preview draws the foreign keys as a diagram. Click a table to jump to its definition.
+
+[Abbreviation reference](docs/schema-abbreviations.md) · [SQL completions](https://tayler-id.github.io/margin-releases/#/schema-blocks/complete-names-types-and-options) · [Query review and database connections](#sql-and-databases)
+
+## Emmet for HTML and CSS
+
+In a fenced code block, type an abbreviation and press <kbd>Tab</kbd>. In HTML, Tab then moves between the empty fields. <kbd>Esc</kbd> stops and <kbd>⌘Z</kbd> restores the abbreviation.
+
+| Block | Type | Result |
+| --- | --- | --- |
+| `html` | `ul>li*3` | A list containing three empty `<li>` elements |
+| `html` | `div.card>h2+p` | A `div` with class `card` containing a heading and paragraph |
+| `css` | `m10` | `margin: 10px;` |
+| `css` | `p10-20` | `padding: 10px 20px;` |
+| `css` | `df` | `display: flex;` |
+
+[Try HTML or CSS](https://tayler-id.github.io/margin-app/#demo) in the demo. In Margin, press <kbd>⇧⌘P</kbd> and search for `cheat` to open the [Emmet cheat sheet](https://tayler-id.github.io/margin-releases/#/code-blocks/expand-html-and-css-abbreviations) or the SQL abbreviation reference. SQL uses Margin's own shorthand.
+
 ## Put live HTML in a note
 
-Open the [live demo](https://tayler-id.github.io/margin-app/#demo) and drag across the chart to see the tide height at any hour. The recording below shows the same Markdown file in Margin's preview. The tide data is fictional.
-
-<p align="center">
-  <a href="https://tayler-id.github.io/margin-app/#preview"><img src="docs/site/tides.gif" width="610" alt="Margin preview of the Coast walk note. Moving across the chart changes the time and tide height."></a>
-</p>
-
-<p align="center">
-  <a href="https://tayler-id.github.io/margin-app/#preview">Try the chart</a> ·
-  <a href="https://tayler-id.github.io/margin-app/site/Coast-walk.md">Get Coast-walk.md</a> ·
-  <a href="https://tayler-id.github.io/margin-releases/#/html-blocks">HTML block guide</a>
-</p>
+[Try the order calculator](https://tayler-id.github.io/margin-app/#preview). Change the number of copies, then choose **Source** to see the Markdown behind the total. [Download the same note](https://tayler-id.github.io/margin-app/site/Order-total.md) to use it offline.
 
 | What you want | What to write | What Margin does |
 | --- | --- | --- |
@@ -74,7 +105,7 @@ Press <kbd>Return</kbd> to open the selected note.
 ```
 ````
 
-Type `/` on a blank line and choose **HTML block** to insert another one. Blocks have no network access. An HTML export keeps them interactive. Print and PDF exports omit their scripts.
+Type `/` on a blank line and choose [**HTML block**](https://tayler-id.github.io/margin-releases/#/html-blocks) to insert another one. Blocks have no network access. An HTML export keeps them interactive. Print and PDF exports omit their scripts.
 
 ## Features
 

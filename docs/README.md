@@ -25,6 +25,8 @@
 
 The [Help source](../help/pages) follows the code in this checkout. Use the [build guide](../CONTRIBUTING.md#work-on-help) to preview it locally.
 
+The [website demo](https://tayler-id.github.io/margin-app/#demo) runs the editor's SQL and Emmet expansion code in the browser. It displays the generated text without running it. After changing either expander, run `make site-expand` to rebuild `docs/site/expand.js` and `docs/site/licenses.txt` and test the public examples.
+
 - [Markdown flavors](flavors.md) lists supported extensions and how conflicting syntax resolves.
 - [Calculations](calc.md) pairs example lines with their answers.
 - [Bases](bases.md) describes saved searches, tables and boards.
