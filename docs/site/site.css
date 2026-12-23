@@ -1,8 +1,11 @@
 :root {
-  --ink: #151615;
-  --gray: #575a5c;
-  --line: #dadbda;
-  --page: #f5f6f6;
+  --ink: #10233c;
+  --gray: #445a6e;
+  --blue: #154eb8;
+  --green: #07654c;
+  --gold: #ffca20;
+  --mint: #e5f7ef;
+  --page: #eaf1ff;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color: var(--ink);
   background: white;
@@ -11,6 +14,21 @@
   scroll-padding-top: 1.2rem;
 }
 * { box-sizing: border-box }
+.primary, .film video, .quote, .sample, .entry, #expand, #expanded, .languages button,
+.query, #brew, dialog, .lesson, .chapters a, .steps pre {
+  --cut: 16px;
+  --far: calc(100% - var(--cut));
+  clip-path: shape(from 0 var(--cut),
+    curve to var(--cut) 0 with 0 2px / 2px 0,
+    hline to var(--far),
+    curve to 100% var(--cut) with calc(100% - 2px) 0 / 100% 2px,
+    vline to var(--far),
+    curve to var(--far) 100% with 100% calc(100% - 2px) / calc(100% - 2px) 100%,
+    hline to var(--cut),
+    curve to 0 var(--far) with 2px 100% / 0 calc(100% - 2px), close);
+}
+.film video, .quote, .sample, .lesson { --cut: 26px }
+.languages button, .chapters a, #expand { --cut: 12px }
 body, h1, h2, h3, p, pre, figure, dl, dd { margin: 0 }
 [hidden] { display: none !important }
 p { max-width: 60ch; text-wrap: pretty }
@@ -18,11 +36,13 @@ button, input, textarea { font: inherit; letter-spacing: inherit }
 button { padding: 0; border: none; background: none; cursor: pointer }
 button:disabled { cursor: default; opacity: .55 }
 a, button { color: inherit }
-a, #toggle, #edit { text-underline-offset: .2em; text-decoration-color: #a7a9a9 }
+a, #toggle, #edit { text-underline-offset: .2em; text-decoration-color: #154eb873 }
+main p a, .spread a:not(.primary), dt a, #watch, #toggle, #reset, #reset-math, #copy-output, #edit { color: var(--blue) }
 a:hover, #toggle:hover { text-decoration-color: currentColor }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; clip-path: none !important }
+::selection { background: #ffe294; color: var(--ink) }
 code, pre, kbd { font: .9em/1.52 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap }
-kbd { white-space: nowrap; padding: 0 .3em; background: var(--page); border: 1px solid var(--line); border-radius: .3em; box-shadow: 0 1px var(--line) }
+kbd { white-space: nowrap; padding: 0 .3em; background: var(--page); color: var(--ink) }
 .icon { width: 1.2em; height: 1.2em; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none }
 .skip { position: absolute; bottom: 100%; left: 5%; padding: .6rem; background: white }
 .skip:focus { bottom: auto; top: .5rem }
@@ -48,10 +68,10 @@ nav a:hover, #watch:hover, .tools button:hover, #reset:hover { text-decoration: 
 .intro { padding-block: clamp(1.75rem,3.2vw,3.5rem) clamp(3.25rem,5.5vw,5rem) }
 h1, h2 { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 500; text-wrap: balance }
 h1 { font-size: clamp(3.6rem, 1.1rem + 5.25vw, 5.85rem); line-height: .995; letter-spacing: -.058em }
-.lead { color: #363937; font-size: clamp(1.125rem, .91rem + .48vw, 1.36rem); line-height: 1.46; margin: 1.6rem 0 2rem; letter-spacing: -.012em; max-width: 39ch }
+.lead { font-size: clamp(1.125rem, .91rem + .48vw, 1.36rem); line-height: 1.46; margin: 1.6rem 0 2rem; letter-spacing: -.012em; max-width: 39ch }
 .actions { gap: .5rem 1.5rem; flex-wrap: wrap }
-.primary { gap: .65rem; background: var(--ink); color: white; padding: .82rem 1.28rem; border-radius: .65rem; font-weight: 580 }
-.primary:hover { background: #393a39 }
+.primary { gap: .65rem; background: var(--blue); color: white; padding: .82rem 1.28rem; font-weight: 580 }
+.primary:hover, #expand:not(:disabled):hover { background: #103e90 }
 #watch { gap: .5em; font-weight: 520; padding-block: .52rem }
 .opening { container-type: inline-size }
 .brew { position: relative; width: fit-content; max-width: 100%; margin-top: 1.25rem }
@@ -59,13 +79,13 @@ h1 { font-size: clamp(3.6rem, 1.1rem + 5.25vw, 5.85rem); line-height: .995; lett
 #copy { flex: none; color: var(--gray); display: flex; padding: .7rem }
 #copy:hover { color: var(--ink) }
 .meta, #plot figcaption { font-size: .9375rem; color: var(--gray) }
-.feedback:not(:empty) { position: absolute; padding: .35rem .65rem; right: 0; bottom: 100%; background: var(--ink); color: white; font-size: .875rem; border-radius: .4rem; z-index: 1 }
+.feedback:not(:empty) { position: absolute; padding: .35rem .65rem; right: 0; bottom: 100%; background: var(--green); color: white; font-size: .875rem; z-index: 1 }
 iframe { display: block; border: 0; width: 100% }
 .calculator pre { overflow: auto; font-size: .83rem }
 #toggle, #edit { text-decoration-line: underline; min-block-size: 2rem }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .recording { min-width: 0 }
-.film { display: block; cursor: zoom-in; box-shadow: 0 1px 4px #29200717, 0 16px 50px -14px #36260036; border-radius: .75rem; overflow: hidden; background: white }
+.film { display: block; cursor: zoom-in; filter: drop-shadow(0 2px 3px #10233c19) drop-shadow(0 16px 26px #10233c13) }
 .film video { display: block; width: 100%; height: auto }
 .recording figcaption { display: flex; gap: .5rem; align-items: center; margin-top: 1.05rem; font-size: .925rem; color: var(--gray); flex-wrap: wrap }
 .recording button { color: var(--ink); font-weight: 560; min-height: 2.2rem; text-align: left }
@@ -76,31 +96,46 @@ iframe { display: block; border: 0; width: 100% }
 
 .spread, #features { padding-block: clamp(3rem,5vw,4rem) }
 h2 { font-size: clamp(2rem, 1rem + 2.25vw, 3rem); line-height: 1.07; letter-spacing: -.043em }
-.spread p:not(#hint, #fallback) { font-size: 1.105rem; margin-block: 1.2rem; color: #343634; line-height: 1.56 }
+.spread p:not(#hint, #fallback) { font-size: 1.105rem; margin-block: 1.2rem; color: #263d54; line-height: 1.56 }
 .file, #install a { font-weight: 540 }
-.sample { background: var(--page); padding: 1.25rem 1.9rem 1.6rem; border-radius: .9rem }
+.sample, .quote { background: var(--page); padding: 1.6rem 2rem }
+.quote { background: var(--mint) }
+.quote strong, .sample strong { font-size: 1.2rem; letter-spacing: -.02em }
+.fence, .calculations { font: clamp(1rem, 1.45vw, 1.22rem)/1.6 var(--mono) }
+.fence { color: var(--gray); margin-top: 1rem }
+.calculations { display: grid; grid-template-columns: minmax(0,1fr) fit-content(42%); gap: .35em .6em; align-items: center; margin: .55rem 0 -.45rem }
+.calculations input { width: 100%; min-width: 0; border: none; background: #ffffffcf; color: var(--blue); padding: .26em .5em }
+.calculations input:focus-visible { outline-color: var(--blue); outline-offset: 0 }
+.calculations output { text-align: right; color: var(--green); overflow-wrap: anywhere }
+.calculations output:last-child { font-weight: 700 }
 .sample-head { padding-bottom: .8rem }
 .sample a, #toggle { font-size: .95rem }
 .calculator { padding-block: 1.8rem }
 .calculator iframe, .calculator pre { height: 11rem }
 
 .editor { padding-block: .6rem }
-.languages { display: flex; flex-wrap: wrap; column-gap: 1.3rem }
-.languages button, .tools button, #reset { font-weight: 500; color: var(--gray); padding-block: .6em }
-.languages button[aria-pressed="true"] { color: var(--ink); font-weight: 690; text-decoration: underline; text-underline-offset: .4em }
+.languages { display: flex; flex-wrap: wrap; gap: .3rem }
+.languages button, .tools button, #reset, #reset-math { font-weight: 520; padding-block: .6em }
+.languages button { padding-inline: .9em }
+.languages button:hover { background: var(--page) }
+.languages button[aria-pressed="true"] { background: var(--gold); font-weight: 650 }
 #reset, #hint, .tools { font-size: .94rem }
 #hint { color: var(--gray); margin: .65rem 0 1rem }
-.entry { justify-content: space-between; gap: .6rem; padding: .6rem .8rem .6rem 1rem; border: 1px solid #c2c4c3; border-radius: .55rem .55rem 0 0 }
-.entry:focus-within { border-color: var(--ink) }
+.entry { justify-content: space-between; gap: .9rem; padding: 1rem; background: var(--page); color: #103e90 }
 #abbr, .editor pre { font: .9rem/1.6 var(--mono); letter-spacing: -.02em; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2 }
 #abbr { display: block; flex: 1; min-width: 0; padding: 0; margin: 0; resize: none; background: transparent; border: none; max-height: 8rem }
-#expand { gap: .5rem; padding: .52rem .75rem; color: white; background: var(--ink); border-radius: .4rem; font-weight: 560; font-size: .875rem }
-#expand kbd { font-size: .8em; background: none; box-shadow: none; border-color: #999 }
-.result, #expanded { padding: 1rem; background: var(--page); border-radius: 0 0 .55rem .55rem; min-height: 11.8rem }
-#language { color: var(--gray); font-size: .825rem; display: block; margin-bottom: .37rem }
+#abbr { color: inherit }
+#expand { gap: .5rem; padding: .65rem .8rem; color: white; background: var(--blue); font-weight: 560; font-size: .875rem }
+#expand kbd { font-size: .85em; color: var(--ink); background: white }
+#expanded { padding: 1.35rem; background: var(--mint) }
+#expanded b { color: var(--green) }
+#reference { display: inline-block; margin-top: 1rem; font-size: .95rem }
 .tools { position: relative; padding-top: .55rem }
 #copy-output { gap: .5em }
-#edit { margin-top: .9rem }
+#sql { align-items: start }
+.schema-demo h3 { font-size: 1.65rem; line-height: 1.2; letter-spacing: -.025em }
+.schema-demo .recording { margin-top: 2rem }
+.query { background: var(--page); padding: 1.22em; color: #103e90; font-size: 1.1rem }
 #features h2 { margin-bottom: 2.75rem }
 .index-group, .index-group dl { display: grid; align-items: baseline; column-gap: 3% }
 .index-group { grid-template-columns: 25% 1fr; padding-block: 2.2rem }
@@ -108,15 +143,15 @@ h2 { font-size: clamp(2rem, 1rem + 2.25vw, 3rem); line-height: 1.07; letter-spac
 .index-group h3 { font-size: 1.5rem; font-weight: 580; letter-spacing: -.025em }
 .index-group dl { grid-template-columns: 29% 1fr; row-gap: 1.15rem; font-size: 1.045rem }
 dt { font-weight: 540 }
-dd, .index-group p { color: #424544 }
+dd, .index-group p { color: #263d54 }
 .index-group p { margin-top: 1.25rem; grid-column: 2; font-size: .94rem }
-#brew { background: var(--page); padding: 1.25rem; border-radius: .55rem }
+#brew { background: var(--page); padding: 1.25rem }
 footer { padding-block: 2rem 3.5rem }
 
-dialog { background: white; color: var(--ink); padding: 0; border: 0; border-radius: 1rem; width: min(60rem,94vw); max-width: none; max-height: 95dvh; overscroll-behavior: contain }
+dialog { background: white; color: var(--ink); padding: 0; border: 0; width: min(60rem,94vw); max-width: none; max-height: 95dvh; overscroll-behavior: contain }
 dialog::backdrop { background: #101012d9 }
 .viewer-bar { justify-content: center; position: relative; margin: 0; padding: .5rem; gap: .85rem; font-size: .875rem; font-weight: 550 }
-.viewer-bar button { font: 1.45rem/1 system-ui; width: 2.5rem; min-height: 2.5rem; border-radius: 50% }
+.viewer-bar button { font: 1.45rem/1 system-ui; width: 2.5rem; min-height: 2.5rem }
 .viewer-bar button:hover { background: #eee }
 #movie button { position: absolute; right: .4rem }
 #movie video { display: block; width: 100%; max-height: 79dvh; background: white }
@@ -147,7 +182,10 @@ dialog::backdrop { background: #101012d9 }
   nav { font-size: .93rem }
   footer { gap: 1rem }
   .spread, #features { padding-block: 3rem }
-  .sample { padding-inline: 1.1rem }
+  .sample, .quote { padding-inline: 1.1rem }
+  .entry { flex-wrap: wrap }
+  #abbr { flex-basis: 100% }
+  .languages button { padding-inline: .68em }
   .recording figcaption { margin-top: .6rem }
   .index-group { padding-block: 1.6rem }
   .index-group dl { grid-template-columns: minmax(0,1fr); gap: .28rem }
@@ -180,6 +218,10 @@ dialog::backdrop { background: #101012d9 }
   footer nav { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .8rem }
 }
 @media (width < 22rem) {
+  .topics, .languages { font-size: .835rem }
+  .quote { padding-inline: .8rem }
+  .quote strong { font-size: 1rem }
+  .calculations { font-size: .91rem }
   #watch span span { display: none }
   #watch { text-transform: capitalize }
   .brew { display: grid; grid-template-columns: 1fr auto; margin-block: .6rem }

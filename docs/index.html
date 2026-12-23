@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Margin for Mac | Markdown in your menu bar</title>
-  <meta name="description" content="Try live HTML in a Markdown note. Explore inline HTML, SQL autocomplete, Emmet and database queries from your Mac menu bar. Free and open source for macOS 26 or later.">
+  <meta name="description" content="Run SQL inside Markdown, calculate prices and build live HTML with JavaScript. Connect to SQLite, MySQL or PostgreSQL. Free and open source for macOS 26 or later.">
   <link rel="canonical" href="https://tayler-id.github.io/margin-app/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Margin for Mac | Markdown in your menu bar">
-  <meta property="og:description" content="Write a SQL table in one line, expand HTML and CSS with Emmet, and run code in your notes. Try it in your browser.">
+  <meta property="og:description" content="Run SQL in Markdown, expand HTML and CSS with Emmet and calculate prices in your notes. Follow the print shop tour.">
   <meta property="og:image" content="https://tayler-id.github.io/margin-app/site/share.jpg">
   <meta property="og:image:alt" content="Margin previews the SQL for a refunds table and its index.">
   <meta property="og:url" content="https://tayler-id.github.io/margin-app/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./site/mark.svg">
-  <link rel="stylesheet" href="./site/site.css?v=23">
+  <link rel="stylesheet" href="./site/site.css?v=24">
   <noscript><style>.languages,.tools{display:none}</style></noscript>
-  <script type="module" src="./site/site.js?v=23"></script>
+  <script type="module" src="./site/site.js?v=24"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="sheets" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="sheets" viewBox="0 0 24 24"><path d="M11 8h6q3 0 3 3v7q0 3-3 3h-6q-3 0-3-3v-7q0-3 3-3ZM15 5q0-2-2-2H6q-3 0-3 3v7q0 2 2 2"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
@@ -28,8 +28,9 @@
     <a class="brand" href="./"><img src="./site/mark.svg" width="36" height="36" alt="">Margin</a>
     <nav aria-label="Main">
       <span class="topics">
+        <a href="#math">Math</a>
         <a href="#html">HTML</a>
-        <a href="#demo">Emmet</a>
+        <a href="#demo">Shortcuts</a>
         <a href="#sql">SQL</a>
         <a href="#features">Features</a>
         <a href="https://tayler-id.github.io/margin-releases/">Guide</a>
@@ -44,13 +45,13 @@
     <section class="intro wrap" aria-labelledby="title">
       <div class="opening">
         <h1 id="title">Notes that<br> run code.</h1>
-        <p class="lead">Open a Markdown note from your Mac menu bar. Mix <a href="#html">inline HTML</a> with text, expand tags with <a href="#demo">Emmet</a> and write queries with <a href="#sql">SQL autocomplete</a>.</p>
+        <p class="lead">Open a Markdown note from your Mac menu bar. Run <a href="#sql">SQL against a database</a>, <a href="#math">calculate a quote</a> or build a timer with <a href="#html">HTML and JavaScript</a> right in the note.</p>
         <div class="actions">
           <a class="primary" href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">
             <svg width="18" height="20" viewBox="0 0 20 23" fill="currentColor" aria-hidden="true"><path d="M16 12c0-2.3 1.8-3.8 2.4-4.2C17 5.7 15 5.4 14.2 5.4c-1.8-.2-3.4 1.1-4.3 1.1S7.6 5.4 6.1 5.5C4 5.5 2 6.7 1 8.6c-2.1 3.9-.5 9.2 1.5 12 1 1.3 1.9 2.4 3.4 2.3 1.3-.1 1.9-.9 3.7-.9 1.7 0 2.2.9 3.7.9 1.6 0 2.5-1.3 3.4-2.5 1.1-1.5 1.7-3.1 1.9-3.7-.1-.1-2.6-1.1-2.6-4.7ZM13.2 3.8C14 2.8 14.6 1.4 14.5 0c-1.3 0-2.7.8-3.6 1.8-.8.9-1.4 2.3-1.3 3.6 1.4.1 2.8-.6 3.6-1.6Z"/></svg>
             Download for Mac
           </a>
-          <a id="watch" href="./site/tour.mp4?v=23"><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span><span>16-second </span>tour</span></a>
+          <a id="watch" href="./tour.html"><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span>Full tour<span> · 2:16</span></span></a>
         </div>
         <div class="brew">
           <code>brew install --cask tayler-id/margin/margin</code>
@@ -60,23 +61,46 @@
         <p class="meta">Free and open source for macOS 26 and later.</p>
       </div>
       <figure class="recording" id="plot">
-        <a class="film" href="./site/tour.mp4?v=23" aria-label="Watch the darkroom timer in Margin">
-          <video muted playsinline preload="auto" width="1920" height="1080" src="./site/tour.mp4?v=23#t=0.001" aria-describedby="timer-description"></video>
+        <a class="film" href="./site/tour.mp4?v=24" aria-label="Watch the darkroom timer in Margin">
+          <video muted playsinline preload="auto" width="1920" height="1080" src="./site/tour.mp4?v=24#t=0.001" aria-describedby="timer-description"></video>
         </a>
         <figcaption>
           <button type="button" hidden data-title="darkroom recording">Play</button>
           <span class="duration"><span class="elapsed"></span>0:16</span>
-          <a download href="./site/Darkroom.md">Download Darkroom.md</a>
+          <a download href="./site/Darkroom.md">HTML timer · Darkroom.md</a>
         </figcaption>
         <p class="sr-only" id="timer-description">In split view, typing a second Markdown task adds a checkbox in the preview. The writer runs a five-second HTML timer, then checks the task in the preview. Margin adds an x to the Markdown.</p>
       </figure>
     </section>
 
+    <section class="wrap spread" id="math" aria-labelledby="math-title">
+      <div>
+        <h2 id="math-title">Math in Markdown</h2>
+        <p>Type <code>```calc</code> on its own line to start a calculation. Give a number a name and reuse it below. Margin writes each answer beside the line and keeps the file plain text.</p>
+        <p>Change the print count to 30. The total goes from $324 to $405. The last line uses <code>prev</code> to take 10% off the subtotal. Try <code>8 inches in cm</code> or <code>today + 3 days</code> on the last line.</p>
+        <p>Use a <a href="https://tayler-id.github.io/margin-releases/#/preview/write-math">LaTeX math block</a> to typeset a formula. The <a href="https://tayler-id.github.io/margin-releases/#/calc">math guide</a> covers totals, dates, units and currencies.</p>
+        <a class="file" href="./site/Math.md" download>Download Math.md</a>
+      </div>
+      <div class="quote" role="group" aria-labelledby="quote-title">
+        <div class="note-top"><strong id="quote-title">Print shop quote</strong><button id="reset-math" hidden>Reset</button></div>
+        <div class="fence">```calc</div>
+        <div class="calculations" aria-live="polite">
+          <input id="prints" aria-label="Print count" value="prints = 24" maxlength="160" spellcheck="false" readonly><output for="prints">24</output>
+          <input id="price" aria-label="Price per print" value="price = $15" maxlength="160" spellcheck="false" readonly><output for="price">$15</output>
+          <input id="subtotal" aria-label="Subtotal calculation" value="prints * price" maxlength="160" spellcheck="false" readonly><output for="subtotal">$360.00</output>
+          <input id="discount" aria-label="Discount calculation" value="10% off prev" maxlength="160" spellcheck="false" readonly><output for="discount">$324.00</output>
+        </div>
+        <div class="fence">```</div>
+        <noscript>Open Math.md in Margin to edit the calculation.</noscript>
+      </div>
+    </section>
+
     <section class="wrap spread" id="html" aria-labelledby="html-title">
       <div>
-        <h2 id="html-title">HTML inside Markdown</h2>
-        <p>Use <a href="https://tayler-id.github.io/margin-releases/#/flavors/what-each-flavor-reads">inline HTML</a> in a sentence. The preview renders <code>H&lt;sub&gt;2&lt;/sub&gt;O</code> as H<sub>2</sub>O and <code>&lt;kbd&gt;Return&lt;/kbd&gt;</code> as <kbd>Return</kbd>.</p>
+        <h2 id="html-title">HTML and JavaScript</h2>
+        <p>Mix Markdown with <a href="https://tayler-id.github.io/margin-releases/#/flavors/what-each-flavor-reads">inline HTML</a> in a sentence. The preview renders <code>H&lt;sub&gt;2&lt;/sub&gt;O</code> as H<sub>2</sub>O and <code>&lt;kbd&gt;Return&lt;/kbd&gt;</code> as <kbd>Return</kbd>.</p>
         <p>Label a code block <code>html</code> to show the source. Change the label to <code>{=html}</code> and Margin <a href="https://tayler-id.github.io/margin-releases/#/html-blocks/what-a-block-can-do">runs the HTML, CSS and JavaScript</a> in isolation, right in the note.</p>
+        <p>The <a href="./site/Darkroom.md" download>timer in the video</a> uses JavaScript to count down. In the calculator, drag the slider and choose <strong>Source</strong> to see the script that updates the price.</p>
         <p><a href="https://tayler-id.github.io/margin-releases/#/html-blocks/export-a-note-with-html-blocks">Export as HTML</a> and the controls still work offline. Anyone with a browser can use the calculator.</p>
         <a class="file" href="./site/HTML.md" download>Download the HTML examples</a>
       </div>
@@ -93,9 +117,9 @@
 
     <section class="wrap spread" id="demo" aria-labelledby="demo-title">
       <div>
-        <h2 id="demo-title">SQL and Emmet shortcuts</h2>
-        <p>Type <code>table:users&gt;id:uuid.pk</code> in a SQL block and press <kbd>Tab</kbd>. Margin writes a <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line">table with a primary key</a>. Rename it and the constraint name changes too.</p>
-        <p>In HTML, <a href="https://tayler-id.github.io/margin-releases/#/code-blocks/expand-html-and-css-abbreviations">Emmet</a> expands <code>ul&gt;li*3</code> into three list items. Press <kbd>Tab</kbd> to move between them. In CSS, <code>m10</code> becomes <code>margin: 10px;</code></p>
+        <h2 id="demo-title">Code shortcuts in Markdown</h2>
+        <p>Inside a <code>```sql</code> block, type <code>table:users&gt;id:uuid.pk</code> and press <kbd>Tab</kbd>. Margin writes a <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line">table with a primary key</a>. Rename it and the constraint name changes too.</p>
+        <p>Margin has its own SQL shorthand. It uses <a href="https://tayler-id.github.io/margin-releases/#/code-blocks/expand-html-and-css-abbreviations">Emmet for HTML and CSS</a>. In HTML, <code>ul&gt;li*3</code> creates a list with three items. Press <kbd>Tab</kbd> to move between them. In CSS, <code>m10</code> becomes <code>margin: 10px;</code></p>
         <a class="get-note file" download href="./site/Examples.md">Download the shortcut examples</a>
       </div>
       <div class="editor">
@@ -108,43 +132,45 @@
           <button id="reset" hidden>Reset</button>
         </div>
         <noscript>Enable JavaScript to edit the examples.</noscript>
-        <p id="hint">Change users to accounts, then press Tab to expand the SQL.</p>
+        <p id="hint" role="status">Change users to accounts, then press Tab to expand the SQL.</p>
         <div id="compose">
           <div class="entry">
             <textarea rows="1" id="abbr" aria-label="Abbreviation" aria-describedby="hint" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" maxlength="2000" readonly>table:users&gt;id:uuid.pk+email:text.required.unique</textarea>
             <button id="expand" hidden>Expand <kbd>Tab</kbd></button>
           </div>
-          <div class="result">
-            <span id="language">SQL</span>
-            <pre id="expansion" aria-live="polite">CREATE TABLE users (
-  id uuid,
-  email text NOT NULL,
-  CONSTRAINT pk_users PRIMARY KEY (id),
-  CONSTRAINT uq_users_email UNIQUE (email)
-);</pre>
-          </div>
         </div>
         <div id="done" hidden>
-          <pre id="expanded" tabindex="0"></pre>
-          <button id="edit">Edit abbreviation</button>
+          <pre id="expanded" tabindex="0" aria-live="polite"></pre>
+          <div class="tools">
+            <button id="edit">Edit abbreviation</button>
+            <button id="copy-output" hidden><svg class="icon" aria-hidden="true"><use href="#sheets"/></svg>Copy code</button>
+            <span class="feedback" role="status"></span>
+          </div>
         </div>
-        <div class="tools">
-          <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line" id="reference">SQL shortcuts ↗</a>
-          <button id="copy-output" hidden><svg class="icon" aria-hidden="true"><use href="#sheets"/></svg>Copy code</button>
-          <span class="feedback" role="status"></span>
-        </div>
+        <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line" id="reference">SQL shortcuts ↗</a>
       </div>
     </section>
 
     <section class="wrap spread" id="sql" aria-labelledby="sql-title">
       <div>
-        <h2 id="sql-title">SQL autocomplete across blocks</h2>
+        <h2 id="sql-title">Run SQL inside Markdown</h2>
+        <p>In <strong>Settings → Databases</strong>, add a PostgreSQL, MySQL or SQLite connection. Put its name in the note's front matter, then write a query between the <code>sql</code> fences.</p>
+        <pre class="query"><code>---
+connection: shop
+---
+
+```sql
+SELECT print, qty FROM orders;
+```</code></pre>
+        <p>Click <strong>Run</strong> or press <kbd>⇧⌘Return</kbd> inside the block. The rows appear below it. Choose <strong>Insert as Table</strong> to save them as Markdown or <strong>Copy as CSV</strong>. New connections start read-only.</p>
+        <p><a href="./tour.html#connect">Try the sample database</a> · <a href="https://tayler-id.github.io/margin-releases/#/databases/run-a-query">Query guide</a></p>
+      </div>
+      <div class="schema-demo">
+        <h3>SQL autocomplete across blocks</h3>
         <p>Define <code>users</code> in one SQL block. Type <code>REFERENCES</code> and a space in another. Margin <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/complete-names-types-and-options">suggests <code>users (id)</code></a> from the first block, even offline.</p>
         <p>Click a table in the <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/see-the-diagram">relationship diagram</a> to jump to its definition. <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/rename-a-table-or-column-across-notes">Rename it across notes</a> and the word stays intact in prose and quoted strings.</p>
-        <p><a href="https://tayler-id.github.io/margin-releases/#/databases/run-a-query">Run a query</a> against PostgreSQL, MySQL or SQLite. Insert the rows as a Markdown table or copy CSV. Connections start read-only.</p>
-      </div>
       <figure class="recording">
-        <a class="film" href="./site/sql.mp4" aria-label="Watch SQL autocomplete in Margin">
+        <a class="film" href="./site/sql.mp4" aria-label="Watch SQL autocomplete inside Markdown">
           <video muted playsinline preload="metadata" width="1920" height="1440" src="./site/sql.mp4#t=0.001" aria-describedby="query-description"></video>
         </a>
         <figcaption>
@@ -154,6 +180,7 @@
         </figcaption>
         <p class="sr-only" id="query-description">Tab expands the users table. In the orders table, the writer accepts the REFERENCES completion, types a space and selects users (id) from Margin's suggestions.</p>
       </figure>
+      </div>
     </section>
 
     <section class="wrap" id="features" aria-labelledby="features-title">

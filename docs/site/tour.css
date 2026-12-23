@@ -1,0 +1,36 @@
+.guide { color: #112c43; padding-bottom: 6rem }
+.guide header { display: flex; align-items: center; justify-content: space-between; padding-block: 1.6rem; flex-wrap: wrap; gap: 1rem }
+.guide h1 { font-size: clamp(2.6rem, 5.7vw, 5.4rem); margin-block: .45em .3em }
+.guide h2 { font-size: clamp(1.75rem, 3.5vw, 2.5rem); margin-bottom: .6em }
+.guide p, .steps li { font-size: clamp(1.04rem, 2vw, 1.21rem); margin-block: .8em; line-height: 1.55; max-width: 68ch }
+.guide article a, #intro a { color: #154eb8 }
+.guide #intro { font-size: 1rem; color: #3d5768; max-width: 95ch }
+.player { display: grid; grid-template-columns: minmax(0,1fr) minmax(17rem,24%); gap: 3%; align-items: center; margin: 2rem 0 1.3rem }
+.lesson { min-width: 0; background: var(--ink); filter: drop-shadow(0 5px 18px #10233c17) }
+.player video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; background: var(--ink); clip-path: none }
+/* The last 140 pixels contain the captions for full-screen and offline playback. */
+.lesson:has(#instruction:not([hidden])) video:not(:fullscreen) { aspect-ratio: 1920/940; object-fit: cover; object-position: top }
+#instruction { display: grid; align-items: center; min-height: 5.4em; padding: .85em 1.3em; color: white; font-size: clamp(1rem,1.38vw,1.15rem); line-height: 1.45; text-wrap: pretty }
+.chapters { display: grid; gap: .35rem }
+.chapters a { display: flex; align-items: baseline; padding: .57em .45em; gap: .88em; line-height: 1.3 }
+.chapters time { color: #154eb8; font-variant-numeric: tabular-nums; flex: none }
+.chapters a[aria-current] { background: var(--gold); color: var(--ink); font-weight: 640 }
+.chapters a[aria-current] time { color: inherit }
+.chapters a:hover:not([aria-current]) { background: var(--page) }
+.steps { width: min(90%,46rem); margin: 4rem auto 0; overflow-wrap: anywhere }
+.steps section { padding-block: 2rem 2.8rem }
+.steps pre { background: #eaf1ff; color: #103e90; padding: 1.2em 1.32em; font-size: clamp(.93rem,2vw,1.22rem); line-height: 1.5 }
+.steps pre code { font-size: .92em }
+.steps ol { padding-left: 1.2em }
+.steps li::marker { color: #164eb3; font-weight: 650 }
+.steps li { padding-left: .5em }
+@media (width < 58rem) {
+  .player { grid-template-columns: minmax(0,1fr); gap: 1rem }
+  .chapters { grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)) }
+}
+@media (width < 38rem) {
+  .guide header nav { display: flex; gap: .8rem }
+  .guide header .brand { font-size: 1.15rem }
+  #instruction { min-height: 6.1em }
+  .guide .steps { margin-top: 1rem }
+}

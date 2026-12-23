@@ -4,11 +4,11 @@ The conference charges $12 per printed handbook.
 
 ```{=html}
 <style>
-  body { margin: 0; color: #1d1d20; font: 16px system-ui; }
+  body { margin: 0; color: #10233c; font: 16px system-ui; }
   label, footer { display: flex; align-items: center; justify-content: space-between; }
-  input { width: 100%; margin: 24px 0; accent-color: #222; }
-  footer { padding-top: 16px; border-top: 1px solid #ccc; }
-  output { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  input { width: 100%; margin: 24px 0; accent-color: #154eb8; }
+  footer { padding-top: 16px; }
+  output { color: #07654c; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
 </style>
 <label for="qty">Printed handbooks <span id="quantity"></span></label>
 <input id="qty" type="range" min="1" max="10" value="2">
