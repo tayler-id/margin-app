@@ -5,7 +5,7 @@
 <p align="center">
   <strong><a href="https://tayler-id.github.io/margin-app/">Website</a></strong> ·
   <a href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">Download for Mac</a> ·
-  <a href="https://tayler-id.github.io/margin-app/site/tour.mp4">16-second tour</a> ·
+  <a href="https://tayler-id.github.io/margin-app/site/tour.mp4?v=23">16-second tour</a> ·
   <a href="https://tayler-id.github.io/margin-app/#demo">Live demo</a> ·
   <a href="https://tayler-id.github.io/margin-releases/">User guide</a> ·
   <a href="#features">Features</a>
@@ -39,6 +39,8 @@ open -a Margin
 </details>
 
 ## SQL autocomplete and one-line tables
+
+[Watch Margin suggest a foreign key across two SQL blocks](https://tayler-id.github.io/margin-app/site/sql.mp4) in 12 seconds.
 
 [Try SQL in the browser](https://tayler-id.github.io/margin-app/#demo) or [download the example note](https://tayler-id.github.io/margin-app/site/Examples.md). No database connection is needed to design a schema.
 
@@ -81,9 +83,7 @@ In a fenced code block, type an abbreviation and press <kbd>Tab</kbd>. In HTML, 
 
 ## Put live HTML in a note
 
-[Move the slider on the website](https://tayler-id.github.io/margin-app/#plot) to redraw the loops. [Download Plotter.md](https://tayler-id.github.io/margin-app/site/Plotter.md) and press **⌘2** in Margin to see the source and the drawing together. Export the note as HTML and the slider still works in a browser offline.
-
-[![Margin split view shows inline HTML for the arrow keys and a live HTML block drawing 96 blue loops](docs/site/plotter-split.jpg)](https://tayler-id.github.io/margin-app/#plot)
+[Watch a five-second timer run in a note](https://tayler-id.github.io/margin-app/site/tour.mp4?v=23). [Download Darkroom.md](https://tayler-id.github.io/margin-app/site/Darkroom.md), open it in Margin and press **⌘2** for split view. Click **Start** in the preview. When the timer reaches zero, check off the exposure. Margin writes `[x]` back to the Markdown.
 
 [Try the order calculator](https://tayler-id.github.io/margin-app/#preview). Change the number of copies, then choose **Source** to see the Markdown behind the total. [Download the same note](https://tayler-id.github.io/margin-app/site/Order-total.md) to use it offline.
 

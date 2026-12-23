@@ -127,110 +127,89 @@ function enableCopy(button, target) {
 enableCopy(byId("copy"), () => byId("brew"));
 enableCopy(byId("copy-output"), () => byId("done").hidden ? output : expanded);
 
-async function openSample(section, filename, toggle) {
-  const response = await fetch("./site/" + filename);
+async function openCalculator() {
+  const response = await fetch("./site/Order-total.md");
   if (!response.ok) throw new Error("Sample note unavailable");
   const markdown = await response.text();
   const html = markdown.match(/^```\{=html\}\n([\s\S]*?)\n```$/m);
   if (!html) throw new Error("HTML block missing");
 
-  const frame = section.querySelector("iframe");
-  const source = section.querySelector("pre");
+  const frame = byId("preview").querySelector("iframe");
+  const source = byId("source");
+  const toggle = byId("toggle");
   source.textContent = markdown;
-  // Only the two bundled examples run here. The abbreviation editor renders text.
   frame.srcdoc = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'">' + html[1];
   frame.hidden = false;
-  section.querySelector("img, #fallback").hidden = true;
+  byId("fallback").hidden = true;
   toggle.hidden = false;
-  const label = toggle.textContent;
   toggle.addEventListener("click", () => {
     frame.hidden = source.hidden;
     source.hidden = !frame.hidden;
-    toggle.textContent = source.hidden ? label : "Preview";
+    toggle.textContent = source.hidden ? "Source" : "Preview";
   });
 }
 
-openSample(byId("plot"), "Plotter.md", byId("plot-source")).catch(() => {
-  byId("plot").querySelector("figcaption").firstChild.textContent = "Download the plotter to try it in Margin. ";
-});
-openSample(byId("preview"), "Order-total.md", byId("toggle")).catch(() => {
+openCalculator().catch(() => {
   byId("fallback").textContent = "Download the sample note to try the calculator in Margin.";
 });
 
-const shots = [
-  ["query.png", "Run a query and insert its results as a Markdown table or copy them as CSV."],
-  ["schema.png", "Follow a foreign key from an order to its customer in the relationship diagram."],
-  ["review.png", "Review SQL suggests an index for a foreign key and shows the statement before you apply it."],
-  ["board.png", "Group notes by status and drag a card to change its status on disk."],
-  ["budget.png", "Calculate costs, subtotals and conversions in a Markdown note."],
-  ["plotter-split.jpg", "Plotter.md in Margin. Split view shows the Markdown source and the live HTML block side by side."],
-];
-const gallery = document.querySelector("#tour");
-const enlarge = document.querySelector("#enlarge");
-const original = document.querySelector("#original");
-const views = document.querySelectorAll(".views button");
-let current = 0;
+const movie = byId("movie");
+const player = movie.querySelector("video");
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const previews = document.querySelectorAll(".recording video");
 
-function selectShot(index) {
-  current = (index + shots.length) % shots.length;
-  const [name, description] = shots[current];
-  const url = "./site/" + name;
-  for (const image of [enlarge.querySelector("img"), original.querySelector("img")]) {
-    image.src = url;
-    image.alt = description;
-  }
-  original.href = enlarge.href = url;
-  views.forEach((view, i) => view.setAttribute("aria-pressed", String(i === current)));
-  byId("description").textContent = description;
-  gallery.querySelector("#position").textContent = (current + 1) + " / " + shots.length;
-}
-
-selectShot(0);
-document.querySelector(".views").hidden = false;
-views.forEach((view, i) => view.addEventListener("click", () => selectShot(i)));
-function showGallery(event) {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || !gallery.showModal) return;
+function openFilm(event) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !movie.showModal) return;
   event.preventDefault();
-  if (event.currentTarget === byId("see-app")) {
-    const previous = current;
-    selectShot(shots.length - 1);
-    gallery.addEventListener("close", () => selectShot(previous), { once: true });
-  }
-  gallery.showModal();
-}
-enlarge.addEventListener("click", showGallery);
-byId("see-app").addEventListener("click", showGallery);
-gallery.querySelector("#previous").addEventListener("click", () => selectShot(current - 1));
-gallery.querySelector("#next").addEventListener("click", () => selectShot(current + 1));
-gallery.querySelector("#close").addEventListener("click", () => gallery.close());
-gallery.addEventListener("click", event => {
-  if (event.target === gallery) gallery.close();
-});
-gallery.addEventListener("keydown", event => {
-  if (event.altKey || event.metaKey || event.ctrlKey) return;
-  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-    event.preventDefault();
-    selectShot(current + (event.key === "ArrowLeft" ? -1 : 1));
-  }
-});
-
-const watch = document.querySelector("#watch");
-const movie = document.querySelector("#movie");
-const video = movie.querySelector("video");
-watch.addEventListener("click", event => {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || !movie.showModal) return;
-  event.preventDefault();
+  const link = event.currentTarget;
+  const recording = link.closest("section").querySelector(".recording");
+  byId("film-title").textContent = recording.querySelector(".film").getAttribute("aria-label");
+  player.setAttribute("aria-describedby", recording.querySelector("video").getAttribute("aria-describedby"));
+  previews.forEach(preview => preview.pause());
+  player.src = link.href;
   movie.showModal();
-  if (!video.src) video.src = watch.href;
-  video.play().catch(() => {
-    // Keep native controls available if the browser requires another tap to play.
-    if (video.error && movie.open) location.assign(watch.href);
+  player.play().catch(() => {
+    if (player.error && movie.open) location.assign(link.href);
   });
-});
+}
+document.querySelectorAll("#watch, .film, .watch-sql").forEach(link => link.addEventListener("click", openFilm));
 movie.addEventListener("click", event => {
   if (event.target === movie) movie.close();
 });
 movie.addEventListener("close", () => {
-  video.pause();
-  video.currentTime = 0;
+  player.pause();
+  player.currentTime = 0;
 });
+
+const visible = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const video = entry.target;
+    if (entry.intersectionRatio < .6) {
+      video.pause();
+    } else if (!motion.matches && !movie.open && !video.played.length) {
+      video.play().catch(() => video.pause());
+    }
+  }
+}, { threshold: .6 });
+
+for (const video of previews) {
+  const caption = video.closest("figure").querySelector("figcaption");
+  const button = caption.querySelector("button");
+  const elapsed = caption.querySelector(".elapsed");
+  video.addEventListener("timeupdate", () => {
+    elapsed.textContent = "0:" + String(Math.floor(video.currentTime)).padStart(2, "0") + " / ";
+  });
+  const update = () => {
+    const verb = video.ended ? "Replay" : video.paused ? "Play" : "Pause";
+    button.textContent = verb;
+    button.setAttribute("aria-label", verb + " " + button.dataset.title);
+  };
+  update();
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    if (video.paused) video.play().catch(() => location.assign(video.src));
+    else video.pause();
+  });
+  for (const event of ["play", "pause", "ended"]) video.addEventListener(event, update);
+  visible.observe(video);
+}
