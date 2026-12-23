@@ -10,13 +10,17 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color: var(--ink);
   background: white;
-  font: 100%/1.5 system-ui, sans-serif;
+  font: 100%/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --space: clamp(3.5rem, 7vw, 8.5rem);
+  --gutter: 2%;
+  --page: min(90%, 104rem);
+  --display: Anton, Impact, "Arial Narrow", sans-serif;
   -webkit-font-smoothing: antialiased;
   scroll-padding-top: 1.2rem;
 }
 * { box-sizing: border-box }
 .primary, .film video, .quote, .sample, .entry, #expand, #expanded, .languages button,
-.query, #brew, dialog, .lesson, .chapters a, .steps pre {
+.presets button, #try-math, .up, #timer iframe, #brew, dialog, .lesson, .chapters a, .steps pre {
   --cut: 16px;
   --far: calc(100% - var(--cut));
   clip-path: shape(from 0 var(--cut),
@@ -29,7 +33,7 @@
     curve to 0 var(--far) with 2px 100% / 0 calc(100% - 2px), close);
 }
 .film video, .quote, .sample, .lesson { --cut: 26px }
-.languages button, .chapters a, #expand { --cut: 12px }
+.presets button, .languages button, .chapters a, #expand { --cut: 12px }
 body, h1, h2, h3, p, pre, figure, dl, dd { margin: 0 }
 [hidden] { display: none !important }
 p { max-width: 60ch; text-wrap: pretty }
@@ -37,8 +41,8 @@ button, input, textarea { font: inherit }
 button { padding: 0; border: none; background: none; cursor: pointer }
 button:disabled { cursor: default; color: var(--gray) }
 a, button { color: inherit }
-a, #toggle, #edit, #reset-math { text-underline-offset: .2em; text-decoration-color: #888 }
-a:hover, #toggle:hover { text-decoration-color: currentColor }
+a, .sample-head button, #edit, #reset-math { text-underline-offset: .2em; text-decoration-color: #888 }
+a:hover, .sample-head button:hover { text-decoration-color: currentColor }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; clip-path: none !important }
 ::selection { background: var(--active); color: var(--ink) }
 code, pre, kbd { font: .9em/1.52 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap }
@@ -46,61 +50,114 @@ kbd { white-space: nowrap; font-weight: 600 }
 .icon { width: 1.2em; height: 1.2em; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none }
 .skip { position: absolute; bottom: 100%; left: 5%; padding: .6rem; background: white }
 .skip:focus { bottom: auto; top: .5rem }
-.wrap { width: min(90%, 76rem); margin-inline: auto }
-.mast, footer, nav, .brand, .github, .actions, .primary, .brew, #watch, .tools, .tools button, .note-top, .entry, #expand, .sample-head, .viewer-bar {
+.wrap { width: var(--page); margin-inline: auto; container-type: inline-size }
+.mast, footer, nav, .brand, .primary, .brew, #watch, .tools, .tools button, .note-top, .entry, #expand, .sample-head, .viewer-bar {
   display: flex;
   align-items: center;
 }
 .mast, footer, .note-top, .tools, .sample-head { justify-content: space-between }
-.mast { padding-block: 2rem }
+
+.mast { padding-block: clamp(1.2rem, 3.6svh, 3.2rem) }
+.mast .brand { font-size: clamp(1.4rem, 2.3cqi, 2.25rem); line-height: 1 }
+.mast .brand img { width: 1.45em; height: auto }
 .brand { gap: .45rem; font-size: 1.65rem; font-weight: 700 }
 nav { gap: clamp(.8rem, 3vw, 2.3rem); font-weight: 520; font-size: .98rem }
 nav a, .brand, .primary, #watch { text-decoration: none }
 nav a:hover, #watch:hover, .tools button:hover, #reset:hover { text-decoration: underline; text-underline-offset: .22em }
-.github { gap: .5em }
-.topics { display: contents }
-.intro, .spread {
+.mast nav { font-size: clamp(1rem, 1.5cqi, 1.42rem); font-weight: 650; gap: 3.6cqi }
+.intro {
   display: grid;
-  grid-template-columns: minmax(0, 43fr) minmax(0, 51fr);
-  align-items: start;
-  column-gap: 6%;
+  grid-template-columns: minmax(0,16fr) minmax(0,45fr) minmax(0,35fr);
+  column-gap: var(--gutter);
 }
-.intro { container-type: inline-size; padding-block: 2rem 3rem; row-gap: clamp(2rem, 4vw, 3.6rem) }
-h1, .spread h2, #features h2 {
-  font-family: Anton, Impact, "Arial Narrow", sans-serif;
+h1, .spread h2, #features h2, .spine, .calculations output:last-child, .index-group h3, .steps h2 {
+  font-family: var(--display);
   font-weight: 400;
   text-transform: uppercase;
-  text-wrap: balance;
 }
-#title { grid-column: 1/-1; margin-inline: -2.6cqi; font-size: 9.78cqi; line-height: 1.08 }
-#title span { display: inline-block; position: relative; transform: rotate(-2deg) }
-#title span::before {
-  content: "";
+h1, h2 { text-wrap: balance }
+.spine {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  background: var(--active);
+  container-type: size;
+  position: relative;
+}
+.spine span {
   position: absolute;
-  inset: -.04em -.09em;
-  z-index: -1;
-  background: url("./stroke.svg") center / 100% 100% no-repeat;
+  transform: rotate(-90deg);
+  font-size: min(94cqi, 29cqh);
+  line-height: 1;
+  white-space: nowrap;
 }
-.opener, .lead { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif }
-.opener { font-size: clamp(1.8rem, 3vw, 2.65rem); font-weight: 700; line-height: 1.15; font-kerning: normal }
-.lead { font-size: clamp(1.12rem, .9rem + .48vw, 1.32rem); line-height: 1.4; margin: 1.15rem 0 1.7rem; max-width: 42ch; text-wrap: balance }
-@container (width >= 16rem) {
-  .lead a { white-space: nowrap }
+#title {
+  font-size: 10.35cqi;
+  line-height: 1.01;
+  margin: -.065em 0 0 -.027em;
+  white-space: nowrap;
+  align-self: start;
+  padding-bottom: .05em;
 }
-.actions { gap: .5rem 1.5rem; flex-wrap: wrap }
-.primary { gap: .65rem; background: var(--active); color: var(--ink); padding: .82rem 1.28rem; font-weight: 620 }
-.primary:hover { background: var(--ink); color: var(--active) }
-#watch { gap: .5em; font-weight: 520; padding-block: .52rem }
-.opening { container-type: inline-size }
-.brew { position: relative; width: fit-content; max-width: 100%; margin-top: 1.25rem }
-.brew code { user-select: all; -webkit-user-select: all; font-size: clamp(.65rem, 3.24cqi, .875rem) }
-#copy { flex: none; color: var(--gray); display: flex; padding: .7rem }
+#title span { color: var(--active); font: 900 1.3em/0 system-ui }
+.opening { min-width: 0 }
+.lead { display: block; font-size: 2.35cqi; font-weight: 400; line-height: 1.12 }
+.lead a { text-decoration: underline; text-decoration-color: var(--active); text-decoration-thickness: .12em; text-underline-offset: .09em }
+.lead a:hover, .contents a:hover, dt a:hover { background: var(--active); text-decoration: none }
+.primary {
+  width: fit-content;
+  gap: .4em;
+  margin-block: .7em .4em;
+  padding: .47em .88em;
+  font-size: 2.2cqi;
+  font-weight: 700;
+  line-height: 1.2;
+  background: var(--ink);
+  color: var(--active);
+  --cut: .32em;
+}
+.primary svg { width: 1em; height: 1.15em; color: white }
+.primary:hover, .primary:focus-visible { color: white }
+.brew { position: relative; max-width: 100%; width: fit-content; gap: .35em }
+.brew code { user-select: all; -webkit-user-select: all; font-size: 1.21cqi; white-space: nowrap }
+#copy { flex: none; color: var(--gray); display: flex; align-items: center; justify-content: center; width: 1.6rem; height: 2rem }
 #copy:hover { color: var(--ink) }
-.meta, #plot figcaption { font-size: .9375rem; color: var(--gray) }
+.meta { font-size: max(.9rem, 1.32cqi); margin-top: .08em }
+#plot figcaption { font-size: .9375rem; color: var(--gray) }
+/* The left margin carries the demo index. The two reading columns start at 18% and 54%. */
+.atlas { display: grid; grid-template-columns: 16% minmax(0,1fr); column-gap: var(--gutter); align-items: start; margin-top: var(--space); row-gap: var(--space) }
+.contents {
+  position: sticky;
+  top: 2rem;
+  grid-row: 1 / 5;
+  display: grid;
+  justify-items: start;
+  gap: .5rem;
+  font-size: clamp(1rem, 1.43cqi, 1.45rem);
+  font-weight: 600;
+}
+.contents a { padding-block: .2em }
+.contents .up { color: var(--active); background: var(--ink); padding: .5em .75em; margin-bottom: .7em; font-size: .88em }
+.contents .up:hover { color: white; background: var(--ink) }
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0,32fr) minmax(0,46fr);
+  column-gap: 4.878%;
+  align-items: start;
+  row-gap: clamp(1.5rem, 2.8cqi, 3.1rem);
+}
+.spread h2, #features h2 { grid-column: 1 / -1; font-size: 6.4cqi; line-height: 1.07; margin-left: -.025em }
+.spread h2::after, #features h2::after, .guide h1::after { content: "."; color: var(--active) }
+.spread p, .spread > div > a, .formula, .schema-demo { font-size: clamp(1.06rem, 1.38cqi, 1.45rem); line-height: 1.48 }
+.spread p + p, .spread h3 + p, .spread figure + p, .spread p + a, .spread pre + p { margin-top: 1em }
+.spread > div > a { display: inline-block; font-weight: 600 }
+.spread h3 { font-size: clamp(1.5rem, 2.3cqi, 2.7rem); line-height: 1.15 }
+.formula .equation { font: clamp(1.8rem, 4cqi, 4.4rem)/1.3 Georgia, serif; margin-top: .32em }
+.equation sup { font-size: .6em }
 .feedback:not(:empty) { position: absolute; padding: .35rem .65rem; right: 0; bottom: 100%; background: var(--ink); color: white; font-size: .875rem; z-index: 1 }
 iframe { display: block; border: 0; width: 100% }
 .calculator pre { overflow: auto; font-size: .83rem }
-#toggle, #edit, #reset-math { text-decoration-line: underline; min-block-size: 2rem }
+.sample-head button, #edit, #reset-math { text-decoration-line: underline; min-block-size: 2rem }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .recording { min-width: 0 }
 .film { display: block; cursor: zoom-in; filter: drop-shadow(0 1px 2px #0002) drop-shadow(0 6px 10px #0001) }
@@ -112,32 +169,60 @@ iframe { display: block; border: 0; width: 100% }
 @media (width < 25rem) { .elapsed { display: none } }
 .recording figcaption a { margin-left: auto }
 
-.spread, #features { padding-block: clamp(3rem,5vw,4rem) }
-h2 { font-size: clamp(2.1rem, 1rem + 2.35vw, 3rem); line-height: 1.12 }
-.spread p:not(#hint, #fallback) { font-size: 1.105rem; margin-block: 1.2rem; line-height: 1.56 }
-.file, #install a { font-weight: 540 }
-.sample, .quote { padding: .15rem .75rem .8rem; background: white }
-.quote strong, .sample strong { font-size: 1.25rem }
-.fence, .calculations { font: clamp(1rem, 1.45vw, 1.22rem)/1.6 var(--mono) }
-.fence { color: var(--gray); margin-top: 1rem }
-.calculations { display: grid; grid-template-columns: minmax(0,1fr) fit-content(42%); gap: .35em .6em; align-items: center; margin: .55rem 0 -.45rem }
-.calculations input { width: 100%; min-width: 0; border: none; background: transparent; color: inherit; padding: .26em 0 }
-.calculations input:focus-visible { outline-offset: 2px }
-.calculations output { text-align: right; overflow-wrap: anywhere }
+.sample strong { font-size: clamp(1.15rem,1.7cqi,1.85rem) }
+.html-examples { display: grid; gap: clamp(2.25rem, 4cqi, 4.5rem); min-width: 0 }
+#timer { margin-top: 2rem }
+#timer iframe, #timer pre { aspect-ratio: 100 / 61; height: auto; min-height: 10rem; width: 100% }
+#timer pre { max-height: 22rem }
+#timer iframe { background: var(--ink) }
+.quote {
+  grid-column: 2 / -1;
+  grid-row: 2 / 4;
+  display: grid;
+  grid-template-rows: subgrid;
+  margin-top: 2.1cqi;
+  --cut: 0px;
+}
+.sheet .note-top { display: grid; grid-template-columns: 36% auto 20% }
+#quote-title { font-size: 3.1cqi; line-height: 1.15 }
+#watch { justify-self: end; gap: .45em; font-size: 1.67cqi; font-weight: 700; text-decoration: underline; text-underline-offset: .18em }
+#watch .icon { width: 1.4em; height: 1.4em }
+.presets { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .12em; font-size: max(1rem, 1.46cqi) }
+.presets button { padding: .4em .8em; font-weight: 600 }
+.presets button:hover { text-decoration: underline; text-underline-offset: .18em }
+.presets [aria-pressed="true"] { background: var(--active) }
+.calculations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(46%);
+  gap: .1em .35em;
+  align-items: center;
+  margin-top: .4em;
+  font-size: 3.35cqi;
+  line-height: 1.22;
+}
+.calculations input { width: 100%; min-width: 0; border: none; background: transparent; color: inherit; padding: 0; caret-color: var(--ink) }
+.calculations input:hover { text-decoration: underline; text-decoration-thickness: .06em; text-decoration-color: var(--active); text-underline-offset: .1em }
+.calculations input:focus { outline: 2px solid var(--ink); outline-offset: -2px }
+.calculations output { text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums }
 .calculations output:last-child {
   justify-self: end;
-  background: var(--active);
-  padding-inline: .35em;
-  margin-inline: -.35em;
-  font-size: 1.2em;
-  font-weight: 700;
+  background: url("./stroke.svg") center / 100% 100% no-repeat;
+  padding: .06em .26em;
+  font-size: 1.82em;
+  line-height: 1.06;
+  text-transform: none;
 }
-.sample-head { padding-bottom: .8rem }
-.sample a, #toggle { font-size: .95rem }
-.calculator { padding-block: 1.8rem }
+.quote-actions { display: flex; align-items: center; gap: .3rem 1.35rem; flex-wrap: wrap; margin-top: 1rem; padding-bottom: .25rem; font-size: clamp(1rem,1.25cqi,1.3rem) }
+.quote-actions span { margin-right: auto }
+.quote:focus-within, .sample:focus-within { clip-path: none }
+#try-math { color: var(--active); background: var(--ink); padding: .66em 1.1em; font-weight: 650 }
+#try-math:hover { color: white }
+#try-math:focus-visible { outline-color: white; outline-offset: -4px }
+.quote-actions a { padding-block: .5em; font-weight: 550 }
+.sample-head { padding-bottom: 1rem }
+.sample a, .sample-head button { font-size: 1rem }
 .calculator iframe, .calculator pre { height: 11rem }
-
-.editor { padding-block: .6rem }
+.calculator + a { display: inline-block; margin-top: 1rem }
 .languages { display: flex; flex-wrap: wrap; gap: .3rem }
 .languages button, .tools button, #reset, #reset-math { font-weight: 520; padding-block: .6em }
 .languages button { padding-inline: .9em }
@@ -151,7 +236,7 @@ h2 { font-size: clamp(2.1rem, 1rem + 2.35vw, 3rem); line-height: 1.12 }
 .entry :focus-visible { outline-color: white }
 #expanded:focus-visible { outline-color: white; outline-offset: -5px }
 .entry ::selection, #expanded::selection, #expanded ::selection { color: var(--ink); background: white }
-#expand { gap: .5rem; padding: .65rem .8rem; color: var(--ink); background: white; font-weight: 560; font-size: .875rem }
+#expand { gap: .5rem; padding: .65rem .8rem; color: var(--ink); background: var(--active); font-weight: 560; font-size: .875rem }
 #expand:disabled { color: #bdbdbd; background: transparent }
 #expand:not(:disabled):hover { text-decoration: underline }
 #expand kbd { font-size: .85em }
@@ -159,22 +244,44 @@ h2 { font-size: clamp(2.1rem, 1rem + 2.35vw, 3rem); line-height: 1.12 }
 #reference { display: inline-block; margin-top: 1rem; font-size: .95rem }
 .tools { position: relative; padding-top: .55rem }
 #copy-output { gap: .5em }
-#sql { align-items: start }
-.schema-demo h3 { font-size: 1.65rem; line-height: 1.2 }
 .schema-demo .recording { margin-top: 2rem }
-.query { padding-block: .4em; font-size: 1.1rem }
-#features h2 { margin-bottom: 2.75rem }
-.index-group, .index-group dl { display: grid; align-items: baseline; column-gap: 3% }
-.index-group { grid-template-columns: 25% 1fr; padding-block: 2.2rem }
-.index-group:last-child { padding-bottom: 0 }
-.index-group h3 { font-size: 1.5rem; font-weight: 600 }
-.index-group dl { grid-template-columns: 29% 1fr; row-gap: 1.15rem; font-size: 1.045rem }
-dt { font-weight: 540 }
-.index-group p { margin-top: 1.25rem; grid-column: 2; font-size: .94rem }
-#brew { background: var(--ink); color: white; padding: 1.25rem }
+.query { margin-top: 1.1em; font-size: max(.94rem,1.2cqi) }
+#features { display: grid; grid-template-columns: 16% minmax(0,1fr); column-gap: var(--gutter); align-items: start; margin-block: var(--space) }
+#features h2 {
+  grid-column: 1;
+  position: sticky;
+  top: 2rem;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  width: 100%;
+  display: block;
+  align-content: center;
+  white-space: nowrap;
+  padding-block: 0;
+  padding-inline: .38em;
+  font-size: min(9cqi, 12svh);
+  color: var(--active);
+  background: var(--ink);
+  margin: 0;
+}
+.index-group { grid-column: 2; margin-bottom: clamp(2.7rem, 5cqi, 6rem) }
+.index-group:last-child { margin: 0 }
+.index-group h3 { font-size: clamp(2rem, 3.6cqi, 4rem); line-height: 1.1; margin-bottom: .64em }
+.index-group dl { display: grid; grid-template-columns: 39.024% minmax(0,1fr); column-gap: 4.878%; row-gap: 1.45em; align-items: baseline; font-size: clamp(1.02rem,1.34cqi,1.4rem) }
+dt { font-size: 1.25em; font-weight: 650; line-height: 1.22 }
+dt a { text-decoration-color: var(--active); text-decoration-thickness: .13em; text-underline-offset: .12em }
+.index-group p { margin: 1.5em 0 0 43.902%; color: var(--gray) }
+.install-band { background: var(--active); padding-block: calc(var(--space) * .8) }
+.install-band .spread { grid-template-columns: minmax(0,50fr) minmax(0,46fr); column-gap: 4% }
+.install-band h2 { grid-column: 1; font-size: 7.25cqi }
+.install-band h2::after { display: none }
+.install-band .spread > div:first-of-type { grid-column: 1 }
+.install-band .spread > div:last-child { grid-column: 2; grid-row: 1 / 3 }
+.install-band a { font-weight: 600; text-decoration-color: currentColor }
+#brew { background: var(--ink); color: white; padding: 1.4em; font-size: clamp(.9rem,1.26cqi,1.32rem) }
 #brew::selection { background: white; color: var(--ink) }
-footer { padding-block: 2rem 3.5rem }
-
+footer { padding-block: 2.6rem 3.2rem }
+footer nav { font-weight: 600 }
 dialog { background: white; color: var(--ink); padding: 0; border: 0; width: min(60rem,94vw); max-width: none; max-height: 95dvh; overscroll-behavior: contain }
 dialog::backdrop { background: #101012d9 }
 .viewer-bar { justify-content: center; position: relative; margin: 0; padding: .5rem; gap: .85rem; font-size: .875rem; font-weight: 550 }
@@ -184,86 +291,87 @@ dialog::backdrop { background: #101012d9 }
 #movie video { display: block; width: 100%; max-height: 79dvh; background: white }
 #movie .viewer-bar { padding-inline: 2.9rem; text-align: center }
 
-@media (width < 70rem) {
-  .wrap { width: 91% }
-  .intro, .spread { column-gap: 4%; grid-template-columns: minmax(0,46fr) minmax(0,50fr) }
-  .actions { gap: .5rem 1rem }
-  .primary { padding-inline: .95rem }
-  #copy { padding: .5rem .35rem }
-  .index-group { display: block }
-  .index-group h3 { margin-bottom: 1.2rem }
-  #expand kbd { display: none }
+
+@media (min-width: 60rem) and (min-aspect-ratio: 17/10) {
+  .mast { padding-block: 2.7svh }
+  .quote { margin-top: 1.6cqi }
+  .calculations { font-size: 3cqi; margin-top: .25em; gap: .06em .35em }
 }
-@media (width < 50rem) {
-  .wrap { width: min(89%, 36rem) }
-  .mast { padding-block: 1.25rem }
-  .intro, .spread { grid-template-columns: minmax(0,1fr); gap: 2rem }
-  .intro { padding-block: 1.15rem 2.25rem; gap: 2.2rem }
-  .opener { font-size: clamp(1.72rem, 8.5cqi, 2.5rem) }
-  .intro .lead { margin-block: 1rem 1.1rem }
-  .lead { max-width: 42ch }
-  .brew { margin-top: .65rem }
-  .mast, nav, footer { flex-wrap: wrap }
-  .brand { font-size: 1.32rem }
-  .mast img { width: 1.8rem; height: auto }
-  nav { font-size: .93rem }
-  footer { gap: 1rem }
-  .spread, #features { padding-block: 3rem }
-  .sample, .quote { padding-inline: 1.1rem }
+@media (width < 70rem) {
+  #expand kbd { display: none }
   .entry { flex-wrap: wrap }
   #abbr { flex-basis: 100% }
+  .quote-actions { gap: .3rem .9rem }
+}
+@media (width < 60rem) {
+  :root { --page: min(91%, 43rem) }
+  .atlas, #features { display: grid; grid-template-columns: minmax(0,1fr) }
+  .contents { grid-row: auto; position: static; display: flex; flex-wrap: wrap; gap: .45rem 1.3rem }
+  .contents .up { margin: 0 }
+  .contents a { text-decoration: underline }
+  .contents .up { text-decoration: none }
+  .atlas { row-gap: 0 }
+  .spread, .install-band .spread { grid-template-columns: minmax(0,1fr); row-gap: 2rem }
+  .install-band .spread > div:last-child { grid-area: auto }
+  .atlas .spread { margin-top: var(--space) }
+  .spread h2, .install-band h2, #features h2 { font-size: 10cqi }
+  #features h2 { position: static; writing-mode: horizontal-tb; transform: none; width: fit-content; margin: 0 0 2rem; padding: .2em .28em }
+  .index-group { grid-column: 1 }
+  .index-group p { margin-left: 0 }
+  .mast, nav, footer { flex-wrap: wrap }
+  .brand { font-size: 1.32rem }
+  nav { font-size: .93rem }
+  footer { gap: 1rem }
   .languages button { padding-inline: .68em }
   .recording figcaption { margin-top: .6rem }
-  .index-group { padding-block: 1.6rem }
-  .index-group dl { grid-template-columns: minmax(0,1fr); gap: .28rem }
-  dt:not(:first-child) { margin-top: 1rem }
-}
-@media (47rem <= width < 57rem) {
-  .mast, .intro { width: 91% }
-  .intro { grid-template-columns: minmax(0,1fr) minmax(0,1fr); column-gap: 3% }
-  .actions { gap: .72rem; font-size: .875rem }
-  .primary { padding-inline: .82rem }
-  #plot figcaption { font-size: .875rem }
-}
-@media (width < 47rem) {
-  #title { font-size: 19.45cqi; line-height: 1.12 }
+  .sheet .note-top { display: flex; flex-wrap: wrap; row-gap: .9rem }
+  .presets { justify-content: start; order: 1; flex-basis: 100%; font-size: clamp(1rem, 3.9cqi, 1.3rem) }
+  #timer iframe, #timer pre { max-height: none }
+  .quote-actions span { margin-right: 0 }
+  .quote-actions .file { margin-left: auto }
+  .intro { grid-template-columns: 16% minmax(0, 1fr); column-gap: 4% }
+  .spine { grid-row: 1 / 4 }
+  .spine span { transform: rotate(-90deg) scaleX(1.14) }
+  #title { font-size: 18.35cqi; line-height: 1.04; transform: none }
+  .opening { display: contents }
+  .lead { margin-top: 1.1rem; font-size: clamp(1.05rem, 4.5cqi, 1.55rem); line-height: 1.25; text-wrap: pretty }
+  .primary { font-size: clamp(1rem, 4.6cqi, 1.5rem); padding: .7em 1em; margin-bottom: 0 }
+  .brew, .meta { grid-column: 1 / -1 }
+  .brew { margin-top: 1rem }
+  .meta { font-size: clamp(.82rem, 3.5cqi, 1rem) }
+  .brew code { font-size: min(3.3cqi, 1rem) }
+  .quote { grid-column: 1 / -1; grid-row: auto; display: block; margin-top: 2rem }
+  #quote-title { font-size: 6.45cqi }
+  #watch { font-size: max(.875rem, 3.75cqi) }
+  .calculations { font-size: clamp(1rem, 5.8cqi, 2.4rem); row-gap: .35em }
+  .calculations input { min-height: 2rem }
+  .calculations output:last-child { font-size: 1.6em }
+  .quote-actions { font-size: .95rem }
 }
 @media (width < 38rem) {
-  .mast { gap: .6rem; padding-block: 1rem .75rem; display: grid; grid-template-columns: 1fr auto }
-  .mast nav { display: contents }
-  .mast nav .github { grid-column: 2; grid-row: 1; justify-self: end; gap: .4em }
-  .mast nav .topics { grid-column: 1 / -1; display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem }
-  .intro .lead { font-size: 1.06rem; margin-block: .85rem 1.1rem }
-  .mast nav a { padding-block: .2rem }
-  .primary, #watch, #plot figcaption { font-size: .875rem }
-  .meta { font-size: .845rem }
-  .brew { margin-top: .35rem }
+  .index-group dl { grid-template-columns: minmax(0,1fr); gap: .28rem }
+  dt:not(:first-child) { margin-top: 1rem }
+  .quote-actions { justify-content: space-between; column-gap: .45rem }
+  .quote-actions .file { margin-left: 0 }
+  #math-hint { display: none }
+  .quote-actions button, .quote-actions a { font-size: clamp(.8rem, 3.95cqi, .95rem) }
+  .mast { gap: .5rem; padding-block: 1.2rem 1.7rem }
+  .mast nav { font-size: max(.85rem, 3.6cqi); gap: 2.5cqi }
+  .mast .brand { font-size: max(1.1rem, 5.6cqi); gap: .25em }
+  .mast nav a { padding-block: .25rem }
   #abbr, .editor pre { font-size: .82rem }
   #expand { padding: .65rem .58rem }
-  #watch { gap: .3rem }
-  .actions { column-gap: .85rem }
-  .primary { padding-inline: .8rem; gap: .4rem }
-  .sample { padding-inline: 1rem }
   footer nav { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: .8rem }
 }
 @media (width < 22rem) {
-  .topics, .languages { font-size: .835rem }
-  .quote { padding-inline: .8rem }
-  .quote strong { font-size: 1rem }
-  .calculations { font-size: .91rem }
-  #watch span span { display: none }
-  #watch { text-transform: capitalize }
-  .brew { width: 100%; margin-block: .6rem }
-  .brew code { font-size: .625rem }
-  #copy { min-width: 1.5rem; padding: .5rem 0; justify-content: center }
+  .languages { font-size: .835rem }
   .meta { font-size: .79rem }
-  .wrap { width: 91% }
+  .mast nav { width: 100%; justify-content: space-between }
 }
 
 body { container-type: inline-size }
 @container (width < 18em) {
-  .mast { display: flex }
-  .opener { font-size: 1.45rem }
+  .brew code { white-space: normal }
   .wrap { overflow-wrap: anywhere }
   .primary, .entry, .sample-head, .note-top, .tools { flex-wrap: wrap }
   .entry, #brew, .sample { padding-inline: .5rem }
