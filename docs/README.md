@@ -1,5 +1,7 @@
 # Margin documentation
 
+[Website and interactive sample](https://tayler-id.github.io/margin-app/) · [GitHub](https://github.com/tayler-id/margin-app) · [Download for Mac](https://github.com/tayler-id/margin-releases/releases/latest)
+
 [Install Margin](https://tayler-id.github.io/margin-releases/#/install) and write your first note. The [searchable guide](https://tayler-id.github.io/margin-releases/) covers the current Mac download. Choose **Help > Margin Help** to read the copy bundled with your app.
 
 ## Using Margin

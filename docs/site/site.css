@@ -1,0 +1,141 @@
+:root {
+  --paper: #faf9f5;
+  --ink: #202a29;
+  --muted: #53605e;
+  --hairline: #d6d8d4;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body,h1,h2,h3,p,figure,pre { margin: 0 }
+a { color: inherit; text-decoration: none }
+a:hover,.under { text-decoration: underline; text-underline-offset: 4px }
+button,summary { cursor: pointer; font: inherit; color: inherit }
+button { background: none; padding: 0; border: none }
+:focus-visible { outline: 2px solid #535655; outline-offset: 4px }
+.skip { position: absolute; z-index: 3; top: -80px; left: 5%; background: white; padding: 12px }
+.skip:focus { top: 12px }
+.wrap { margin-inline: auto; width: min(1168px, 86%) }
+.mast,.bottom,.wordmark,nav,.nav-install,.actions,.actions a,.bar,.dots,.note-foot { display: flex; align-items: center }
+.mast,.bottom,.bar,.note-foot { justify-content: space-between }
+.mast { padding: 26px 0; border-bottom: 1px solid var(--hairline) }
+.wordmark { font-size: 24px; gap: 10px; font-weight: 650; letter-spacing: -.055em }
+.wordmark:hover { text-decoration: none }
+nav { font-size: 14px; gap: clamp(18px, 3vw, 38px); font-weight: 520 }
+nav span { margin-left: 1px }
+.nav-install { padding: 6px 20px; border-radius: 100px; border: 1px solid #babdb8 }
+.nav-install:hover,.secondary:hover { background: #f0efe9; text-decoration: none }
+.hero { position: relative; isolation: isolate; padding: clamp(55px, 5.2vw, 95px) 0 clamp(224px, calc(19.5vw + 18px), 422px) }
+.coast { position: absolute; bottom: 0; z-index: -1; width: 100%; height: auto; max-height: 495px; mask-image: linear-gradient(transparent, black 23%) }
+.split,.walkthrough,.setup { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; align-items: center }
+.eyebrow { font: 560 12px/1.45 var(--mono); letter-spacing: .11em; text-transform: uppercase; color: var(--muted) }
+h1,h2 { font-family: var(--serif); font-weight: normal; letter-spacing: -.055em; line-height: 1.04 }
+h1 { font-size: clamp(46px,5.36vw,74px); margin: 24px 0; }
+em { font-weight: 400; letter-spacing: -.054em }
+.lead { max-width: 460px; font-size: clamp(17px,1.45vw,20px); letter-spacing: -.016em; line-height: 1.6; color: #43504f }
+kbd { padding: 2px 6px; font: 500 .83em/1.2 -apple-system, sans-serif; letter-spacing: .07em; border: 1px solid #cdcfca; background: #fffefa; border-radius: 5px; white-space: nowrap; box-shadow: 0 1px #cdcfca }
+.actions { gap: 12px; margin: 32px 0 16px; flex-wrap: wrap }
+.actions a { padding: 0 21px; height: 52px; gap: 10px; border-radius: 12px; font-size: 16px; font-weight: 570; letter-spacing: -.01em; text-decoration: none }
+.primary { background: var(--ink); color: white; box-shadow: 0 1px 2px #18201d25 }
+.primary:hover { background: #394140 }
+.secondary { background: #fffdf8; border: 1px solid #c9cdc9 }
+.secondary span { font: 600 21px/1 var(--mono); letter-spacing: -.12em; margin: -4px 3px 0 0 }
+.meta,figcaption { font-size: 13px; color: var(--muted) }
+.meta span,figcaption span { margin: 0 5px }
+.notebook { background: white; border-radius: 19px; box-shadow: 0 32px 68px -22px #13231e35, 0 7px 14px -5px #29312e13, 0 0 0 1px #151a161c; min-width: 0; overflow: hidden; position: relative }
+.bar { background: #f4f4f2; border-bottom: 1px solid #e4e5e2; padding: 0 20px; height: 48px; font-size: 13px; color: #454b49; font-weight: 540 }
+.dots,.bar button { width: 60px }
+.dots { gap: 7px }
+.dots i { width: 11px; height: 11px; background: #ced0cc; border-radius: 50% }
+.bar button { background: white; box-shadow: 0 0 0 1px #0001, 0 1px 3px #0001; border-radius: 6px; min-height: 28px; font-size: 12px }
+.bar button:hover { background: #fdfcfb; text-decoration: underline }
+#preview,#source { padding: 30px 34px 18px; min-height: 354px }
+#preview h2 { font: 660 clamp(23px,2.08vw,29px)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing: -.036em }
+#preview p { font-size: 16px; line-height: 1.5; margin: 12px 0 18px; color: #434846 }
+#preview iframe { border: 0; width: 100%; height: 211px; vertical-align: top }
+#source { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.57 var(--mono); overflow: auto; height: var(--preview-height, 354px) }
+.note-foot { border-top: 1px solid #e8e9e6; font-size: 13px; color: var(--muted); padding: 14px 26px; font-weight: 510 }
+.note-foot span { margin-inline: 4px; font: 560 14px/1 var(--mono) }
+.tour { padding: 105px 0 80px }
+.tour h2,.setup h2 { font-size: clamp(40px,4.5vw,62px); margin: 18px 0 24px }
+.walkthrough { grid-template-columns: .85fr 1.15fr; margin-top: 52px; gap: 9% }
+details { border-top: 1px solid var(--hairline); padding: 22px 0 }
+details:last-child { border-bottom: 1px solid var(--hairline) }
+summary,h3 { font-size: clamp(20px,1.69vw,24px); font-weight: 580; letter-spacing: -.035em }
+summary { list-style: none; display: flex; justify-content: space-between; gap: 12px }
+summary::-webkit-details-marker { display: none }
+summary::after { content: "+"; font-weight: 430 }
+details[open] summary::after { content: "−" }
+details p,.more p,.setup p:not(.eyebrow) { color: var(--muted); margin: 10px 0 15px; max-width: 46ch }
+details a,.more a,.setup .under { font-size: 15px; font-weight: 540 }
+code { font: .88em var(--mono) }
+figure { text-align: center }
+#screen { display: block; width: 100%; height: auto; border-radius: 2.4% / 3.2%; box-shadow: 0 20px 44px -12px #1f302d27,0 0 0 1px #0001 }
+figcaption { margin-top: 27px }
+.more { margin-top: 70px; padding-top: 46px; border-top: 1px solid var(--hairline); display: grid; grid-template-columns: repeat(3,1fr); gap: 6% }
+#install { background: #edeee9 }
+.setup { padding: 85px 0; align-items: start }
+.command { display: flex; align-items: start; gap: 12px; padding: 20px; margin: 20px 0; border-radius: 12px; background: var(--ink); color: white; justify-content: space-between }
+.command pre { font: 14px/1.85 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; min-width: 0 }
+#copy { font-size: 13px; font-weight: 520; border-radius: 6px; background: #ffffff20; padding: 6px 12px }
+#copy:hover { background: #ffffff35 }
+.bottom { padding: 36px 0 }
+.bottom .wordmark { font-size: 21px }
+@media (min-width: 941px) and (max-width: 1100px) {
+  .wrap { width: 91% }
+  .split { gap: 4% }
+  .actions a { font-size: 15px; padding-inline: 18px }
+  #preview { padding: 25px 24px 15px }
+}
+@media (max-width: 940px) {
+  .wrap { width: min(89%,690px) }
+  .hero { padding-top: 60px; padding-bottom: 25vw }
+  .split,.walkthrough,.setup { grid-template-columns: minmax(0,1fr); gap: 42px }
+  .intro { text-align: center }
+  h1 { font-size: clamp(44px,9.5vw,72px); margin: 20px 0 }
+  .lead { margin-inline: auto; max-width: 490px; font-size: 18px }
+  .actions { justify-content: center; margin: 24px 0 14px }
+  .notebook { width: min(100%,540px); margin-inline: auto }
+  .tour { padding: 65px 0 }
+  .walkthrough { margin-top: 34px }
+  .more { grid-template-columns: 1fr; gap: 34px; margin-top: 48px }
+  .more p,details p,.setup p:not(.eyebrow) { max-width: none }
+  .setup { padding: 65px 0 }
+}
+@media (max-width: 600px) {
+  .mast { padding: 19px 0 }
+  .mast .wordmark { font-size: 21px; gap: 7px }
+  .mast img { width: 30px; height: 30px }
+  nav { gap: 17px; font-size: 13px }
+  .nav-install { display: none }
+  .hero { padding-top: 43px; padding-bottom: 35vw; overflow: hidden }
+  .coast { width: 148%; left: -4%; }
+  .eyebrow { font-size: 11px }
+  h1 { font-size: 10.9vw }
+  .lead { font-size: 16px; max-width: 370px }
+  .actions { gap: 8px }
+  .actions a { padding-inline: 13px; font-size: 14px; height: 47px; gap: 7px }
+  .meta { font-size: 12px }
+  .bar { padding: 0 15px }
+  .dots { gap: 5px }
+  .dots i { width: 9px; height: 9px }
+  #preview,#source { padding: 24px 19px 10px }
+  #preview h2 { font-size: 22px }
+  #preview p { font-size: 15px; margin: 10px 0 15px }
+  #preview iframe { height: 230px }
+  .note-foot { padding: 13px 15px; font-size: 12px }
+  .bottom { align-items: flex-start; flex-direction: column; gap: 18px }
+  .command { padding: 15px; flex-wrap: wrap }
+  .command pre { font-size: 12px; width: 100% }
+}
+@media (max-width: 375px) {
+  .mast nav { gap: 10px }
+  .mast nav a:first-child { display: none }
+  .actions { flex-direction: column }
+  .actions a { width: 100%; justify-content: center }
+  .note-foot span { display: none }
+}
