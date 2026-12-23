@@ -1,16 +1,17 @@
 <p align="center">
-  <a href="https://tayler-id.github.io/margin-app/"><img src="docs/site/banner.jpg" width="100%" alt="Margin. Your Markdown files, one shortcut away."></a>
+  <a href="https://tayler-id.github.io/margin-app/"><img src="docs/site/banner.jpg" width="100%" alt="Margin for Mac. A Markdown note with a photo of the harbour beside the search field and note list."></a>
 </p>
 
 <p align="center">
-  <strong><a href="https://tayler-id.github.io/margin-app/">Try the live demo</a></strong> ·
-  <a href="https://github.com/tayler-id/margin-releases/releases/latest">Download for Mac</a> ·
+  <strong><a href="https://tayler-id.github.io/margin-app/">Website</a></strong> ·
+  <a href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">Download for Mac</a> ·
+  <a href="https://tayler-id.github.io/margin-app/site/tour.mp4">16-second tour</a> ·
+  <a href="https://tayler-id.github.io/margin-app/#demo">Live demo</a> ·
   <a href="https://tayler-id.github.io/margin-releases/">User guide</a> ·
-  <a href="#features">Features</a> ·
-  <a href="https://tayler-id.github.io/margin-releases/#/whats-new">Release notes</a>
+  <a href="#features">Features</a>
 </p>
 
-**Margin is a free, open-source Markdown notebook for Mac.** Press <kbd>Control</kbd> <kbd>Option</kbd> <kbd>N</kbd> from any app. Type a few words to find a note or press <kbd>⌘Return</kbd> to create one.
+**Margin is a free, open-source Markdown notebook in your Mac's menu bar.** Press <kbd>Control</kbd> <kbd>Option</kbd> <kbd>N</kbd> from any app. Type a few words to find a note or press <kbd>⌘Return</kbd> to create one.
 
 Open a folder you already use with Finder, Obsidian or Git. Margin saves your edits in those same files. You can write offline without an account.
 
@@ -39,7 +40,7 @@ open -a Margin
 
 ## Put live HTML in a note
 
-Drag across this tide chart to see the height at any hour. The [live demo](https://tayler-id.github.io/margin-app/#preview) and the recording below use the same Markdown file and fictional tide data.
+Open the [live demo](https://tayler-id.github.io/margin-app/#demo) and drag across the chart to see the tide height at any hour. The recording below shows the same Markdown file in Margin's preview. The tide data is fictional.
 
 <p align="center">
   <a href="https://tayler-id.github.io/margin-app/#preview"><img src="docs/site/tides.gif" width="610" alt="Margin preview of the Coast walk note. Moving across the chart changes the time and tide height."></a>

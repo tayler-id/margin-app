@@ -31,7 +31,7 @@ nav span { margin-left: 1px }
 .nav-install:hover,.secondary:hover { background: #f0efe9; text-decoration: none }
 .hero { position: relative; isolation: isolate; padding: clamp(55px, 5.2vw, 95px) 0 clamp(224px, calc(19.5vw + 18px), 422px) }
 .coast { position: absolute; bottom: 0; z-index: -1; width: 100%; height: auto; max-height: 495px; mask-image: linear-gradient(transparent, black 23%) }
-.split,.walkthrough,.setup { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; align-items: center }
+.split,.setup { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; align-items: center }
 .eyebrow { font: 560 12px/1.45 var(--mono); letter-spacing: .11em; text-transform: uppercase; color: var(--muted) }
 h1,h2 { font-family: var(--serif); font-weight: normal; letter-spacing: -.055em; line-height: 1.04 }
 h1 { font-size: clamp(46px,5.36vw,74px); margin: 24px 0; }
@@ -44,8 +44,8 @@ kbd { padding: 2px 6px; font: 500 .83em/1.2 -apple-system, sans-serif; letter-sp
 .primary:hover { background: #394140 }
 .secondary { background: #fffdf8; border: 1px solid #c9cdc9 }
 .secondary span { font: 600 21px/1 var(--mono); letter-spacing: -.12em; margin: -4px 3px 0 0 }
-.meta,figcaption { font-size: 13px; color: var(--muted) }
-.meta span,figcaption span { margin: 0 5px }
+.meta { font-size: 13px; color: var(--muted) }
+.meta span { margin: 0 5px }
 .notebook { background: white; border-radius: 19px; box-shadow: 0 32px 68px -22px #13231e35, 0 7px 14px -5px #29312e13, 0 0 0 1px #151a161c; min-width: 0; overflow: hidden; position: relative }
 .bar { background: #f4f4f2; border-bottom: 1px solid #e4e5e2; padding: 0 20px; height: 48px; font-size: 13px; color: #454b49; font-weight: 540 }
 .dots,.bar button { width: 60px }
@@ -62,25 +62,43 @@ kbd { padding: 2px 6px; font: 500 .83em/1.2 -apple-system, sans-serif; letter-sp
 .note-foot span { margin-inline: 4px; font: 560 14px/1 var(--mono) }
 .tour { padding: 105px 0 80px }
 .tour h2,.setup h2 { font-size: clamp(40px,4.5vw,62px); margin: 18px 0 24px }
-.walkthrough { grid-template-columns: .85fr 1.15fr; margin-top: 52px; gap: 9% }
-details { border-top: 1px solid var(--hairline); padding: 22px 0 }
-details:last-child { border-bottom: 1px solid var(--hairline) }
-summary,h3 { font-size: clamp(20px,1.69vw,24px); font-weight: 580; letter-spacing: -.035em }
-summary { list-style: none; display: flex; justify-content: space-between; gap: 12px }
-summary::-webkit-details-marker { display: none }
-summary::after { content: "+"; font-weight: 430 }
-details[open] summary::after { content: "−" }
-details p,.more p,.setup p:not(.eyebrow) { color: var(--muted); margin: 10px 0 15px; max-width: 46ch }
-details a,.more a,.setup .under { font-size: 15px; font-weight: 540 }
+h3 { font-size: clamp(20px,1.69vw,24px); font-weight: 580; letter-spacing: -.035em }
+.explain p:not(.eyebrow),.topics p,.more p,.setup p:not(.eyebrow) { color: var(--muted); margin: 10px 0 15px; max-width: 46ch }
+.explain p:not(.eyebrow) { font-size: clamp(16px,1.35vw,19px); line-height: 1.6 }
+.explain { padding-left: 4% }
+.explain strong { font-weight: 560; color: var(--ink) }
+.topics a,.more a,.under { font-size: 15px; font-weight: 540 }
 code { font: .88em var(--mono) }
-figure { text-align: center }
-#screen { display: block; width: 100%; height: auto; border-radius: 2.4% / 3.2%; box-shadow: 0 20px 44px -12px #1f302d27,0 0 0 1px #0001 }
-figcaption { margin-top: 27px }
+
+.gallery { min-width: 0 }
+#enlarge { display: grid; align-items: center; aspect-ratio: 1520/1144; cursor: zoom-in }
+#screen { display: block; width: 100%; height: auto; border-radius: 2.4% / 3.2%; box-shadow: 0 24px 55px -14px #1f302d36, 0 3px 9px #26362b0b, 0 0 0 1px #0002 }
+.views:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: clamp(10px,2vw,25px); margin-top: 22px }
+.views button { color: var(--muted); font-size: 14px; padding: 7px 4px; font-weight: 540; border-bottom: 2px solid transparent }
+.views button:hover,.views button[aria-pressed=true] { color: var(--ink); border-bottom-color: currentColor }
+#watch { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 540; min-height: 40px }
+
+body:has(dialog[open]) { overflow: hidden }
+dialog { background: var(--paper); color: var(--ink); padding: 0; border: 0; border-radius: 20px; width: min(940px, 94vw); max-width: none; max-height: 95vh; max-height: 95dvh; overscroll-behavior: contain }
+dialog::backdrop { background: #131b1ade }
+.viewer { padding: 10px clamp(14px,3vw,32px) 25px }
+.viewer-bar { display: flex; align-items: center; justify-content: center; gap: 14px; position: relative; margin-bottom: 15px }
+.viewer-bar button { font: 23px/1 system-ui; width: 42px; height: 42px; border-radius: 50% }
+.viewer-bar button:hover { background: #e7e8e4 }
+#close,#movie button { position: absolute; right: 0 }
+#movie .viewer-bar { margin: 6px 12px; min-height: 42px; font-size: 14px; font-weight: 550 }
+#movie video { display: block; width: 100%; max-height: 76dvh; aspect-ratio: 16 / 9; background: black }
+#position { font: 14px var(--mono) }
+#original { display: block; width: fit-content; max-width: 100%; margin: auto; cursor: zoom-in }
+#original img { display: block; max-width: 100%; max-height: 57vh; max-height: 57dvh; border-radius: 2.4% / 3.2%; box-shadow: 0 0 0 1px #0002, 0 9px 24px #141b1714 }
+.topics { padding-top: 22px; text-align: center }
+.topics p { max-width: 66ch; margin: 6px auto 9px; text-wrap: pretty }
 .more { margin-top: 70px; padding-top: 46px; border-top: 1px solid var(--hairline); display: grid; grid-template-columns: repeat(3,1fr); gap: 6% }
 #install { background: #edeee9 }
 .setup { padding: 85px 0; align-items: start }
 .command { display: flex; align-items: start; gap: 12px; padding: 20px; margin: 20px 0; border-radius: 12px; background: var(--ink); color: white; justify-content: space-between }
 .command pre { font: 14px/1.85 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; min-width: 0 }
+.command pre span { white-space: nowrap }
 #copy { font-size: 13px; font-weight: 520; border-radius: 6px; background: #ffffff20; padding: 6px 12px }
 #copy:hover { background: #ffffff35 }
 .bottom { padding: 36px 0 }
@@ -94,16 +112,17 @@ figcaption { margin-top: 27px }
 @media (max-width: 940px) {
   .wrap { width: min(89%,690px) }
   .hero { padding-top: 60px; padding-bottom: 25vw }
-  .split,.walkthrough,.setup { grid-template-columns: minmax(0,1fr); gap: 42px }
+  .split,.setup { grid-template-columns: minmax(0,1fr); gap: 42px }
   .intro { text-align: center }
   h1 { font-size: clamp(44px,9.5vw,72px); margin: 20px 0 }
   .lead { margin-inline: auto; max-width: 490px; font-size: 18px }
   .actions { justify-content: center; margin: 24px 0 14px }
   .notebook { width: min(100%,540px); margin-inline: auto }
   .tour { padding: 65px 0 }
-  .walkthrough { margin-top: 34px }
+  .gallery { width: min(100%, 575px); margin-inline: auto }
+  .explain { grid-row: 1; padding: 0 }
   .more { grid-template-columns: 1fr; gap: 34px; margin-top: 48px }
-  .more p,details p,.setup p:not(.eyebrow) { max-width: none }
+  .more p,.explain p:not(.eyebrow),.setup p:not(.eyebrow) { max-width: none }
   .setup { padding: 65px 0 }
 }
 @media (max-width: 600px) {
@@ -116,7 +135,7 @@ figcaption { margin-top: 27px }
   .coast { width: 148%; left: -4%; }
   .eyebrow { font-size: 11px }
   h1 { font-size: 10.9vw }
-  .lead { font-size: 16px; max-width: 370px }
+  .lead { font-size: 16px; max-width: 370px; text-wrap: balance }
   .actions { gap: 8px }
   .actions a { padding-inline: 13px; font-size: 14px; height: 47px; gap: 7px }
   .meta { font-size: 12px }
@@ -128,13 +147,17 @@ figcaption { margin-top: 27px }
   #preview p { font-size: 15px; margin: 10px 0 15px }
   #preview iframe { height: 230px }
   .note-foot { padding: 13px 15px; font-size: 12px }
+  .views:not([hidden]) { margin-top: 12px; justify-content: space-evenly; gap: 2px }
   .bottom { align-items: flex-start; flex-direction: column; gap: 18px }
+  .bottom nav { width: 100%; flex-wrap: wrap; gap: 12px; justify-content: space-between; font-size: 12px }
   .command { padding: 15px; flex-wrap: wrap }
-  .command pre { font-size: 12px; width: 100% }
+  .command pre { font-size: clamp(11px,2.8vw,14px); width: 100% }
 }
 @media (max-width: 375px) {
   .mast nav { gap: 10px }
-  .mast nav a:first-child { display: none }
+  .mast nav { font-size: 12px }
+  .mast .wordmark { gap: 4px; font-size: 19px }
+  .mast nav span { display: none }
   .actions { flex-direction: column }
   .actions a { width: 100%; justify-content: center }
   .note-foot span { display: none }

@@ -10,7 +10,7 @@
   <meta property="og:title" content="Margin | A Markdown notebook for Mac">
   <meta property="og:description" content="Your Markdown files, one shortcut away. Try an interactive note, download the Mac app or install with Homebrew.">
   <meta property="og:image" content="https://tayler-id.github.io/margin-app/site/share.jpg">
-  <meta property="og:image:alt" content="Margin, a Markdown notebook for Mac. A lighthouse looks out over the water.">
+  <meta property="og:image:alt" content="Margin on Mac with a Markdown note open above a coastal landscape.">
   <meta property="og:url" content="https://tayler-id.github.io/margin-app/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./site/mark.svg">
@@ -22,7 +22,7 @@
   <header class="mast wrap">
     <a class="wordmark" href="./"><img src="./site/mark.svg" width="35" height="35" alt="">Margin</a>
     <nav aria-label="Main">
-      <a href="#features">Features</a>
+      <a href="#demo">Live demo</a>
       <a href="https://tayler-id.github.io/margin-releases/">Guide</a>
       <a href="https://github.com/tayler-id/margin-app">GitHub <span aria-hidden="true">↗</span></a>
       <a class="nav-install" href="#install">Install</a>
@@ -34,7 +34,7 @@
         <div class="intro">
           <p class="eyebrow">Markdown notebook for Mac</p>
           <h1 id="title">Your notes,<br><em>one shortcut away.</em></h1>
-          <p class="lead">Press <kbd aria-label="Control Option N">⌃⌥N</kbd> in any app to search or write. Keep your notes in ordinary Markdown files, with room for code, calculations and live HTML.</p>
+          <p class="lead">Press <kbd aria-label="Control Option N">⌃⌥N</kbd> to open Margin over any app. Search your Markdown files, write a note or run a code block. No account required.</p>
           <div class="actions">
             <a class="primary" href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">
               <svg width="18" height="20" viewBox="0 0 20 23" fill="currentColor" aria-hidden="true"><path d="M16 12c0-2.3 1.8-3.8 2.4-4.2C17 5.7 15 5.4 14.2 5.4c-1.8-.2-3.4 1.1-4.3 1.1S7.6 5.4 6.1 5.5C4 5.5 2 6.7 1 8.6c-2.1 3.9-.5 9.2 1.5 12 1 1.3 1.9 2.4 3.4 2.3 1.3-.1 1.9-.9 3.7-.9 1.7 0 2.2.9 3.7.9 1.6 0 2.5-1.3 3.4-2.5 1.1-1.5 1.7-3.1 1.9-3.7-.1-.1-2.6-1.1-2.6-4.7ZM13.2 3.8C14 2.8 14.6 1.4 14.5 0c-1.3 0-2.7.8-3.6 1.8-.8.9-1.4 2.3-1.3 3.6 1.4.1 2.8-.6 3.6-1.6Z"/></svg>
@@ -44,6 +44,68 @@
           </div>
           <p class="meta">Free &amp; open source <span>·</span> macOS 26+ <span>·</span> <a href="https://github.com/tayler-id/margin-releases/releases/latest">v0.1.11</a></p>
         </div>
+        <figure class="gallery" aria-label="Screenshots of Margin for Mac">
+          <a id="enlarge" href="./site/notes.png" aria-label="Enlarge screenshot">
+            <img id="screen" alt="A Markdown note with an illustration of the harbour" src="./site/notes.png" width="1520" height="1144" fetchpriority="high">
+          </a>
+          <figcaption class="views" hidden>
+            <button type="button" aria-pressed="true">Notes</button>
+            <button type="button" aria-pressed="false">Boards</button>
+            <button type="button" aria-pressed="false">Math</button>
+            <button type="button" aria-pressed="false">SQL</button>
+            <a id="watch" href="./site/tour.mp4" aria-label="Watch the 16-second tour">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 5.5v9l6.5-4.5z"/></svg>
+              Tour
+            </a>
+          </figcaption>
+        </figure>
+      </div>
+      <img class="coast" src="./site/coast.jpg" alt="" width="3200" height="800" fetchpriority="high">
+    </section>
+    <dialog id="movie" aria-label="Video tour of Margin">
+      <form method="dialog" class="viewer-bar">
+        <span>Margin for Mac · 16 seconds</span>
+        <button type="submit" aria-label="Close" autofocus>×</button>
+      </form>
+      <video controls playsinline preload="none" aria-label="A note in Margin, a trip budget and an interactive tide chart"></video>
+    </dialog>
+    <dialog id="tour" aria-label="Margin screenshot gallery">
+      <div class="viewer">
+        <div class="viewer-bar">
+          <button type="button" id="previous" aria-label="Previous screenshot">←</button>
+          <span id="position"></span>
+          <button type="button" id="next" aria-label="Next screenshot">→</button>
+          <button type="button" id="close" aria-label="Close" autofocus>×</button>
+        </div>
+        <a id="original" href="./site/notes.png" aria-label="Open full-resolution image">
+          <img src="./site/notes.png" alt="A Markdown note with an illustration of the harbour">
+        </a>
+        <div class="topics" aria-live="polite">
+          <div>
+            <h3>Write and find notes</h3>
+            <p>Open a folder on disk or in iCloud Drive. Type a phrase, tag or heading to find a note. Link two with <code>[[wikilinks]]</code> and follow the backlinks home.</p>
+            <a href="https://tayler-id.github.io/margin-releases/#/find-and-create">Search tips ↗</a>
+          </div>
+          <div hidden>
+            <h3>Turn notes into a board</h3>
+            <p>Save a search as a <code>.base</code> file. Group the results by status and drag a card to change a note's properties on disk.</p>
+            <a href="https://tayler-id.github.io/margin-releases/#/properties-and-bases">Set up a board ↗</a>
+          </div>
+          <div hidden>
+            <h3>Calculate as you write</h3>
+            <p>Type <code>10% off 200</code> in a <code>calc</code> block and see <code>180</code> beside it. Reuse results, add up costs and convert units without switching apps.</p>
+            <a href="https://tayler-id.github.io/margin-releases/#/calc">Try a calculation ↗</a>
+          </div>
+          <div hidden>
+            <h3>Explore a database</h3>
+            <p>Turn a SQL schema into a diagram. Run a query against SQLite, PostgreSQL or MySQL and insert the results as a Markdown table. Connections start read-only.</p>
+            <a href="https://tayler-id.github.io/margin-releases/#/databases">Connect a database ↗</a>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    <section class="tour wrap" id="demo" aria-labelledby="tour-title">
+      <div class="split">
         <div class="notebook" aria-label="Interactive Markdown sample" role="group">
           <div class="bar">
             <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -62,41 +124,15 @@
             <a download href="./site/Coast-walk.md">Get the note <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-      </div>
-      <img class="coast" src="./site/coast.jpg" alt="" width="3200" height="800" fetchpriority="high">
-    </section>
-    <section class="tour wrap" id="features" aria-labelledby="tour-title">
-      <p class="eyebrow">Inside Margin</p>
-      <h2 id="tour-title">Start with a folder of notes.</h2>
-      <div class="walkthrough">
-        <div class="topics">
-          <details open name="tour">
-            <summary>Write and find notes</summary>
-            <p>Open a folder on disk or in iCloud Drive. Type a phrase, tag or heading to find a note. Link two with <code>[[wikilinks]]</code> and follow the backlinks home.</p>
-            <a href="https://tayler-id.github.io/margin-releases/#/find-and-create">Search tips ↗</a>
-          </details>
-          <details name="tour">
-            <summary>Turn notes into a board</summary>
-            <p>Save a search as a <code>.base</code> file. Group the results by status and drag a card to change a note's properties on disk.</p>
-            <a href="https://tayler-id.github.io/margin-releases/#/properties-and-bases">Set up a board ↗</a>
-          </details>
-          <details name="tour">
-            <summary>Calculate as you write</summary>
-            <p>Type <code>10% off 200</code> in a <code>calc</code> block and see <code>180</code> beside it. Reuse results, add up costs and convert units without switching apps.</p>
-            <a href="https://tayler-id.github.io/margin-releases/#/calc">Try a calculation ↗</a>
-          </details>
-          <details name="tour">
-            <summary>Explore a database</summary>
-            <p>Turn a SQL schema into a diagram. Run a query against SQLite, PostgreSQL or MySQL and insert the results as a Markdown table. Connections start read-only.</p>
-            <a href="https://tayler-id.github.io/margin-releases/#/databases">Connect a database ↗</a>
-          </details>
+        <div class="explain">
+          <p class="eyebrow">Try a live note</p>
+          <h2 id="tour-title">A tide chart in<br><em>a text file.</em></h2>
+          <p>Drag across the chart to pick a time. Choose <strong>Source</strong> to see the Markdown, HTML and JavaScript behind it.</p>
+          <p>Save the file in your notes folder and open it in Margin. The chart works offline, right inside your note.</p>
+          <a class="under" href="https://tayler-id.github.io/margin-releases/#/html-blocks">Build your own HTML block ↗</a>
         </div>
-        <figure>
-          <img id="screen" alt="Margin showing a Markdown note with an illustration of the harbour" src="./site/notes.png" width="1520" height="1144" loading="lazy">
-          <figcaption>Margin for Mac <span>·</span> Sample notebooks</figcaption>
-        </figure>
       </div>
-      <div class="more">
+      <div class="more" id="features">
         <div><h3>Run a code block</h3><p>Run Python, JavaScript, shell or Swift inside a note. Read the output just below the code.</p><a href="https://tayler-id.github.io/margin-releases/#/code-blocks">Code blocks ↗</a></div>
         <div><h3>Ask your notes</h3><p>Choose a local or hosted model. Ask a question across notes and PDFs, then follow each quote back to its source.</p><a href="https://tayler-id.github.io/margin-releases/#/ai-across-notes">Optional AI tools ↗</a></div>
         <div><h3>Keep your files</h3><p>Work offline without an account. Recover earlier text from snapshots, or encrypt notes you want to lock.</p><a href="https://tayler-id.github.io/margin-releases/#/privacy">Privacy and network use ↗</a></div>
@@ -114,7 +150,7 @@
           <h3>With Homebrew</h3>
           <p>Copy both lines into Terminal.</p>
           <div class="command">
-            <pre id="brew">brew install --cask tayler-id/margin/margin
+            <pre id="brew">brew install --cask <span>tayler-id/margin/margin</span>
 open -a Margin</pre>
             <button type="button" id="copy" hidden>Copy</button>
           </div>

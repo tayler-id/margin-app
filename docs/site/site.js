@@ -56,14 +56,66 @@ const shots = [
   ["budget", "Travel costs and subtotals beside each line of a budget"],
   ["schema", "A SQL diagram connecting customers and orders"],
 ];
-const screen = document.querySelector("#screen");
-const topics = document.querySelectorAll(".topics details");
-topics.forEach((topic, index) => {
-  topic.addEventListener("toggle", () => {
-    if (!topic.open) return;
-    for (const other of topics) if (other !== topic) other.open = false;
-    const [name, alt] = shots[index];
-    screen.src = "./site/" + name + ".png";
-    screen.alt = alt;
+const gallery = document.querySelector("#tour");
+const enlarge = document.querySelector("#enlarge");
+const original = document.querySelector("#original");
+const views = document.querySelectorAll(".views button");
+const topics = document.querySelectorAll(".topics > div");
+let current = 0;
+
+function selectShot(index) {
+  current = (index + shots.length) % shots.length;
+  const [name, description] = shots[current];
+  const url = "./site/" + name + ".png";
+  for (const image of [enlarge.querySelector("img"), original.querySelector("img")]) {
+    image.src = url;
+    image.alt = description;
+  }
+  original.href = enlarge.href = url;
+  views.forEach((view, i) => view.setAttribute("aria-pressed", String(i === current)));
+  topics.forEach((topic, i) => { topic.hidden = i !== current; });
+  gallery.querySelector("#position").textContent = (current + 1) + " / " + shots.length;
+}
+
+selectShot(0);
+document.querySelector(".views").hidden = false;
+views.forEach((view, i) => view.addEventListener("click", () => selectShot(i)));
+enlarge.addEventListener("click", event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || !gallery.showModal) return;
+  event.preventDefault();
+  gallery.showModal();
+});
+gallery.querySelector("#previous").addEventListener("click", () => selectShot(current - 1));
+gallery.querySelector("#next").addEventListener("click", () => selectShot(current + 1));
+gallery.querySelector("#close").addEventListener("click", () => gallery.close());
+gallery.addEventListener("click", event => {
+  if (event.target === gallery) gallery.close();
+});
+gallery.addEventListener("keydown", event => {
+  if (event.altKey || event.metaKey || event.ctrlKey) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    selectShot(current + (event.key === "ArrowLeft" ? -1 : 1));
+  }
+});
+
+const watch = document.querySelector("#watch");
+const movie = document.querySelector("#movie");
+const video = movie.querySelector("video");
+watch.addEventListener("click", event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || !movie.showModal) return;
+  event.preventDefault();
+  movie.showModal();
+  if (!video.src) video.src = watch.href;
+  video.play().catch(() => {
+    // Keep native controls available if the browser requires another tap to play.
+    if (video.error && movie.open) location.assign(watch.href);
   });
+});
+movie.addEventListener("click", event => {
+  if (event.target === movie) movie.close();
+});
+movie.addEventListener("close", () => {
+  video.pause();
+  video.currentTime = 0;
 });

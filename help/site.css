@@ -1,0 +1,80 @@
+/* Only the public guide has project navigation. Search stays pinned as the reader scrolls. */
+.project-links {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: 12px 24px 12px 28px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 14px;
+  font-weight: 530;
+}
+.project-links a {
+  text-decoration: none;
+  white-space: nowrap;
+}
+.project-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.project-home {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -.045em;
+}
+.project-download {
+  padding: 8px 16px;
+  background: #202a29;
+  color: white;
+  border-radius: 9px;
+}
+@media (prefers-color-scheme: light) {
+  .project-links { background: #faf9f5; color: #202a29; }
+}
+@media (prefers-color-scheme: dark) {
+  .project-links { background: Canvas; }
+  .project-download { background: #faf9f5; color: #202a29; }
+}
+@media (max-width: 560px) {
+  .project-links { gap: 14px; padding: 11px 16px; font-size: 13px; }
+  .project-download { padding: 8px 11px; }
+  .project-home { font-size: 18px; gap: 6px; }
+  .project-home img { width: 24px; height: 24px; }
+}
+@media (max-width: 370px) {
+  .project-links { gap: 11px; padding: 9px 11px; font-size: 12px; }
+  .project-links span { display: none; }
+}
+@media print {
+  .project-links { display: none; }
+}
+
+/* Reserve space for the menu and its fixed drawer below both mobile rows. */
+@media screen and (max-width: 879px) {
+  :root { --project-height: 60px; scroll-padding-top: calc(var(--project-height) + var(--help-bar) + 24px); }
+  .project-links { position: sticky; top: 0; z-index: 11; box-sizing: border-box; height: var(--project-height); }
+  .help-bar { top: var(--project-height); }
+  .help-nav { top: calc(var(--project-height) + var(--help-bar)); }
+}
+@media screen and (max-width: 420px) {
+  .help-title { display: none; }
+}
+@media screen and (min-width: 880px) {
+  :root { --help-bar: 68px; }
+  .project-links {
+    position: fixed;
+    inset: 0 0 auto;
+    box-sizing: border-box;
+    height: var(--help-bar);
+    z-index: 11;
+    background: transparent;
+    border: 0;
+    pointer-events: none;
+  }
+  .project-links a { pointer-events: auto; }
+  .help-bar { padding-inline: 157px 304px; }
+  .help-title { padding-left: 20px; border-left: 1px solid var(--hairline); }
+}
