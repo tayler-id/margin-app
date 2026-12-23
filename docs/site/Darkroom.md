@@ -14,23 +14,23 @@
   body {
     margin: 0;
     padding: 5vw 0 7vw;
-    background: #ffca20;
-    color: #10233c;
+    background: #141414;
+    color: white;
     text-align: center;
     font-family: system-ui;
   }
   output {
     display: block;
-    font-size: 30vw;
-    font-weight: 650;
-    letter-spacing: -.025em;
+    font-size: 28vw;
+    font-weight: 600;
+    color: #e1f82c;
     line-height: 1.18;
     font-variant-numeric: tabular-nums;
   }
   button {
     font: 550 max(16px, 4.5vw) system-ui;
     color: inherit;
-    background: #fff3ce;
+    background: transparent;
     border: none;
     clip-path: shape(from 0 14px,
       curve to 14px 0 with 0 2px / 2px 0,
@@ -45,8 +45,8 @@
     margin: 3vw 1vw 0;
     cursor: pointer;
   }
-  #start { color: white; background: #154eb8; }
-  button:focus-visible { clip-path: none; outline: 3px solid #10233c; outline-offset: 2px; }
+  #start { color: #141414; background: white; }
+  button:focus-visible { clip-path: none; outline: 3px solid white; outline-offset: 2px; }
   button:active { transform: scale(.96); }
 </style>
 

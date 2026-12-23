@@ -14,9 +14,10 @@
   <meta property="og:url" content="https://tayler-id.github.io/margin-app/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./site/mark.svg">
-  <link rel="stylesheet" href="./site/site.css?v=24">
+  <link rel="preload" href="./site/anton-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./site/site.css?v=25">
   <noscript><style>.languages,.tools{display:none}</style></noscript>
-  <script type="module" src="./site/site.js?v=24"></script>
+  <script type="module" src="./site/site.js?v=25"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -43,9 +44,10 @@
 
   <main id="main">
     <section class="intro wrap" aria-labelledby="title">
+      <h1 id="title">Think outside the <span>margins.</span></h1>
       <div class="opening">
-        <h1 id="title">Notes that<br> run code.</h1>
-        <p class="lead">Open a Markdown note from your Mac menu bar. Run <a href="#sql">SQL against a database</a>, <a href="#math">calculate a quote</a> or build a timer with <a href="#html">HTML and JavaScript</a> right in the note.</p>
+        <p class="opener">Notes that run code.</p>
+        <p class="lead">Open a note from your Mac menu bar. Run <a href="#sql">SQL</a> inside Markdown, <a href="#math">calculate a quote</a> or build a timer with <a href="#html">HTML and JavaScript</a>.</p>
         <div class="actions">
           <a class="primary" href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">
             <svg width="18" height="20" viewBox="0 0 20 23" fill="currentColor" aria-hidden="true"><path d="M16 12c0-2.3 1.8-3.8 2.4-4.2C17 5.7 15 5.4 14.2 5.4c-1.8-.2-3.4 1.1-4.3 1.1S7.6 5.4 6.1 5.5C4 5.5 2 6.7 1 8.6c-2.1 3.9-.5 9.2 1.5 12 1 1.3 1.9 2.4 3.4 2.3 1.3-.1 1.9-.9 3.7-.9 1.7 0 2.2.9 3.7.9 1.6 0 2.5-1.3 3.4-2.5 1.1-1.5 1.7-3.1 1.9-3.7-.1-.1-2.6-1.1-2.6-4.7ZM13.2 3.8C14 2.8 14.6 1.4 14.5 0c-1.3 0-2.7.8-3.6 1.8-.8.9-1.4 2.3-1.3 3.6 1.4.1 2.8-.6 3.6-1.6Z"/></svg>
@@ -61,8 +63,8 @@
         <p class="meta">Free and open source for macOS 26 and later.</p>
       </div>
       <figure class="recording" id="plot">
-        <a class="film" href="./site/tour.mp4?v=24" aria-label="Watch the darkroom timer in Margin">
-          <video muted playsinline preload="auto" width="1920" height="1080" src="./site/tour.mp4?v=24#t=0.001" aria-describedby="timer-description"></video>
+        <a class="film" href="./site/tour.mp4?v=25" aria-label="Watch the darkroom timer in Margin">
+          <video muted playsinline preload="auto" width="1920" height="1080" src="./site/tour.mp4?v=25#t=0.001" aria-describedby="timer-description"></video>
         </a>
         <figcaption>
           <button type="button" hidden data-title="darkroom recording">Play</button>
@@ -77,8 +79,8 @@
       <div>
         <h2 id="math-title">Math in Markdown</h2>
         <p>Type <code>```calc</code> on its own line to start a calculation. Give a number a name and reuse it below. Margin writes each answer beside the line and keeps the file plain text.</p>
-        <p>Change the print count to 30. The total goes from $324 to $405. The last line uses <code>prev</code> to take 10% off the subtotal. Try <code>8 inches in cm</code> or <code>today + 3 days</code> on the last line.</p>
-        <p>Use a <a href="https://tayler-id.github.io/margin-releases/#/preview/write-math">LaTeX math block</a> to typeset a formula. The <a href="https://tayler-id.github.io/margin-releases/#/calc">math guide</a> covers totals, dates, units and currencies.</p>
+        <p>Edit the first line of the quote. Change 24 to 30 and the total goes from $324 to $405. The last line uses <code>prev</code> to take 10% off the subtotal.</p>
+        <p>Try <code>8 inches in cm</code> or <code>today + 3 days</code> on the last line. See the <a href="https://tayler-id.github.io/margin-releases/#/calc">math guide</a> for more calculations, or use a <a href="https://tayler-id.github.io/margin-releases/#/preview/write-math">LaTeX math block</a> to typeset a formula.</p>
         <a class="file" href="./site/Math.md" download>Download Math.md</a>
       </div>
       <div class="quote" role="group" aria-labelledby="quote-title">

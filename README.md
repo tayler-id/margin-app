@@ -124,7 +124,7 @@ Margin uses [Emmet](web/src/emmet/expand.ts) in `html` and `css` blocks. Type an
 
 ## Put live HTML in a note
 
-[Watch a five-second timer run in a note](https://tayler-id.github.io/margin-app/site/tour.mp4?v=24). [Download Darkroom.md](https://tayler-id.github.io/margin-app/site/Darkroom.md), open it in Margin and press **⌘2** for split view. Click **Start** in the preview. The [JavaScript in the note](docs/site/Darkroom.md?plain=1#L54) updates the timer on each animation frame. When it reaches zero, check off the exposure. Margin writes `[x]` back to the Markdown.
+[Watch a five-second timer run in a note](https://tayler-id.github.io/margin-app/site/tour.mp4?v=25). [Download Darkroom.md](https://tayler-id.github.io/margin-app/site/Darkroom.md), open it in Margin and press **⌘2** for split view. Click **Start** in the preview. The [JavaScript in the note](docs/site/Darkroom.md?plain=1#L54) updates the timer on each animation frame. When it reaches zero, check off the exposure. Margin writes `[x]` back to the Markdown.
 
 [Try the order calculator](https://tayler-id.github.io/margin-app/#preview). Change the number of copies, then choose **Source** to see the Markdown behind the total. [Download the same note](https://tayler-id.github.io/margin-app/site/Order-total.md) to use it offline.
 
