@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Margin for Mac | Markdown in your menu bar</title>
-  <meta name="description" content="Open a folder of Markdown notes from any Mac app. Try SQL schema shortcuts and Emmet for HTML and CSS. Free and open source for macOS 26 or later.">
+  <meta name="description" content="Try live HTML in a Markdown note. Explore inline HTML, SQL autocomplete, Emmet and database queries from your Mac menu bar. Free and open source for macOS 26 or later.">
   <link rel="canonical" href="https://tayler-id.github.io/margin-app/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Margin for Mac | Markdown in your menu bar">
@@ -15,155 +15,190 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./site/mark.svg">
   <link rel="stylesheet" href="./site/site.css">
-  <noscript><style>.sidebar,.tools,.mobile-sample{display:none}.workspace{display:block}.editor>noscript p{padding:16px}</style></noscript>
+  <noscript><style>.languages,.tools{display:none}</style></noscript>
   <script type="module" src="./site/site.js"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="sheets" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
-    <symbol id="redo" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
-    <symbol id="db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></symbol>
-    <symbol id="tags" viewBox="0 0 24 24"><path d="m7 6-5 6 5 6M17 6l5 6-5 6M14 3l-4 18"/></symbol>
-    <symbol id="braces" viewBox="0 0 24 24"><path d="M9 3Q6 3 6 6v3q0 3-3 3 3 0 3 3v3q0 3 3 3M15 3q3 0 3 3v3q0 3 3 3-3 0-3 3v3q0 3-3 3"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z" fill="currentColor" stroke="none"/></symbol>
   </svg>
   <a class="skip" href="#main">Skip to content</a>
   <header class="mast wrap">
     <a class="brand" href="./"><img src="./site/mark.svg" width="36" height="36" alt="">Margin</a>
     <nav aria-label="Main">
-      <a href="#features">Features</a>
-      <a href="https://tayler-id.github.io/margin-releases/">Guide</a>
+      <span class="topics">
+        <a href="#html">HTML</a>
+        <a href="#demo">Emmet</a>
+        <a href="#sql">SQL</a>
+        <a href="#features">Features</a>
+        <a href="https://tayler-id.github.io/margin-releases/">Guide</a>
+      </span>
       <a class="github" href="https://github.com/tayler-id/margin-app">
         <svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.08.55-.17.55-.38v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.21-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.09-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.17 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>GitHub
       </a>
     </nav>
   </header>
+
   <main id="main">
     <section class="intro wrap" aria-labelledby="title">
-      <h1 id="title">Markdown in your menu bar.</h1>
-      <p class="lead">Press <span aria-label="Control Option N" title="Control Option N"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>N</kbd></span> to open a note from any Mac app. Design SQL tables, expand HTML and CSS with Emmet, and run code in your Markdown files.</p>
-      <div class="actions">
-        <a class="primary" href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">
-          <svg width="18" height="20" viewBox="0 0 20 23" fill="currentColor" aria-hidden="true"><path d="M16 12c0-2.3 1.8-3.8 2.4-4.2C17 5.7 15 5.4 14.2 5.4c-1.8-.2-3.4 1.1-4.3 1.1S7.6 5.4 6.1 5.5C4 5.5 2 6.7 1 8.6c-2.1 3.9-.5 9.2 1.5 12 1 1.3 1.9 2.4 3.4 2.3 1.3-.1 1.9-.9 3.7-.9 1.7 0 2.2.9 3.7.9 1.6 0 2.5-1.3 3.4-2.5 1.1-1.5 1.7-3.1 1.9-3.7-.1-.1-2.6-1.1-2.6-4.7ZM13.2 3.8C14 2.8 14.6 1.4 14.5 0c-1.3 0-2.7.8-3.6 1.8-.8.9-1.4 2.3-1.3 3.6 1.4.1 2.8-.6 3.6-1.6Z"/></svg>
-          Download for Mac
-        </a>
+      <div class="opening">
+        <h1 id="title">Notes that<br> run code.</h1>
+        <p class="lead">Margin opens your Markdown notes from the Mac menu bar. Mix <a href="#html">inline HTML</a> with text, expand tags with <a href="#demo">Emmet</a> and write queries with <a href="#sql">SQL autocomplete</a>.</p>
+        <div class="actions">
+          <a class="primary" href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">
+            <svg width="18" height="20" viewBox="0 0 20 23" fill="currentColor" aria-hidden="true"><path d="M16 12c0-2.3 1.8-3.8 2.4-4.2C17 5.7 15 5.4 14.2 5.4c-1.8-.2-3.4 1.1-4.3 1.1S7.6 5.4 6.1 5.5C4 5.5 2 6.7 1 8.6c-2.1 3.9-.5 9.2 1.5 12 1 1.3 1.9 2.4 3.4 2.3 1.3-.1 1.9-.9 3.7-.9 1.7 0 2.2.9 3.7.9 1.6 0 2.5-1.3 3.4-2.5 1.1-1.5 1.7-3.1 1.9-3.7-.1-.1-2.6-1.1-2.6-4.7ZM13.2 3.8C14 2.8 14.6 1.4 14.5 0c-1.3 0-2.7.8-3.6 1.8-.8.9-1.4 2.3-1.3 3.6 1.4.1 2.8-.6 3.6-1.6Z"/></svg>
+            Download for Mac
+          </a>
+          <a id="watch" href="./site/tour.mp4"><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span><span>16-second </span>tour</span></a>
+        </div>
         <div class="brew">
           <code>brew install --cask tayler-id/margin/margin</code>
           <button id="copy" hidden aria-label="Copy Homebrew install and open commands" title="Copy Homebrew install and open commands"><svg class="icon" aria-hidden="true"><use href="#sheets"/></svg></button>
           <span class="feedback" role="status"></span>
         </div>
+        <p class="meta">Free and open source for macOS 26 and later.</p>
       </div>
-      <p class="meta">Free and open source &nbsp;·&nbsp; macOS 26+ &nbsp;·&nbsp; <a href="https://github.com/tayler-id/margin-releases/releases/latest">v0.1.11</a></p>
+      <figure id="plot">
+        <div class="paper">
+          <iframe sandbox="allow-scripts" title="Live HTML pen plotter. Drag Bend to redraw the loops." hidden></iframe>
+          <img src="./site/plotter.png" width="840" height="625" alt="A ribbon drawn with 96 loops from the HTML block in Plotter.md">
+          <pre hidden tabindex="0" aria-label="Markdown source for the plotter"></pre>
+        </div>
+        <figcaption>Live HTML in <a download href="./site/Plotter.md">Plotter.md</a><button id="plot-source" hidden>View source</button><a href="./site/plotter-split.jpg" id="see-app">See in Margin</a></figcaption>
+      </figure>
     </section>
 
-    <section class="editor wrap" id="demo" aria-label="Interactive demo of Margin abbreviations">
-      <div class="titlebar">
-        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
-        <strong>Margin</strong>
-        <a id="watch" href="./site/tour.mp4"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Watch tour</a>
+    <section class="wrap spread" id="html" aria-labelledby="html-title">
+      <div>
+        <h2 id="html-title">HTML inside Markdown</h2>
+        <p>Use <a href="https://tayler-id.github.io/margin-releases/#/flavors/what-each-flavor-reads">inline HTML</a> in a sentence. The preview renders <code>H&lt;sub&gt;2&lt;/sub&gt;O</code> as H<sub>2</sub>O and <code>&lt;kbd&gt;Return&lt;/kbd&gt;</code> as <kbd>Return</kbd>.</p>
+        <p>Label a code block <code>html</code> to show the source. Change the label to <code>{=html}</code> and Margin <a href="https://tayler-id.github.io/margin-releases/#/html-blocks/what-a-block-can-do">runs the HTML, CSS and JavaScript</a> in isolation, right in the note.</p>
+        <p><a href="https://tayler-id.github.io/margin-releases/#/html-blocks/export-a-note-with-html-blocks">Export as HTML</a> and the controls still work offline. Anyone with a browser can use the calculator.</p>
+        <a class="file" href="./site/HTML.md" download>Download the HTML examples</a>
       </div>
-      <noscript><p>Enable JavaScript to edit these examples. You can also <a href="./site/Examples.md">download the sample note</a>.</p></noscript>
-      <div class="workspace">
-        <div class="sidebar" role="group" aria-label="Example notes">
-          <div class="folder">Example notes</div>
-          <button type="button" data-lang="sql" aria-pressed="true">
-            <svg class="icon" aria-hidden="true"><use href="#db"/></svg><span>SQL <span>schema</span></span><small>Users and email addresses</small>
-          </button>
-          <button type="button" data-lang="html" aria-pressed="false">
-            <svg class="icon" aria-hidden="true"><use href="#tags"/></svg><span>HTML <span>with Emmet</span></span><small>Build a list of three items</small>
-          </button>
-          <button type="button" data-lang="css" aria-pressed="false">
-            <svg class="icon" aria-hidden="true"><use href="#braces"/></svg><span>CSS <span>with Emmet</span></span><small>Set the margins</small>
-          </button>
-          <a class="get-note" download href="./site/Examples.md"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Get sample file</a>
+      <figure class="sample" id="preview">
+        <div class="sample-head"><strong>Order-total.md</strong><button id="toggle" hidden>Source</button></div>
+        <div class="calculator">
+          <iframe sandbox="allow-scripts" title="Interactive order total" hidden></iframe>
+          <p id="fallback">Open the note in Margin to change the quantity and see the order total.</p>
+          <pre id="source" hidden tabindex="0" aria-label="Calculator source"></pre>
         </div>
-        <div class="note">
-          <div class="note-top">
-            <h2 id="note-title">Users table</h2>
-            <button id="reset" hidden><svg class="icon" aria-hidden="true"><use href="#redo"/></svg>Reset</button>
+        <a download href="./site/Order-total.md">Download this note</a>
+      </figure>
+    </section>
+
+    <section class="wrap spread" id="demo" aria-labelledby="demo-title">
+      <div>
+        <h2 id="demo-title">SQL and Emmet shortcuts</h2>
+        <p>Type <code>table:users&gt;id:uuid.pk</code> in a SQL block and press <kbd>Tab</kbd>. Margin writes a <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line">table with a primary key</a>. Rename it and the constraint name changes too.</p>
+        <p>In HTML, <a href="https://tayler-id.github.io/margin-releases/#/code-blocks/expand-html-and-css-abbreviations">Emmet</a> expands <code>ul&gt;li*3</code> into three list items. Press <kbd>Tab</kbd> to move between them. In CSS, <code>m10</code> becomes <code>margin: 10px;</code></p>
+        <a class="get-note file" download href="./site/Examples.md">Download the shortcut examples</a>
+      </div>
+      <div class="editor">
+        <div class="note-top">
+          <div class="languages" role="group" aria-label="Abbreviations">
+            <button data-lang="sql" aria-pressed="true">SQL</button>
+            <button data-lang="html" aria-pressed="false">HTML</button>
+            <button data-lang="css" aria-pressed="false">CSS</button>
           </div>
-          <p id="hint">Change users to accounts, then press Tab to expand the SQL.</p>
-          <div id="compose">
-            <div class="entry">
-              <textarea rows="1" id="abbr" aria-label="Abbreviation" aria-describedby="hint" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" maxlength="2000" readonly>table:users&gt;id:uuid.pk+email:text.required.unique</textarea>
-              <button id="expand" hidden>Expand <kbd>Tab</kbd></button>
-            </div>
-            <div class="result">
-              <span id="language">SQL</span>
-              <pre id="expansion" aria-live="polite">CREATE TABLE users (
+          <button id="reset" hidden>Reset</button>
+        </div>
+        <noscript>Enable JavaScript to edit the examples.</noscript>
+        <p id="hint">Change users to accounts, then press Tab to expand the SQL.</p>
+        <div id="compose">
+          <div class="entry">
+            <textarea rows="1" id="abbr" aria-label="Abbreviation" aria-describedby="hint" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" maxlength="2000" readonly>table:users&gt;id:uuid.pk+email:text.required.unique</textarea>
+            <button id="expand" hidden>Expand <kbd>Tab</kbd></button>
+          </div>
+          <div class="result">
+            <span id="language">SQL</span>
+            <pre id="expansion" aria-live="polite">CREATE TABLE users (
   id uuid,
   email text NOT NULL,
   CONSTRAINT pk_users PRIMARY KEY (id),
   CONSTRAINT uq_users_email UNIQUE (email)
 );</pre>
-            </div>
           </div>
-          <div id="done" hidden>
-            <pre id="expanded" tabindex="0"></pre>
-            <button id="edit">Edit abbreviation</button>
-          </div>
-          <div class="tools">
-            <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line" id="reference">SQL shortcuts ↗</a>
-            <button id="copy-output" hidden><svg class="icon" aria-hidden="true"><use href="#sheets"/></svg>Copy code</button>
-            <span class="feedback" role="status"></span>
-          </div>
+        </div>
+        <div id="done" hidden>
+          <pre id="expanded" tabindex="0"></pre>
+          <button id="edit">Edit abbreviation</button>
+        </div>
+        <div class="tools">
+          <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line" id="reference">SQL shortcuts ↗</a>
+          <button id="copy-output" hidden><svg class="icon" aria-hidden="true"><use href="#sheets"/></svg>Copy code</button>
+          <span class="feedback" role="status"></span>
         </div>
       </div>
     </section>
-    <a class="mobile-sample" href="./site/Examples.md" download>Download the sample note</a>
 
-    <section id="features" class="wrap section" aria-labelledby="sql-title">
-      <h2 id="sql-title">Write SQL alongside your notes.</h2>
-      <div class="split">
-        <div class="copy">
-          <h3>SQL autocomplete across blocks</h3>
-          <p>Define a table in one <code>sql</code> block. Type <code>REFERENCES</code> in another and Margin suggests the table and its primary key. Click a table in the <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/see-the-diagram">relationship diagram</a> to jump to its definition.</p>
-          <h3>Catch mistakes before you run a query</h3>
-          <p><a href="https://tayler-id.github.io/margin-releases/#/schema-review">Review SQL</a> flags unindexed foreign keys and an <code>UPDATE</code> without a <code>WHERE</code>. Paste an <code>EXPLAIN</code> plan to see which steps cost the most.</p>
-          <h3>Query a database from a note</h3>
-          <p>Connect to <a href="https://tayler-id.github.io/margin-releases/#/databases">PostgreSQL, SQLite or MySQL</a>. Press <kbd>⇧⌘↩</kbd> to run a query. Insert the rows as a Markdown table or copy CSV. Connections start read-only.</p>
-        </div>
-        <figure>
-          <a id="enlarge" href="./site/query.png" aria-label="Enlarge Mac screenshot"><img id="screen" width="1520" height="1080" src="./site/query.png" loading="lazy" alt="SQL query results inside a Markdown note in Margin for Mac"></a>
-          <figcaption class="views" hidden>
-            <button aria-pressed="true">Results</button><button aria-pressed="false">Diagram</button><button aria-pressed="false">Review</button><button aria-pressed="false">Board</button><button aria-pressed="false">Math</button>
-          </figcaption>
-        </figure>
+    <section class="wrap spread" id="sql" aria-labelledby="sql-title">
+      <div>
+        <h2 id="sql-title">SQL autocomplete across blocks</h2>
+        <p>Define <code>users</code> in one SQL block. Type <code>REFERENCES</code> and a space in another. Margin <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/complete-names-types-and-options">suggests <code>users (id)</code></a> from the first block, even offline.</p>
+        <p>Click a table in the <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/see-the-diagram">relationship diagram</a> to jump to its definition. <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/rename-a-table-or-column-across-notes">Rename it across notes</a> and the word stays intact in prose and quoted strings.</p>
+        <p><a href="https://tayler-id.github.io/margin-releases/#/databases/run-a-query">Run a query</a> against PostgreSQL, MySQL or SQLite. Insert the rows as a Markdown table or copy CSV. Connections start read-only.</p>
       </div>
+      <figure>
+        <a id="enlarge" href="./site/query.png" aria-label="Enlarge Mac screenshot"><img id="screen" width="1520" height="1080" src="./site/query.png" loading="lazy" alt="SQL query results inside a Markdown note in Margin for Mac"></a>
+        <figcaption class="views" hidden>
+          <button aria-pressed="true">Results</button><button aria-pressed="false">Diagram</button><button aria-pressed="false">Review</button><button aria-pressed="false">Board</button><button aria-pressed="false">Math</button><button aria-pressed="false">HTML</button>
+        </figcaption>
+      </figure>
     </section>
 
-    <section class="wrap section split" id="preview" aria-labelledby="html-title">
-      <div class="sample">
-        <div class="sample-head"><strong>Order-total.md</strong><button id="toggle" hidden>Source</button></div>
-        <iframe sandbox="allow-scripts" title="Interactive order total" hidden></iframe>
-        <p id="fallback">Open the example in Margin to change the quantity and see the order total.</p>
-        <pre id="source" hidden tabindex="0"></pre>
-        <a download href="./site/Order-total.md">Download this note ↓</a>
+    <section class="wrap" id="features" aria-labelledby="features-title">
+      <h2 id="features-title">Inside Margin</h2>
+      <div class="index-group">
+        <h3>Database tools</h3>
+        <dl>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/schema-review/review-sql-inside-code">SQL review</a></dt><dd>Spot a <code>DELETE</code> without a <code>WHERE</code>, even inside a Python string.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/schema-review/review-a-pasted-query-plan">Query plans</a></dt><dd>Paste a PostgreSQL <code>EXPLAIN</code> plan to see which sorts spilled to disk.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/copy-a-schema-for-another-database">SQL translation</a></dt><dd>Convert a PostgreSQL schema to SQLite or MySQL. Comments explain what changed or couldn't transfer.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/databases/compare-a-note-with-the-database">Schema comparison</a></dt><dd>Compare your note to a live database. Select a missing index or mismatched column to find it in the note.</dd>
+        </dl>
       </div>
-      <div class="copy">
-        <h2 id="html-title">From shorthand to working HTML.</h2>
-        <p>Type <code>ul&gt;li*3</code> in an HTML block and press Tab. <a href="https://tayler-id.github.io/margin-releases/#/code-blocks/expand-html-and-css-abbreviations">Emmet</a> creates three list items. Tab moves between them. In CSS, <code>m10</code> becomes <code>margin: 10px;</code></p>
-        <p>A regular <code>html</code> block shows the code. Change the label to <code>{=html}</code> to run HTML, CSS and JavaScript in an <a href="https://tayler-id.github.io/margin-releases/#/html-blocks">isolated frame</a>. Try changing the quantity in this note, then open Source.</p>
+      <div class="index-group">
+        <h3>Project notes</h3>
+        <dl>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/links/link-to-code-in-a-repository">Linked code</a></dt><dd>Include lines from a repository in a note. Affected Docs finds the snippets that changed upstream.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/code-blocks/run-a-code-block">Code execution</a></dt><dd>Press <kbd>⇧⌘↩</kbd> in a Python, JavaScript, Swift or shell block. Results appear below it and stay out of the file.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/properties-and-bases/use-a-board">Project boards</a></dt><dd>Drag a card from Doing to Done. Margin updates the status inside the Markdown file.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/calc/work-with-percentages">Calculations</a></dt><dd>Type <code>10% off 200</code> in a <code>calc</code> block. Margin writes 180 beside it. Use that answer on the next line.</dd>
+        </dl>
+      </div>
+      <div class="index-group">
+        <h3>Capture and share</h3>
+        <dl>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/images/read-the-text-in-an-image-or-a-scanned-pdf">Text recognition</a></dt><dd>Turn a table in a scanned invoice into a Markdown table. Check the cells before inserting it.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/images/transcribe-a-recording">Transcription</a></dt><dd>Record a meeting and review the transcript with timestamps below the recording.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/safety/restore-a-section-from-a-snapshot">Section history</a></dt><dd>Restore yesterday's budget section and keep today's edits everywhere else.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/preview/present-a-note-as-slides">Presentations</a></dt><dd>Separate slides with <code>---</code> and start presenting at the slide under your cursor.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/export/export-a-tagged-pdf">Tagged PDFs</a></dt><dd>Export headings, tables and image descriptions that a screen reader can follow.</dd>
+        </dl>
+      </div>
+      <div class="index-group">
+        <h3>Search and AI</h3>
+        <dl>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/ai-across-notes/search-by-meaning">Search by meaning</a></dt><dd>Enable Find by meaning and try <code>? travel expenses</code>. Search runs on your Mac even with AI off.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/ai-across-notes/ask-about-your-notes">Cited answers</a></dt><dd>Ask a question across notes and PDFs. Follow each citation back to the original passage.</dd>
+          <dt><a href="https://tayler-id.github.io/margin-releases/#/agents/review-what-an-agent-proposes">Agent edits</a></dt><dd>Connect Claude Code or Codex over MCP. Accept or reject proposed edits before they reach your files.</dd>
+        </dl>
+        <p>AI starts off. Choose a local model or a provider such as Claude or OpenAI in <a href="https://tayler-id.github.io/margin-releases/#/ai">Settings</a>.</p>
       </div>
     </section>
-
-    <section class="wrap section everyday" aria-labelledby="files">
-      <h2 id="files">Bring a folder of <code>.md</code> files.</h2>
-      <div class="topics">
-        <div><h3>Find a note</h3><p>Search titles, text, headings or tags. Type <code>kind:todo</code> to find unfinished tasks. Connect notes with <code>[[wikilinks]]</code> and follow backlinks.</p><a href="https://tayler-id.github.io/margin-releases/#/find-and-create">Search syntax ↗</a></div>
-        <div><h3>Track a project</h3><p>Save a search as a board. Drag a task from Doing to Done to update its status in the file. Switch to a table to edit several notes at once.</p><a href="https://tayler-id.github.io/margin-releases/#/properties-and-bases">Boards and tables ↗</a></div>
-        <div><h3>Run code and calculations</h3><p>Run Python, JavaScript, shell or Swift and see the output below the block. In a <code>calc</code> block, type <code>10% off 200</code> and Margin writes <code>180</code> beside it.</p><a href="https://tayler-id.github.io/margin-releases/#/code-blocks">Running code ↗</a></div>
-        <div><h3>Ask about a folder</h3><p>Ask a question across notes and PDFs and follow citations to the original passages. AI is optional. Choose a local model or connect a provider such as Claude or OpenAI.</p><a href="https://tayler-id.github.io/margin-releases/#/ai-across-notes">Models and citations ↗</a></div>
-        <div><h3>Share a finished document</h3><p>Preview Markdown as you type. Check headings, links and image descriptions before exporting to HTML or a tagged PDF.</p><a href="https://tayler-id.github.io/margin-releases/#/export">Export options ↗</a></div>
-        <div><h3>Keep the originals</h3><p>Open local files or a folder in iCloud Drive. Restore an earlier version from a snapshot. Lock sensitive notes with a password or Touch ID.</p><a href="https://tayler-id.github.io/margin-releases/#/privacy">Files and privacy ↗</a></div>
+    <section class="wrap spread" id="install" aria-labelledby="install-title">
+      <div>
+        <h2 id="install-title">Install Margin</h2>
+        <p><a href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">Download the signed Mac app</a> or use Homebrew. <a href="https://github.com/tayler-id/margin-releases/releases/latest">Version 0.1.11</a> runs on Apple silicon and Intel with macOS 26 or later.</p>
       </div>
-    </section>
-    <section class="wrap section install" id="install" aria-labelledby="install-title">
-      <h2 id="install-title">Install Margin</h2>
-      <p>Use Homebrew or <a href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">download the signed Mac app</a> for Apple silicon and Intel. Requires macOS 26 or later.</p>
-      <pre id="brew">brew install --cask tayler-id/margin/margin
+      <div>
+        <pre id="brew">brew install --cask tayler-id/margin/margin
 open -a Margin</pre>
-      <p>Choose a folder, type a title and press <kbd>⌘Return</kbd> to create your first note. <a href="https://tayler-id.github.io/margin-releases/#/install">Installation guide ↗</a></p>
+        <p>Choose a folder. Type a title and press <kbd>⌘Return</kbd> to create a note. From any app, press <kbd>⌃⌥N</kbd> to open Margin again.</p>
+        <a href="https://tayler-id.github.io/margin-releases/#/install">Installation guide</a>
+      </div>
     </section>
   </main>
   <footer class="wrap">
