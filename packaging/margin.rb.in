@@ -5,7 +5,7 @@ cask "margin" do
   url "@RELEASES@/v#{version}/Margin-#{version}.zip"
   name "Margin"
   desc "Markdown notebook with local files and a menu bar shortcut"
-  homepage "https://tayler-id.github.io/margin-releases/"
+  homepage "https://tayler-id.github.io/margin-app/"
 
   auto_updates true
   depends_on macos: :tahoe
