@@ -57,6 +57,10 @@ look: ## Renders a note on the editor page headless into build/look/, no window 
 	mkdir -p build/look
 	cd web && LOOK_MODE=$(MODE) LOOK_CARET='$(CARET)' LOOK_COMMAND=$(COMMAND) LOOK_TYPE='$(TYPE)' LOOK_WAIT='$(WAIT)' LOOK_ROWS=$(if $(ROWS),$(abspath $(ROWS))) LOOK_HIDE=$(HIDE) LOOK_WITHOUT=$(WITHOUTMARKS) LOOK_NAME=$(or $(NAME),look) LOOK_NOTE=$(abspath $(or $(NOTE),tools/shot-notes/Showcase.md)) LOOK_APPEARANCE=$(or $(APPEARANCE),light) LOOK_WIDTH=$(or $(WIDTH),512) LOOK_HEIGHT=$(or $(HEIGHT),900) LOOK_OUT=$(abspath build/look) npx playwright test --config=playwright.look.config.ts e2e/page.look.ts
 
+.PHONY: site-expand
+site-expand: ## Build and test the website demo of SQL shorthand and Emmet
+	cd web && node demo/build.mjs && node --test demo/expand.test.mjs
+
 help-site: ## Writes Margin Help as a static site into build/help-site/ for GitHub Pages, help.html as index.html with only the assets it loads
 	$(MAKE) --no-print-directory web
 	python3 tools/help-site.py App/Resources/Web build/help-site packaging/appcast.xml
