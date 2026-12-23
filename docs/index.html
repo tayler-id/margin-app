@@ -14,9 +14,9 @@
   <meta property="og:url" content="https://tayler-id.github.io/margin-app/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./site/mark.svg">
-  <link rel="stylesheet" href="./site/site.css">
+  <link rel="stylesheet" href="./site/site.css?v=23">
   <noscript><style>.languages,.tools{display:none}</style></noscript>
-  <script type="module" src="./site/site.js"></script>
+  <script type="module" src="./site/site.js?v=23"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -44,13 +44,13 @@
     <section class="intro wrap" aria-labelledby="title">
       <div class="opening">
         <h1 id="title">Notes that<br> run code.</h1>
-        <p class="lead">Margin opens your Markdown notes from the Mac menu bar. Mix <a href="#html">inline HTML</a> with text, expand tags with <a href="#demo">Emmet</a> and write queries with <a href="#sql">SQL autocomplete</a>.</p>
+        <p class="lead">Open a Markdown note from your Mac menu bar. Mix <a href="#html">inline HTML</a> with text, expand tags with <a href="#demo">Emmet</a> and write queries with <a href="#sql">SQL autocomplete</a>.</p>
         <div class="actions">
           <a class="primary" href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">
             <svg width="18" height="20" viewBox="0 0 20 23" fill="currentColor" aria-hidden="true"><path d="M16 12c0-2.3 1.8-3.8 2.4-4.2C17 5.7 15 5.4 14.2 5.4c-1.8-.2-3.4 1.1-4.3 1.1S7.6 5.4 6.1 5.5C4 5.5 2 6.7 1 8.6c-2.1 3.9-.5 9.2 1.5 12 1 1.3 1.9 2.4 3.4 2.3 1.3-.1 1.9-.9 3.7-.9 1.7 0 2.2.9 3.7.9 1.6 0 2.5-1.3 3.4-2.5 1.1-1.5 1.7-3.1 1.9-3.7-.1-.1-2.6-1.1-2.6-4.7ZM13.2 3.8C14 2.8 14.6 1.4 14.5 0c-1.3 0-2.7.8-3.6 1.8-.8.9-1.4 2.3-1.3 3.6 1.4.1 2.8-.6 3.6-1.6Z"/></svg>
             Download for Mac
           </a>
-          <a id="watch" href="./site/tour.mp4"><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span><span>16-second </span>tour</span></a>
+          <a id="watch" href="./site/tour.mp4?v=23"><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span><span>16-second </span>tour</span></a>
         </div>
         <div class="brew">
           <code>brew install --cask tayler-id/margin/margin</code>
@@ -59,13 +59,16 @@
         </div>
         <p class="meta">Free and open source for macOS 26 and later.</p>
       </div>
-      <figure id="plot">
-        <div class="paper">
-          <iframe sandbox="allow-scripts" title="Live HTML pen plotter. Drag Bend to redraw the loops." hidden></iframe>
-          <img src="./site/plotter.png" width="840" height="625" alt="A ribbon drawn with 96 loops from the HTML block in Plotter.md">
-          <pre hidden tabindex="0" aria-label="Markdown source for the plotter"></pre>
-        </div>
-        <figcaption>Live HTML in <a download href="./site/Plotter.md">Plotter.md</a><button id="plot-source" hidden>View source</button><a href="./site/plotter-split.jpg" id="see-app">See in Margin</a></figcaption>
+      <figure class="recording" id="plot">
+        <a class="film" href="./site/tour.mp4?v=23" aria-label="Watch the darkroom timer in Margin">
+          <video muted playsinline preload="auto" width="1920" height="1080" src="./site/tour.mp4?v=23#t=0.001" aria-describedby="timer-description"></video>
+        </a>
+        <figcaption>
+          <button type="button" hidden data-title="darkroom recording">Play</button>
+          <span class="duration"><span class="elapsed"></span>0:16</span>
+          <a download href="./site/Darkroom.md">Download Darkroom.md</a>
+        </figcaption>
+        <p class="sr-only" id="timer-description">In split view, typing a second Markdown task adds a checkbox in the preview. The writer runs a five-second HTML timer, then checks the task in the preview. Margin adds an x to the Markdown.</p>
       </figure>
     </section>
 
@@ -140,11 +143,16 @@
         <p>Click a table in the <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/see-the-diagram">relationship diagram</a> to jump to its definition. <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/rename-a-table-or-column-across-notes">Rename it across notes</a> and the word stays intact in prose and quoted strings.</p>
         <p><a href="https://tayler-id.github.io/margin-releases/#/databases/run-a-query">Run a query</a> against PostgreSQL, MySQL or SQLite. Insert the rows as a Markdown table or copy CSV. Connections start read-only.</p>
       </div>
-      <figure>
-        <a id="enlarge" href="./site/query.png" aria-label="Enlarge Mac screenshot"><img id="screen" width="1520" height="1080" src="./site/query.png" loading="lazy" alt="SQL query results inside a Markdown note in Margin for Mac"></a>
-        <figcaption class="views" hidden>
-          <button aria-pressed="true">Results</button><button aria-pressed="false">Diagram</button><button aria-pressed="false">Review</button><button aria-pressed="false">Board</button><button aria-pressed="false">Math</button><button aria-pressed="false">HTML</button>
+      <figure class="recording">
+        <a class="film" href="./site/sql.mp4" aria-label="Watch SQL autocomplete in Margin">
+          <video muted playsinline preload="metadata" width="1920" height="1440" src="./site/sql.mp4#t=0.001" aria-describedby="query-description"></video>
+        </a>
+        <figcaption>
+          <button type="button" hidden data-title="SQL recording">Play</button>
+          <span class="duration"><span class="elapsed"></span>0:12</span>
+          <a class="watch-sql" href="./site/sql.mp4">Watch SQL autocomplete</a>
         </figcaption>
+        <p class="sr-only" id="query-description">Tab expands the users table. In the orders table, the writer accepts the REFERENCES completion, types a space and selects users (id) from Margin's suggestions.</p>
       </figure>
     </section>
 
@@ -210,21 +218,9 @@ open -a Margin</pre>
       <a href="https://github.com/tayler-id/margin-app/blob/main/LICENSE">MIT license</a>
     </nav>
   </footer>
-  <dialog id="movie" aria-label="Video tour of Margin">
-    <form method="dialog" class="viewer-bar"><span>Margin for Mac · 16 seconds</span><button aria-label="Close">×</button></form>
-    <video controls playsinline preload="none" aria-label="SQL and Emmet abbreviations in Margin"></video>
-  </dialog>
-  <dialog id="tour" aria-label="Margin screenshot gallery">
-    <div class="viewer">
-      <div class="viewer-bar">
-        <button id="previous" aria-label="Previous screenshot">←</button>
-        <span id="position"></span>
-        <button id="next" aria-label="Next screenshot">→</button>
-        <button id="close" aria-label="Close" autofocus>×</button>
-      </div>
-      <a id="original" href="./site/query.png" aria-label="Open full-resolution image"><img src="./site/query.png" alt="Query results"></a>
-      <p id="description" aria-live="polite"></p>
-    </div>
+  <dialog id="movie" aria-labelledby="film-title">
+    <form method="dialog" class="viewer-bar"><span id="film-title"></span><button aria-label="Close">×</button></form>
+    <video controls playsinline preload="none" aria-labelledby="film-title"></video>
   </dialog>
 </body>
 </html>
