@@ -125,6 +125,10 @@ Run `brew uninstall --cask margin` to remove the app. Your notes stay in their f
 
 ## Documentation and development
 
-[Documentation index](docs/README.md) · [Build and test](CONTRIBUTING.md) · [Report a bug](https://github.com/tayler-id/margin-app/issues/new/choose) · [Report a vulnerability](SECURITY.md) · [Third-party notices](THIRD_PARTY.md)
+[Documentation index](docs/README.md) · [Build and test](CONTRIBUTING.md) · [Report a bug](https://github.com/tayler-id/margin-app/issues/new/choose) · [Report a vulnerability](SECURITY.md)
 
 The Mac app uses Swift and AppKit. The editor runs CodeMirror in a WKWebView. The [build guide](CONTRIBUTING.md) covers the Mac app, iPhone simulator and local documentation site.
+
+## License
+
+Margin uses the [MIT License](LICENSE). See [Third-party notices](THIRD_PARTY.md) for the licenses of bundled software and data.
