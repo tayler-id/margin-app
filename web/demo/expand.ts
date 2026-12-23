@@ -1,3 +1,5 @@
+import { evaluate } from "../src/calc/evaluate";
+import rates from "../src/calc/rates.json";
 import { emmetIn, emmetLanguage, emmetParts } from "../src/emmet/expand";
 import { longestAbbrev, previewAbbrev } from "../src/schema/abbrev";
 import { defaultSchemaConfig } from "../src/schema/config";
@@ -31,4 +33,9 @@ export function expand(language: string, input: string): { text: string } | { er
   if (!parts?.length) return { error: "Enter one complete Emmet abbreviation." };
   const values = { TITLE: "", DATE: "", TIME: "", CLIPBOARD: "" };
   return { text: expandSnippet(parts, values).text };
+}
+
+export function calculate(lines: readonly string[]): string[] {
+  const answers = evaluate(lines, [{ from: 0, to: lines.length, kind: "fence" }], { locale: "en_US", format: { notation: true }, rates });
+  return answers.map((result) => (result.kind === "none" ? "" : result.shown));
 }

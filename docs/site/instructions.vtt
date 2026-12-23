@@ -1,0 +1,79 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.000
+On macOS 26 or later, paste both Homebrew commands into Terminal.
+
+00:00:06.000 --> 00:00:10.000
+The first command installs Margin. The second opens it.
+
+00:00:10.000 --> 00:00:15.000
+Choose a notes folder or use the suggested Documents/Margin folder.
+
+00:00:15.000 --> 00:00:21.000
+In the search field, type Print sale and press ⌘Return to create a note.
+
+00:00:21.000 --> 00:00:26.000
+Press ⌘2 for split view. Start a heading with # and a space.
+
+00:00:26.000 --> 00:00:31.000
+Type - [ ] and a task. The preview gives you a checkbox.
+
+00:00:31.000 --> 00:00:35.000
+Check it in the preview. Margin writes [x] into the Markdown.
+
+00:00:35.000 --> 00:00:40.000
+Start a calc block with three backticks and the word calc.
+
+00:00:40.000 --> 00:00:46.000
+Set the print count and the price. Margin calculates each line.
+
+00:00:46.000 --> 00:00:51.000
+Multiply the two variables. Use prev for the previous answer.
+
+00:00:51.000 --> 00:00:55.000
+The gallery gets 10% off. The quote comes to $324.
+
+00:00:55.000 --> 00:01:01.000
+An html block shows source code. Try an Emmet abbreviation here.
+
+00:01:01.000 --> 00:01:06.000
+Press Tab to turn button{Reserve} into a button tag.
+
+00:01:06.000 --> 00:01:11.000
+Paste in a style and a click handler. The preview still shows code.
+
+00:01:11.000 --> 00:01:16.000
+Change html to {=html}. The note now runs the block in isolation.
+
+00:01:16.000 --> 00:01:21.000
+Click Reserve. The JavaScript changes the button text.
+
+00:01:21.000 --> 00:01:28.000
+Open a sql block with three backticks. Describe the orders table.
+
+00:01:28.000 --> 00:01:34.000
+Tab expands Margin's SQL shorthand. The schema stays in the note.
+
+00:01:34.000 --> 00:01:39.000
+Open Settings → Databases → Add Connection. Choose SQLite.
+
+00:01:39.000 --> 00:01:44.000
+Select shop.sqlite, name it shop, click Test, then Save.
+
+00:01:44.000 --> 00:01:50.000
+Add connection: shop between two lines of three dashes at the top.
+
+00:01:50.000 --> 00:01:56.000
+Write a SELECT in a second sql block. Opening the note runs nothing.
+
+00:01:56.000 --> 00:02:01.000
+Press ⇧⌘Return inside the query to read the three orders.
+
+00:02:01.000 --> 00:02:06.000
+Choose Insert as Table to save those rows as Markdown.
+
+00:02:06.000 --> 00:02:11.000
+Press ⌘3 to read the note. Margin saves the .md file as you type.
+
+00:02:11.000 --> 00:02:16.000
+To reopen it, press ⌃⌥N, then ⌘L and search for Print sale.

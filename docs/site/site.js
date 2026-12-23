@@ -1,4 +1,4 @@
-import { expand } from "./expand.js";
+import { calculate, expand } from "./expand.js?v=24";
 
 const byId = id => document.getElementById(id);
 const emmetGuide = "code-blocks/expand-html-and-css-abbreviations";
@@ -21,7 +21,7 @@ const examples = {
 };
 const tabs = document.querySelectorAll("[data-lang]");
 const input = byId("abbr");
-const output = byId("expansion");
+const submit = byId("expand");
 const expanded = byId("expanded");
 const drafts = new Map();
 let language = "sql";
@@ -45,14 +45,11 @@ function renderCode(element, text) {
   }
 }
 
-function previewExpansion() {
+function validateInput() {
   sizeInput();
   const result = expand(language, input.value);
-  const failed = "error" in result;
-  byId("language").textContent = failed ? "Cannot expand yet" : language.toUpperCase();
-  byId("expand").disabled = failed;
-  byId("copy-output").disabled = failed;
-  renderCode(output, failed ? result.error : result.text);
+  submit.disabled = "error" in result;
+  byId("hint").textContent = result.error ?? examples[language].hint;
 }
 
 function selectExample(name) {
@@ -62,15 +59,16 @@ function selectExample(name) {
   byId("reference").href = "https://tayler-id.github.io/margin-releases/#/" + sample.link;
   byId("reference").textContent = sample.label;
   input.value = drafts.get(name) ?? sample.input;
-  byId("hint").textContent = sample.hint;
+  expanded.replaceChildren();
   byId("done").hidden = true;
   byId("compose").hidden = false;
-  previewExpansion();
+  validateInput();
 }
 
 function insertCode() {
-  if (byId("expand").disabled) return;
-  renderCode(expanded, output.textContent);
+  const result = expand(language, input.value);
+  if ("error" in result) return;
+  renderCode(expanded, result.text);
   byId("compose").hidden = true;
   byId("done").hidden = false;
   byId("hint").textContent = "Expanded " + language.toUpperCase() + ". Copy this code into your note.";
@@ -78,22 +76,19 @@ function insertCode() {
 }
 
 for (const button of tabs) button.addEventListener("click", () => selectExample(button.dataset.lang));
-for (const link of document.querySelectorAll('a[href="#demo"]')) {
-  link.addEventListener("click", () => selectExample("html"));
-}
-byId("expand").hidden = false;
+submit.hidden = false;
 byId("reset").hidden = false;
 input.readOnly = false;
 input.addEventListener("input", () => {
   drafts.set(language, input.value);
-  previewExpansion();
+  validateInput();
 });
 input.addEventListener("keydown", event => {
-  if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || byId("expand").disabled) return;
+  if (event.key !== "Tab" || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || submit.disabled) return;
   event.preventDefault();
   insertCode();
 });
-byId("expand").addEventListener("click", insertCode);
+submit.addEventListener("click", insertCode);
 byId("edit").addEventListener("click", () => {
   selectExample(language);
   input.focus();
@@ -102,7 +97,7 @@ byId("reset").addEventListener("click", () => {
   drafts.delete(language);
   selectExample(language);
 });
-new ResizeObserver(sizeInput).observe(document.querySelector(".note-top"));
+new ResizeObserver(sizeInput).observe(document.querySelector(".editor .note-top"));
 selectExample(language);
 
 function enableCopy(button, target) {
@@ -125,7 +120,24 @@ function enableCopy(button, target) {
   });
 }
 enableCopy(byId("copy"), () => byId("brew"));
-enableCopy(byId("copy-output"), () => byId("done").hidden ? output : expanded);
+enableCopy(byId("copy-output"), () => expanded);
+
+const quantities = Array.from(document.querySelectorAll(".calculations input"));
+const answers = document.querySelectorAll(".calculations output");
+function recalculate() {
+  const values = calculate(quantities.map(field => field.value));
+  answers.forEach((answer, i) => { answer.value = values[i]; });
+}
+for (const field of quantities) {
+  field.readOnly = false;
+  field.addEventListener("input", recalculate);
+}
+byId("reset-math").hidden = false;
+byId("reset-math").addEventListener("click", () => {
+  for (const field of quantities) field.value = field.defaultValue;
+  recalculate();
+});
+recalculate();
 
 async function openCalculator() {
   const response = await fetch("./site/Order-total.md");
@@ -172,7 +184,7 @@ function openFilm(event) {
     if (player.error && movie.open) location.assign(link.href);
   });
 }
-document.querySelectorAll("#watch, .film, .watch-sql").forEach(link => link.addEventListener("click", openFilm));
+document.querySelectorAll(".film, .watch-sql").forEach(link => link.addEventListener("click", openFilm));
 movie.addEventListener("click", event => {
   if (event.target === movie) movie.close();
 });

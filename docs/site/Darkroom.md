@@ -15,7 +15,7 @@
     margin: 0;
     padding: 5vw 0 7vw;
     background: #ffca20;
-    color: #19160f;
+    color: #10233c;
     text-align: center;
     font-family: system-ui;
   }
@@ -30,15 +30,23 @@
   button {
     font: 550 max(16px, 4.5vw) system-ui;
     color: inherit;
-    background: #ffe390;
+    background: #fff3ce;
     border: none;
-    border-radius: 6em;
+    clip-path: shape(from 0 14px,
+      curve to 14px 0 with 0 2px / 2px 0,
+      hline to calc(100% - 14px),
+      curve to 100% 14px with calc(100% - 2px) 0 / 100% 2px,
+      vline to calc(100% - 14px),
+      curve to calc(100% - 14px) 100% with 100% calc(100% - 2px) / calc(100% - 2px) 100%,
+      hline to 14px,
+      curve to 0 calc(100% - 14px) with 2px 100% / 0 calc(100% - 2px), close);
     width: 34%;
     padding: .6em 0;
     margin: 3vw 1vw 0;
     cursor: pointer;
   }
-  #start { color: white; background: #19160f; }
+  #start { color: white; background: #154eb8; }
+  button:focus-visible { clip-path: none; outline: 3px solid #10233c; outline-offset: 2px; }
   button:active { transform: scale(.96); }
 </style>
 

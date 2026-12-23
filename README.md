@@ -1,11 +1,9 @@
-<p align="center">
-  <a href="https://tayler-id.github.io/margin-app/"><img src="docs/site/banner.jpg" width="100%" alt="Margin for Mac previews a SQL table and index as you type an abbreviation."></a>
-</p>
+<h1 align="center">Margin for Mac</h1>
 
 <p align="center">
   <strong><a href="https://tayler-id.github.io/margin-app/">Website</a></strong> ·
   <a href="https://github.com/tayler-id/margin-releases/releases/download/v0.1.11/Margin-0.1.11.zip">Download for Mac</a> ·
-  <a href="https://tayler-id.github.io/margin-app/site/tour.mp4?v=23">16-second tour</a> ·
+  <a href="https://tayler-id.github.io/margin-app/tour.html">Full tour (2:16)</a> ·
   <a href="https://tayler-id.github.io/margin-app/#demo">Live demo</a> ·
   <a href="https://tayler-id.github.io/margin-releases/">User guide</a> ·
   <a href="#features">Features</a>
@@ -13,7 +11,7 @@
 
 **Margin is a free, open-source Markdown notebook in your Mac's menu bar.** Press <kbd>Control</kbd> <kbd>Option</kbd> <kbd>N</kbd> from any app. Type a few words to find a note or press <kbd>⌘Return</kbd> to create one.
 
-Open your existing Markdown folder. [Put live HTML in a note](#put-live-html-in-a-note), [design SQL tables](#sql-autocomplete-and-one-line-tables), [expand HTML and CSS with Emmet](#emmet-for-html-and-css) or [run a code block](#math-and-code). You can work offline without an account.
+Open your existing folder of `.md` files. [Run SQL inside Markdown](#run-sql-inside-markdown), [calculate a quote](#calculate-a-quote), [expand HTML and CSS with Emmet](#emmet-for-html-and-css) or [build a timer with JavaScript](#put-live-html-in-a-note). You can work offline without an account.
 
 ## Install
 
@@ -37,6 +35,49 @@ open -a Margin
 4. Close the window with **⌘W**. Press **Control-Option-N**, then **⌘L** and search for `kind:todo`. Your grocery list appears alongside other notes with unfinished tasks.
 
 </details>
+
+## Try a print order
+
+[Watch the nine chapters or follow the written steps](https://tayler-id.github.io/margin-app/tour.html). Start with a checklist, price 24 prints, make a working button and bring the order quantities back from SQLite. [Download the finished note](https://tayler-id.github.io/margin-app/site/Print-sale.md) to follow along in split view with **⌘2**.
+
+### Run SQL inside Markdown
+
+Download [shop.sqlite](https://tayler-id.github.io/margin-app/site/shop.sqlite). In **Settings → Databases → Add Connection**, select SQLite, choose that file and name the connection `shop`. Leave writes off, click **Test**, then **Save**.
+
+Paste this into an empty note. The first three lines tell Margin which saved connection to use. For PostgreSQL and MySQL, Margin keeps passwords in the Mac's Keychain.
+
+````markdown
+---
+connection: shop
+---
+
+```sql
+SELECT print, qty FROM orders;
+```
+````
+
+Click **Run** inside the `sql` block or press **⇧⌘Return**. Opening a file never runs its SQL. Choose **Insert as Table** to save these rows in your note or **Copy as CSV** to use them in a spreadsheet.
+
+| print | qty |
+| --- | ---: |
+| Cedar | 8 |
+| Dunes | 10 |
+| Orchard | 6 |
+
+### Calculate a quote
+
+Paste this block below the table. Margin shows the answers beside the expressions. Change `24` to `30` and the discounted total changes from **$324** to **$405**.
+
+````markdown
+```calc
+prints = 24
+price = $15
+prints * price
+10% off prev
+```
+````
+
+`prev` refers to the previous answer. Use `calc` for calculations and `math` for typesetting LaTeX. [Edit the quote in your browser](https://tayler-id.github.io/margin-app/#math) or [download Math.md](https://tayler-id.github.io/margin-app/site/Math.md) for unit conversions, costs, dates and the area formula.
 
 ## SQL autocomplete and one-line tables
 
@@ -69,7 +110,7 @@ The table name is selected after expansion. Type `accounts` and the constraint n
 
 ## Emmet for HTML and CSS
 
-In a fenced code block, type an abbreviation and press <kbd>Tab</kbd>. In HTML, Tab then moves between the empty fields. <kbd>Esc</kbd> stops and <kbd>⌘Z</kbd> restores the abbreviation.
+Margin uses [Emmet](web/src/emmet/expand.ts) in `html` and `css` blocks. Type an abbreviation and press <kbd>Tab</kbd>. In HTML, Tab then moves between the empty fields. <kbd>Esc</kbd> stops and <kbd>⌘Z</kbd> restores the abbreviation.
 
 | Block | Type | Result |
 | --- | --- | --- |
@@ -83,7 +124,7 @@ In a fenced code block, type an abbreviation and press <kbd>Tab</kbd>. In HTML, 
 
 ## Put live HTML in a note
 
-[Watch a five-second timer run in a note](https://tayler-id.github.io/margin-app/site/tour.mp4?v=23). [Download Darkroom.md](https://tayler-id.github.io/margin-app/site/Darkroom.md), open it in Margin and press **⌘2** for split view. Click **Start** in the preview. When the timer reaches zero, check off the exposure. Margin writes `[x]` back to the Markdown.
+[Watch a five-second timer run in a note](https://tayler-id.github.io/margin-app/site/tour.mp4?v=24). [Download Darkroom.md](https://tayler-id.github.io/margin-app/site/Darkroom.md), open it in Margin and press **⌘2** for split view. Click **Start** in the preview. The [JavaScript in the note](docs/site/Darkroom.md?plain=1#L54) updates the timer on each animation frame. When it reaches zero, check off the exposure. Margin writes `[x]` back to the Markdown.
 
 [Try the order calculator](https://tayler-id.github.io/margin-app/#preview). Change the number of copies, then choose **Source** to see the Markdown behind the total. [Download the same note](https://tayler-id.github.io/margin-app/site/Order-total.md) to use it offline.
 
@@ -126,10 +167,6 @@ Type `/` on a blank line and choose [**HTML block**](https://tayler-id.github.io
 - [Organize by properties](https://tayler-id.github.io/margin-releases/#/properties-and-bases). Edit tags and front matter, set a value across notes or rename a property. A `.base` file saves a search as a table or board. Edit cells or drag cards to update the underlying notes.
 - [Save a layout](https://tayler-id.github.io/margin-releases/#/tabs-and-layouts) with tabs, an open folder list and a read-only reference beside your draft. Use Back and Forward to retrace the notes you visited.
 
-<p align="center">
-  <img src="docs/site/board.png" width="640" alt="A project board grouped by status. Each card is a note in the folder.">
-</p>
-
 ### Write and edit
 
 - [Edit Markdown](https://tayler-id.github.io/margin-releases/#/editor) with syntax highlighting, multiple cursors and undo history for each note. Drag blocks, expand a selection, check spelling and see word counts and reading time. [Edit Without Marks](https://tayler-id.github.io/margin-releases/#/edit-without-marks) hides punctuation as you type and shows tables as grids.
@@ -156,20 +193,12 @@ Type `/` on a blank line and choose [**HTML block**](https://tayler-id.github.io
 - [Write code blocks](https://tayler-id.github.io/margin-releases/#/code-blocks) with language highlighting, indentation from `.editorconfig` and Emmet abbreviations for HTML and CSS. Copy just the code from the preview.
 - [Run Python, JavaScript, shell or Swift](https://tayler-id.github.io/margin-releases/#/code-blocks/run-a-code-block) and see the result below the block. Code can read local files, writes only in a temporary folder and has no network access. Generate tests for a block or format it with Prettier.
 
-<p align="center">
-  <img src="docs/site/budget.png" width="640" alt="A trip budget with totals and conversions beside each calculation.">
-</p>
-
 ### SQL and databases
 
 - [Design a schema](https://tayler-id.github.io/margin-releases/#/schema-blocks) in a `sql` block. Expand `table:users>id:uuid.pk` with Tab, complete names, inspect definitions and follow the diagram back to a table. Rename a column across notes or copy the schema as another SQL dialect, DBML or a data dictionary.
 - [Review queries](https://tayler-id.github.io/margin-releases/#/schema-review) for missing keys, unindexed foreign keys and writes without a `WHERE` clause. Paste an `EXPLAIN` plan to inspect row estimates and costly steps. Review a suggested fix before applying it.
 - [Connect to PostgreSQL, MySQL or SQLite](https://tayler-id.github.io/margin-releases/#/databases). Run SQL from a note, cancel a query, insert results as a table or copy CSV. Connections start read-only. Writes require permission and confirmation. Import a schema or compare the tables in a note with the database.
 - [Link to repository files](https://tayler-id.github.io/margin-releases/#/links/link-to-code-in-a-repository) and find snippets that changed upstream. Review SQL strings in code, inspect Prisma, Rails, Django and SQLAlchemy models, check MySQL schemas and [connect through SSH](https://tayler-id.github.io/margin-releases/#/databases/connect-through-an-ssh-host).
-
-<p align="center">
-  <img src="docs/site/schema.png" width="640" alt="Margin draws the link between an orders table and its customers from a SQL block.">
-</p>
 
 ### AI and automation
 
