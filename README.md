@@ -1,6 +1,6 @@
 <h1 align="center">Margin for Mac</h1>
 
-<p align="center"><strong>A free, open-source Markdown notebook in your Mac's menu bar.</strong></p>
+<p align="center"><strong>A free, open-source Markdown notebook in your Mac's menu bar.</strong><br>Needs macOS 26 or later.</p>
 
 <p align="center">
   <a href="https://marginformac.com/">Website</a> ·
@@ -17,7 +17,7 @@ Press <kbd>⌃⌥N</kbd> from any app. Type a few words to find a note, or press
 
 ## Install
 
-You need macOS 26 Tahoe or later, on Apple silicon or Intel.
+You need macOS 26 Tahoe or later, on Apple silicon or Intel. To see your version, choose Apple menu > About This Mac. To upgrade, open System Settings > General > Software Update.
 
 ```sh
 brew install --cask tayler-id/margin/margin
