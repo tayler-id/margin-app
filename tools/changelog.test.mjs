@@ -18,7 +18,7 @@ test("the guide's What's new page is the changelog, between its front matter and
   assert.ok(parts, `${page} needs front matter, then the changelog, then a See also list and nothing after it`);
   // The bundled page links locally so it works offline. GitHub readers open the same section on the site.
   const online = parts[1].replace(/\]\(([\w-]+)\.md(?:#([\w-]+))?\)/g, (_, slug, heading) =>
-    `](https://tayler-id.github.io/margin-releases/#/${slug}${heading ? `/${heading}` : ""})`);
+    `](https://docs.marginformac.com/#/${slug}${heading ? `/${heading}` : ""})`);
   assert.equal(changelog(), online);
 });
 

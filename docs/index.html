@@ -5,19 +5,19 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Margin for Mac | Markdown in your menu bar</title>
   <meta name="description" content="Run SQL inside Markdown, calculate prices and build live HTML with JavaScript. Connect to SQLite, MySQL or PostgreSQL. Free and open source for macOS 26 or later.">
-  <link rel="canonical" href="https://tayler-id.github.io/margin-app/">
+  <link rel="canonical" href="https://marginformac.com/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Margin for Mac | Markdown in your menu bar">
   <meta property="og:description" content="Run SQL in Markdown, expand HTML and CSS with Emmet and calculate prices in your notes. Follow the print shop tour.">
-  <meta property="og:image" content="https://tayler-id.github.io/margin-app/site/share.jpg">
+  <meta property="og:image" content="https://marginformac.com/site/share.jpg">
   <meta property="og:image:alt" content="Margin previews the SQL for a refunds table and its index.">
-  <meta property="og:url" content="https://tayler-id.github.io/margin-app/">
+  <meta property="og:url" content="https://marginformac.com/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./site/mark.svg">
   <link rel="preload" href="./site/anton-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./site/site.css?v=27">
   <noscript><style>.languages,.tools{display:none}</style></noscript>
-  <script type="module" src="./site/site.js?v=27"></script>
+  <script type="module" src="./site/site.js?v=28"></script>
 </head>
 <body id="top">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -30,7 +30,7 @@
     <nav aria-label="Main">
       <a href="#math">Demos</a>
       <a href="#features">Features</a>
-      <a href="https://tayler-id.github.io/margin-releases/">Guide</a>
+      <a href="https://docs.marginformac.com/">Guide</a>
       <a href="https://github.com/tayler-id/margin-app">GitHub</a>
     </nav>
   </header>
@@ -95,11 +95,11 @@
         <div>
           <p>Start a block with <code>```calc</code>. Give a number a name and use it on the next line. Margin shows each answer beside the calculation and keeps the file plain text.</p>
           <p>In the <a href="#math">quote above</a>, <code>prev</code> means the subtotal on the previous line. Change the quantity and the discount updates with it.</p>
-          <a href="https://tayler-id.github.io/margin-releases/#/calc">Read the math guide</a>
+          <a href="https://docs.marginformac.com/#/calc">Read the math guide</a>
         </div>
         <div class="formula">
           <h3>Paper size</h3>
-          <p>Type <code>8 inches in cm</code> to convert a measurement. To show how you got the area, use a <a href="https://tayler-id.github.io/margin-releases/#/preview/write-math">LaTeX math block</a>. Here's the formula in the preview.</p>
+          <p>Type <code>8 inches in cm</code> to convert a measurement. To show how you got the area, use a <a href="https://docs.marginformac.com/#/preview/write-math">LaTeX math block</a>. Here's the formula in the preview.</p>
           <p class="equation"><i>A</i> = 8 × 10 = 80 in<sup>2</sup></p>
           <p>Try <code>today + 3 days</code> for the shipping date.</p>
         </div>
@@ -108,8 +108,8 @@
       <section class="spread" id="html" aria-labelledby="html-title">
         <h2 id="html-title">HTML and JavaScript</h2>
         <div>
-          <p>Mix Markdown with <a href="https://tayler-id.github.io/margin-releases/#/flavors/what-each-flavor-reads">inline HTML</a> in a sentence. The preview renders <code>H&lt;sub&gt;2&lt;/sub&gt;O</code> as H<sub>2</sub>O and <code>&lt;kbd&gt;Return&lt;/kbd&gt;</code> as <kbd>Return</kbd>.</p>
-          <p>Label a code block <code>html</code> to show the source. Change the label to <code>{=html}</code> and Margin <a href="https://tayler-id.github.io/margin-releases/#/html-blocks/what-a-block-can-do">runs the HTML, CSS and JavaScript</a> in isolation, right in the note.</p>
+          <p>Mix Markdown with <a href="https://docs.marginformac.com/#/flavors/what-each-flavor-reads">inline HTML</a> in a sentence. The preview renders <code>H&lt;sub&gt;2&lt;/sub&gt;O</code> as H<sub>2</sub>O and <code>&lt;kbd&gt;Return&lt;/kbd&gt;</code> as <kbd>Return</kbd>.</p>
+          <p>Label a code block <code>html</code> to show the source. Change the label to <code>{=html}</code> and Margin <a href="https://docs.marginformac.com/#/html-blocks/what-a-block-can-do">runs the HTML, CSS and JavaScript</a> in isolation, right in the note.</p>
           <p>Start the five-second timer. Choose <strong>Source</strong> to see the script that runs it. The recording shows the same note in Margin.</p>
           <figure id="timer" class="sample">
             <div class="sample-head"><strong>Darkroom.md</strong><button hidden>Source</button></div>
@@ -119,7 +119,7 @@
               <pre hidden tabindex="0" aria-label="Timer source"></pre>
             </div>
           </figure>
-          <p><a href="https://tayler-id.github.io/margin-releases/#/html-blocks/export-a-note-with-html-blocks">Export as HTML</a> and the controls still work offline. Anyone with a browser can use the calculator.</p>
+          <p><a href="https://docs.marginformac.com/#/html-blocks/export-a-note-with-html-blocks">Export as HTML</a> and the controls still work offline. Anyone with a browser can use the calculator.</p>
           <a class="file" href="./site/HTML.md" download>Download the HTML examples</a>
         </div>
         <div class="html-examples">
@@ -149,8 +149,8 @@
       <section class="spread" id="demo" aria-labelledby="demo-title">
         <h2 id="demo-title">Code shortcuts in Markdown</h2>
         <div>
-          <p>Inside a <code>```sql</code> block, type <code>table:users&gt;id:uuid.pk</code> and press <kbd>Tab</kbd>. Margin writes a <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line">table with a primary key</a>. Rename it and the constraint name changes too.</p>
-          <p>Margin has its own SQL shorthand. It uses <a href="https://tayler-id.github.io/margin-releases/#/code-blocks/expand-html-and-css-abbreviations">Emmet for HTML and CSS</a>. In HTML, <code>ul&gt;li*3</code> creates a list with three items. Press <kbd>Tab</kbd> to move between them. In CSS, <code>m10</code> becomes <code>margin: 10px;</code></p>
+          <p>Inside a <code>```sql</code> block, type <code>table:users&gt;id:uuid.pk</code> and press <kbd>Tab</kbd>. Margin writes a <a href="https://docs.marginformac.com/#/schema-blocks/write-a-table-in-one-line">table with a primary key</a>. Rename it and the constraint name changes too.</p>
+          <p>Margin has its own SQL shorthand. It uses <a href="https://docs.marginformac.com/#/code-blocks/expand-html-and-css-abbreviations">Emmet for HTML and CSS</a>. In HTML, <code>ul&gt;li*3</code> creates a list with three items. Press <kbd>Tab</kbd> to move between them. In CSS, <code>m10</code> becomes <code>margin: 10px;</code></p>
           <a class="get-note file" download href="./site/Examples.md">Download the shortcut examples</a>
         </div>
         <div class="editor">
@@ -178,7 +178,7 @@
               <span class="feedback" role="status"></span>
             </div>
           </div>
-          <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/write-a-table-in-one-line" id="reference">SQL shortcuts ↗</a>
+          <a href="https://docs.marginformac.com/#/schema-blocks/write-a-table-in-one-line" id="reference">SQL shortcuts ↗</a>
         </div>
       </section>
 
@@ -194,12 +194,12 @@ connection: shop
 SELECT print, qty FROM orders;
 ```</code></pre>
           <p>Click <strong>Run</strong> or press <kbd>⇧⌘Return</kbd> inside the block. The rows appear below it. Choose <strong>Insert as Table</strong> to save them as Markdown or <strong>Copy as CSV</strong>. New connections start read-only.</p>
-          <p><a href="./tour.html#connect">Try the sample database</a> · <a href="https://tayler-id.github.io/margin-releases/#/databases/run-a-query">Query guide</a></p>
+          <p><a href="./tour.html#connect">Try the sample database</a> · <a href="https://docs.marginformac.com/#/databases/run-a-query">Query guide</a></p>
         </div>
         <div class="schema-demo">
           <h3>SQL autocomplete across blocks</h3>
-          <p>Define <code>users</code> in one SQL block. Type <code>REFERENCES</code> and a space in another. Margin <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/complete-names-types-and-options">suggests <code>users (id)</code></a> from the first block, even offline.</p>
-          <p>Click a table in the <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/see-the-diagram">relationship diagram</a> to jump to its definition. <a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/rename-a-table-or-column-across-notes">Rename it across notes</a> and the word stays intact in prose and quoted strings.</p>
+          <p>Define <code>users</code> in one SQL block. Type <code>REFERENCES</code> and a space in another. Margin <a href="https://docs.marginformac.com/#/schema-blocks/complete-names-types-and-options">suggests <code>users (id)</code></a> from the first block, even offline.</p>
+          <p>Click a table in the <a href="https://docs.marginformac.com/#/schema-blocks/see-the-diagram">relationship diagram</a> to jump to its definition. <a href="https://docs.marginformac.com/#/schema-blocks/rename-a-table-or-column-across-notes">Rename it across notes</a> and the word stays intact in prose and quoted strings.</p>
           <figure class="recording">
             <a class="film" href="./site/sql.mp4" aria-label="Watch SQL autocomplete inside Markdown">
               <video muted playsinline preload="metadata" width="1920" height="1440" src="./site/sql.mp4#t=0.001" aria-describedby="query-description"></video>
@@ -220,39 +220,39 @@ SELECT print, qty FROM orders;
       <div class="index-group">
         <h3>Database tools</h3>
         <dl>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/schema-review/review-sql-inside-code">SQL review</a></dt><dd>Spot a <code>DELETE</code> without a <code>WHERE</code>, even inside a Python string.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/schema-review/review-a-pasted-query-plan">Query plans</a></dt><dd>Paste a PostgreSQL <code>EXPLAIN</code> plan to see which sorts spilled to disk.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/schema-blocks/copy-a-schema-for-another-database">SQL translation</a></dt><dd>Convert a PostgreSQL schema to SQLite or MySQL. Comments explain what changed or couldn't transfer.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/databases/compare-a-note-with-the-database">Schema comparison</a></dt><dd>Compare your note to a live database. Select a missing index or mismatched column to find it in the note.</dd>
+          <dt><a href="https://docs.marginformac.com/#/schema-review/review-sql-inside-code">SQL review</a></dt><dd>Spot a <code>DELETE</code> without a <code>WHERE</code>, even inside a Python string.</dd>
+          <dt><a href="https://docs.marginformac.com/#/schema-review/review-a-pasted-query-plan">Query plans</a></dt><dd>Paste a PostgreSQL <code>EXPLAIN</code> plan to see which sorts spilled to disk.</dd>
+          <dt><a href="https://docs.marginformac.com/#/schema-blocks/copy-a-schema-for-another-database">SQL translation</a></dt><dd>Convert a PostgreSQL schema to SQLite or MySQL. Comments explain what changed or couldn't transfer.</dd>
+          <dt><a href="https://docs.marginformac.com/#/databases/compare-a-note-with-the-database">Schema comparison</a></dt><dd>Compare your note to a live database. Select a missing index or mismatched column to find it in the note.</dd>
         </dl>
       </div>
       <div class="index-group">
         <h3>Project notes</h3>
         <dl>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/links/link-to-code-in-a-repository">Linked code</a></dt><dd>Include lines from a repository in a note. Affected Docs finds the snippets that changed upstream.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/code-blocks/run-a-code-block">Code execution</a></dt><dd>Press <kbd>⇧⌘↩</kbd> in a Python, JavaScript, Swift or shell block. Results appear below it and stay out of the file.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/properties-and-bases/use-a-board">Project boards</a></dt><dd>Drag a card from Doing to Done. Margin updates the status inside the Markdown file.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/calc/work-with-percentages">Calculations</a></dt><dd>Type <code>10% off 200</code> in a <code>calc</code> block. Margin writes 180 beside it. Use that answer on the next line.</dd>
+          <dt><a href="https://docs.marginformac.com/#/links/link-to-code-in-a-repository">Linked code</a></dt><dd>Include lines from a repository in a note. Affected Docs finds the snippets that changed upstream.</dd>
+          <dt><a href="https://docs.marginformac.com/#/code-blocks/run-a-code-block">Code execution</a></dt><dd>Press <kbd>⇧⌘↩</kbd> in a Python, JavaScript, Swift or shell block. Results appear below it and stay out of the file.</dd>
+          <dt><a href="https://docs.marginformac.com/#/properties-and-bases/use-a-board">Project boards</a></dt><dd>Drag a card from Doing to Done. Margin updates the status inside the Markdown file.</dd>
+          <dt><a href="https://docs.marginformac.com/#/calc/work-with-percentages">Calculations</a></dt><dd>Type <code>10% off 200</code> in a <code>calc</code> block. Margin writes 180 beside it. Use that answer on the next line.</dd>
         </dl>
       </div>
       <div class="index-group">
         <h3>Capture and share</h3>
         <dl>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/images/read-the-text-in-an-image-or-a-scanned-pdf">Text recognition</a></dt><dd>Turn a table in a scanned invoice into a Markdown table. Check the cells before inserting it.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/images/transcribe-a-recording">Transcription</a></dt><dd>Record a meeting and review the transcript with timestamps below the recording.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/safety/restore-a-section-from-a-snapshot">Section history</a></dt><dd>Restore yesterday's budget section and keep today's edits everywhere else.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/preview/present-a-note-as-slides">Presentations</a></dt><dd>Separate slides with <code>---</code> and start presenting at the slide under your cursor.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/export/export-a-tagged-pdf">Tagged PDFs</a></dt><dd>Export headings, tables and image descriptions that a screen reader can follow.</dd>
+          <dt><a href="https://docs.marginformac.com/#/images/read-the-text-in-an-image-or-a-scanned-pdf">Text recognition</a></dt><dd>Turn a table in a scanned invoice into a Markdown table. Check the cells before inserting it.</dd>
+          <dt><a href="https://docs.marginformac.com/#/images/transcribe-a-recording">Transcription</a></dt><dd>Record a meeting and review the transcript with timestamps below the recording.</dd>
+          <dt><a href="https://docs.marginformac.com/#/safety/restore-a-section-from-a-snapshot">Section history</a></dt><dd>Restore yesterday's budget section and keep today's edits everywhere else.</dd>
+          <dt><a href="https://docs.marginformac.com/#/preview/present-a-note-as-slides">Presentations</a></dt><dd>Separate slides with <code>---</code> and start presenting at the slide under your cursor.</dd>
+          <dt><a href="https://docs.marginformac.com/#/export/export-a-tagged-pdf">Tagged PDFs</a></dt><dd>Export headings, tables and image descriptions that a screen reader can follow.</dd>
         </dl>
       </div>
       <div class="index-group">
         <h3>Search and AI</h3>
         <dl>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/ai-across-notes/search-by-meaning">Search by meaning</a></dt><dd>Enable Find by meaning and try <code>? travel expenses</code>. Search runs on your Mac even with AI off.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/ai-across-notes/ask-about-your-notes">Cited answers</a></dt><dd>Ask a question across notes and PDFs. Follow each citation back to the original passage.</dd>
-          <dt><a href="https://tayler-id.github.io/margin-releases/#/agents/review-what-an-agent-proposes">Agent edits</a></dt><dd>Connect Claude Code or Codex over MCP. Accept or reject proposed edits before they reach your files.</dd>
+          <dt><a href="https://docs.marginformac.com/#/ai-across-notes/search-by-meaning">Search by meaning</a></dt><dd>Enable Find by meaning and try <code>? travel expenses</code>. Search runs on your Mac even with AI off.</dd>
+          <dt><a href="https://docs.marginformac.com/#/ai-across-notes/ask-about-your-notes">Cited answers</a></dt><dd>Ask a question across notes and PDFs. Follow each citation back to the original passage.</dd>
+          <dt><a href="https://docs.marginformac.com/#/agents/review-what-an-agent-proposes">Agent edits</a></dt><dd>Connect Claude Code or Codex over MCP. Accept or reject proposed edits before they reach your files.</dd>
         </dl>
-        <p>AI starts off. Choose a local model or a provider such as Claude or OpenAI in <a href="https://tayler-id.github.io/margin-releases/#/ai">Settings</a>.</p>
+        <p>AI starts off. Choose a local model or a provider such as Claude or OpenAI in <a href="https://docs.marginformac.com/#/ai">Settings</a>.</p>
       </div>
     </section>
     <section class="install-band" id="install" aria-labelledby="install-title">
@@ -265,7 +265,7 @@ SELECT print, qty FROM orders;
           <pre id="brew">brew install --cask tayler-id/margin/margin
 open -a Margin</pre>
           <p>Choose a folder. Type a title and press <kbd>⌘Return</kbd> to create a note. From any app, press <kbd>⌃⌥N</kbd> to open Margin again.</p>
-          <a href="https://tayler-id.github.io/margin-releases/#/install">Installation guide</a>
+          <a href="https://docs.marginformac.com/#/install">Installation guide</a>
         </div>
       </div>
     </section>
@@ -275,7 +275,7 @@ open -a Margin</pre>
     <nav aria-label="Footer">
       <a href="#top">Back to top ↑</a>
       <a href="https://github.com/tayler-id/margin-app#features">All features</a>
-      <a href="https://tayler-id.github.io/margin-releases/#/whats-new">Changelog</a>
+      <a href="https://docs.marginformac.com/#/whats-new">Changelog</a>
       <a href="https://github.com/tayler-id/margin-app/issues/new/choose">Feedback</a>
       <a href="https://github.com/tayler-id/margin-app/blob/main/LICENSE">MIT license</a>
     </nav>

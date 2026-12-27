@@ -56,7 +56,7 @@ function selectExample(name) {
   const sample = examples[name];
   language = name;
   for (const button of tabs) button.setAttribute("aria-pressed", String(button.dataset.lang === name));
-  byId("reference").href = "https://tayler-id.github.io/margin-releases/#/" + sample.link;
+  byId("reference").href = "https://docs.marginformac.com/#/" + sample.link;
   byId("reference").textContent = sample.label;
   input.value = drafts.get(name) ?? sample.input;
   expanded.replaceChildren();
