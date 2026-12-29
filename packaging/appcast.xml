@@ -3,6 +3,20 @@
   <channel>
     <title>Margin</title>
     <item>
+      <title>Margin 0.1.12</title>
+      <pubDate>Tue, 29 Dec 2026 19:42:28 +0000</pubDate>
+      <sparkle:version>0.1.12</sparkle:version>
+      <sparkle:shortVersionString>0.1.12</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<h3>Margin 0.1.12</h3>
+<ul>
+<li><b>Margin has an icon.</b> The Dock, Finder and Spotlight showed macOS's blank icon before. They now show Margin's M with the Markdown arrow, and it follows the dark, clear and tinted icon styles in System Settings.</li>
+</ul>
+<p><a href="https://docs.marginformac.com/#/whats-new">Read all changes</a> or <a href="https://docs.marginformac.com/">open the guide</a>.</p>
+]]></description>
+      <enclosure url="https://github.com/tayler-id/margin-releases/releases/download/v0.1.12/Margin-0.1.12.zip" length="15293632" type="application/octet-stream" sparkle:edSignature="0EBEq76aGrryqecqI6VVHqEMhjuqFqkvcwMuWMOGqc0/eaVcwgKG9J/RY8NW5xw/4L+NS4K5mqb9AZfXJ5k/CQ=="/>
+    </item>
+    <item>
       <title>Margin 0.1.11</title>
       <pubDate>Mon, 21 Dec 2026 18:26:31 +0000</pubDate>
       <sparkle:version>0.1.11</sparkle:version>
