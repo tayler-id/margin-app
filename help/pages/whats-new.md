@@ -9,6 +9,12 @@ summary: Each version of Margin, what it added and what it fixed, newest first.
 
 Choose Check for Updates… in Margin's menu to install a new release. Versions 0.1.2, 0.1.3 and 0.1.10 were never distributed separately.
 
+## 0.1.12, 2026-12-29
+
+### Fixed
+
+- **Margin has an icon.** The Dock, Finder and Spotlight showed macOS's blank icon in every earlier version. They now show Margin's M with the Markdown arrow, lime on black, and it follows the dark, clear and tinted icon styles in System Settings.
+
 ## 0.1.11, 2026-12-21
 
 ### New
