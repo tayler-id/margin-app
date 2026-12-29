@@ -20,6 +20,7 @@ codesign --verify --deep --strict "$app"
 status=$?
 if (( status != 0 )); then echo "release-check: codesign --verify exited ${status} for ${app}" >&2; exit 1; fi
 signed "$app"
+tools/icon-check.sh "$app" || exit 1
 [[ -x "$helper" ]] || { echo "release-check: no helper at ${helper}" >&2; exit 1; }
 signed "$helper"
 usage="$("$helper" 2>&1)"
